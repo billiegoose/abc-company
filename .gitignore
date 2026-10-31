@@ -1,0 +1,9 @@
+# Local operating-system files
+.DS_Store
+
+# Migration recovery bundles are kept locally, not committed.
+.migration-backups/
+
+# Workspace-level generated outputs and caches.
+out/
+.cache/
