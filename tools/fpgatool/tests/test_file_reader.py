@@ -287,6 +287,17 @@ class FileReaderTests(unittest.TestCase):
         self.assertEqual(data, b'')
         self.assertEqual(len(self.requests), requests)
 
+    def test_offset_length_overflow_is_rejected_before_a_flash_read(self):
+        self.entry(0, 'font.bin', b'ABC')
+        self.open('font.bin')
+        requests = len(self.requests)
+        data, out = self.read(8191, offset=0xffffff)
+        self.assertTrue(out.error)
+        self.assertEqual(data, b'')
+        self.assertEqual(len(self.requests), requests)
+        self.reopen()
+        self.assertEqual(self.read(3)[0], b'ABC')
+
     def test_deleted_superseded_and_invalid_locations_hide_older_names(self):
         for status, address, size in ((254, 0x260000, 3), (253, 0x260000, 3),
                                       (255, 0x240000, 3), (255, 0x23ffff, 3),

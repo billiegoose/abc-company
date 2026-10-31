@@ -45,18 +45,22 @@ class FontV2LoaderTests(unittest.TestCase):
 
     def load(self, words, stalls=False):
         writes = []
+
+        def tick(word, valid):
+            out = p.sim_call(consume_font_word, word, valid, 0)
+            if out.write_enable:
+                writes.append((int(out.write_address), int(out.write_data)))
+            return out
+
         for i, word in enumerate(words):
             if stalls:
                 for _ in range(i % 4):
-                    idle = p.sim_call(consume_font_word, 0xbad, 0, 0)
-                    self.assertFalse(idle.write_enable)
-            out = p.sim_call(consume_font_word, word, 1, 0)
-            if out.write_enable:
-                writes.append((int(out.write_address), int(out.write_data)))
+                    tick(0xbad, 0)
+            out = tick(word, 1)
             if i != len(words)-1:
                 self.assertFalse(out.ready)
-        p.sim_call(consume_font_word, 0, 0, 0)
-        out = p.sim_call(consume_font_word, 0, 0, 0)
+        for _ in range(3):
+            out = tick(0, 0)
         return out, writes
 
     def test_header_registers_payload_and_stalls(self):
@@ -188,6 +192,7 @@ class FontV2LoaderTests(unittest.TestCase):
                 self.assertTrue(out.error)
         p.sim_reset()
         p.sim_call(consume_font_word, 0, 0, 1)
+        p.sim_call(consume_font_word, 0, 0, 0)
         out = p.sim_call(consume_font_word, 0, 0, 0)
         self.assertTrue(out.error)
         self.assertFalse(out.ready)

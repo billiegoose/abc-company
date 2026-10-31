@@ -99,6 +99,14 @@ blank-start/deadline pulses, and keeps the previous header active until a
 successful copy. The active-header snapshot still costs 411 flip-flops; the
 previously noted opportunity to remove that snapshot remains unimplemented.
 
+The lower-level `consume_font_word()` accepts one ordered word per clock and
+registers input data, validity, I/O error, and the directory glyph-limit sum
+together. Observe its output `write_enable` every clock, including input stalls;
+pending writes can emerge one clock after acceptance. Keep calling it while
+draining the final word and checksum, and wait for `ready` or `error` rather than
+assuming the last input word completes validation. Reset discards pending input.
+The registered sum separates directory addition from its bounds comparison.
+
 The path is font loader → file reader → live-flash proxy → QSPI pins. The font
 loader still receives the proxy's `reload_request` and `clear_error` wires
 directly. Every reload reopens the configured filename; both validation and

@@ -23,8 +23,8 @@ class font_v2_load_t(NamedTuple):
 
 
 @hw_func
-def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
-                      reset: uint1_t = 0) -> font_v2_load_t:
+def _consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
+                       glyph_end: uint10_t, reset: uint1_t) -> font_v2_load_t:
     """Accept ordered words; validate the header before allowing BRAM writes.
 
     Header and page directory are registers. Only payload words go to BRAM.
@@ -74,7 +74,11 @@ def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
         ready = ~error
     faults = 0
     checks: uint1_t[25] = [0]*25
-    finishing = 0
+    # Completion is a registered position/valid tag, independent of this
+    # cycle's forwarded validation/ready decisions. Sticky error still gates
+    # publication above. Feeding the wide fault reduction through ready and
+    # the valid gate into this tag creates a long control feedback path.
+    finishing = valid & (index == (HEADER_WORDS + PAYLOAD_WORDS - 1))
     write_enable: uint1_t = 0
     write_address: uint10_t = 0
     if valid & (~error) & (~ready):
@@ -127,7 +131,7 @@ def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
             if word[26]:
                 map_limit = saved_overlay_map_limit
             map_bad: uint1_t = (word[31:27] != 0) | (word[15:0] > 0x10ff) | ((uint11_t(word[25:16])) > map_limit) | (word[26] & (saved_used_words < 256))
-            glyph_bad: uint1_t = (word[31:17] != 0) | (word[7:0] == 0) | (word[16:8] == 0) | (word[16:8] > 255) | ((uint10_t(word[7:0]) + uint10_t(word[16:8])) > uint10_t(saved_glyph_count))
+            glyph_bad: uint1_t = (word[31:17] != 0) | (word[7:0] == 0) | (word[16:8] == 0) | (word[16:8] > 255) | (glyph_end > uint10_t(saved_glyph_count))
             checks[17+i] = ((slot[PAGE_WORD_BASE + 2*i] & present & map_bad)
                             | (slot[PAGE_WORD_BASE + 2*i + 1] & present & glyph_bad)
                             | ((slot[PAGE_WORD_BASE + 2*i] | slot[PAGE_WORD_BASE + 2*i + 1]) & (~present) & (word != 0)))
@@ -138,8 +142,6 @@ def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
         if index >= HEADER_WORDS:
             write_enable = 1
             write_address = uint10_t(index - HEADER_WORDS)
-            if index == (HEADER_WORDS + PAYLOAD_WORDS - 1):
-                finishing = 1
         header_slot = header_slot << 1
         index = index + 1
     for i in range(25):
@@ -158,6 +160,33 @@ def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
     return font_v2_load_t(config=saved_config, ready=saved_ready, error=saved_error,
                           write_enable=write_enable, write_address=write_address,
                           write_data=word)
+
+
+@hw_func
+def consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
+                      reset: uint1_t = 0) -> font_v2_load_t:
+    """Accept one word per clock, with one registered input stage.
+
+    Precompute a directory entry's glyph limit before comparing it against
+    the header. Word, validity, error, and the sum cross the same boundary;
+    output writes may therefore occur during a following input stall.
+    """
+    pending_word: Reg[uint32_t] = 0
+    pending_valid: Reg[uint1_t] = 0
+    pending_error: Reg[uint1_t] = 0
+    pending_end: Reg[uint10_t] = 0
+    cycle_word: uint32_t = pending_word
+    cycle_valid: uint1_t = pending_valid
+    cycle_error: uint1_t = pending_error
+    cycle_end: uint10_t = pending_end
+    pending_word = word
+    pending_valid = valid
+    pending_error = io_error
+    pending_end = uint10_t(word[7:0]) + uint10_t(word[16:8])
+    if reset:
+        pending_valid = 0
+        pending_error = 0
+    return _consume_font_word(cycle_word, cycle_valid, cycle_error, cycle_end, reset)
 
 
 @struct

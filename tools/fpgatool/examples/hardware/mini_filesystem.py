@@ -17,8 +17,11 @@ LEGACY_START = 0x220000
 DATA_START = 0x250000
 FLASH_END = 0x400000
 TYPE_FONT = 2
+TYPE_SCENE = 3
 
 uint256_t = make_uint_t(256)
+uint512_t = make_uint_t(512)
+uint128_t = make_uint_t(128)
 
 
 @hw_func
@@ -43,6 +46,12 @@ class file_read_t(NamedTuple):
     data: uint8_t
     valid: uint1_t
     done: uint1_t
+
+
+@struct
+class file_bank_read_t(NamedTuple):
+    file: file_read_t
+    digest: uint128_t
 
 
 @hw_func
@@ -90,7 +99,18 @@ def registered_flash_bus(pins: QSPI.qspi_flash_byte_io_t) -> QSPI.qspi_flash_byt
 
 
 def make_file_reader(filename: str, initialize_flash: bool = True):
-    """Create one reader for a fixed UTF-8 name (1–32 bytes, case-sensitive).
+    reader = make_file_reader_bank((filename,), initialize_flash)
+
+    @hw_func
+    def read_file(dq: uint4_t, open_request: uint1_t, start: uint1_t,
+                  offset: uint24_t, length: uint13_t, abort: uint1_t) -> file_read_t:
+        return reader(dq, open_request, start, offset, length, abort, uint2_t(0)).file
+
+    return read_file
+
+
+def make_file_reader_bank(filenames, initialize_flash: bool = True):
+    """Create one reader for up to four UTF-8 names (1–32 bytes, case-sensitive).
 
     open_request initializes QE and scans the complete journal, including holes.
     The latest committed CRC-valid matching record determines the handle;
@@ -101,18 +121,27 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
     Set initialize_flash=False only after caller-completed startup/quad setup;
     this allows timing the file-reader core separately from initialization.
     """
-    encoded = filename.encode('utf-8')
-    if not encoded or len(encoded) > 32 or b'\0' in encoded:
-        raise ValueError('filename must contain 1–32 UTF-8 bytes without NUL')
-    name_bits = int.from_bytes(encoded.ljust(32, b'\xff'), 'big')
-    name_length = len(encoded)
+    if not 1 <= len(filenames) <= 4:
+        raise ValueError('file reader bank supports one to four addressed names')
+    encoded_names = tuple(name.encode('utf-8') for name in filenames)
+    for encoded in encoded_names:
+        if not encoded or len(encoded) > 32 or b'\0' in encoded:
+            raise ValueError('filename must contain 1–32 UTF-8 bytes without NUL')
+    # Index the record's byte position directly. A reversed 256-bit name needs
+    # (54-index)*8 before its byte mux; that subtract/barrel-mux path is too long
+    # once real consumers make the reader's offsets and selection dynamic.
+    names = tuple(int.from_bytes(bytes(23) + encoded.ljust(32, b'\xff') + bytes(9),
+                                'little') for encoded in encoded_names)
+    name_lengths = tuple(len(encoded) for encoded in encoded_names)
+    name_count = len(names)
     initialize = initialize_quad if initialize_flash else preinitialized_quad
 
     @hw_func
     def read_file(dq: uint4_t, open_request: uint1_t, start: uint1_t,
-                  offset: uint24_t, length: uint13_t, abort: uint1_t) -> file_read_t:
+                  offset: uint24_t, length: uint13_t, abort: uint1_t,
+                  selection: uint2_t = 0) -> file_bank_read_t:
         # INIT, QE wait, idle, header start/read, record start/read/check,
-        # open finish, data start/read, record commit.
+        # open finish, data start/read, record commit, read bounds/check.
         phase: Reg[uint4_t] = 2
         cycle_phase: uint4_t = phase
         opened: Reg[uint1_t] = 0
@@ -120,6 +149,10 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
         file_address: Reg[uint24_t] = 0
         file_length: Reg[uint24_t] = 0
         file_type: Reg[uint8_t] = 0
+        file_digest: Reg[uint128_t] = 0
+        record_digest: Reg[uint128_t] = 0
+        saved_digest: uint128_t = file_digest
+        selected_name: Reg[uint2_t] = 0
         found: Reg[uint1_t] = 0
         slot: Reg[uint11_t] = 0
         index: Reg[uint9_t] = 0
@@ -140,6 +173,8 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
         record_in_range: Reg[uint1_t] = 0
         read_address: Reg[uint24_t] = 0
         read_length: Reg[uint13_t] = 0
+        read_end: Reg[uint32_t] = 0
+        read_invalid: Reg[uint1_t] = 0
         initialization_reset: Reg[uint1_t] = 0
         burst_start: Reg[uint1_t] = 0
         burst_address: Reg[uint24_t] = 0
@@ -208,14 +243,13 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
             if start:
                 # Widen before adding: neither file offsets nor flash addresses
                 # may wrap their 24-bit representation into a permitted range.
-                if (~opened) | (uint32_t(offset) + uint32_t(length) > uint32_t(file_length)):
-                    error = 1
-                elif length == 0:
-                    done = 1
-                else:
-                    read_address = file_address + offset
-                    read_length = length
-                    phase = 9
+                # Capture arithmetic separately from bounds reduction/control.
+                # Variable scene offsets otherwise create an add/compare/enable
+                # path that a constant-offset font-only timing probe optimizes out.
+                read_end = uint32_t(offset) + uint32_t(length)
+                read_address = file_address + offset
+                read_length = length
+                phase = 12
         elif cycle_phase == 3:
             index = 0
             header_bad = 0
@@ -249,6 +283,7 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
             index = 0
             crc = 0xffffffff
             saved_crc = 0
+            record_digest = 0
             record_address = 0
             record_length = 0
             record_name_ok = 1
@@ -259,13 +294,18 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
                     crc = crc32_byte(crc, byte)
                 if index == 0:
                     record_type = byte
+                elif (index >= 1) & (index <= 16):
+                    record_digest = (record_digest >> 8) | (uint128_t(byte) << 120)
                 elif (index >= 17) & (index <= 19):
                     record_address = (record_address >> 8) | (uint24_t(byte) << 16)
                 elif (index >= 20) & (index <= 22):
                     record_length = (record_length >> 8) | (uint24_t(byte) << 16)
                 elif (index >= 23) & (index <= 54):
-                    name_shift: uint8_t = uint8_t((uint9_t(54) - index) << 3)
-                    expected_name_byte: uint8_t = uint8_t(uint256_t(name_bits) >> name_shift)
+                    name_shift: uint9_t = uint9_t(index << 3)
+                    expected_name_byte: uint8_t = 255
+                    for candidate in range(name_count):
+                        if selected_name == candidate:
+                            expected_name_byte = uint8_t(uint512_t(names[candidate]) >> name_shift)
                     record_name_ok = record_name_ok & (byte == expected_name_byte)
                 elif index == 55:
                     record_name_length = byte
@@ -281,7 +321,11 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
         elif cycle_phase == 7:
             # Register the wide name/CRC reduction and range checks before
             # they enable the resolved handle's address/length registers.
-            record_matches = (commit == 0) & (saved_crc == ~crc) & (record_name_length == name_length) & record_name_ok
+            expected_length: uint8_t = 0
+            for candidate in range(name_count):
+                if selected_name == candidate:
+                    expected_length = uint8_t(name_lengths[candidate])
+            record_matches = (commit == 0) & (saved_crc == ~crc) & (record_name_length == expected_length) & record_name_ok
             legacy: uint1_t = (record_address >= LEGACY_START) & (record_address < INDEX_START) & (end <= INDEX_START)
             allocated: uint1_t = (record_address >= DATA_START) & (record_address < FLASH_END) & (end <= FLASH_END)
             record_in_range = legacy | allocated
@@ -294,6 +338,7 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
                     file_address = record_address
                     file_length = record_length
                     file_type = record_type
+                    file_digest = record_digest
             if slot == (INDEX_ENTRIES - 1):
                 phase = 8
             else:
@@ -311,6 +356,18 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
                 phase = 2
             elif burst.pins.done:
                 phase = 2
+        elif cycle_phase == 12:
+            read_invalid = (~opened) | (read_end > uint32_t(file_length))
+            phase = 13
+        elif cycle_phase == 13:
+            if read_invalid:
+                error = 1
+                phase = 2
+            elif read_length == 0:
+                done = 1
+                phase = 2
+            else:
+                phase = 9
 
         if abort:
             phase = 2
@@ -321,6 +378,7 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
             saved_valid = 0
             saved_done = 0
         if open_request:
+            selected_name = selection
             phase = 0
             burst_start = 0
             opened = 0
@@ -337,8 +395,9 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
         flash = burst.pins
         if cycle_phase <= 1:
             flash = initialization
-        return file_read_t(flash=registered_flash_bus(flash), opened=saved_opened, object_type=saved_type,
+        file = file_read_t(flash=registered_flash_bus(flash), opened=saved_opened, object_type=saved_type,
             length=saved_length, busy=uint1_t(cycle_phase != 2), error=saved_error,
             data=saved_data, valid=saved_valid, done=saved_done)
+        return file_bank_read_t(file=file, digest=saved_digest)
 
     return read_file
