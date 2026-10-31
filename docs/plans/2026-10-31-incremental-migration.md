@@ -1,6 +1,7 @@
 # Incremental ANANA FPGA workspace migration
 
-Date: 2026-10-31  
+Date: 2026-10-31
+
 Status: Active. fpgatool is the first validated import; other projects are not yet imported.
 
 ## Migration rule

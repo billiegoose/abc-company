@@ -1,6 +1,7 @@
 # Organizing the FPGA projects in one repository
 
-Date: 2026-10-30  
+Date: 2026-10-30
+
 Status: Architecture reference. Its cross-project migration sequence is superseded
 by [the incremental, validation-gated rollout](2026-10-31-incremental-migration.md).
 The architectural boundaries and toolchain precautions remain relevant.

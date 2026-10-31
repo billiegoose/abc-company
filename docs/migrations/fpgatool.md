@@ -1,9 +1,9 @@
 # fpgatool import and validation manifest
 
-Date: 2026-10-31  
-Monorepo branch: `migration/fpgatool`  
-Source: `https://github.com/billiegoose/fpgatool.git` (`../fpgatool` local sibling checkout)  
-Destination: `tools/fpgatool/`
+- Date: 2026-10-31
+- Monorepo branch: `migration/fpgatool`
+- Source: `https://github.com/billiegoose/fpgatool.git` (`../fpgatool` local sibling checkout)
+- Destination: `tools/fpgatool/`
 
 ## History and source preservation
 

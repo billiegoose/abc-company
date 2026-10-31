@@ -1,6 +1,7 @@
 # ANANA
 
-**Anana Banana Computing Company**  
+**Anana Banana Computing Company**
+
 *Experimental Systems Division*
 
 ANANA maintains that computing equipment should remain comprehensible to the people operating it. Our engineering laboratory is therefore pleased to present a growing collection of programmable machines, display apparatus, and remarkably small computers.
