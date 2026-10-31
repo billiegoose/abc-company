@@ -1,0 +1,7 @@
+.pgc/
+.fpgatool/
+build/
+__pycache__/
+*.pyc
+.venv/
+.todos/
