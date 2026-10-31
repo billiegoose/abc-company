@@ -99,6 +99,18 @@ class FPGAToolTests(unittest.TestCase):
                 )
             )
 
+    def test_workspace_test_command_runs_python_and_node_suites(self):
+        args = fpgatool.parser().parse_args(["test"])
+        self.assertIsNone(args.source)
+        with mock.patch.object(fpgatool, "run") as run_mock, mock.patch.object(
+            fpgatool, "require_tool", return_value="/usr/bin/node"
+        ):
+            fpgatool.cmd_test(args)
+        self.assertEqual(run_mock.call_args_list, [
+            mock.call([str(ROOT / "test.sh")], cwd=ROOT),
+            mock.call(["/usr/bin/node", "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT),
+        ])
+
     def test_bare_cli_has_no_default_action(self):
         args = fpgatool.parser().parse_args([])
         self.assertIsNone(args.command)

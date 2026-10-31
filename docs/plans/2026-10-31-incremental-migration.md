@@ -1,0 +1,45 @@
+# Incremental ANANA FPGA workspace migration
+
+Date: 2026-10-31  
+Status: Active. fpgatool is the first validated import; other projects are not yet imported.
+
+## Migration rule
+
+Bring over **one project at a time**. For each project:
+
+1. Run its existing tests and record meaningful baseline results in the original checkout.
+2. Preserve original Git history, active working-tree changes, untracked source/tests, and relevant build provenance. Keep original repositories untouched during import.
+3. Import the original commit history **without squashing**, then bring across active work in a clearly identified follow-up commit.
+4. Fix only the paths, launchers, and integration points needed to make that project usable in `abc-company`. Keep pins and hardware behavior stable.
+5. Re-run its full software tests and representative builds **from the monorepo**. Add tests for new integration points. Record failures and stop before importing anything else.
+6. Accept the checkpoint only when results are green, sources/histories are verified, and remaining physical or expensive qualification checks are explicitly recorded.
+
+Shared-library extraction and compiler unification are later, separately gated changes. A reorganization must not silently change which toolchain produced a qualified design.
+
+## Checkpoint 1: fpgatool
+
+- Destination: `tools/fpgatool/`, including all tracked `examples/`, `tests/`, board support, programming services, and pinned toolchain recipes.
+- Import: unsquashed Git subtree from `ec25f192a5c17a1f004a627468968611812c97a5`. The exact imported Git tree ID matched the source.
+- Active work: five modified files and four new files covering file-bus, mini-filesystem, font loading, and tests were copied without modifying the sibling checkout; `.DS_Store` and generated/cached files were excluded.
+- Workspace interface: root `./setup`, root `./fpga` launcher, and `./fpga test` for both the Python and Node suites. The original `fpgatool.sh` and `test.sh` remain available.
+- Baseline source checkout: complete Python suite passed; 12 Node.js filesystem-visualizer tests passed.
+- Monorepo, before workspace launcher changes: complete Python suite passed; 12 Node tests passed.
+- Monorepo, via `./fpga test`: **244 Python tests passed and 12 Node tests passed**.
+- Representative synthesis: `./fpga build examples/blink.py` passed and produced the Basys 3 bitstream.
+- Representative simulation: `./fpga sim examples/vga_test_bars.py --no-open` passed, locked to 640×480 VGA, and captured one frame.
+- Root launcher: `./fpga --help` also works when invoked from an unrelated directory.
+- No FPGA was programmed; physical-board qualification is not implied by these tests.
+
+See [the import manifest](../migrations/fpgatool.md) for source commits, retained history refs, and backup locations.
+
+**Gate:** fpgatool's software import and example build are green. The original sibling fpgatool checkout remains intact. Only after the documentation and import manifest are committed should we proceed to another project.
+
+## Subsequent checkpoints (one decision at a time)
+
+The suggested order is RED2 Font, Raster Engine, then Asgard; confirm each import before starting it.
+
+- **RED2 Font:** preserve artwork, generator, tests, and old export recipes. Test original and imported kerning, glyph coverage, web and FPGA formats, and deterministic fixtures. Do not change consuming demos' assets implicitly.
+- **Raster Engine:** preserve editor, Bun and Python reference tests, scenes, and FPGA integration. Test source and imported software; then adapt its dependency on in-workspace fpgatool and RED2 Font, and validate representative scene output. Do not silently switch to the specialized font timing database globally.
+- **Asgard:** preserve model semantics, full source histories, existing fpgatool submodule identity, qualified mapped cores and build provenance. Run software tests first; preserve and compare compiler/backend recipes before attempting mapped-core builds.
+
+After each project passes its own gate, extract shared hardware, board support, and asset recipes in small changes with all affected consumer tests run immediately. Introduce workspace target registration and broader compiler vendoring only when their first concrete consumers can validate them. Large routed/physical builds remain separate named gates with recorded evidence.

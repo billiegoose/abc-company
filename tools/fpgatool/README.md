@@ -1,43 +1,39 @@
-# fpgatool
+# fpgatool — ANANA FPGA engineering
 
-`fpgatool` is a thin host-side wrapper around a reproducible FPGA build environment.
-The build runs under Podman + a pinned Nix/OpenXC7 toolchain; programming stays on
-the host so USB/JTAG passthrough is not part of the container contract.
+This is the ANANA workspace's opinionated FPGA build and programming tool, not
+an independently packaged, board-agnostic product. It owns the host CLI,
+reproducible build/simulation environments, Basys 3 board support, examples,
+and regression tests. We retain useful reusable modules without promising
+unverified boards, backends, or public extension interfaces.
 
-The first supported vertical slice is PipelineC/OpenXC7 -> Digilent Basys 3 ->
-`openFPGALoader`.
+Synthesis uses a pinned PipelineC/OpenXC7 environment under Podman + Nix;
+programming stays on the host so USB/JTAG passthrough is not part of the build
+contract. Existing toolchain pins and flash safety boundaries are unchanged.
 
 ## Quick start
 
-Install the CLI once with `uv` (Python 3.12 or later) and a symlink on your `PATH`:
+From the `abc-company` repository root:
 
 ```sh
-uv venv --python 3.12 .venv
-.venv/bin/python scripts/setup-dev.py
-mkdir -p ~/bin
-ln -s "$(pwd)/fpgatool.sh" ~/bin/fpgatool
+./setup
+./fpga test
+./fpga build examples/blink.py
+./fpga sim examples/vga_test_bars.py --no-open
 ```
 
-With `~/bin` on your `PATH`, `fpgatool` works from any directory without
-activating the virtual environment. The shell launcher `fpgatool.sh` follows
-symlinks and explicitly uses `.venv/bin/python`; `fpgatool.py` contains the
-implementation, with generic live-programming helpers under `programming/`.
-Relative input paths are resolved against the working directory
-first, then against this checkout (for built-in `examples/` and `build/` paths).
-Design sources must currently live inside the checkout. For example, from `/tmp`:
+The `fpga` launcher resolves to `tools/fpgatool/fpgatool.sh` and works from
+other directories as well. It resolves relative paths against the caller's
+working directory first, then this tool's directory for built-in examples and
+outputs. For now, design sources must live under `tools/fpgatool/`; importing
+other projects and supporting their external target roots are separate,
+validated migration steps. The later font-regeneration examples still refer
+to the former sibling `../red2-font` checkout; those paths will be updated as
+part of RED2 Font's own gated import. Checked-in font fixtures remain usable.
 
-```sh
-fpgatool --help
-fpgatool build examples/blink.py
-fpgatool load build/basys3/blink/blink.bit
-```
-
-With Podman and `openFPGALoader` installed, a bare invocation prints usage and
-does not touch hardware:
-
-```sh
-./fpgatool.sh
-```
+The remaining examples in this engineering manual use project-local paths.
+To run them verbatim, start with `cd tools/fpgatool` from the repository root.
+The project-local `./fpgatool.sh` remains available for compatibility, and a
+bare invocation prints usage without touching hardware.
 
 Build and immediately run a design with:
 
@@ -67,7 +63,8 @@ from any working directory without setting `PYTHONPATH` or activating a shell.
 Run setup again after changing the toolchain pin or patches; unchanged setup is
 cached. The pinned checkout itself stays read-only.
 
-Use the default test launcher for the complete Python suite:
+From the repository root, `./fpga test` runs the complete Python and Node.js
+regression suites. For focused Python tests, run the project-local launcher:
 
 ```sh
 ./test.sh

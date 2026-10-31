@@ -652,6 +652,13 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     print(f"Build output   {bitstream_path(args.board, normalize_source(args.source))}")
 
 
+def cmd_test(args: argparse.Namespace) -> None:
+    """Run the workspace's complete fpgatool software regression suites."""
+    run([str(ROOT / "test.sh")], cwd=ROOT)
+    node = require_tool("node")
+    run([node, "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT)
+
+
 def cmd_shell(args: argparse.Namespace) -> None:
     ensure_podman()
     ensure_nix_volume()
@@ -667,10 +674,10 @@ def cmd_shell(args: argparse.Namespace) -> None:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="fpgatool",
-        description="Build or simulate FPGA designs, load volatile SRAM, or program persistent flash.",
+        prog="fpga",
+        description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
-    p.add_argument("command", nargs="?", choices=("build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
+    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
@@ -712,6 +719,8 @@ def main() -> int:
     if args.command is None:
         p.print_help()
         return 0
+    if args.command == "test" and args.source is not None:
+        p.error("test runs the complete suite and accepts no source; use tools/fpgatool/test.sh for filtered Python tests")
     if args.command in {"build", "load", "run", "sim", "program", "program-data", "program-file"} and args.source is None:
         if args.command in {"load", "program"}:
             p.error(f"{args.command} requires a .bit file, e.g. build/basys3/blink/blink.bit")
@@ -724,6 +733,7 @@ def main() -> int:
         args.source = str(DEFAULT_SOURCE)
     try:
         {
+            "test": cmd_test,
             "build": cmd_build,
             "load": cmd_load,
             "run": cmd_run,

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve the launcher even when invoked through a PATH symlink.
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+    DIR="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+    LINK="$(readlink "$SOURCE")"
+    if [[ "$LINK" = /* ]]; then
+        SOURCE="$LINK"
+    else
+        SOURCE="$DIR/$LINK"
+    fi
+done
+WORKSPACE="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+TOOL="$WORKSPACE/tools/fpgatool"
+
+if [[ ! -x "$TOOL/.venv/bin/python" ]]; then
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "ANANA setup: install uv (Python environment manager) first." >&2
+        exit 1
+    fi
+    uv venv --python 3.12 "$TOOL/.venv"
+fi
+"$TOOL/.venv/bin/python" "$TOOL/scripts/setup-dev.py"
+echo "ANANA FPGA development environment ready. Run ./fpga test to verify it."

@@ -1,0 +1,33 @@
+# ANANA
+
+**Anana Banana Computing Company**  
+*Experimental Systems Division*
+
+ANANA maintains that computing equipment should remain comprehensible to the people operating it. Our engineering laboratory is therefore pleased to present a growing collection of programmable machines, display apparatus, and remarkably small computers.
+
+## The engineering desk
+
+The `fpga` desk is our supported interface for building, testing, simulating, and programming the company's FPGA designs. The first supported board is the Digilent Basys 3.
+
+From the repository root:
+
+```sh
+./setup
+./fpga test
+./fpga build examples/blink.py
+./fpga sim examples/vga_test_bars.py --no-open
+```
+
+`./setup` prepares the approved engineering environment. The first setup or build may acquire additional software; the engineering manual lists host prerequisites and the exact toolchain recipes.
+
+Tests and builds do **not** program a board. To load an existing bitstream into volatile FPGA configuration RAM, use `./fpga load PATH_TO_BITSTREAM`. To write a configuration persistently, use the separate, explicit `./fpga program PATH_TO_BITSTREAM` command.
+
+The full command reference, board examples, host programming protocols, and toolchain recipes are documented in [the FPGA engineering manual](tools/fpgatool/README.md). The original `tools/fpgatool/fpgatool.sh` and `tools/fpgatool/test.sh` entry points remain available for compatibility and filtered test runs.
+
+## Current departments
+
+- **FPGA engineering** — `tools/fpgatool/`: build/programming tools, Basys 3 board support, examples, source-level hardware modules, and their tests.
+- **Corporate artwork** — `corporate_artwork/`: approved pineapple insignia and wordmark.
+- **Plans** — `docs/plans/`: proposals and recorded migration decisions.
+
+Additional departments will move into this workspace individually, with their tests passing before the next import begins.
