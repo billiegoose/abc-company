@@ -27,7 +27,7 @@ working directory first, then this tool's directory for built-in examples and
 outputs. For now, design sources must live under `tools/fpgatool/`; importing
 other projects and supporting their external target roots are separate,
 validated migration steps. The later font-regeneration examples still refer
-to the former sibling `../red2-font` checkout; those paths will be updated as
+to the former sibling `../../libs/red2-font` checkout; those paths will be updated as
 part of RED2 Font's own gated import. Checked-in font fixtures remain usable.
 
 The remaining examples in this engineering manual use project-local paths.
@@ -298,14 +298,14 @@ Regenerate the row ROMs, column data for verification, and README sample from th
 environment):
 
 ```sh
-../red2-font/.venv/bin/python scripts/generate_uart_font.py
+../../libs/red2-font/.venv/bin/python scripts/generate_uart_font.py
 ```
 
 Capture verification uses an independent renderer based on the column-major
 font data, rather than the streaming compositor:
 
 ```sh
-../red2-font/.venv/bin/python scripts/verify_uart_pixels.py \
+../../libs/red2-font/.venv/bin/python scripts/verify_uart_pixels.py \
   build/vga_uart_readme_1080.png assets/red2-readme-example.txt
 ```
 
@@ -388,8 +388,8 @@ Install the optional live-upload dependency once, then font-only updates use:
 
 ```sh
 uv pip install --python .venv/bin/python pyftdi==0.57.1
-(cd ../red2-font && python3 generate_font.py --export v2)
-./fpgatool.sh program-file ../red2-font/dist/RED2-Regular-v2.bin --name RED2-Regular-v2.bin --type font
+(cd ../../libs/red2-font && python3 generate_font.py --export v2)
+./fpgatool.sh program-file ../../libs/red2-font/dist/RED2-Regular-v2.bin --name RED2-Regular-v2.bin --type font
 ```
 
 The resident USER1 JTAG bridge appends and verifies the file while video
@@ -462,14 +462,14 @@ sample from the adjacent `red2-font` checkout (requires Aseprite and its Pillow
 environment):
 
 ```sh
-../red2-font/.venv/bin/python scripts/generate_uart_aa_font.py
+../../libs/red2-font/.venv/bin/python scripts/generate_uart_aa_font.py
 ```
 
 Capture verification uses an independent renderer based on the column-major
 font data, rather than the streaming compositor:
 
 ```sh
-../red2-font/.venv/bin/python scripts/verify_uart_aa_pixels.py \
+../../libs/red2-font/.venv/bin/python scripts/verify_uart_aa_pixels.py \
   build/vga_uart_aa_readme_1080.png assets/red2-readme-example.txt
 ```
 

@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-11",
+  "source_commit": "6169b83ac3462b72f48ab6889669a959285a54d7",
+  "import_commit": "2e177d2873071fa6fe9185765826cabdede50b92",
+  "source_tree": "30158bd2d18bcd5b0d03e0dded611daa47882867",
+  "source_tests": 90,
+  "imported_tests": 90,
+  "integration_tests": 3,
+  "export_settings": {
+    "formats": [
+      "woff2",
+      "ttf",
+      "bram",
+      "v2"
+    ],
+    "spacing": 4,
+    "kerning_slack": 2,
+    "widen_pairs": false
+  },
+  "artwork_sha256": "1bf0a5f63733b09f18ddd050257283999e49b5a47fd8a52e448ff01fe8192dd7",
+  "assets": [
+    {
+      "file": "RED2-Regular-v2.bin",
+      "comparison": "byte-identical",
+      "source_sha256": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0",
+      "imported_sha256": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0"
+    },
+    {
+      "file": "RED2-Regular.ttf",
+      "comparison": "all decoded tables equal after normalizing head timestamps/checksum",
+      "source_sha256": "81a14e5d63a3325a34e1453390764a38ec8e6d1cb0db557db73bdb7cc0bccb66",
+      "imported_sha256": "f6be01448b76c073a262ad71e662157833240e50d9ec03e62f1aaa9800e8469b"
+    },
+    {
+      "file": "RED2-Regular.woff2",
+      "comparison": "all decoded tables equal after normalizing head timestamps/checksum",
+      "source_sha256": "aa3750ce10fc697a9bbb7dc5e847cc8e14fc4781b56236f730691255419bc983",
+      "imported_sha256": "7f0b7c5b5ad89ef9b53a767ca247d9a92012ee03f504d7947e4dfb51daef9b88"
+    },
+    {
+      "file": "bram/font.mem",
+      "comparison": "byte-identical",
+      "source_sha256": "b4dad29306c3d584d04b08798d3b3d59c463c8032ed5c0a16e442ac6babc6f65",
+      "imported_sha256": "b4dad29306c3d584d04b08798d3b3d59c463c8032ed5c0a16e442ac6babc6f65"
+    },
+    {
+      "file": "bram/kerning.mem",
+      "comparison": "byte-identical",
+      "source_sha256": "655a14152a79dc3c1499eb1ac29e9aad6e3ba7ce07af75b7aecd3f851af50127",
+      "imported_sha256": "655a14152a79dc3c1499eb1ac29e9aad6e3ba7ce07af75b7aecd3f851af50127"
+    },
+    {
+      "file": "bram/layout.json",
+      "comparison": "byte-identical",
+      "source_sha256": "2cffb4a3facf7793792c64481f15838b5c011373e21f7f7b57b3df4e00bb0614",
+      "imported_sha256": "2cffb4a3facf7793792c64481f15838b5c011373e21f7f7b57b3df4e00bb0614"
+    },
+    {
+      "file": "bram/metadata.mem",
+      "comparison": "byte-identical",
+      "source_sha256": "c2f9cb82683eec7e0f442b89cbca84c7bd4b18b5c1d8d8c5ffbdfdda3b5b31ca",
+      "imported_sha256": "c2f9cb82683eec7e0f442b89cbca84c7bd4b18b5c1d8d8c5ffbdfdda3b5b31ca"
+    },
+    {
+      "file": "bram/red2_bram.py",
+      "comparison": "byte-identical",
+      "source_sha256": "ae1fbc2aa42be9e629e3fdc671fbb97ef0e6141f9fa595ae4899f801f51b447c",
+      "imported_sha256": "ae1fbc2aa42be9e629e3fdc671fbb97ef0e6141f9fa595ae4899f801f51b447c"
+    },
+    {
+      "file": "demo.html",
+      "comparison": "byte-identical",
+      "source_sha256": "642a4b5bd7823014126cfa8796c079793eb7a528d0655619de87dd19f5bcc380",
+      "imported_sha256": "642a4b5bd7823014126cfa8796c079793eb7a528d0655619de87dd19f5bcc380"
+    },
+    {
+      "file": "font.json",
+      "comparison": "equal except expected source artwork absolute path",
+      "source_sha256": "4dc54b3c3ae7b8b36610d4b23da00a580ff39b903d1f4b077f7ccc9f8d482f4b",
+      "imported_sha256": "509c3adb9dd8d2593d52faeff2de71c50772d77932bd97d71ad97aa739921427"
+    },
+    {
+      "file": "red2-font.css",
+      "comparison": "byte-identical",
+      "source_sha256": "0fc05ba82b1d64996e0ac568cf7571be5a6e8f656404e75a42629420c988d3ff",
+      "imported_sha256": "0fc05ba82b1d64996e0ac568cf7571be5a6e8f656404e75a42629420c988d3ff"
+    },
+    {
+      "file": "supported-characters.txt",
+      "comparison": "byte-identical",
+      "source_sha256": "910755a3c4619e10aa4c9cd235f8ab964ab33037c32c6371148df1a976460dab",
+      "imported_sha256": "910755a3c4619e10aa4c9cd235f8ab964ab33037c32c6371148df1a976460dab"
+    }
+  ],
+  "existing_fpgatool_rfv2_fixture": "all exported constants identical; no checked fixture changed",
+  "hardware_programmed": false
+}

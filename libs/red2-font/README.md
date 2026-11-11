@@ -2,6 +2,10 @@
 
 I felt like designing a font, so I did.
 
+In the ANANA monorepo, run `./setup red2-font` from the workspace root to prepare
+the validated dependencies. See [the workspace engineering notes](../../docs/engineering/red2-font.md)
+for test and export commands. The local commands below run from this directory.
+
 ![Example render](./example.png)
 
 ## Generate font assets
@@ -139,15 +143,15 @@ Aseprite when operating on existing binaries or fixtures:
 ./generate_font.py validate-v2 dist/RED2-Regular-v2.bin
 
 # Reproduce an FPGA simulation snapshot from legacy BRAM Python constants.
-./generate_font.py v2-reference ../fpgatool/examples/hardware/red2_row_data.py \
-  --output ../fpgatool/examples/hardware/red2_font_v2_data.py \
-  --binary ../fpgatool/build/reference-font-v2.bin
+./generate_font.py v2-reference ../../tools/fpgatool/examples/hardware/red2_row_data.py \
+  --output ../../tools/fpgatool/examples/hardware/red2_font_v2_data.py \
+  --binary ../../tools/fpgatool/build/reference-font-v2.bin
 
 # Verify complete old/new frames across the FPGA's spacing-change regression.
 ./generate_font.py verify-v2-reload \
-  ../fpgatool/build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
-  ../fpgatool/assets/red2-font-v2-notdef.txt \
-  --font ../fpgatool/build/reference-font-v2.bin --new-spacing 9
+  ../../tools/fpgatool/build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
+  ../../tools/fpgatool/assets/red2-font-v2-notdef.txt \
+  --font ../../tools/fpgatool/build/reference-font-v2.bin --new-spacing 9
 ```
 
 The reference fixture is an intentionally fixed historical snapshot. Normal

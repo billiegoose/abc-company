@@ -28,6 +28,7 @@ The full command reference, board examples, host programming protocols, and tool
 ## Current departments
 
 - **FPGA engineering** — `tools/fpgatool/`: build/programming tools, Basys 3 board support, examples, source-level hardware modules, and their tests.
+- **Type foundry** — `libs/red2-font/`: the company's RED2 lettering, font-making apparatus, and web and hardware editions. Prepare the foundry with `./setup red2-font`; see [the foundry engineering notes](docs/engineering/red2-font.md) for tests and exports.
 - **Corporate artwork** — `corporate_artwork/`: approved pineapple insignia and wordmark.
 - **Plans** — `docs/plans/`: proposals and recorded migration decisions.
 

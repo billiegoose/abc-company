@@ -1,0 +1,7 @@
+# Validated source environment captured for the 2026-11-11 import.
+# Keep in sync with requirements.txt through an intentional dependency update.
+brotli==1.2.0
+fonttools==4.67.0
+pillow==12.3.0
+uharfbuzz==0.56.3
+zopfli==0.4.3

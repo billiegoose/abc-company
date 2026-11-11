@@ -2,7 +2,8 @@
 
 Date: 2026-10-31
 
-Status: Active. fpgatool is the first validated import; other projects are not yet imported.
+Status: Active. fpgatool and RED2 Font are validated imports. Raster Engine is next;
+Asgard is not yet imported.
 
 ## Migration rule
 
@@ -42,6 +43,25 @@ requested continuation of the migration and testing; proceed through these
 imports sequentially, accepting each gate before starting the next. Prompt the
 user when physical FPGA validation is needed; builds and software tests do not
 authorize loading or programming hardware.
+
+## Checkpoint 2: RED2 Font (accepted 2026-11-11)
+
+- Imported unsquashed into `libs/red2-font` from `6169b83`; the source commit is
+  an ancestor and the initial subtree exactly matches its root tree.
+- All source refs and a verified recovery bundle are retained. The source
+  working tree remains clean.
+- Source and imported full suites each passed **90 tests**. Representative
+  exports of WOFF2, TTF, BRAM, and RFV2 passed; comparisons of all 12 output
+  files preserve their contents, with only documented timestamps/path metadata.
+- Root `./setup red2-font` provisions the validated dependencies separately.
+  fpgatool font-source discovery has three passing focused integration tests.
+- Existing consumer ROMs, assets, bitstreams, compiler pins, and timing database
+  selections were not changed. No FPGA was loaded/programmed.
+
+See [the import manifest](../migrations/red2-font.md) and its linked evidence.
+This software/export gate permits starting Raster Engine's source baseline.
+
+## Remaining checkpoints
 
 - **RED2 Font:** preserve artwork, generator, tests, and old export recipes. Test original and imported kerning, glyph coverage, web and FPGA formats, and deterministic fixtures. Do not change consuming demos' assets implicitly.
 - **Raster Engine:** preserve editor, Bun and Python reference tests, scenes, and FPGA integration. Test source and imported software; then adapt its dependency on in-workspace fpgatool and RED2 Font, and validate representative scene output. Do not silently switch to the specialized font timing database globally.

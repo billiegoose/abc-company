@@ -5,13 +5,14 @@ from pathlib import Path
 import sys
 from kerning_history import verify_two_glyph_history
 from font_glyph_ids import assign_glyph_ids
+from font_source import default_font_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--font-dir', type=Path, default=ROOT.parent / 'red2-font')
+    parser.add_argument('--font-dir', type=Path, default=default_font_dir(ROOT))
     parser.add_argument('--aseprite', default='aseprite')
     args = parser.parse_args()
     sys.path.insert(0, str(args.font_dir.resolve()))
