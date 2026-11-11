@@ -39,6 +39,7 @@ packages = [
 ]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 addopts = ["--strict-config", "--strict-markers"]
 testpaths = ["tests"]
 markers = [
