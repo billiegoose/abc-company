@@ -1,0 +1,585 @@
+{
+  "recorded_at_utc": "2026-10-14T00:08:28.319069+00:00",
+  "scope": "Qualified optional UART counted CLOCK delivery on Basys 3 for five programs plus lifecycle; dedicated RED2 core unchanged",
+  "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+  "source_monitor_byte_identical_to_hardware_tested_fixture": true,
+  "mapped_core_byte_identical_to_previous_prepared_candidate": true,
+  "wire_protocol": {
+    "opcode": 10,
+    "core_opcode": 7,
+    "value_bit_range": [
+      311,
+      280
+    ],
+    "core_value": 0,
+    "minimum_count": 1,
+    "maximum_count": 1048575,
+    "returned_status": "last pre-edge output",
+    "invalid_count": "no response and no core edge"
+  },
+  "complete_RED2_monitor_simulation": {
+    "cases": {
+      "application": {
+        "executed_clocks": 10683,
+        "compared_endpoint_samples": 1354,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "ba38aaa2f076fef7d4b36fb32db9113c72ecd128021abe6830ac46e6f45b1a4c",
+        "grouped_vectors_sha256": "5e4846cab5874f237a0e1f1bc073d552daedec2eea324fd64cc51939227621fb",
+        "max_consecutive_burst_clocks": 4204
+      },
+      "lifecycle": {
+        "executed_clocks": 1018,
+        "compared_endpoint_samples": 21,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "249a35190350f8fba5f5bbe89591fecf8b6f954f019389c77c1f3baad6b0da96",
+        "grouped_vectors_sha256": "8c51d751978334b259c0952811b601cf499886e926e8204efd25e5feaee61a1a",
+        "max_consecutive_burst_clocks": 399
+      },
+      "structure": {
+        "executed_clocks": 123200,
+        "compared_endpoint_samples": 1445,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "07ff1e0bc605914d6c0bf205b97b7d6eef7c99a51d3122fdf635e035e1f70571",
+        "grouped_vectors_sha256": "36223183a97d989a3b0bc62790a32634d15790f10b3705704e989e265bfe455e",
+        "max_consecutive_burst_clocks": 31219
+      },
+      "add": {
+        "executed_clocks": 26226,
+        "compared_endpoint_samples": 1375,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "8ac87d3d5423abf825b2e14817f66f2f866b85f24f5918a1937431b2f59d9194",
+        "grouped_vectors_sha256": "3b577728f62868e2e02910fd77766c5fac2ba48e8ef7d4b5de991777c1ccbbf5",
+        "max_consecutive_burst_clocks": 12725
+      },
+      "signed-add": {
+        "executed_clocks": 26226,
+        "compared_endpoint_samples": 1375,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "d27a8de9ccc5d87f689a5425a980b3f2cd5189277b6c463fb0d781581829d6dc",
+        "grouped_vectors_sha256": "22b7a6141654de5d8bda5057af158e4d6572364d904c22501bdffc8514184f07",
+        "max_consecutive_burst_clocks": 12725
+      },
+      "even-negative": {
+        "executed_clocks": 44655,
+        "compared_endpoint_samples": 1357,
+        "output_bits_per_sample": 626,
+        "passed": true,
+        "original_vectors_sha256": "761b37685d9cf1bf70a781db0425aa16426d8700ee49dce9b97bfb5222d3bfcf",
+        "grouped_vectors_sha256": "bedbf524a11febb64a32f4bc05492397c8abe09ba25b9b773f016c207b53819e",
+        "max_consecutive_burst_clocks": 38748
+      }
+    },
+    "executed_clocks": 232008,
+    "compared_endpoint_samples": 6927,
+    "comparison_scope": "packet endpoints only; does not claim every intermediate output compared"
+  },
+  "controller_simulation": {
+    "counts": [
+      1,
+      2,
+      257,
+      65537,
+      1048575
+    ],
+    "contiguous_edges": true,
+    "TX_backpressure_stops_core": true,
+    "invalid_counts_rejected": [
+      0,
+      1048576,
+      4294967295
+    ],
+    "payload_and_CRC_checked": true,
+    "passed": true
+  },
+  "physical_counter_echo_fixture": {
+    "diagnostic_only": true,
+    "scope": "Physical opcode10 clock-delivery fixture; no RED2 core; 32-bit counter plus full payload echo; response is the last pre-edge value",
+    "image_sha256": "21ddc358d803d3fcad2ddb83f569fb9c7e057791d67c9e48924288b316020fd6",
+    "load_result_sha256": "1d5144d35dda7f05cf89c96b141ba5b64ad91526a27ae377f2531ca930e7a096",
+    "script_sha256": "ac2c39227f7660f13b840bf8aed64080dedff06c02bc300192a287e4caeaf22e",
+    "passed": true,
+    "cases": [
+      {
+        "kind": "burst",
+        "count": 1,
+        "sequence": 254,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00007",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00007",
+        "elapsed_seconds": 0.028383982134982944,
+        "passed": true
+      },
+      {
+        "kind": "burst",
+        "count": 2,
+        "sequence": 255,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00005",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00005",
+        "elapsed_seconds": 0.07791337394155562,
+        "passed": true
+      },
+      {
+        "kind": "burst",
+        "count": 257,
+        "sequence": 0,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00104",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC00104",
+        "elapsed_seconds": 0.017642830032855272,
+        "passed": true
+      },
+      {
+        "kind": "burst",
+        "count": 65537,
+        "sequence": 1,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC10103",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABC10103",
+        "elapsed_seconds": 0.03145942301489413,
+        "passed": true
+      },
+      {
+        "kind": "burst",
+        "count": 1048575,
+        "sequence": 2,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10104",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10104",
+        "elapsed_seconds": 0.1278390339575708,
+        "passed": true
+      },
+      {
+        "kind": "invalid_count_then_normal",
+        "invalid_count": 0,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10103",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10103",
+        "passed": true
+      },
+      {
+        "kind": "invalid_count_then_normal",
+        "invalid_count": 1048576,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10102",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10102",
+        "passed": true
+      },
+      {
+        "kind": "invalid_count_then_normal",
+        "invalid_count": 4294967295,
+        "expected": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10101",
+        "actual": "123456789ABCDEF000000000000FEDC0000000000000000000000000000000000000000000000000000000000000000000000ABD10101",
+        "passed": true
+      }
+    ]
+  },
+  "verified_RED2_image_restored": {
+    "started_at_utc": "2026-10-13T23:50:50.012767+00:00",
+    "command": [
+      "openFPGALoader",
+      "--board",
+      "basys3",
+      "--ftdi-serial",
+      "210183735787",
+      "--write-sram",
+      "--bitstream",
+      "/Users/billie/code/billiegoose/asgard/build/red2-basys3-datapath/serializer-byte-move/red2_basys3.bit"
+    ],
+    "usb_serial": "210183735787",
+    "target": "volatile FPGA SRAM",
+    "bitstream_sha256": "dd259c97f70e3edfe084d7e48dd2a541174ae36bd3681c5be26e50853f5f5e37",
+    "build_result_sha256": "e2106c2bd526868d84430bca56256843be726d58174415b1d5728ac7f26224c6",
+    "program_script_sha256": "2bcbea565d93a8d328aa12faaebea96b4fce31a08ae41402875f0c2ad9313a8d",
+    "loader_version": "openFPGALoader v1.1.1",
+    "returncode": 0,
+    "loaded_on_board": true,
+    "finished_at_utc": "2026-10-13T23:50:53.345100+00:00",
+    "load_log_sha256": "9cc9811d718174e174a985b391c1400212422a0be6856103360fb411f079ba44"
+  },
+  "mapped_board_resources": {
+    "top": "red2_basys3",
+    "lut": 17889,
+    "lut_memory": 326,
+    "lut_total": 18215,
+    "unknown_memory_primitives": [],
+    "unaccounted_primitives": [],
+    "flipflops": 8545,
+    "bram18": 21,
+    "bram36": 24,
+    "bram36_equivalent": 34.5,
+    "dsp48": 20,
+    "carry4": 759,
+    "muxf7": 0,
+    "muxf8": 0,
+    "primitives": {
+      "BUFG": 2,
+      "BUFGCE": 1,
+      "CARRY4": 759,
+      "DSP48E1": 20,
+      "FDCE": 2,
+      "FDRE": 8534,
+      "FDSE": 9,
+      "IBUF": 2,
+      "INV": 888,
+      "LUT2": 3332,
+      "LUT3": 3445,
+      "LUT4": 2709,
+      "LUT5": 3267,
+      "LUT6": 5136,
+      "MMCME2_ADV": 1,
+      "OBUF": 9,
+      "RAM256X1S": 50,
+      "RAM64X1S": 126,
+      "RAMB18E1": 21,
+      "RAMB36E1": 24
+    },
+    "basys3_over_budget": {},
+    "within_basys3_resource_limits": true
+  },
+  "mapped_resource_change_vs_verified_image": {
+    "lut_total": 71,
+    "flipflops": 20,
+    "bram36_equivalent": 0,
+    "dsp48": 0
+  },
+  "tests": {
+    "focused_pytest_passed": 57,
+    "Ruff_passed": true,
+    "legacy_UART_simulation_passed": true,
+    "host_rejects_unsupported_or_modified_capability_before_serial": true,
+    "host_records_only_confirmed_endpoints": true
+  },
+  "active_build": {
+    "root": "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared",
+    "driver_pid": null,
+    "phase": "complete",
+    "loads_board_automatically": false
+  },
+  "burst_RED2_routed_timing_passed": true,
+  "burst_RED2_physical_replay_passed": true,
+  "limitations": [
+    "Recorded integer/256-word graph profile and six traces; no exhaustive ISA claim",
+    "Burst replay compares packet endpoints only; the separate verified prior image has complete per-clock physical comparisons",
+    "Existing list-equality execution gap remains unresolved",
+    "Physical LUT count is placement-dependent; the frontend adds 71 mapped LUTs despite the smaller routed site count"
+  ],
+  "artifacts_sha256": {
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/physical-result.json": "4044ee12fac6649291f52965ef4e249fd05867fe076aa0f63e36b7ea6d9c0f5d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/physical-check.log": "da9b51f6af3bf731511bb09536ec862792402c34bef6068523e409ba22b1385b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/check-physical.py": "ac2c39227f7660f13b840bf8aed64080dedff06c02bc300192a287e4caeaf22e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/check-and-restore.py": "33f056f052f6c36b700e24929430e9419d51ec08875e2973399797f796b28304",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/restore-working-image.log": "47b94911a75b2f9196b68783de4392f07dd5291badb8a0f58b180c59430f862f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/build-result.json": "56dd3033de05313c558e06b5771cc84e73e414c740f43c57cb86f4dc0b9b97b9",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/fixture-provenance.json": "78cd425257fc99420b00541a2eabfe5b61cdcf9aaff16852f9c1d00c1cf75267",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/fixture.v": "1e9cf44403cac0f2608066a6b2caf120dbd6d06467a135cdd718903426090a61",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/board-timing.json": "089ecb84f05448f7e49475d1994452e16b90dc19587e3d75863b4845a4cf2bdf",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/board-physical-lut-sites.json": "b043c8d3ddd5ab243510d51d7c7947f2b7303f35d4113934bba84ad8574efd9c",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-selftest/load-result.json": "1d5144d35dda7f05cf89c96b141ba5b64ad91526a27ae377f2531ca930e7a096",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-datapath/serializer-byte-move/load-after-burst-fixture-result.json": "e5b234850da848a4b3fcdf807ca31df8778ae7ab5f53d819454a492d542681d6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/provenance.json": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-resources.json": "aa743014caf93fac4cd4e88b5013ad2285107992ce6c73ed61e283e51b1867f7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-map.log": "fbb21562925b5b1468abda05ab71c2604e0b001030b3930ffa897d13d453a8d0",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/run-physical.py": "be98b19f6a151a67310b1035ae6d388d54bf77bd8d6aaede44f488210810019d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/physical-launch.json": "76999dab0d7f8cb8a4fe88bf8a5c14c23fb67b81f9761ba5eed4c71eb5a4bf5d",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/burst_monitor.py": "51d8e8b0a0b7376470ad622350a7337921dcb493e2a1094a5b6dae7fe63acff4",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/check.py": "69b132a50ef6c9954b9d75689f23212a3c84ae9a56bd87417d4ec1cc516c553e",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/check_burst.py": "19cc179b565af013712c66e0d8cefb93f8b95feacf70a49c4a501eb4c9c04e45",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/burst_check.sv": "368925abf2546640fedae20ac4dafb4925df31b3fc002b45f85b0388628e93a8",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/prepare.py": "d88878e1b0445844985330850be618ac8bfc1b6b5368078467bacd0aacce29d7",
+    "/Users/billie/code/billiegoose/asgard/scripts/boards/red2_basys3/host.py": "cd19e014ff1d0ff81fbf264f7e61d4f5b6c82d6a0c144d4810b5be6ac120144d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-controller-check/burst.log": "e8836c534e26a687a932facb2cce1e737dd94a5b97626562da3f3c2690b47210",
+    "/Users/billie/code/billiegoose/asgard/build/red2-legacy-uart-after-burst/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-core-check/core.log": "c53b1a11b28cfe7a738bedcf4166a0a8c5f666d4e17c89f211067e76e944d6ac",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-core-check/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-core-check/core.sv": "09840c22a3442d3abaf1bea44940826d4739788485a855bcb3f16ba7c46f3008",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-core-check/burst-vectors.txt": "5e4846cab5874f237a0e1f1bc073d552daedec2eea324fd64cc51939227621fb",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-core-check/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-application/vectors.txt": "ba38aaa2f076fef7d4b36fb32db9113c72ecd128021abe6830ac46e6f45b1a4c",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-application/vectors.json": "904bf234c58bc63d6b649217e6a495f0eb2ed4f40f6472e535dd8b7063c281c3",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/lifecycle/core.log": "b4648c74434c1bda6d4753ef4cb9e432f7101d1250baaf11e68bd609fb01a991",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/lifecycle/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/lifecycle/core.sv": "32d863cd5433b734f30d5a9d520ea7c3622ccaa79604072129c8f2fd5ddf0239",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/lifecycle/burst-vectors.txt": "8c51d751978334b259c0952811b601cf499886e926e8204efd25e5feaee61a1a",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/lifecycle/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-lifecycle/vectors.txt": "249a35190350f8fba5f5bbe89591fecf8b6f954f019389c77c1f3baad6b0da96",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-lifecycle/vectors.json": "fdd62c77e2f8d5e0999a4dc38be61bf7be6f9392b04c6400ec5bdb7c90331c52",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/structure/core.log": "a534915800d0b81e0ef1fab3a9c4e667c07e07e31ea38e057e836c4f38cb44e8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/structure/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/structure/core.sv": "2f92677555f5e3540db7ae3b127d22c3587e02b7d7e14bd6ad557926a54acecf",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/structure/burst-vectors.txt": "36223183a97d989a3b0bc62790a32634d15790f10b3705704e989e265bfe455e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/structure/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-structure/vectors.txt": "07ff1e0bc605914d6c0bf205b97b7d6eef7c99a51d3122fdf635e035e1f70571",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-structure/vectors.json": "705fc597cc2e009c87da85bc4876476479a7da4a8c9620b851899e976c46bb9f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/add/core.log": "2187c6ef83a25d79e7353b23b1bc5967d1cc4c48cd900544031585ce93dae873",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/add/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/add/core.sv": "09181c7eba080a049429264048d69597b12bb860a5eaf7d4900df36ce401129f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/add/burst-vectors.txt": "3b577728f62868e2e02910fd77766c5fac2ba48e8ef7d4b5de991777c1ccbbf5",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/add/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-add/vectors.txt": "8ac87d3d5423abf825b2e14817f66f2f866b85f24f5918a1937431b2f59d9194",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-add/vectors.json": "070ab86f2b5b9cdb004789db4f6311fdc3cf6f132519eb00d18a95799de88d18",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/signed-add/core.log": "2187c6ef83a25d79e7353b23b1bc5967d1cc4c48cd900544031585ce93dae873",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/signed-add/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/signed-add/core.sv": "aa8c4bdd6b0e92b018bc61c17d848fa55c5ff85c7a07a10e9420ffe7483f01df",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/signed-add/burst-vectors.txt": "22b7a6141654de5d8bda5057af158e4d6572364d904c22501bdffc8514184f07",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/signed-add/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-signed-add/vectors.txt": "d27a8de9ccc5d87f689a5425a980b3f2cd5189277b6c463fb0d781581829d6dc",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-signed-add/vectors.json": "8fb1295a28c4b4d6c63c2bf999cf607dcd0a7c23253064c2b9c735dfe138ba9c",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/even-negative/core.log": "e7c6c04e7db5bccac302415705924c23743bc26d5c5e88be9401ee4a5393ffec",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/even-negative/uart.log": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/even-negative/core.sv": "549068af231e096d2119f303a5f772eb49ea735a2fb094011c904607756b98c9",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/even-negative/burst-vectors.txt": "bedbf524a11febb64a32f4bc05492397c8abe09ba25b9b773f016c207b53819e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-burst-corpus-check/even-negative/monitor.v": "9168efcee9cf69a7a665596e0b662586eb3d53371c8916192f44568da71e0ca8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-even-negative/vectors.txt": "761b37685d9cf1bf70a781db0425aa16426d8700ee49dce9b97bfb5222d3bfcf",
+    "/Users/billie/code/billiegoose/asgard/build/red2-datapath-sharing/dirty-writeback/rtl-even-negative/vectors.json": "322dbba5862bfb8d028f89049048b1cdfcf15d54249eec73f4863511869f07dd",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-place.log": "786ef1847543fcd138855de0c9940c071bd2749378479cabbaa83bf6712d69c4",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-placed.json": "13e3770fcf6811dc3940e2afe3c6f89face02d0306917112004d64b91786483d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-placed-serializer.json": "631d624920ead748b3df86e6f175c8d76ef605a1af978ed39b941b733c1b9060",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-serializer-moves.json": "9d80ad405dae26dc2851fb6ff69c5cb5429ae5fcb0806c5394ffbee65623077d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-selected-placement.json": "debb09aec7b65f72a21c124275dac9b3a382c4a433707b22da8d05c67a343676",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-clock-names.json": "ab4be0b5c210671c4ebc068f5d23b4a8187c8e2dbf318408d99f1bbfea84050a",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-route.sdc": "b458ef73007a8fa93dc6de67f3c4422d3710e220a8b63514d1665a54147526a8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/qualify-after-build.py": "234c577fa73bad3f842068dbb0d0a2d3a60bfa496602a4c847983e534ae190e8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/run-physical-suite.py": "944f9020ab121950d40c617f5582c75c96ae2988bfe63b609c166320f6fd58f5",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/qualification-launch.json": "4ec687a600bfd3ee0f7b048208d38112e91dac6f193ed63f769aac753baa7dbd",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/build-result.json": "1bbdbb8a872ccc53caad8b612dd82d333120638c75ffd5a0841a00443d6e049e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-route.log": "2ac1f26335faa193e240266af9b4f4641cc9977ce6dfee396898c7047de7bcc2",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-physical-lut-sites.json": "0e1e09664d7330f5721acaec04cf6aed4d323b87017f10b898395cffb1b6d832",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-timing.json": "d3d77c818d6a8121bff76a5c64c174ecdf43d66cc87894825fd8d9df0f78d612",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-route-report.json": "f5842c8d1f9142ccf278341d32f95936154291b75b72799949e777249b8bddab",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/board-routed.json": "c2c479ca49aa45a6f0e00c6ff01a17028bcd9a914794328f27c5e67564bacb96",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/qualification-progress.json": "17e5afad77777e6b4e0326e512174d5f6e0c536d73a1443e73c96a0ef7c69547",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/qualification-driver.log": "40dd1db7b74277c29a0a886f637d3fa84d64686a77dc926c5764ccd6bc697117",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/physical-suite-progress.json": "8a7bc660d946b3b825b8b0afcec6ade6fee0c63e67087cfc01be610ee4ecc71b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/physical-suite-driver.log": "e6f896952ba1b83821195ba2e3771f6fba4c086ad04445bb2a099754650f82ba",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/replay-tools/host.py": "cd19e014ff1d0ff81fbf264f7e61d4f5b6c82d6a0c144d4810b5be6ac120144d",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/replay-tools/burst_monitor.py": "51d8e8b0a0b7376470ad622350a7337921dcb493e2a1094a5b6dae7fe63acff4",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/application-burst-result.json": "2afad640197220fac5416ae3659681467d1efe83ffe34d435323633163f69ddf",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/application-burst-result.progress.json": "8a85226151ae07e8ce339fdda176e31a17106e07ed69916c23d49dd879dd6781",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/application-burst-replay.log": "63a4b359c24ae429fbd87933b2b4015208e47df176001423a22c16ba9511591b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-application-result.json": "bade990fce396d4455e7a151ecdb3f67df654b7c435598606f16f8539e86385f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-application.log": "14a9f6fe18456817f8289c5e3597209bc27aa96521773ecec7e21a83d9812c57",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-application.py": "8cedc74becb158019d8c28580f533de4594f807ee881627d4bb5aa6549451124",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/lifecycle-burst-result.json": "0420f197c89828a8dd319b6c5f64f101ba91177e241e85b7267c5a750548e4de",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/lifecycle-burst-result.progress.json": "0d9e89f9ae3271f98f6638b485c49466dd5b9048a806c704385145927bc9827e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/lifecycle-burst-replay.log": "378ba99710622371c267b7092b2d4e747e2c2f59b36be2a10fea34123d7ae843",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-lifecycle-result.json": "4164d4cee695f1113d4d7a59e7712079b6e5328a085ea3f66f4a2c87c6195b86",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-lifecycle.log": "4e5c9f3d19d70714195d3efb2246a617744c1fa3778b7079b59a22a9176a0c4f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-lifecycle.py": "7f57dba56c331693c18c4f661ca9f1631472f060408410177547cbd768f41b2f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/structure-burst-result.json": "7962c1d315b37cb1523159b303153cc001540f4a7b6d7a934c3d60775fad1201",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/structure-burst-result.progress.json": "6d82bec0abcc8e9fafe2251b8b4ee56f611e7f2db74bfec55d8ad74d11024e61",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/structure-burst-replay.log": "9b4a5c38e808f4a5abcca1c3419753a48bc5aa1744245ed809aaca2a801a29d1",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-structure-result.json": "92606b8860921aa37ddc6947b2a3c13763d155ed553cf4250d68b292e1c59709",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-structure.log": "3be68d05e499df033bc8bc2818dc9375f9b3316e5d54abee48986fd62a5dd6c5",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-structure.py": "1e6d774717c2b0fabe7c1900b1ff239f5c5faf8b060769f5347e532ff2b6e037",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/add-burst-result.json": "e2e7722d7c5412f4cf45e30ad164032035b4d235aae5e6b106340962346e9915",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/add-burst-result.progress.json": "dd4b3565d63d7eb18aa0c2122018a4a8ba17402cb3ab62c173426c363d6799e3",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/add-burst-replay.log": "483d812b860aa2eb816c0cbb9521793080c58edc41d194f2a1602595d2e8c5b7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-add-result.json": "896a200e23c4d8cb9276446e20292c6ee29ab4c6d1ffb2e281fd540b19eb7030",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-add.log": "10fb1ab262273f6282f83073617b5e5a10b571c9b1c6d044971b97a50dac6ec6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-add.py": "0a0dc69f3fa8255776f454c8abda9555822e46eb8483be6e1bfc2c9e71e74216",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/signed-add-burst-result.json": "4aaf61c37d121878cfbb9d3484d8e0723f99cb39e933bfc2341aaf98d68e703a",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/signed-add-burst-result.progress.json": "acd8e861608a6ce9a4707b7577da96e59ff914910becdd460a7eca7996924ac9",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/signed-add-burst-replay.log": "483d812b860aa2eb816c0cbb9521793080c58edc41d194f2a1602595d2e8c5b7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-signed-add-result.json": "04a0334a326c311c57a0732ad4e37aa86511b8a482d81382d2fb9f9ef0ca19e8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-signed-add.log": "10fb1ab262273f6282f83073617b5e5a10b571c9b1c6d044971b97a50dac6ec6",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-signed-add.py": "97dd4c926f05cf243fc799f3fcf1010efb275389619fb3ea9eed0b955ddce60a",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/even-negative-burst-result.json": "6fd1adf1459a959ecec9f1d3b5678d2b32702358230463430914a9b6956ca3fe",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/even-negative-burst-result.progress.json": "3c9e32fa0828844cf388f8cc01b901c73683370c9e710a494b98937ddda4fce5",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/even-negative-burst-replay.log": "dc4c35599a5b44ed11b451b97d1064eea9b5de130e02f63f37e2216d834da16f",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-even-negative-result.json": "b754e29e9496f2db79d37c850ca58763a8bd33980ea4014eceb506088b56eba7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-even-negative.log": "d2a182728fa2225017567d46b624c91a1d67e39473499b399dc74e2c6bc28ba8",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/program-even-negative.py": "73f4ee5bfa48e384502c260954e9b010674ef5258c0932f3661dbf960e5b6897",
+    "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/record-physical-burst.py": "c4863b8123c56f0c86dbf78032627d406e022e79550d7ec26efb2eb5e0a9b1f6"
+  },
+  "updated_at_utc": "2026-10-14T00:47:26.048398+00:00",
+  "placement": {
+    "passed": true,
+    "clock_estimates": {
+      "core_clock": {
+        "estimated_mhz": 12.3,
+        "status": "PASS",
+        "required_mhz": 10.0
+      },
+      "clock": {
+        "estimated_mhz": 12.51,
+        "status": "PASS",
+        "required_mhz": 10.0
+      }
+    },
+    "guarded_monitor_pairs_relocated": 8,
+    "selected_placement_sha256": "631d624920ead748b3df86e6f175c8d76ef605a1af978ed39b941b733c1b9060",
+    "routed_timing_still_required": true
+  },
+  "qualification_runner": {
+    "pid": null,
+    "state": "passed",
+    "progress_file": "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/qualification-progress.json",
+    "loads_board_after_successful_build_only": true,
+    "suite": "All five programs plus lifecycle; fresh SRAM per case; endpoint comparisons only; restore known working image on replay failure"
+  },
+  "physical_RED2_burst_corpus": {
+    "cases": {
+      "application": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "ba38aaa2f076fef7d4b36fb32db9113c72ecd128021abe6830ac46e6f45b1a4c",
+          "expected_clocks": 10683,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 10683,
+          "compared_samples": 1354,
+          "expected_samples": 1354,
+          "last_compared_clock": 10682,
+          "elapsed_seconds": 30.471
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "bade990fce396d4455e7a151ecdb3f67df654b7c435598606f16f8539e86385f"
+      },
+      "lifecycle": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "249a35190350f8fba5f5bbe89591fecf8b6f954f019389c77c1f3baad6b0da96",
+          "expected_clocks": 1018,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 1018,
+          "compared_samples": 21,
+          "expected_samples": 21,
+          "last_compared_clock": 1017,
+          "elapsed_seconds": 0.454
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "4164d4cee695f1113d4d7a59e7712079b6e5328a085ea3f66f4a2c87c6195b86"
+      },
+      "structure": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "07ff1e0bc605914d6c0bf205b97b7d6eef7c99a51d3122fdf635e035e1f70571",
+          "expected_clocks": 123200,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 123200,
+          "compared_samples": 1445,
+          "expected_samples": 1445,
+          "last_compared_clock": 123199,
+          "elapsed_seconds": 33.332
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "92606b8860921aa37ddc6947b2a3c13763d155ed553cf4250d68b292e1c59709"
+      },
+      "add": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "8ac87d3d5423abf825b2e14817f66f2f866b85f24f5918a1937431b2f59d9194",
+          "expected_clocks": 26226,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 26226,
+          "compared_samples": 1375,
+          "expected_samples": 1375,
+          "last_compared_clock": 26225,
+          "elapsed_seconds": 31.558
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "896a200e23c4d8cb9276446e20292c6ee29ab4c6d1ffb2e281fd540b19eb7030"
+      },
+      "signed-add": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "d27a8de9ccc5d87f689a5425a980b3f2cd5189277b6c463fb0d781581829d6dc",
+          "expected_clocks": 26226,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 26226,
+          "compared_samples": 1375,
+          "expected_samples": 1375,
+          "last_compared_clock": 26225,
+          "elapsed_seconds": 31.188
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "04a0334a326c311c57a0732ad4e37aa86511b8a482d81382d2fb9f9ef0ca19e8"
+      },
+      "even-negative": {
+        "result": {
+          "port": "/dev/cu.usbserial-2101837357871",
+          "candidate_source_sha256": "f97b169a1610f0235fed2bf3f701d3989e1567daa97ce668a36cc2e5403195e8",
+          "prepared_provenance_sha256": "58e05b28627d0da2b065806c2caee12b40ff8c70e395ef619c6012a83164878c",
+          "vectors_sha256": "761b37685d9cf1bf70a781db0425aa16426d8700ee49dce9b97bfb5222d3bfcf",
+          "expected_clocks": 44655,
+          "completed_pass": true,
+          "burst_clock": true,
+          "comparison_scope": "packet endpoints only",
+          "executed_clock_count_scope": "confirmed packets; lower bound on failure",
+          "executed_clocks": 44655,
+          "compared_samples": 1357,
+          "expected_samples": 1357,
+          "last_compared_clock": 44654,
+          "elapsed_seconds": 32.551
+        },
+        "all_output_bits_per_endpoint": 626,
+        "fresh_SRAM_load_result_sha256": "b754e29e9496f2db79d37c850ca58763a8bd33980ea4014eceb506088b56eba7"
+      }
+    },
+    "executed_clocks": 232008,
+    "compared_endpoint_samples": 6927,
+    "comparison_scope": "Every 626-bit packet endpoint; intermediate burst outputs are not compared",
+    "fresh_SRAM_per_case": true,
+    "no_implicit_UART_retries": true,
+    "passed": true
+  },
+  "routed_resources": {
+    "placed_netlist_sha256": "631d624920ead748b3df86e6f175c8d76ef605a1af978ed39b941b733c1b9060",
+    "routed_netlist_sha256": "c2c479ca49aa45a6f0e00c6ff01a17028bcd9a914794328f27c5e67564bacb96",
+    "tilegrid_sha256": "84d4da13bc1bbe8da3f18ef4f514473de576c46e2d7e49ca89a58e9cab3cca3e",
+    "preserved_cell_placements": 33222,
+    "lut_half_cells": 23675,
+    "unique_physical_lut_sites": 17932,
+    "basys3_lut_limit": 20800,
+    "within_basys3_physical_lut_limit": true,
+    "normalization": "physical site/BEL names; merge A5LUT/A6LUT only in identical site"
+  },
+  "routed_clocks": {
+    "core_clock": {
+      "achieved_mhz": 10.45,
+      "status": "PASS",
+      "required_mhz": 10.0
+    },
+    "clock": {
+      "achieved_mhz": 10.67,
+      "status": "PASS",
+      "required_mhz": 10.0
+    }
+  },
+  "current_qualified_RED2_image": {
+    "bitstream_sha256": "5e88122cefd085717d63258192d5fd60f3b9ab10e2ed8bc0e71d5c088b8a8df5",
+    "last_successful_SRAM_load_result": "/Users/billie/code/billiegoose/asgard/build/red2-basys3-burst-prepared/load-even-negative-result.json",
+    "loaded_on_board": true,
+    "configured_core_clock_mhz": 10
+  },
+  "replay_elapsed_comparison": {
+    "prior_per_clock_host_seconds": 5689.291,
+    "burst_endpoint_host_seconds": 159.554,
+    "host_elapsed_speedup": 35.66,
+    "scope": "Recorded host replay elapsed, excludes SRAM programming; kernel frequency and core logic unchanged"
+  }
+}

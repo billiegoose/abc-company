@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "asgard"
+version = "0.1.0"
+description = "Executable Python specification for Hilton's THOR graph reducer."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
+authors = [{ name = "Billie" }]
+dependencies = []
+
+[project.scripts]
+thor = "thor_interpreter.cli:main"
+abs = "abstract_red2_machine.cli:main"
+con = "concrete_red2_machine.cli:main"
+
+[dependency-groups]
+dev = [
+  "mypy>=1.17.1",
+  "pytest>=8.4.1",
+  "pytest-xdist>=3.8.0",
+  "ruff>=0.12.9",
+]
+fpga = [
+    "setuptools==84.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = [
+  "src/lib/thor",
+  "src/lib/red2",
+  "src/machines/thor_interpreter",
+  "src/machines/abstract_red2_machine",
+  "src/machines/concrete_red2_machine",
+  "src/machines/synthesizable_red2_machine",
+]
+
+[tool.pytest.ini_options]
+addopts = ["--strict-config", "--strict-markers"]
+testpaths = ["tests"]
+markers = [
+  "stress: long-horizon, benchmark, or large-workload regression coverage",
+]
+
+[tool.ruff]
+line-length = 88
+src = ["src/lib", "src/machines", "tests"]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "B",
+  "E",
+  "F",
+  "I",
+  "N",
+  "RUF",
+  "UP",
+  "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/machines/synthesizable_red2_machine/machine.py" = ["N802"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["src/lib", "src/machines", "tests"]
