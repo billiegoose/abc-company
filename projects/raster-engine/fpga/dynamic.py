@@ -30,7 +30,7 @@ def make_dynamic(*, stripes=False):
         render_sig: Reg[vga_timing_signals_t]
         # VGA counter carry propagation must finish before the scheduler's
         # next-row arithmetic, tag checks and producer start muxes.
-        status = schedule(beam, enabled, pending)
+        status = schedule(beam, enabled, pending, uint1_t(0))
         pending = producer(status.job)
         # Keep deadline/ownership decisions off the FIFO and RAM control
         # paths. Delay beam coordinates with the complete write/status bundle

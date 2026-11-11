@@ -7,6 +7,7 @@ from fpga.scene_loader import assets_t
 from fpga.scene_memory import make_scene_memory
 from fpga.compositor import composite, lane_write_t
 from fpga.format import WIDTH, HEIGHT
+from hardware.font_v2.loader import font_v2_load_t
 
 uint69_t = make_uint_t(69)
 uint80_t = make_uint_t(80)
@@ -17,7 +18,7 @@ def make_scene_y(program=None):
     descriptors, _ = make_ram(uint69_t, 64, ports=('w', 'r'), read_latency=1)
 
     @hw_func
-    def produce(job: y_job_t, load: assets_t) -> y_result_t:
+    def produce(job: y_job_t, load: assets_t, font_load: font_v2_load_t) -> y_result_t:
         phase: Reg[uint4_t] = 0
         row: Reg[uint11_t] = 0
         epoch: Reg[uint2_t] = 0
@@ -27,9 +28,9 @@ def make_scene_y(program=None):
         drain: Reg[uint3_t] = 0
         event_word: Reg[uint80_t] = 0
         event_valid: Reg[uint1_t] = 0
-        prepared: Reg[uint69_t[4]]
-        prepared_lane: Reg[uint6_t[4]]
-        prepared_valid: Reg[uint4_t] = 0
+        prepared: Reg[uint69_t[9]]
+        prepared_lane: Reg[uint6_t[9]]
+        prepared_valid: Reg[uint9_t] = 0
         refresh: Reg[uint2_t] = 0
         lane_write: Reg[lane_write_t]
         x: Reg[uint11_t] = 0
@@ -48,9 +49,9 @@ def make_scene_y(program=None):
         checked_solid: Reg[uint1_t] = 0
         checked_limit: Reg[uint14_t] = 0
         old_phase: uint4_t = phase
-        old_prepared: uint69_t = prepared[3]
-        old_prepared_lane: uint6_t = prepared_lane[3]
-        old_prepared_valid: uint1_t = prepared_valid[3]
+        old_prepared: uint69_t = prepared[8]
+        old_prepared_lane: uint6_t = prepared_lane[8]
+        old_prepared_valid: uint1_t = prepared_valid[8]
         old_write: lane_write_t = lane_write
         valid: uint1_t = 0
         end_x: uint11_t = 0
@@ -71,13 +72,12 @@ def make_scene_y(program=None):
         checked_limit = check_limit
         check_valid = descriptor_write & (old_phase != 1)
         check_height = uint11_t(event_word[43:33]) - uint11_t(event_word[32:22])
-        check_base = event_word[63:51]
+        check_base = uint13_t(event_word[55:51])
         check_solid = event_word[50]
-        check_limit = load.font_count
+        check_limit = 32
         check_bad = ((event_word[10:0] >= event_word[21:11]) | (event_word[21:11] > WIDTH) |
                      (event_word[32:22] != row) | (event_word[43:33] <= row) |
-                     (event_word[43:33] > HEIGHT) | (event_word[49:44] == 0) | (event_word[68:64] > 20) |
-                     ((~event_word[50]) & (event_word[63:51] < load.font_index_base)))
+                     (event_word[43:33] > HEIGHT) | (event_word[49:44] == 0) | (event_word[68:64] > 20))
         if old_phase == 1:
             descriptor_write = 1
             descriptor_address = lane_index
@@ -85,19 +85,23 @@ def make_scene_y(program=None):
         desc = descriptors(descriptors.p0_in_t(addr=descriptor_address, wr_data=descriptor_word,
                                               wr_en=descriptor_write, valid=1),
                            descriptors.p1_in_t(addr=lane_index, valid=(old_phase == 7) & (refresh == 0) & (~clear)))
-        glyph_address: uint13_t = uint13_t(desc.p1.rd_data[63:51]) + uint13_t(row) - uint13_t(desc.p1.rd_data[32:22])
+        local_y: uint5_t = uint5_t(desc.p1.rd_data[55:51]) + uint5_t(row) - uint5_t(desc.p1.rd_data[32:22])
+        glyph_address: uint13_t = (uint13_t(desc.p1.rd_data[63:56]) << 5) | uint13_t(local_y)
         table_address: uint11_t = row
         if old_phase == 3:
             table_address = row + 1
-        resources = memory(load, table_address, ((old_phase == 2) | (old_phase == 3)) & (~clear),
-                           uint12_t(pointer), (old_phase == 5) & (~clear),
-                           glyph_address, desc.p1.valid & (~clear))
-        for i in range(3):
-            prepared[3-i] = prepared[2-i]
-            prepared_lane[3-i] = prepared_lane[2-i]
+        if job.start:
+            table_address = job.row
+        table_read: uint1_t = (((old_phase == 2) | (old_phase == 3)) & (~clear)) | job.start
+        resources = memory(load, table_address, table_read,
+                           uint12_t(pointer), ((old_phase == 5) | ((old_phase == 11) & (pointer != stop))) & (~clear),
+                           glyph_address, desc.p1.valid & (~clear), font_load)
+        for i in range(8):
+            prepared[8-i] = prepared[7-i]
+            prepared_lane[8-i] = prepared_lane[7-i]
         prepared[0] = desc.p1.rd_data
         prepared_lane[0] = desc.p1.addr
-        prepared_valid = (prepared_valid << 1) | uint4_t(desc.p1.valid & (~clear))
+        prepared_valid = (prepared_valid << 1) | uint9_t(desc.p1.valid & (~clear))
         if clear:
             prepared_valid = 0
         lane_layer: uint6_t = old_prepared[49:44]
@@ -130,7 +134,8 @@ def make_scene_y(program=None):
             fault = 0
             event_valid = 0
             prepared_valid = 0
-            phase = 2
+            # Nonzero jobs launch their first Y-pointer read with start.
+            phase = 3
             if job.row == 0:
                 phase = 1
         elif not job.cancel:
@@ -149,20 +154,24 @@ def make_scene_y(program=None):
                     stop = uint13_t(resources.row)
                     phase = 11
             elif old_phase == 11:
-                # Row addresses are monotonic (checked during loading).
-                # End the BRAM path at stop before deciding whether the
-                # range is empty; no wide comparison drives the FSM here.
+                # Both bounds are registered. Launch the first event here
+                # while deciding the range, avoiding a spare setup clock.
                 drain = 0
                 phase = 6
                 if pointer != stop:
+                    pointer = pointer + 1
                     phase = 5
+                    if pointer == stop:
+                        phase = 6
             elif old_phase == 5:
                 pointer = pointer + 1
                 if pointer == stop:
                     drain = 0
                     phase = 6
             elif old_phase == 6:
-                if drain == 3:
+                # Two drain clocks let the last event reach the descriptor
+                # write port before lane zero is read (including lane reuse).
+                if drain == 1:
                     lane_index = 0
                     refresh = 0
                     phase = 7
@@ -183,7 +192,7 @@ def make_scene_y(program=None):
                 if x == WIDTH:
                     phase = 10
 
-            if event_fault | (resources.font_error & old_prepared_valid & (~old_prepared[50]) & (lane_layer != 0)):
+            if event_fault:
                 fault = 1
             if final:
                 valid = 1

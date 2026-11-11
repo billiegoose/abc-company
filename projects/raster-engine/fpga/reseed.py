@@ -25,9 +25,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('seed', type=int)
     parser.add_argument('--pack', action='store_true', help='pack and record an already routed, passing seed')
+    parser.add_argument('--timing-ripup', action='store_true', help='use nextpnr timing-driven routing ripup')
+    parser.add_argument('--timing-weight', type=int, help='override nextpnr placement timing weight')
     args = parser.parse_args()
     if args.seed < 2:
         parser.error('Use a positive alternate seed (2 or greater)')
+    if args.timing_weight is not None and args.timing_weight < 1:
+        parser.error('--timing-weight must be positive')
     tool_root = Path(shutil.which('fpgatool')).resolve().parent
     sys.path.insert(0, str(tool_root))
     import fpgatool as tool
@@ -42,6 +46,15 @@ def main():
               'pins': sha(tool_root/'boards/basys3/pins.xdc'),
               'hardware': {name: sha(staged/name) for name in sorted(HARDWARE_SOURCES)}}
     prefix = f'top-seed{args.seed}'
+    options = {}
+    if args.timing_ripup:
+        prefix += '-ripup'
+        options['timing_ripup'] = True
+    if args.timing_weight is not None:
+        prefix += f'-weight{args.timing_weight}'
+        options['timing_weight'] = args.timing_weight
+    if options:
+        inputs['route_options'] = options
     log = mapped/(prefix+'.log')
     manifest = mapped/(prefix+'.json')
     inside = '/workspace/'+mapped.relative_to(tool_root).as_posix()
@@ -49,6 +62,10 @@ def main():
     route = shlex.split(command.split('&>>')[0])
     route[route.index('--seed')+1] = str(args.seed)
     route[route.index('--fasm')+1] = prefix+'.fasm'
+    if args.timing_ripup:
+        route.append('--tmg-ripup')
+    if args.timing_weight is not None:
+        route.extend(['--placer-heap-timingweight', str(args.timing_weight)])
 
     def run(script, output):
         path = mapped/(prefix+'-command.sh')
@@ -88,13 +105,16 @@ def main():
     for target in [directory/'raster_scene.bit', destination/'raster_scene.bit', mapped/'top.bit']:
         shutil.copy2(mapped/(prefix+'.bit'), target)
     original = mapped/'open_tools_final.log'
-    shutil.copy2(original, mapped/'open_tools_final_seed1.log')
+    if original.is_file():
+        shutil.copy2(original, mapped/'open_tools_final_seed1.log')
     shutil.copy2(log, original)
     shutil.copy2(log, destination/'scene-timing.log')
     shutil.copy2(mapped/(prefix+'-pack.fasm'), mapped/'top.fasm')
     shutil.copy2(mapped/(prefix+'.frames'), mapped/'top.frames')
     info = dict(producer='scene', route_seed=args.seed, bitstream_sha256=sha(destination/'raster_scene.bit'),
                 clocks=clocks, memory=memory, routing_inputs=inputs)
+    if options:
+        info['route_options'] = options
     for target in [directory/'producer.json', destination/'scene-build.json']:
         target.write_text(json.dumps(info, indent=2)+'\n')
     print(json.dumps(info, indent=2))

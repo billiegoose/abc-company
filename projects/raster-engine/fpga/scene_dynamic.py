@@ -2,11 +2,12 @@
 """Fixed-palette RECT/TEXT producer connected to the two X buffers."""
 from pypeline import *
 from vga.types import vga_timing_signals_t
-from fpga.pingpong import schedule, y_result_t, y_job_t
+from fpga.pingpong import schedule_decoded, decode_schedule, schedule_timing_t, y_result_t, y_job_t
 from fpga.scene_loader import assets_t
 from fpga.scene_y import make_scene_y
 from fpga.scanout import make_scanout, scanout_t
 from fpga.loader import load_t
+from hardware.font_v2.loader import font_v2_load_t
 
 
 @struct
@@ -24,17 +25,22 @@ def make_scene_engine(program=None):
     draw = make_scanout(palette_init=None if program is None else program[0], buffered=True)
 
     @hw_func
-    def engine(sig: vga_timing_signals_t, assets: assets_t, enabled: uint1_t) -> scene_output_t:
+    def engine(sig: vga_timing_signals_t, assets: assets_t, enabled: uint1_t, font: font_v2_load_t) -> scene_output_t:
         pending: Reg[y_result_t]
         producer_job: Reg[y_job_t]
         beam: Reg[vga_timing_signals_t]
+        schedule_timing: Reg[schedule_timing_t]
         render_sig: Reg[vga_timing_signals_t]
         render_load: Reg[load_t]
         scanout_fault: Reg[uint1_t] = 0
-        state = schedule(beam, enabled & assets.ready & (~assets.error), pending)
+        previous_font_ready: Reg[uint1_t] = 0
+        font_blank: Reg[uint1_t] = 0
+        font_restart: uint1_t = font.ready & (~previous_font_ready) & font_blank
+        previous_font_ready = font.ready
+        state = schedule_decoded(schedule_timing, enabled & assets.ready & font.ready & (~assets.error), pending, font_restart)
         # Ownership checks must end before producer controls fan out to all
         # 64 lanes. The extra job clock is included in the line budget.
-        pending = producer(producer_job, assets)
+        pending = producer(producer_job, assets, font)
         producer_job = state.job
         output = draw(render_sig, render_load)
         # A frame boundary resets the consumer's per-frame ready state.
@@ -54,6 +60,13 @@ def make_scene_engine(program=None):
                              run_count=4096, palette_write=assets.palette_write, row_write=0,
                              run_write=state.load.run_write, index=write_index, data=write_data)
         render_sig = beam
+        # This predicate and beam capture the same input cycle. Keeping the
+        # range comparison out of schedule's priority/commit path preserves
+        # the ready-edge restart semantics without a long beam-to-control path.
+        font_blank = (sig.pos.y >= 1080) & (sig.pos.y < 1124)
+        # Decode next-row arithmetic before the beam register so buffer
+        # ownership and publication do not include a same-cycle row adder.
+        schedule_timing = decode_schedule(sig)
         beam = sig
         return scene_output_t(scanout=observed, deadline=state.deadline, invalid=state.invalid,
                               ready=state.load.ready, job=state.job, busy=state.busy)

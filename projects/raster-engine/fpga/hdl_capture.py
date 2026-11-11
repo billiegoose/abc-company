@@ -7,6 +7,7 @@ This changes only the host wait; the DUT and VGA monitor remain unchanged.
 import os
 from pathlib import Path
 import queue
+import resource
 import socket
 import subprocess
 import sys
@@ -15,6 +16,21 @@ import time
 
 
 def capture(tool_root, source, screenshot, timeout=600):
+    # macOS fixes Python's stack reservation at exec time. Verilator needs
+    # more than the default 8 MiB for this netlist; launch the compiler runner
+    # through a shell with the larger limit already set before Python starts.
+    soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+    if sys.platform == 'darwin' and soft != resource.RLIM_INFINITY and soft < 32*1024*1024:
+        kilobytes = 65532 if hard == resource.RLIM_INFINITY else min(65532, hard//1024)
+        if kilobytes < 32768:
+            raise ValueError('HDL compilation requires a stack hard limit of at least 32 MiB')
+        code = ('import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); '
+                'from fpga.hdl_capture import capture; '
+                'capture(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[5]))')
+        subprocess.run(['/bin/bash', '-c', 'ulimit -s '+str(kilobytes)+' && exec "$@"',
+            'scene-hdl', sys.executable, '-c', code, str(Path(__file__).resolve().parents[1]),
+            str(tool_root), str(source), str(screenshot), str(timeout)], check=True)
+        return
     sys.path.insert(0, str(tool_root))
     from simulation.compiled import build, read_stream, stop
     binary = build(source, tool_root/'.fpgatool/cache/PipelineC')

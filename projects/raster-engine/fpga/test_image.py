@@ -119,6 +119,38 @@ class ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'parity output'):
                 verify_data_lanes(path, all_memories=True)
 
+    def test_scene_audit_allows_only_the_upstream_font_parity_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'mapped.json'
+            cells = {f'core.{bank}_ram': {'type': 'RAMB18E1', 'connections':
+                     {'DIPADIP': ['0']*2, 'DIPBDIP': ['0']*2}}
+                     for bank in ('run_low', 'run_mid', 'run_high')}
+            font = {'type': 'RAMB36E1', 'parameters':
+                    {key: format(value, '032b') for key, value in
+                     (('READ_WIDTH_A', 36), ('READ_WIDTH_B', 36),
+                      ('WRITE_WIDTH_A', 36), ('WRITE_WIDTH_B', 0))},
+                    'connections': {'DIADI': list(range(29))+['0']*3,
+                        'DIPADIP': [29, 30, 31, '0'], 'DIBDI': ['0']*32,
+                        'DIPBDIP': ['0']*4, 'DOPBDOP': [100, 101, 102, 103]}}
+            cells['core.ram_scene_font_py_l1.ram_mem.0.0'] = font
+            cells['font_reader'] = {'type': 'LUT3',
+                'connections': {'I': [100, 101, 102]}, 'port_directions': {'I': 'input'}}
+            def write():
+                path.write_text(json.dumps({'modules': {'top': {'cells': cells}}}))
+            write()
+            result = verify_data_lanes(path, all_memories=True)
+            self.assertEqual((result['font_bram36_blocks'], result['font_parity_payload_bits'],
+                              result['scene_parity_payload_bits']), (1, 3, 0))
+            font['connections']['DIPBDIP'][0] = 42
+            write()
+            with self.assertRaisesRegex(ValueError, 'font BRAM mapping'):
+                verify_data_lanes(path, all_memories=True)
+            font['connections']['DIPBDIP'][0] = '0'
+            cells['core.run_low_ram']['connections']['DIPADIP'][0] = 42
+            write()
+            with self.assertRaisesRegex(ValueError, 'parity input'):
+                verify_data_lanes(path, all_memories=True)
+
     def test_dynamic_programming_requires_the_verified_producer_and_bitstream(self):
         import hashlib
         with tempfile.TemporaryDirectory() as directory:

@@ -1,60 +1,33 @@
-"""Lower RECT/TEXT scenes to Y events and a reusable binary glyph ROM.
+"""Lower RECT/TEXT scenes to Y events referencing an independent RFV2 font.
 
 Text layout (UTF-8, wrapping and kerning) is a compiler operation. The FPGA
 fetches glyph rows, clips masks, composites layers and builds X programs.
 No visible scanlines or X programs are stored in this representation.
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import heapq
 import struct
 from fpga.format import WIDTH, HEIGHT
 from fpga.image import rgb444
+from fpga.font_v2 import load_font
 
-MAGIC = 0x33305952  # RY03
+MAGIC = 0x34305952  # RY04
 PALETTE_OFFSET = 0x100
 ROWS_OFFSET = 0x200
 EVENTS_OFFSET = 0x1000
-FONT_OFFSET = 0xb000
 EVENT_CAPACITY = 4096
-FONT_CAPACITY = 2048
-PATTERN_CAPACITY = 512
 LANES = 64
 
 
-def compress_font(rows):
-    """Pack unique 21-bit patterns and row IDs into one 2048 x 16-bit bank."""
-    if not rows:
-        return (), 0
-    patterns, ids, lookup = [], [], {}
-    for row in rows:
-        if not 0 <= row < (1 << 21):
-            raise ValueError('Glyph row exceeds 21 pixels')
-        if row not in lookup:
-            lookup[row] = len(patterns)
-            patterns.append(row)
-        ids.append(lookup[row])
-    if len(patterns) > PATTERN_CAPACITY:
-        raise ValueError('Compressed font exceeds 512 unique row patterns')
-    raw = b''.join(row.to_bytes(3, 'little') for row in patterns)
-    raw += b'\0' * (len(raw) % 2)
-    dictionary = struct.unpack('<'+'H'*(len(raw)//2), raw)
-    words = dictionary+tuple(ids)
-    if len(words) > FONT_CAPACITY:
-        raise ValueError('Compressed font exceeds 2,048 words')
-    return words, len(dictionary)
-
-
-def font_row(words, address):
-    """Independent unpacker for host verification; address indexes a row ID."""
-    row_id = words[address]
-    offset = row_id*3
-    word = offset//2
-    joined = words[word] | (words[word+1] << 16)
-    return (joined >> (8*(offset % 2))) & 0x1fffff
+def font_row(font, address):
+    """Decode the event's (glyph ID, local Y) reference using the RFV2 asset."""
+    glyph = address >> 5
+    width = (font.metadata[glyph] >> 26) & 31
+    return font.rows[glyph][address & 31] & ((1 << width)-1)
 
 
 def pack_event(lane, p):
-    font_start = 0 if p.solid else p.glyph+p.top-p.glyph_y
+    font_start = 0 if p.solid else (p.glyph << 5)+p.top-p.glyph_y
     return (p.left | (p.right << 11) | (p.top << 22) | (p.bottom << 33) |
             (p.layer << 44) | (int(p.solid) << 50) | (font_start << 51) |
             (p.shift << 64) | (lane << 69))
@@ -64,9 +37,8 @@ def square_scene(scene):
     return dict(scene, shapes=[dict(s, radius=0) for s in scene.get('shapes', [])], paletteEvents=[])
 
 
-def placed_glyphs(spec, buffers):
-    from binary_text import (TextSource, decode_utf8, metadata,
-                             kerning_adjustment, SPACING, LINE_ADVANCE)
+def placed_glyphs(spec, buffers, font):
+    from binary_text import TextSource, decode_utf8, LINE_ADVANCE
     source = TextSource.create(spec, buffers)
     index, forced, line = 0, -1, 0
     while index < len(source.data) and line*LINE_ADVANCE < spec['h']:
@@ -78,11 +50,12 @@ def placed_glyphs(spec, buffers):
                 break
             if code is None:
                 continue
-            meta = metadata(code)
-            if not meta['valid']:
-                code, meta = 0, metadata(0)
-            origin = max([0]+[old_x+old_meta['width']+SPACING-kerning_adjustment(old_meta, meta)
-                              for _, old_x, old_meta in history])
+            if code < 32:
+                continue
+            glyph = font.mapping.get(code, 0)
+            meta = dict(width=(font.metadata[glyph] >> 26) & 31)
+            origin = max([0]+[old_x+font.advance(old_glyph, glyph, font.spacing)
+                              for old_glyph, old_x in history])
             if origin+meta['width'] > spec['w']:
                 if meta['width'] > spec['w'] and byte_index == forced:
                     origin = 0
@@ -91,8 +64,8 @@ def placed_glyphs(spec, buffers):
                     if meta['width'] > spec['w']:
                         following_forced = byte_index
                     break
-            yield code, spec['x']+origin, spec['y']+line*LINE_ADVANCE
-            history = (history+[(code, origin, meta)])[-2:]
+            yield glyph, spec['x']+origin, spec['y']+line*LINE_ADVANCE
+            history = (history+[(glyph, origin)])[-2:]
         forced = following_forced
         line += 1
 
@@ -116,34 +89,33 @@ class SceneProgram:
     primitives: tuple
     events: tuple
     rows: tuple
-    font: tuple
+    font: object
     lanes: int
     metrics: dict
-    font_index_base: int = 0
 
     def to_bytes(self):
         sections = [(PALETTE_OFFSET, struct.pack('<64H', *self.palette)),
                     (ROWS_OFFSET, struct.pack('<1081H', *self.rows)),
-                    (EVENTS_OFFSET, b''.join(pack_event(lane, p).to_bytes(10, 'little') for lane, p in self.events)),
-                    (FONT_OFFSET, struct.pack('<'+'H'*len(self.font), *self.font))]
-        data = bytearray(FONT_OFFSET+2*len(self.font))
+                    (EVENTS_OFFSET, b''.join(pack_event(lane, p).to_bytes(10, 'little') for lane, p in self.events))]
+        data = bytearray(EVENTS_OFFSET+10*len(self.events))
         checksum = sum(sum(raw) for _, raw in sections) & 0xffffffff
         struct.pack_into('<8I', data, 0, MAGIC, WIDTH | (HEIGHT << 16),
-                         len(self.events), len(self.font), checksum, self.lanes, self.font_index_base, 0)
+                         len(self.events), 0, checksum, self.lanes, 0, 0)
         for offset, raw in sections:
             data[offset:offset+len(raw)] = raw
         return bytes(data)
 
 
-def compile_scene(scene):
-    from binary_text import normalize_text, metadata, glyph_row
+def compile_scene(scene, font=None):
+    from binary_text import normalize_text
+    font = load_font() if font is None else font
     from engine import canvas_size, normalize_rect
     if canvas_size(scene) != (WIDTH, HEIGHT):
         raise ValueError('Dynamic engine requires 1920 × 1080')
     palette = tuple(rgb444(c) for c in scene['palette'])
     if len(palette) != 64:
         raise ValueError('Expected 64 palette entries')
-    codes, font, primitives = {}, [], []
+    codes, primitives = set(), []
     for shape in scene.get('shapes', []):
         r = normalize_rect(shape)
         if not 0 <= r['y'] < HEIGHT:
@@ -156,20 +128,14 @@ def compile_scene(scene):
         spec = normalize_text(raw)
         if not 0 <= spec['y'] < HEIGHT or not spec['w'] or not spec['h']:
             continue
-        for code, x, y in placed_glyphs(spec, scene.get('textBuffers', {})):
-            m = metadata(code)
-            top, bottom = max(0, y+m['top']), min(HEIGHT, spec['y']+spec['h'], y+m['top']+m['height'])
+        for code, x, y in placed_glyphs(spec, scene.get('textBuffers', {}), font):
+            top, bottom = max(0, y), min(HEIGHT, spec['y']+spec['h'], y+32)
             left, right = max(0, x), min(WIDTH, spec['x']+spec['w'], x+21)
             if top >= bottom or left >= right:
                 continue
-            if code not in codes:
-                codes[code] = len(font)
-                font.extend(glyph_row(code, row) for row in range(m['top'], m['top']+m['height']))
+            codes.add(code)
             primitives.append(Primitive(top, bottom, left, right, spec['layer'], False,
-                                        codes[code], y+m['top'], left-x))
-    font_rows = len(font)
-    font, font_index_base = compress_font(font)
-    primitives = [replace(p, glyph=p.glyph+font_index_base) if not p.solid else p for p in primitives]
+                                        code, y, left-x))
     # Interval coloring assigns a physical lane only for the rows on which
     # a primitive is alive. Glyph overlap remains independent and transparent.
     active, free, lanes = [], [], 0
@@ -191,35 +157,31 @@ def compile_scene(scene):
         events.extend(bucket)
     row_active = [sum(p.top <= y < p.bottom for p in primitives) for y in range(HEIGHT)]
     metrics = dict(primitives=len(primitives), glyphs=len(codes), lanes=lanes,
-                   font_rows=font_rows, font_words=len(font), font_index_base=font_index_base,
+                   font_words=1024, font_bytes=len(font.binary),
                    peak_events=max(map(len, buckets)), peak_active=max(row_active, default=0))
     if lanes > LANES or len(events) > EVENT_CAPACITY:
         raise ValueError('Dynamic scene exceeds 64 active primitives, 4,096 events')
     metrics['worst_setup_records'] = max((len(b)+LANES for b in buckets), default=LANES)
-    return SceneProgram(palette, tuple(primitives), tuple(events), tuple(rows), tuple(font), max(1, lanes), metrics, font_index_base)
+    return SceneProgram(palette, tuple(primitives), tuple(events), tuple(rows), font, max(1, lanes), metrics)
 
 
-def decode_scene(data):
-    if len(data) < FONT_OFFSET:
+def decode_scene(data, font=None):
+    font = load_font() if font is None else font
+    if len(data) < EVENTS_OFFSET:
         raise ValueError('Truncated Y program')
     magic, dimensions, event_count, font_count, checksum, lanes, font_index_base, reserved1 = struct.unpack_from('<8I', data)
     if (magic != MAGIC or dimensions != WIDTH | (HEIGHT << 16) or reserved1 or
-            not 0 <= event_count <= EVENT_CAPACITY or not 0 <= font_count <= FONT_CAPACITY or
-            not 1 <= lanes <= LANES or len(data) != FONT_OFFSET+2*font_count):
+            not 0 <= event_count <= EVENT_CAPACITY or font_count != 0 or font_index_base != 0 or
+            not 1 <= lanes <= LANES or len(data) != EVENTS_OFFSET+10*event_count):
         raise ValueError('Invalid Y-program header')
     palette = struct.unpack_from('<64H', data, PALETTE_OFFSET)
     rows = struct.unpack_from('<1081H', data, ROWS_OFFSET)
     events = tuple(int.from_bytes(data[EVENTS_OFFSET+10*i:EVENTS_OFFSET+10*i+10], 'little') for i in range(event_count))
-    font = struct.unpack_from('<'+'H'*font_count, data, FONT_OFFSET)
-    sections = ((PALETTE_OFFSET, 128), (ROWS_OFFSET, 2162), (EVENTS_OFFSET, 10*event_count), (FONT_OFFSET, 2*font_count))
+    sections = ((PALETTE_OFFSET, 128), (ROWS_OFFSET, 2162), (EVENTS_OFFSET, 10*event_count))
     if sum(sum(data[o:o+n]) for o, n in sections) & 0xffffffff != checksum:
         raise ValueError('Y-program checksum mismatch')
     if (any(c > 4095 for c in palette) or rows[0] != 0 or rows[-1] != event_count or
-            any(a > b or b > event_count for a, b in zip(rows, rows[1:])) or
-            not 0 <= font_index_base <= min(768, font_count) or
-            (font_count != 0 and font_index_base == 0) or
-            any(row_id >= PATTERN_CAPACITY or row_id*3+2 >= font_index_base*2
-                for row_id in font[font_index_base:])):
+            any(a > b or b > event_count for a, b in zip(rows, rows[1:]))):
         raise ValueError('Invalid Y-program resources')
     for y in range(HEIGHT):
         seen = set()
@@ -230,7 +192,7 @@ def decode_scene(data):
             base, shift, lane = (word >> 51) & 8191, (word >> 64) & 31, (word >> 69) & 63
             if (word >> 75 or not 0 <= left < right <= WIDTH or top != y or not top < bottom <= HEIGHT or
                     not layer or shift > 20 or lane >= lanes or lane in seen or
-                    (not solid and (base < font_index_base or base+bottom-top > font_count))):
+                    (not solid and (base >> 5 >= len(font.metadata) or (base & 31)+bottom-top > 32))):
                 raise ValueError('Invalid RECT/TEXT event')
             seen.add(lane)
     return palette, rows, events, font

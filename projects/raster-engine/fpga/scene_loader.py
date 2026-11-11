@@ -1,9 +1,9 @@
 # pyright: reportInvalidTypeForm=none
-"""RY03 flash loader: fixed palette, Y event table, descriptors and glyph ROM."""
+"""RY04 flash loader: fixed palette, Y event table, and glyph references."""
 from pypeline import *
-from fpga.format import FLASH_BASE, WIDTH, HEIGHT
-from fpga.scene_compile import (MAGIC, PALETTE_OFFSET, ROWS_OFFSET, EVENTS_OFFSET,
-                                FONT_OFFSET, EVENT_CAPACITY, FONT_CAPACITY)
+from fpga.format import WIDTH, HEIGHT
+from fpga.font_v2 import SCENE_FLASH_BASE as FLASH_BASE
+from fpga.scene_compile import (MAGIC, PALETTE_OFFSET, ROWS_OFFSET, EVENTS_OFFSET)
 
 
 @struct
@@ -28,6 +28,7 @@ class assets_t(NamedTuple):
 def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                reload: uint1_t) -> assets_t:
     phase: Reg[uint3_t] = 0
+    cursor: Reg[uint32_t] = FLASH_BASE
     index: Reg[uint13_t] = 0
     part: Reg[uint4_t] = 0
     waiting: Reg[uint1_t] = 0
@@ -37,10 +38,7 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
     checksum: Reg[uint32_t] = 0
     expected: Reg[uint32_t] = 0
     event_count: Reg[uint13_t] = 0
-    font_count: Reg[uint14_t] = 0
-    font_index_base: Reg[uint11_t] = 0
     last_event: Reg[uint12_t] = 0
-    last_font: Reg[uint11_t] = 0
     previous_row: Reg[uint16_t] = 0
     finishing: Reg[uint1_t] = 0
     ready: Reg[uint1_t] = 0
@@ -54,22 +52,18 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
     header_index: uint3_t = uint3_t(index)
     write_part: uint4_t = part
     data: uint16_t = 0
-    address: uint32_t = FLASH_BASE + (uint32_t(index) << 2) + part
+    # Advance a physical byte cursor instead of multiplying the forwarded
+    # event index by ten on the flash request path. Section jumps happen only
+    # while validating the final word, with no transaction outstanding.
+    address: uint32_t = cursor
     last_part: uint4_t = 3
-    if phase == 1:
-        address = FLASH_BASE+PALETTE_OFFSET+(uint32_t(index) << 1)+part
-        last_part = 1
-    elif phase == 2:
-        address = FLASH_BASE+ROWS_OFFSET+(uint32_t(index) << 1)+part
+    if (phase == 1) | (phase == 2):
         last_part = 1
     elif phase == 3:
-        address = FLASH_BASE+EVENTS_OFFSET+uint32_t(index)*10+part
         last_part = 9
-    elif phase == 4:
-        address = FLASH_BASE+FONT_OFFSET+(uint32_t(index) << 1)+part
-        last_part = 1
 
     if reload:
+        cursor = FLASH_BASE
         phase = 0
         index = 0
         part = 0
@@ -81,10 +75,7 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
         expected = 0
         previous_row = 0
         event_count = 0
-        font_count = 0
-        font_index_base = 0
         last_event = 0
-        last_font = 0
         finishing = 0
         ready = 0
         error = 0
@@ -111,21 +102,19 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                 event_count = uint13_t(word)
                 last_event = uint12_t(word) - 1
             elif header_index == 3:
-                if word > FONT_CAPACITY:
+                if word != 0:
                     error = 1
-                font_count = uint14_t(word)
-                last_font = uint11_t(word) - 1
             elif header_index == 4:
                 expected = word
             elif (header_index == 5) & ((word == 0) | ((word >> 7) != 0) | (word[6] & (word[5:0] != 0))):
                 error = 1
             elif header_index == 6:
-                if (word > 768) | (word > font_count) | ((font_count != 0) & (word == 0)):
+                if word != 0:
                     error = 1
-                font_index_base = uint11_t(word)
             elif (header_index == 7) & (word != 0):
                 error = 1
             if header_index == 7:
+                cursor = FLASH_BASE+PALETTE_OFFSET
                 phase = 1
                 index = 0
         elif phase == 1:
@@ -134,6 +123,7 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
             if (word >> 12) != 0:
                 error = 1
             if write_index == 63:
+                cursor = FLASH_BASE+ROWS_OFFSET
                 phase = 2
                 index = 0
         elif phase == 2:
@@ -145,18 +135,18 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                 error = 1
             previous_row = uint16_t(word)
             if write_index == HEIGHT:
+                cursor = FLASH_BASE+EVENTS_OFFSET
                 phase = 3
                 index = 0
                 if event_count == 0:
-                    phase = 4
-                    if font_count == 0:
-                        finishing = 1
+                    finishing = 1
     elif (~ready) & (~error):
         if (~waiting) & byte_ready:
             request = 1
             waiting = 1
         elif waiting & byte_done:
             waiting = 0
+            cursor = cursor + 1
             shifted: uint32_t = uint32_t(byte_data) << (uint5_t(part) << 3)
             word: uint32_t = assembled | shifted
             if phase != 0:
@@ -166,9 +156,6 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                 event_write = 1
                 if (part == 9) & ((byte_data & 248) != 0):
                     error = 1
-            elif phase == 4:
-                data = byte_data
-                font_write = 1
 
             if part == last_part:
                 part = 0
@@ -180,12 +167,6 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                     index = index + 1
                     if phase == 3:
                         if uint12_t(write_index) == last_event:
-                            phase = 4
-                            index = 0
-                            if font_count == 0:
-                                finishing = 1
-                    elif phase == 4:
-                        if uint11_t(write_index) == last_font:
                             finishing = 1
             else:
                 part = part + 1
@@ -195,4 +176,4 @@ def load_scene(byte_ready: uint1_t, byte_done: uint1_t, byte_data: uint8_t,
                     palette_write=palette_write, row_write=row_write,
                     event_write=event_write, font_write=font_write,
                     index=write_index, part=write_part, data=data,
-                    event_count=event_count, font_count=font_count, font_index_base=font_index_base)
+                    event_count=event_count, font_count=0, font_index_base=0)

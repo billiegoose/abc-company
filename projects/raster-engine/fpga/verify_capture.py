@@ -62,31 +62,27 @@ def compare_dynamic(screenshot, *, stripes=False):
     return f'All {WIDTH*HEIGHT:,} runtime-generated HDL pixels match the procedural reference'
 
 
-def compare_scene(binary, screenshot, *, scene=None):
-    from fpga.scene_compile import decode_scene, square_scene, font_row
-    palette, rows, events, font = decode_scene(Path(binary).read_bytes())
-    if scene is not None:
-        from engine import iter_scanlines
-        reference = (frame['row'] for frame in iter_scanlines(square_scene(scene)))
-    else:
-        def reference_rows():
-            lanes = {}
-            for y in range(HEIGHT):
-                for word in events[rows[y]:rows[y+1]]:
-                    lanes[(word >> 69) & 63] = word
-                row = bytearray(WIDTH)
-                for word in lanes.values():
-                    top, bottom = (word >> 22) & 2047, (word >> 33) & 2047
-                    if not top <= y < bottom:
-                        continue
-                    left, right, layer = word & 2047, (word >> 11) & 2047, (word >> 44) & 63
-                    solid = (word >> 50) & 1
-                    ink = 0 if solid else font_row(font, ((word >> 51) & 8191)+y-top) >> ((word >> 64) & 31)
-                    for x in range(left, right):
-                        if (solid or (ink >> (x-left)) & 1) and layer > row[x]:
-                            row[x] = layer
-                yield row
-        reference = reference_rows()
+def compare_scene(binary, screenshot, *, font=None):
+    from fpga.scene_compile import decode_scene, font_row
+    palette, rows, events, font = decode_scene(Path(binary).read_bytes(), font)
+    def reference_rows():
+        lanes = {}
+        for y in range(HEIGHT):
+            for word in events[rows[y]:rows[y+1]]:
+                lanes[(word >> 69) & 63] = word
+            row = bytearray(WIDTH)
+            for word in lanes.values():
+                top, bottom = (word >> 22) & 2047, (word >> 33) & 2047
+                if not top <= y < bottom:
+                    continue
+                left, right, layer = word & 2047, (word >> 11) & 2047, (word >> 44) & 63
+                solid = (word >> 50) & 1
+                ink = 0 if solid else font_row(font, ((word >> 51) & 8191)+y-top) >> ((word >> 64) & 31)
+                for x in range(left, right):
+                    if (solid or (ink >> (x-left)) & 1) and layer > row[x]:
+                        row[x] = layer
+            yield row
+    reference = reference_rows()
     captured = read_capture(screenshot)
     colors = tuple(bytes((((c >> 8) & 15)*17, ((c >> 4) & 15)*17, (c & 15)*17)) for c in palette)
     for y, row in enumerate(reference):

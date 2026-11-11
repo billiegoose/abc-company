@@ -6,14 +6,21 @@ if AVAILABLE:
     from pypeline import sim_call, sim_zero
     from fpga.scene_y import make_scene_y
     from fpga.scene_loader import load_scene, assets_t
-    from fpga.scene_compile import Primitive, SceneProgram, decode_scene, compress_font, font_row
+    from fpga.scene_compile import Primitive, SceneProgram, decode_scene, font_row
     from fpga.pingpong import y_job_t
-    from fpga.format import FLASH_BASE, WIDTH
+    from fpga.format import WIDTH
+    from fpga.font_v2 import SCENE_FLASH_BASE as FLASH_BASE, load_font
+    from fpga.scene_font import font_config
+    from hardware.font_v2.loader import font_v2_load_t
+    from fpga.test_font_v2 import changed_font
 
 
 @unittest.skipUnless(AVAILABLE, 'Requires Pypeline runtime on PYTHONPATH')
 class SceneHardwareTests(unittest.TestCase):
-    setUp = _HardwareTests.setUp
+    def setUp(self):
+        _HardwareTests.setUp(self)
+        self.image = load_font()
+        self.font = sim_zero(font_v2_load_t)._replace(ready=1, config=font_config(self.image))
 
     def fixture(self):
         primitives = (Primitive(0, 3, 0, WIDTH, 2, True),
@@ -22,20 +29,17 @@ class SceneHardwareTests(unittest.TestCase):
                       Primitive(2, 3, WIDTH-1, WIDTH, 7, True))
         events = tuple(enumerate(primitives))
         rows = (0, 2, 3, 4)+(4,)*1077
-        font = (0x155555, 0xaaaaa, 0x1fffff)+(0,)*29
-        font, base = compress_font(font)
-        primitives = tuple(replace(p, glyph=base) if not p.solid else p for p in primitives)
-        return SceneProgram(tuple(range(64)), primitives, tuple(enumerate(primitives)), rows, font, 4, {}, base)
+        return SceneProgram(tuple(range(64)), primitives, tuple(enumerate(primitives)), rows, self.image, 4, {})
 
     def test_y_generates_rect_text_overlap_and_advances_glyph_rows(self):
         program = self.fixture()
-        producer = make_scene_y(decode_scene(program.to_bytes()))
-        assets = sim_zero(assets_t)._replace(ready=1, event_count=4, font_count=len(program.font), font_index_base=program.font_index_base)
+        producer = make_scene_y(decode_scene(program.to_bytes(), program.font))
+        assets = sim_zero(assets_t)._replace(ready=1, event_count=4)
         for row in range(4):
-            sim_call(producer, y_job_t(start=1, cancel=1, row=row, epoch=1), assets)
+            sim_call(producer, y_job_t(start=1, cancel=1, row=row, epoch=1), assets, self.font)
             words = []
-            for cycle in range(2200):
-                output = sim_call(producer, y_job_t(start=0, cancel=0, row=0, epoch=0), assets)
+            for cycle in range(3000 if row == 0 else 2200):
+                output = sim_call(producer, y_job_t(start=0, cancel=0, row=0, epoch=0), assets, self.font)
                 self.assertFalse(output.error, (row, cycle, output))
                 if output.valid:
                     self.assertEqual((int(output.row), int(output.epoch)), (row, 1))
@@ -52,7 +56,7 @@ class SceneHardwareTests(unittest.TestCase):
             expected = []
             for x in range(WIDTH):
                 layer = 2 if row < 3 else 0
-                if row < 3 and 3 <= x < 24 and (font_row(program.font, program.font_index_base+row) >> (x-3+1)) & 1:
+                if row < 3 and 3 <= x < 24 and (font_row(program.font, row) >> (x-3+1)) & 1:
                     layer = 8
                 if row == 1 and 10 <= x < 20:
                     layer = 9
@@ -86,42 +90,28 @@ class SceneHardwareTests(unittest.TestCase):
         self.assertEqual([v for _, _, v in writes['palette']], list(program.palette))
         self.assertEqual([v for _, _, v in writes['row']], list(program.rows))
         self.assertEqual(len(writes['event']), 40)
-        self.assertEqual(len(writes['font']), len(program.font)*2)
+        self.assertEqual(writes['font'], [])
         sim_call(load_scene, 1, 0, 0, 1)
         broken = bytearray(data)
-        broken[0xb000] ^= 1
+        broken[0x1000] ^= 1
         result, _ = self.load(broken)
         self.assertTrue(result.error)
         self.assertFalse(result.ready)
 
-    def test_byte_banks_preserve_high_addresses_and_row_pointer_bits(self):
+    def test_byte_banks_preserve_high_event_addresses_and_row_pointer_bits(self):
         from fpga.scene_memory import make_scene_memory
         memory = make_scene_memory()
         idle = sim_zero(assets_t)
-        sim_call(memory, idle._replace(row_write=1, index=1080, data=4096), 0, 0, 0, 0, 0, 0)
+        def tick(load=idle, row=0, row_read=0, event=0, event_read=0):
+            return sim_call(memory, load, row, row_read, event, event_read, 0, 0, self.font)
+        tick(idle._replace(row_write=1, index=1080, data=4096))
         event = int.from_bytes(bytes(range(10)), 'little')
-        font = 0x155555
         for part in range(10):
-            sim_call(memory, idle._replace(event_write=1, index=4095, part=part,
-                                          data=(event >> (part*8)) & 255), 0, 0, 0, 0, 0, 0)
-        # Dictionary row 511 straddles two words; its row ID is at the
-        # final address. Verify high data bits and every byte independently.
-        words = ((font & 255) << 8, font >> 8)
-        for index, word in [(766, words[0]), (767, words[1]), (2047, 511)]:
-            for part in range(2):
-                sim_call(memory, idle._replace(font_write=1, index=index, part=part,
-                                              data=(word >> (part*8)) & 255), 0, 0, 0, 0, 0, 0)
-        idle = idle._replace(font_index_base=768)
-        sim_call(memory, idle, 1080, 1, 4095, 1, 2047, 1)
-        out = sim_call(memory, idle, 0, 0, 0, 0, 0, 0)
+            tick(idle._replace(event_write=1, index=4095, part=part, data=(event >> (part*8)) & 255))
+        tick(row=1080, row_read=1, event=4095, event_read=1)
+        out = tick()
         self.assertTrue(out.row_valid and out.event_valid)
-        self.assertEqual((int(out.row_address), int(out.row), int(out.event)), (1080, 4096, event))
-        sim_call(memory, idle, 0, 0, 0, 0, 0, 0)
-        sim_call(memory, idle, 0, 0, 0, 0, 0, 0)
-        out = sim_call(memory, idle, 0, 0, 0, 0, 0, 0)
-        self.assertTrue(out.font_valid)
-        self.assertFalse(out.font_error)
-        self.assertEqual(int(out.font), font)
+        self.assertEqual((int(out.row_address), int(out.row), int(out.event)), (1080,4096,event))
 
     def test_invalid_geometry_and_glyph_range_fault_during_setup(self):
         from fpga.scene_compile import pack_event
@@ -130,20 +120,20 @@ class SceneHardwareTests(unittest.TestCase):
                           Primitive(1, 2, 0, 10, 2, True),
                           Primitive(0, 33, 0, 21, 2, False, 2)):
             producer = make_scene_y(((0,)*64, (0,)+(1,)*1080,
-                                     (pack_event(0, primitive),), (0,)*32))
-            assets = sim_zero(assets_t)._replace(ready=1, event_count=1, font_count=32, font_index_base=2)
-            sim_call(producer, y_job_t(start=1, cancel=1, row=0, epoch=1), assets)
+                                     (pack_event(0, primitive),), self.image))
+            assets = sim_zero(assets_t)._replace(ready=1, event_count=1)
+            sim_call(producer, y_job_t(start=1, cancel=1, row=0, epoch=1), assets, self.font)
             for cycle in range(160):
-                out = sim_call(producer, sim_zero(y_job_t), assets)
+                out = sim_call(producer, sim_zero(y_job_t), assets, self.font)
                 self.assertFalse(out.valid)
                 if out.error:
                     break
             else:
                 self.fail('Malformed event was not rejected during row setup')
-            out = sim_call(producer, y_job_t(start=0, cancel=1, row=0, epoch=1), assets)
+            out = sim_call(producer, y_job_t(start=0, cancel=1, row=0, epoch=1), assets, self.font)
             self.assertFalse(out.error)
             for _ in range(4):
-                self.assertFalse(sim_call(producer, sim_zero(y_job_t), assets).error)
+                self.assertFalse(sim_call(producer, sim_zero(y_job_t), assets, self.font).error)
 
     def test_all_64_lanes_can_be_replaced_at_a_row_boundary(self):
         # Replace every full-width rectangle with a striped glyph on row 1.
@@ -157,18 +147,19 @@ class SceneHardwareTests(unittest.TestCase):
         events = tuple(enumerate(rectangles))+tuple(enumerate(glyphs))
         program = SceneProgram(tuple(range(64)), primitives, events,
                                (0, 64)+(128,)*1079, (0x155555,)+(0,)*31, 64, {})
-        font, base = compress_font(program.font)
-        primitives = tuple(replace(p, glyph=base) if not p.solid else p for p in primitives)
-        program = replace(program, primitives=primitives, events=tuple(enumerate(primitives[:64]))+
-                          tuple(enumerate(primitives[64:])), font=font, font_index_base=base)
-        producer = make_scene_y(decode_scene(program.to_bytes()))
-        assets = sim_zero(assets_t)._replace(ready=1, event_count=128, font_count=len(font), font_index_base=base)
+        font = changed_font(self.image, pattern=0x155555, width=21)
+        glyphs = tuple(replace(p, glyph_y=-1) for p in glyphs)
+        primitives = rectangles+glyphs
+        program = replace(program, primitives=primitives, events=tuple(enumerate(rectangles))+
+                          tuple(reversed(tuple(enumerate(glyphs)))), font=font)
+        producer = make_scene_y(decode_scene(program.to_bytes(), program.font))
+        assets = sim_zero(assets_t)._replace(ready=1, event_count=128)
         for row in range(2):
-            sim_call(producer, y_job_t(start=1, cancel=1, row=row, epoch=2), assets)
+            sim_call(producer, y_job_t(start=1, cancel=1, row=row, epoch=2), assets, self.font)
             actual = []
             # Row zero is built during vertical blank; later rows get 2200 clocks.
             for cycle in range(3000 if row == 0 else 2200):
-                out = sim_call(producer, y_job_t(start=0, cancel=0, row=0, epoch=0), assets)
+                out = sim_call(producer, y_job_t(start=0, cancel=0, row=0, epoch=0), assets, self.font)
                 self.assertFalse(out.error)
                 if out.valid:
                     actual.append((int(out.end_x), int(out.layer)))
@@ -192,27 +183,94 @@ class SceneHardwareTests(unittest.TestCase):
                         expected[x] = 8 if (x-glyph.left) % 2 == 0 else 0
                 self.assertEqual(pixels, expected)
 
-    def test_invalid_dictionary_ids_fault_before_pixels_and_cancel_cleanly(self):
-        from fpga.scene_compile import pack_event
-        # A high reserved row-ID bit, and a legal nine-bit ID outside the
-        # uploaded dictionary. Bypass the host validator to test hardware.
-        for row_id in (512, 511):
-            primitive = Primitive(0, 1, 0, 21, 2, False, 2)
-            producer = make_scene_y(((0,)*64, (0,)+(1,)*1080,
-                                     (pack_event(0, primitive),), (0x5555, 0x15, row_id)))
-            assets = sim_zero(assets_t)._replace(ready=1, event_count=1, font_count=3, font_index_base=2)
-            sim_call(producer, y_job_t(start=1, cancel=1, row=0, epoch=1), assets)
-            for _ in range(160):
-                out = sim_call(producer, sim_zero(y_job_t), assets)
-                self.assertFalse(out.valid)
-                if out.error:
-                    break
-            else:
-                self.fail('Invalid row dictionary ID was not rejected')
-            sim_call(producer, y_job_t(start=0, cancel=1, row=0, epoch=1), assets)
-            for _ in range(8):
-                out = sim_call(producer, sim_zero(y_job_t), assets)
-                self.assertFalse(out.error or out.valid)
+    def test_font_ready_edge_restarts_row_zero_inside_vertical_blank(self):
+        from fpga.scene_dynamic import make_scene_engine
+        from vga.types import vga_pos_t, vga_timing_signals_t
+        program = SceneProgram((0,)*64, (), (), (0,)*1081, self.image, 1, {})
+        engine = make_scene_engine(decode_scene(program.to_bytes(), self.image))
+        assets = sim_zero(assets_t)._replace(ready=1)
+        def tick(x, y, font):
+            sig = sim_zero(vga_timing_signals_t)._replace(pos=vga_pos_t(x=x,y=y))
+            return sim_call(engine, sig, assets, 1, font)
+        for x in range(4):
+            tick(x, 1080, self.font)
+        for x in range(4, 8):
+            out = tick(x, 1080, self.font._replace(ready=0))
+        self.assertTrue(out.job.cancel)
+        starts = []
+        for x in range(10):
+            out = tick(x, 1120, self.font)
+            if out.job.start:
+                starts.append(int(out.job.row))
+            self.assertFalse(out.deadline or out.invalid)
+        self.assertEqual(starts, [0])
+
+    def test_live_service_waits_for_paused_clients_and_registered_idle_pins(self):
+        from fpga.scene_live import observe_quiescent, register_status, parked_flash
+        from hardware.live_flash import live_flash_control, live_flash_application_t
+        from hardware.live_flash_protocol import BEGIN, RELEASE
+        from hardware.QSPI import qspi_flash_byte_io_t
+        pins = sim_zero(qspi_flash_byte_io_t)._replace(cs_n=1)
+        pause = 0
+        def tick(command=0, *, idle=1, cs=1, clock=0, busy=0, starting=0):
+            nonlocal pause
+            ack = sim_call(observe_quiescent, pins._replace(cs_n=cs, cclk=clock), idle, pause)
+            application = sim_call(register_status,
+                live_flash_application_t(ready=1, busy=busy, quiescent=ack, done=0, error=0), starting)
+            status = sim_call(live_flash_control, command, application)
+            pause = int(status.pause)
+            return status
+        self.assertEqual(int(sim_call(parked_flash).cs_n), 1)
+        self.assertTrue(tick().busy)  # boot starts busy
+        self.assertFalse(tick(BEGIN).granted)
+        # Neither an active client nor active physical pins may acknowledge.
+        for _ in range(3):
+            self.assertFalse(tick(idle=0, cs=0, clock=1).granted)
+        for _ in range(3):
+            self.assertFalse(tick(cs=0, clock=1).granted)
+        self.assertFalse(tick().granted)  # capture idle
+        self.assertFalse(tick().granted)  # commit grant
+        self.assertTrue(tick().granted)
+        self.assertTrue(tick(RELEASE).granted)
+        self.assertFalse(tick().granted)
+        # A local reload and BEGIN on the same cycle must not enter WAIT.
+        raced = tick(BEGIN, busy=1, starting=1)
+        self.assertTrue(raced.busy)
+        self.assertFalse(raced.pause)
+        self.assertFalse(tick(busy=1).pause)
+
+    def test_registered_live_status_preserves_reload_completion_and_errors(self):
+        from fpga.scene_live import register_status
+        from hardware.live_flash import live_flash_control, live_flash_application_t
+        from hardware.live_flash_protocol import BEGIN, RELOAD
+        raw = sim_zero(live_flash_application_t)._replace(ready=1, quiescent=1)
+        def tick(command=0, **changes):
+            application = sim_call(register_status, raw._replace(**changes), 0)
+            return sim_call(live_flash_control, command, application)
+        tick()
+        tick(BEGIN)
+        tick()
+        self.assertTrue(tick().granted)
+        self.assertTrue(tick(RELOAD).reload)
+        self.assertTrue(tick(busy=1).busy)
+        tick(ready=0, busy=1)
+        self.assertFalse(int(tick(ready=0, busy=1).status) & 1)
+        tick(ready=1, done=1)
+        tick()
+        success = tick()
+        self.assertEqual(int(success.generation), 1)
+        self.assertFalse(success.busy)
+        self.assertEqual(int(success.status) & 15, 1)
+        tick(BEGIN)
+        tick()
+        self.assertTrue(tick().granted)
+        tick(RELOAD)
+        tick(error=1)
+        tick(error=1)
+        failure = tick(error=1)
+        self.assertEqual(int(failure.generation), 1)
+        self.assertFalse(failure.busy)
+        self.assertEqual(int(failure.status) & 15, 9)  # old font READY plus ERROR
 
     def test_scene_uart_packet_decodes_from_the_serial_bits(self):
         from pypeline import hw_func
@@ -255,13 +313,13 @@ class SceneHardwareTests(unittest.TestCase):
         import struct
         from fpga.scene_compile import MAGIC
         for event_count, font_count, lanes, accepted in [
-            (4096, 2048, 64, True), (0, 0, 1, True), (4095, 2047, 63, True),
+            (4096, 0, 64, True), (0, 0, 1, True), (4095, 0, 63, True),
             (4097, 0, 1, False), (8192, 0, 1, False), (0, 2049, 1, False),
             (0, 16384, 1, False), (0, 0, 65, False), (0, 0, 0, False),
         ]:
             with self.subTest(events=event_count, font=font_count, lanes=lanes):
                 sim_call(load_scene, 1, 0, 0, 1)
-                header = struct.pack('<8I', MAGIC, 1920 | (1080 << 16), event_count, font_count, 0, lanes, min(768, font_count), 0)
+                header = struct.pack('<8I', MAGIC, 1920 | (1080 << 16), event_count, font_count, 0, lanes, 0, 0)
                 pending, passed = None, False
                 for _ in range(100):
                     done = pending is not None
@@ -277,7 +335,7 @@ class SceneHardwareTests(unittest.TestCase):
                         pending = int(out.address)
                 self.assertEqual(passed, accepted)
         sim_call(load_scene, 1, 0, 0, 1)
-        empty = SceneProgram((0,)*64, (), (), (0,)*1081, (), 1, {})
+        empty = SceneProgram((0,)*64, (), (), (0,)*1081, self.image, 1, {})
         result, writes = self.load(empty.to_bytes())
         self.assertTrue(result.ready)
         self.assertFalse(result.error)

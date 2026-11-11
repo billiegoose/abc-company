@@ -1,4 +1,4 @@
-"""Python-backend entry point for exporting and programming fixed-address assets."""
+"""Export/program named scene files and the legacy baked image."""
 from __future__ import annotations
 
 import argparse
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fpga.format import FLASH_BASE
 from fpga.image import bake
+from fpga.font_v2 import FONT_FILENAME, SCENE_FILENAME
 
 OUTPUT = Path(__file__).resolve().parent/'build'
 
@@ -36,10 +37,10 @@ def run_programmer(command):
     return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-def export(scene, directory=OUTPUT, *, engine='baked'):
+def export(scene, directory=OUTPUT, *, engine='baked', font=None):
     if engine == 'scene':
         from fpga.scene_compile import compile_scene
-        image = compile_scene(scene)
+        image = compile_scene(scene, font)
     elif engine == 'baked':
         image = bake(scene)
     else:
@@ -51,18 +52,22 @@ def export(scene, directory=OUTPUT, *, engine='baked'):
     fd, filename = tempfile.mkstemp(prefix='y-programs-' if engine == 'scene' else 'x-programs-', suffix='.bin', dir=directory)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
-    result = dict(path=filename, filename=Path(filename).name, bytes=len(data), flashAddress=FLASH_BASE)
+    result = dict(path=filename, filename=Path(filename).name, bytes=len(data))
     if engine == 'scene':
-        result.update(engine=engine, **image.metrics)
+        result.update(engine=engine, fileName=SCENE_FILENAME, fontFileName=FONT_FILENAME, **image.metrics)
     else:
+        result['flashAddress'] = FLASH_BASE
         result['runs'] = len(image.runs)
     return result
 
 
-def program(scene, directory=OUTPUT, *, engine='baked'):
-    result = export(scene, directory, engine=engine)
+def program(scene, directory=OUTPUT, *, engine='baked', font=None):
+    result = export(scene, directory, engine=engine, font=font)
     command = ['fpgatool', 'program-data', result['path'], '--board', 'basys3',
                '--offset', hex(FLASH_BASE)]
+    if engine == 'scene':
+        command = ['fpgatool', 'program-file', result['path'], '--board', 'basys3',
+                   '--name', SCENE_FILENAME, '--type', 'scene', '--reload-timeout', '15']
     try:
         completed = run_programmer(command)
     except FileNotFoundError:
@@ -72,7 +77,7 @@ def program(scene, directory=OUTPUT, *, engine='baked'):
     log = (completed.stdout+'\n'+completed.stderr).strip()
     return dict(**result, ok=completed.returncode == 0, log=log[-12000:],
                 error=None if completed.returncode == 0 else
-                f'fpgatool program-data exited with status {completed.returncode}')
+                f'fpgatool {command[1]} exited with status {completed.returncode}')
 
 
 def main():

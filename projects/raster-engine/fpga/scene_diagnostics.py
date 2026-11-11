@@ -4,7 +4,7 @@ from pypeline import *
 import hardware.uart as uart
 from fpga.scene_loader import assets_t
 from fpga.scene_dynamic import scene_output_t
-from fpga.format import FLASH_BASE
+from fpga.font_v2 import SCENE_FLASH_BASE as FLASH_BASE
 
 uart.BAUD_DIV = 1289
 uart.HALF_BAUD_DIV = 644

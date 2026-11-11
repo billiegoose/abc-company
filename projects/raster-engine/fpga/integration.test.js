@@ -39,8 +39,10 @@ test('dynamic TEXT/RECT export produces a downloadable Y program',async()=>{
   try{
     expect(data.engine).toBe('scene');
     expect(data.primitives).toBe(0);
+    expect(data.fileName).toBe('scene.bin');
+    expect(data.fontFileName).toBe('RED2-Regular-v2.bin');
     const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
-    expect(Buffer.from(await download.arrayBuffer()).subarray(0,4).toString()).toBe('RY03');
+    expect(Buffer.from(await download.arrayBuffer()).subarray(0,4).toString()).toBe('RY04');
   }finally{await unlink(data.path);}
 });
 

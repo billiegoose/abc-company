@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 HARDWARE_SOURCES = {'__init__.py', 'board.py', 'format.py', 'image.py', 'loader.py', 'scanout.py',
     'diagnostics.py', 'top.py', 'capture.py', 'boot_capture.py', 'pingpong.py',
     'dynamic.py', 'dynamic_config.py', 'procedural_y.py', 'dynamic_top.py', 'dynamic_capture.py',
-    'compositor.py', 'packed_font.py', 'scene_compile.py', 'scene_memory.py', 'scene_loader.py', 'scene_y.py',
-    'scene_dynamic.py', 'scene_top.py', 'scene_capture.py', 'scene_boot_capture.py', 'scene_diagnostics.py'}
+    'compositor.py', 'font_v2.py', 'scene_font.py', 'scene_compile.py', 'scene_memory.py', 'scene_loader.py', 'scene_y.py',
+    'scene_dynamic.py', 'scene_live.py', 'scene_assets.py', 'asset_probe.py', 'scene_top.py', 'scene_capture.py', 'scene_boot_capture.py', 'scene_diagnostics.py'}
 
 
 def read_timing(path):
@@ -37,13 +37,17 @@ def verify_data_lanes(path, *, all_memories=False):
     """Audit run banks, or every BRAM for the new scene target.
 
     The already verified RX01 target retains its original run-bank audit.
-    Scene assets must also avoid parity, including the Y row-pointer table.
+    Scene banks must avoid parity, including the Y row-pointer table.
+    The upstream 1024x32 font BRAM uses three parity lanes as ordinary data;
+    its isolated mapping is explicitly checked rather than treated as a scene bank.
     """
     design = json.loads(Path(path).read_text())
     found = set()
     blocks = 0
     bram18 = 0
     bram36 = 0
+    font_blocks = 0
+    font_parity_bits = 0
     for module in design['modules'].values():
         parity_outputs = set()
         for name, cell in module.get('cells', {}).items():
@@ -59,23 +63,42 @@ def verify_data_lanes(path, *, all_memories=False):
                 bram36 += 1
             if bank is None and not all_memories:
                 continue
-            for port in ('DIPADIP', 'DIPBDIP'):
-                if any(isinstance(bit, int) for bit in cell['connections'].get(port, ())):
-                    raise ValueError('Memory uses a BRAM parity input: '+name)
+            font = all_memories and 'ram_scene_font_py_' in name
+            if font:
+                font_blocks += 1
+                connections = cell['connections']
+                widths = cell['parameters']
+                if (cell['type'] != 'RAMB36E1' or
+                        any(int(widths[key], 2) != 36 for key in ('READ_WIDTH_A', 'READ_WIDTH_B', 'WRITE_WIDTH_A')) or
+                        int(widths['WRITE_WIDTH_B'], 2) != 0 or
+                        sum(isinstance(bit, int) for bit in connections['DIADI']) != 29 or
+                        sum(isinstance(bit, int) for bit in connections['DIPADIP']) != 3 or
+                        any(bit != '0' for bit in connections['DIBDI'] + connections['DIPBDIP'])):
+                    raise ValueError('Unexpected upstream 1024x32 font BRAM mapping: '+name)
+                font_parity_bits += 3
+            else:
+                for port in ('DIPADIP', 'DIPBDIP'):
+                    if any(isinstance(bit, int) for bit in cell['connections'].get(port, ())):
+                        raise ValueError('Memory uses a BRAM parity input: '+name)
             for port in ('CASCADEINA', 'CASCADEINB'):
                 if any(isinstance(bit, int) for bit in cell['connections'].get(port, ())):
                     raise ValueError('Memory uses an unsupported native BRAM cascade: '+name)
-            for port in ('DOPADOP', 'DOPBDOP'):
-                parity_outputs.update(bit for bit in cell['connections'].get(port, ()) if isinstance(bit, int))
+            if not font:
+                for port in ('DOPADOP', 'DOPBDOP'):
+                    parity_outputs.update(bit for bit in cell['connections'].get(port, ()) if isinstance(bit, int))
         for name, cell in module.get('cells', {}).items():
             for port, direction in cell.get('port_directions', {}).items():
                 if direction == 'input' and parity_outputs.intersection(cell['connections'][port]):
                     raise ValueError('Memory uses a BRAM parity output: '+name)
     if found != {'run_low', 'run_mid', 'run_high'}:
         raise ValueError('Mapped design does not contain all three data-only run banks')
+    if all_memories and font_blocks != 1:
+        raise ValueError('Expected exactly one upstream 1024x32 font BRAM')
     return {'audit_scope': 'all_memories' if all_memories else 'run_banks',
             'run_bram_blocks': blocks, 'bram18_blocks': bram18, 'bram36_blocks': bram36,
-            'parity_payload_bits': 0, 'native_cascades': 0}
+            'parity_payload_bits': font_parity_bits, 'font_bram36_blocks': font_blocks,
+            'font_parity_payload_bits': font_parity_bits, 'scene_parity_payload_bits': 0,
+            'native_cascades': 0}
 
 
 def verify_dynamic_build(directory, producer):
@@ -101,6 +124,13 @@ def stage(action):
     directory = tool_root/'build/raster-engine-source'/action
     package = directory/'fpga'
     package.mkdir(parents=True, exist_ok=True)
+    fonts = directory/'fonts'
+    fonts.mkdir(exist_ok=True)
+    shutil.copy2(ROOT/'fonts/RED2-Regular-v2.bin', fonts/'RED2-Regular-v2.bin')
+    # Host-side scene validation and staged tests use the same text/layout
+    # helpers as the simulator, rather than depending on a sibling mount.
+    for source in ROOT.glob('*.py'):
+        shutil.copy2(source, directory/source.name)
     digest=hashlib.sha256()
     for source in sorted((ROOT/'fpga').glob('*.py')):
         shutil.copy2(source, package/source.name)
@@ -113,15 +143,68 @@ def stage(action):
                              ('raster_dynamic.py', 'dynamic_top'),
                              ('raster_dynamic_capture.py', 'dynamic_capture'),
                              ('raster_scene.py', 'scene_top'),
+                             ('raster_asset_probe.py', 'asset_probe'),
                              ('raster_scene_capture.py', 'scene_capture'),
                              ('raster_scene_boot_capture.py', 'scene_boot_capture')]:
         (directory/filename).write_text(setup+f'from fpga.{module} import *\n# source: {digest.hexdigest()}\n')
     return tool_root, directory
 
 
+def build_scene(tool_root, directory):
+    """Use the font-v2 guide's corrected timing model for this font consumer."""
+    import shlex
+    sys.path.insert(0, str(tool_root))
+    import fpgatool as tool
+    tool.ensure_podman()
+    tool.ensure_nix_volume()
+    pipelinec = tool.ensure_pipelinec()
+    source = tool.container_design_path(directory/'raster_scene.py')
+    output = '/workspace/build/basys3/raster_scene'
+    # This manually scheduled design adds no automatic pipeline stages. Emit
+    # the --comb final HDL once, then implement it with the normal board flow;
+    # the informational throughput sweep otherwise synthesizes/routes it twice.
+    # Patch only disposable build copies, retaining upstream final hooks and
+    # the full final implementation/timing checks.
+    wrapper = (tool_root/'toolchain/build-pipelinec.sh').read_text()
+    invocation = '"$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}"'
+    direct = '''"$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" <<'PYSCENE'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+path.write_text(path.read_text() + ''' + repr('''
+if args.comb and args.no_synth and SYN.PIN_CONSTRAINTS_FILE:
+    if comb_timing_params is None:
+        comb_timing_params = AUTO_PIPELINE.MultiMainTimingParams()
+        comb_timing_params.TimingParamsLookupTable = AUTO_PIPELINE.GET_ZERO_ADDED_CLKS_TIMING_PARAMS_LOOKUP(parser_state)
+    SYN.GENERATE_FINAL_BITSTREAM(parser_state, comb_timing_params)
+''') + ''')
+PYSCENE
+"$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}" --no_synth'''
+    if wrapper.count(invocation) != 1:
+        raise ValueError('Upstream build wrapper changed; cannot locate PipelineC invocation')
+    direct_wrapper = directory/'build-pipelinec-scene.sh'
+    direct_wrapper.write_text(wrapper.replace(invocation, direct))
+    script = directory/'build-scene.sh'
+    script.write_text('set -euo pipefail\n'
+        'export FPGA_TOOL_CHIPDB_DIR=/workspace/build/font-v2-timingdb\n'
+        'python3 scripts/build_font_v2_timing_db.py --output "$FPGA_TOOL_CHIPDB_DIR"\n'
+        'bash '+shlex.quote(tool.container_design_path(direct_wrapper))+' /opt/PipelineC '+shlex.quote(source)+' '+output+
+        ' boards/basys3/pins.xdc xc7a35tcpg236-1 xc7a35tcpg236.bin --comb\n')
+    command = tool.podman_base(pipelinec_dir=pipelinec)+[
+        'nix', '--extra-experimental-features', 'nix-command flakes', 'develop',
+        'path:/workspace/toolchain', '--command', 'bash', tool.container_design_path(script)]
+    build = tool_root/'build/basys3/raster_scene'
+    build.mkdir(parents=True, exist_ok=True)
+    tool.run(command, log_path=build/'build.log')
+    report = build/'pipelinec/top/open_tools_final.log'
+    read_timing(report)
+    shutil.copy2(report.with_name('top.bit'), build/'raster_scene.bit')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('build', 'load', 'program', 'sim', 'export'))
+    parser.add_argument('action', choices=('build', 'load', 'program', 'sim', 'export', 'program-font'))
+    parser.add_argument('--font', type=Path, help='RFV2 font for scene layout, simulation, or program-font')
     parser.add_argument('--scene', type=Path, default=ROOT/'scenes/amber-components.json')
     parser.add_argument('--boot', action='store_true', help='simulate loading into empty RAM (sim only)')
     parser.add_argument('--binary', type=Path, help='capture an existing exported binary (sim only)')
@@ -133,6 +216,14 @@ def main():
     if args.dynamic and args.dynamic != 'scene' and (args.boot or args.binary or args.action == 'export'):
         parser.error('--dynamic does not use a binary, boot loader, or export')
     try:
+        from fpga.font_v2 import load_font, FONT_FILENAME
+        font = load_font(args.font) if args.dynamic == 'scene' or args.action == 'program-font' else None
+        if args.action == 'program-font':
+            from fpga.font_v2 import DEFAULT_FONT
+            subprocess.run(['fpgatool', 'program-file', str((args.font or DEFAULT_FONT).resolve()),
+                '--board', 'basys3', '--name', FONT_FILENAME, '--type', 'font',
+                '--reload-timeout', '15'], check=True)
+            return 0
         scene=None
         if args.action in ('sim','export') and not args.binary and args.dynamic in (None, 'scene'):
             script = ('import {compileScene} from "./scene-model.js"; '
@@ -141,7 +232,7 @@ def main():
                                                        cwd=ROOT, text=True))
         if args.action == 'export':
             from fpga.backend import export
-            print(json.dumps(export(scene, engine='scene' if args.dynamic == 'scene' else 'baked'),indent=2))
+            print(json.dumps(export(scene, engine='scene' if args.dynamic == 'scene' else 'baked', font=font),indent=2))
             return 0
         staging = 'sim-boot' if args.boot else args.action
         tool_root, directory = stage(staging+'-dynamic' if args.dynamic else staging)
@@ -154,11 +245,13 @@ def main():
                 entry.write_text(entry.read_text()+'# producer: '+args.dynamic+'\n')
         if args.action == 'sim' and args.dynamic == 'scene':
             from fpga.scene_compile import compile_scene, decode_scene
-            image = args.binary.read_bytes() if args.binary else compile_scene(scene).to_bytes()
-            decode_scene(image)
+            image = args.binary.read_bytes() if args.binary else compile_scene(scene, font).to_bytes()
+            decode_scene(image, font)
+            (directory/'fpga/font.bin').write_bytes(font.binary)
             (directory/'fpga/scene.bin').write_bytes(image)
             entry = directory/('raster_scene_boot_capture.py' if args.boot else 'raster_scene_capture.py')
             entry.write_text(entry.read_text()+f'# image: {hashlib.sha256(image).hexdigest()}\n')
+            entry.write_text(entry.read_text()+f'# font: {hashlib.sha256(font.binary).hexdigest()}\n')
             screenshot = ROOT/'fpga/build'/('scene-boot-simulation.png' if args.boot else 'scene-simulation.png')
             command = ['fpgatool', 'sim', str(entry), '--no-open', '--frames', '1', '--screenshot', str(screenshot)]
         elif args.action == 'sim' and args.dynamic:
@@ -192,12 +285,14 @@ def main():
         if args.action == 'sim' and args.dynamic == 'scene':
             from fpga.hdl_capture import capture
             capture(tool_root, entry, screenshot)
+        elif args.action == 'build' and args.dynamic == 'scene':
+            build_scene(tool_root, directory)
         else:
             subprocess.run(command, check=True)
         if args.action == 'sim':
             from fpga.verify_capture import compare, compare_dynamic, compare_scene
             if args.dynamic == 'scene':
-                print(compare_scene(directory/'fpga/scene.bin', screenshot, scene=scene))
+                print(compare_scene(directory/'fpga/scene.bin', screenshot, font=font))
             else:
                 print(compare_dynamic(screenshot, stripes=args.dynamic == 'stripes') if args.dynamic
                       else compare(directory/'fpga/simulation.bin', screenshot))

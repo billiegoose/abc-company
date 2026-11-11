@@ -43,9 +43,42 @@ class buffers_t(NamedTuple):
     count: uint12_t
 
 
+@struct
+class schedule_timing_t(NamedTuple):
+    bootstrap: uint1_t
+    handoff: uint1_t
+    wanted: uint11_t
+    following: uint11_t
+    claim: uint1_t
+    end_frame: uint1_t
+    start_next: uint1_t
+
+
+@hw_func
+def decode_schedule(sig: vga_timing_signals_t) -> schedule_timing_t:
+    wanted: uint11_t = sig.pos.y + 1
+    following: uint11_t = sig.pos.y + 2
+    claim: uint1_t = sig.pos.y < (HEIGHT-1)
+    start_next: uint1_t = sig.pos.y < (HEIGHT-2)
+    if sig.pos.y == 1124:
+        wanted = 0
+        following = 1
+        claim = 1
+        start_next = 1
+    return schedule_timing_t(bootstrap=(sig.pos.x == 0) & (sig.pos.y == HEIGHT),
+        handoff=sig.pos.x == HANDOFF_X, wanted=wanted, following=following,
+        claim=claim, end_frame=sig.pos.y == (HEIGHT-1), start_next=start_next)
+
+
 @hw_func
 def schedule(sig: vga_timing_signals_t, enabled: uint1_t,
-             produced: y_result_t) -> buffers_t:
+             produced: y_result_t, restart: uint1_t = 0) -> buffers_t:
+    return schedule_decoded(decode_schedule(sig), enabled, produced, restart)
+
+
+@hw_func
+def schedule_decoded(timing: schedule_timing_t, enabled: uint1_t,
+                     produced: y_result_t, restart: uint1_t) -> buffers_t:
     valid_even: Reg[uint1_t] = 0
     valid_odd: Reg[uint1_t] = 0
     row_even: Reg[uint11_t] = 0
@@ -72,8 +105,8 @@ def schedule(sig: vga_timing_signals_t, enabled: uint1_t,
     write: uint1_t = 0
     address: uint16_t = (uint16_t(job_row[0]) << 11) | uint16_t(count)
     word: uint18_t = (uint18_t(produced.end_x) << 6) | produced.layer
-    bootstrap: uint1_t = (sig.pos.x == 0) & (sig.pos.y == HEIGHT)
-    handoff: uint1_t = sig.pos.x == HANDOFF_X
+    bootstrap: uint1_t = timing.bootstrap | restart
+    handoff: uint1_t = timing.handoff
     problem: uint1_t = 0
 
     if not enabled:
@@ -133,14 +166,10 @@ def schedule(sig: vga_timing_signals_t, enabled: uint1_t,
                         committing = 1
 
         if handoff:
-            wanted: uint11_t = sig.pos.y + 1
-            claim: uint1_t = sig.pos.y < (HEIGHT-1)
-            if sig.pos.y == 1124:
-                wanted = 0
-                claim = 1
-            elif sig.pos.y == (HEIGHT-1):
+            wanted: uint11_t = timing.wanted
+            if timing.end_frame:
                 rendering = 0
-            if claim:
+            if timing.claim:
                 available: uint1_t = even_ready & (row_even == wanted)
                 if wanted[0]:
                     available = odd_ready & (row_odd == wanted)
@@ -154,10 +183,10 @@ def schedule(sig: vga_timing_signals_t, enabled: uint1_t,
                         valid_odd = 0
                     else:
                         valid_even = 0
-                    if wanted < (HEIGHT-1):
+                    if timing.start_next:
                         # Old scanout reads were flushed eight clocks ago.
                         # The opposite buffer is now exclusively writable.
-                        job_row = wanted + 1
+                        job_row = timing.following
                         active = 1
                         committing = 0
                         count = 0

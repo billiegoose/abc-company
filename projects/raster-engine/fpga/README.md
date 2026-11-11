@@ -1,8 +1,10 @@
 # Baked ROM X-program engine for Basys 3
 
-The runtime **RECT + TEXT** target is documented in [SCENE.md](SCENE.md),
-with its two-buffer scheduler in [PINGPONG.md](PINGPONG.md). The baked Amber
-flash engine described below remains available as a separate target.
+The runtime **RECT + TEXT** target is documented in [SCENE.md](SCENE.md).
+It uses the MFS1 files `RED2-Regular-v2.bin` and `scene.bin` rather than fixed addresses.
+The shared addressed file service coordinates live font and scene reloads.
+Its two-buffer scheduler is described in [PINGPONG.md](PINGPONG.md).
+The baked Amber flash engine described below remains a separate target.
 
 This folder contains the Pypeline implementation, binary compiler, simulator
 controls and upload endpoint. The few changes outside it connect the controls
