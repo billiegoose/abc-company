@@ -150,14 +150,6 @@ def test_mise_abs_clock_dots_emits_dot_without_io_action_error() -> None:
     assert "RecursionError" not in stderr
 
 
-def test_mise_hdl_prints_placeholder() -> None:
-    result = run_mise_task("hdl", "examples/hangman.thor")
-
-    assert result.returncode == 0
-    assert result.stdout == "todo\n"
-    assert result.stderr == ""
-
-
 def test_canonical_benchmark_task_updates_single_report() -> None:
     text = Path(".mise.toml").read_text()
     assert "[tasks.benchmark]" in text

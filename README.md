@@ -150,7 +150,7 @@ mise run thor examples/hangman.thor --quantum 5000
 mise run abs examples/hangman.thor --quantum 5000
 mise run fpga examples/clock-dots.thor
 mise run parity examples/fibonacci.thor --quantum 75
-mise run hdl examples/hangman.thor
+mise run syn examples/hangman.thor
 mise run verify
 ```
 
@@ -221,7 +221,7 @@ Use the task surface for normal runs:
 mise run thor examples/hangman.thor --quantum 5000
 mise run abs examples/hangman.thor --quantum 5000
 mise run parity examples/fibonacci.thor --quantum 75
-mise run hdl examples/hangman.thor
+mise run syn examples/hangman.thor
 mise run verify
 ```
 
