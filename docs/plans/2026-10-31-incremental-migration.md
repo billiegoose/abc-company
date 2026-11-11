@@ -2,8 +2,8 @@
 
 Date: 2026-10-31
 
-Status: Active. fpgatool and RED2 Font are validated imports. Raster Engine is
-imported and its integration gate is in progress; Asgard is not yet imported.
+Status: Active. fpgatool, RED2 Font, and Raster Engine have accepted software
+and representative build gates. Asgard is next and is not yet imported.
 
 ## Migration rule
 
@@ -63,7 +63,7 @@ This software/export gate permits starting Raster Engine's source baseline.
 
 ## Remaining checkpoints
 
-### Checkpoint 3: Raster Engine (in progress, 2026-11-11)
+### Checkpoint 3: Raster Engine (accepted, 2026-11-11)
 
 - Configured original-source baseline passed: 126 Bun tests, 50 software tests,
   and 61 native invocations (including repeated imported base TestCases).
@@ -74,14 +74,17 @@ This software/export gate permits starting Raster Engine's source baseline.
   49 focused fpgatool CLI checks. Legacy RX01 and RY04 scene exports are each
   byte-identical to the original active source.
 - The legacy column oracle is explicitly pinned; production fonts and hardware
-  semantics are preserved. Native rerun and the baked-engine routed build must
-  finish before accepting the checkpoint or importing Asgard.
+  semantics are preserved. All 32 distinct imported native tests passed with
+  zero skips. The baked-engine final route passes at 156.84 MHz against 148.5
+  MHz, with a clean BRAM lane/cascade audit and a preserved bitstream.
+- Physical validation remains pending user authorization. The RFV2 scene
+  design has native coverage but is not qualified by the baked target's build.
 
 See [the import manifest](../migrations/raster-engine.md) and
 [source preflight](../migrations/raster-engine-preflight.md).
 
-- **RED2 Font:** preserve artwork, generator, tests, and old export recipes. Test original and imported kerning, glyph coverage, web and FPGA formats, and deterministic fixtures. Do not change consuming demos' assets implicitly.
-- **Raster Engine:** preserve editor, Bun and Python reference tests, scenes, and FPGA integration. Test source and imported software; then adapt its dependency on in-workspace fpgatool and RED2 Font, and validate representative scene output. Do not silently switch to the specialized font timing database globally.
+### Checkpoint 4: Asgard (next)
+
 - **Asgard:** preserve model semantics, full source histories, existing fpgatool submodule identity, qualified mapped cores and build provenance. Run software tests first; preserve and compare compiler/backend recipes before attempting mapped-core builds.
 
 After each project passes its own gate, extract shared hardware, board support, and asset recipes in small changes with all affected consumer tests run immediately. Introduce workspace target registration and broader compiler vendoring only when their first concrete consumers can validate them. Large routed/physical builds remain separate named gates with recorded evidence.

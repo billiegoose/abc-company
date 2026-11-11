@@ -2,8 +2,8 @@
 
 Date: 2026-11-11
 
-Status: Imported; software passed. Native rerun and representative routed build
-must finish before accepting this checkpoint or importing Asgard.
+Status: Software, native simulation, and representative routed-build gate
+accepted. Physical validation is pending an explicit user request.
 
 ## Source and history
 
@@ -75,7 +75,29 @@ is not selected for the baked representative build.
 - Both exports are byte-identical between the original active source and the
   imported project. No checked consumer font was regenerated during comparison.
 
+## Completed native and routed gates
+
+- The imported runner passed all **32 distinct native hardware tests**, with
+  zero skips. It covers the original 61 source invocations without repeatedly
+  running imported base classes or the five format tests already run on host.
+- `python3 fpga/tool.py build` completed the baked target's bitstream with the
+  unchanged normal timing database and PipelineC pin. Preliminary routing passed
+  at 157.26 MHz; the authoritative final pin-constrained route passed at
+  **156.84 MHz against 148.5 MHz**.
+- The mapped-memory audit found 37 BRAM36 blocks, including 36 run-bank blocks,
+  with no payload parity lanes or unsupported native cascades.
+- The review bitstream is `out/migration/raster-engine/raster_rom.bit`, SHA-256
+  `2121841db78943bc5f3746a6d9f5906f9a33b48a5a83b4c12665d6e01f2160d3`.
+  The exact baked scene and a labeled software-reference PNG are in the same
+  directory. The reference PNG is not a hardware capture.
+- [Validation evidence](evidence/raster-engine-validation.json) records source,
+  bitstream, final-report, programmer-shim, and chip-database hashes. The entire
+  validated build is archived at
+  `.migration-backups/2026-11-11/raster-validated-build.tar.gz`.
+
 Full transcripts and disposable export files are retained locally under
-`.migration-backups/raster-*`. Native rerun, CLI regression results, final routed
-timing, bitstream identity, and any required physical gate will be recorded
-before checkpoint acceptance. No board has been loaded or programmed.
+`.migration-backups/raster-*`. This gate permits starting Asgard's source
+baseline. The active RFV2 scene design's full routed/physical qualification is
+separate; a baked-engine build does not qualify that design. No board has been
+loaded or programmed. Request user authorization before a physical check,
+including any temporary bitstream load or test-scene flash write.
