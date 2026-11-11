@@ -46,6 +46,7 @@ _FILE_EOL = 11
 _NOT_FOUND = 12
 _NOT_FOUND_EOL = 13
 _SCAN_PROCESS = 14
+_SCAN_COMMIT = 15
 
 
 @hw_func
@@ -94,6 +95,9 @@ def mini_fs_console(dq: uint4_t, received: uart_rx_t, pause: uint1_t,
     record_name: Reg[uint256_t] = 0
     record_name_length: Reg[uint6_t] = 0
     record_status: Reg[uint8_t] = 255
+    record_valid: Reg[uint1_t] = 0
+    record_matches: Reg[uint1_t] = 0
+    record_in_range: Reg[uint1_t] = 0
     found: Reg[uint1_t] = 0
     found_address: Reg[uint24_t] = 0
     found_length: Reg[uint24_t] = 0
@@ -243,36 +247,39 @@ def mini_fs_console(dq: uint4_t, received: uart_rx_t, pause: uint1_t,
             record_status = b
 
         if byte_index == 63:
-            slot = slot + 1
-            byte_index = 0
-            if all_erased:
-                # First completely unused record ends the append journal.
-                slot = _INDEX_ENTRIES
-                state = _SCAN_READY
-            elif b == 0 and saved_crc == ~crc and record_name_length <= 32:
-                if record_name_length > 0:
-                    if mode_print:
-                        if record_name == query_name:
-                            # Newest committed record wins, including a deletion.
-                            found = 0
-                            if record_type == 1 and record_status == 255 and ((record_address >= _LEGACY_START and record_address < _LEGACY_END and
-                                   uint32_t(record_address) + uint32_t(record_length) <= _LEGACY_END) or
-                                  (record_address >= _DATA_START)) and \
-                               uint32_t(record_address) + uint32_t(record_length) <= _FLASH_END:
-                                found = 1
-                                found_address = record_address
-                                found_length = record_length
-                    elif record_status == 255:
-                        output_name = record_name
-                        output_remaining = record_name_length
-                        state = _SEND_NAME
-                if state == _SCAN_PROCESS:
-                    state = _SCAN_READY
-            else:
-                state = _SCAN_READY
+            # Register the wide name/CRC checks before they enable the
+            # resolved handle and output registers on the following clock.
+            record_valid = (b == 0) & (saved_crc == ~crc) & (record_name_length > 0) & (record_name_length <= 32)
+            record_matches = record_name == query_name
+            end: uint32_t = uint32_t(record_address) + uint32_t(record_length)
+            legacy: uint1_t = (record_address >= _LEGACY_START) & (record_address < _LEGACY_END) & (end <= _LEGACY_END)
+            allocated: uint1_t = (record_address >= _DATA_START) & (end <= _FLASH_END)
+            record_in_range = legacy | allocated
+            state = _SCAN_COMMIT
         else:
             byte_index = byte_index + 1
             state = _SCAN_READY
+
+    elif state == _SCAN_COMMIT:
+        slot = slot + 1
+        byte_index = 0
+        state = _SCAN_READY
+        if all_erased:
+            # First completely unused record ends the append journal.
+            slot = _INDEX_ENTRIES
+        elif record_valid:
+            if mode_print:
+                if record_matches:
+                    # Newest committed record wins, including a deletion.
+                    found = 0
+                    if record_type == 1 and record_status == 255 and record_in_range:
+                        found = 1
+                        found_address = record_address
+                        found_length = record_length
+            elif record_status == 255:
+                output_name = record_name
+                output_remaining = record_name_length
+                state = _SEND_NAME
 
     elif state == _SEND_NAME:
         if tx_seq == seen_tx_seq:

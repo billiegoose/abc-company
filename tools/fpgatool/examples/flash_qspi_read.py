@@ -125,7 +125,7 @@ def read_text_window(dq: uint4_t, move_left: uint1_t, move_right: uint1_t) -> qs
         op = qspi_flash.FLASH_OP_READ
         address = uint32_t(_TEXT_ADDRESS) + uint32_t(position) + byte_index
 
-    flash = qspi_flash.flash_byte_io(dq, op, address, uint8_t(0))
+    flash = qspi_flash.flash_byte_io(dq, op, address, uint8_t(0), uint1_t(0))
 
     if state == _ST_READY:
         if move_left and position > 0:

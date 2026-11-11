@@ -45,6 +45,33 @@ Active dirty tracked files and new files were captured in the follow-up snapshot
 
 The `./fpga test` transcript is locally retained as `.migration-backups/fpgatool-root-tests.log`. No bitstream was loaded/programmed and no physical hardware tests were performed during this migration.
 
+Later demo checks are recorded in the [2026-11-01 build investigation](fpgatool-demo-build-investigation.md)
+and the recovered [Basys 3 hardware checklist](fpgatool-basys3-hardware-validation.md).
+Those distinguish the prior agent's physical observations from independently
+verified compiler blockers and remaining timing qualification.
+
+## Continuation on 2026-11-11
+
+The working tree contained the documented QSPI/reset, filename-reader parser,
+and filesystem-console timing fixes plus their regression tests. Before further
+migration, all **99 source/toolchain input hashes and all five bitstream/report
+pairs** in the retained build manifest were independently checked: no mismatches.
+The manifest is now retained in source control as
+[the build evidence](evidence/fpgatool-demo-builds.json), rather than existing
+only under an ignored build directory. This verification does not constitute a
+new physical-board test.
+
+The complete root `./fpga test` suite was rerun on 2026-11-11 and passed
+**245 Python tests and 12 Node tests**. The transcript is retained locally as
+`.migration-backups/fpgatool-2026-11-11-tests.log`. Together with the verified
+saved routed-build evidence, this closes the software checkpoint for the
+pending demo fixes without rebuilding or overwriting qualified artifacts.
+
+Before continuing, verified recovery bundles, a binary working-tree diff, and an
+archive of untracked work were saved under `.migration-backups/2026-11-11/`.
+The unrelated in-progress `apps/a-liar/` work remains outside the migration
+commits. Original sibling repositories and qualified artifacts remain intact.
+
 ## Explicitly deferred
 
 - Importing RED2 Font, Raster Engine, or Asgard.

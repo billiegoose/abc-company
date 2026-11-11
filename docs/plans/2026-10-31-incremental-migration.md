@@ -37,7 +37,11 @@ See [the import manifest](../migrations/fpgatool.md) for source commits, retaine
 
 ## Subsequent checkpoints (one decision at a time)
 
-The suggested order is RED2 Font, Raster Engine, then Asgard; confirm each import before starting it.
+The order is RED2 Font, Raster Engine, then Asgard. On 2026-11-11 the user
+requested continuation of the migration and testing; proceed through these
+imports sequentially, accepting each gate before starting the next. Prompt the
+user when physical FPGA validation is needed; builds and software tests do not
+authorize loading or programming hardware.
 
 - **RED2 Font:** preserve artwork, generator, tests, and old export recipes. Test original and imported kerning, glyph coverage, web and FPGA formats, and deterministic fixtures. Do not change consuming demos' assets implicitly.
 - **Raster Engine:** preserve editor, Bun and Python reference tests, scenes, and FPGA integration. Test source and imported software; then adapt its dependency on in-workspace fpgatool and RED2 Font, and validate representative scene output. Do not silently switch to the specialized font timing database globally.

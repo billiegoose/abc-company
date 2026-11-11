@@ -104,7 +104,8 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
     @hw_func
     def read_file(dq: uint4_t, open_request: uint1_t, start: uint1_t,
                   offset: uint24_t, length: uint13_t, abort: uint1_t) -> file_read_t:
-        return reader(dq, open_request, start, offset, length, abort, uint2_t(0)).file
+        result = reader(dq, open_request, start, offset, length, abort, uint2_t(0))
+        return result.file
 
     return read_file
 

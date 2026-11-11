@@ -38,6 +38,12 @@ class MiniFilesystemHardwareTests(unittest.TestCase):
             encode_entry(1, content_id(b'ABC'), 0x230000, 3, b'hello.txt'),
             encode_entry(2, content_id(b'font'), 0x250100, 4, b'font.bin'),
             encode_entry(1, content_id(b'NEW'), 0x250000, 3, b'notes.txt'),
+            # A torn replacement must not hide the last committed contents.
+            encode_entry(1, content_id(b'bad'), 0x250100, 3, b'hello.txt',
+                         committed=False),
+            # Committed metadata outside either blob region is not printable.
+            encode_entry(1, content_id(b'bad'), 0x240000, 3, b'index.txt'),
+            encode_entry(1, content_id(b'bad'), 0x3fffff, 3, b'overflow.txt'),
         )
         for slot, record in enumerate(entries):
             for index, byte in enumerate(record):
@@ -82,16 +88,22 @@ class MiniFilesystemHardwareTests(unittest.TestCase):
             output.clear()
             for byte in value + b'\n':
                 tick(byte)
-            for _ in range(2000):
+            for _ in range(4000):
                 tick()
             return bytes(output)
 
         with patch.object(demo.qspi_hw, 'flash_byte_io', side_effect=fake_flash):
-            self.assertEqual(command(b'list'), b'hello.txt\nfont.bin\nnotes.txt\n')
+            self.assertEqual(command(b'list'), b'hello.txt\nfont.bin\nnotes.txt\nindex.txt\noverflow.txt\n')
             self.assertEqual(command(b'print hello.txt'), b'ABC\n')
             self.assertEqual(command(b'print notes.txt'), b'NEW\n')
             self.assertEqual(command(b'print font.bin'), b'?\n')
+            self.assertEqual(command(b'print index.txt'), b'?\n')
+            self.assertEqual(command(b'print overflow.txt'), b'?\n')
             self.assertEqual(command(b'print missing.txt'), b'?\n')
+            # Status lies outside the CRC. A committed deletion must also
+            # clear the resolved handle after the new validation stage.
+            storage[0x240100 + 62] = 0xfe
+            self.assertEqual(command(b'print hello.txt'), b'?\n')
 
 
 if __name__ == '__main__':

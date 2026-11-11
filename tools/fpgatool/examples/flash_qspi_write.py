@@ -180,7 +180,7 @@ def persistent_bcd_store(
         else:
             write_data = check
 
-    flash = qspi_flash.flash_byte_io(dq, op, address, write_data)
+    flash = qspi_flash.flash_byte_io(dq, op, address, write_data, uint1_t(0))
 
     if state == _ST_BOOT_READY:
         if flash.ready:
