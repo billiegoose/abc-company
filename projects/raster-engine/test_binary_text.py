@@ -2,18 +2,18 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import sys
 
 from binary_text import TextSource, glyph_row, metadata, pair_advance, normalize_text, decode_utf8
 from engine import WIDTH, compile_y, iter_scanlines, rasterize, run_y_program, initial_palette
 
-REFERENCE_PATH = (Path(__file__).resolve().parent.parent / 'fpgatool' /
-                  'examples/hardware/red2_uart_data.py')
-if REFERENCE_PATH.exists():
-    spec = importlib.util.spec_from_file_location('red2_column_reference', REFERENCE_PATH)
-    reference = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(reference)
-else:
-    reference = None
+ORACLE = Path(__file__).resolve().parent / 'testdata/legacy_font_oracle'
+spec = importlib.util.spec_from_file_location('_raster_legacy_font_oracle',
+    ORACLE / '__init__.py', submodule_search_locations=[str(ORACLE)])
+package = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = package
+spec.loader.exec_module(package)
+reference = importlib.import_module(spec.name + '.columns')
 
 
 class BinaryTextTests(unittest.TestCase):
@@ -258,23 +258,13 @@ class IndependentRasterOracleTests(unittest.TestCase):
     """Compare every bitmap bit with fpgatool's independent column renderer."""
 
     def test_full_text_rows_match_column_major_for_wrapping_and_kerning(self):
-        import sys
-        import importlib.util
-        root = Path(__file__).resolve().parent.parent / 'fpgatool'
-        verifier = root / 'scripts/verify_uart_pixels.py'
-        if not verifier.exists():
-            self.skipTest('optional adjacent fpgatool checkout is absent')
-        sys.path.insert(0, str(root / 'scripts'))
-        sys.path.insert(0, str(root / 'examples'))
-        file_spec = importlib.util.spec_from_file_location('red2_independent_pixel_verifier', verifier)
-        module = importlib.util.module_from_spec(file_spec)
-        file_spec.loader.exec_module(module)
+        module = importlib.import_module('_raster_legacy_font_oracle.renderer')
         # fpgatool's independent reference uses the original 12px SPACE,
         # while the new source font advances SPACE by 17px (rather than 16).
         # Keep its *drawn* descriptor 12px wide: SPACE has zero ink and the
         # next column in the old column-major atlas belongs to another glyph.
         # Modify only the inter-glyph advance, never the reference bitmaps.
-        advances = list(module.ADVANCES)
+        advances = list(reference.ADVANCES)
         for right in range(256):
             index = (32 << 8) | right
             if module.DESCRIPTORS[right] & (1 << 18):

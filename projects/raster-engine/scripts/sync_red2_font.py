@@ -16,7 +16,10 @@ import re
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT.parent / 'red2-font' / 'dist'
+import sys
+sys.path.insert(0, str(ROOT))
+from fpga.workspace import font_root
+SOURCE = font_root() / 'dist'
 DEST = ROOT / 'fonts'
 SENTINEL = 0xE000
 

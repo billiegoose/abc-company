@@ -2,6 +2,10 @@
 import struct
 import unittest
 from unittest.mock import patch
+import importlib.util
+
+if importlib.util.find_spec('pypeline') is None:
+    raise unittest.SkipTest('Run native FPGA checks through scripts/test.py --hardware')
 
 import pypeline as p
 from hardware import file_bus as bus

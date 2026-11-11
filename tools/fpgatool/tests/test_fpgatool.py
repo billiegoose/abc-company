@@ -116,6 +116,25 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIsNone(args.command)
         self.assertIsNone(args.source)
 
+    def test_raster_project_test_dispatches_to_software_and_native_runner(self):
+        args = fpgatool.parser().parse_args(['test', '--project', 'raster-engine'])
+        project = ROOT.parent.parent / 'projects/raster-engine'
+        with mock.patch.object(fpgatool, 'run') as run, mock.patch.object(
+            fpgatool, 'require_tool', return_value='/usr/bin/python3'
+        ):
+            fpgatool.cmd_test(args)
+        run.assert_called_once_with(['/usr/bin/python3', str(project / 'scripts/test.py')], cwd=project)
+
+    def test_font_project_test_uses_separate_environment(self):
+        args = fpgatool.parser().parse_args(['test', '--project', 'red2-font'])
+        project = ROOT.parent.parent / 'libs/red2-font'
+        with mock.patch.object(fpgatool, 'run') as run, mock.patch.object(
+            Path, 'is_file', return_value=True
+        ):
+            fpgatool.cmd_test(args)
+        run.assert_called_once_with([str(project / '.venv/bin/python'), '-m',
+            'unittest', 'discover', '-s', 'tests', '-v'], cwd=project)
+
     def test_load_and_program_require_explicit_bitstream_at_parse_result(self):
         for command in ("load", "program"):
             args = fpgatool.parser().parse_args([command])

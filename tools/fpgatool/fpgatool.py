@@ -653,7 +653,19 @@ def cmd_doctor(args: argparse.Namespace) -> None:
 
 
 def cmd_test(args: argparse.Namespace) -> None:
-    """Run the workspace's complete fpgatool software regression suites."""
+    """Run the selected workspace project's complete regression suites."""
+    project = getattr(args, 'project', 'fpgatool')
+    if project == 'raster-engine':
+        root = ROOT.parent.parent / 'projects/raster-engine'
+        run([require_tool('python3'), str(root / 'scripts/test.py')], cwd=root)
+        return
+    if project == 'red2-font':
+        root = ROOT.parent.parent / 'libs/red2-font'
+        python = root / '.venv/bin/python'
+        if not python.is_file():
+            raise FPGAToolError('run the workspace ./setup red2-font first')
+        run([str(python), '-m', 'unittest', 'discover', '-s', 'tests', '-v'], cwd=root)
+        return
     run([str(ROOT / "test.sh")], cwd=ROOT)
     node = require_tool("node")
     run([node, "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT)
@@ -678,6 +690,8 @@ def parser() -> argparse.ArgumentParser:
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
     p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
+    p.add_argument('--project', choices=('fpgatool', 'red2-font', 'raster-engine'),
+                   default='fpgatool', help='test: select a workspace project (default: fpgatool)')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
@@ -707,6 +721,8 @@ def main() -> int:
     global VERBOSE
     p = parser()
     args = p.parse_args()
+    if args.project != 'fpgatool' and args.command != 'test':
+        p.error('--project applies only to test')
     if args.live and args.command != "program-data":
         p.error('--live applies only to program-data')
     if args.reload and (args.command != 'program-data' or not args.live):

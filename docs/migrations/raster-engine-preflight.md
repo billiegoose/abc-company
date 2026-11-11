@@ -47,9 +47,12 @@ untracked sources, and an archive/hash inventory of **185 existing build
 artifacts** are retained under `.migration-backups/2026-11-11/raster-engine-*`.
 The working-tree diff was rehashed after testing and remains unchanged.
 
-The native hardware tests are being run against the original Raster source
-mounted read-only, using the already validated fpgatool PipelineC pin and Nix
-simulation environment. Accept their result before importing. A permanent
+The native hardware tests passed **61 invocations with zero skips** against the
+original Raster source mounted read-only, using the already validated fpgatool
+PipelineC pin and Nix simulation environment. That invocation includes imported
+base TestCase aliases and five host format tests; the imported runner selects
+the distinct hardware classes once. This completes the configured source
+baseline, permitting the unsquashed import. A permanent
 import must make the legacy oracle dependency explicit, expose software and
 native test modes, and compare representative outputs/builds without upgrading
 fonts or changing compiler/timing profiles. Physical validation will be requested

@@ -14,12 +14,12 @@ while [[ -L "$SOURCE" ]]; do
 done
 WORKSPACE="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
 if [[ $# -gt 1 ]]; then
-    echo "usage: ./setup [fpga|red2-font]" >&2
+    echo "usage: ./setup [fpga|red2-font|raster-engine]" >&2
     exit 2
 fi
 case "${1:-fpga}" in
     --help|-h)
-        echo "usage: ./setup [fpga|red2-font]"
+        echo "usage: ./setup [fpga|red2-font|raster-engine]"
         exit 0
         ;;
     red2-font)
@@ -35,9 +35,19 @@ case "${1:-fpga}" in
         echo "ANANA type foundry ready. Font exports also require aseprite on PATH."
         exit 0
         ;;
+    raster-engine)
+        if ! command -v bun >/dev/null 2>&1; then
+            echo "ANANA setup: install Bun for Raster Engine first." >&2
+            exit 1
+        fi
+        cd "$WORKSPACE/projects/raster-engine"
+        bun install --frozen-lockfile
+        echo "ANANA Raster Engine ready. Native FPGA checks also require root ./setup."
+        exit 0
+        ;;
     fpga) ;;
     *)
-        echo "usage: ./setup [fpga|red2-font]" >&2
+        echo "usage: ./setup [fpga|red2-font|raster-engine]" >&2
         exit 2
         ;;
 esac

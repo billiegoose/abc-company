@@ -2,8 +2,8 @@
 
 Date: 2026-10-31
 
-Status: Active. fpgatool and RED2 Font are validated imports. Raster Engine is next;
-Asgard is not yet imported.
+Status: Active. fpgatool and RED2 Font are validated imports. Raster Engine is
+imported and its integration gate is in progress; Asgard is not yet imported.
 
 ## Migration rule
 
@@ -62,6 +62,23 @@ See [the import manifest](../migrations/red2-font.md) and its linked evidence.
 This software/export gate permits starting Raster Engine's source baseline.
 
 ## Remaining checkpoints
+
+### Checkpoint 3: Raster Engine (in progress, 2026-11-11)
+
+- Configured original-source baseline passed: 126 Bun tests, 50 software tests,
+  and 61 native invocations (including repeated imported base TestCases).
+- Original history imported unsquashed at `551b8ce`, then all 33 active changed
+  or new files preserved in `d0c2396`. Original source remains untouched and its
+  185 existing build artifacts are backed up separately.
+- Imported browser and software checks pass: 126 Bun and 52 Python tests, plus
+  49 focused fpgatool CLI checks. Legacy RX01 and RY04 scene exports are each
+  byte-identical to the original active source.
+- The legacy column oracle is explicitly pinned; production fonts and hardware
+  semantics are preserved. Native rerun and the baked-engine routed build must
+  finish before accepting the checkpoint or importing Asgard.
+
+See [the import manifest](../migrations/raster-engine.md) and
+[source preflight](../migrations/raster-engine-preflight.md).
 
 - **RED2 Font:** preserve artwork, generator, tests, and old export recipes. Test original and imported kerning, glyph coverage, web and FPGA formats, and deterministic fixtures. Do not change consuming demos' assets implicitly.
 - **Raster Engine:** preserve editor, Bun and Python reference tests, scenes, and FPGA integration. Test source and imported software; then adapt its dependency on in-workspace fpgatool and RED2 Font, and validate representative scene output. Do not silently switch to the specialized font timing database globally.

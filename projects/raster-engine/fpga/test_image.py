@@ -11,6 +11,7 @@ from fpga.backend import program
 from fpga.format import FLASH_BASE, HEIGHT, RUNS_OFFSET, WIDTH
 from fpga.image import RomImage, bake, decode
 from fpga.tool import read_timing, verify_data_lanes, verify_dynamic_build
+from fpga.workspace import fpgatool_command
 
 
 class ImageTests(unittest.TestCase):
@@ -55,7 +56,7 @@ class ImageTests(unittest.TestCase):
             self.assertFalse(result['ok'])
             self.assertTrue(Path(result['path']).is_file())
             self.assertEqual(decode(Path(result['path']).read_bytes()).scanline(0), bytearray(WIDTH))
-            self.assertEqual(run.call_args.args[0], ['fpgatool', 'program-data', result['path'],
+            self.assertEqual(run.call_args.args[0], [fpgatool_command(), 'program-data', result['path'],
                                                   '--board', 'basys3', '--offset', hex(FLASH_BASE)])
 
     def test_final_timing_checks_padded_clock_names_and_last_routed_result(self):

@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from fpga.format import FLASH_BASE
 from fpga.image import bake
 from fpga.font_v2 import FONT_FILENAME, SCENE_FILENAME
+from fpga.workspace import fpgatool_command
 
 OUTPUT = Path(__file__).resolve().parent/'build'
 
@@ -63,10 +64,10 @@ def export(scene, directory=OUTPUT, *, engine='baked', font=None):
 
 def program(scene, directory=OUTPUT, *, engine='baked', font=None):
     result = export(scene, directory, engine=engine, font=font)
-    command = ['fpgatool', 'program-data', result['path'], '--board', 'basys3',
+    command = [fpgatool_command(), 'program-data', result['path'], '--board', 'basys3',
                '--offset', hex(FLASH_BASE)]
     if engine == 'scene':
-        command = ['fpgatool', 'program-file', result['path'], '--board', 'basys3',
+        command = [fpgatool_command(), 'program-file', result['path'], '--board', 'basys3',
                    '--name', SCENE_FILENAME, '--type', 'scene', '--reload-timeout', '15']
     try:
         completed = run_programmer(command)

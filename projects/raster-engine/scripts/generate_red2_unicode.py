@@ -10,7 +10,9 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT_DIR = ROOT.parent / 'red2-font'
+sys.path.insert(0, str(ROOT))
+from fpga.workspace import font_root
+FONT_DIR = font_root()
 sys.path[:0] = [str(ROOT), str(FONT_DIR)]
 
 from render_font import AutoKerning, load_glyphs

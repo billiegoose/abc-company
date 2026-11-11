@@ -2,6 +2,7 @@
 
 - Treat `docs/plans/2026-10-31-incremental-migration.md` as the active migration procedure. Import one project at a time and require a green source baseline, imported software suite, and representative build before moving to the next.
 - The supported entry points are root `./setup` and `./fpga`. `./fpga test` runs the fpgatool Python and Node.js suites. For focused Python tests, use `tools/fpgatool/test.sh` from its directory.
+- `./setup red2-font` and `./setup raster-engine` prepare the imported projects. Use `./fpga test --project red2-font` or `./fpga test --project raster-engine` for their complete checks; Raster's runner includes pinned native hardware tests and treats skips as failures. Keep the browser font, legacy text ROM, and RFV2 scene font distinct during migration.
 - The detailed FPGA engineering rules in `tools/fpgatool/AGENTS.md` apply to any hardware or tool changes under that directory.
 - Builds and tests are safe software operations. Do not load or program physical FPGA hardware, flash, or files without an explicit user request; keep those commands distinct.
 - Preserve the original projects' Git histories, uncommitted work, and existing qualified build artifacts. Do not change compiler pins or timing databases as a side effect of moving files.

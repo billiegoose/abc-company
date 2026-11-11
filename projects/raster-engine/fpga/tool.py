@@ -11,6 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from fpga.workspace import fpgatool_command, resolve_tool_root
 
 HARDWARE_SOURCES = {'__init__.py', 'board.py', 'format.py', 'image.py', 'loader.py', 'scanout.py',
     'diagnostics.py', 'top.py', 'capture.py', 'boot_capture.py', 'pingpong.py',
@@ -113,10 +114,7 @@ def verify_dynamic_build(directory, producer):
 
 
 def stage(action):
-    executable = shutil.which('fpgatool')
-    if not executable:
-        raise ValueError('fpgatool is not on PATH')
-    tool_root = Path(executable).resolve().parent
+    tool_root = resolve_tool_root()
     if not (tool_root/'fpgatool.py').is_file() or not (tool_root/'examples').is_dir():
         raise ValueError('Cannot locate fpgatool checkout from its PATH executable')
     # Separate simulation and synthesis copies: one command must not replace
@@ -220,7 +218,7 @@ def main():
         font = load_font(args.font) if args.dynamic == 'scene' or args.action == 'program-font' else None
         if args.action == 'program-font':
             from fpga.font_v2 import DEFAULT_FONT
-            subprocess.run(['fpgatool', 'program-file', str((args.font or DEFAULT_FONT).resolve()),
+            subprocess.run([fpgatool_command(), 'program-file', str((args.font or DEFAULT_FONT).resolve()),
                 '--board', 'basys3', '--name', FONT_FILENAME, '--type', 'font',
                 '--reload-timeout', '15'], check=True)
             return 0
@@ -253,11 +251,11 @@ def main():
             entry.write_text(entry.read_text()+f'# image: {hashlib.sha256(image).hexdigest()}\n')
             entry.write_text(entry.read_text()+f'# font: {hashlib.sha256(font.binary).hexdigest()}\n')
             screenshot = ROOT/'fpga/build'/('scene-boot-simulation.png' if args.boot else 'scene-simulation.png')
-            command = ['fpgatool', 'sim', str(entry), '--no-open', '--frames', '1', '--screenshot', str(screenshot)]
+            command = [fpgatool_command(), 'sim', str(entry), '--no-open', '--frames', '1', '--screenshot', str(screenshot)]
         elif args.action == 'sim' and args.dynamic:
             entry = directory/'raster_dynamic_capture.py'
             screenshot = ROOT/'fpga/build'/('dynamic-'+args.dynamic+'.png')
-            command = ['fpgatool', 'sim', str(entry), '--no-open', '--frames', '1',
+            command = [fpgatool_command(), 'sim', str(entry), '--no-open', '--frames', '1',
                        '--screenshot', str(screenshot)]
         elif args.action == 'sim':
             from fpga.image import bake, decode
@@ -267,20 +265,20 @@ def main():
             entry=directory/('raster_boot_capture.py' if args.boot else 'raster_capture.py')
             entry.write_text(entry.read_text()+f'# image: {hashlib.sha256(image).hexdigest()}\n')
             screenshot=ROOT/'fpga/build'/('boot-simulation.png' if args.boot else 'simulation.png')
-            command = ['fpgatool', 'sim', str(entry),
+            command = [fpgatool_command(), 'sim', str(entry),
                        '--no-open', '--frames', '1',
                        '--screenshot', str(screenshot)]
         elif args.action == 'build':
             if args.dynamic:
                 (build_directory/'producer.json').unlink(missing_ok=True)
-            command = ['fpgatool', 'build', str(directory/(target+'.py')), '--comb']
+            command = [fpgatool_command(), 'build', str(directory/(target+'.py')), '--comb']
         else:
             if args.dynamic:
                 verify_dynamic_build(build_directory, args.dynamic)
             read_timing(tool_root/'build/basys3'/target/'pipelinec/top/open_tools_final.log')
             verify_data_lanes(tool_root/'build/basys3'/target/'pipelinec/top/top.json',
                               all_memories=args.dynamic == 'scene')
-            command = ['fpgatool', args.action,
+            command = [fpgatool_command(), args.action,
                        str(tool_root/'build/basys3'/target/(target+'.bit'))]
         if args.action == 'sim' and args.dynamic == 'scene':
             from fpga.hdl_capture import capture

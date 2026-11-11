@@ -21,7 +21,8 @@ rejected before programming.
 
 ## Build and install the engine once
 
-With `fpgatool` on PATH:
+In the ANANA workspace these commands use the root `fpga` launcher directly;
+standalone checkouts can still use `fpgatool` on PATH:
 
 ```sh
 python3 fpga/tool.py build

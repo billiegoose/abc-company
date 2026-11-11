@@ -1,11 +1,11 @@
 """Cycle tests of the actual Pypeline producer/controller/consumer pipeline."""
 import unittest
 from fpga.test_hardware import AVAILABLE, HardwareTests as _HardwareTests
+from fpga.format import WIDTH, HEIGHT
 
 if AVAILABLE:
     from pypeline import sim_call, sim_zero
     from vga.types import vga_pos_t, vga_timing_signals_t
-    from fpga.format import WIDTH, HEIGHT
     from fpga.pingpong import schedule, y_result_t, HANDOFF_X
     from fpga.procedural_y import make_procedural_y
     from fpga.scanout import make_scanout

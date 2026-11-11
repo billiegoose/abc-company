@@ -4,6 +4,11 @@ An experimental framebuffer-free graphics engine supporting **1280 × 720 (720p)
 
 ## Run
 
+In the ANANA workspace, prepare dependencies with `./setup raster-engine` from
+the workspace root. Run all software and pinned native hardware checks with
+`./fpga test --project raster-engine`; see [the workspace engineering notes](../../docs/engineering/raster-engine.md).
+The commands below run from this project's directory.
+
 ```sh
 bun run dev
 ```
@@ -95,9 +100,9 @@ The browser has two distinct workspaces that share one editable JSON scene:
 The DOM canvas is an **editing approximation**: it uses CSS rounded corners
 and RED2's own OpenType web font (32px artwork scale, 36px line height, with
 OpenType `calt` and `kern` enabled). The Objects-pane text thumbnails also use
-that font at a reduced size. The web-font assets originate from `../red2-font/dist/`. After exporting
+that font at a reduced size. The web-font assets originate from `../../libs/red2-font/dist/`. After exporting
 updated artwork with `python export_web_font.py` in that repository, run
-`../red2-font/.venv/bin/python scripts/sync_red2_font.py` here. The script
+`../../libs/red2-font/.venv/bin/python scripts/sync_red2_font.py` here. The script
 copies the WOFF2, TTF, and `supported-characters.txt`, generates
 `red2-supported-characters.js`, adds an internal U+E000 mapping to a copy of
 the source `.notdef` pixel-art box (without changing the upstream font), and
@@ -223,8 +228,8 @@ ignored; the original ASCII font remains in its
 `fpgatool/examples/hardware/red2_row_data.py` as `red2_font_data.py`.
 The triangle bitmaps, 11 box-drawing glyphs, `.notdef` box, and kerning
 extensions are stored separately in `red2_unicode_data.py`, generated from
-`../red2-font/RED2 Font.aseprite` by
-`../red2-font/.venv/bin/python scripts/generate_red2_unicode.py`. Generation
+`../../libs/red2-font/RED2 Font.aseprite` by
+`../../libs/red2-font/.venv/bin/python scripts/generate_red2_unicode.py`. Generation
 asserts that all original ASCII glyphs, positions, and kerning classes remain
 unchanged. The 11 box glyphs use sparse pair-kerning overrides, keeping the original
 six-bit hardware kerning classes and compressed ASCII ROM untouched. SPACE's

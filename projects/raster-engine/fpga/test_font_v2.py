@@ -5,6 +5,7 @@ import struct
 import unittest
 from fpga.font_v2 import FontImage, load_font
 from fpga.test_hardware import AVAILABLE, HardwareTests as _HardwareTests
+from fpga.workspace import font_root
 
 
 def changed_font(font, *, pattern=None, spacing=None, width=None, relocate_words=0):
@@ -36,7 +37,7 @@ def changed_font(font, *, pattern=None, spacing=None, width=None, relocate_words
 class FontV2Tests(unittest.TestCase):
     def test_binary_matches_red2_font_independent_decoder(self):
         font = load_font()
-        source = Path(__file__).resolve().parents[2]/'red2-font/src/v2_tools.py'
+        source = font_root() / 'src/v2_tools.py'
         if not source.exists():
             self.skipTest('requires sibling red2-font for independent comparison')
         # Give relative imports a distinct package name to avoid affecting callers.
