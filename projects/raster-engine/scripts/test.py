@@ -11,12 +11,20 @@ WORKSPACE = PROJECT.parent.parent
 TOOL = WORKSPACE / 'tools/fpgatool'
 SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
             'test_x_program_analysis', 'test_workspace', 'fpga.test_image',
-            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests']
+            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile']
 HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTests',
             'fpga.test_scene_hardware.SceneHardwareTests',
             'fpga.test_font_v2.FontV2HardwareTests',
             'fpga.test_scene_reload.ReloadAcknowledgementTests',
-            'fpga.test_scene_reload.SceneReloadTests']
+            'fpga.test_scene_reload.SceneReloadTests',
+            'fpga.test_demand_text.DemandTextHardwareTests',
+            'fpga.test_demand_x.DemandXHardwareTests',
+            'fpga.test_demand_y.DemandYHardwareTests',
+            'fpga.test_demand_producer.DemandProducerHardwareTests',
+            'fpga.test_demand_pixels.DemandPixelHardwareTests',
+            'fpga.test_demand_engine.DemandEngineHardwareTests',
+            'fpga.test_demand_loader.DemandLoaderHardwareTests',
+            'fpga.test_demand_assets.DemandAssetHardwareTests']
 
 
 def run_suite(names):
@@ -47,6 +55,11 @@ def main():
         if run_suite(SOFTWARE):
             return 1
     if not args.software:
+        fixture = PROJECT/'fpga/build/demand-amber-compiled.json'
+        fixture.parent.mkdir(parents=True, exist_ok=True)
+        script = ('import {compileScene} from "./scene-model.js"; '
+                  'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))')
+        fixture.write_text(subprocess.check_output(['bun', '-e', script], cwd=PROJECT, text=True))
         sys.path.insert(0, str(TOOL))
         import fpgatool
         fpgatool.ensure_podman()

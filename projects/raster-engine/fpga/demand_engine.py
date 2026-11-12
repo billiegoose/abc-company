@@ -1,0 +1,79 @@
+# pyright: reportInvalidTypeForm=none
+"""Demand-driven Y/X producer, packet buffers and scanline ownership."""
+from pypeline import *
+from vga.types import vga_timing_signals_t
+from hardware.font_v2.loader import font_v2_load_t
+from fpga.loader import load_t
+from fpga.pingpong import (schedule_decoded, decode_schedule, schedule_timing_t,
+                          y_result_t, y_job_t)
+from fpga.scanout import scanout_t
+from fpga.demand_y import y_upload_t
+from fpga.demand_producer import make_demand_producer
+from fpga.demand_pixels import make_packet_scanout
+
+
+@struct
+class demand_output_t(NamedTuple):
+    scanout: scanout_t
+    text_address: uint12_t
+    font_address_a: uint10_t
+    font_address_b: uint10_t
+    deadline: uint1_t
+    invalid: uint1_t
+    busy: uint1_t
+
+
+def make_demand_engine(image=None):
+    producer = make_demand_producer(image)
+    draw = make_packet_scanout(None if image is None else image.palette)
+
+    @hw_func
+    def engine(sig: vga_timing_signals_t, enabled: uint1_t, edge_count: uint10_t,
+               upload: y_upload_t, palette_upload: load_t, font: font_v2_load_t,
+               text_data: uint24_t, font_a: uint32_t, font_b: uint32_t) -> demand_output_t:
+        pending: Reg[y_result_t]
+        pending_packet: Reg[uint24_t] = 0
+        producer_job: Reg[y_job_t]
+        timing: Reg[schedule_timing_t]
+        beam: Reg[vga_timing_signals_t]
+        render_sig: Reg[vga_timing_signals_t]
+        render_load: Reg[load_t]
+        render_packet: Reg[uint24_t] = 0
+        previous_ready: Reg[uint1_t] = 0
+        blank: Reg[uint1_t] = 0
+        scanout_fault: Reg[uint1_t] = 0
+        old_packet: uint24_t = pending_packet
+        old_job: y_job_t = producer_job
+        restart: uint1_t = font.ready & (~previous_ready) & blank
+        previous_ready = font.ready
+        state = schedule_decoded(timing, enabled & font.ready, pending, restart)
+        pixels = producer(old_job.row, edge_count, upload, font.config, font.ready,
+            text_data, font_a, font_b, old_job.start, old_job.cancel, uint1_t(1))
+        pending = y_result_t(valid=pixels.valid,
+            end_x=uint11_t(pixels.x+uint12_t(pixels.count)), layer=0,
+            row=old_job.row, epoch=old_job.epoch, error=pixels.error)
+        pending_packet = (uint24_t(pixels.bits) | (uint24_t(pixels.layer) << 8)
+            | (uint24_t(pixels.background) << 14) | (uint24_t(pixels.count) << 20))
+        producer_job = state.job
+        video = draw(render_sig, render_load, render_packet)
+        if video.underrun:
+            scanout_fault = 1
+        if not enabled:
+            scanout_fault = 0
+        observed = scanout_t(video=video.video, active=video.active, layer=video.layer,
+            underrun=scanout_fault, debug=video.debug)
+        write_index: uint16_t = state.load.index
+        if palette_upload.palette_write:
+            write_index = palette_upload.index
+        render_load = load_t(request=0, address=0, ready=state.load.ready, error=0,
+            run_count=4096, palette_write=palette_upload.palette_write, row_write=0,
+            run_write=state.load.run_write, index=write_index, data=palette_upload.data)
+        render_packet = old_packet
+        render_sig = beam
+        timing = decode_schedule(sig)
+        beam = sig
+        blank = (sig.pos.y >= 1080) & (sig.pos.y < 1124)
+        return demand_output_t(scanout=observed, text_address=pixels.text_address,
+            font_address_a=pixels.font_address_a, font_address_b=pixels.font_address_b,
+            deadline=state.deadline, invalid=state.invalid, busy=state.busy)
+    return engine

@@ -16,8 +16,10 @@ from fpga.workspace import fpgatool_command, resolve_tool_root
 HARDWARE_SOURCES = {'__init__.py', 'board.py', 'format.py', 'image.py', 'loader.py', 'scanout.py',
     'diagnostics.py', 'top.py', 'capture.py', 'boot_capture.py', 'pingpong.py',
     'dynamic.py', 'dynamic_config.py', 'procedural_y.py', 'dynamic_top.py', 'dynamic_capture.py',
-    'compositor.py', 'font_v2.py', 'scene_font.py', 'scene_compile.py', 'scene_memory.py', 'scene_loader.py', 'scene_y.py',
+    'demand_text.py', 'demand_x.py', 'demand_y.py', 'demand_compile.py', 'demand_producer.py', 'compositor.py', 'font_v2.py', 'scene_font.py', 'scene_compile.py', 'scene_memory.py', 'scene_loader.py', 'scene_y.py',
     'scene_dynamic.py', 'scene_live.py', 'scene_assets.py', 'asset_probe.py', 'scene_top.py', 'scene_capture.py', 'scene_boot_capture.py', 'scene_diagnostics.py'}
+
+HARDWARE_SOURCES |= {p.name for p in (ROOT/'fpga').glob('demand*.py')}
 
 
 def read_timing(path):
@@ -143,7 +145,8 @@ def stage(action):
                              ('raster_scene.py', 'scene_top'),
                              ('raster_asset_probe.py', 'asset_probe'),
                              ('raster_scene_capture.py', 'scene_capture'),
-                             ('raster_scene_boot_capture.py', 'scene_boot_capture')]:
+                             ('raster_scene_boot_capture.py', 'scene_boot_capture'),
+                             ('raster_demand_capture.py', 'demand_capture')]:
         (directory/filename).write_text(setup+f'from fpga.{module} import *\n# source: {digest.hexdigest()}\n')
     return tool_root, directory
 

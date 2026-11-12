@@ -1,0 +1,69 @@
+"""Real scheduler handoff and packet-buffer scanout with shared raw-text X."""
+import unittest
+
+from fpga.test_hardware import AVAILABLE, HardwareTests as _Base
+from fpga.demand import Program, TextRenderer, execute
+from fpga.demand_compile import compile_scene
+from fpga.font_v2 import load_font
+from fpga.test_demand_compile import scene
+
+if AVAILABLE:
+    import pypeline as p
+    from fpga.demand_engine import make_demand_engine
+    from fpga.demand_y import y_upload_t
+    from fpga.loader import load_t
+    from hardware.font_v2.loader import font_v2_load_t
+    from fpga.scene_font import font_config
+    from vga.types import vga_pos_t, vga_timing_signals_t
+
+
+class DemandEngineHardwareTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not AVAILABLE:
+            raise unittest.SkipTest('requires pinned native runtime')
+
+    def setUp(self):
+        _Base.setUp(self)
+
+    def test_y_x_packet_commit_and_two_scanline_handoffs(self):
+        spec = scene([dict(x=10, y=-13, w=120, h=60, layer=8, buffer_ptr='a')],
+                     [dict(x=0, y=0, w=1920, h=1080, layer=2),
+                      dict(x=30, y=0, w=20, h=1080, layer=9)], {'a': 'AV ─★'})
+        image = compile_scene(spec)
+        font = load_font()
+        engine = make_demand_engine(image)
+        upload = p.sim_zero(y_upload_t)
+        palette = p.sim_zero(load_t)
+        loaded = p.sim_zero(font_v2_load_t)._replace(ready=1, config=font_config(font))
+        data = a = b = 0
+        actual = []
+        def tick(x, y):
+            nonlocal data, a, b
+            sig = vga_timing_signals_t(pos=vga_pos_t(x=x, y=y),
+                active=int(x < 1920 and y < 1080), hsync=0, vsync=0,
+                start_of_frame=int(x == 0 and y == 0), end_of_frame=0)
+            out = p.sim_call(engine, sig, 1, len(image.edges), upload, palette,
+                             loaded, data, a, b)
+            address = int(out.text_address)
+            data = image.codepoints[address] if address < len(image.codepoints) else 0
+            a = font.payload[int(out.font_address_a)]
+            b = font.payload[int(out.font_address_b)]
+            self.assertFalse(out.deadline, f'({x}, {y}) deadline')
+            self.assertFalse(out.invalid, f'({x}, {y}) invalid')
+            self.assertFalse(out.scanout.underrun, f'({x}, {y}) underrun')
+            if out.scanout.active:
+                actual.append(int(out.scanout.layer))
+        for x in range(2200):
+            tick(x, 1080)
+        for x in range(1900, 2200):
+            tick(x, 1124)
+        for y in range(2):
+            for x in range(2200):
+                tick(x, y)
+        program = Program(spec)
+        expected = bytearray()
+        for y in range(2):
+            program.advance(y)
+            expected.extend(execute(program.instructions(), TextRenderer(program.buffers, font)))
+        self.assertEqual(bytearray(actual), expected)

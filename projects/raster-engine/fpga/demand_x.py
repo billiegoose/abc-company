@@ -1,0 +1,197 @@
+# pyright: reportInvalidTypeForm=none
+"""Mixed X interpreter with one shared RFV2 text execution unit.
+
+Span ownership is supplied by Y, using bounds rather than glyph ink. TEXT
+commands retain raw codepoint pointers and the logical text-row coordinates.
+Output is a backpressured small pixel group, never a 64-lane pixel reduction.
+"""
+from pypeline import *
+from hardware.font_v2.types import font_v2_config_t
+from fpga.demand_text import text_pixels
+
+SOLID = 0
+TEXT = 1
+END = 2
+
+
+@struct
+class x_command_t(NamedTuple):
+    op: uint2_t
+    length: uint11_t
+    layer: uint6_t
+    background: uint6_t
+    text_start: uint12_t
+    text_end: uint12_t
+    text_width: uint11_t
+    skip: uint11_t
+    row_y: uint6_t
+    line: uint7_t
+
+
+@struct
+class x_pixels_t(NamedTuple):
+    command_ready: uint1_t
+    text_address: uint12_t
+    font_address_a: uint10_t
+    font_address_b: uint10_t
+    valid: uint1_t
+    bits: uint8_t
+    count: uint4_t
+    layer: uint6_t
+    background: uint6_t
+    x: uint12_t
+    done: uint1_t
+    error: uint1_t
+
+
+@hw_func
+def execute_x(command: x_command_t, command_valid: uint1_t,
+              config: font_v2_config_t, ready: uint1_t,
+              text_data: uint24_t, font_a: uint32_t, font_b: uint32_t,
+              row_width: uint11_t, start: uint1_t, cancel: uint1_t,
+              take: uint1_t) -> x_pixels_t:
+    phase: Reg[uint3_t] = 0  # idle, command, solid, text start, text stream
+    instruction: Reg[x_command_t]
+    remaining: Reg[uint11_t] = 0
+    produced: Reg[uint12_t] = 0
+    seek_left: Reg[uint7_t] = 0
+    cursor: Reg[uint12_t] = 0
+    flat_layer: Reg[uint6_t] = 0
+    stop_text: Reg[uint1_t] = 0
+    fault: Reg[uint1_t] = 0
+    finished: Reg[uint1_t] = 0
+    state: uint3_t = phase
+    ins: x_command_t = instruction
+    old_remaining: uint11_t = remaining
+    old_produced: uint12_t = produced
+    old_seek: uint7_t = seek_left
+    old_cursor: uint12_t = cursor
+    old_fault: uint1_t = fault
+    old_finished: uint1_t = finished
+    old_stop: uint1_t = stop_text
+    stop_text = 0
+    finished = 0
+    asking: uint1_t = (state == 1) & ready & (~start) & (~cancel)
+    row_y: uint6_t = ins.row_y
+    if old_seek != 0:
+        row_y = 35
+    # One packet register cuts the child's ready/valid boundary. The producer
+    # can advance only when this slot is empty; no combinational feedback wire
+    # or text-dependent ready chain crosses the interpreter boundary.
+    mask_x: Reg[uint11_t] = 0
+    mask_count: Reg[uint4_t] = 0
+    mask_bits: Reg[uint8_t] = 0
+    mask_valid: Reg[uint1_t] = 0
+    row_finished: Reg[uint1_t] = 0
+    saved_x: uint11_t = mask_x
+    saved_count: uint4_t = mask_count
+    saved_bits: uint8_t = mask_bits
+    saved_valid: uint1_t = mask_valid
+    saved_finished: uint1_t = row_finished
+    child_take: uint1_t = (state == 4) & (~saved_valid)
+    text = text_pixels(config, ready, text_data, font_a, font_b, row_y,
+        old_cursor, ins.text_end, ins.text_width, (state == 3) & (~cancel) & (~start) & ready,
+        cancel | start | old_stop, child_take, old_seek != 0)
+    left: uint12_t = uint12_t(saved_x)
+    right: uint12_t = left + uint12_t(saved_count)
+    clip_left: uint12_t = uint12_t(ins.skip)
+    clip_right: uint12_t = clip_left + uint12_t(ins.length)
+    if left < clip_left:
+        left = clip_left
+    if right > clip_right:
+        right = clip_right
+    visible: uint1_t = saved_valid & (right > left) & (old_seek == 0)
+    bits: uint8_t = uint8_t(saved_bits >> uint3_t(left-uint12_t(saved_x)))
+    count: uint4_t = uint4_t(right-left)
+    layer: uint6_t = ins.layer
+    background: uint6_t = ins.background
+    offer: uint1_t = (state == 4) & visible
+    if (state == 4) & text.valid & child_take:
+        mask_x = text.x
+        mask_count = text.count
+        mask_bits = text.bits
+        mask_valid = 1
+    if (state == 4) & text.done:
+        row_finished = 1
+    if (state == 4) & saved_valid & (~visible):
+        mask_valid = 0
+    if state == 2:
+        count = 8
+        if old_remaining < 8:
+            count = uint4_t(old_remaining)
+        bits = 0
+        layer = flat_layer
+        background = flat_layer
+        offer = old_remaining != 0
+    offer = offer & ready & (~start) & (~cancel)
+    if start & ready:
+        phase = 1
+        produced = 0
+        remaining = 0
+        fault = 0
+        mask_valid = 0
+    elif cancel | (~ready):
+        phase = 0
+        mask_valid = 0
+    elif asking & command_valid:
+        instruction = command
+        remaining = command.length
+        flat_layer = command.layer
+        if command.op == END:
+            finished = 1
+            phase = 0
+            if old_produced != uint12_t(row_width):
+                fault = 1
+        elif (command.length == 0) | ((old_produced + uint12_t(command.length)) > uint12_t(row_width)):
+            fault = 1
+            phase = 0
+        elif command.op == SOLID:
+            phase = 2
+        elif command.op == TEXT:
+            seek_left = command.line
+            cursor = command.text_start
+            mask_valid = 0
+            if ((uint12_t(command.skip)+uint12_t(command.length)) > uint12_t(command.text_width)) | (command.text_start > command.text_end):
+                fault = 1
+                phase = 0
+            else:
+                phase = 3
+        else:
+            fault = 1
+            phase = 0
+    elif (state == 2) & offer & take:
+        remaining = old_remaining - uint11_t(count)
+        produced = old_produced + uint12_t(count)
+        if old_remaining == uint11_t(count):
+            phase = 1
+    elif state == 3:
+        phase = 4
+        mask_valid = 0
+        row_finished = 0
+    elif state == 4:
+        if text.error:
+            fault = 1
+            phase = 0
+        elif text.done & (old_seek != 0):
+            if text.next_index == old_cursor:
+                # EOF before the requested line: the TEXT span is transparent.
+                flat_layer = ins.background
+                phase = 2
+            else:
+                cursor = text.next_index
+                seek_left = old_seek - 1
+                phase = 3
+        elif offer & take:
+            remaining = old_remaining - uint11_t(count)
+            produced = old_produced + uint12_t(count)
+            mask_valid = 0
+            if old_remaining == uint11_t(count):
+                stop_text = 1
+                phase = 1
+        elif saved_finished & (~saved_valid) & (old_seek == 0):
+            fault = old_remaining != 0
+            phase = 0
+    return x_pixels_t(command_ready=asking, text_address=text.text_address,
+        font_address_a=text.font_address_a, font_address_b=text.font_address_b,
+        valid=offer, bits=bits, count=count, layer=layer, background=background,
+        x=old_produced, done=old_finished, error=old_fault)

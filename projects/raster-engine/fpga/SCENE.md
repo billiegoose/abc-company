@@ -1,5 +1,10 @@
 # Dynamic RECT + TEXT engine — font v2
 
+This documents the existing RY04 implementation. The intended replacement is
+the [demand-driven mixed X-program design](../../../docs/plans/2026-11-12-demand-driven-raster-text.md),
+with a single winning text stream and no transparent text-on-text composition.
+The replacement is under development; existing blobs retain their old meaning.
+
 The FPGA rebuilds each scanline's X program from square RECTs and transparent
 text glyphs at 1920 × 1080 / 148.5 MHz. Text layout remains on the host:
 UTF-8 buffer snapshots, Unicode fallback, two-glyph kerning, newlines, wrapping,
