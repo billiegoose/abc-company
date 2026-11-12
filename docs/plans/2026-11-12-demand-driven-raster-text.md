@@ -120,7 +120,7 @@ byte-identical to the expected image (SHA256
 `90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c`).
 Artifacts are retained under `out/validation/raster-demand-2026-11-12/`.
 
-The updated synthesis estimates 3313 logic cells versus 5681 for the superseded design.
+The updated synthesis estimates 3258 logic cells versus 5681 for the superseded design.
 Block RAM use is seven RAMB36 plus six RAMB18 (10 RAMB36-equivalents), versus
 11 plus eight (15 equivalents). The first route failed at 86.95 MHz against 148.5 MHz; its critical path is
 scene-decoder validation feeding back into byte intake and wide write enables.
@@ -136,7 +136,9 @@ into the frontier register. Its report, mapping and source are archived under
 `route-2`. A third build registers endpoint/descriptor reads before interpretation,
 uses explicit prior-cycle boundary/descriptor values, and registers the decoder
 result at the named-file client. All seven focused Y/producer/scanout tests and the named-client reload test
-pass. The complete project suite and another HDL boot comparison are running. No failed route has been physically loaded.
+pass. The repeated cold-start HDL capture again matches all 2,073,600 pixels.
+The mapped-memory audit passes, with zero DSPs and no native RAM cascades.
+The complete native regression and the third physical route are still running. No failed route has been physically loaded.
 The mapped-memory audit passes, including all scene banks and the isolated
 font mapping; timing remains open. These estimates are not qualification.
 Compiler pins and the isolated RFV2 timing-profile recipe are unchanged.
