@@ -30,7 +30,7 @@ node from the emitted X program. The current static endpoint walk is bounded,
 but is not yet an incremental linked active-node list.
 
 The packet buffers decouple variable-cost text production from one-pixel-per-clock
-scanout. Amber's thirteen representative rows take 744–1371 clocks of the 2200
+scanout. Amber's thirteen representative rows take 1018–1595 clocks of the 2200
 available. This measurement is not an arbitrary-scene throughput guarantee:
 frequent owner switches, long wrapped strings and fragmented visibility can cost
 more. Deadline, invalid-row and underrun indicators remain required.

@@ -42,7 +42,11 @@ def load_shared_demand(port: file_port_t, blank_start: uint1_t,
     unchanged = active_ready & (port.digest == active_digest)
     resetting: uint1_t = (cycle == 3) | (cycle == 6)
     reading: uint1_t = (cycle == 4) | (cycle == 7)
-    parsed = consume_scene_byte(port.file.data, reading & port.file.valid,
+    # Keep record validation out of the client's phase/ownership feedback.
+    # Carry data, write strobes, counts, ready and error through one boundary.
+    parsed_pipeline: Reg[demand_load_t]
+    parsed: demand_load_t = parsed_pipeline
+    parsed_pipeline = consume_scene_byte(port.file.data, reading & port.file.valid,
         reading & port.file.error, resetting, candidate_length)
     if cycle == 0:
         if reload:

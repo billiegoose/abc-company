@@ -84,6 +84,10 @@ def make_demand_y(image=None):
         saved_command: x_command_t = command
         saved_held: x_command_t = held
         saved_fault: uint1_t = fault
+        saved_edge: uint64_t = edge
+        saved_descriptor: uint72_t = descriptor
+        saved_boundary: uint11_t = boundary
+        saved_last: uint1_t = last
         enabled: uint1_t = (~start) & (~cancel) & (~upload.enable)
         valid: uint1_t = ((state == 13) | (state == 14) | (state == 15)) & enabled
         done: uint1_t = (state == 16) & enabled
@@ -134,8 +138,11 @@ def make_demand_y(image=None):
             else:
                 phase = 13
         elif state == 3:
-            word: uint64_t = e.data
-            edge = word
+            # Terminate the physical RAM output before bounds/state logic.
+            edge = e.data
+            phase = 17
+        elif state == 17:
+            word: uint64_t = saved_edge
             if (target >= word[35:25]) & (target < word[46:36]):
                 if word[10:0] > frontier:
                     boundary = word[10:0]
@@ -191,17 +198,19 @@ def make_demand_y(image=None):
             if text_present:
                 phase = 9
             else:
-                command = x_command_t(op=SOLID, length=boundary-frontier,
+                command = x_command_t(op=SOLID, length=saved_boundary-frontier,
                     layer=solid_layer, background=0, text_start=0, text_end=0,
                     text_width=0, skip=0, row_y=0, line=0)
                 phase = 12
         elif state == 9:
             phase = 10
         elif state == 10:
-            word: uint72_t = t.data
-            descriptor = word
+            descriptor = t.data
+            phase = 18
+        elif state == 18:
+            word: uint72_t = saved_descriptor
             if word[66:61] <= solid_layer:
-                command = x_command_t(op=SOLID, length=boundary-frontier,
+                command = x_command_t(op=SOLID, length=saved_boundary-frontier,
                     layer=solid_layer, background=0, text_start=0, text_end=0,
                     text_width=0, skip=0, row_y=0, line=0)
                 phase = 12
@@ -219,10 +228,10 @@ def make_demand_y(image=None):
                 logical_y = logical_y - 36
                 line = line + 1
             else:
-                command = x_command_t(op=TEXT, length=boundary-frontier,
-                    layer=descriptor[66:61], background=solid_layer,
-                    text_start=descriptor[11:0], text_end=descriptor[23:12],
-                    text_width=descriptor[47:37], skip=skip,
+                command = x_command_t(op=TEXT, length=saved_boundary-frontier,
+                    layer=saved_descriptor[66:61], background=solid_layer,
+                    text_start=saved_descriptor[11:0], text_end=saved_descriptor[23:12],
+                    text_width=saved_descriptor[47:37], skip=skip,
                     row_y=uint6_t(logical_y), line=line)
                 phase = 12
         elif state == 12:
@@ -260,8 +269,8 @@ def make_demand_y(image=None):
         elif state == 16:
             phase = 0
         if retire:
-            frontier = boundary
-            if last:
+            frontier = saved_boundary
+            if saved_last:
                 phase = 13
             else:
                 phase = 4

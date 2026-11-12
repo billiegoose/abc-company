@@ -6,7 +6,9 @@
     "browser": {
       "passed": 128,
       "failed": 0,
-      "per_test_timeout_ms": 15000
+      "per_test_timeout_ms": 5000,
+      "seconds": 25.0,
+      "verification": "Final default bun test run; 128 passed, 0 failed"
     },
     "host_python": {
       "passed": 68,
@@ -24,6 +26,34 @@
       "seconds": 99.421,
       "scope": "RD01 parser and named-file boot/reload after registered error feedback",
       "cold_start_hdl_pixels_passed": 2073600
+    },
+    "ram_and_client_boundaries": {
+      "client_reload": {
+        "passed": 1,
+        "failed": 0,
+        "seconds": 100.426
+      },
+      "y_producer_scanout": {
+        "passed": 7,
+        "failed": 0,
+        "seconds": 732.338
+      },
+      "amber_row_cycles": {
+        "0": 1134,
+        "19": 1177,
+        "49": 1148,
+        "69": 1018,
+        "126": 1212,
+        "160": 1553,
+        "170": 1595,
+        "172": 1595,
+        "215": 1253,
+        "525": 1032,
+        "632": 1447,
+        "686": 1310,
+        "1079": 1134
+      },
+      "row_budget": 2200
     }
   },
   "hdl": {
@@ -64,7 +94,14 @@
       "critical_path": "RD01 scene-validation feedback to clock enables",
       "artifact_directory": "out/validation/raster-demand-2026-11-12/route-1"
     },
-    "attempt_2": "running after validation feedback register boundary fix"
+    "attempt_2": {
+      "passed": false,
+      "clock_mhz": 90.61,
+      "required_mhz": 148.5,
+      "critical_path": "Y endpoint RAM output through bounds/state logic into frontier",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-2"
+    },
+    "attempt_3": "running with registered Y RAM outputs, old-value snapshots, registered decoder/client boundary"
   },
   "board": "not loaded; original flash retained"
 }

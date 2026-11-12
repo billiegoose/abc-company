@@ -79,7 +79,7 @@ alone does not guarantee one output pixel per clock for arbitrary workloads.
 - `fpga/demand_y.py`: bounds-level ownership, same-layer solid counts, text
   priority and adjacent-command coalescing. Four native tests pass.
 - `fpga/demand_producer.py`: integrated Y/X pixels match the independent
-  reference. Thirteen representative Amber rows take 744–1371 clocks against
+  reference. Thirteen representative Amber rows take 1018–1595 clocks against
   the 2200-clock budget; occlusion/lifetime tests also pass under backpressure.
 - `fpga/demand_pixels.py` and `demand_engine.py`: packet prefetch, palette
   alignment and two real scheduler/scanline handoffs pass native checks.
@@ -106,10 +106,10 @@ without re-encoding their color transitions into RLE.
 ## Qualification status
 
 The integrated browser suite passes 128 tests and the host Python suite passes
-68 tests, including 16 new reference/format/export checks. The browser verification
-used a 15-second per-test limit while FPGA jobs ran concurrently; the default
-five-second limit was exceeded by an existing Python/JavaScript comparison under
-that load, without a pixel assertion failure. A focused API rerun also passes.
+68 tests, including 16 new reference/format/export checks. An intermediate browser verification used a 15-second limit during concurrent
+compilation, after an existing comparison exceeded the default five seconds.
+The final default `bun test` rerun passes all 128 tests in 25.00 seconds, with
+no timeout adjustment. A focused API rerun also passes.
 The complete native regression passes all 56 tests with zero skips, including
 24 new component tests. Native execution took 2121.656 seconds.
 
@@ -130,7 +130,13 @@ now uses registered error/ready feedback for intake and write qualification;
 I/O failure still blocks writes immediately. Preflight never writes RAM and
 a failed copy is never published. All four parser/reload regression tests pass
 after this change. The repeated empty-memory HDL boot also passes all
-2,073,600 pixel comparisons; a second physical route is running.
+2,073,600 pixel comparisons. The second physical route failed at 90.61 MHz;
+its critical path moved to endpoint RAM output through Y bounds/state logic
+into the frontier register. Its report, mapping and source are archived under
+`route-2`. A third build registers endpoint/descriptor reads before interpretation,
+uses explicit prior-cycle boundary/descriptor values, and registers the decoder
+result at the named-file client. All seven focused Y/producer/scanout tests and the named-client reload test
+pass. The complete project suite and another HDL boot comparison are running. No failed route has been physically loaded.
 The mapped-memory audit passes, including all scene banks and the isolated
 font mapping; timing remains open. These estimates are not qualification.
 Compiler pins and the isolated RFV2 timing-profile recipe are unchanged.
