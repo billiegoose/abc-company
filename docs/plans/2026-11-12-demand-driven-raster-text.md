@@ -123,7 +123,7 @@ byte-identical to the expected image (SHA256
 `90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c`).
 Artifacts are retained under `out/validation/raster-demand-2026-11-12/`.
 
-The updated synthesis estimates 3258 logic cells versus 5681 for the superseded design.
+The updated synthesis estimates 3234 logic cells versus 5681 for the superseded design.
 Block RAM use is seven RAMB36 plus six RAMB18 (10 RAMB36-equivalents), versus
 11 plus eight (15 equivalents). The first route failed at 86.95 MHz against 148.5 MHz; its critical path is
 scene-decoder validation feeding back into byte intake and wide write enables.
@@ -150,7 +150,9 @@ retain their existing one-clock path. Flush logic covers current and queued
 start/cancel commands. All nine affected X/producer/engine tests pass, including a font reload
 during an active row followed by a clean restart. The row budget remains
 green (1018–1601 clocks of 2200). The new hold-failure load gate passes its
-host regression. Another full-frame boot comparison and route are running. Future builds also
+host regression. The repeated cold-start HDL comparison passes all 2,073,600 pixels at
+`f800dad`. The mapped-memory audit passes again with zero DSPs; the fourth
+route is still running. Future builds also
 retain detailed timing JSON and a routed netlist; pins, tool versions and the
 placement seed are unchanged. No failed route has been physically loaded.
 The mapped-memory audit passes, including all scene banks and the isolated

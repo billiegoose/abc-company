@@ -113,6 +113,23 @@
         "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
         "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
         "hdl-validation.json": "7675bebaec5c8708759b58ffe6565018673b0299f988b80693b32bc05c27dc08",
+        "demand-boot-hdl.receiver.log": "a91d3c571bbeeb47dca02ab42192c11a311db16c1f80ec04b4ac2e188770d405",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0",
+        "boot-hdl-validation.json": "2cda8e3b41418564983cb27dcbd4a5f930dffa18c9798eb7b730fd1528ebb300"
+      },
+      "source_revision": "f800dad"
+    },
+    "previous_empty_memory_boot": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame; initially empty RD01 and RFV2 memories; both hardware decoders exercised",
+      "files_sha256": {
+        "demand-boot-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "hdl-validation.json": "7675bebaec5c8708759b58ffe6565018673b0299f988b80693b32bc05c27dc08",
         "demand-boot-hdl.receiver.log": "d8f32f1e3938b0aebb5387be455284cda966c36e213bf2ac7feaa2864d39f12d",
         "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
         "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
@@ -158,14 +175,24 @@
   "board": "not loaded; original flash retained",
   "mapped_memory": {
     "audit_scope": "all_memories",
+    "run_bram_blocks": 0,
     "packet_bram_blocks": 3,
     "bram18_blocks": 6,
     "bram36_blocks": 7,
+    "parity_payload_bits": 3,
     "font_bram36_blocks": 1,
     "font_parity_payload_bits": 3,
     "scene_parity_payload_bits": 0,
     "native_cascades": 0,
     "dsp_blocks": 0,
-    "estimated_logic_cells": 3258
+    "estimated_logic_cells": 3234,
+    "source_revision": "f800dad"
+  },
+  "history_backup": {
+    "source_revision": "f800dad7bc97aa8eb4f59970b7cd37de5110b20d",
+    "bundle": ".migration-backups/2026-11-12/compositor-history/all-history.bundle",
+    "bundle_sha256": "9b3b9f9e18bc3ffd550e33b52b23b6ad0c0daa3331515f3d39600cb5af83b110",
+    "refs_matching": 65,
+    "independent_mirror_fsck": "passed"
   }
 }
