@@ -1,11 +1,13 @@
 # Enhanced RED2 compiler
 
-Run `git submodule update --init tools/fpgatool`, then
-`python scripts/setup_pipelinec.py` from the Asgard root. The script reads
-the sibling `../PipelineC` Git object database, exports the pinned revision into
-`build/pipelinec-enhanced-<manifest-hash>`, and applies the hash-verified patches listed in
-`manifest.json` from `tools/fpgatool/toolchain/patches/`. It does not change the
-sibling checkout. Use `--checkout /path/to/PipelineC` when needed.
+Run root `./setup asgard`, or `python scripts/setup_pipelinec.py` from the Asgard
+root after installing its environment. The script reads the workspace's managed
+PipelineC Git object database, fetching the exact manifest base if needed, and exports it into
+`build/pipelinec-enhanced-<manifest-hash>`. It applies the hash-verified patches listed in
+`manifest.json` from `../../toolchains/asgard/toolchain/patches/`. No sibling
+checkout is required or changed. Use `--checkout /path/to/PipelineC` for an
+explicit existing object database when needed. The original compiler manifest
+and all nine resulting-file fingerprints remain unchanged.
 
 `scripts/run_syn.py`, `scripts/check_syn_sim.py`, and `scripts/check_syn.py` use
 this compiler by default. `PIPELINEC_ROOT` overrides the location; its lowering,
@@ -68,7 +70,8 @@ this LUT-fitting task despite saving 20 DSPs. See the new
 [area experiment record](../../docs/handoffs/synth-red2-area-next-results.json)
 for both candidates and their validation.
 
-The fpgatool submodule pins the shared patch sources. Its board build has a
+The preserved `toolchains/asgard` profile pins the former submodule's patch sources.
+Its historical board build has a
 separate compiler pin and does not automatically apply the RED2 patch. Updating
 the PipelineC fork's default branch does not advance either compiler pin.
 

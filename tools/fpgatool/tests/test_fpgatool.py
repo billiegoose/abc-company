@@ -135,6 +135,16 @@ class FPGAToolTests(unittest.TestCase):
         run.assert_called_once_with([str(project / '.venv/bin/python'), '-m',
             'unittest', 'discover', '-s', 'tests', '-v'], cwd=project)
 
+    def test_asgard_project_test_uses_locked_project_environment(self):
+        args = fpgatool.parser().parse_args(['test', '--project', 'asgard'])
+        project = ROOT.parent.parent / 'projects/asgard'
+        with mock.patch.object(fpgatool, 'run') as run, mock.patch.object(
+            fpgatool, 'require_tool', return_value='/usr/bin/uv'
+        ):
+            fpgatool.cmd_test(args)
+        run.assert_called_once_with(['/usr/bin/uv', 'run', '--frozen', '--project',
+            str(project), 'python', '-m', 'pytest', '-n', '4', '--dist', 'loadfile'], cwd=project)
+
     def test_load_and_program_require_explicit_bitstream_at_parse_result(self):
         for command in ("load", "program"):
             args = fpgatool.parser().parse_args([command])

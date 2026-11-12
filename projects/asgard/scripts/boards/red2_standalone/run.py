@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from scripts.boards.red2_standalone.deploy import verify  # noqa: E402
+from scripts.workspace import fpgatool_script  # noqa: E402
 from scripts.boards.red2_standalone.image import (  # noqa: E402
     DEFAULT_PREPARED,
     FLASH_OFFSET,
@@ -45,11 +46,11 @@ def main():
     source = args.file.resolve()
     quantum = quantum_for(source, args.quantum)
     prepared = args.prepared.resolve()
-    fpgatool = ROOT / "tools/fpgatool/fpgatool.py"
+    fpgatool = fpgatool_script(ROOT)
     if not args.compile_only:
         if not fpgatool.is_file():
             parser.error(
-                "initialize fpgatool: git submodule update --init tools/fpgatool"
+                "initialize the workspace FPGA tool with root ./setup"
             )
         if shutil.which("openFPGALoader") is None:
             parser.error("openFPGALoader must be installed and available on PATH")

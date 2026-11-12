@@ -18,6 +18,11 @@ coarse residual reconstruction, and the executable Hilton C reference evidence.
 
 ## Local Setup
 
+In the ANANA workspace, run `./setup asgard` and `./fpga test --project asgard`
+from the workspace root. See [the workspace engineering notes](../../docs/engineering/asgard.md)
+for the preserved compiler/backend profiles and pending hardware artifact recovery.
+The local commands below run from this project's directory.
+
 This project is configured for local tools only:
 
 ```sh
@@ -29,11 +34,10 @@ uv sync
 If `mise` is not installed yet, `uv sync` will still create/use `.venv` with a
 compatible Python when possible.
 
-For the synthesizable RED2 machine, initialize the pinned fpgatool submodule
-and install the enhanced compiler:
+For the synthesizable RED2 machine, install the fingerprint-verified enhanced
+compiler from the workspace's pinned managed cache:
 
 ```sh
-git submodule update --init tools/fpgatool
 uv sync --group fpga
 python scripts/setup_pipelinec.py
 ```

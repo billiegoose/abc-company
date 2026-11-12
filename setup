@@ -14,12 +14,12 @@ while [[ -L "$SOURCE" ]]; do
 done
 WORKSPACE="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
 if [[ $# -gt 1 ]]; then
-    echo "usage: ./setup [fpga|red2-font|raster-engine]" >&2
+    echo "usage: ./setup [fpga|red2-font|raster-engine|asgard]" >&2
     exit 2
 fi
 case "${1:-fpga}" in
     --help|-h)
-        echo "usage: ./setup [fpga|red2-font|raster-engine]"
+        echo "usage: ./setup [fpga|red2-font|raster-engine|asgard]"
         exit 0
         ;;
     red2-font)
@@ -45,9 +45,23 @@ case "${1:-fpga}" in
         echo "ANANA Raster Engine ready. Native FPGA checks also require root ./setup."
         exit 0
         ;;
+    asgard)
+        if ! command -v uv >/dev/null 2>&1; then
+            echo "ANANA setup: install uv (Python environment manager) first." >&2
+            exit 1
+        fi
+        PROJECT="$WORKSPACE/projects/asgard"
+        uv sync --frozen --group fpga --project "$PROJECT"
+        "$PROJECT/.venv/bin/python" "$PROJECT/scripts/setup_pipelinec.py"
+        if command -v mise >/dev/null 2>&1; then
+            mise trust "$PROJECT/.mise.toml"
+        fi
+        echo "ANANA Asgard models and fingerprint-verified compiler ready."
+        exit 0
+        ;;
     fpga) ;;
     *)
-        echo "usage: ./setup [fpga|red2-font|raster-engine]" >&2
+        echo "usage: ./setup [fpga|red2-font|raster-engine|asgard]" >&2
         exit 2
         ;;
 esac

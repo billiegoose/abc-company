@@ -9,7 +9,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = REPO_ROOT / "tools" / "pipelinec" / "manifest.json"
-PIPELINEC_PATCHES = REPO_ROOT / "tools" / "fpgatool" / "toolchain" / "patches"
+PROFILE_ROOT = REPO_ROOT.parent.parent / "toolchains" / "asgard"
+if not (PROFILE_ROOT / "toolchain.lock.toml").is_file():
+    PROFILE_ROOT = REPO_ROOT / "tools" / "fpgatool"
+PIPELINEC_PATCHES = PROFILE_ROOT / "toolchain" / "patches"
 # Keep each manifest's installation separate so a pin upgrade preserves the
 # previous compiler and never mistakes it for the new default.
 DEFAULT_PIPELINEC_ROOT = REPO_ROOT / "build" / (

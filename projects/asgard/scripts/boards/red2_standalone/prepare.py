@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.experiments.red2_cfg_pilot.rtl_trace import PortLayout  # noqa: E402
+from scripts.workspace import toolchain_root  # noqa: E402
 
 
 def main():
@@ -102,14 +103,14 @@ def main():
     for name in ["frozen-runtime-env.sh", "backend-pin.json", "fast-fasm2frames.py"]:
         shutil.copy2(runtime / name, out / name)
     pin = json.loads((out / "backend-pin.json").read_text())
-    shim = (ROOT / "tools/fpgatool/toolchain/compat/nextpnr-xilinx").read_text()
+    shim = (toolchain_root(ROOT) / "toolchain/compat/nextpnr-xilinx").read_text()
     shim = shim.replace("__FPGATOOL_REAL_NEXTPNR_HIMBAECHEL__", pin["path"])
     bash = "/nix/store/v8llyqw71lygr2llhmcc8ya5bdlzq45v-bash-5.3p9/bin/bash"
     shim = shim.replace("#!/usr/bin/env bash", "#!" + bash, 1)
     (out / "nextpnr-xilinx").write_text(shim)
     (out / "nextpnr-xilinx").chmod(0o755)
     shutil.copy2(
-        ROOT / "tools/fpgatool/toolchain/compat/complete-bufg-fasm.py",
+        toolchain_root(ROOT) / "toolchain/compat/complete-bufg-fasm.py",
         out / "complete-bufg-fasm.py",
     )
     (out / "check-backend.py").write_text(

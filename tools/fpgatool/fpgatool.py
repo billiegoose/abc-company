@@ -655,6 +655,11 @@ def cmd_doctor(args: argparse.Namespace) -> None:
 def cmd_test(args: argparse.Namespace) -> None:
     """Run the selected workspace project's complete regression suites."""
     project = getattr(args, 'project', 'fpgatool')
+    if project == 'asgard':
+        root = ROOT.parent.parent / 'projects/asgard'
+        run([require_tool('uv'), 'run', '--frozen', '--project', str(root),
+             'python', '-m', 'pytest', '-n', '4', '--dist', 'loadfile'], cwd=root)
+        return
     if project == 'raster-engine':
         root = ROOT.parent.parent / 'projects/raster-engine'
         run([require_tool('python3'), str(root / 'scripts/test.py')], cwd=root)
@@ -690,7 +695,7 @@ def parser() -> argparse.ArgumentParser:
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
     p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
-    p.add_argument('--project', choices=('fpgatool', 'red2-font', 'raster-engine'),
+    p.add_argument('--project', choices=('fpgatool', 'red2-font', 'raster-engine', 'asgard'),
                    default='fpgatool', help='test: select a workspace project (default: fpgatool)')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")

@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.workspace import fpgatool_script  # noqa: E402
 from scripts.boards.red2_standalone.image import (  # noqa: E402
     FLASH_OFFSET,
     HEADER,
@@ -156,7 +157,7 @@ def main():
             "program-data",
             [
                 sys.executable,
-                str(ROOT.parent / "fpgatool/fpgatool.py"),
+                str(fpgatool_script(ROOT)),
                 "program-data",
                 str(a.image.resolve()),
                 "--offset",

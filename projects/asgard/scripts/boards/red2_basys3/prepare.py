@@ -5,10 +5,13 @@ import hashlib
 import json
 import shlex
 import shutil
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.workspace import toolchain_root  # noqa: E402
 
 
 def sha(path):
@@ -175,7 +178,7 @@ def main():
         "-v",
         "fpgatool-nix:/nix",
         "-v",
-        f"{ROOT / 'tools/fpgatool'}:/toolchain:ro",
+        f"{toolchain_root(ROOT)}:/toolchain:ro",
         "-v",
         f"{output}:/design",
         "-w",
