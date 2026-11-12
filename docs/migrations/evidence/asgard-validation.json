@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-11",
+  "software_status": "accepted",
+  "hardware_status": "open: original-source native Fibonacci failure",
+  "source_commit": "01b217b9bbfbee7ece81e514c6c1f49cb9050fe2",
+  "import_commit": "c2b6bc0da266ddd6bdc36dc7becfadca871f4601",
+  "preparation_commit": "70d2e25ca54458fa59e8378b5647db0db70f14f0",
+  "prepared_tests_passed": 1417,
+  "imported_tests_passed": 1419,
+  "shared_cli_tests_passed": 50,
+  "identical_wheel_payload_files": 43,
+  "cold_compiler_bootstrap": "passed",
+  "unchanged_src_tree": "26f1410fb20e657d15f4ef049f86a74fdbc7da9a",
+  "frontend": {
+    "vhdl_files": 213,
+    "vhdl_bytes": 46503489,
+    "mapped": false
+  },
+  "native": {
+    "scalar_passed": 15,
+    "unsupported_operation_passed": 5,
+    "structural_passed": 4,
+    "failure": {
+      "program": "Fibonacci",
+      "commit": 212,
+      "address": 11,
+      "actual": "0x50a00000000000000000001",
+      "expected": "0x50200000000000000000001",
+      "difference": "closure_slot flag",
+      "reproduced_in": [
+        "original checkout",
+        "prepared source",
+        "imported source"
+      ]
+    }
+  },
+  "physical_operations": false,
+  "original_checkout_clean": true
+}

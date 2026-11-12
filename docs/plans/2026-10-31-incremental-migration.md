@@ -3,7 +3,9 @@
 Date: 2026-10-31
 
 Status: Active. fpgatool, RED2 Font, and Raster Engine have accepted software
-and representative build gates. Asgard is next and is not yet imported.
+and representative build gates. Asgard is imported with a green software suite;
+its hardware gate remains open because an unchanged original-source Fibonacci
+lockstep failure reproduces before and after migration.
 
 ## Migration rule
 
@@ -83,8 +85,27 @@ This software/export gate permits starting Raster Engine's source baseline.
 See [the import manifest](../migrations/raster-engine.md) and
 [source preflight](../migrations/raster-engine-preflight.md).
 
-### Checkpoint 4: Asgard (next)
+### Checkpoint 4: Asgard (software accepted; hardware gate open, 2026-11-11)
 
-- **Asgard:** preserve model semantics, full source histories, existing fpgatool submodule identity, qualified mapped cores and build provenance. Run software tests first; preserve and compare compiler/backend recipes before attempting mapped-core builds.
+- Original history imported unsquashed at `c2b6bc0`; a separately preserved
+  preparation commit repairs test import roots and removes an obsolete test
+  for an intentionally deleted placeholder task. Original checkout stays clean.
+- Prepared source: **1,417 tests passed**. Imported suite: **1,419 passed**.
+  Both wheels have 43 byte-identical payload files; installed CLI smoke tests
+  pass. Compiler bootstrap also passes with an empty cache and no sibling repo.
+- Exact former submodule backend recipes live in `toolchains/asgard`; enhanced
+  compiler patches and all nine fingerprints retain their original identities.
+  The processor/library source tree is unchanged.
+- Real frontend emission produced **213 VHDL files**. Native checking passed
+  15 scalar cases, five unsupported-operation cases, and four structural cases,
+  then failed Fibonacci at commit 212/address 11 (closure-slot flag mismatch).
+  This exact failure reproduces in the original sibling checkout and prepared
+  source; it is not a migration regression. No processor fix was folded in.
+- Historical mapped-core outputs are absent from the original checkout. Existing
+  target artifacts were backed up, but do not substitute for mapped qualification.
+  Stop hardware acceptance here; resolve the native failure as a separate change,
+  rerun the full native gate, then qualify a mapped build before board validation.
+
+See [the Asgard manifest](../migrations/asgard.md) for evidence and next steps.
 
 After each project passes its own gate, extract shared hardware, board support, and asset recipes in small changes with all affected consumer tests run immediately. Introduce workspace target registration and broader compiler vendoring only when their first concrete consumers can validate them. Large routed/physical builds remain separate named gates with recorded evidence.

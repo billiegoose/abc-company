@@ -1,6 +1,6 @@
 {
   "method": "Independent local bare clone without hardlinks, explicit archive-ref fetch, full fsck",
-  "clone": ".migration-backups/2026-11-11/reconstructed-after-raster.git",
+  "clone": ".migration-backups/2026-11-11/reconstructed-after-asgard.git",
   "imports": [
     {
       "project": "fpgatool",
@@ -25,8 +25,18 @@
       "prefix": "projects/raster-engine",
       "tree": "5c3b10ff010cad2fa32c07c09003b6d0318bcb76",
       "ancestor": true
+    },
+    {
+      "project": "asgard",
+      "original_commit": "01b217b9bbfbee7ece81e514c6c1f49cb9050fe2",
+      "import_commit": "c2b6bc0da266ddd6bdc36dc7becfadca871f4601",
+      "prefix": "projects/asgard",
+      "tree": "ded9f29007f80f37fb6b10700da6595c0bc6c7ba",
+      "ancestor": true
     }
   ],
   "archive_refs_equal": true,
-  "remote_publication": "not performed"
+  "remote_publication": "not performed",
+  "asgard_preparation_ancestor": true,
+  "fsck": "passed"
 }
