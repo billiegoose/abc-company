@@ -14,10 +14,15 @@ from engine import canvas_size, rasterize
 
 def run(payload: dict) -> dict:
     width, height = canvas_size(payload['scene'])
-    result = rasterize(payload['scene'])
+    backend = payload.get('backend', 'python')
+    if backend == 'demand':
+        from fpga.demand_preview import rasterize as render_demand
+        result = render_demand(dict(payload['scene'], width=width, height=height))
+    else:
+        result = rasterize(payload['scene'])
     for scanline in result['scanlines']:
         scanline['row'] = list(scanline['row'])
-    return dict(**result, width=width, height=height, backend='python')
+    return dict(**result, width=width, height=height, backend=backend)
 
 
 def main() -> None:

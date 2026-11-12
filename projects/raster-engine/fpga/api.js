@@ -24,7 +24,7 @@ export function createFpgaApi({runPython=python}={}){
     if(pathname.startsWith('/api/fpga/files/')){
       if(request.method!=='GET')return json({error:'Method not allowed'},405);
       const name=pathname.slice('/api/fpga/files/'.length);
-      if(!/^[xy]-programs-[A-Za-z0-9_-]+\.bin$/.test(name))return json({error:'Invalid program filename'},400);
+      if(!/^[xyd]-programs-[A-Za-z0-9_-]+\.bin$/.test(name))return json({error:'Invalid program filename'},400);
       const file=Bun.file(output+name);
       if(!await file.exists())return json({error:'ROM file not found'},404);
       return new Response(file,{headers:{'Content-Type':'application/octet-stream',
@@ -42,7 +42,7 @@ export function createFpgaApi({runPython=python}={}){
       const body=await request.text();
       if(Buffer.byteLength(body)>1024*1024)return json({error:'Scene too large'},413);
       const {scene,engine='baked'}=JSON.parse(body);
-      if(!['baked','scene'].includes(engine))return json({error:'Unknown FPGA engine'},400);
+      if(!['baked','scene','demand'].includes(engine))return json({error:'Unknown FPGA engine'},400);
       if(!scene||!Array.isArray(scene.shapes)||(!Array.isArray(scene.layers)&&!Array.isArray(scene.palette)))
         return json({error:'Expected a scene with shapes and palette/layers'},400);
       const compiled=compileScene(scene);

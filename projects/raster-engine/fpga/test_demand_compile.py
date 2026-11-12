@@ -56,3 +56,18 @@ class DemandCompileTests(unittest.TestCase):
         rectangles = [dict(x=0, y=0, w=1, h=1, layer=1)]*(MAX_NODES+1)
         with self.assertRaisesRegex(ValueError, '255'):
             compile_scene(scene(shapes=rectangles))
+
+    def test_named_upload_targets_the_new_scene_without_physical_programming(self):
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from fpga.backend import program
+        with TemporaryDirectory() as directory, patch('fpga.backend.run_programmer',
+                return_value=SimpleNamespace(returncode=0, stdout='', stderr='')) as upload:
+            result = program(scene(), directory=directory, engine='demand')
+            self.assertTrue(result['ok'])
+            self.assertEqual(result['fileName'], 'demand-scene.bin')
+            command = upload.call_args.args[0]
+            self.assertEqual(command[1], 'program-file')
+            self.assertEqual(command[command.index('--name')+1], 'demand-scene.bin')
+            self.assertEqual(command[command.index('--type')+1], 'scene')

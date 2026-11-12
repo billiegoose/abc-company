@@ -46,6 +46,29 @@ test('dynamic TEXT/RECT export produces a downloadable Y program',async()=>{
   }finally{await unlink(data.path);}
 });
 
+test('demand export retains raw text in its own downloadable scene format',async()=>{
+  const handle=createFpgaApi();
+  const source=scene();
+  source.texts=[{id:1,x:0,y:0,w:300,h:40,layerId:'layer-1',buffer_ptr:0}];
+  source.textBuffers={'0':'AV─'};
+  const response=await handle(new Request('http://localhost/api/fpga/export',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({scene:source,engine:'demand'})
+  }),'/api/fpga/export');
+  expect(response.status).toBe(200);
+  const data=await response.json();
+  try{
+    expect(data.engine).toBe('demand');
+    expect(data.textObjects).toBe(1);
+    expect(data.fileName).toBe('demand-scene.bin');
+    const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
+    const bytes=Buffer.from(await download.arrayBuffer());
+    expect(bytes.subarray(0,4).toString()).toBe('RD01');
+    expect(bytes.readUInt32LE(0x1500)).toBe(65);
+    expect(bytes.readUInt32LE(0x1508)).toBe(0x2500);
+  }finally{await unlink(data.path);}
+});
+
 test('upload failure retains a download link and unsupported scenes never invoke Python',async()=>{
   const calls=[];
   const handle=createFpgaApi({runPython:async(action,source)=>{

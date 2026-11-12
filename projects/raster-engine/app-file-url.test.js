@@ -132,14 +132,14 @@ test('scene dropdown tracks unsaved edits, undo, and saving without a status ban
   }finally{h.cleanup();}
 });
 
-test('Simulate runs Python automatically at row zero and inspects without scrolling',async()=>{
+test('Simulate runs the selected demand reference automatically at row zero and inspects without scrolling',async()=>{
   const h=await appHarness('http://localhost/?scene=first.json');
   try{
     await h.waitFor(()=>h.$('saved-scenes').value==='first');
     h.$('run-simulator').click();
     await h.waitFor(()=>h.$('screen').width===4);
     expect(h.runs).toHaveLength(1);
-    expect(h.runs[0].backend).toBe('python');
+    expect(h.runs[0].backend).toBe('demand');
     expect(h.requests.some(r=>r.path==='/api/backends')).toBe(false);
     expect(h.$('yvalue').textContent).toBe('0');
     expect(h.$('stats').hidden).toBe(true);

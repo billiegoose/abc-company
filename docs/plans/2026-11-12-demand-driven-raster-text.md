@@ -70,7 +70,7 @@ alone does not guarantee one output pixel per clock for arbitrary workloads.
 - `fpga/demand.py`: independent executable-X reference and Y node-lifetime
   model; nine behavioral tests pass.
 - `fpga/demand_compile.py`: distinct RD01 asset with sorted source endpoints,
-  raw Unicode snapshots and TEXT descriptors. Six format tests pass. It does
+  raw Unicode snapshots and TEXT descriptors. Seven format/export tests pass. It does
   not expand text into glyph events.
 - `fpga/demand_text.py`: one shared RFV2 pixel-packet execution unit. Five
   native tests pass, including discard-only line seeking through mixed X.
@@ -88,10 +88,11 @@ alone does not guarantee one output pixel per clock for arbitrary workloads.
 - `fpga/demand_loader.py` and `demand_assets.py`: three decoder tests and one
   shared-file boot/reload test pass, including failed-preflight preservation.
 - `fpga/demand_top.py` connects the replacement to named flash assets, the
-  existing MMCM/pins/live bridge, and ready/fault LEDs. It is not yet qualified.
-- Full-frame HDL capture is in progress. Native coverage is not board or routed
-  qualification. No RFV2 design has been physically loaded. The superseded
-  timing experiment was archived.
+  existing MMCM/pins/live bridge, and ready/fault LEDs. Its physical route is in progress.
+- Both full-frame HDL captures pass: initialized source RAM and cold-start
+  loading into empty source/font RAM. Each matches all 2,073,600 reference
+  pixels. No RFV2 design has been physically loaded. The superseded timing
+  experiment was archived.
 
 The initial Y implementation walks statically X-sorted persistent endpoint
 records and tests their Y lifetimes. Inactive endpoints are skipped; reaching
@@ -104,12 +105,29 @@ without re-encoding their color transitions into RLE.
 
 ## Qualification status
 
-The replacement's reference/format suite passes 15 host tests. Its individual
-native component runs cover 24 tests: text (5), mixed X (6), Y (4), integrated
-producer (2), packet scanout (2), scheduler/scanout integration (1), RD01 parser
-(3), and shared-file reload (1). These were development runs across successive
-changes; run the complete project suite again after integration is stable.
-HDL translation exposed and corrected fixed-width shift arguments in the new
-code; compiler pins were preserved. Full-frame simulation and physical-target
-routing remain required. The RY04 architecture's timing failures do not qualify
-or disqualify this new target.
+The integrated browser suite passes 128 tests and the host Python suite passes
+68 tests, including 16 new reference/format/export checks. The browser verification
+used a 15-second per-test limit while FPGA jobs ran concurrently; the default
+five-second limit was exceeded by an existing Python/JavaScript comparison under
+that load, without a pixel assertion failure. A focused API rerun also passes.
+The complete native regression passes all 56 tests with zero skips, including
+24 new component tests. Native execution took 2121.656 seconds.
+
+Both HDL captures pass 2,073,600 pixel comparisons against the independent
+reference reconstructed from serialized RD01. The cold-start capture begins
+with empty scene/font RAM and exercises both hardware decoders. Its PNG is
+byte-identical to the expected image (SHA256
+`90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c`).
+Artifacts are retained under `out/validation/raster-demand-2026-11-12/`.
+
+Synthesis estimates 3302 logic cells versus 5681 for the superseded design.
+Block RAM use is seven RAMB36 plus six RAMB18 (10 RAMB36-equivalents), versus
+11 plus eight (15 equivalents). Final route timing and mapped-memory audits
+are still required; these resource estimates are not timing qualification.
+Compiler pins and the isolated RFV2 timing-profile recipe are unchanged.
+
+The editor now defaults to demand-driven text and exposes a matching preview
+and mixed-X inspector. The CLI exposes `--dynamic demand` for export, simulation,
+empty-RAM boot simulation and qualified builds. Legacy paths remain explicit.
+See [the engineering guide](../../projects/raster-engine/fpga/DEMAND.md) for
+architecture, format limits, commands and physical validation procedure.

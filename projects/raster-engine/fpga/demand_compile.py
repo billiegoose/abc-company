@@ -145,4 +145,56 @@ def decode_scene(data):
         if (word >> 67 or not t['first'] <= t['end'] <= cps or
                 not 1 <= t['width'] <= WIDTH or not t['layer']):
             raise ValueError('invalid RD01 TEXT descriptor')
-    return DemandImage(tuple(palette), tuple(edge_words), text_words, tuple(points))
+    if any(data[32:PALETTE_OFFSET]) or any(data[PALETTE_OFFSET+128:EDGES_OFFSET]):
+        raise ValueError('nonzero RD01 reserved bytes')
+    if any(data[EDGES_OFFSET+8*edges:TEXTS_OFFSET]) or any(data[TEXTS_OFFSET+9*texts:CODEPOINTS_OFFSET]):
+        raise ValueError('nonzero RD01 unused node storage')
+    image = DemandImage(tuple(palette), tuple(edge_words), text_words, tuple(points))
+    reference_scene(image)  # Validate endpoint pairing and source ownership too.
+    return image
+
+
+def reference_scene(image):
+    """Recover node semantics from an RD01 file for independent pixel checks."""
+    shapes, texts, buffers = [], [], {}
+    openings, bounds = {}, {}
+    for word in image.edges:
+        e = unpack_edge(word)
+        if e['text']:
+            bounds.setdefault(e['source'], []).append(e)
+        else:
+            key = (e['layer'], e['top'], e['bottom'])
+            stack = openings.setdefault(key, [])
+            if e['start']:
+                stack.append(e['x'])
+            else:
+                if not stack:
+                    raise ValueError('unbalanced RD01 solid endpoints')
+                left = stack.pop()
+                if left >= e['x']:
+                    raise ValueError('empty RD01 solid interval')
+                shapes.append(dict(x=left, y=e['top'], w=e['x']-left,
+                                   h=e['bottom']-e['top'], layer=e['layer']))
+    if any(openings.values()):
+        raise ValueError('unterminated RD01 solid endpoints')
+    previous_layer = 0
+    for i, word in enumerate(image.texts):
+        t = unpack_text(word)
+        pair = bounds.get(i, [])
+        if len(pair) != 2 or not pair[0]['start'] or pair[1]['start']:
+            raise ValueError('unbalanced RD01 TEXT endpoints')
+        left, right = pair
+        if (left['layer'] != t['layer'] or right['layer'] != t['layer'] or
+                t['layer'] < previous_layer or left['x'] != max(0, t['left']) or
+                right['x'] != min(WIDTH, t['left']+t['width']) or
+                left['top'] != max(0, t['top']) or left['top'] != right['top'] or
+                left['bottom'] != right['bottom'] or left['bottom'] <= left['top'] or
+                right['bottom']-t['top'] > 4096):
+            raise ValueError('inconsistent RD01 TEXT ownership')
+        previous_layer = t['layer']
+        buffers[str(i)] = ''.join(chr(cp) for cp in image.codepoints[t['first']:t['end']])
+        texts.append(dict(x=t['left'], y=t['top'], w=t['width'],
+                          h=left['bottom']-t['top'], layer=t['layer'], buffer_ptr=str(i)))
+    colors = ['#'+''.join(f'{((c >> shift) & 15)*17:02x}' for shift in (8, 4, 0)) for c in image.palette]
+    return dict(width=WIDTH, height=HEIGHT, palette=colors,
+                shapes=shapes, texts=texts, textBuffers=buffers)

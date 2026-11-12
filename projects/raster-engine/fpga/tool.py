@@ -36,7 +36,7 @@ def read_timing(path):
     return clocks
 
 
-def verify_data_lanes(path, *, all_memories=False):
+def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
     """Audit run banks, or every BRAM for the new scene target.
 
     The already verified RX01 target retains its original run-bank audit.
@@ -45,6 +45,7 @@ def verify_data_lanes(path, *, all_memories=False):
     its isolated mapping is explicitly checked rather than treated as a scene bank.
     """
     design = json.loads(Path(path).read_text())
+    bank_names = ('packet_low', 'packet_mid', 'packet_high') if packet_mode else ('run_low', 'run_mid', 'run_high')
     found = set()
     blocks = 0
     bram18 = 0
@@ -54,7 +55,7 @@ def verify_data_lanes(path, *, all_memories=False):
     for module in design['modules'].values():
         parity_outputs = set()
         for name, cell in module.get('cells', {}).items():
-            bank = next((bank for bank in ('run_low', 'run_mid', 'run_high') if bank+'_' in name), None)
+            bank = next((bank for bank in bank_names if bank+'_' in name), None)
             if cell['type'] not in ('RAMB36E1', 'RAMB18E1'):
                 continue
             if bank is not None:
@@ -66,7 +67,7 @@ def verify_data_lanes(path, *, all_memories=False):
                 bram36 += 1
             if bank is None and not all_memories:
                 continue
-            font = all_memories and 'ram_scene_font_py_' in name
+            font = all_memories and ('ram_scene_font_py_' in name or 'font_demand_top_py_' in name)
             if font:
                 font_blocks += 1
                 connections = cell['connections']
@@ -93,12 +94,12 @@ def verify_data_lanes(path, *, all_memories=False):
             for port, direction in cell.get('port_directions', {}).items():
                 if direction == 'input' and parity_outputs.intersection(cell['connections'][port]):
                     raise ValueError('Memory uses a BRAM parity output: '+name)
-    if found != {'run_low', 'run_mid', 'run_high'}:
+    if found != set(bank_names):
         raise ValueError('Mapped design does not contain all three data-only run banks')
     if all_memories and font_blocks != 1:
         raise ValueError('Expected exactly one upstream 1024x32 font BRAM')
     return {'audit_scope': 'all_memories' if all_memories else 'run_banks',
-            'run_bram_blocks': blocks, 'bram18_blocks': bram18, 'bram36_blocks': bram36,
+            'run_bram_blocks': 0 if packet_mode else blocks, 'packet_bram_blocks': blocks if packet_mode else 0, 'bram18_blocks': bram18, 'bram36_blocks': bram36,
             'parity_payload_bits': font_parity_bits, 'font_bram36_blocks': font_blocks,
             'font_parity_payload_bits': font_parity_bits, 'scene_parity_payload_bits': 0,
             'native_cascades': 0}
@@ -110,7 +111,7 @@ def verify_dynamic_build(directory, producer):
     if not manifest.is_file():
         raise ValueError('Build and verify the dynamic producer before loading it')
     info = json.loads(manifest.read_text())
-    bitstream = directory/('raster_scene.bit' if producer == 'scene' else 'raster_dynamic.bit')
+    bitstream = directory/('raster_demand.bit' if producer == 'demand' else 'raster_scene.bit' if producer == 'scene' else 'raster_dynamic.bit')
     if info['producer'] != producer or info['bitstream_sha256'] != hashlib.sha256(bitstream.read_bytes()).hexdigest():
         raise ValueError('Dynamic bitstream differs from the requested/verified producer; rebuild it')
 
@@ -146,12 +147,14 @@ def stage(action):
                              ('raster_asset_probe.py', 'asset_probe'),
                              ('raster_scene_capture.py', 'scene_capture'),
                              ('raster_scene_boot_capture.py', 'scene_boot_capture'),
-                             ('raster_demand_capture.py', 'demand_capture')]:
+                             ('raster_demand_capture.py', 'demand_capture'),
+                             ('raster_demand.py', 'demand_top'),
+                             ('raster_demand_boot_capture.py', 'demand_boot_capture')]:
         (directory/filename).write_text(setup+f'from fpga.{module} import *\n# source: {digest.hexdigest()}\n')
     return tool_root, directory
 
 
-def build_scene(tool_root, directory):
+def build_scene(tool_root, directory, target='raster_scene'):
     """Use the font-v2 guide's corrected timing model for this font consumer."""
     import shlex
     sys.path.insert(0, str(tool_root))
@@ -159,8 +162,8 @@ def build_scene(tool_root, directory):
     tool.ensure_podman()
     tool.ensure_nix_volume()
     pipelinec = tool.ensure_pipelinec()
-    source = tool.container_design_path(directory/'raster_scene.py')
-    output = '/workspace/build/basys3/raster_scene'
+    source = tool.container_design_path(directory/(target+'.py'))
+    output = '/workspace/build/basys3/'+target
     # This manually scheduled design adds no automatic pipeline stages. Emit
     # the --comb final HDL once, then implement it with the normal board flow;
     # the informational throughput sweep otherwise synthesizes/routes it twice.
@@ -194,12 +197,12 @@ PYSCENE
     command = tool.podman_base(pipelinec_dir=pipelinec)+[
         'nix', '--extra-experimental-features', 'nix-command flakes', 'develop',
         'path:/workspace/toolchain', '--command', 'bash', tool.container_design_path(script)]
-    build = tool_root/'build/basys3/raster_scene'
+    build = tool_root/'build/basys3'/target
     build.mkdir(parents=True, exist_ok=True)
     tool.run(command, log_path=build/'build.log')
     report = build/'pipelinec/top/open_tools_final.log'
     read_timing(report)
-    shutil.copy2(report.with_name('top.bit'), build/'raster_scene.bit')
+    shutil.copy2(report.with_name('top.bit'), build/(target+'.bit'))
 
 
 def main():
@@ -209,14 +212,17 @@ def main():
     parser.add_argument('--scene', type=Path, default=ROOT/'scenes/amber-components.json')
     parser.add_argument('--boot', action='store_true', help='simulate loading into empty RAM (sim only)')
     parser.add_argument('--binary', type=Path, help='capture an existing exported binary (sim only)')
-    parser.add_argument('--dynamic', choices=('rectangle', 'stripes', 'scene'),
+    parser.add_argument('--dynamic', choices=('rectangle', 'stripes', 'scene', 'demand'),
                         help='development two-buffer Y producer; independent of the baked scene engine')
     args = parser.parse_args()
     if (args.boot or args.binary) and args.action != 'sim':
         parser.error('--boot and --binary require sim')
-    if args.dynamic and args.dynamic != 'scene' and (args.boot or args.binary or args.action == 'export'):
+    if args.dynamic and args.dynamic not in ('scene', 'demand') and (args.boot or args.binary or args.action == 'export'):
         parser.error('--dynamic does not use a binary, boot loader, or export')
     try:
+        if args.dynamic == 'demand':
+            from fpga.demand_tool import run
+            return run(args)
         from fpga.font_v2 import load_font, FONT_FILENAME
         font = load_font(args.font) if args.dynamic == 'scene' or args.action == 'program-font' else None
         if args.action == 'program-font':

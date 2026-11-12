@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-12",
+  "target": "raster_demand",
+  "format": "RD01",
+  "software": {
+    "browser": {
+      "passed": 128,
+      "failed": 0,
+      "per_test_timeout_ms": 15000
+    },
+    "host_python": {
+      "passed": 68,
+      "failed": 0
+    },
+    "native": {
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 2121.656
+    }
+  },
+  "hdl": {
+    "initialized_scene": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame, boot-loaded RFV2; RD01 node/text RAM initialized from scene",
+      "files_sha256": {
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0"
+      }
+    },
+    "empty_memory_boot": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame; initially empty RD01 and RFV2 memories; both hardware decoders exercised",
+      "files_sha256": {
+        "demand-boot-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "hdl-validation.json": "7675bebaec5c8708759b58ffe6565018673b0299f988b80693b32bc05c27dc08",
+        "demand-boot-hdl.receiver.log": "0169ea84575f4ca4531f7bc068ce7d87189d38bd9dda91ec596685dd10f0fb59",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0"
+      }
+    }
+  },
+  "physical_route": "running; not qualified",
+  "board": "not loaded; original flash retained"
+}

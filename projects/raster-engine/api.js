@@ -4,24 +4,19 @@ import {compileScene} from './scene-model.js';
 import {handleFpgaRequest} from './fpga/api.js';
 
 // Register future Pypeline or FPGA adapters here. The browser never imports a VM.
-const backends = new Map([
-  ['python', {
-    label: 'Python reference',
-    run(scene) {
-      const command = process.env.RASTER_PYTHON || 'python3';
-      const subprocess = Bun.spawnSync([command, 'python_backend.py'], {
-        cwd: import.meta.dir,
-        stdin: Buffer.from(JSON.stringify({scene})),
-        stdout: 'pipe',
-        stderr: 'pipe'
-      });
-      if (subprocess.exitCode !== 0) {
-        const stderr = subprocess.stderr?.toString().trim();
-        throw new Error(stderr || `Python backend failed with exit code ${subprocess.exitCode}`);
-      }
-      return JSON.parse(subprocess.stdout.toString());
-    }
-  }]
+function pythonBackend(label,backend='python'){
+  return {label,run(scene){
+    const command=process.env.RASTER_PYTHON||'python3';
+    const subprocess=Bun.spawnSync([command,'python_backend.py'],{
+      cwd:import.meta.dir,stdin:Buffer.from(JSON.stringify({scene,backend})),stdout:'pipe',stderr:'pipe'
+    });
+    if(subprocess.exitCode!==0)throw Error(subprocess.stderr?.toString().trim()||`Python backend failed with exit code ${subprocess.exitCode}`);
+    return JSON.parse(subprocess.stdout.toString());
+  }};
+}
+const backends=new Map([
+  ['python',pythonBackend('Python reference')],
+  ['demand',pythonBackend('Demand-driven reference','demand')]
 ]);
 
 export function listBackends() {

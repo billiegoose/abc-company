@@ -84,6 +84,11 @@ This software/export gate permits starting Raster Engine's source baseline.
   reset to the existing configuration succeeded. The RFV2 scene design has
   native coverage but is not qualified by this baked-target display check.
 
+The subsequent RFV2 compositor replacement is tracked separately in
+[the demand-driven implementation plan](2026-11-12-demand-driven-raster-text.md).
+Its software and full-frame HDL gates pass; final routing and board validation
+remain open and do not alter the accepted baked-engine migration baseline.
+
 See [the import manifest](../migrations/raster-engine.md) and
 [source preflight](../migrations/raster-engine-preflight.md).
 

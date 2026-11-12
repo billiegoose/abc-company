@@ -16,9 +16,9 @@ from fpga.diagnostics import debug_t
 
 
 def make_packet_scanout(palette_init=None):
-    low, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
-    middle, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
-    high, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+    packet_low, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+    packet_mid, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+    packet_high, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
     palette, _ = make_ram(uint12_t, 64, ports=('w', 'r'), read_latency=1, init=palette_init)
     queue, _ = make_fifo(uint24_t, 8)
 
@@ -59,12 +59,12 @@ def make_packet_scanout(palette_init=None):
         can_display: uint1_t = display | (sig.start_of_frame & primed)
         request: uint1_t = phase & load.ready & (~first_blank) & (~ended) & (~outstanding[3]) & (~fault)
         addr: uint12_t = uint12_t(load.index)
-        r0 = low(low.p0_in_t(addr=addr, wr_data=uint8_t(packet), wr_en=load.run_write, valid=1),
-                 low.p1_in_t(addr=pointer, valid=request))
-        r1 = middle(middle.p0_in_t(addr=addr, wr_data=uint8_t(packet >> 8), wr_en=load.run_write, valid=1),
-                    middle.p1_in_t(addr=pointer, valid=request))
-        r2 = high(high.p0_in_t(addr=addr, wr_data=uint8_t(packet >> 16), wr_en=load.run_write, valid=1),
-                  high.p1_in_t(addr=pointer, valid=request))
+        r0 = packet_low(packet_low.p0_in_t(addr=addr, wr_data=uint8_t(packet), wr_en=load.run_write, valid=1),
+                 packet_low.p1_in_t(addr=pointer, valid=request))
+        r1 = packet_mid(packet_mid.p0_in_t(addr=addr, wr_data=uint8_t(packet >> 8), wr_en=load.run_write, valid=1),
+                    packet_mid.p1_in_t(addr=pointer, valid=request))
+        r2 = packet_high(packet_high.p0_in_t(addr=addr, wr_data=uint8_t(packet >> 16), wr_en=load.run_write, valid=1),
+                  packet_high.p1_in_t(addr=pointer, valid=request))
         fetched = uint24_t(r0.p1.rd_data) | (uint24_t(r1.p1.rd_data) << 8) | (uint24_t(r2.p1.rd_data) << 16)
         fetched_valid = r0.p1.valid
         offer: uint1_t = checked_valid & phase & load.ready & (~first_blank) & (~ended) & (~fault)

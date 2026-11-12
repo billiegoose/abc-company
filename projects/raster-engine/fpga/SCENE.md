@@ -1,3 +1,5 @@
+For the replacement demand-driven RD01 compositor, see [DEMAND.md](DEMAND.md).
+
 # Dynamic RECT + TEXT engine — font v2
 
 This documents the existing RY04 implementation. The intended replacement is

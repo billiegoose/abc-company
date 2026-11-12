@@ -42,6 +42,9 @@ def export(scene, directory=OUTPUT, *, engine='baked', font=None):
     if engine == 'scene':
         from fpga.scene_compile import compile_scene
         image = compile_scene(scene, font)
+    elif engine == 'demand':
+        from fpga.demand_compile import compile_scene
+        image = compile_scene(scene)
     elif engine == 'baked':
         image = bake(scene)
     else:
@@ -50,11 +53,15 @@ def export(scene, directory=OUTPUT, *, engine='baked', font=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     # Unique exports also make simultaneous requests and retained failure files safe.
-    fd, filename = tempfile.mkstemp(prefix='y-programs-' if engine == 'scene' else 'x-programs-', suffix='.bin', dir=directory)
+    fd, filename = tempfile.mkstemp(prefix='d-programs-' if engine == 'demand' else 'y-programs-' if engine == 'scene' else 'x-programs-', suffix='.bin', dir=directory)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
     result = dict(path=filename, filename=Path(filename).name, bytes=len(data))
-    if engine == 'scene':
+    if engine == 'demand':
+        from fpga.demand_compile import FILENAME
+        result.update(engine=engine, fileName=FILENAME, fontFileName=FONT_FILENAME,
+                      nodes=len(image.edges)//2, textObjects=len(image.texts), codepoints=len(image.codepoints))
+    elif engine == 'scene':
         result.update(engine=engine, fileName=SCENE_FILENAME, fontFileName=FONT_FILENAME, **image.metrics)
     else:
         result['flashAddress'] = FLASH_BASE
@@ -66,9 +73,11 @@ def program(scene, directory=OUTPUT, *, engine='baked', font=None):
     result = export(scene, directory, engine=engine, font=font)
     command = [fpgatool_command(), 'program-data', result['path'], '--board', 'basys3',
                '--offset', hex(FLASH_BASE)]
-    if engine == 'scene':
+    if engine in ('scene', 'demand'):
+        from fpga.demand_compile import FILENAME
+        filename = FILENAME if engine == 'demand' else SCENE_FILENAME
         command = [fpgatool_command(), 'program-file', result['path'], '--board', 'basys3',
-                   '--name', SCENE_FILENAME, '--type', 'scene', '--reload-timeout', '15']
+                   '--name', filename, '--type', 'scene', '--reload-timeout', '15']
     try:
         completed = run_programmer(command)
     except FileNotFoundError:
@@ -85,7 +94,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('export', 'program'))
     parser.add_argument('--scene', type=Path, help='Compiled scene JSON; stdin if omitted')
-    parser.add_argument('--engine', choices=('baked', 'scene'), default='baked')
+    parser.add_argument('--engine', choices=('baked', 'scene', 'demand'), default='baked')
     args = parser.parse_args()
     try:
         scene = json.loads(args.scene.read_text()) if args.scene else json.load(sys.stdin)['scene']

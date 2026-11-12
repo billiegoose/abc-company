@@ -12,9 +12,13 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function formatY(ins){
   switch(ins.op){
     case 'WAIT_Y':return `y = ${ins.y}`;
+    case 'ENTER_SOLID':return `solid node ${ins.rect.id}: x=${ins.rect.x}, y=${ins.rect.y}, w=${ins.rect.w}, h=${ins.rect.h}, layer ${ins.rect.layer}`;
     case 'ROUND_RECT':return `shape ${ins.rect.id}: x=${ins.rect.x}, y=${ins.rect.y}, w=${ins.rect.w}, h=${ins.rect.h}, r=${JSON.stringify(ins.rect.radius)}, layer ${ins.rect.layer}`;
+    case 'ENTER_TEXT':
     case 'TEXT':return `text ${ins.text.id}: buffer ${ins.text.buffer_ptr}, x=${ins.text.x}, y=${ins.text.y}, w=${ins.text.w}, h=${ins.text.h}, layer ${ins.text.layer}`;
     case 'SET_PALETTE':return `layer ${ins.layer} = ${ins.color}`;
+    case 'END_TEXT':return `remove text node ${ins.id}`;
+    case 'END_SOLID':return `remove solid node ${ins.id}`;
     case 'HALT':return 'stop';
     default:return '';
   }
@@ -82,7 +86,7 @@ export function createRasterSimulator({getScene,onEditor}){
     for(const scanline of result.scanlines){
       const py=Math.floor(scanline.y*th/rasterHeight);
       for(const edge of scanline.edges){
-        tctx.fillStyle=edge.op?'#cc8be6':'#6dc6d0';
+        tctx.fillStyle=edge.op&&edge.op!=='SOLID'?'#cc8be6':'#6dc6d0';
         tctx.fillRect(Math.floor(edge.x*tw/rasterWidth),py,1,1);
       }
       if(scanline.edits){
@@ -112,7 +116,7 @@ export function createRasterSimulator({getScene,onEditor}){
          ${entry.overridden?'<span class="palette-change" aria-label="Y palette override">●</span>':''}
        </div>`).join('')||'<div class="empty">No participating layers.</div>';
     $('x-program').innerHTML=scanline.edges.length?scanline.edges.map(edge=>
-      `<div class="event"><code>x=${String(edge.x).padStart(4,'0')}</code><div>${edge.op|| (edge.delta>0?'START':'STOP')} <strong>layer ${edge.layer}</strong><small>${edge.op?`text ${edge.shape} · buffer ${edge.buffer_ptr}`:`shape ${edge.shape}`}</small></div></div>`).join(''):'<div class="empty">Empty X list.</div>';
+      `<div class="event"><code>x=${String(edge.x).padStart(4,'0')}</code><div>${edge.op|| (edge.delta>0?'START':'STOP')} <strong>layer ${edge.layer}</strong><small>${escape(edge.op==='TEXT'?`text node ${edge.shape} · buffer ${edge.buffer_ptr} · row ${edge.row} · ${edge.width} pixels · background ${edge.background}`:edge.op==='SOLID'?`${edge.width} pixels`:edge.op?`text ${edge.shape} · buffer ${edge.buffer_ptr}`:`shape ${edge.shape}`)}</small></div></div>`).join(''):'<div class="empty">Empty X list.</div>';
     $('y-program').innerHTML=result.program.map((ins,pc)=>
       `<div class="event y-instruction ${pc===scanline.pc?'current':''} ${pc<scanline.pc?'executed':''}" data-program-pc="${pc}">
         <code>${String(pc).padStart(3,'0')} ${ins.op}</code><div>${escape(formatY(ins))}${pc===scanline.pc?'<small>← next instruction</small>':''}</div>
@@ -139,7 +143,7 @@ export function createRasterSimulator({getScene,onEditor}){
     try{
       const response=await fetch('/api/run',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({backend:'python',scene:source})
+        body:JSON.stringify({backend:fpga.engine==='demand'?'demand':'python',scene:source})
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
