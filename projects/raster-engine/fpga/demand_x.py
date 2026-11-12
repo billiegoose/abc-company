@@ -56,6 +56,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     produced: Reg[uint12_t] = 0
     seek_left: Reg[uint7_t] = 0
     cursor: Reg[uint12_t] = 0
+    clip_end: Reg[uint12_t] = 0
     flat_layer: Reg[uint6_t] = 0
     stop_text: Reg[uint1_t] = 0
     fault: Reg[uint1_t] = 0
@@ -66,6 +67,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     old_produced: uint12_t = produced
     old_seek: uint7_t = seek_left
     old_cursor: uint12_t = cursor
+    old_clip_end: uint12_t = clip_end
     old_fault: uint1_t = fault
     old_finished: uint1_t = finished
     old_stop: uint1_t = stop_text
@@ -75,18 +77,24 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     row_y: uint6_t = ins.row_y
     if old_seek != 0:
         row_y = 35
-    # One packet register cuts the child's ready/valid boundary. The producer
-    # can advance only when this slot is empty; no combinational feedback wire
-    # or text-dependent ready chain crosses the interpreter boundary.
+    # A mask slot cuts the child's ready/valid boundary. A second slot holds
+    # clipped output so clipping cannot feed retirement arithmetic in the same
+    # cycle. Both slots hold their data under downstream backpressure.
     mask_x: Reg[uint11_t] = 0
     mask_count: Reg[uint4_t] = 0
     mask_bits: Reg[uint8_t] = 0
     mask_valid: Reg[uint1_t] = 0
+    clipped_bits: Reg[uint8_t] = 0
+    clipped_count: Reg[uint4_t] = 0
+    clipped_valid: Reg[uint1_t] = 0
     row_finished: Reg[uint1_t] = 0
     saved_x: uint11_t = mask_x
     saved_count: uint4_t = mask_count
     saved_bits: uint8_t = mask_bits
     saved_valid: uint1_t = mask_valid
+    saved_clipped_bits: uint8_t = clipped_bits
+    saved_clipped_count: uint4_t = clipped_count
+    saved_clipped_valid: uint1_t = clipped_valid
     saved_finished: uint1_t = row_finished
     child_take: uint1_t = (state == 4) & (~saved_valid)
     text = text_pixels(config, ready, text_data, font_a, font_b, row_y,
@@ -95,17 +103,22 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     left: uint12_t = uint12_t(saved_x)
     right: uint12_t = left + uint12_t(saved_count)
     clip_left: uint12_t = uint12_t(ins.skip)
-    clip_right: uint12_t = clip_left + uint12_t(ins.length)
+    clip_right: uint12_t = old_clip_end
     if left < clip_left:
         left = clip_left
     if right > clip_right:
         right = clip_right
     visible: uint1_t = saved_valid & (right > left) & (old_seek == 0)
-    bits: uint8_t = uint8_t(saved_bits >> uint3_t(left-uint12_t(saved_x)))
-    count: uint4_t = uint4_t(right-left)
+    bits: uint8_t = saved_clipped_bits
+    count: uint4_t = saved_clipped_count
     layer: uint6_t = ins.layer
     background: uint6_t = ins.background
-    offer: uint1_t = (state == 4) & visible
+    offer: uint1_t = (state == 4) & saved_clipped_valid
+    if (state == 4) & visible & (~saved_clipped_valid):
+        clipped_bits = uint8_t(saved_bits >> uint3_t(left-uint12_t(saved_x)))
+        clipped_count = uint4_t(right-left)
+        clipped_valid = 1
+        mask_valid = 0
     if (state == 4) & text.valid & child_take:
         mask_x = text.x
         mask_count = text.count
@@ -130,13 +143,17 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         remaining = 0
         fault = 0
         mask_valid = 0
+        clipped_valid = 0
     elif cancel | (~ready):
         phase = 0
         mask_valid = 0
+        clipped_valid = 0
     elif asking & command_valid:
         instruction = command
         remaining = command.length
         flat_layer = command.layer
+        clip_end = uint12_t(command.skip) + uint12_t(command.length)
+        clipped_valid = 0
         if command.op == END:
             finished = 1
             phase = 0
@@ -167,6 +184,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     elif state == 3:
         phase = 4
         mask_valid = 0
+        clipped_valid = 0
         row_finished = 0
     elif state == 4:
         if text.error:
@@ -184,11 +202,12 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         elif offer & take:
             remaining = old_remaining - uint11_t(count)
             produced = old_produced + uint12_t(count)
-            mask_valid = 0
+            clipped_valid = 0
             if old_remaining == uint11_t(count):
+                mask_valid = 0
                 stop_text = 1
                 phase = 1
-        elif saved_finished & (~saved_valid) & (old_seek == 0):
+        elif saved_finished & (~saved_valid) & (~saved_clipped_valid) & (old_seek == 0):
             fault = old_remaining != 0
             phase = 0
     return x_pixels_t(command_ready=asking, text_address=text.text_address,

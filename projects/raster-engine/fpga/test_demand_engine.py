@@ -67,3 +67,23 @@ class DemandEngineHardwareTests(unittest.TestCase):
             program.advance(y)
             expected.extend(execute(program.instructions(), TextRenderer(program.buffers, font)))
         self.assertEqual(bytearray(actual), expected)
+        # Interrupt an active row with a font reload, then restart in vblank.
+        # Packets queued across either new boundary must not acquire the next
+        # job's row/epoch or leak into its first scanline.
+        for x in range(100):
+            tick(x, 2)
+        loaded = loaded._replace(ready=0)
+        for x in range(100, 116):
+            tick(x, 2)
+        for x in range(8):
+            tick(x, 1080)
+        loaded = loaded._replace(ready=1)
+        for x in range(8, 2200):
+            tick(x, 1080)
+        for x in range(1900, 2200):
+            tick(x, 1124)
+        actual.clear()
+        for y in range(2):
+            for x in range(2200):
+                tick(x, y)
+        self.assertEqual(bytearray(actual), expected)

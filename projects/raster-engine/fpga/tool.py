@@ -171,17 +171,26 @@ def build_scene(tool_root, directory, target='raster_scene'):
     # the full final implementation/timing checks.
     wrapper = (tool_root/'toolchain/build-pipelinec.sh').read_text()
     invocation = '"$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}"'
-    direct = '''"$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" <<'PYSCENE'
-import sys
-from pathlib import Path
-path = Path(sys.argv[1])
-path.write_text(path.read_text() + ''' + repr('''
+    reporter = directory/'nextpnr-report.sh'
+    reporter.write_text('#!/usr/bin/env bash\nset -euo pipefail\n'
+        'exec "$FPGA_TOOL_REAL_NEXTPNR" --report top-timing.json '
+        '--detailed-timing-report --write top-routed.json "$@"\n')
+    reporter.chmod(0o755)
+    final_hook = '''
 if args.comb and args.no_synth and SYN.PIN_CONSTRAINTS_FILE:
+    import os, OPEN_TOOLS
+    os.environ['FPGA_TOOL_REAL_NEXTPNR'] = OPEN_TOOLS.GET_XC7_TOOL_PATH(OPEN_TOOLS.XC7_NEXTPNR_EXE)
+    OPEN_TOOLS.XC7_NEXTPNR_EXE = ''' + repr(tool.container_design_path(reporter)) + '''
     if comb_timing_params is None:
         comb_timing_params = AUTO_PIPELINE.MultiMainTimingParams()
         comb_timing_params.TimingParamsLookupTable = AUTO_PIPELINE.GET_ZERO_ADDED_CLKS_TIMING_PARAMS_LOOKUP(parser_state)
     SYN.GENERATE_FINAL_BITSTREAM(parser_state, comb_timing_params)
-''') + ''')
+'''
+    direct = '''"$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" <<'PYSCENE'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+path.write_text(path.read_text() + ''' + repr(final_hook) + ''')
 PYSCENE
 "$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}" --no_synth'''
     if wrapper.count(invocation) != 1:

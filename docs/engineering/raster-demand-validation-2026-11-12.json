@@ -11,14 +11,17 @@
       "verification": "Final default bun test run; 128 passed, 0 failed"
     },
     "host_python": {
-      "passed": 68,
-      "failed": 0
+      "passed": 69,
+      "failed": 0,
+      "seconds": 11.906
     },
     "native": {
       "passed": 56,
       "failed": 0,
       "skipped": 0,
-      "seconds": 2121.656
+      "seconds": 2017.591,
+      "source_revision": "45cc717",
+      "scope": "Complete project run before the subsequent X/packet pipeline change; affected X/producer/engine coverage is repeated separately"
     },
     "validation_feedback_change": {
       "passed": 4,
@@ -54,6 +57,38 @@
         "1079": 1134
       },
       "row_budget": 2200
+    },
+    "packet_boundaries": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 855.328,
+      "scope": "X6,producer2,engine1 including active-row font reload and fresh-row restart",
+      "row_budget": 2200,
+      "amber_row_cycles": {
+        "0": 1134,
+        "19": 1179,
+        "49": 1148,
+        "69": 1018,
+        "126": 1212,
+        "160": 1559,
+        "170": 1601,
+        "172": 1601,
+        "215": 1254,
+        "525": 1032,
+        "632": 1451,
+        "686": 1312,
+        "1079": 1134
+      },
+      "staged_rtl_sha256": {
+        "demand_x.py": "73d16af2a23032b03ea3d61978ad2acef4e1b93a91defcac7e419559d7519c64",
+        "demand_engine.py": "bc98a01e0a8ed0b6218f4aa36413b47c4523340f5728ebe574d083ca967f3444",
+        "demand_y.py": "aa1e30f4d29b5cb08500db32e399f2d37dd91ec2bb14cf556bf55bf2da9a9f05"
+      }
+    },
+    "hold_gate_image_suite": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 6.398
     }
   },
   "hdl": {
@@ -92,7 +127,8 @@
         "demand_x.py": "7cfe031f69643d4a737448fbfb80da7605f7e90c73b044a702b0a116904b8843",
         "demand_loader.py": "6ef14bb39b36695c38a148d4c9dba27df103729a821a54f6c844576654b2628d",
         "demand_pixels.py": "28532ef230eaf97fb2e9e649df26a315ab364318a4809d0c8657deb351bfc2f4"
-      }
+      },
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/hdl-3"
     }
   },
   "physical_route": {
@@ -110,7 +146,14 @@
       "critical_path": "Y endpoint RAM output through bounds/state logic into frontier",
       "artifact_directory": "out/validation/raster-demand-2026-11-12/route-2"
     },
-    "attempt_3": "running with registered Y RAM outputs, old-value snapshots, registered decoder/client boundary"
+    "attempt_3": {
+      "passed": false,
+      "clock_mhz": 90.19,
+      "required_mhz": 148.5,
+      "critical_path": "X clipping/count output through engine end-position arithmetic into pending result",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-3"
+    },
+    "attempt_4": "running with registered clipped packets, packet/job boundary before scheduler arithmetic, and detailed timing/routed-netlist outputs"
   },
   "board": "not loaded; original flash retained",
   "mapped_memory": {

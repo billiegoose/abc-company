@@ -30,7 +30,7 @@ node from the emitted X program. The current static endpoint walk is bounded,
 but is not yet an incremental linked active-node list.
 
 The packet buffers decouple variable-cost text production from one-pixel-per-clock
-scanout. Amber's thirteen representative rows take 1018–1595 clocks of the 2200
+scanout. Amber's thirteen representative rows take 1018–1601 clocks of the 2200
 available. This measurement is not an arbitrary-scene throughput guarantee:
 frequent owner switches, long wrapped strings and fragmented visibility can cost
 more. Deadline, invalid-row and underrun indicators remain required.
@@ -68,7 +68,8 @@ independent reference reconstructed from the serialized scene.
 From the repository root, `./fpga test --project raster-engine` runs the project
 suite. Building uses the existing pinned compiler and isolated RFV2 timing
 profile. Before loading, the demand command requires a qualified build manifest,
-matching bitstream hash, passing timing, safe RAM lane/cascade mapping and zero
+matching bitstream hash, passing frequency with no reported hold violations,
+safe RAM lane/cascade mapping and zero
 DSPs (the isolated timing profile does not qualify DSP timing).
 
 Physical commands are separate and require the user's authorization:

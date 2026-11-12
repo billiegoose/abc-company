@@ -56,7 +56,8 @@ span width. No shadow memory budget or instruction encoding is committed yet.
    font reload safety, palette-layer meaning, and scanout fault reporting.
 5. Run focused native tests and full-frame HDL comparisons, then synthesize and
    route with unchanged compiler pins and the isolated RFV2 timing profile.
-   Require 148.5 MHz timing and memory audits before a physical test.
+   Require 148.5 MHz timing, no reported hold violations, and memory audits
+   before a physical test.
 6. Back up flash before board writes, request display validation, restore and
    verify original contents afterward unless the user requests otherwise.
 
@@ -79,7 +80,7 @@ alone does not guarantee one output pixel per clock for arbitrary workloads.
 - `fpga/demand_y.py`: bounds-level ownership, same-layer solid counts, text
   priority and adjacent-command coalescing. Four native tests pass.
 - `fpga/demand_producer.py`: integrated Y/X pixels match the independent
-  reference. Thirteen representative Amber rows take 1018–1595 clocks against
+  reference. Thirteen representative Amber rows take 1018–1601 clocks against
   the 2200-clock budget; occlusion/lifetime tests also pass under backpressure.
 - `fpga/demand_pixels.py` and `demand_engine.py`: packet prefetch, palette
   alignment and two real scheduler/scanline handoffs pass native checks.
@@ -106,12 +107,14 @@ without re-encoding their color transitions into RLE.
 ## Qualification status
 
 The integrated browser suite passes 128 tests and the host Python suite passes
-68 tests, including 16 new reference/format/export checks. An intermediate browser verification used a 15-second limit during concurrent
+69 tests, including 16 new reference/format/export checks. An intermediate browser verification used a 15-second limit during concurrent
 compilation, after an existing comparison exceeded the default five seconds.
 The final default `bun test` rerun passes all 128 tests in 25.00 seconds, with
 no timeout adjustment. A focused API rerun also passes.
 The complete native regression passes all 56 tests with zero skips, including
-24 new component tests. Native execution took 2121.656 seconds.
+24 new component tests. The repeated full native run took 2017.591 seconds at the Y-boundary
+checkpoint (`45cc717`); the subsequent packet change repeats affected X,
+producer and engine coverage separately.
 
 Both HDL captures pass 2,073,600 pixel comparisons against the independent
 reference reconstructed from serialized RD01. The cold-start capture begins
@@ -138,7 +141,18 @@ uses explicit prior-cycle boundary/descriptor values, and registers the decoder
 result at the named-file client. All seven focused Y/producer/scanout tests and the named-client reload test
 pass. The repeated cold-start HDL capture again matches all 2,073,600 pixels.
 The mapped-memory audit passes, with zero DSPs and no native RAM cascades.
-The complete native regression and the third physical route are still running. No failed route has been physically loaded.
+The third physical route failed at 90.19 MHz. Its path now runs from X
+clipping/count calculation through scheduler end-position arithmetic. It is
+archived under `route-3`. A fourth build adds a clipped-output slot in X,
+precomputes the clipping bound at command acceptance, and registers each
+pixel packet with its row/epoch before scheduler arithmetic. RAM requests
+retain their existing one-clock path. Flush logic covers current and queued
+start/cancel commands. All nine affected X/producer/engine tests pass, including a font reload
+during an active row followed by a clean restart. The row budget remains
+green (1018–1601 clocks of 2200). The new hold-failure load gate passes its
+host regression. Another full-frame boot comparison and route are running. Future builds also
+retain detailed timing JSON and a routed netlist; pins, tool versions and the
+placement seed are unchanged. No failed route has been physically loaded.
 The mapped-memory audit passes, including all scene banks and the isolated
 font mapping; timing remains open. These estimates are not qualification.
 Compiler pins and the isolated RFV2 timing-profile recipe are unchanged.

@@ -17,6 +17,8 @@ def audit(directory):
     from fpga.tool import read_timing, verify_data_lanes
     report = directory/'pipelinec/top/open_tools_final.log'
     clocks = read_timing(report)
+    if 'Warning: Hold/min time violation' in report.read_text():
+        raise ValueError('Demand target has reported hold-time violations')
     memory = verify_data_lanes(report.with_name('top.json'), all_memories=True, packet_mode=True)
     design = json.loads(report.with_name('top.json').read_text())
     dsps = sum(cell['type'].startswith('DSP48') for module in design['modules'].values()

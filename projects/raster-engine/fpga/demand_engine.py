@@ -9,6 +9,7 @@ from fpga.pingpong import (schedule_decoded, decode_schedule, schedule_timing_t,
 from fpga.scanout import scanout_t
 from fpga.demand_y import y_upload_t
 from fpga.demand_producer import make_demand_producer
+from fpga.demand_x import x_pixels_t
 from fpga.demand_pixels import make_packet_scanout
 
 
@@ -34,6 +35,8 @@ def make_demand_engine(image=None):
         pending: Reg[y_result_t]
         pending_packet: Reg[uint24_t] = 0
         producer_job: Reg[y_job_t]
+        producer_packet: Reg[x_pixels_t]
+        packet_job: Reg[y_job_t]
         timing: Reg[schedule_timing_t]
         beam: Reg[vga_timing_signals_t]
         render_sig: Reg[vga_timing_signals_t]
@@ -44,16 +47,25 @@ def make_demand_engine(image=None):
         scanout_fault: Reg[uint1_t] = 0
         old_packet: uint24_t = pending_packet
         old_job: y_job_t = producer_job
+        old_pixels: x_pixels_t = producer_packet
+        old_packet_job: y_job_t = packet_job
         restart: uint1_t = font.ready & (~previous_ready) & blank
         previous_ready = font.ready
         state = schedule_decoded(timing, enabled & font.ready, pending, restart)
         pixels = producer(old_job.row, edge_count, upload, font.config, font.ready,
             text_data, font_a, font_b, old_job.start, old_job.cancel, uint1_t(1))
-        pending = y_result_t(valid=pixels.valid,
-            end_x=uint11_t(pixels.x+uint12_t(pixels.count)), layer=0,
-            row=old_job.row, epoch=old_job.epoch, error=pixels.error)
-        pending_packet = (uint24_t(pixels.bits) | (uint24_t(pixels.layer) << 8)
-            | (uint24_t(pixels.background) << 14) | (uint24_t(pixels.count) << 20))
+        # Register the complete pixel packet and its owner before scheduler
+        # arithmetic. Memory addresses below bypass this packet boundary and
+        # retain the caller-owned RAM's one-clock request/response contract.
+        producer_packet = pixels
+        packet_job = old_job
+        flush: uint1_t = (~enabled) | (~font.ready) | state.job.start | state.job.cancel | old_job.start | old_job.cancel
+        pending = y_result_t(valid=old_pixels.valid & (~flush),
+            end_x=uint11_t(old_pixels.x+uint12_t(old_pixels.count)), layer=0,
+            row=old_packet_job.row, epoch=old_packet_job.epoch,
+            error=old_pixels.error & (~flush))
+        pending_packet = (uint24_t(old_pixels.bits) | (uint24_t(old_pixels.layer) << 8)
+            | (uint24_t(old_pixels.background) << 14) | (uint24_t(old_pixels.count) << 20))
         producer_job = state.job
         video = draw(render_sig, render_load, render_packet)
         if video.underrun:

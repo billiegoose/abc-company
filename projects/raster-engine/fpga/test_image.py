@@ -15,6 +15,23 @@ from fpga.workspace import fpgatool_command
 
 
 class ImageTests(unittest.TestCase):
+    def test_demand_qualification_rejects_hold_failure_even_when_frequency_passes(self):
+        from fpga.demand_tool import audit
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root/'pipelinec/top/open_tools_final.log'
+            report.parent.mkdir(parents=True)
+            report.with_name('top.json').write_text(json.dumps({'modules': {}}))
+            with patch('fpga.tool.read_timing', return_value={'pixel': 'passed'}), \
+                    patch('fpga.tool.verify_data_lanes', return_value={}):
+                report.write_text("Warning: Hold/min time violation for clock 'posedge clk_148p5':\n")
+                with self.assertRaisesRegex(ValueError, 'hold-time'):
+                    audit(root)
+                report.write_text('No timing violations\n')
+                clocks, memory = audit(root)
+                self.assertEqual(clocks, {'pixel': 'passed'})
+                self.assertEqual(memory['dsp_blocks'], 0)
+
     def scene(self):
         return dict(width=WIDTH, height=HEIGHT, palette=initial_palette(), shapes=[],
                     paletteEvents=[], texts=[], textBuffers={})
