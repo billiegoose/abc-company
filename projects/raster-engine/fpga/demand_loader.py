@@ -60,6 +60,8 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     byte_valid: uint1_t = raw_valid
     old_received: uint16_t = received
     old_finishing: uint3_t = finishing
+    old_error: uint1_t = error
+    old_ready: uint1_t = ready
     palette_write: uint1_t = 0
     edge_write: uint1_t = 0
     text_write: uint1_t = 0
@@ -186,7 +188,11 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     if io_error | (length < CODEPOINTS_OFFSET) | (length > 21756):
         error = 1
     raw_byte = data
-    raw_valid = valid & (~ready) & (~error)
+    # Validation accumulates into the sticky error register. Do not feed the
+    # entire current byte/record validation cone back into byte intake or RAM
+    # write enables. Preflight writes are blocked by the file client; copy runs
+    # only with rendering disabled and never publishes a failed asset.
+    raw_valid = valid & (~old_ready) & (~old_error) & (~io_error)
     raw_position = old_received
     if valid:
         received = old_received + 1
@@ -208,7 +214,7 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
         finishing = 0
         ready = 0
         error = 0
-    writes: uint1_t = (~reset) & (~error)
+    writes: uint1_t = (~reset) & (~old_error) & (~io_error)
     return demand_load_t(ready=ready, error=error,
         palette_write=palette_write & writes, edge_write=edge_write & writes,
         text_write=text_write & writes, codepoint_write=codepoint_write & writes,

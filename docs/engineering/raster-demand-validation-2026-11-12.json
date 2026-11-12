@@ -17,6 +17,12 @@
       "failed": 0,
       "skipped": 0,
       "seconds": 2121.656
+    },
+    "validation_feedback_change": {
+      "passed": 4,
+      "failed": 0,
+      "seconds": 99.421,
+      "scope": "RD01 parser and named-file boot/reload after registered error feedback"
     }
   },
   "hdl": {
@@ -48,6 +54,15 @@
       }
     }
   },
-  "physical_route": "running; not qualified",
+  "physical_route": {
+    "attempt_1": {
+      "passed": false,
+      "clock_mhz": 86.95,
+      "required_mhz": 148.5,
+      "critical_path": "RD01 scene-validation feedback to clock enables",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-1"
+    },
+    "attempt_2": "running after validation feedback register boundary fix"
+  },
   "board": "not loaded; original flash retained"
 }

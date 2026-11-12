@@ -122,8 +122,16 @@ Artifacts are retained under `out/validation/raster-demand-2026-11-12/`.
 
 Synthesis estimates 3302 logic cells versus 5681 for the superseded design.
 Block RAM use is seven RAMB36 plus six RAMB18 (10 RAMB36-equivalents), versus
-11 plus eight (15 equivalents). Final route timing and mapped-memory audits
-are still required; these resource estimates are not timing qualification.
+11 plus eight (15 equivalents). The first route failed at 86.95 MHz against 148.5 MHz; its critical path is
+scene-decoder validation feeding back into byte intake and wide write enables.
+The failed target was not physically loaded. Its report, mapping and source
+are preserved in the artifact directory under `route-1`. Validation feedback
+now uses registered error/ready feedback for intake and write qualification;
+I/O failure still blocks writes immediately. Preflight never writes RAM and
+a failed copy is never published. All four parser/reload regression tests pass
+after this change; a second route and cold-start HDL check are running.
+The mapped-memory audit passes, including all scene banks and the isolated
+font mapping; timing remains open. These estimates are not qualification.
 Compiler pins and the isolated RFV2 timing-profile recipe are unchanged.
 
 The editor now defaults to demand-driven text and exposes a matching preview
