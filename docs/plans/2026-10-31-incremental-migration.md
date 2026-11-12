@@ -86,8 +86,9 @@ This software/export gate permits starting Raster Engine's source baseline.
 
 The subsequent RFV2 compositor replacement is tracked separately in
 [the demand-driven implementation plan](2026-11-12-demand-driven-raster-text.md).
-Its software and full-frame HDL gates pass; final routing and board validation
-remain open and do not alter the accepted baked-engine migration baseline.
+The earlier prototype passed software and full-frame HDL checks. The user
+has since narrowed the replacement to single-line RD02 text; its current gates
+are tracked in that plan. This does not alter the accepted baked-engine baseline.
 
 See [the import manifest](../migrations/raster-engine.md) and
 [source preflight](../migrations/raster-engine-preflight.md).

@@ -174,7 +174,7 @@ def demand_engine():
     leds.LD14 = output.scanout.underrun
     leds.LD15 = output.deadline
     # Ready/fault indicators remain available on LD12..LD15. The legacy RYD2
-    # counters describe RY04 glyph events and do not describe RD01 packets.
+    # counters describe RY04 glyph events and do not describe RD02 packets.
     board_uart.RsTx = 1
 
 

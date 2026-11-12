@@ -37,13 +37,13 @@ class DemandYHardwareTests(unittest.TestCase):
             for ins in model.instructions():
                 kw = dict(op=SOLID, length=ins.right-ins.left, layer=ins.layer,
                           background=0, text_start=0, text_end=0, text_width=0,
-                          skip=0, row_y=0, line=0)
+                          skip=0, row_y=0)
                 if ins.op == 'TEXT':
                     n = ins.node
                     d = descriptors[n.key]
                     kw.update(op=TEXT, background=ins.background, text_start=d['first'],
                               text_end=d['end'], text_width=n.width, skip=ins.left-n.left,
-                              row_y=n.row % 36, line=n.row//36)
+                              row_y=n.row)
                 expected.append(tuple(x_command_t(**kw)))
             expected.append(tuple(p.sim_zero(x_command_t)._replace(op=END)))
             p.sim_call(reader, row, len(image.edges), upload, 1, 0, 0)
@@ -73,7 +73,7 @@ class DemandYHardwareTests(unittest.TestCase):
                   dict(x=15, y=0, w=5, h=1080, layer=1)]
         self.check(scene(texts, shapes, {'a': 'A', 'b': 'BB'}), [0, 2, 3, 6, 80], stalls=True)
 
-    def test_negative_origins_and_multiline_text_rows(self):
+    def test_negative_origins_and_direct_text_row_indices(self):
         t = dict(x=-7, y=-3, w=100, h=108, layer=8, buffer_ptr='a')
         self.check(scene([t], buffers={'a': 'AV\nB'}), [0, 32, 36, 72, 105])
 

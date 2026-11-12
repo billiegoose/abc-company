@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Named RD01 file client: preflight, copy while disabled, publish in vblank."""
+"""Named RD02 file client: preflight, copy while disabled, publish in vblank."""
 from pypeline import *
 from hardware.file_bus import file_command_t, file_port_t, FILESYSTEM, OPEN, READ
 from hardware.mini_filesystem import TYPE_SCENE, uint128_t

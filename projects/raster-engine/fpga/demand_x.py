@@ -24,8 +24,7 @@ class x_command_t(NamedTuple):
     text_end: uint12_t
     text_width: uint11_t
     skip: uint11_t
-    row_y: uint6_t
-    line: uint7_t
+    row_y: uint12_t
 
 
 @struct
@@ -54,8 +53,6 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     instruction: Reg[x_command_t]
     remaining: Reg[uint11_t] = 0
     produced: Reg[uint12_t] = 0
-    seek_left: Reg[uint7_t] = 0
-    cursor: Reg[uint12_t] = 0
     clip_end: Reg[uint12_t] = 0
     flat_layer: Reg[uint6_t] = 0
     stop_text: Reg[uint1_t] = 0
@@ -65,8 +62,6 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     ins: x_command_t = instruction
     old_remaining: uint11_t = remaining
     old_produced: uint12_t = produced
-    old_seek: uint7_t = seek_left
-    old_cursor: uint12_t = cursor
     old_clip_end: uint12_t = clip_end
     old_fault: uint1_t = fault
     old_finished: uint1_t = finished
@@ -74,9 +69,6 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     stop_text = 0
     finished = 0
     asking: uint1_t = (state == 1) & ready & (~start) & (~cancel)
-    row_y: uint6_t = ins.row_y
-    if old_seek != 0:
-        row_y = 35
     # A mask slot cuts the child's ready/valid boundary. A second slot holds
     # clipped output so clipping cannot feed retirement arithmetic in the same
     # cycle. Both slots hold their data under downstream backpressure.
@@ -97,9 +89,9 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     saved_clipped_valid: uint1_t = clipped_valid
     saved_finished: uint1_t = row_finished
     child_take: uint1_t = (state == 4) & (~saved_valid)
-    text = text_pixels(config, ready, text_data, font_a, font_b, row_y,
-        old_cursor, ins.text_end, ins.text_width, (state == 3) & (~cancel) & (~start) & ready,
-        cancel | start | old_stop, child_take, old_seek != 0)
+    text = text_pixels(config, ready, text_data, font_a, font_b, uint6_t(ins.row_y),
+        ins.text_start, ins.text_end, ins.text_width, (state == 3) & (~cancel) & (~start) & ready,
+        cancel | start | old_stop, child_take)
     left: uint12_t = uint12_t(saved_x)
     right: uint12_t = left + uint12_t(saved_count)
     clip_left: uint12_t = uint12_t(ins.skip)
@@ -108,7 +100,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         left = clip_left
     if right > clip_right:
         right = clip_right
-    visible: uint1_t = saved_valid & (right > left) & (old_seek == 0)
+    visible: uint1_t = saved_valid & (right > left)
     bits: uint8_t = saved_clipped_bits
     count: uint4_t = saved_clipped_count
     layer: uint6_t = ins.layer
@@ -165,12 +157,13 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         elif command.op == SOLID:
             phase = 2
         elif command.op == TEXT:
-            seek_left = command.line
-            cursor = command.text_start
             mask_valid = 0
             if ((uint12_t(command.skip)+uint12_t(command.length)) > uint12_t(command.text_width)) | (command.text_start > command.text_end):
                 fault = 1
                 phase = 0
+            elif command.row_y >= 32:
+                flat_layer = command.background
+                phase = 2
             else:
                 phase = 3
         else:
@@ -190,15 +183,6 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         if text.error:
             fault = 1
             phase = 0
-        elif text.done & (old_seek != 0):
-            if text.next_index == old_cursor:
-                # EOF before the requested line: the TEXT span is transparent.
-                flat_layer = ins.background
-                phase = 2
-            else:
-                cursor = text.next_index
-                seek_left = old_seek - 1
-                phase = 3
         elif offer & take:
             remaining = old_remaining - uint11_t(count)
             produced = old_produced + uint12_t(count)
@@ -207,7 +191,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
                 mask_valid = 0
                 stop_text = 1
                 phase = 1
-        elif saved_finished & (~saved_valid) & (~saved_clipped_valid) & (old_seek == 0):
+        elif saved_finished & (~saved_valid) & (~saved_clipped_valid):
             fault = old_remaining != 0
             phase = 0
     return x_pixels_t(command_ready=asking, text_address=text.text_address,

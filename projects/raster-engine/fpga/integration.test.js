@@ -63,7 +63,7 @@ test('demand export retains raw text in its own downloadable scene format',async
     expect(data.fileName).toBe('demand-scene.bin');
     const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
-    expect(bytes.subarray(0,4).toString()).toBe('RD01');
+    expect(bytes.subarray(0,4).toString()).toBe('RD02');
     expect(bytes.readUInt32LE(0x1500)).toBe(65);
     expect(bytes.readUInt32LE(0x1508)).toBe(0x2500);
   }finally{await unlink(data.path);}

@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Span-level Y interpreter for persistent RD01 nodes.
+"""Span-level Y interpreter for persistent RD02 nodes.
 
 Walk X-sorted endpoints and maintain solid counts plus text ownership bits.
 The selected text remains an executable raw-pointer command. No font access,
@@ -74,7 +74,6 @@ def make_demand_y(image=None):
         selected: Reg[uint6_t] = 0
         descriptor: Reg[uint72_t] = 0
         logical_y: Reg[uint12_t] = 0
-        line: Reg[uint7_t] = 0
         skip: Reg[uint11_t] = 0
         command: Reg[x_command_t]
         held: Reg[x_command_t]
@@ -94,7 +93,7 @@ def make_demand_y(image=None):
         output: x_command_t = saved_held
         if state == 14:
             output = x_command_t(op=END, length=0, layer=0, background=0,
-                text_start=0, text_end=0, text_width=0, skip=0, row_y=0, line=0)
+                text_start=0, text_end=0, text_width=0, skip=0, row_y=0)
         retire: uint1_t = 0
         palette: uint6_t = edge[16:11]
         write_count: uint1_t = (state == 1) | (state == 6)
@@ -200,7 +199,7 @@ def make_demand_y(image=None):
             else:
                 command = x_command_t(op=SOLID, length=saved_boundary-frontier,
                     layer=solid_layer, background=0, text_start=0, text_end=0,
-                    text_width=0, skip=0, row_y=0, line=0)
+                    text_width=0, skip=0, row_y=0)
                 phase = 12
         elif state == 9:
             phase = 10
@@ -212,34 +211,28 @@ def make_demand_y(image=None):
             if word[66:61] <= solid_layer:
                 command = x_command_t(op=SOLID, length=saved_boundary-frontier,
                     layer=solid_layer, background=0, text_start=0, text_end=0,
-                    text_width=0, skip=0, row_y=0, line=0)
+                    text_width=0, skip=0, row_y=0)
                 phase = 12
             else:
                 difference: int14_t = int14_t(target) - int14_t(int13_t(word[60:48]))
                 offset: int14_t = int14_t(frontier) - int14_t(int13_t(word[36:24]))
                 logical_y = uint12_t(difference)
                 skip = uint11_t(offset)
-                line = 0
                 phase = 11
                 if (difference < 0) | (difference > 4095) | (offset < 0) | (offset > 1920):
                     fault = 1
         elif state == 11:
-            if logical_y >= 36:
-                logical_y = logical_y - 36
-                line = line + 1
-            else:
-                command = x_command_t(op=TEXT, length=saved_boundary-frontier,
-                    layer=saved_descriptor[66:61], background=solid_layer,
-                    text_start=saved_descriptor[11:0], text_end=saved_descriptor[23:12],
-                    text_width=saved_descriptor[47:37], skip=skip,
-                    row_y=uint6_t(logical_y), line=line)
-                phase = 12
+            command = x_command_t(op=TEXT, length=saved_boundary-frontier,
+                layer=saved_descriptor[66:61], background=solid_layer,
+                text_start=saved_descriptor[11:0], text_end=saved_descriptor[23:12],
+                text_width=saved_descriptor[47:37], skip=skip, row_y=logical_y)
+            phase = 12
         elif state == 12:
             same: uint1_t = (saved_held.op == saved_command.op) & (saved_held.layer == saved_command.layer)
             if saved_command.op == TEXT:
                 same = same & (saved_held.background == saved_command.background)
                 same = same & (saved_held.text_start == saved_command.text_start) & (saved_held.text_end == saved_command.text_end)
-                same = same & (saved_held.text_width == saved_command.text_width) & (saved_held.row_y == saved_command.row_y) & (saved_held.line == saved_command.line)
+                same = same & (saved_held.text_width == saved_command.text_width) & (saved_held.row_y == saved_command.row_y)
                 same = same & ((uint12_t(saved_held.skip)+uint12_t(saved_held.length)) == uint12_t(saved_command.skip))
             if not held_valid:
                 held = saved_command
@@ -251,7 +244,7 @@ def make_demand_y(image=None):
                     layer=saved_held.layer, background=saved_held.background,
                     text_start=saved_held.text_start, text_end=saved_held.text_end,
                     text_width=saved_held.text_width, skip=saved_held.skip,
-                    row_y=saved_held.row_y, line=saved_held.line)
+                    row_y=saved_held.row_y)
                 retire = 1
             else:
                 phase = 15

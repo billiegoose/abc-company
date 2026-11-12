@@ -1,4 +1,4 @@
-"""Pixel verification of demand-driven HDL captures from serialized RD01."""
+"""Pixel verification of demand-driven HDL captures from serialized RD02."""
 from fpga.demand import Program, TextRenderer, execute
 from fpga.demand_compile import decode_scene, reference_scene
 from fpga.verify_capture import read_capture

@@ -89,13 +89,24 @@ class DemandTests(unittest.TestCase):
                                       buffers={'a': 'A', 'b': 'B'}))
         self.assertEqual(row[:4], bytes([8, 8, 8, 0]))
 
-    def test_newline_wrapping_and_left_clipping_keep_text_origin(self):
-        spec = scene([text(8, 'a', x=-1, w=4, h=80)], buffers={'a': 'A\nB'})
-        row, _, _ = self.render(spec, y=36)
-        self.assertEqual(row[:4], bytes([8, 8, 0, 0]))
+    def test_single_line_ignores_newlines_and_never_wraps_at_later_y(self):
+        spec = scene([text(8, 'a', x=-1, w=8, h=80)], buffers={'a': 'A\nB'})
+        row, _, _ = self.render(spec, y=0)
+        self.assertEqual(list(row[:8]), [0, 0, 0, 8, 8, 8, 0, 0])
         spec['textBuffers']['a'] = 'AB'
-        row, _, _ = self.render(spec, y=36)
-        self.assertEqual(row[:4], bytes([8, 8, 0, 0]))
+        self.assertEqual(self.render(spec, y=0)[0], row)
+        row, renderer, _ = self.render(spec, y=36)
+        self.assertEqual(row, bytes(16))
+        self.assertFalse(renderer.glyph_reads)
+
+    def test_clipping_keeps_later_kerning_overlap_inside_the_span(self):
+        spec = scene([text(8, 'a', w=2)], buffers={'a': 'AB'})
+        program = Program(spec)
+        program.advance(0)
+        font = Font()
+        font.advance = lambda left, right, spacing: 1
+        row = execute(program.instructions(), TextRenderer(program.buffers, font))
+        self.assertEqual(row[:2], bytes([8, 8]))
 
     def test_missing_unicode_uses_font_fallback_and_snapshot_length(self):
         t = text(8, 'a')

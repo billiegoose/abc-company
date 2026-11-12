@@ -1,4 +1,4 @@
-"""RD01 preflight/copy decoder with ordered bytes and input stalls."""
+"""RD02 preflight/copy decoder with ordered bytes and input stalls."""
 import struct
 import unittest
 
@@ -39,7 +39,7 @@ class DemandLoaderHardwareTests(unittest.TestCase):
                     writes[k].append((int(out.index), int(out.data)))
             if out.ready or out.error:
                 return out, writes
-        self.fail('RD01 parser did not finish')
+        self.fail('RD02 parser did not finish')
 
     def test_all_source_memories_and_unicode_survive_stalled_byte_delivery(self):
         image = self.image()
@@ -59,6 +59,9 @@ class DemandLoaderHardwareTests(unittest.TestCase):
         variants = []
         data = bytearray(original)
         data[:4] = b'RY04'
+        variants.append(data)
+        data = bytearray(original)
+        data[:4] = b'RD01'
         variants.append(data)
         data = bytearray(original)
         data[-1] ^= 1

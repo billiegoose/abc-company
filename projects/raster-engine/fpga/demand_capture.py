@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""RD01 raw-node scene + boot-loaded RFV2 -> mixed X execution -> VGA."""
+"""RD02 raw-node scene + boot-loaded RFV2 -> mixed X execution -> VGA."""
 from pathlib import Path
 import struct as binary_struct
 from pypeline import *

@@ -19,7 +19,7 @@ class DemandCompileTests(unittest.TestCase):
         self.assertEqual(len(image.edges), 2)
         self.assertEqual(unpack_text(image.texts[0]),
                          dict(first=0, end=6, left=-3, top=-2, width=300, layer=8))
-        self.assertEqual(image.to_bytes()[:4], b'RD01')
+        self.assertEqual(image.to_bytes()[:4], b'RD02')
 
     def test_text_priority_ranks_follow_layer_then_program_order(self):
         texts = [dict(x=0, y=0, w=40, h=40, layer=n, buffer_ptr=str(i))
@@ -40,9 +40,10 @@ class DemandCompileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checksum'):
             decode_scene(data)
         data = bytearray(compile_scene(scene()).to_bytes())
-        data[:4] = b'RY04'
-        with self.assertRaises(ValueError):
-            decode_scene(data)
+        for old_magic in (b'RY04', b'RD01'):
+            data[:4] = old_magic
+            with self.assertRaises(ValueError):
+                decode_scene(data)
 
     def test_invalid_unicode_rejected_even_with_a_repaired_checksum(self):
         image = compile_scene(scene([dict(x=0, y=0, w=40, h=40, layer=8, buffer_ptr=0)], buffers={'0': 'A'}))

@@ -66,7 +66,40 @@ slots, but resource and throughput improvements must be measured. A single
 text engine still needs a bounded memory/prefetch schedule; the overlap rule
 alone does not guarantee one output pixel per clock for arbitrary workloads.
 
-## Implementation checkpoint
+## Active scope: single-line text
+
+The user's later clarification supersedes the earlier wrapping/line-seeking
+prototype: **ignore wrapping and newlines; render only one line**. Newline and
+other controls are skipped without resetting kerning. Width clips rather than
+wraps. Y passes N directly; glyph rows N >= 32 are blank until the declared
+END_TEXT. There is no line counter, division by line height or text-line seeking.
+The accepted one-winning-text-span rule and future-SHADOW trade-off remain.
+
+The current asset version is **RD02**, deliberately rejecting experimental RD01
+assets so their old wrapping semantics cannot be silently reinterpreted. It
+still stores raw Unicode and buffer references, never expanded glyphs. The named
+file remains `demand-scene.bin`; the font remains separately loaded RFV2.
+
+The single-line implementation also registers the text request and adds a glyph
+mailbox. Its ready signal depends on registered occupancy rather than the nested
+cancel/start chain. This addresses the fourth RD01 route's control-to-font-address
+path while leaving the shared upstream glyph renderer unchanged.
+
+The current browser suite passes 128 tests and the host suite passes 70. All
+24 demand hardware tests pass; the three producer/scanout tests were repeated
+after registering job controls, including reload during an active row. The
+cold-start HDL capture matches all 2,073,600 reference pixels. Thirteen sampled
+Amber rows take 1019–1614 clocks of the 2200 available. Physical routing remains
+open; require 148.5 MHz, no reported hold failures, full memory audit and zero
+DSPs before board testing. Earlier RD01 results below are historical and do not
+qualify RD02. No RFV2 target has been physically loaded.
+
+See [the single-line evidence](../engineering/raster-single-line-validation-2026-11-12.json).
+
+See [the current engineering guide](../../projects/raster-engine/fpga/DEMAND.md)
+for the single-line architecture, semantics and commands.
+
+## RD01 historical implementation checkpoint
 
 - `fpga/demand.py`: independent executable-X reference and Y node-lifetime
   model; nine behavioral tests pass.
@@ -104,7 +137,7 @@ budgets; a linked active-node list can later reduce inactive-node traversal.
 The X interpreter emits small pixel groups into bounded lookahead storage,
 without re-encoding their color transitions into RLE.
 
-## Qualification status
+## RD01 historical qualification status
 
 The integrated browser suite passes 128 tests and the host Python suite passes
 69 tests, including 16 new reference/format/export checks. An intermediate browser verification used a 15-second limit during concurrent
@@ -150,9 +183,12 @@ retain their existing one-clock path. Flush logic covers current and queued
 start/cancel commands. All nine affected X/producer/engine tests pass, including a font reload
 during an active row followed by a clean restart. The row budget remains
 green (1018–1601 clocks of 2200). The new hold-failure load gate passes its
-host regression. The repeated cold-start HDL comparison passes all 2,073,600 pixels at
-`f800dad`. The mapped-memory audit passes again with zero DSPs; the fourth
-route is still running. Future builds also
+host regression. The repeated cold-start HDL comparison passed all 2,073,600 pixels at
+`f800dad`. The mapped-memory audit passed with zero DSPs. The fourth route
+failed at 89.08 MHz, with a control/ready chain into font RAM and two reported
+write-input hold violations. Its detailed timing, routed netlist, source and
+endpoint grouping are preserved under `route-4`. This wrapping prototype is
+superseded by the single-line scope above. Future builds also
 retain detailed timing JSON and a routed netlist; pins, tool versions and the
 placement seed are unchanged. No failed route has been physically loaded.
 The mapped-memory audit passes, including all scene banks and the isolated

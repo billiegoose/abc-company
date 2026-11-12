@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-12",
+  "target": "raster_demand",
+  "format": "RD02",
+  "semantics": {
+    "single_line": true,
+    "wrapping": false,
+    "newline_layout": false,
+    "controls": "ignored",
+    "row_N": "direct; >=32 blank until declared END_TEXT",
+    "overlapping_text": "only highest text span; holes reveal solid background"
+  },
+  "software": {
+    "browser": {
+      "passed": 128,
+      "failed": 0,
+      "seconds": 18.35
+    },
+    "host": {
+      "passed": 70,
+      "failed": 0,
+      "seconds": 9.402
+    },
+    "native_demand": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 357.254
+    },
+    "local_job_boundary_recheck": {
+      "passed": 3,
+      "failed": 0,
+      "seconds": 355.06,
+      "scope": "producer and scanout, including active-row reload/restart"
+    }
+  },
+  "amber_row_cycles": {
+    "0": 1135,
+    "19": 1184,
+    "49": 1149,
+    "69": 1019,
+    "126": 1213,
+    "160": 1572,
+    "170": 1614,
+    "172": 1614,
+    "215": 1257,
+    "525": 1033,
+    "632": 1460,
+    "686": 1317,
+    "1079": 1135
+  },
+  "row_budget": 2200,
+  "hdl": {
+    "status": "passed",
+    "pixels_compared": 2073600,
+    "kind": "Full HDL frame; initially empty RD02 and RFV2 memories; both hardware decoders exercised",
+    "files_sha256": {
+      "demand-boot-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+      "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+      "demand-boot-hdl.receiver.log": "847f8da603ffc0b709fca38b483861e9717c0bbecf3e2cfccd3ff0709cd007fe",
+      "demand-scene.bin": "c098e1df11c1f9f989a43986253f4ffc560f2e662b90d148c29d27d2b403fa5a",
+      "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0"
+    }
+  },
+  "staged_rtl_sha256": {
+    "demand.py": "dcd5de07c27fa3dfabd1dec3d23b59da3612be43bffe6c14e098ff199612d6bf",
+    "demand_compile.py": "33ab2477a1d0baf0e1d10c9a2e6943c54d24fb98a6b9f916af63491d21cee6be",
+    "demand_y.py": "98a87eb499d3d6ddcddc71cb6b3d1e0121c8eb4024bd5ace2e6bbe512996e330",
+    "demand_x.py": "2e9307845cd24aceaa03945df169b1b00a7c1054992635bfc3b516da12f74d34",
+    "demand_text.py": "6f5657e842f64f8a51670b53115b1d8bee414e7e13efd9332bb4f7ad2f46065a",
+    "demand_producer.py": "daafef81b9c6f02c7bcda0ed84c453acccf345266a0b1b7f63b6d516cc5eaaaf",
+    "demand_engine.py": "bc98a01e0a8ed0b6218f4aa36413b47c4523340f5728ebe574d083ca967f3444",
+    "demand_loader.py": "a16abb595f899c9c450f1f7ad36db0d190bdcc3f1ba4557d21e9b59400dc768e"
+  },
+  "physical_route": "running; require148.5MHz,no reportedholds,fullmemoryaudit,zeroDSP",
+  "board": "not loaded; original flash/configuration retained"
+}

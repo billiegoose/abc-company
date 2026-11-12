@@ -170,7 +170,14 @@
       "critical_path": "X clipping/count output through engine end-position arithmetic into pending result",
       "artifact_directory": "out/validation/raster-demand-2026-11-12/route-3"
     },
-    "attempt_4": "running with registered clipped packets, packet/job boundary before scheduler arithmetic, and detailed timing/routed-netlist outputs"
+    "attempt_4": {
+      "passed": false,
+      "clock_mhz": 89.08,
+      "required_mhz": 148.5,
+      "critical_path": "cancel/start and child readiness through font-RAM address selection",
+      "reported_hold_violations": 2,
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-4"
+    }
   },
   "board": "not loaded; original flash retained",
   "mapped_memory": {
@@ -194,5 +201,6 @@
     "bundle_sha256": "9b3b9f9e18bc3ffd550e33b52b23b6ad0c0daa3331515f3d39600cb5af83b110",
     "refs_matching": 65,
     "independent_mirror_fsck": "passed"
-  }
+  },
+  "status": "Historical RD01 prototype; superseded by user-requested single-line RD02"
 }

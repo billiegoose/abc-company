@@ -36,7 +36,7 @@ class DemandTextHardwareTests(unittest.TestCase):
 
     def expected(self):
         row = [0]*self.width
-        for gid, origin, width in line_glyphs(self.text[self.first:], self.width, 0, self.font):
+        for gid, origin, width in line_glyphs(self.text[self.first:], self.width, self.font):
             bits = self.font.rows[gid][self.row_y] if self.row_y < 32 else 0
             for x in range(width):
                 if 0 <= origin+x < self.width:
@@ -62,44 +62,50 @@ class DemandTextHardwareTests(unittest.TestCase):
                 pixels.extend((int(out.bits) >> x) & 1 for x in range(int(out.count)))
             if out.done:
                 self.assertEqual(len(pixels), self.width)
-                return pixels, int(out.next_index), cycle
+                return pixels, cycle
         self.fail('shared text engine did not finish')
 
     def test_unicode_kerning_and_all_glyph_rows(self):
         self.text = list(map(ord, 'AVATAR Wii ▲─★ € 😀'))
         for y in (0, 9, 13, 26, 31, 35):
             self.row_y = y
-            pixels, _, _ = self.collect()
+            pixels, _ = self.collect()
             self.assertEqual(pixels, self.expected(), f'glyph row {y}')
 
     def test_backpressure_and_nonzero_pointer(self):
         self.text = list(map(ord, 'ignoredAB VAVV'))
         self.first = 7
         self.width = 107
-        pixels, _, _ = self.collect(stalls=True)
+        pixels, _ = self.collect(stalls=True)
         self.assertEqual(pixels, self.expected())
 
-    def test_newline_wrap_and_empty_buffer_progress(self):
+    def test_newlines_are_ignored_without_wrapping_or_continuation(self):
         self.text = list(map(ord, 'AV\nB'))
-        pixels, following, _ = self.collect()
+        pixels, _ = self.collect()
         self.assertEqual(pixels, self.expected())
-        self.assertEqual(following, 3)
+        self.text = list(map(ord, 'AVB'))
+        self.assertEqual(pixels, self.collect()[0])
         self.width = 32
         self.text = list(map(ord, 'AVAVAVAV'))
-        pixels, following, _ = self.collect()
+        pixels, _ = self.collect()
         self.assertEqual(pixels, self.expected())
-        self.assertTrue(0 < following < len(self.text))
+        self.row_y = 35
+        self.assertEqual(self.collect()[0], [0]*self.width)
+        self.row_y = 13
+        self.text = [10, 13, 0, 31]
+        self.assertEqual(self.collect()[0], [0]*self.width)
         self.text = []
-        pixels, following, _ = self.collect()
-        self.assertEqual(pixels, [0]*self.width)
-        self.assertEqual(following, 0)
+        self.assertEqual(self.collect()[0], [0]*self.width)
 
-    def test_narrow_span_clips_one_oversized_glyph_without_looping(self):
+    def test_narrow_span_clips_partial_glyphs_without_wrapping(self):
         self.width = 1
         self.text = list(map(ord, 'AB'))
-        pixels, following, _ = self.collect()
+        pixels, _ = self.collect()
         self.assertEqual(pixels, self.expected())
-        self.assertEqual(following, 1)
+        self.width = 18
+        self.text = list(map(ord, 'AVAV'))
+        pixels, _ = self.collect(stalls=True)
+        self.assertEqual(pixels, self.expected())
 
     def test_abort_ready_drop_and_restart_flush_old_packets(self):
         self.text = list(map(ord, 'OLD'))
@@ -109,5 +115,5 @@ class DemandTextHardwareTests(unittest.TestCase):
         self.assertFalse(self.tick(stop=1).valid)
         self.assertFalse(self.tick(ready=0).valid)
         self.text = list(map(ord, 'NEW'))
-        pixels, _, _ = self.collect()
+        pixels, _ = self.collect()
         self.assertEqual(pixels, self.expected())

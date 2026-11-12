@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Ordered RD01 byte decoder, used for both preflight and RAM copy.
+"""Ordered RD02 byte decoder, used for both preflight and RAM copy.
 
 The file client gates all writes during preflight. Ready follows checksum,
 record validation and write-pipeline drain; malformed replacement assets never

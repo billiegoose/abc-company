@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Empty node/text/font memories -> RD01 and RFV2 loaders -> mixed X -> VGA."""
+"""Empty node/text/font memories -> RD02 and RFV2 loaders -> mixed X -> VGA."""
 from pathlib import Path
 import struct as binary_struct
 from pypeline import *

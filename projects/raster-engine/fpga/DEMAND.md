@@ -1,54 +1,64 @@
-# Demand-driven Raster: RD01 + RFV2
+# Demand-driven single-line Raster: RD02 + RFV2
 
 This is the replacement compositor. Select **Demand-driven text** in the editor.
-The browser preview, exported scene and hardware agree on span ownership. The
-baked engine and legacy RY04 path remain available for comparison.
+Each text buffer is one unwrapped line. Newline and other control characters are
+ignored; width clips the line horizontally. There is no line seeking, wrapping,
+or vertical line advance. Y selects glyph row N directly. Rows N >= 32 contain
+no ink until the declared END_TEXT removes the node.
 
 ```mermaid
 flowchart LR
-    S["RD01: bounds, raw Unicode, TEXT pointers"] --> Y["Y: lifetimes and span ownership"]
+    S["RD02: bounds, raw Unicode, TEXT pointers"] --> Y["Y: lifetimes, span ownership, row N"]
     Y --> X["Mixed X: SOLID / TEXT(layer, pointer, N, width)"]
-    X --> T["One RFV2 text engine: wrap, seek line, fetch glyph rows"]
+    X --> T["One RFV2 engine: single-line lookup, kerning, glyph rows"]
     F["Named RFV2 font RAM"] --> T
-    T --> P["Eight-pixel mask packets: foreground + background"]
+    T --> P["Clipped eight-pixel mask packets + row/epoch tags"]
     X --> P
     P --> B["Two scanline packet buffers"]
     B --> V["Palette lookup + 148.5 MHz VGA"]
 ```
 
 Only the highest text span is evaluated at an X position. Spaces and transparent
-bits reveal the highest solid background, not lower text. Solids at the same or
-higher layer cover text. Equal-layer text ties use later program order. Disjoint
-text spans work normally. Future shadows could reuse one text mask with buffering;
-SHADOW is not implemented.
+bits reveal the highest solid background, never lower text. Solids at the same
+or higher layer cover text. Equal-layer text ties use later program order.
+Disjoint text spans work normally. The declared text lifetime still owns its
+span on blank glyph rows; it does not expose lower text before END_TEXT.
+Future shadows could reuse one text mask with buffering; SHADOW is not implemented.
 
 Y walks X-sorted source endpoints, filters their vertical lifetimes and coalesces
-adjacent spans with the same owner. TEXT retains its original buffer range,
-width, clipping offset and logical row N. X performs wrapping and line selection
-on the FPGA; the host does not expand glyphs. Y reaching END_TEXT removes the
-node from the emitted X program. The current static endpoint walk is bounded,
-but is not yet an incremental linked active-node list.
+adjacent spans with the same owner. TEXT retains the raw buffer range, clipping
+offset, width and logical row N. X decodes the buffer on the FPGA; the host does
+not expand glyphs. Partial glyphs and kerning overlap are preserved at the right
+clip edge. Y reaching END_TEXT removes the node from the emitted X program.
+The current endpoint walk is bounded, rather than an incremental active-node list.
 
-The packet buffers decouple variable-cost text production from one-pixel-per-clock
-scanout. Amber's thirteen representative rows take 1018–1601 clocks of the 2200
-available. This measurement is not an arbitrary-scene throughput guarantee:
-frequent owner switches, long wrapped strings and fragmented visibility can cost
-more. Deadline, invalid-row and underrun indicators remain required.
+Requests and glyph packets cross register boundaries. The glyph-reader's ready
+signal comes from a registered mailbox, so cancellation cannot ripple through
+multiple interpreters into font-RAM addresses. Clipping and scheduler end-position
+arithmetic have separate packet registers, with row/epoch tags and flush control
+kept together. RAM request/response latency remains one clock.
 
-## Format and supported scene features
+The packet buffers decouple variable-cost production from one-pixel-per-clock
+scanout. Thirteen representative Amber rows take 1019–1614 clocks of the 2200
+available; the full HDL frame also passes its pixel comparison. Capacity alone does not guarantee arbitrary-scene throughput; frequent
+owner switches and fragmented visibility can cost more. Deadline, invalid-row
+and underrun indicators remain part of qualification.
 
-RD01 is a distinct format, never a reinterpretation of RY04. The stable named
-asset is `demand-scene.bin`; the font is `RED2-Regular-v2.bin`. The scene contains
-64 RGB444 palette entries, source endpoints, text descriptors and Unicode scalar
-values. It contains no glyph placements or rasterized text. UTF-8 buffer snapshots
-are decoded by the exporter; identical strings share codepoint storage.
+## Format and scene features
 
-The current physical target is 1920 × 1080, with at most 255 visible source nodes,
+RD02 deliberately rejects the earlier experimental RD01 wrapping semantics and
+legacy RY04. The stable named asset is `demand-scene.bin`; the font is
+`RED2-Regular-v2.bin`. The scene contains 64 RGB444 palette entries, source
+endpoints, text descriptors and Unicode scalar values. It contains no glyph
+placements or rasterized text. UTF-8 snapshots retain their raw text, including
+newline characters; the renderer ignores controls. Identical strings share storage.
+
+The physical target is 1920 × 1080, with at most 255 visible source nodes,
 64 text objects and 4095 stored codepoints. Text width is at most 1920; original
-text coordinates use signed 13-bit fields and logical row N is at most 4095.
-Text line advance is 36 pixels. Rectangles are square and palette colors are
-fixed for a frame; rounded corners and scanline palette changes are not part of
-this target. The editor preview uses these same square and fixed-palette rules.
+coordinates use signed 13-bit fields and logical row N is at most 4095. Only
+glyph rows 0–31 require font evaluation. Rectangles are square and the initial
+palette is fixed; rounded corners and scanline palette changes are unsupported.
+The editor preview follows these same rules.
 
 ## Commands
 
@@ -62,15 +72,15 @@ python3 fpga/tool.py build --dynamic demand
 ```
 
 The boot simulation starts with empty scene and font RAM and exercises both
-hardware decoders. Both simulation modes compare the full frame against an
-independent reference reconstructed from the serialized scene.
+hardware decoders. Simulation compares the full frame with an independent
+reference reconstructed from the serialized scene. From the repository root,
+`./fpga test --project raster-engine` runs the complete project suite.
 
-From the repository root, `./fpga test --project raster-engine` runs the project
-suite. Building uses the existing pinned compiler and isolated RFV2 timing
-profile. Before loading, the demand command requires a qualified build manifest,
-matching bitstream hash, passing frequency with no reported hold violations,
-safe RAM lane/cascade mapping and zero
-DSPs (the isolated timing profile does not qualify DSP timing).
+Builds use the existing pinned compiler and isolated RFV2 timing profile. Before
+loading, the command requires a qualified build manifest, matching bitstream
+hash, passing frequency with no reported hold violations, safe RAM lane/cascade
+mapping and zero DSPs. The isolated timing profile does not qualify DSP timing.
+Detailed timing JSON and a routed netlist are retained for diagnosis.
 
 Physical commands are separate and require the user's authorization:
 
@@ -78,15 +88,15 @@ Physical commands are separate and require the user's authorization:
 python3 fpga/tool.py load --dynamic demand
 ```
 
-`load` uses SRAM. `program` writes the configuration to flash; it is not part of
-the temporary validation procedure. The editor uploads a named RD01 scene through
-the resident live bridge. Preserve the entire original flash before scene writes:
-appending a named file changes both journal and blob sectors. Restore all changed
-sectors and verify the complete flash afterward when testing temporarily.
+`load` uses SRAM. `program` writes configuration flash and is not part of temporary
+validation. The editor uploads a named RD02 scene through the live bridge.
+Back up the entire original flash before scene writes: appending a named file
+changes journal and blob sectors. For a temporary test, restore all changed
+sectors, verify the complete flash and restart the original configuration.
 
 LD12 indicates font and scene ready; LD13 indicates an asset/producer error;
-LD14 indicates underrun; LD15 indicates a missed deadline. UART is currently idle
-on this target: legacy RY04 UART counters do not describe the new compositor.
+LD14 indicates underrun; LD15 indicates a missed deadline. UART is idle on this
+target; legacy RY04 counters do not describe it.
 
 Qualification evidence and remaining gates are recorded in
 [the implementation plan](../../../docs/plans/2026-11-12-demand-driven-raster-text.md).

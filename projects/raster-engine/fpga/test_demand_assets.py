@@ -1,4 +1,4 @@
-"""RD01 file preflight and selective reload through the real shared arbiter."""
+"""RD02 file preflight and selective reload through the real shared arbiter."""
 import unittest
 from fpga.test_scene_reload import SceneReloadTests as _Fixture
 from fpga.scene_assets import load_shared_font, collect_reload

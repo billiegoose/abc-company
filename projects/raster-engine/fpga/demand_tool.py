@@ -1,4 +1,4 @@
-"""Workspace commands for the demand-driven RD01 / RFV2 target."""
+"""Workspace commands for the demand-driven RD02 / RFV2 target."""
 import hashlib
 import json
 from pathlib import Path

@@ -40,13 +40,13 @@ class DemandXHardwareTests(unittest.TestCase):
         for ins in instructions:
             kw = dict(op=SOLID, length=ins.right-ins.left, layer=ins.layer,
                       background=ins.background, text_start=0, text_end=0,
-                      text_width=0, skip=0, row_y=0, line=0)
+                      text_width=0, skip=0, row_y=0)
             if ins.op == 'TEXT':
                 n = ins.node
                 first, end = pointers[n.pointer]
                 kw.update(op=TEXT, text_start=first, text_end=end,
                           text_width=n.width, skip=ins.left-n.left,
-                          row_y=n.row % 36, line=n.row//36)
+                          row_y=n.row)
             commands.append(x_command_t(**kw))
         commands.append(p.sim_zero(x_command_t)._replace(op=END))
         data = a = b = 0
@@ -90,8 +90,8 @@ class DemandXHardwareTests(unittest.TestCase):
         self.check([text(4, 'a', w=30), text(7, 'b', x=45, w=40)],
                    {'a': 'AV', 'b': '─★'}, stalls=True)
 
-    def test_fpga_line_seeking_wrapping_and_newline(self):
-        for y in (36+13, 72+13):
+    def test_single_line_clipping_ignores_newlines_and_never_seeks(self):
+        for y in (13, 31, 32, 36+13, 72+13):
             self.check([text(8, 'a', w=40)], {'a': 'AVAVAVAV\nWii B'}, y=y)
 
     def test_negative_origin_keeps_original_text_coordinates(self):

@@ -16,23 +16,39 @@ def make_demand_producer(image=None):
                 start: uint1_t, cancel: uint1_t, take: uint1_t) -> x_pixels_t:
         command: Reg[x_command_t]
         command_valid: Reg[uint1_t] = 0
+        request_row: Reg[uint11_t] = 0
+        request_edges: Reg[uint10_t] = 0
+        request_start: Reg[uint1_t] = 0
+        request_cancel: Reg[uint1_t] = 1
+        request_ready: Reg[uint1_t] = 0
         saved_command: x_command_t = command
         saved_valid: uint1_t = command_valid
+        local_row: uint11_t = request_row
+        local_edges: uint10_t = request_edges
+        local_start: uint1_t = request_start
+        local_cancel: uint1_t = request_cancel
+        local_ready: uint1_t = request_ready
         # A one-entry elastic boundary keeps Y ownership decoding out of X's
         # memory requests and backpressure paths. Both actors run every clock.
-        generated = y(row, edge_count, upload, start, cancel | (~ready), ~saved_valid)
-        pixels = execute_x(saved_command, saved_valid, config, ready,
-            text_data, font_a, font_b, uint11_t(1920), start, cancel, take)
+        generated = y(local_row, local_edges, upload, local_start, local_cancel, ~saved_valid)
+        pixels = execute_x(saved_command, saved_valid, config, local_ready,
+            text_data, font_a, font_b, uint11_t(1920), local_start, local_cancel, take)
         if saved_valid & pixels.command_ready:
             command_valid = 0
         if generated.valid & (~saved_valid):
             command = generated.command
             command_valid = 1
-        if start | cancel | (~ready):
+        if start | cancel | (~ready) | local_start | local_cancel:
             command_valid = 0
+        request_row = row
+        request_edges = edge_count
+        request_start = start & ready
+        request_cancel = cancel | (~ready)
+        request_ready = ready
+        active: uint1_t = ready & (~start) & (~cancel) & (~local_start) & (~local_cancel)
         return x_pixels_t(command_ready=0, text_address=pixels.text_address,
             font_address_a=pixels.font_address_a, font_address_b=pixels.font_address_b,
-            valid=pixels.valid, bits=pixels.bits, count=pixels.count,
+            valid=pixels.valid & active, bits=pixels.bits, count=pixels.count,
             layer=pixels.layer, background=pixels.background, x=pixels.x,
-            done=pixels.done, error=(pixels.error | generated.error) & (~start) & (~cancel))
+            done=pixels.done & active, error=(pixels.error | generated.error) & active)
     return produce

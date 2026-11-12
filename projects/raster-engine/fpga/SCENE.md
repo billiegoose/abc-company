@@ -1,4 +1,4 @@
-For the replacement demand-driven RD01 compositor, see [DEMAND.md](DEMAND.md).
+For the replacement single-line RD02 compositor, see [DEMAND.md](DEMAND.md).
 
 # Dynamic RECT + TEXT engine — font v2
 

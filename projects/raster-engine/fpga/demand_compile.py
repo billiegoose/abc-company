@@ -1,4 +1,4 @@
-"""RD01 stores persistent rectangle/text nodes, never glyphs or raster runs.
+"""RD02 stores persistent rectangle/text nodes, never glyphs or raster runs.
 
 X-sorted node endpoints carry Y lifetimes. Y selects active endpoints for each
 row and emits mixed X commands. Raw Unicode snapshots and font-independent
@@ -10,7 +10,7 @@ import struct
 from fpga.demand import Program, snapshot
 from fpga.image import rgb444
 
-MAGIC = 0x31304452  # RD01; deliberately incompatible with RY04.
+MAGIC = 0x32304452  # RD02; deliberately incompatible with RY04.
 WIDTH, HEIGHT = 1920, 1080
 MAX_NODES, MAX_TEXTS, MAX_CODEPOINTS = 255, 64, 4095
 PALETTE_OFFSET = 0x100
@@ -78,21 +78,21 @@ class DemandImage:
 
 def compile_scene(scene):
     if (scene['width'], scene['height']) != (WIDTH, HEIGHT):
-        raise ValueError('RD01 target requires 1920 x 1080')
+        raise ValueError('RD02 target requires 1920 x 1080')
     program = Program(scene)
     nodes = [n for events in program.events.values() for op, n in events
              if op == 'ENTER' and n.left < WIDTH and n.left+n.width > 0
              and n.top < HEIGHT]
     if len(nodes) > MAX_NODES:
-        raise ValueError('RD01 exceeds 255 source nodes')
+        raise ValueError('RD02 exceeds 255 source nodes')
     text_nodes = sorted((n for n in nodes if n.text), key=lambda n: (n.layer, n.order))
     if len(text_nodes) > MAX_TEXTS:
-        raise ValueError('RD01 exceeds 64 text objects')
+        raise ValueError('RD02 exceeds 64 text objects')
     ids = {n.key: i for i, n in enumerate(text_nodes)}
     codepoints, texts, snapshots = [], [], {}
     for n in text_nodes:
         if n.width > WIDTH or n.top+4095 < min(HEIGHT-1, n.top+n.height-1):
-            raise ValueError('TEXT width or logical row exceeds RD01 range')
+            raise ValueError('TEXT width or logical row exceeds RD02 range')
         points = snapshot(program.buffers, n.pointer, n.length)
         if points not in snapshots:
             first = len(codepoints)
@@ -100,7 +100,7 @@ def compile_scene(scene):
             snapshots[points] = (first, len(codepoints))
         first, end = snapshots[points]
         if end > MAX_CODEPOINTS:
-            raise ValueError('RD01 exceeds 4095 Unicode codepoints')
+            raise ValueError('RD02 exceeds 4095 Unicode codepoints')
         texts.append(pack_text(first, end, n.left, n.width, n.top, n.layer))
     edges = []
     for n in nodes:
@@ -110,7 +110,7 @@ def compile_scene(scene):
     edges.sort(key=lambda w: (w & 2047, (w >> 17) & 1, w))
     palette = tuple(rgb444(c) for c in scene['palette'])
     if len(palette) != 64:
-        raise ValueError('RD01 requires 64 palette entries')
+        raise ValueError('RD02 requires 64 palette entries')
     image = DemandImage(palette, tuple(edges), tuple(texts), tuple(codepoints))
     decode_scene(image.to_bytes())
     return image
@@ -118,14 +118,14 @@ def compile_scene(scene):
 
 def decode_scene(data):
     if len(data) < CODEPOINTS_OFFSET:
-        raise ValueError('truncated RD01 scene')
+        raise ValueError('truncated RD02 scene')
     magic, dimensions, nodes, edges, texts, cps, checksum, length = struct.unpack_from('<8I', data)
     if (magic != MAGIC or dimensions != WIDTH | (HEIGHT << 16) or
             not 0 <= nodes <= MAX_NODES or edges != nodes*2 or
             texts > min(nodes, MAX_TEXTS) or cps > MAX_CODEPOINTS or
             length != len(data) or length != CODEPOINTS_OFFSET+4*cps or
             checksum != sum(data[PALETTE_OFFSET:]) & 0xffffffff):
-        raise ValueError('invalid RD01 header or checksum')
+        raise ValueError('invalid RD02 header or checksum')
     palette = struct.unpack_from('<64H', data, PALETTE_OFFSET)
     edge_words = struct.unpack_from('<'+str(edges)+'Q', data, EDGES_OFFSET)
     text_words = tuple(int.from_bytes(data[TEXTS_OFFSET+9*i:TEXTS_OFFSET+9*i+9], 'little') for i in range(texts))
@@ -138,24 +138,24 @@ def decode_scene(data):
         if (word >> 47 or not previous <= e['x'] <= WIDTH or not e['layer']
                 or not 0 <= e['top'] < e['bottom'] <= HEIGHT or
                 (e['text'] and e['source'] >= texts)):
-            raise ValueError('invalid RD01 endpoint')
+            raise ValueError('invalid RD02 endpoint')
         previous = e['x']
     for word in text_words:
         t = unpack_text(word)
         if (word >> 67 or not t['first'] <= t['end'] <= cps or
                 not 1 <= t['width'] <= WIDTH or not t['layer']):
-            raise ValueError('invalid RD01 TEXT descriptor')
+            raise ValueError('invalid RD02 TEXT descriptor')
     if any(data[32:PALETTE_OFFSET]) or any(data[PALETTE_OFFSET+128:EDGES_OFFSET]):
-        raise ValueError('nonzero RD01 reserved bytes')
+        raise ValueError('nonzero RD02 reserved bytes')
     if any(data[EDGES_OFFSET+8*edges:TEXTS_OFFSET]) or any(data[TEXTS_OFFSET+9*texts:CODEPOINTS_OFFSET]):
-        raise ValueError('nonzero RD01 unused node storage')
+        raise ValueError('nonzero RD02 unused node storage')
     image = DemandImage(tuple(palette), tuple(edge_words), text_words, tuple(points))
     reference_scene(image)  # Validate endpoint pairing and source ownership too.
     return image
 
 
 def reference_scene(image):
-    """Recover node semantics from an RD01 file for independent pixel checks."""
+    """Recover node semantics from an RD02 file for independent pixel checks."""
     shapes, texts, buffers = [], [], {}
     openings, bounds = {}, {}
     for word in image.edges:
@@ -169,20 +169,20 @@ def reference_scene(image):
                 stack.append(e['x'])
             else:
                 if not stack:
-                    raise ValueError('unbalanced RD01 solid endpoints')
+                    raise ValueError('unbalanced RD02 solid endpoints')
                 left = stack.pop()
                 if left >= e['x']:
-                    raise ValueError('empty RD01 solid interval')
+                    raise ValueError('empty RD02 solid interval')
                 shapes.append(dict(x=left, y=e['top'], w=e['x']-left,
                                    h=e['bottom']-e['top'], layer=e['layer']))
     if any(openings.values()):
-        raise ValueError('unterminated RD01 solid endpoints')
+        raise ValueError('unterminated RD02 solid endpoints')
     previous_layer = 0
     for i, word in enumerate(image.texts):
         t = unpack_text(word)
         pair = bounds.get(i, [])
         if len(pair) != 2 or not pair[0]['start'] or pair[1]['start']:
-            raise ValueError('unbalanced RD01 TEXT endpoints')
+            raise ValueError('unbalanced RD02 TEXT endpoints')
         left, right = pair
         if (left['layer'] != t['layer'] or right['layer'] != t['layer'] or
                 t['layer'] < previous_layer or left['x'] != max(0, t['left']) or
@@ -190,7 +190,7 @@ def reference_scene(image):
                 left['top'] != max(0, t['top']) or left['top'] != right['top'] or
                 left['bottom'] != right['bottom'] or left['bottom'] <= left['top'] or
                 right['bottom']-t['top'] > 4096):
-            raise ValueError('inconsistent RD01 TEXT ownership')
+            raise ValueError('inconsistent RD02 TEXT ownership')
         previous_layer = t['layer']
         buffers[str(i)] = ''.join(chr(cp) for cp in image.codepoints[t['first']:t['end']])
         texts.append(dict(x=t['left'], y=t['top'], w=t['width'],

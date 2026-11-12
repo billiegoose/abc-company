@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 from fpga.font_v2 import load_font
 
-LINE_ADVANCE = 36
+GLYPH_HEIGHT = 32
 
 
 @dataclass(frozen=True)
@@ -108,37 +108,21 @@ class Program:
         return result
 
 
-def line_glyphs(codepoints, width, target_line, font):
-    """RFV2 layout reference; inspect metadata without fetching glyph ink."""
-    index = line = 0
-    while index < len(codepoints) and line <= target_line:
-        history, glyphs = [], []
-        while index < len(codepoints):
-            before = index
-            cp = codepoints[index]
-            index += 1
-            if cp == 10:
-                break
-            if cp < 32:
-                continue
-            gid = font.mapping.get(cp, 0)
-            glyph_width = (font.metadata[gid] >> 26) & 31
-            x = max([0]+[old_x+font.advance(old_gid, gid, font.spacing)
-                         for old_gid, old_x in history])
-            if x+glyph_width > width:
-                if glyph_width > width and not history:
-                    x = 0
-                else:
-                    index = before
-                    break
-            glyphs.append((gid, x, glyph_width))
-            history = (history+[(gid, x)])[-2:]
-            if glyph_width > width:
-                break  # Clip and consume one oversized glyph; always progress.
-        if line == target_line:
-            return glyphs
-        line += 1
-    return []
+def line_glyphs(codepoints, width, font):
+    """One unwrapped line; ignore controls and clip, preserving kerning overlap."""
+    history, glyphs = [], []
+    for cp in codepoints:
+        if cp < 32:
+            continue
+        gid = font.mapping.get(cp, 0)
+        glyph_width = (font.metadata[gid] >> 26) & 31
+        x = max([0]+[old_x+font.advance(old_gid, gid, font.spacing)
+                     for old_gid, old_x in history])
+        if x >= width:
+            break
+        glyphs.append((gid, x, glyph_width))
+        history = (history+[(gid, x)])[-2:]
+    return glyphs
 
 
 class TextRenderer:
@@ -153,13 +137,13 @@ class TextRenderer:
 
     def pixel(self, node, x):
         self.evaluations.append((node.key, node.row, x))
-        row_y = node.row % LINE_ADVANCE
-        if row_y >= 32:
+        row_y = node.row
+        if row_y >= GLYPH_HEIGHT:
             return False
-        key = (node.key, node.row//LINE_ADVANCE)
+        key = node.key
         if key not in self.layouts:
             data = snapshot(self.buffers, node.pointer, node.length)
-            self.layouts[key] = line_glyphs(data, node.width, key[1], self.font)
+            self.layouts[key] = line_glyphs(data, node.width, self.font)
         ink = False
         for gid, origin, width in self.layouts[key]:
             offset = x-node.left-origin

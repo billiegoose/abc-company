@@ -15,7 +15,7 @@ export function createFpgaControls({getScene,defaultEngine='demand'}){
     const supported=scene.width===1920&&scene.height===1080&&(engine.value!=='baked'||!scene.paletteEvents?.length);
     button.disabled=busy||!supported;
     engine.disabled=busy;
-    engine.title='Choose the engine installed on the board. Demand-driven text uses square corners and the initial palette; upper text spans suppress lower text.';
+    engine.title='Choose the engine installed on the board. Demand-driven text is single-line with no wrapping; newline characters are ignored. It uses square corners and the initial palette; upper text spans suppress lower text.';
     button.title=supported?(engine.value!=='baked'?'Compile text/rectangle programs and upload them to the Basys 3':'Save a baked .bin and upload it to the Basys 3'):
       (engine.value!=='baked'?'Dynamic RECT + TEXT requires a 1920 × 1080 scene':
         'FPGA ROM v1 requires a 1920 × 1080 scene with a constant palette');
