@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-12",
+  "target": "baked Raster RX01, amber-components.json",
+  "user_observation": "Matches the reference; restore the original data",
+  "result": "passed",
+  "scope": "human visual check of baked scanout; does not qualify dynamic RFV2 scene/font path",
+  "bitstream_sha256": "2121841db78943bc5f3746a6d9f5906f9a33b48a5a83b4c12665d6e01f2160d3",
+  "scene_sha256": "f214872aad2ac3c8b2dcb89ecb1bfc83ed2e6e4fc434632b37be4aec3961f8d3",
+  "flash": {
+    "bytes": 4194304,
+    "before_sha256": "454eac59d1db1917edfd433cc9c7cb38f71986fc8ed132534affdfca52cbd255",
+    "after_sha256": "454eac59d1db1917edfd433cc9c7cb38f71986fc8ed132534affdfca52cbd255",
+    "comparison": "byte-identical full flash",
+    "temporary_write_offset": "0x220000",
+    "restored_bytes": 131072
+  },
+  "restart": "openFPGALoader --reset succeeded",
+  "local_backup_directory": ".migration-backups/2026-11-12/raster-board",
+  "configuration_flash_rewritten": false
+}

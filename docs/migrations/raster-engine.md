@@ -3,7 +3,7 @@
 Date: 2026-11-11
 
 Status: Software, native simulation, and representative routed-build gate
-accepted. Physical validation is pending an explicit user request.
+accepted. The baked target passed a user-authorized physical display check on 2026-11-12.
 
 ## Source and history
 
@@ -98,6 +98,12 @@ is not selected for the baked representative build.
 Full transcripts and disposable export files are retained locally under
 `.migration-backups/raster-*`. This gate permits starting Asgard's source
 baseline. The active RFV2 scene design's full routed/physical qualification is
-separate; a baked-engine build does not qualify that design. No board has been
-loaded or programmed. Request user authorization before a physical check,
-including any temporary bitstream load or test-scene flash write.
+separate; a baked-engine build does not qualify that design.
+
+On 2026-11-12, after explicit user authorization, the baked bitstream and amber
+RX01 scene were tested on Basys 3. The user confirmed the display matched the
+reference. The full 4 MiB flash was backed up first; the touched legacy data
+was restored afterward. Full-flash readback is byte-identical to the backup,
+and the reset command to restart the existing flash configuration succeeded.
+See [physical evidence](evidence/raster-board-validation-2026-11-12.json).
+This does not qualify the dynamic RFV2 scene/font path.

@@ -156,7 +156,7 @@
     "tools/fpgatool/boards/basys3.toml": "0c5f8f5da7dfedd9872e353fc085a1702bd549af2cccc225064f9a7661c4f5e2",
     "tools/fpgatool/boards/basys3/pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
   },
-  "hardware_programmed": false,
+  "hardware_programmed": true,
   "software": {
     "bun": 126,
     "host_python": 52,
@@ -171,5 +171,6 @@
   "backend_files": {
     "/nix/store/iv5gdayjch0i2zxgsqgm088mzpg0jjag-fpgatool-nextpnr-xilinx-compat/bin/nextpnr-xilinx": "873af34dc83aa4d2d63539f1d4f57111f63212392da44a43fe78555e4b8b10dd",
     "/nix/store/v2764cclyfrslx741fg1b906rfnnpmix-fpgatool-basys3-himbaechel-chipdb-1.0.0/xc7a35tcpg236.bin": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760"
-  }
+  },
+  "physical_validation": "raster-board-validation-2026-11-12.json"
 }

@@ -79,8 +79,10 @@ This software/export gate permits starting Raster Engine's source baseline.
   semantics are preserved. All 32 distinct imported native tests passed with
   zero skips. The baked-engine final route passes at 156.84 MHz against 148.5
   MHz, with a clean BRAM lane/cascade audit and a preserved bitstream.
-- Physical validation remains pending user authorization. The RFV2 scene
-  design has native coverage but is not qualified by the baked target's build.
+- On 2026-11-12 the user confirmed the baked display matched the reference.
+  Original flash was restored and verified byte-identically across all 4 MiB;
+  reset to the existing configuration succeeded. The RFV2 scene design has
+  native coverage but is not qualified by this baked-target display check.
 
 See [the import manifest](../migrations/raster-engine.md) and
 [source preflight](../migrations/raster-engine-preflight.md).
