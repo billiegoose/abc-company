@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Font-v2 lane adapter. One glyph row every three clocks, eight-clock latency.
+"""Font-v2 lane adapter. One glyph row every three clocks, nine-clock latency.
 
 The scene already owns placement/kerning; this adapter uses the reusable v2
 memory and crop/mirror stage without the streaming reader's text/layout FSM.
@@ -32,7 +32,7 @@ def make_scene_font(image=None):
 
     @hw_func
     def read(load: font_v2_load_t, address: uint13_t, valid: uint1_t) -> font_result_t:
-        pending: Reg[uint8_t] = 0
+        pending: Reg[uint9_t] = 0
         crop_address: Reg[uint10_t] = 0
         crop_select: Reg[uint1_t] = 0
         base: Reg[uint11_t] = 0
@@ -51,9 +51,10 @@ def make_scene_font(image=None):
         row_bank: Reg[uint1_t] = 0
         byte_select: Reg[uint2_t] = 0
         row_ink: Reg[uint1_t] = 0
+        row_address: Reg[uint10_t] = 0
         pattern_address: Reg[uint10_t] = 0
         pattern_ink: Reg[uint1_t] = 0
-        stages: uint8_t = pending
+        stages: uint9_t = pending
         saved_y: uint5_t = y
         # Snapshot before any conditional assignment: Pypeline forwards new
         # Reg values within a call, even across distinct stage conditions.
@@ -77,18 +78,18 @@ def make_scene_font(image=None):
         if load.write_enable:
             a = load.write_address
         row = finish_row_address(prepared)
-        b: uint10_t = row.address
-        if stages[6]:
+        b: uint10_t = row_address
+        if stages[7]:
             b = pattern_address
         result = ram(ram.p0_in_t(addr=a, wr_data=load.write_data, wr_en=load.write_enable,
                                 valid=(load.ready & (valid | stages[1])) | load.write_enable),
-                     ram.p1_in_t(addr=b, valid=load.ready & (stages[4] | stages[6])))
+                     ram.p1_in_t(addr=b, valid=load.ready & (stages[5] | stages[7])))
         bits: uint21_t = 0
         for column in range(21):
             bits = bits | (uint21_t(result.p1.rd_data[column] & (column < pattern_width)) << column)
         if not pattern_ink:
             bits = 0
-        output_valid: uint1_t = stages[7] & load.ready
+        output_valid: uint1_t = stages[8] & load.ready
         if stages[0]:
             descriptor: uint32_t = result.p0.rd_data
             crop_address = load.config.crop_base + uint10_t(descriptor[15:12])
@@ -112,16 +113,19 @@ def make_scene_font(image=None):
             row_bank = old_selected_bank
             row_width = old_selected_width
         if stages[4]:
+            # Cut the address adder before the shared RAM port mux/BRAM setup.
+            # Keep byte selection and ink aligned with this new read stage.
+            row_address = row.address
             byte_select = row.byte_select
             row_ink = row.ink
-        if stages[5]:
+        if stages[6]:
             row_id: uint8_t = uint8_t(result.p1.rd_data >> (uint5_t(old_byte_select) << 3))
             pattern_address = load.config.patterns_base + (uint10_t(old_row_bank) << 8) + uint10_t(row_id)
             pattern_ink = old_row_ink
             pattern_width = old_row_width
         if valid:
             y = address[4:0]
-        pending = (pending << 1) | uint8_t(valid)
+        pending = (pending << 1) | uint9_t(valid)
         if not load.ready:
             pending = 0
         return font_result_t(valid=output_valid, bits=bits)

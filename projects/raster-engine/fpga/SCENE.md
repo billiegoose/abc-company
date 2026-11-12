@@ -7,11 +7,14 @@ and placement use the selected **RFV2 binary's** maps, widths, spacing and kerni
 Glyph rasterization, clipping, layer composition and run generation execute
 on the FPGA. The two-buffer scheduler is described in [PINGPONG.md](PINGPONG.md).
 
-The integration follows fpgatool's [font-v2 module guide](../../fpgatool/docs/font-v2-module.md).
+The integration follows fpgatool's [font-v2 module guide](../../../tools/fpgatool/docs/font-v2-module.md).
 `scene_font.py` adapts positioned scene glyphs to the reusable `font_v2.memory`
 and `font_v2.row_address` modules. The streaming `read_glyph_row` interface also
 owns text fetching and placement, which the scene compiler already supplies.
 The scene adapter retains a three-clock initiation interval for its 64 lanes.
+Glyph-row responses have nine-clock latency; the Y interpreter delays lane tags
+by the matching amount. The completed row address is registered before the
+shared font-RAM port mux, separating address arithmetic from BRAM setup.
 It does not use the UART demo's text compositor or pixel FIFO.
 
 ## Independent named assets
@@ -42,7 +45,7 @@ has priority over scene address 2 when both claim it. Commands use VALID/READY
 and destination address 0 for the filesystem. Byte delivery uses registered
 DATA/VALID with payload READY tied high; armed consumers accept every byte.
 A consumer keeps its immutable handle across preflight and copy. The shared
-service is described in [the file-bus guide](../../fpgatool/docs/file-bus.md).
+service is described in [the file-bus guide](../../../tools/fpgatool/docs/file-bus.md).
 
 The resident proxy's global RELOAD invalidates both filename bindings. Each
 consumer reopens its file, checks type/length, and compares its content ID to

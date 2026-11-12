@@ -28,9 +28,9 @@ def make_scene_y(program=None):
         drain: Reg[uint3_t] = 0
         event_word: Reg[uint80_t] = 0
         event_valid: Reg[uint1_t] = 0
-        prepared: Reg[uint69_t[9]]
-        prepared_lane: Reg[uint6_t[9]]
-        prepared_valid: Reg[uint9_t] = 0
+        prepared: Reg[uint69_t[10]]
+        prepared_lane: Reg[uint6_t[10]]
+        prepared_valid: Reg[uint10_t] = 0
         refresh: Reg[uint2_t] = 0
         lane_write: Reg[lane_write_t]
         x: Reg[uint11_t] = 0
@@ -49,9 +49,9 @@ def make_scene_y(program=None):
         checked_solid: Reg[uint1_t] = 0
         checked_limit: Reg[uint14_t] = 0
         old_phase: uint4_t = phase
-        old_prepared: uint69_t = prepared[8]
-        old_prepared_lane: uint6_t = prepared_lane[8]
-        old_prepared_valid: uint1_t = prepared_valid[8]
+        old_prepared: uint69_t = prepared[9]
+        old_prepared_lane: uint6_t = prepared_lane[9]
+        old_prepared_valid: uint1_t = prepared_valid[9]
         old_write: lane_write_t = lane_write
         valid: uint1_t = 0
         end_x: uint11_t = 0
@@ -96,12 +96,12 @@ def make_scene_y(program=None):
         resources = memory(load, table_address, table_read,
                            uint12_t(pointer), ((old_phase == 5) | ((old_phase == 11) & (pointer != stop))) & (~clear),
                            glyph_address, desc.p1.valid & (~clear), font_load)
-        for i in range(8):
-            prepared[8-i] = prepared[7-i]
-            prepared_lane[8-i] = prepared_lane[7-i]
+        for i in range(9):
+            prepared[9-i] = prepared[8-i]
+            prepared_lane[9-i] = prepared_lane[8-i]
         prepared[0] = desc.p1.rd_data
         prepared_lane[0] = desc.p1.addr
-        prepared_valid = (prepared_valid << 1) | uint9_t(desc.p1.valid & (~clear))
+        prepared_valid = (prepared_valid << 1) | uint10_t(desc.p1.valid & (~clear))
         if clear:
             prepared_valid = 0
         lane_layer: uint6_t = old_prepared[49:44]

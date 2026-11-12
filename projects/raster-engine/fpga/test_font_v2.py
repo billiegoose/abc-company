@@ -145,7 +145,7 @@ class FontV2HardwareTests(unittest.TestCase):
                 index += 1
             out = sim_call(reader, load, address, int(valid))
             if valid:
-                expected.append((cycle+8, font.rows[address >> 5][address & 31]))
+                expected.append((cycle+9, font.rows[address >> 5][address & 31]))
             if out.valid:
                 self.assertEqual((cycle, int(out.bits)), expected.pop(0))
         self.assertEqual(index, len(requests))
@@ -176,7 +176,7 @@ class FontV2HardwareTests(unittest.TestCase):
         gid = new.mapping[ord('A')]
         for y in range(32):
             sim_call(reader, status, (gid << 5) | y, 1)
-            for cycle in range(8):
+            for cycle in range(9):
                 out = sim_call(reader, status, 0, 0)
             self.assertTrue(out.valid)
             self.assertEqual(int(out.bits), new.rows[gid][y] & ((1 << ((new.metadata[gid] >> 26) & 31))-1))
