@@ -48,9 +48,13 @@ def groups(mask: uint64_t) -> uint8_t:
     return result
 
 
-def make_demand_y(image=None):
-    endpoints = make_words64(512, None if image is None else image.edges)
-    sources = make_words72(64, None if image is None else image.texts)
+def make_demand_y(image=None, shared_memory=False):
+    if shared_memory:
+        from fpga.demand_memory import read_edges, read_texts
+        endpoints, sources = read_edges, read_texts
+    else:
+        endpoints = make_words64(512, None if image is None else image.edges)
+        sources = make_words72(64, None if image is None else image.texts)
     counts, _ = make_ram(uint8_t, 64, ports=('w', 'r'), read_latency=1)
 
     @hw_func

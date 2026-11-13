@@ -24,9 +24,9 @@ class demand_output_t(NamedTuple):
     busy: uint1_t
 
 
-def make_demand_engine(image=None):
-    producer = make_demand_producer(image)
-    draw = make_packet_scanout(None if image is None else image.palette)
+def make_demand_engine(image=None, shared_memory=False):
+    producer = make_demand_producer(image, shared_memory)
+    draw = make_packet_scanout(None if image is None else image.palette, shared_memory)
 
     @hw_func
     def engine(sig: vga_timing_signals_t, enabled: uint1_t, edge_count: uint10_t,

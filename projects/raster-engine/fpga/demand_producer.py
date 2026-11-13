@@ -6,8 +6,8 @@ from fpga.demand_y import make_demand_y, y_upload_t
 from fpga.demand_x import execute_x, x_command_t, x_pixels_t
 
 
-def make_demand_producer(image=None):
-    y = make_demand_y(image)
+def make_demand_producer(image=None, shared_memory=False):
+    y = make_demand_y(image, shared_memory)
 
     @hw_func
     def produce(row: uint11_t, edge_count: uint10_t, upload: y_upload_t,

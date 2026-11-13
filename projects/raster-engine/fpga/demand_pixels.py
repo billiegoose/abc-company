@@ -15,11 +15,15 @@ from fpga.scanout import scanout_t
 from fpga.diagnostics import debug_t
 
 
-def make_packet_scanout(palette_init=None):
+def make_packet_scanout(palette_init=None, shared_memory=False):
     packet_low, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
     packet_mid, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
     packet_high, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
-    palette, _ = make_ram(uint12_t, 64, ports=('w', 'r'), read_latency=1, init=palette_init)
+    if shared_memory:
+        from fpga.demand_memory import read_palette
+        palette = read_palette
+    else:
+        palette, _ = make_ram(uint12_t, 64, ports=('w', 'r'), read_latency=1, init=palette_init)
     queue, _ = make_fifo(uint24_t, 8)
 
     @hw_func

@@ -67,7 +67,7 @@ def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
                 bram36 += 1
             if bank is None and not all_memories:
                 continue
-            font = all_memories and ('ram_scene_font_py_' in name or 'font_demand_top_py_' in name)
+            font = all_memories and ('ram_scene_font_py_' in name or 'font_demand_top_py_' in name or 'font_demand_memory_py_' in name)
             if font:
                 font_blocks += 1
                 connections = cell['connections']

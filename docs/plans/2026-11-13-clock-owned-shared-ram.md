@@ -1,6 +1,6 @@
 # Clock-owned shared RAM between computer and GPU
 
-Status: accepted architecture; standalone primitive proof and focused ownership HDL check passed; Raster integration pending. This
+Status: accepted architecture; standalone primitive proof and focused ownership HDL check passed; first Raster integration build running. This
 supersedes the proposed write FIFO/mailbox as the Raster asset data path.
 
 The computer/filesystem runs at 100 MHz, independently of the 148.5 MHz VGA
@@ -98,7 +98,34 @@ full mode-aware signoff. Five ownership-controller tests pass. The focused GHDL 
 clock phase. The reusable RAM wrapper captures requests on the owners' falling
 edges and uses the selected rising clock for storage. Its read latency remains
 one active-owner clock. The native single-clock RAM model is not used for this
-clock-switching test. Full Raster integration remains outstanding. No probe or RFV2 bitstream has been loaded onto the physical board.
+clock-switching test. Raster now wires the filesystem, asset decoders, live proxy and shared RAM
+service into the 100 MHz domain; GPU requests use the same RAMs under the
+148.5 MHz lease. The first complete implementation build is running. The
+existing default single-clock factories remain available for earlier software
+fixtures. Full-frame regression reruns are deferred by user instruction. No probe or RFV2 bitstream has been loaded onto the physical board.
 
 User instruction: skip broad regression reruns and optional exploratory tests;
 retain the focused handoff smoke check and final route qualification.
+
+
+## First integrated source
+
+`projects/raster-engine/fpga/demand_memory.py` separates GPU memory requests
+from storage. Font, codepoint, endpoint, descriptor and palette banks share one
+clock mux. Packet buffers and Y working counts stay private to the pixel domain.
+The existing byte-bank layouts and 1024×32 font geometry are retained.
+
+Both file clients now have a backward-compatible `copy_granted` input. A copy
+cannot issue its read command until the computer owns RAM. A changed asset
+requests the lease; unchanged/bad preflight candidates keep the GPU running.
+A lease is held across the remaining refresh clients, avoiding premature return
+between font and scene copies. GPU activation captures a stable descriptor in
+vertical blank and generates a font-ready edge for scanline bootstrap. Reload
+acknowledgement waits for GPU publication.
+
+Current complete build log:
+`.migration-backups/2026-11-13/raster-owned-clock-build-7e.log`.
+The isolated timing database is reused only after its corrected audit and
+binary hash are recorded in the staged source directory. Compiler pins and the
+global device database are unchanged. This source is not yet qualified for a
+board load.

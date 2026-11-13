@@ -34,7 +34,7 @@ class scene_client_t(NamedTuple):
 
 @hw_func
 def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: uint1_t,
-                     reload: uint1_t, clear_error: uint1_t) -> font_client_t:
+                     reload: uint1_t, clear_error: uint1_t, copy_granted: uint1_t = 1) -> font_client_t:
     phase: Reg[uint4_t] = 1  # idle, open/send/wait, preflight, blank, copy, finish
     active_config: Reg[font_v2_config_t]
     active_ready: Reg[uint1_t] = 0
@@ -111,7 +111,7 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
             active_ready = 0
             phase = 6
     elif cycle == 6:
-        if port.ready:
+        if port.ready & copy_granted:
             phase = 7
     elif cycle == 7:
         if parsed.error | port.file.error | timed_out:
@@ -135,7 +135,7 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
     operation: uint2_t = READ
     if cycle == 1:
         operation = OPEN
-    command = file_command_t(valid=port.granted & ((cycle == 1) | (cycle == 3) | (cycle == 6)),
+    command = file_command_t(valid=port.granted & ((cycle == 1) | (cycle == 3) | ((cycle == 6) & copy_granted)),
         destination=FILESYSTEM, operation=operation, offset=0, length=4256,
         claim=uint1_t(cycle != 0), release=uint1_t(cycle == 9))
     font = font_v2_load_t(config=saved_config, ready=saved_ready, error=saved_error,
