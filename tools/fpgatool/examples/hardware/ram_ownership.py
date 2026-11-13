@@ -190,6 +190,14 @@ process(display_clock(0)) begin
 end process;''']
         body = body.replace(original,
             f"{signal} <= ram_c{port} when select_display(0) = '0' else ram_g{port};")
+        if ports[port] in ('r', 'rw'):
+            read = f'ram_p{port}_rd1 <= ram_mem(ram_p{port}_a);'
+            if body.count(read) != 1:
+                raise ValueError('RAM template changed: cannot locate synchronous read')
+            # Plain make_ram advances its metadata even on invalid cycles.
+            # Keep that behavior, but disable actual RAM reads during handoff.
+            body = body.replace(read,
+                f"if {signal}({signal}'left) = '1' then {read} end if;")
     if block:
         declarations += ['attribute ram_style : string;',
                          'attribute ram_style of ram_mem : signal is "block";']
