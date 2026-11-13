@@ -219,3 +219,13 @@ clocks of 2200; longer row startup accounts for the increase from 1614.
 Full-frame HDL and integrated routing/resource validation are tracked in
 `docs/engineering/raster-unicode-page-scan-2026-11-13.json`; no physical load is
 qualified by these software checks alone.
+
+Validation of this source change passes all 38 font tests, 14 focused Raster
+checks (text, X, producer and scheduler restart), and every pixel of the full
+1920×1080 empty-memory boot HDL capture. The memory audit passes with unchanged
+seven RAMB36 plus six RAMB18 blocks and zero DSPs. Synthesis changes estimated
+logic cells from 3181 to 3142 and carry blocks from 242 to 225, with 95 more
+registers. Route 6 still fails at 109.45 MHz against 148.5 MHz: the worst setup
+path is now the QSPI/file-bus output path, and one endpoint RAM hold violation
+remains (-0.04 ns). This is a functionally validated lookup optimization, not a
+qualified physical build. No board load or flash operation was performed.

@@ -108,5 +108,8 @@ checks eight page slots in four registered pairs, accepts a lookup every five
 clocks, and calculates only the selected page's map address. Earlier synchronous
 codepoint prefetch overlaps this scan with the existing five-clock glyph
 schedule. This changes row startup latency, not the font ABI, supported page
-count, or steady glyph interval. Physical timing and resource savings remain
-subject to the new integrated build.
+count, or steady glyph interval. All 38 font and 14 focused Raster checks pass, as does the full-frame HDL
+comparison. Synthesis saves 39 estimated logic cells and 17 carry blocks,
+with 95 more registers and unchanged RAM use. Integrated route 6 still fails
+at 109.45 MHz versus 148.5 MHz, with the worst path in the flash controller
+and one endpoint RAM hold violation. It is not qualified for a board load.

@@ -1,7 +1,7 @@
 {
   "date": "2026-11-13",
   "change": "Two-comparator, eight-page Unicode directory scanner; five-clock glyph initiation interval",
-  "status": "Font suite and integrated producer passed; HDL boot, scheduler and routing in progress",
+  "status": "Implemented and functionally validated; integrated physical timing failed, not qualified for board load",
   "source_sha256": {
     "tools/fpgatool/examples/hardware/font_v2/mapping.py": "06a79913038ed5ac239cb7f0c31746d4956430035af9b53a5ad125769df23f38",
     "tools/fpgatool/examples/hardware/font_v2/renderer.py": "fd6e481b914b52f41b946135ef09d87d484ebf1cf820fb73c3a668b21f4b9d48",
@@ -36,12 +36,70 @@
     "scanline_budget": 2200,
     "font_suite_tests": 38,
     "producer_tests": 2,
-    "raster_text_and_x_tests": 11
+    "raster_text_and_x_tests": 11,
+    "integrated_scheduler_restart_tests": 1,
+    "memory_audit": {
+      "audit_scope": "all_memories",
+      "run_bram_blocks": 0,
+      "packet_bram_blocks": 3,
+      "bram18_blocks": 6,
+      "bram36_blocks": 7,
+      "parity_payload_bits": 3,
+      "font_bram36_blocks": 1,
+      "font_parity_payload_bits": 3,
+      "scene_parity_payload_bits": 0,
+      "native_cascades": 0
+    },
+    "full_frame_boot_hdl": {
+      "pixels": 2073600,
+      "mismatches": 0,
+      "capture": "out/validation/raster-unicode-page-scan-2026-11-13/demand-boot-hdl.png",
+      "expected": "out/validation/raster-unicode-page-scan-2026-11-13/expected-demand.png",
+      "validation": "out/validation/raster-unicode-page-scan-2026-11-13/boot-hdl-validation.json"
+    }
   },
-  "pending": [
-    "full-frame empty-memory HDL boot",
-    "integrated scheduler restart test",
-    "routed timing and memory/resource audit"
-  ],
-  "physical_hardware_touched": false
+  "pending": [],
+  "physical_hardware_touched": false,
+  "synthesis": {
+    "before": {
+      "estimated_logic_cells": 3181,
+      "CARRY4": 242,
+      "FDRE": 6371,
+      "FDSE": 96
+    },
+    "after": {
+      "LUT2": 989,
+      "LUT3": 582,
+      "LUT4": 646,
+      "LUT5": 1277,
+      "LUT6": 637,
+      "CARRY4": 225,
+      "FDRE": 6465,
+      "FDSE": 97,
+      "RAMB18E1": 6,
+      "RAMB36E1": 7,
+      "DSP48E1": 0,
+      "estimated_logic_cells": 3142
+    },
+    "tradeoff": "39 fewer estimated logic cells and 17 fewer carry blocks, with 95 additional FDRE/FDSE registers"
+  },
+  "source_commit": "be765ec",
+  "routing": {
+    "attempt": 6,
+    "status": "failed",
+    "target_mhz": 148.5,
+    "achieved_mhz": 109.45,
+    "worst_path": "QSPI flash byte controller counter/state logic through file-bus output selection",
+    "setup_logic_ns": 2.09,
+    "setup_routing_ns": 7.05,
+    "hold_violations": 1,
+    "worst_hold_slack_ns": -0.04,
+    "hold_path": "Endpoint byte bank b2, DIADI1",
+    "previous_route_mhz": 116.54,
+    "note": "The page lookup is no longer the worst setup path. This does not establish that every lookup endpoint meets target timing.",
+    "public_audit": "rejected",
+    "audit_reason": "Final FPGA route failed its clock constraint; see tools/fpgatool/build/basys3/raster_demand/pipelinec/top/open_tools_final.log",
+    "archive": "out/validation/raster-unicode-page-scan-2026-11-13/route-6"
+  },
+  "next": "Move filesystem, asset clients and live flash proxy to the native 100 MHz domain; cross decoded asset events and frame-boundary signals explicitly."
 }

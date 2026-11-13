@@ -237,8 +237,11 @@ map launch; the initial row warmup is longer. The default reader retains the
 previous parallel implementation for existing targets. Lookup tests cover all
 eight slots, absent/disabled pages, consecutive five-clock requests and output
 holding; reader tests cover pixels, kerning, stalls, flush/restart and the
-five-clock glyph interval. Integrated resource and timing results must be
-measured before declaring this implementation qualified.
+five-clock glyph interval. The Raster integration passes 38 font tests, 14 focused Raster checks and
+the full-frame HDL pixel comparison. Synthesis saves 39 estimated logic cells
+and 17 carry blocks while adding 95 registers. Integrated route 6 still fails
+109.45 MHz versus 148.5 MHz, with a flash-controller critical path and one
+endpoint RAM hold violation; this is not a qualified physical build.
 
 Every dependent ROM request consumes registered data: mapping -> map byte,
 metadata -> crop address, crop -> selected crop -> prepared row, and row ID ->

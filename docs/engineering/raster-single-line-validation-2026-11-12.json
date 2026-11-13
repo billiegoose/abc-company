@@ -32,6 +32,11 @@
       "failed": 0,
       "seconds": 355.06,
       "scope": "producer and scanout, including active-row reload/restart"
+    },
+    "full_imported_native_suite": {
+      "passed": 56,
+      "failed": 0,
+      "seconds": 759.966
     }
   },
   "amber_row_cycles": {
@@ -72,6 +77,6 @@
     "demand_engine.py": "bc98a01e0a8ed0b6218f4aa36413b47c4523340f5728ebe574d083ca967f3444",
     "demand_loader.py": "a16abb595f899c9c450f1f7ad36db0d190bdcc3f1ba4557d21e9b59400dc768e"
   },
-  "physical_route": "running; require148.5MHz,no reportedholds,fullmemoryaudit,zeroDSP",
+  "physical_route": "Route 5 failed at 116.54 MHz versus 148.5 MHz, with two unique endpoint RAM hold violations. Archived at out/validation/raster-single-line-2026-11-12/route-5. Unicode scan follow-up: docs/engineering/raster-unicode-page-scan-2026-11-13.json",
   "board": "not loaded; original flash/configuration retained"
 }
