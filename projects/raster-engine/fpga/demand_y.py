@@ -60,6 +60,14 @@ def make_demand_y(image=None, shared_memory=False):
     @hw_func
     def produce(row: uint11_t, edge_count: uint10_t, upload: y_upload_t,
                 start: uint1_t, cancel: uint1_t, take: uint1_t) -> y_command_t:
+        edge_request_address: Reg[uint9_t] = 0
+        edge_request_valid: Reg[uint1_t] = 0
+        text_request_address: Reg[uint6_t] = 0
+        text_request_valid: Reg[uint1_t] = 0
+        issued_edge: uint9_t = edge_request_address
+        issued_edge_valid: uint1_t = edge_request_valid
+        issued_text: uint6_t = text_request_address
+        issued_text_valid: uint1_t = text_request_valid
         phase: Reg[uint5_t] = 0
         target: Reg[uint11_t] = 0
         pointer: Reg[uint9_t] = 0
@@ -106,10 +114,14 @@ def make_demand_y(image=None, shared_memory=False):
         if state == 1:
             count_address = clearing
             count_data = 0
+        edge_request_address = pointer
+        edge_request_valid = (state == 2) & (uint10_t(pointer) < edge_count)
+        text_request_address = selected
+        text_request_valid = state == 9
         e = endpoints(upload.index, uint64_t(upload.data), upload.enable & (~upload.kind),
-            pointer, (state == 2) & (uint10_t(pointer) < edge_count))
+            issued_edge, issued_edge_valid)
         t = sources(upload.index[5:0], upload.data, upload.enable & upload.kind,
-            selected, state == 9)
+            issued_text, issued_text_valid)
         c = counts(counts.p0_in_t(addr=count_address, wr_data=count_data,
             wr_en=write_count & enabled, valid=write_count & enabled),
             counts.p1_in_t(addr=palette, valid=(state == 4) & (~edge[18]) & enabled))
@@ -142,8 +154,9 @@ def make_demand_y(image=None, shared_memory=False):
                 phase = 13
         elif state == 3:
             # Terminate the physical RAM output before bounds/state logic.
-            edge = e.data
-            phase = 17
+            if e.valid:
+                edge = e.data
+                phase = 17
         elif state == 17:
             word: uint64_t = saved_edge
             if (target >= word[35:25]) & (target < word[46:36]):
@@ -208,8 +221,9 @@ def make_demand_y(image=None, shared_memory=False):
         elif state == 9:
             phase = 10
         elif state == 10:
-            descriptor = t.data
-            phase = 18
+            if t.valid:
+                descriptor = t.data
+                phase = 18
         elif state == 18:
             word: uint72_t = saved_descriptor
             if word[66:61] <= solid_layer:

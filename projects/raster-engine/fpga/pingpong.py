@@ -76,140 +76,155 @@ def schedule(sig: vga_timing_signals_t, enabled: uint1_t,
     return schedule_decoded(decode_schedule(sig), enabled, produced, restart)
 
 
-@hw_func
-def schedule_decoded(timing: schedule_timing_t, enabled: uint1_t,
-                     produced: y_result_t, restart: uint1_t) -> buffers_t:
-    valid_even: Reg[uint1_t] = 0
-    valid_odd: Reg[uint1_t] = 0
-    row_even: Reg[uint11_t] = 0
-    row_odd: Reg[uint11_t] = 0
-    epoch: Reg[uint2_t] = 0
-    active: Reg[uint1_t] = 0
-    committing: Reg[uint1_t] = 0
-    job_row: Reg[uint11_t] = 0
-    count: Reg[uint12_t] = 0
-    previous_end: Reg[uint11_t] = 0
-    rendering: Reg[uint1_t] = 0
-    armed: Reg[uint1_t] = 0
-    failed: Reg[uint1_t] = 0
-    deadline: Reg[uint1_t] = 0
-    invalid: Reg[uint1_t] = 0
-    front: Reg[uint1_t] = 0
+def make_schedule_decoded(pipelined=False):
+    @hw_func
+    def decoded(timing: schedule_timing_t, enabled: uint1_t,
+                         produced: y_result_t, restart: uint1_t) -> buffers_t:
+        valid_even: Reg[uint1_t] = 0
+        valid_odd: Reg[uint1_t] = 0
+        row_even: Reg[uint11_t] = 0
+        row_odd: Reg[uint11_t] = 0
+        epoch: Reg[uint2_t] = 0
+        active: Reg[uint1_t] = 0
+        committing: Reg[uint1_t] = 0
+        job_row: Reg[uint11_t] = 0
+        count: Reg[uint12_t] = 0
+        previous_end: Reg[uint11_t] = 0
+        rendering: Reg[uint1_t] = 0
+        armed: Reg[uint1_t] = 0
+        failed: Reg[uint1_t] = 0
+        deadline: Reg[uint1_t] = 0
+        invalid: Reg[uint1_t] = 0
+        front: Reg[uint1_t] = 0
 
-    # Capture readiness before any commit in this cycle. A same-cycle final
-    # write or publication cannot satisfy a handoff deadline.
-    even_ready: uint1_t = valid_even
-    odd_ready: uint1_t = valid_odd
-    start: uint1_t = 0
-    cancel: uint1_t = 0
-    write: uint1_t = 0
-    address: uint16_t = (uint16_t(job_row[0]) << 11) | uint16_t(count)
-    word: uint18_t = (uint18_t(produced.end_x) << 6) | produced.layer
-    bootstrap: uint1_t = timing.bootstrap | restart
-    handoff: uint1_t = timing.handoff
-    problem: uint1_t = 0
+        # Capture readiness before any commit in this cycle. A same-cycle final
+        # write or publication cannot satisfy a handoff deadline.
+        prepared_available: Reg[uint1_t] = 0
+        old_available: uint1_t = prepared_available
+        available_now: uint1_t = valid_even & (row_even == timing.wanted)
+        if timing.wanted[0]:
+            available_now = valid_odd & (row_odd == timing.wanted)
+        prepared_available = available_now
+        even_ready: uint1_t = valid_even
+        odd_ready: uint1_t = valid_odd
+        start: uint1_t = 0
+        cancel: uint1_t = 0
+        write: uint1_t = 0
+        address: uint16_t = (uint16_t(job_row[0]) << 11) | uint16_t(count)
+        word: uint18_t = (uint18_t(produced.end_x) << 6) | produced.layer
+        bootstrap: uint1_t = timing.bootstrap | restart
+        handoff: uint1_t = timing.handoff
+        problem: uint1_t = 0
 
-    if not enabled:
-        valid_even = 0
-        valid_odd = 0
-        active = 0
-        committing = 0
-        rendering = 0
-        armed = 0
-        failed = 0
-        deadline = 0
-        invalid = 0
-        cancel = 1
-    elif bootstrap:
-        # Restart in vertical blank, invalidating every previous-frame tag.
-        # This also recovers cleanly after a missed deadline.
-        valid_even = 0
-        valid_odd = 0
-        epoch = epoch + 1
-        active = 1
-        committing = 0
-        job_row = 0
-        count = 0
-        previous_end = 0
-        rendering = 0
-        armed = 1
-        failed = 0
-        start = 1
-        cancel = 1
-    elif armed & (~failed):
-        if active:
-            if committing:
-                # The run RAM accepted the final write on the preceding
-                # edge. Publication is deliberately a separate operation.
-                if job_row[0]:
-                    valid_odd = 1
-                    row_odd = job_row
-                else:
-                    valid_even = 1
-                    row_even = job_row
-                active = 0
-                committing = 0
-                if produced.valid | produced.error:
-                    problem = 1
-            elif produced.error:
-                problem = 1
-            elif produced.valid:
-                if ((produced.row != job_row) | (produced.epoch != epoch) |
-                        (produced.end_x <= previous_end) | (produced.end_x > WIDTH) |
-                        (count >= BUFFER_CAPACITY)):
-                    problem = 1
-                else:
-                    write = 1
-                    count = count + 1
-                    previous_end = produced.end_x
-                    if produced.end_x == WIDTH:
-                        committing = 1
-
-        if handoff:
-            wanted: uint11_t = timing.wanted
-            if timing.end_frame:
-                rendering = 0
-            if timing.claim:
-                available: uint1_t = even_ready & (row_even == wanted)
-                if wanted[0]:
-                    available = odd_ready & (row_odd == wanted)
-                if not available:
-                    deadline = 1
-                    failed = 1
-                else:
-                    front = wanted[0]
-                    rendering = 1
-                    if wanted[0]:
-                        valid_odd = 0
-                    else:
-                        valid_even = 0
-                    if timing.start_next:
-                        # Old scanout reads were flushed eight clocks ago.
-                        # The opposite buffer is now exclusively writable.
-                        job_row = timing.following
-                        active = 1
-                        committing = 0
-                        count = 0
-                        previous_end = 0
-                        start = 1
-
-        if problem:
-            invalid = 1
-            failed = 1
-        if failed:
-            # Keep sync running, blank the rest of this frame, and retry at
-            # vertical blank. Never reuse stale or partially generated data.
-            rendering = 0
-            active = 0
-            committing = 0
+        if not enabled:
             valid_even = 0
             valid_odd = 0
-            write = 0
-            start = 0
+            active = 0
+            committing = 0
+            rendering = 0
+            armed = 0
+            failed = 0
+            deadline = 0
+            invalid = 0
             cancel = 1
+        elif bootstrap:
+            # Restart in vertical blank, invalidating every previous-frame tag.
+            # This also recovers cleanly after a missed deadline.
+            valid_even = 0
+            valid_odd = 0
+            epoch = epoch + 1
+            active = 1
+            committing = 0
+            job_row = 0
+            count = 0
+            previous_end = 0
+            rendering = 0
+            armed = 1
+            failed = 0
+            start = 1
+            cancel = 1
+        elif armed & (~failed):
+            if active:
+                if committing:
+                    # The run RAM accepted the final write on the preceding
+                    # edge. Publication is deliberately a separate operation.
+                    if job_row[0]:
+                        valid_odd = 1
+                        row_odd = job_row
+                    else:
+                        valid_even = 1
+                        row_even = job_row
+                    active = 0
+                    committing = 0
+                    if produced.valid | produced.error:
+                        problem = 1
+                elif produced.error:
+                    problem = 1
+                elif produced.valid:
+                    if ((produced.row != job_row) | (produced.epoch != epoch) |
+                            (produced.end_x <= previous_end) | (produced.end_x > WIDTH) |
+                            (count >= BUFFER_CAPACITY)):
+                        problem = 1
+                    else:
+                        write = 1
+                        count = count + 1
+                        previous_end = produced.end_x
+                        if produced.end_x == WIDTH:
+                            committing = 1
 
-    return buffers_t(job=y_job_t(start=start, cancel=cancel, row=job_row, epoch=epoch),
-        load=load_t(request=0, address=0, ready=rendering, error=0,
-                    run_count=4096, palette_write=0, row_write=0,
-                    run_write=write, index=address, data=word),
-        deadline=deadline, invalid=invalid, busy=active, front=front, count=count)
+            if handoff:
+                wanted: uint11_t = timing.wanted
+                if timing.end_frame:
+                    rendering = 0
+                if timing.claim:
+                    available: uint1_t = even_ready & (row_even == wanted)
+                    if wanted[0]:
+                        available = odd_ready & (row_odd == wanted)
+                    if pipelined:
+                        available = old_available
+                    if not available:
+                        deadline = 1
+                        failed = 1
+                    else:
+                        front = wanted[0]
+                        rendering = 1
+                        if wanted[0]:
+                            valid_odd = 0
+                        else:
+                            valid_even = 0
+                        if timing.start_next:
+                            # Old scanout reads were flushed eight clocks ago.
+                            # The opposite buffer is now exclusively writable.
+                            job_row = timing.following
+                            active = 1
+                            committing = 0
+                            count = 0
+                            previous_end = 0
+                            start = 1
+
+            if problem:
+                invalid = 1
+                failed = 1
+            if failed:
+                # Keep sync running, blank the rest of this frame, and retry at
+                # vertical blank. Never reuse stale or partially generated data.
+                rendering = 0
+                active = 0
+                committing = 0
+                valid_even = 0
+                valid_odd = 0
+                write = 0
+                start = 0
+                cancel = 1
+
+        return buffers_t(job=y_job_t(start=start, cancel=cancel, row=job_row, epoch=epoch),
+            load=load_t(request=0, address=0, ready=rendering, error=0,
+                        run_count=4096, palette_write=0, row_write=0,
+                        run_write=write, index=address, data=word),
+            deadline=deadline, invalid=invalid, busy=active, front=front, count=count)
+
+    return decoded
+
+
+schedule_decoded = make_schedule_decoded()
+schedule_pipelined = make_schedule_decoded(True)

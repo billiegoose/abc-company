@@ -124,6 +124,11 @@ class GlyphReaderTests(unittest.TestCase):
 class SerialPageGlyphReaderTests(GlyphReaderTests):
     serial_mapping = 1
 
+    def test_registered_requests_preserve_kerning_across_mailbox_stalls(self):
+        self.text = list(map(ord, 'AVATAR WAVY {W} AVAVAW'))
+        self.y = 13
+        self.assertEqual(self.collect(stalls=True), self.expected())
+
     def test_five_clock_glyph_interval(self):
         self.text = list(map(ord, 'AVATARWAVATAR'))
         self.tick(start=1)

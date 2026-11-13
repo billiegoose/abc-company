@@ -99,8 +99,8 @@ def text_pixels(config: font_v2_config_t, ready: uint1_t,
             goal = local_width
             state = 2
     elif local_stop | (~local_ready):
+        # Retire validity only; payload is overwritten on the next start.
         state = 0
-        window = 0
         queued_valid = 0
     elif phase == 1:
         if old_queued_valid:

@@ -4,7 +4,7 @@ from pypeline import *
 from vga.types import vga_timing_signals_t
 from hardware.font_v2.loader import font_v2_load_t
 from fpga.loader import load_t
-from fpga.pingpong import (schedule_decoded, decode_schedule, schedule_timing_t,
+from fpga.pingpong import (schedule_pipelined, decode_schedule, schedule_timing_t,
                           y_result_t, y_job_t)
 from fpga.scanout import scanout_t
 from fpga.demand_y import y_upload_t
@@ -32,6 +32,12 @@ def make_demand_engine(image=None, shared_memory=False):
     def engine(sig: vga_timing_signals_t, enabled: uint1_t, edge_count: uint10_t,
                upload: y_upload_t, palette_upload: load_t, font: font_v2_load_t,
                text_data: uint24_t, font_a: uint32_t, font_b: uint32_t) -> demand_output_t:
+        scheduler_enabled: Reg[uint1_t] = 0
+        producer_ready: Reg[uint1_t] = 0
+        local_enabled: uint1_t = scheduler_enabled
+        local_ready: uint1_t = producer_ready
+        scheduler_enabled = enabled & font.ready
+        producer_ready = local_enabled & font.ready
         pending: Reg[y_result_t]
         pending_packet: Reg[uint24_t] = 0
         producer_job: Reg[y_job_t]
@@ -49,17 +55,17 @@ def make_demand_engine(image=None, shared_memory=False):
         old_job: y_job_t = producer_job
         old_pixels: x_pixels_t = producer_packet
         old_packet_job: y_job_t = packet_job
-        restart: uint1_t = font.ready & (~previous_ready) & blank
-        previous_ready = font.ready
-        state = schedule_decoded(timing, enabled & font.ready, pending, restart)
-        pixels = producer(old_job.row, edge_count, upload, font.config, font.ready,
+        restart: uint1_t = local_enabled & (~previous_ready) & blank
+        previous_ready = local_enabled
+        state = schedule_pipelined(timing, local_enabled, pending, restart)
+        pixels = producer(old_job.row, edge_count, upload, font.config, local_ready,
             text_data, font_a, font_b, old_job.start, old_job.cancel, uint1_t(1))
         # Register the complete pixel packet and its owner before scheduler
         # arithmetic. Memory addresses below bypass this packet boundary and
         # retain the caller-owned RAM's one-clock request/response contract.
         producer_packet = pixels
         packet_job = old_job
-        flush: uint1_t = (~enabled) | (~font.ready) | state.job.start | state.job.cancel | old_job.start | old_job.cancel
+        flush: uint1_t = (~local_ready) | old_job.start | old_job.cancel
         pending = y_result_t(valid=old_pixels.valid & (~flush),
             end_x=uint11_t(old_pixels.x+uint12_t(old_pixels.count)), layer=0,
             row=old_packet_job.row, epoch=old_packet_job.epoch,
@@ -70,7 +76,7 @@ def make_demand_engine(image=None, shared_memory=False):
         video = draw(render_sig, render_load, render_packet)
         if video.underrun:
             scanout_fault = 1
-        if not enabled:
+        if not local_enabled:
             scanout_fault = 0
         observed = scanout_t(video=video.video, active=video.active, layer=video.layer,
             underrun=scanout_fault, debug=video.debug)
