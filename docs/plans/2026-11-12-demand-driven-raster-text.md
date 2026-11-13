@@ -200,3 +200,22 @@ and mixed-X inspector. The CLI exposes `--dynamic demand` for export, simulation
 empty-RAM boot simulation and qualified builds. Legacy paths remain explicit.
 See [the engineering guide](../../projects/raster-engine/fpga/DEMAND.md) for
 architecture, format limits, commands and physical validation procedure.
+
+## Two-comparator Unicode directory (2026-11-13)
+
+Retain the RFV2 eight-page format. Demand rendering now opts into a shared
+reader mode that scans two registered directory entries per clock across four
+pairs. A lookup can start every five clocks; text RAM prefetch moves earlier
+so this scan overlaps the existing five-clock glyph schedule. Only the selected
+page needs map-address arithmetic. The original parallel reader remains the
+default for previously qualified targets.
+
+Direct lookup tests cover every slot, missing/disabled pages, held results and
+consecutive five-clock requests. Reader checks preserve reference pixels,
+kerning, restart and backpressure behavior and assert five clocks between
+glyphs. The generated hardware contains two 16-bit prefix comparators and one
+10-bit selected-map-address adder. Representative Amber rows take 1019–1644
+clocks of 2200; longer row startup accounts for the increase from 1614.
+Full-frame HDL and integrated routing/resource validation are tracked in
+`docs/engineering/raster-unicode-page-scan-2026-11-13.json`; no physical load is
+qualified by these software checks alone.

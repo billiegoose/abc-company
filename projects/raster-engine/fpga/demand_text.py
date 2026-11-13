@@ -82,7 +82,7 @@ def text_pixels(config: font_v2_config_t, ready: uint1_t,
     blank_start: uint1_t = local_start & (local_row >= 32)
     glyph = read_glyph_row(local_config, local_ready, codepoint, font_a, font_b,
         local_row, local_end, local_first, int13_t(0),
-        local_start & (local_row < 32), local_stop | old_halt | blank_start, reader_take)
+        local_start & (local_row < 32), local_stop | old_halt | blank_start, reader_take, 1)
     if glyph.valid & reader_take & (phase != 0):
         queued = glyph.row
         queued_valid = 1

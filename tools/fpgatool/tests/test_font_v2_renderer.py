@@ -34,7 +34,7 @@ class GlyphReaderTests(unittest.TestCase):
     def tick(self, *, start=0, stop=0, take=1, ready=1):
         out = p.sim_call(read_glyph_row, self.config, ready, self.text_data,
             self.a, self.b, self.y, len(self.text), self.first, self.origin,
-            start, stop, take)
+            start, stop, take, getattr(self, "serial_mapping", 0))
         # Explicit synchronous memories. There are no UART/VGA/board actors.
         address = int(out.text_address)
         self.text_data = self.text[address] if address < len(self.text) else 0
@@ -119,6 +119,23 @@ class GlyphReaderTests(unittest.TestCase):
         for _ in range(10):
             self.assertFalse(self.tick().valid)
         self.assertEqual(self.collect(stalls=True), self.expected())
+
+
+class SerialPageGlyphReaderTests(GlyphReaderTests):
+    serial_mapping = 1
+
+    def test_five_clock_glyph_interval(self):
+        self.text = list(map(ord, 'AVATARWAVATAR'))
+        self.tick(start=1)
+        cycles = []
+        for cycle in range(200):
+            out = self.tick()
+            if out.valid:
+                if out.row.kind != 0:
+                    break
+                cycles.append(cycle)
+        self.assertEqual(len(cycles), len(self.text))
+        self.assertEqual([b-a for a,b in zip(cycles, cycles[1:])], [5]*(len(cycles)-1))
 
 
 if __name__ == '__main__':

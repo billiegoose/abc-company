@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-13",
+  "change": "Two-comparator, eight-page Unicode directory scanner; five-clock glyph initiation interval",
+  "status": "Font suite and integrated producer passed; HDL boot, scheduler and routing in progress",
+  "source_sha256": {
+    "tools/fpgatool/examples/hardware/font_v2/mapping.py": "06a79913038ed5ac239cb7f0c31746d4956430035af9b53a5ad125769df23f38",
+    "tools/fpgatool/examples/hardware/font_v2/renderer.py": "fd6e481b914b52f41b946135ef09d87d484ebf1cf820fb73c3a668b21f4b9d48",
+    "projects/raster-engine/fpga/demand_text.py": "4a1064c64f3015ba93079769cb09ce54a0b13f069fa15695646cbd3207d70889"
+  },
+  "mapping": {
+    "supported_pages": 8,
+    "prefix_comparators": 2,
+    "registered_pair_comparison_clocks": 4,
+    "lookup_initiation_interval": 5,
+    "selected_address_adders": 1,
+    "generated_vhdl_verified": true
+  },
+  "passed": {
+    "mapping_tests": 2,
+    "reader_tests_including_legacy_mode": 9,
+    "representative_amber_row_cycles": {
+      "0": 1135,
+      "19": 1194,
+      "49": 1149,
+      "69": 1019,
+      "126": 1213,
+      "160": 1602,
+      "170": 1644,
+      "172": 1644,
+      "215": 1262,
+      "525": 1033,
+      "632": 1480,
+      "686": 1327,
+      "1079": 1135
+    },
+    "scanline_budget": 2200,
+    "font_suite_tests": 38,
+    "producer_tests": 2,
+    "raster_text_and_x_tests": 11
+  },
+  "pending": [
+    "full-frame empty-memory HDL boot",
+    "integrated scheduler restart test",
+    "routed timing and memory/resource audit"
+  ],
+  "physical_hardware_touched": false
+}

@@ -10,7 +10,7 @@ resets history and discards any old output. kind: 0 glyph, 1 LF, 2 text end.
 """
 from pypeline import *
 from hardware.font_v2.types import font_v2_config_t, glyph_row_t, glyph_reader_t
-from hardware.font_v2.mapping import lookup_unicode_page
+from hardware.font_v2.mapping import lookup_unicode_page, lookup_unicode_page_serial, font_v2_page_t
 from hardware.font_v2.row_address import capture_row_address, row_address_input_t
 
 
@@ -19,7 +19,7 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
                    text_data: uint24_t, font_a: uint32_t, font_b: uint32_t,
                    row_y: uint6_t, text_end: uint12_t, start_index: uint12_t,
                    origin: int13_t, start: uint1_t, stop: uint1_t,
-                   take: uint1_t) -> glyph_reader_t:
+                   take: uint1_t, serial_mapping: uint1_t = 0) -> glyph_reader_t:
     read_index: Reg[uint12_t] = 0
     byte_read_index: Reg[uint12_t] = 0
     previous_class: Reg[uint5_t] = 0
@@ -41,7 +41,7 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     # Keep this comparison off publication's history-count/selection path.
     prefer_older = candidate_older > candidate_previous
     codepoint: Reg[uint24_t] = 0
-    prefetch_ready: Reg[uint2_t] = 0
+    prefetch_ready: Reg[uint4_t] = 0
     load_state: Reg[uint3_t] = 0  # idle, warmup, launch, and five overlapped read phases
     font_addr_a: Reg[uint10_t] = 0
     font_addr_b: Reg[uint10_t] = 0
@@ -87,7 +87,14 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     mail_available: uint1_t = (~mail_valid) | take_mail
     if take_mail:
         mail_valid = 0
-    mapped_page = lookup_unicode_page(codepoint, config)
+    map_start: uint1_t = ((load_phase == 1) & (prefetch_ready == 2)) | (load_phase == 2) | (load_phase == 4)
+    map_start = map_start & font_ready & (~start) & (~stop)
+    mapped_page: font_v2_page_t = font_v2_page_t(codepoint=0, present=0,
+        map_base=0, map_address=0, glyph_base=0, glyph_count=0, overlay=0)
+    if serial_mapping:
+        mapped_page = lookup_unicode_page_serial(text_data, config, map_start)
+    else:
+        mapped_page = lookup_unicode_page(codepoint, config)
     row_lookup = capture_row_address(row_address_input_t(
         crop_word=uint32_t(crop), crop_select=0, y=row_y,
         glyph_base=current_meta[10:0], rows_base=uint10_t(config.rows_base)), load_phase == 5)
@@ -164,7 +171,14 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         load_state = 0
     elif load_phase == 1:
         # Warm text BRAM, codepoint, and registered Unicode page selection.
-        if prefetch_ready == 2:
+        if serial_mapping:
+            # Warm RAM, then scan four registered page pairs. Fetch the next
+            # codepoint during this first scan so it is ready at publication.
+            if prefetch_ready == 2:
+                byte_read_index = uint12_t(read_index + 1)
+            if prefetch_ready == 7:
+                load_state = 2
+        elif prefetch_ready == 2:
             load_state = 2
         prefetch_ready = prefetch_ready + 1
     elif load_phase == 3:
@@ -234,6 +248,10 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         step_older = int7_t(older_width) + int7_t(config.spacing) - int7_t(saved_older_amount)
         load_state = 6
     elif load_phase == 6:
+        if serial_mapping:
+            # Two clocks ahead of map consumption: the next scanner request
+            # can capture a synchronous text response without a RAM bypass.
+            byte_read_index = uint12_t(read_index + 1)
         # Consume the old row/current packet before accepting the new metadata
         # on A. The saved pattern ID feeds a request only in the next phase.
         row_id: uint8_t = uint8_t(font_b >> (uint5_t(row_select) << 3))
@@ -279,7 +297,8 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
             source_done = 1
         elif cp < 32:
             prefetched_kind = 3
-        byte_read_index = uint12_t(read_index + 1)
+        if not serial_mapping:
+            byte_read_index = uint12_t(read_index + 1)
         read_index = read_index + 1
         load_state = 5
 

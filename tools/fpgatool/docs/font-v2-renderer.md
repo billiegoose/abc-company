@@ -225,6 +225,21 @@ candidate metadata address and checks that byte's bounds in parallel, then
 selects the candidate or `.notdef` address. Map validity selects complete addresses after the arithmetic; no BRAM output
 feeds a dependent BRAM address.
 
+Raster's demand renderer opts into `read_glyph_row(..., serial_mapping=1)`.
+This retains all eight RFV2 page slots while sharing **two 16-bit prefix
+comparators**. A lookup captures its codepoint and the first even/odd page pair;
+the next four clocks compare registered pairs 0/1, 2/3, 4/5 and 6/7. A completed
+result is held until the next lookup finishes. One shared address calculation
+uses the selected page base and format, instead of eight candidate adders.
+Requests can start every five clocks, so the glyph initiation interval remains
+five. Synchronous text prefetch moves to state 6, two clocks before the next
+map launch; the initial row warmup is longer. The default reader retains the
+previous parallel implementation for existing targets. Lookup tests cover all
+eight slots, absent/disabled pages, consecutive five-clock requests and output
+holding; reader tests cover pixels, kerning, stalls, flush/restart and the
+five-clock glyph interval. Integrated resource and timing results must be
+measured before declaring this implementation qualified.
+
 Every dependent ROM request consumes registered data: mapping -> map byte,
 metadata -> crop address, crop -> selected crop -> prepared row, and row ID ->
 pattern ID. Pattern assembly is a single [20:0] slice. Each kerning nibble,

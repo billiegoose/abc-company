@@ -100,3 +100,13 @@ target; legacy RY04 counters do not describe it.
 
 Qualification evidence and remaining gates are recorded in
 [the implementation plan](../../../docs/plans/2026-11-12-demand-driven-raster-text.md).
+
+### Shared Unicode page scan
+
+The demand reader selects the shared RFV2 reader's two-comparator mode. It
+checks eight page slots in four registered pairs, accepts a lookup every five
+clocks, and calculates only the selected page's map address. Earlier synchronous
+codepoint prefetch overlaps this scan with the existing five-clock glyph
+schedule. This changes row startup latency, not the font ABI, supported page
+count, or steady glyph interval. Physical timing and resource savings remain
+subject to the new integrated build.

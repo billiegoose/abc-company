@@ -69,3 +69,88 @@ def lookup_unicode_page(cp: uint24_t, config: font_v2_config_t) -> font_v2_page_
         glyph_base=saved_lower.glyph_base | saved_upper.glyph_base,
         glyph_count=saved_lower.glyph_count | saved_upper.glyph_count,
         overlay=saved_lower.overlay | saved_upper.overlay)
+
+
+@hw_func
+def lookup_unicode_page_serial(cp: uint24_t, config: font_v2_config_t,
+                               start: uint1_t) -> font_v2_page_t:
+    """Two comparators, four pairs, initiation interval five clocks.
+
+    Start captures the codepoint and first pair. The following four clocks
+    compare registered pairs; the completed result is visible on clock five
+    and remains stable until another lookup completes. Prefixes are unique.
+    """
+    codepoint: Reg[uint24_t] = 0
+    pair: Reg[uint2_t] = 0
+    busy: Reg[uint1_t] = 0
+    a0: Reg[uint32_t] = 0
+    a1: Reg[uint32_t] = 0
+    b0: Reg[uint17_t] = 0
+    b1: Reg[uint17_t] = 0
+    enabled0: Reg[uint1_t] = 0
+    enabled1: Reg[uint1_t] = 0
+    selected_a: Reg[uint32_t] = 0
+    selected_b: Reg[uint17_t] = 0
+    present: Reg[uint1_t] = 0
+    completed_cp: Reg[uint24_t] = 0
+    completed_a: Reg[uint32_t] = 0
+    completed_b: Reg[uint17_t] = 0
+    completed_present: Reg[uint1_t] = 0
+    saved_cp: uint24_t = completed_cp
+    saved_a: uint32_t = completed_a
+    saved_b: uint17_t = completed_b
+    saved_present: uint1_t = completed_present
+    old_pair: uint2_t = pair
+    next_pair: uint2_t = old_pair + 1
+    if busy:
+        hit0: uint1_t = enabled0 & (codepoint[23:8] == a0[15:0])
+        hit1: uint1_t = enabled1 & (codepoint[23:8] == a1[15:0])
+        chosen_a: uint32_t = selected_a
+        chosen_b: uint17_t = selected_b
+        if hit0:
+            chosen_a = a0
+            chosen_b = b0
+        if hit1:
+            chosen_a = a1
+            chosen_b = b1
+        selected_a = chosen_a
+        selected_b = chosen_b
+        present = present | hit0 | hit1
+        if old_pair == 3:
+            completed_cp = codepoint
+            completed_a = chosen_a
+            completed_b = chosen_b
+            completed_present = present
+            busy = 0
+        else:
+            pair = next_pair
+    # Capture page entries before comparison, keeping the directory mux off
+    # the prefix-comparison path. Even/odd banks each have four entries.
+    if busy | start:
+        select: uint2_t = next_pair
+        if start:
+            select = 0
+        for i in range(MAX_PAGES // 2):
+            if select == i:
+                a0 = config.pages_a[2*i]
+                a1 = config.pages_a[2*i+1]
+                b0 = config.pages_b[2*i]
+                b1 = config.pages_b[2*i+1]
+                enabled0 = (2*i) < config.page_count
+                enabled1 = (2*i+1) < config.page_count
+    if start:
+        codepoint = cp
+        pair = 0
+        busy = 1
+        selected_a = 0
+        selected_b = 0
+        present = 0
+    offset: uint8_t = uint8_t(saved_cp[7:2])
+    if saved_a[26]:
+        offset = saved_cp[7:0]
+    address: uint10_t = 0
+    if saved_present:
+        address = uint10_t(saved_a[25:16]) + uint10_t(offset)
+    return font_v2_page_t(codepoint=saved_cp, present=saved_present,
+        map_base=saved_a[25:16], map_address=address,
+        glyph_base=saved_b[7:0], glyph_count=saved_b[16:8], overlay=saved_a[26])
