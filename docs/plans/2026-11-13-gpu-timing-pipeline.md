@@ -61,3 +61,19 @@ capture, mailbox stalls retain that amount even though the registered request
 has advanced to the previous-kerning word. A targeted stalled-kerning test covers
 this interface change. Build 9 was stopped before synthesis to include this fix;
 9b is the first complete timing candidate for this source.
+
+The revised representative Amber producer check passes all 13 sampled rows.
+Worst-case sampled production is 1,874/2,200 clocks (rows 170 and 172), versus
+1,644 in the earlier implementation. The additional registered scene accesses
+trade 230 clocks of sampled worst-case budget for shorter request paths; font
+throughput remains five clocks/glyph. These samples do not prove all possible
+scene budgets. Font validation after the stall fix: all ten focused tests pass.
+
+## Result
+
+All four changes are implemented in `72fd0de`. Ten font and eleven focused
+Raster tests pass. Route 9b improves the ordinary GPU maximum only from
+108.11 to 109.12 MHz; the target is 148.5 MHz. Request timing improves, but
+font response timing regresses. This is not board-qualified. See the
+[complete measured analysis](../engineering/raster-gpu-pipeline-2026-11-13.md)
+for path details, resource counts, row-budget costs and next targets.
