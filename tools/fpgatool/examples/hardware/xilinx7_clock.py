@@ -23,6 +23,7 @@ class MmcmStage:
     multiply: int
     input_divide: int
     output_divide: int
+    output_phase: int = 0
 
 
 # Decimal strings are intentional: GHDL real generics become IEEE-754 bit
@@ -36,6 +37,7 @@ component MMCME2_ADV is
     CLKFBOUT_MULT_F : string := "5.0";
     DIVCLK_DIVIDE : integer := 1;
     CLKOUT0_DIVIDE_F : string := "1.0";
+    CLKOUT0_PHASE : string := "0.0";
     COMPENSATION : string := "ZHOLD";
     STARTUP_WAIT : string := "FALSE"
   );
@@ -75,6 +77,8 @@ def make_mmcm_clock(input_mhz: float, *stages: MmcmStage):
         ):
             if type(value) is not int or not minimum <= value <= maximum:
                 raise ValueError(f"{name} must be an integer in {minimum}..{maximum}")
+        if not isinstance(stage.output_phase, int) or not -360 <= stage.output_phase <= 360:
+            raise ValueError("output_phase must be an integer from -360 to 360 degrees")
         pfd = rate / stage.input_divide
         if not 10 <= pfd <= 450:
             raise ValueError(f"stage {i} PFD {pfd:g} MHz is outside 10..450 MHz")
@@ -96,7 +100,8 @@ mmcm_{i} : MMCME2_ADV
   generic map (CLKIN1_PERIOD => "{1000 / rate:.12g}",
                CLKFBOUT_MULT_F => "{stage.multiply}.0",
                DIVCLK_DIVIDE => {stage.input_divide},
-               CLKOUT0_DIVIDE_F => "{stage.output_divide}.0")
+               CLKOUT0_DIVIDE_F => "{stage.output_divide}.0",
+               CLKOUT0_PHASE => "{stage.output_phase}.0")
   port map (CLKIN1 => {source}, CLKFBIN => fb_buf{i},
             RST => {reset}, PWRDWN => '0', LOCKED => locked{i},
             CLKFBOUT => fb{i}, CLKOUT0 => raw{i},

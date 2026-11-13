@@ -95,8 +95,8 @@ computer-to-RAM path reports 4.00 ns, GPU-to-RAM 2.45 ns and RAM-to-GPU
 block margin and these separate-clock diagnostic paths do not constitute
 full mode-aware signoff. Five ownership-controller tests pass. The focused GHDL check passes four bidirectional ownership cycles with
 64 updated words checked through both GPU ports per cycle, at a non-aligned
-clock phase. The reusable RAM wrapper captures requests on the owners' falling
-edges and uses the selected rising clock for storage. Its read latency remains
+clock phase. The reusable RAM wrapper uses direct owner request bundles and a dedicated 180-degree
+100 MHz computer memory clock, selected against the normal GPU clock for storage. Its read latency remains
 one active-owner clock. The native single-clock RAM model is not used for this
 clock-switching test. Raster now wires the filesystem, asset decoders, live proxy and shared RAM
 service into the 100 MHz domain; GPU requests use the same RAMs under the
@@ -124,8 +124,14 @@ vertical blank and generates a font-ready edge for scanline bootstrap. Reload
 acknowledgement waits for GPU publication.
 
 Current complete build log:
-`.migration-backups/2026-11-13/raster-owned-clock-build-7e.log`.
+`.migration-backups/2026-11-13/raster-owned-clock-build-7f.log`.
 The isolated timing database is reused only after its corrected audit and
 binary hash are recorded in the staged source directory. Compiler pins and the
 global device database are unchanged. This source is not yet qualified for a
 board load.
+
+Route 7 preserved RAM geometry and reported no hold violations, but GPU timing
+failed at 94.42 MHz. The X clipping bounds now have a separate pipeline stage
+(six focused native checks passed). Falling-edge request registers were removed
+because the pinned timing flow omitted their launch paths; a phase-shifted
+computer RAM clock replaces them. Qualification remains pending.

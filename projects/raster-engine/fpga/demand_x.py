@@ -69,13 +69,19 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     stop_text = 0
     finished = 0
     asking: uint1_t = (state == 1) & ready & (~start) & (~cancel)
-    # A mask slot cuts the child's ready/valid boundary. A second slot holds
+    # A mask slot cuts the child's ready/valid boundary. Geometry and clipping
+    # have separate pipeline stages. The final slot holds
     # clipped output so clipping cannot feed retirement arithmetic in the same
     # cycle. Both slots hold their data under downstream backpressure.
     mask_x: Reg[uint11_t] = 0
     mask_count: Reg[uint4_t] = 0
     mask_bits: Reg[uint8_t] = 0
     mask_valid: Reg[uint1_t] = 0
+    geometry_left: Reg[uint12_t] = 0
+    geometry_right: Reg[uint12_t] = 0
+    geometry_origin: Reg[uint11_t] = 0
+    geometry_bits: Reg[uint8_t] = 0
+    geometry_valid: Reg[uint1_t] = 0
     clipped_bits: Reg[uint8_t] = 0
     clipped_count: Reg[uint4_t] = 0
     clipped_valid: Reg[uint1_t] = 0
@@ -84,6 +90,11 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     saved_count: uint4_t = mask_count
     saved_bits: uint8_t = mask_bits
     saved_valid: uint1_t = mask_valid
+    saved_left: uint12_t = geometry_left
+    saved_right: uint12_t = geometry_right
+    saved_origin: uint11_t = geometry_origin
+    saved_geometry_bits: uint8_t = geometry_bits
+    saved_geometry_valid: uint1_t = geometry_valid
     saved_clipped_bits: uint8_t = clipped_bits
     saved_clipped_count: uint4_t = clipped_count
     saved_clipped_valid: uint1_t = clipped_valid
@@ -100,17 +111,26 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         left = clip_left
     if right > clip_right:
         right = clip_right
-    visible: uint1_t = saved_valid & (right > left)
+    visible: uint1_t = saved_geometry_valid & (saved_right > saved_left)
     bits: uint8_t = saved_clipped_bits
     count: uint4_t = saved_clipped_count
     layer: uint6_t = ins.layer
     background: uint6_t = ins.background
     offer: uint1_t = (state == 4) & saved_clipped_valid
-    if (state == 4) & visible & (~saved_clipped_valid):
-        clipped_bits = uint8_t(saved_bits >> uint3_t(left-uint12_t(saved_x)))
-        clipped_count = uint4_t(right-left)
-        clipped_valid = 1
+    # Bounds end at a register before visibility, delta/shift and retirement.
+    if (state == 4) & saved_valid & (~saved_geometry_valid):
+        geometry_left = left
+        geometry_right = right
+        geometry_origin = saved_x
+        geometry_bits = saved_bits
+        geometry_valid = 1
         mask_valid = 0
+    if (state == 4) & saved_geometry_valid & (~saved_clipped_valid):
+        geometry_valid = 0
+        if visible:
+            clipped_bits = uint8_t(saved_geometry_bits >> uint3_t(saved_left-uint12_t(saved_origin)))
+            clipped_count = uint4_t(saved_right-saved_left)
+            clipped_valid = 1
     if (state == 4) & text.valid & child_take:
         mask_x = text.x
         mask_count = text.count
@@ -118,8 +138,6 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         mask_valid = 1
     if (state == 4) & text.done:
         row_finished = 1
-    if (state == 4) & saved_valid & (~visible):
-        mask_valid = 0
     if state == 2:
         count = 8
         if old_remaining < 8:
@@ -135,10 +153,12 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
         remaining = 0
         fault = 0
         mask_valid = 0
+        geometry_valid = 0
         clipped_valid = 0
     elif cancel | (~ready):
         phase = 0
         mask_valid = 0
+        geometry_valid = 0
         clipped_valid = 0
     elif asking & command_valid:
         instruction = command
@@ -158,6 +178,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
             phase = 2
         elif command.op == TEXT:
             mask_valid = 0
+            geometry_valid = 0
             if ((uint12_t(command.skip)+uint12_t(command.length)) > uint12_t(command.text_width)) | (command.text_start > command.text_end):
                 fault = 1
                 phase = 0
@@ -177,6 +198,7 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     elif state == 3:
         phase = 4
         mask_valid = 0
+        geometry_valid = 0
         clipped_valid = 0
         row_finished = 0
     elif state == 4:
@@ -189,9 +211,10 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
             clipped_valid = 0
             if old_remaining == uint11_t(count):
                 mask_valid = 0
+                geometry_valid = 0
                 stop_text = 1
                 phase = 1
-        elif saved_finished & (~saved_valid) & (~saved_clipped_valid):
+        elif saved_finished & (~saved_valid) & (~saved_geometry_valid) & (~saved_clipped_valid):
             fault = old_remaining != 0
             phase = 0
     return x_pixels_t(command_ready=asking, text_address=text.text_address,

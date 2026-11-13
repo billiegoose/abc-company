@@ -27,6 +27,13 @@ def native_clock() -> uint1_t:
     vhdl("begin\nreturn_output(0) <= clk;")
 
 
+@hw_func
+def inverted_native_clock() -> uint1_t:
+    # Ideal phase-shifted clock for this HDL-only fixture. Physical hardware
+    # uses an MMCM output, never a logic clock mux.
+    vhdl("begin\nreturn_output(0) <= not clk;")
+
+
 @MAIN(100.0)
 def computer():
     cpu_phase: Reg[uint2_t] = 0  # fill, display, reclaim, finished
@@ -41,7 +48,7 @@ def computer():
     old_generation: uint8_t = generation
     old_started: uint1_t = started
     old_quiet: uint2_t = quiet
-    control = _control(old_stage == 1, acknowledgement, release_ack, uint1_t(1))
+    control = _control(old_stage == 1, acknowledgement, release_ack, uint1_t(1), uint1_t(1))
     granted = control.display_grant
     release_token = control.display_release
     descriptor = old_generation
@@ -73,8 +80,9 @@ def computer():
             cpu_phase = 0
     data: uint32_t = ((uint32_t(old_generation) << 24) | (uint32_t(old_index) << 16)
                      | (uint32_t(old_generation) << 8) | uint32_t(old_index))
-    memory_clock: uint1_t = select_memory_clock(display_clock, control.select_display)
-    result = _ram(memory_clock, display_clock, control.select_display,
+    computer_memory_clock: uint1_t = inverted_native_clock()
+    memory_clock: uint1_t = select_memory_clock(computer_memory_clock, display_clock, control.select_display)
+    result = _ram(memory_clock, control.select_display,
         control.computer_grant, control.display_grant,
         _ram.p0_in_t(addr=old_index, wr_data=data, wr_en=write, valid=write),
         _ram.p1_in_t(addr=0, valid=0),

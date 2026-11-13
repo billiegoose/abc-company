@@ -30,9 +30,12 @@ from hardware.ram_ownership import (make_ram_ownership, select_memory_clock,
 import fpga.demand_memory as memory
 
 _clock = make_mmcm_clock(100.0, MmcmStage(27, 4, 5), MmcmStage(11, 2, 5))
+_computer_memory_clock = make_mmcm_clock(100.0, MmcmStage(10, 1, 10, output_phase=180))
 _ownership = make_ram_ownership()
 pixel_clock: Wire[uint1_t] = make_clock(148.5)
 ram_display_clock: Wire[uint1_t]
+ram_computer_clock: Wire[uint1_t]
+ram_computer_locked: AsyncWire[uint1_t]
 pixel_locked: AsyncWire[uint1_t]
 _timing = make_vga_timing(VGA_1920_1080)
 _draw = make_demand_engine(shared_memory=True)
@@ -61,6 +64,9 @@ def demand_clock():
     pixel_clock = generated.clock
     ram_display_clock = generated.clock
     pixel_locked = generated.locked
+    computer_memory = _computer_memory_clock(0)
+    ram_computer_clock = computer_memory.clock
+    ram_computer_locked = computer_memory.locked
     leds.LD0 = generated.locked
 
 
@@ -85,7 +91,7 @@ def demand_flash():
     computer_ack: Reg[uint1_t] = 0
     quiet: Reg[uint2_t] = 0
     old_quiet: uint2_t = quiet
-    owner = _ownership(~computer_lease, computer_ack, gpu_release_ack, pixel_locked)
+    owner = _ownership(~computer_lease, computer_ack, gpu_release_ack, pixel_locked, ram_computer_locked)
     gpu_grant = owner.display_grant
     gpu_release_request = owner.display_release
     ownership_fault = owner.fault
@@ -121,8 +127,8 @@ def demand_flash():
         computer_lease = 1
     elif (~boot.busy) & (~scene.busy):
         computer_lease = 0
-    selected_clock: uint1_t = select_memory_clock(ram_display_clock, owner.select_display)
-    ports = memory.service(selected_clock, ram_display_clock, owner.select_display,
+    selected_clock: uint1_t = select_memory_clock(ram_computer_clock, ram_display_clock, owner.select_display)
+    ports = memory.service(selected_clock, owner.select_display,
         owner.computer_grant, owner.display_grant, font, assets,
         font_request_a, font_request_b, text_request, gpu_memory_enable)
     font_response_a = ports.font_a

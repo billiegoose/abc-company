@@ -21,7 +21,7 @@ class RamOwnershipTests(unittest.TestCase):
             self.tick()
 
     def tick(self):
-        out = p.sim_call(self.control, self.want, self.cpu_ack, self.gpu_ack, self.ready)
+        out = p.sim_call(self.control, self.want, self.cpu_ack, self.gpu_ack, self.ready, 1)
         self.assertFalse(out.computer_grant and out.display_grant)
         if self.previous is not None and out.select_display != self.previous.select_display:
             self.assertFalse(self.previous.computer_grant or self.previous.display_grant)
@@ -93,9 +93,10 @@ class RamOwnershipTests(unittest.TestCase):
         self.previous = None
         self.ready = 0
         self.want = 1
-        for _ in range(12):
+        for startup_cycle in range(12):
             out = self.tick()
-            self.assertTrue(out.computer_grant)
+            if startup_cycle >= 3:
+                self.assertTrue(out.computer_grant)
             self.assertFalse(out.select_display or out.fault)
         self.ready = 1
         self.wait(lambda x: x.computer_release != self.cpu_ack)

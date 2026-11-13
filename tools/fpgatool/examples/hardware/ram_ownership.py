@@ -38,8 +38,8 @@ def synchronize_bit_sim(value: uint1_t) -> uint1_t:
 
 
 @hw_func
-def select_memory_clock(display_clock: uint1_t, select_display: uint1_t) -> uint1_t:
-    """Call in the computer domain; both input clocks must keep running.
+def select_memory_clock(computer_clock: uint1_t, display_clock: uint1_t, select_display: uint1_t) -> uint1_t:
+    """Both explicit clock inputs must keep running; control runs in the computer domain.
 
     All shared RAM access enables must be low during selection/settling. UG472
     specifies at most three periods of the slower input for this configuration.
@@ -55,7 +55,7 @@ signal selected_clock : std_logic;
 begin
 clock_mux : BUFGCTRL
  generic map (INIT_OUT => 0, PRESELECT_I0 => "TRUE", PRESELECT_I1 => "FALSE")
- port map (I0 => clk, I1 => display_clock(0), S0 => not select_display(0),
+ port map (I0 => computer_clock(0), I1 => display_clock(0), S0 => not select_display(0),
            S1 => select_display(0), CE0 => '1', CE1 => '1',
            IGNORE0 => '0', IGNORE1 => '0', O => selected_clock);
 return_output(0) <= selected_clock;
@@ -90,7 +90,8 @@ def make_ram_ownership(computer_mhz=100.0, display_mhz=148.5):
 
     @hw_func
     def ownership(want_display: uint1_t, computer_ack: uint1_t,
-                  display_ack: uint1_t, display_clock_ready: uint1_t) -> ram_owner_t:
+                  display_ack: uint1_t, display_clock_ready: uint1_t,
+                  computer_clock_ready: uint1_t = 1) -> ram_owner_t:
         state: Reg[uint4_t] = 0
         computer_release: Reg[uint1_t] = 0
         display_release: Reg[uint1_t] = 0
@@ -102,8 +103,9 @@ def make_ram_ownership(computer_mhz=100.0, display_mhz=148.5):
         old_selection: uint1_t = selection
         synchronized_ack: uint1_t = synchronize_bit(display_ack)
         synchronized_ready: uint1_t = synchronize_bit(display_clock_ready)
+        computer_ready: uint1_t = synchronize_bit(computer_clock_ready)
         if cycle == 0:
-            if want_display & synchronized_ready:
+            if want_display & synchronized_ready & computer_ready:
                 computer_release = ~old_computer_release
                 state = 1
         elif cycle == 1:
@@ -134,9 +136,9 @@ def make_ram_ownership(computer_mhz=100.0, display_mhz=148.5):
                 state = 0
             else:
                 waiting = waiting - 1
-        if (cycle != 0) & (~synchronized_ready):
+        if (cycle != 0) & ((~synchronized_ready) | (~computer_ready)):
             state = 8
-        return ram_owner_t(computer_grant=((cycle == 0) | (cycle == 1)) & (cycle != 8),
+        return ram_owner_t(computer_grant=((cycle == 0) | (cycle == 1)) & computer_ready,
             display_grant=(cycle == 4) | (cycle == 5),
             computer_release=old_computer_release, display_release=old_display_release,
             select_display=old_selection, busy=(cycle != 0) & (cycle != 4), fault=cycle == 8)
@@ -149,11 +151,11 @@ def make_clock_owned_ram(elem_t, size, ports=('rw', 'r'), init=None, block=False
     """Two physical ports, one copy, one external ownership-group clock.
 
     Invoke unconditionally in the computer domain. The group's clock comes
-    from select_memory_clock(); display_clock is its other, continuously running
-    input. Requests are captured on each owner's falling edge before the shared
-    RAM's rising edge. Thus setup/hold is checked over half cycles; the storage
-    still has one active-owner-clock read latency. Both grants must be low while
-    changing clock/address ownership. Inactive owners must ignore responses.
+    from select_memory_clock(). Use a 180-degree computer-side memory clock
+    for write setup/hold margin, and the ordinary display clock while rendering.
+    Requests come from registers in their owner's domain. Both grants must be
+    low during clock/address handoff; the storage has one owner-clock read
+    latency. Inactive owners ignore responses. No payload buffering is added.
 
     Native single-clock RAM simulation cannot model this primitive; use HDL for
     integration. The storage/payload layout comes from the existing RAM factory.
@@ -165,7 +167,6 @@ def make_clock_owned_ram(elem_t, size, ports=('rw', 'r'), init=None, block=False
     cfg = RamConfig('clock_owned_ram', elem_t, size, ports, 1, 0, 0, init, False)
     body = ram_vhdl_text(cfg, handshake=False)
     declarations = []
-    captures = []
     for port in range(2):
         signal = f'ram_p{port}_b0'
         marker = signal + ' <= '
@@ -175,21 +176,15 @@ def make_clock_owned_ram(elem_t, size, ports=('rw', 'r'), init=None, block=False
         original = lines[0]
         rhs = original.strip()[len(marker):].rstrip(';')
         computer = rhs.replace(f'p{port}.', f'c{port}.')
-        computer = computer.replace(f'std_logic_vector(c{port}.valid)',
-            f'std_logic_vector(c{port}.valid and computer_grant)')
         display = rhs.replace(f'p{port}.', f'g{port}.')
-        display = display.replace(f'std_logic_vector(g{port}.valid)',
-            f'std_logic_vector(g{port}.valid and display_grant)')
-        declarations += [
-            f"signal ram_c{port}, ram_g{port} : std_logic_vector({signal}'range) := (others => '0');"]
-        captures += [f'''process(clk) begin
- if falling_edge(clk) then ram_c{port} <= {computer}; end if;
-end process;
-process(display_clock(0)) begin
- if falling_edge(display_clock(0)) then ram_g{port} <= {display}; end if;
-end process;''']
+        cvalid = f'std_logic_vector(c{port}.valid)'
+        gvalid = f'std_logic_vector(g{port}.valid)'
+        if computer.count(cvalid) != 1 or display.count(gvalid) != 1:
+            raise ValueError('RAM template changed: cannot locate access enable')
+        computer = computer.replace(cvalid, f'std_logic_vector(c{port}.valid and computer_grant)')
+        display = display.replace(gvalid, f'std_logic_vector(g{port}.valid and display_grant)')
         body = body.replace(original,
-            f"{signal} <= ram_c{port} when select_display(0) = '0' else ram_g{port};")
+            f"{signal} <= {computer} when select_display(0) = '0' else {display};")
         if ports[port] in ('r', 'rw'):
             read = f'ram_p{port}_rd1 <= ram_mem(ram_p{port}_a);'
             if body.count(read) != 1:
@@ -201,7 +196,7 @@ end process;''']
     if block:
         declarations += ['attribute ram_style : string;',
                          'attribute ram_style of ram_mem : signal is "block";']
-    body = body.replace('\nbegin\n', '\n'+'\n'.join(declarations)+'\nbegin\n'+'\n'.join(captures)+'\n', 1)
+    body = body.replace('\nbegin\n', '\n'+'\n'.join(declarations)+'\nbegin\n', 1)
     clocked_process = 'process(clk) begin\n  if rising_edge(clk) then'
     if body.count(clocked_process) != 1:
         raise ValueError('RAM template changed: cannot locate storage clock process')
@@ -210,8 +205,7 @@ end process;''']
     input0_t, input1_t = reference.p0_in_t, reference.p1_in_t
 
     @pipeline_latency(1)
-    def owned_ram(memory_clock: uint1_t, display_clock: uint1_t,
-                  select_display: uint1_t, computer_grant: uint1_t,
+    def owned_ram(memory_clock: uint1_t, select_display: uint1_t, computer_grant: uint1_t,
                   display_grant: uint1_t, c0: input0_t, c1: input1_t,
                   g0: input0_t, g1: input1_t) -> out_t:
         vhdl(body)
