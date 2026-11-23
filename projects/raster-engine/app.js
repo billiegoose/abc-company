@@ -4,7 +4,7 @@ import {prepareObjectEditorScene,setCanvasSize} from './scene-model.js';
 import {createSceneEditor} from './scene-editor.js';
 import {createSceneHistory} from './scene-history.js';
 import {createRasterSimulator} from './raster-simulator.js';
-import {requestedSceneName,hasSceneParameter,syncSceneUrl} from './scene-url.js';
+import {requestedSceneName,hasSceneParameter,syncSceneUrl,appPath} from './scene-url.js';
 
 const $=id=>document.getElementById(id);
 let scene=prepareObjectEditorScene(blankScene());
@@ -57,7 +57,7 @@ function sceneChanged(){
   sceneStatus('');
 }
 async function sceneRequest(path,options){
-  const response=await fetch(path,options);
+  const response=await fetch(appPath(path),options);
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
   return data;

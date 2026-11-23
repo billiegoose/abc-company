@@ -17,7 +17,7 @@ test('browser receives one self-contained Bun bundle with the correct MIME type'
     const page=await fetch(base+'/');
     expect(page.status).toBe(200);
     const html=await page.text();
-    expect(html).toContain('src="/app.bundle.js"');
+    expect(html).toContain('src="app.bundle.js"');
     expect(html).not.toContain('src="/app.js"');
     const response=await fetch(base+'/app.bundle.js');
     expect(response.status).toBe(200);

@@ -3,6 +3,7 @@
 import {LAYERS,canvasSize} from './scene.js';
 import {paletteView} from './palette-view.js';
 import {compileScene} from './scene-model.js';
+import {appPath} from './scene-url.js';
 import {createFpgaControls} from './fpga/controls.js';
 
 const $=id=>document.getElementById(id);
@@ -141,7 +142,7 @@ export function createRasterSimulator({getScene,onEditor}){
     const thisRevision=revision;
     simulationStatus('Running simulation…');
     try{
-      const response=await fetch('/api/run',{
+      const response=await fetch(appPath('/api/run'),{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({backend:fpga.engine==='demand'?'demand':'python',scene:source})
       });

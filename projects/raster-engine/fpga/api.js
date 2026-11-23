@@ -33,7 +33,10 @@ export function createFpgaApi({runPython=python}={}){
     if(!['/api/fpga/export','/api/fpga/program'].includes(pathname))return json({error:'Not found'},404);
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
     const origin=request.headers.get('origin');
-    if(origin&&origin!==new URL(request.url).origin)return json({error:'Cross-origin programming is not allowed'},403);
+    // Tailscale Serve terminates HTTPS before forwarding to localhost.
+    const publicOrigin=process.env.RASTER_PUBLIC_ORIGIN?.replace(/\/$/,'');
+    if(origin&&origin!==new URL(request.url).origin&&origin!==publicOrigin)
+      return json({error:'Cross-origin programming is not allowed'},403);
     const action=pathname.endsWith('/program')?'program':'export';
     if(action==='program'&&programming)return json({error:'An FPGA upload is already running'},409);
     let locked=false;

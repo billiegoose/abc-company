@@ -27,6 +27,8 @@ async function browserBundle():Promise<ArrayBuffer> {
 export function createServer(port=Number(process.env.PORT||3000)){
   return Bun.serve({
     port,
+    // Programming is unauthenticated: expose the editor only by explicit opt-in.
+    hostname: process.env.RASTER_HOST || '127.0.0.1',
     idleTimeout:255, // Keep export/program responses alive through the 180s programmer timeout.
   async fetch(request) {
     const url = new URL(request.url);

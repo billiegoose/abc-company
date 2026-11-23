@@ -1,6 +1,15 @@
 /* The scene query parameter identifies a saved scene, not an editor snapshot.
    Preserve unrelated URL parameters and fragments when changing files. */
 const sceneParameter='scene';
+
+// API routes stay within the document mount point, including Tailscale Serve.
+// Isolated DOM tests may use about:blank, which cannot resolve relative URLs.
+export function appPath(path,baseURL=globalThis.document?.baseURI){
+  const route=String(path).replace(/^\/+/, '');
+  const base=typeof baseURL==='string' && /^https?:\/\//i.test(baseURL)
+    ? baseURL : 'http://localhost/';
+  return new URL(route,base).pathname;
+}
 const validName=/^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
 
 export function requestedSceneName(search){
