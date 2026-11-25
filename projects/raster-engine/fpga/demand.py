@@ -114,15 +114,48 @@ def line_glyphs(codepoints, width, font):
     for cp in codepoints:
         if cp < 32:
             continue
-        gid = font.mapping.get(cp, 0)
-        glyph_width = (font.metadata[gid] >> 26) & 31
-        x = max([0]+[old_x+font.advance(old_gid, gid, font.spacing)
-                     for old_gid, old_x in history])
+        gid, x, glyph_width = place_glyph(cp, history, font)
         if x >= width:
             break
         glyphs.append((gid, x, glyph_width))
         history = (history+[(gid, x)])[-2:]
     return glyphs
+
+
+def place_glyph(cp, history, font):
+    gid = font.mapping.get(cp, 0)
+    width = (font.metadata[gid] >> 26) & 31
+    x = max((old_x+font.advance(old_gid, gid, font.spacing)
+             for old_gid, old_x in history), default=0)
+    return gid, x, width
+
+
+def visual_lines(codepoints, width, font):
+    """Yield exclusive Unicode ranges and whole-glyph extents, in line order."""
+    first, right, history = 0, 0, []
+    for index, cp in enumerate(codepoints):
+        if cp == 10:
+            yield first, index, right
+            first, right, history = index+1, 0, []
+        elif cp >= 32:
+            gid, x, glyph_width = place_glyph(cp, history, font)
+            if x+glyph_width > width:
+                if history:
+                    yield first, index, right
+                    first, right, history = index, 0, []
+                if glyph_width > width:
+                    # Consume a glyph wider than the box on its own blank line.
+                    yield first, index, 0
+                    first = index+1
+                    continue
+                x = 0
+            if x < 0:
+                raise ValueError('RFV2 placement moves before the visual line origin')
+            right = max(right, x+glyph_width)
+            history = (history+[(gid, x)])[-2:]
+    if history:
+        yield first, len(codepoints), right
+
 
 
 class TextRenderer:

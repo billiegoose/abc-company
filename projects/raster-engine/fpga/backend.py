@@ -44,7 +44,7 @@ def export(scene, directory=OUTPUT, *, engine='baked', font=None):
         image = compile_scene(scene, font)
     elif engine == 'demand':
         from fpga.demand_compile import compile_scene
-        image = compile_scene(scene)
+        image = compile_scene(scene, font)
     elif engine == 'baked':
         image = bake(scene)
     else:

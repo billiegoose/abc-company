@@ -4,6 +4,7 @@ from pypeline import *
 from vga.types import vga_timing_signals_t
 from hardware.font_v2.loader import font_v2_load_t
 from fpga.loader import load_t
+from hardware.font_v2.types import packed_font_config_t
 from fpga.pingpong import (schedule_pipelined, decode_schedule, schedule_timing_t,
                           y_result_t, y_job_t)
 from fpga.scanout import scanout_t
@@ -22,16 +23,24 @@ class demand_output_t(NamedTuple):
     deadline: uint1_t
     invalid: uint1_t
     busy: uint1_t
+    font_enable: uint1_t = 0
 
 
-def make_demand_engine(image=None, shared_memory=False):
-    producer = make_demand_producer(image, shared_memory)
+@struct
+class demand_font_t(NamedTuple):
+    config: packed_font_config_t
+    ready: uint1_t
+
+def make_demand_engine(image=None, shared_memory=False, *, packed=False):
+    producer = make_demand_producer(image, shared_memory, packed=packed)
+    font_t = demand_font_t if packed else font_v2_load_t
+    word_t = uint36_t if packed else uint32_t
     draw = make_packet_scanout(None if image is None else image.palette, shared_memory)
 
     @hw_func
     def engine(sig: vga_timing_signals_t, enabled: uint1_t, edge_count: uint10_t,
-               upload: y_upload_t, palette_upload: load_t, font: font_v2_load_t,
-               text_data: uint24_t, font_a: uint32_t, font_b: uint32_t) -> demand_output_t:
+               upload: y_upload_t, palette_upload: load_t, font: font_t,
+               text_data: uint24_t, font_a: word_t, font_b: word_t) -> demand_output_t:
         scheduler_enabled: Reg[uint1_t] = 0
         producer_ready: Reg[uint1_t] = 0
         local_enabled: uint1_t = scheduler_enabled
@@ -93,5 +102,5 @@ def make_demand_engine(image=None, shared_memory=False):
         blank = (sig.pos.y >= 1080) & (sig.pos.y < 1124)
         return demand_output_t(scanout=observed, text_address=pixels.text_address,
             font_address_a=pixels.font_address_a, font_address_b=pixels.font_address_b,
-            deadline=state.deadline, invalid=state.invalid, busy=state.busy)
+            deadline=state.deadline, invalid=state.invalid, busy=state.busy, font_enable=pixels.font_enable)
     return engine

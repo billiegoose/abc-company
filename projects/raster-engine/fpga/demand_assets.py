@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Named RD02 file client: preflight, copy while disabled, publish in vblank."""
+"""Named RD03 file client: preflight, copy while disabled, publish in vblank."""
 from pypeline import *
 from hardware.file_bus import file_command_t, file_port_t, FILESYSTEM, OPEN, READ
 from hardware.mini_filesystem import TYPE_SCENE, uint128_t
@@ -23,6 +23,7 @@ def load_shared_demand(port: file_port_t, blank_start: uint1_t,
     active_edges: Reg[uint10_t] = 0
     active_texts: Reg[uint7_t] = 0
     active_codepoints: Reg[uint12_t] = 0
+    active_layout: Reg[uint32_t] = 0
     active_digest: Reg[uint128_t] = 0
     candidate_digest: Reg[uint128_t] = 0
     candidate_length: Reg[uint16_t] = 0
@@ -35,6 +36,7 @@ def load_shared_demand(port: file_port_t, blank_start: uint1_t,
     saved_edges: uint10_t = active_edges
     saved_texts: uint7_t = active_texts
     saved_codepoints: uint12_t = active_codepoints
+    saved_layout: uint32_t = active_layout
     saved_bad: uint1_t = metadata_bad
     saved_unchanged: uint1_t = unchanged
     saved_error: uint1_t = error
@@ -94,6 +96,7 @@ def load_shared_demand(port: file_port_t, blank_start: uint1_t,
             active_edges = parsed.edge_count
             active_texts = parsed.text_count
             active_codepoints = parsed.codepoint_count
+            active_layout = parsed.font_layout
             phase = 10
     elif cycle == 8:
         if not port.file.busy:
@@ -121,6 +124,6 @@ def load_shared_demand(port: file_port_t, blank_start: uint1_t,
         edge_write=copying & parsed.edge_write, text_write=copying & parsed.text_write,
         codepoint_write=copying & parsed.codepoint_write, index=parsed.index,
         data=parsed.data, edge_count=saved_edges, text_count=saved_texts,
-        codepoint_count=saved_codepoints)
+        codepoint_count=saved_codepoints, font_layout=saved_layout)
     return demand_client_t(command=command, assets=assets, busy=uint1_t(cycle != 0),
         done=uint1_t(cycle == 9) & port.ready, error=saved_error)

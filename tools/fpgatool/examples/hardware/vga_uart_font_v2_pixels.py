@@ -9,8 +9,7 @@ from ram import make_ram
 from fifo import make_fifo
 from vga.timing import VGA_1920_1080, make_vga_timing
 from vga.types import vga_12bpp_t
-from hardware.font_v2.types import font_v2_config_t
-from hardware.font_v2.renderer import read_glyph_row
+from hardware.font_v2.types import glyph_row_t
 from hardware.uart_rx import make_uart_rx, uart_rx_t
 from hardware.uart_codepoints import uart_codepoints, codepoint_event_t
 
@@ -24,15 +23,6 @@ BYTE_CAPACITY = 2048  # 24-bit Unicode scalars; three RAMB18 text blocks.
 _timing = make_vga_timing(VGA_1920_1080, v_start=1124)
 _receive = make_uart_rx(148.5)
 _bytes, _bytes_t = make_ram(uint24_t, BYTE_CAPACITY, ports=("w", "r"), read_latency=1)
-font_request_a: Wire[uint10_t]
-font_request_b: Wire[uint10_t]
-font_response_a: Wire[uint32_t]
-font_response_b: Wire[uint32_t]
-text_request: Wire[uint12_t]
-font_blank_start: Wire[uint1_t]
-font_blank_deadline: Wire[uint1_t]
-
-
 # Eight packed pixels per word; eight memory words plus the FWFT output word.
 # Including the consumer shift register, storage is at most 80 upcoming pixels.
 _pixels, _pixels_t = make_fifo(uint32_t, 8)
@@ -40,11 +30,7 @@ _pixels, _pixels_t = make_fifo(uint32_t, 8)
 
 @hw_func
 def text_memory(write_address: uint11_t, write_data: uint24_t,
-                write_enable: uint1_t) -> uint24_t:
-    # Keep the readback connection between distinct hardware functions. A
-    # read-before-write of the same global Wire inside one function is lowered
-    # as an external readback input by the pinned compiler, rather than a loop.
-    read_address: uint11_t = uint11_t(text_request)
+                write_enable: uint1_t, read_address: uint11_t) -> uint24_t:
     chars = _bytes(_bytes.p0_in_t(addr=write_address, wr_data=write_data,
                                 wr_en=write_enable, valid=1),
                    _bytes.p1_in_t(addr=read_address, valid=1))
@@ -60,21 +46,35 @@ def pack_pixels(bits: uint8_t) -> uint32_t:
 
 
 @struct
+class uart_glyph_request_t(NamedTuple):
+    text_write_address: uint11_t
+    text_write_data: uint24_t
+    text_write_enable: uint1_t
+    y: uint6_t
+    first: uint12_t
+    limit: uint12_t
+    start: uint1_t
+    stop: uint1_t
+    take: uint1_t
+    blank_start: uint1_t
+    blank_deadline: uint1_t
+
+
+@struct
 class uart_text_status_t(NamedTuple):
     video: vga_12bpp_t
     received: uart_rx_t
     committed: uint1_t
     full: uint1_t
     underflow: uint1_t
+    glyph: uart_glyph_request_t
 
 
 @hw_func
-def uart_text_scanout(rx: uint1_t, config: font_v2_config_t, font_ready: uint1_t) -> uart_text_status_t:
+def uart_text_scanout(rx: uint1_t, font_ready: uint1_t, mail: glyph_row_t,
+                     mail_valid: uint1_t) -> uart_text_status_t:
     received = _receive(rx)
     sig = _timing()
-    # The final blank line is reserved for the normal next-frame preparation.
-    font_blank_start = (sig.pos.x == 0) & (sig.pos.y == HEIGHT)
-    font_blank_deadline = (sig.pos.x == 0) & (sig.pos.y == 1124)
     written: Reg[uint12_t] = 0
     decoded: Reg[codepoint_event_t]
     # Consume the previous event before assigning the register below. Pypeline
@@ -102,7 +102,6 @@ def uart_text_scanout(rx: uint1_t, config: font_v2_config_t, font_ready: uint1_t
     row_glyph_y: uint6_t = glyph_y
     line_start: Reg[uint12_t] = 0
     line_end: Reg[uint12_t] = 0
-    text_data = text_memory(write_address, write_data, wr_en)
 
     state: Reg[uint3_t] = 7  # begin, take, offsets, shifts, emit, merge, unused, idle
     window: Reg[uint64_t] = 0
@@ -139,15 +138,11 @@ def uart_text_scanout(rx: uint1_t, config: font_v2_config_t, font_ready: uint1_t
     stop_request: uint1_t = stop_loader
     reset_loader = 0
     stop_loader = 0
-    restart_index: uint12_t = line_start
-    glyph = read_glyph_row(config, font_ready, text_data,
-        font_response_a, font_response_b, row_glyph_y, row_snapshot_end,
-        restart_index, int13_t(MARGIN_X), reset_request, stop_request, state == 1)
-    text_request = glyph.text_address
-    font_request_a = glyph.font_address_a
-    font_request_b = glyph.font_address_b
-    mail = glyph.row
-    mail_valid: uint1_t = glyph.valid
+    request = uart_glyph_request_t(text_write_address=write_address, text_write_data=write_data,
+        text_write_enable=wr_en, y=row_glyph_y, first=line_start, limit=row_snapshot_end,
+        start=reset_request, stop=stop_request, take=(state == 1),
+        blank_start=(sig.pos.x == 0) & (sig.pos.y == HEIGHT),
+        blank_deadline=(sig.pos.x == 0) & (sig.pos.y == 1124))
 
     if state == 0:
         window = 0
@@ -287,10 +282,4 @@ def uart_text_scanout(rx: uint1_t, config: font_v2_config_t, font_ready: uint1_t
         shade = 15
     video = vga_12bpp_t(r=shade, g=shade, b=shade, hs=sig.hsync, vs=sig.vsync)
     return uart_text_status_t(video=video, received=received, committed=wr_en,
-                              full=(written == BYTE_CAPACITY), underflow=underflow)
-
-
-@hw_func
-def uart_text_video(rx: uint1_t, config: font_v2_config_t, font_ready: uint1_t) -> vga_12bpp_t:
-    status = uart_text_scanout(rx, config, font_ready)
-    return status.video
+                              full=(written == BYTE_CAPACITY), underflow=underflow, glyph=request)

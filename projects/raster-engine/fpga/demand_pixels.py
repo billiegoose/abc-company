@@ -15,10 +15,15 @@ from fpga.scanout import scanout_t
 from fpga.diagnostics import debug_t
 
 
-def make_packet_scanout(palette_init=None, shared_memory=False):
-    packet_low, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
-    packet_mid, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
-    packet_high, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+def make_packet_scanout(palette_init=None, shared_memory=False, *, packet_readers=None,
+                        terminal_packets=False):
+    """Use local packet RAM unless given three synchronous byte-bank readers."""
+    if packet_readers is None:
+        packet_low, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+        packet_mid, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+        packet_high, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+    else:
+        packet_low, packet_mid, packet_high = packet_readers
     if shared_memory:
         from fpga.demand_memory import read_palette
         palette = read_palette
@@ -76,6 +81,14 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
         flush: uint1_t = (~phase) | first_blank | (~load.ready)
         fifo = queue(boundary | flush, checked, offer)
         take: uint1_t = boundary & fifo.data_out_valid
+        # The packet colors may be loaded speculatively while left == 0.
+        # No packet is consumed until boundary & FIFO-valid, and the first
+        # pixel uses fifo.data_out directly below. For subsequent pixels,
+        # the registered colors are then already correct. This removes
+        # sig.active/can_display/fault from the color-register enables.
+        if left == 0:
+            foreground = fifo.data_out[13:8]
+            background = fifo.data_out[19:14]
         selected_pixel: uint6_t = background
         if mask[0]:
             selected_pixel = foreground
@@ -101,7 +114,6 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
             outstanding = 0
             ended = 0
             total = 0
-            left = 0
             primed = 0
             display = 0
             fault = 0
@@ -116,7 +128,6 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
                 outstanding = 0
                 ended = 0
                 total = 0
-                left = 0
                 fault = 0
             elif row_request:
                 next_y: uint11_t = 0
@@ -126,7 +137,6 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
                 phase = 1
                 total = 0
                 ended = 0
-                left = 0
             elif phase:
                 if request & (~take):
                     outstanding = outstanding + 1
@@ -135,14 +145,21 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
                 if request:
                     pointer = pointer + 1
                 if offer:
-                    count: uint4_t = checked[23:20]
-                    combined: uint12_t = total + uint12_t(count)
-                    if (count == 0) | (count > 8) | (combined > 1920) | (~fifo.data_in_ready):
+                    if not fifo.data_in_ready:
                         fault = 1
                         underrun = 1
-                    total = combined
-                    if combined == 1920:
-                        ended = 1
+                    if terminal_packets:
+                        if checked[23]:
+                            ended = 1
+                    else:
+                        count: uint4_t = checked[23:20]
+                        combined: uint12_t = total + uint12_t(count)
+                        if (count == 0) | (count > 8) | (combined > 1920):
+                            fault = 1
+                            underrun = 1
+                        total = combined
+                        if combined == 1920:
+                            ended = 1
             if sig.active & can_display & (~fault):
                 if left == 0:
                     if not fifo.data_out_valid:
@@ -151,12 +168,24 @@ def make_packet_scanout(palette_init=None, shared_memory=False):
                     else:
                         word: uint24_t = fifo.data_out
                         mask = uint8_t(word) >> 1
-                        foreground = word[13:8]
-                        background = word[19:14]
-                        left = uint4_t(word >> 20) - 1
                 else:
                     mask = mask >> 1
-                    left = left - 1
+        # Update the packet-length counter independently from the controller's
+        # load/blank/request/phase nesting. These mutually exclusive actions
+        # have the same priority as the original state machine, but a much
+        # shorter mux/control cone feeding this 4-bit register.
+        clear_left: uint1_t = (~load.ready) | first_blank | row_request
+        step_left: uint1_t = phase & sig.active & can_display & (~fault)
+        if clear_left:
+            left = 0
+        elif step_left:
+            if left != 0:
+                left = left - 1
+            elif fifo.data_out_valid:
+                if terminal_packets:
+                    left = uint4_t(fifo.data_out[22:20])
+                else:
+                    left = uint4_t(fifo.data_out >> 20) - 1
         active0 = sig.active & can_display & load.ready & (~fault)
         rgb: uint12_t = 0
         if output_active:

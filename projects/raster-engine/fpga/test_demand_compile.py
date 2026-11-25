@@ -16,10 +16,36 @@ class DemandCompileTests(unittest.TestCase):
         image = compile_scene(scene([text], buffers={'a': 'AV─😀\nB'}))
         self.assertEqual(decode_scene(image.to_bytes()), image)
         self.assertEqual(image.codepoints, tuple(map(ord, 'AV─😀\nB')))
-        self.assertEqual(len(image.edges), 2)
-        self.assertEqual(unpack_text(image.texts[0]),
-                         dict(first=0, end=6, left=-3, top=-2, width=300, layer=8))
-        self.assertEqual(image.to_bytes()[:4], b'RD02')
+        self.assertEqual(len(image.edges), 4)
+        self.assertEqual([unpack_text(word) for word in image.texts], [
+            dict(first=0, end=4, left=-3, top=-2, width=67, layer=8),
+            dict(first=5, end=6, left=-3, top=30, width=15, layer=8),
+        ])
+        self.assertEqual(image.to_bytes()[:4], b'RD03')
+
+    def test_wrap_uses_whole_glyphs_and_occlusion_leaves_ranges_alone(self):
+        text = dict(x=0, y=0, w=26, h=100, layer=8, buffer_ptr='a')
+        buffer = {'a': ',<' * 6}
+        before = compile_scene(scene([text], buffers=buffer))
+        cover = dict(x=6, y=0, w=10, h=100, layer=9)
+        after = compile_scene(scene([text], [cover], buffer))
+        self.assertEqual(before.texts, after.texts)
+        self.assertEqual(before.codepoints, after.codepoints)
+        self.assertEqual([(d['first'], d['end'], d['width'], d['top'])
+                          for d in map(unpack_text, before.texts)],
+                         [(0, 5, 24, 0), (5, 9, 23, 32), (9, 12, 18, 64)])
+
+    def test_layout_binding_ignores_ink_and_relocation_but_tracks_spacing(self):
+        from fpga.font_v2 import load_font
+        from fpga.test_font_v2 import changed_font
+        font = load_font()
+        text = dict(x=0, y=0, w=26, h=100, layer=8, buffer_ptr='a')
+        spec = scene([text], buffers={'a': ',<' * 6})
+        before = compile_scene(spec, font)
+        self.assertEqual(before, compile_scene(spec, changed_font(font, pattern=0, relocate_words=8)))
+        after = compile_scene(spec, changed_font(font, spacing=font.spacing+5))
+        self.assertNotEqual(before.font_layout, after.font_layout)
+        self.assertNotEqual(before.texts, after.texts)
 
     def test_text_priority_ranks_follow_layer_then_program_order(self):
         texts = [dict(x=0, y=0, w=40, h=40, layer=n, buffer_ptr=str(i))
@@ -40,7 +66,7 @@ class DemandCompileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checksum'):
             decode_scene(data)
         data = bytearray(compile_scene(scene()).to_bytes())
-        for old_magic in (b'RY04', b'RD01'):
+        for old_magic in (b'RY04', b'RD01', b'RD02'):
             data[:4] = old_magic
             with self.assertRaises(ValueError):
                 decode_scene(data)
@@ -49,7 +75,7 @@ class DemandCompileTests(unittest.TestCase):
         image = compile_scene(scene([dict(x=0, y=0, w=40, h=40, layer=8, buffer_ptr=0)], buffers={'0': 'A'}))
         data = bytearray(image.to_bytes())
         struct.pack_into('<I', data, CODEPOINTS_OFFSET, 0x110000)
-        struct.pack_into('<I', data, 24, sum(data[0x100:]) & 0xffffffff)
+        struct.pack_into('<I', data, 24, (image.font_layout+sum(data[0x100:])) & 0xffffffff)
         with self.assertRaisesRegex(ValueError, 'Unicode'):
             decode_scene(data)
 

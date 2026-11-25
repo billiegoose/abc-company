@@ -54,6 +54,8 @@ main { width: 100%; max-width: 2480px; margin: 0; padding: 20px 24px 48px; }
 .workspace { min-width: 0; }
 .workspace-header { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; margin-bottom: 17px; }
 .workspace-header > .scene-file-toolbar, .workspace-header > .workspace-toolbar { flex: 1 1 600px; min-width: 0; padding: 0; }
+.workspace-header > #fpga-controls { flex: 0 1 auto; justify-content: flex-start; }
+#fpga-status:empty { display: none; }
 .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0 17px; flex-wrap: wrap; }
 .workspace-toolbar-right, .header-actions, .transport { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
 /* Local JSON scene library: keep file operations independent of simulation. */
@@ -143,15 +145,16 @@ main { width: 100%; max-width: 2480px; margin: 0; padding: 20px 24px 48px; }
   box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset;
   border-radius: inherit;
 }
-.scene-text { font-family: "RED2"; font-weight: 400; font-size: 32px; line-height: 36px; white-space: pre-wrap; overflow: visible; word-break: break-all; }
-/* Keep the scene preview at the RED2 font's native artwork scale. */
+.scene-text { font-family: "RED2"; font-weight: 400; font-size: 32px; line-height: 32px; white-space: pre-wrap; overflow: visible; word-break: break-all; }
+/* RD03 TEXT rows have no leading: align the 32px em box with the surface
+   origin so full-height box-drawing strokes are not clipped or separated. */
 .scene-text .text-content.red2 {
   font-size: 32px;
   font-weight: 400;
   font-synthesis: none;
   letter-spacing: 0px;
   font-feature-settings: "kern" 1, "calt" 1;
-  line-height: 36px;
+  line-height: 32px;
 }
 .text-content { display: block; width: 100%; height: 100%; white-space: pre-wrap; overflow: hidden; pointer-events: none; }
 .object-resize-handle {

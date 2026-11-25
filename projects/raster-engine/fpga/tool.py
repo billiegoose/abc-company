@@ -41,8 +41,7 @@ def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
 
     The already verified RX01 target retains its original run-bank audit.
     Scene banks must avoid parity, including the Y row-pointer table.
-    The upstream 1024x32 font BRAM uses three parity lanes as ordinary data;
-    its isolated mapping is explicitly checked rather than treated as a scene bank.
+    Audit the font block separately from scene banks because it uses parity as data.
     """
     design = json.loads(Path(path).read_text())
     bank_names = ('packet_low', 'packet_mid', 'packet_high') if packet_mode else ('run_low', 'run_mid', 'run_high')
@@ -72,14 +71,15 @@ def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
                 font_blocks += 1
                 connections = cell['connections']
                 widths = cell['parameters']
+                data_bits, parity_bits = (32, 4) if packet_mode else (29, 3)
                 if (cell['type'] != 'RAMB36E1' or
                         any(int(widths[key], 2) != 36 for key in ('READ_WIDTH_A', 'READ_WIDTH_B', 'WRITE_WIDTH_A')) or
                         int(widths['WRITE_WIDTH_B'], 2) != 0 or
-                        sum(isinstance(bit, int) for bit in connections['DIADI']) != 29 or
-                        sum(isinstance(bit, int) for bit in connections['DIPADIP']) != 3 or
+                        sum(isinstance(bit, int) for bit in connections['DIADI']) != data_bits or
+                        sum(isinstance(bit, int) for bit in connections['DIPADIP']) != parity_bits or
                         any(bit != '0' for bit in connections['DIBDI'] + connections['DIPBDIP'])):
-                    raise ValueError('Unexpected upstream 1024x32 font BRAM mapping: '+name)
-                font_parity_bits += 3
+                    raise ValueError('Unexpected font BRAM mapping: '+name)
+                font_parity_bits += parity_bits
             else:
                 for port in ('DIPADIP', 'DIPBDIP'):
                     if any(isinstance(bit, int) for bit in cell['connections'].get(port, ())):
@@ -97,7 +97,7 @@ def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
     if found != set(bank_names):
         raise ValueError('Mapped design does not contain all three data-only run banks')
     if all_memories and font_blocks != 1:
-        raise ValueError('Expected exactly one upstream 1024x32 font BRAM')
+        raise ValueError('Expected exactly one font BRAM')
     return {'audit_scope': 'all_memories' if all_memories else 'run_banks',
             'run_bram_blocks': 0 if packet_mode else blocks, 'packet_bram_blocks': blocks if packet_mode else 0, 'bram18_blocks': bram18, 'bram36_blocks': bram36,
             'parity_payload_bits': font_parity_bits, 'font_bram36_blocks': font_blocks,

@@ -7,18 +7,19 @@ const manifest = readFileSync(new URL('./fonts/supported-characters.txt',import.
 const sourceCodes = [...manifest.matchAll(/^U\+([0-9A-F]+)\t/gm)].map(m=>parseInt(m[1],16));
 
 test('editor glyph support is generated from actual RED2 webfont manifest',()=>{
-  expect(sourceCodes).toHaveLength(84);
+  expect(sourceCodes).toHaveLength(87);
   expect(new Set(sourceCodes)).toEqual(RED2_SUPPORTED_CODEPOINTS);
   expect(RED2_SUPPORTED_CODEPOINTS.has(RED2_MISSING_CODEPOINT)).toBe(false);
   expect([...('◀▶▲▼')].every(c=>RED2_SUPPORTED_CODEPOINTS.has(c.codePointAt(0)))).toBe(true);
-  expect(RED2_SUPPORTED_CODEPOINTS.has('a'.codePointAt(0))).toBe(false);
+  expect([...('abc')].every(c=>RED2_SUPPORTED_CODEPOINTS.has(c.codePointAt(0)))).toBe(true);
+  expect(RED2_SUPPORTED_CODEPOINTS.has('d'.codePointAt(0))).toBe(false);
 });
 
-test('unsupported Unicode and lowercase are always displayed as RED2 missing glyphs',()=>{
+test('unsupported Unicode uses the missing glyph while supported lowercase remains intact',()=>{
   expect(red2PreviewText('UTF-8: ◀ ▶ ▲ ▼')).toBe('UTF-8: ◀ ▶ ▲ ▼');
-  expect(red2PreviewText('A★b🌼B')).toBe('A'+missingGlyph.repeat(3)+'B');
+  expect(red2PreviewText('A★b🌼B')).toBe('A'+missingGlyph+'b'+missingGlyph+'B');
   expect(red2PreviewText('A\n★B')).toBe('A\n'+missingGlyph+'B');
-  expect(unsupportedRED2Characters('A★★b🌼B')).toEqual(['★','b','🌼']);
+  expect(unsupportedRED2Characters('A★★bd🌼B')).toEqual(['★','d','🌼']);
   expect(missingGlyph).toBe(String.fromCodePoint(0xe000));
 });
 

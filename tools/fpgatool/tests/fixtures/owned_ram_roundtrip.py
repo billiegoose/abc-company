@@ -28,10 +28,10 @@ def native_clock() -> uint1_t:
 
 
 @hw_func
-def inverted_native_clock() -> uint1_t:
-    # Ideal phase-shifted clock for this HDL-only fixture. Physical hardware
-    # uses an MMCM output, never a logic clock mux.
-    vhdl("begin\nreturn_output(0) <= not clk;")
+def shifted_native_clock() -> uint1_t:
+    # Ideal 270-degree phase shift at 100 MHz. Physical hardware uses an
+    # MMCM output. This transport delay is only for the HDL test fixture.
+    vhdl("begin\nreturn_output(0) <= transport clk after 7500 ps;")
 
 
 @MAIN(100.0)
@@ -80,7 +80,7 @@ def computer():
             cpu_phase = 0
     data: uint32_t = ((uint32_t(old_generation) << 24) | (uint32_t(old_index) << 16)
                      | (uint32_t(old_generation) << 8) | uint32_t(old_index))
-    computer_memory_clock: uint1_t = inverted_native_clock()
+    computer_memory_clock: uint1_t = shifted_native_clock()
     memory_clock: uint1_t = select_memory_clock(computer_memory_clock, display_clock, control.select_display)
     result = _ram(memory_clock, control.select_display,
         control.computer_grant, control.display_grant,

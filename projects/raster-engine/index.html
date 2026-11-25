@@ -11,7 +11,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raster Engine — Scene Editor & Simulator</title>
-  <link rel="stylesheet" href="fonts/red2-font.css?v=a56c88e2acd6">
+  <link rel="stylesheet" href="fonts/red2-font.css?v=9355b3c172e7">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -48,12 +48,11 @@
         <button id="scene-save-as" type="button">Save As…</button>
         <span id="scene-file-status" class="scene-file-status" role="status" aria-live="polite" hidden></span>
       </div>
-      <div id="simulator-controls" class="workspace-toolbar" hidden>
+      <div id="fpga-controls" class="workspace-toolbar" role="group" aria-label="FPGA export and upload">
         <div class="header-actions">
           <button id="fpga-program" type="button">Export .bin &amp; upload FPGA</button>
           <a id="fpga-download" class="muted" hidden download style="color:var(--accent)">Download .bin</a>
         </div>
-        <span id="stats" class="muted" role="status" aria-live="polite" hidden></span>
         <span id="fpga-status" class="muted" role="status" aria-live="polite"></span>
       </div>
       <nav class="workspace-tabs" aria-label="Workspace">
@@ -147,6 +146,7 @@
     </section>
 
     <section id="simulator-view" class="workspace" hidden aria-label="Raster simulator">
+      <span id="stats" class="muted" role="status" aria-live="polite" hidden></span>
       <section class="preview" aria-label="Simulated output">
         <div class="sim-canvas-scroll"><canvas id="screen" width="1280" height="720" aria-label="Rasterized output"></canvas></div>
         <div class="transport">

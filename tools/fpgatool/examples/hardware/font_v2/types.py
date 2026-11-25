@@ -18,6 +18,18 @@ class font_v2_config_t(NamedTuple):
 
 
 @struct
+class packed_font_config_t(NamedTuple):
+    metadata_base: uint10_t
+    rows_base: uint10_t
+    kerning_base: uint10_t
+    patterns_base: uint10_t
+    direct_map_base: uint10_t
+    direct_first: uint8_t
+    fallback_crop_high: uint3_t
+    spacing: uint5_t
+
+
+@struct
 class glyph_row_t(NamedTuple):
     bits: uint21_t
     width: uint5_t

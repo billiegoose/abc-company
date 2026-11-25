@@ -20,9 +20,7 @@ test('FPGA engine descriptions match current RD03 text behavior',()=>{
     selector.value='baked';
     selector.dispatchEvent(new dom.window.Event('change'));
     expect(selector.title).toContain('constant palette');
-    selector.value='scene';
-    selector.dispatchEvent(new dom.window.Event('change'));
-    expect(selector.title).toContain('Legacy');
+    expect([...selector.options].map(option=>option.value)).toEqual(['demand','baked']);
   }finally{
     globalThis.document=previous;
     dom.window.close();

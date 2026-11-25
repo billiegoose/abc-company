@@ -19,7 +19,8 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
                    text_data: uint24_t, font_a: uint32_t, font_b: uint32_t,
                    row_y: uint6_t, text_end: uint12_t, start_index: uint12_t,
                    origin: int13_t, start: uint1_t, stop: uint1_t,
-                   take: uint1_t, serial_mapping: uint1_t = 0) -> glyph_reader_t:
+                   take: uint1_t, serial_mapping: uint1_t = 0,
+                   single_line: uint1_t = 0) -> glyph_reader_t:
     read_index: Reg[uint12_t] = 0
     byte_read_index: Reg[uint12_t] = 0
     previous_class: Reg[uint5_t] = 0
@@ -31,8 +32,7 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     history_count: Reg[uint2_t] = 0
     amount_previous: Reg[uint4_t] = 0
     amount_older: Reg[uint4_t] = 0
-    older_amount_captured: Reg[uint1_t] = 0
-    saved_older_captured: uint1_t = older_amount_captured
+    previous_unadjusted: Reg[int7_t] = 0
     step_previous: Reg[int7_t] = 0
     step_older: Reg[int7_t] = 0
     candidate_previous: Reg[int13_t] = 0
@@ -73,6 +73,9 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     row_ink: Reg[uint1_t] = 0
     pattern_id: Reg[uint9_t] = 0
     pattern_bits: Reg[uint21_t] = 0
+    pattern_captured: Reg[uint1_t] = 0
+    saved_pattern_captured: uint1_t = pattern_captured
+    saved_pattern_bits: uint21_t = pattern_bits
     crop: Reg[uint12_t] = 0
     pending_meta: Reg[uint32_t] = 0
     pending_valid: Reg[uint1_t] = 0
@@ -101,16 +104,9 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         mapped_page = lookup_unicode_page_serial(text_data, config, map_start)
     else:
         mapped_page = lookup_unicode_page(codepoint, config)
-    row_crop: uint12_t = crop
-    row_capture: uint1_t = load_phase == 5
-    if serial_mapping:
-        row_crop = font_a[11:0]
-        if crop_select:
-            row_crop = font_a[27:16]
-        row_capture = load_phase == 4
     row_lookup = capture_row_address(row_address_input_t(
-        crop_word=uint32_t(row_crop), crop_select=0, y=row_y,
-        glyph_base=current_meta[10:0], rows_base=uint10_t(config.rows_base)), row_capture)
+        crop_word=uint32_t(crop), crop_select=0, y=row_y,
+        glyph_base=current_meta[10:0], rows_base=uint10_t(config.rows_base)), load_phase == 5)
 
     # Requests depend on the registered read phase, not the compositor's
     # reset/stop priority chain. Speculative requests during a pipeline flush
@@ -145,26 +141,24 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     if not (request_crop | request_meta | request_older | request_previous):
         next_b = next_b | font_addr_b
     if serial_mapping:
-        # Issue registers feed RAM directly. Prepare each address one phase
-        # earlier; responses retain their original consumption phases and II=5.
+        # Issue registers feed RAM directly. Keep A's map/metadata schedule and
+        # use B's free phase 6 for the row read. Crop is captured in phase 4,
+        # folded in 5, and converted to an address in 7 before RAM samples it.
+        # B samples pattern in 4, older kerning in 5, previous kerning in 7,
+        # and row in 6. Each phase still runs once per five-clock glyph.
         next_a = issued_a
         next_b = issued_b
         if (load_phase == 1) & (prefetch_ready == 7):
             next_a = mapped_page.map_address
         if load_phase == 6:
             next_a = uint10_t(config.crop_base) + uint10_t(font_a[15:12])
-            row_byte: uint8_t = uint8_t(font_b >> (uint5_t(row_select) << 3))
-            next_pattern: uint9_t = (uint9_t(current_meta[31]) << 8) | uint9_t(row_byte)
-            next_b = uint10_t(config.patterns_base) + uint10_t(next_pattern)
         if load_phase == 3:
             next_a = mapped_page.map_address
-            k2_forecast: uint5_t = older_class
-            if pending_valid & (pending_kind == 0):
-                k2_forecast = previous_class
-            k2_request: uint10_t = (uint10_t(k2_forecast) << 5) | uint10_t(current_meta[25:21])
-            next_b = uint10_t(config.kerning_base) + (k2_request >> 3)
+            row_byte: uint8_t = uint8_t(font_b >> (uint5_t(row_select) << 3))
+            next_pattern: uint9_t = (uint9_t(pending_meta[31]) << 8) | uint9_t(row_byte)
+            next_b = uint10_t(config.patterns_base) + uint10_t(next_pattern)
         if load_phase == 4:
-            next_b = previous_kern_address
+            next_b = older_kern_address
         if (load_phase == 5) & ((~pending_valid) | mail_available):
             next_local: uint8_t = uint8_t(font_a >> (uint5_t(map_select) << 3))
             if map_overlay:
@@ -172,6 +166,8 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
             next_a = config.metadata_base
             if page_present & (uint9_t(next_local) < page_glyph_count):
                 next_a = page_metadata_base + uint10_t(next_local)
+            next_b = previous_kern_address
+        if load_phase == 7:
             next_b = row_lookup.address
     font_addr_a = next_a
     font_addr_b = next_b
@@ -180,13 +176,15 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
     # same-call writes, including writes in a separate phase-conditional block.
     saved_previous_amount: uint4_t = amount_previous
     saved_older_amount: uint4_t = amount_older
-    # Capture the nibble separately from advance arithmetic. While publication
-    # stalls, B holds this same older-kerning word, so repeated captures agree.
-    if load_phase == 4:
-        older_amount_captured = 0
-    if (load_phase == 5) & ((~serial_mapping) | (~saved_older_captured)):
+    # Legacy mode holds the older-kerning word while publication stalls.
+    if (load_phase == 5) & (~serial_mapping):
         amount_older = uint4_t(font_b >> (uint5_t(kern2_select) << 2))
-        older_amount_captured = 1
+    if serial_mapping:
+        if load_phase == 4:
+            pattern_captured = 0
+        if (load_phase == 5) & (~saved_pattern_captured):
+            pattern_bits = font_b[20:0]
+            pattern_captured = 1
 
     # The font memory runs in a separate same-clock actor: its synchronous
     # outputs feed this controller and these requests feed its next reads.
@@ -243,16 +241,19 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         kern1_select = k1[2:0]
         kern2_select = k2[2:0]
         candidate_previous = previous_origin + int13_t(step_previous)
+        if serial_mapping:
+            candidate_older = older_origin + int13_t(step_older)
         load_state = 4
     elif load_phase == 4:
         crop = font_a[11:0]
         if crop_select:
             crop = font_a[27:16]
-        pattern_bits = font_b[20:0]
+        if not serial_mapping:
+            pattern_bits = font_b[20:0]
         load_state = 5
     elif (load_phase == 5) & ((~pending_valid) | mail_available):
-        # Publication is the only stall point. A holds the map response and
-        # B holds older kerning. Crop and saved pattern stay stable.
+        # Publication is the only stall point. A holds the map response.
+        # Serial mode captures the pattern once as B advances to kerning.
         if pending_valid & (pending_kind != 3):
             placed_origin: int13_t = origin
             if history_count != 0:
@@ -261,7 +262,9 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
                 placed_origin = candidate_older
             bits: uint21_t = 0
             if pending_ink:
-                bits = pattern_bits
+                bits = saved_pattern_bits
+                if serial_mapping & (~saved_pattern_captured):
+                    bits = font_b[20:0]
             mail = glyph_row_t(bits=bits, width=pending_meta[30:26], backtrack=0,
                                origin=placed_origin, index=pending_index, after=pending_after,
                                kind=pending_kind)
@@ -291,8 +294,12 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         # selecting fallback must follow the addition, not precede it.
         row_ink = row_lookup.ink
         row_select = row_lookup.byte_select
-        amount_previous = uint4_t(font_b >> (uint5_t(kern1_select) << 2))
-        step_older = int7_t(older_width) + int7_t(config.spacing) - int7_t(saved_older_amount)
+        if serial_mapping:
+            amount_older = uint4_t(font_b >> (uint5_t(kern2_select) << 2))
+            previous_unadjusted = int7_t(previous_width) + int7_t(config.spacing)
+        else:
+            amount_previous = uint4_t(font_b >> (uint5_t(kern1_select) << 2))
+            step_older = int7_t(older_width) + int7_t(config.spacing) - int7_t(saved_older_amount)
         load_state = 6
     elif load_phase == 6:
         # Consume the old row/current packet before accepting the new metadata
@@ -305,8 +312,13 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         pending_kind = current_kind
         pending_index = current_index
         pending_after = current_after
-        step_previous = int7_t(previous_width) + int7_t(config.spacing) - int7_t(saved_previous_amount)
-        candidate_older = older_origin + int13_t(step_older)
+        if serial_mapping:
+            previous_kern: uint4_t = uint4_t(font_b >> (uint5_t(kern1_select) << 2))
+            step_previous = previous_unadjusted - int7_t(previous_kern)
+            step_older = int7_t(older_width) + int7_t(config.spacing) - int7_t(saved_older_amount)
+        else:
+            step_previous = int7_t(previous_width) + int7_t(config.spacing) - int7_t(saved_previous_amount)
+            candidate_older = older_origin + int13_t(step_older)
         # Register metadata-derived crop address instead of forwarding it to
         # BRAM. Raw crop and prepared row have their own later register cuts.
         current_meta = font_a
@@ -335,7 +347,7 @@ def read_glyph_row(config: font_v2_config_t, font_ready: uint1_t,
         if read_index >= text_end:
             prefetched_kind = 2
             source_done = 1
-        elif cp == 10:
+        elif (cp == 10) & (~single_line):
             prefetched_kind = 1
             source_done = 1
         elif cp < 32:

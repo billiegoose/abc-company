@@ -9,7 +9,10 @@ from pypeline import *
 from hardware.file_bus import file_command_t, file_port_t, FILESYSTEM, OPEN, READ
 from hardware.mini_filesystem import TYPE_FONT, TYPE_SCENE, uint128_t
 from hardware.font_v2.loader import consume_font_word, font_v2_load_t
-from hardware.font_v2.types import font_v2_config_t
+from hardware.font_v2.types import font_v2_config_t, packed_font_config_t
+from hardware.font_v2.repack import repack_font, repack_result_t, supports_packed_font
+from hardware.font_v2.repack import packed_config_fields
+from fpga.demand_layout_hw import demand_layout_signature, layout_step_hw
 from fpga.scene_loader import load_scene, assets_t
 from fpga.font_v2 import SCENE_FLASH_BASE
 from fpga.scene_compile import EVENTS_OFFSET, EVENT_CAPACITY
@@ -19,6 +22,9 @@ from fpga.scene_compile import EVENTS_OFFSET, EVENT_CAPACITY
 class font_client_t(NamedTuple):
     command: file_command_t
     font: font_v2_load_t
+    packed_config: packed_font_config_t
+    font_layout: uint32_t
+    packing: repack_result_t
     busy: uint1_t
     done: uint1_t
 
@@ -34,9 +40,12 @@ class scene_client_t(NamedTuple):
 
 @hw_func
 def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: uint1_t,
-                     reload: uint1_t, clear_error: uint1_t, copy_granted: uint1_t = 1) -> font_client_t:
+                     reload: uint1_t, clear_error: uint1_t, copy_granted: uint1_t = 1,
+                     packed: uint1_t = 0, raw_response: uint36_t = 0) -> font_client_t:
     phase: Reg[uint4_t] = 1  # idle, open/send/wait, preflight, blank, copy, finish
     active_config: Reg[font_v2_config_t]
+    active_layout: Reg[uint32_t] = 0
+    active_fallback: Reg[uint3_t] = 0
     active_ready: Reg[uint1_t] = 0
     active_digest: Reg[uint128_t] = 0
     candidate_digest: Reg[uint128_t] = 0
@@ -53,6 +62,8 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
     cycle: uint4_t = phase
     saved_ready: uint1_t = active_ready
     saved_config: font_v2_config_t = active_config
+    saved_layout: uint32_t = active_layout
+    saved_fallback: uint3_t = active_fallback
     saved_error: uint1_t = error
     saved_metadata_bad: uint1_t = metadata_bad
     saved_unchanged: uint1_t = unchanged
@@ -76,7 +87,9 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
         assembled = 0
         word_valid = 0
         parse_valid = 0
-    timed_out: uint1_t = (cycle == 7) & runtime_copy & blank_deadline
+    timed_out: uint1_t = ((cycle == 7) | (cycle == 12)) & runtime_copy & blank_deadline
+    packing = repack_font(parsed, raw_response, packed & (cycle == 12), timed_out)
+    layout: uint32_t = demand_layout_signature(parsed, reset)
     if cycle == 0:
         if reload:
             phase = 1
@@ -104,7 +117,11 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
             error = 1
             phase = 8
         elif parsed.ready & (~port.file.busy):
-            phase = 5
+            if packed & (~supports_packed_font(parsed)):
+                error = 1
+                phase = 8
+            else:
+                phase = 5
     elif cycle == 5:
         if (~active_ready) | blank_start:
             runtime_copy = active_ready
@@ -119,8 +136,24 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
             error = 1
             phase = 8
         elif parsed.ready & (~port.file.busy):
+            if packed:
+                phase = 12
+            else:
+                active_config = parsed.config
+                active_digest = candidate_digest
+                active_ready = 1
+                error = 0
+                phase = 9
+    elif cycle == 12:
+        if packing.error | timed_out:
+            error = 1
+            phase = 8
+        elif packing.done:
             active_config = parsed.config
+            active_fallback = packing.fallback_crop_high
             active_digest = candidate_digest
+            active_layout = layout_step_hw(layout_step_hw(layout, uint32_t(parsed.glyph_count)),
+                                          uint32_t(parsed.config.spacing))
             active_ready = 1
             error = 0
             phase = 9
@@ -141,7 +174,9 @@ def load_shared_font(port: file_port_t, blank_start: uint1_t, blank_deadline: ui
     font = font_v2_load_t(config=saved_config, ready=saved_ready, error=saved_error,
         write_enable=uint1_t(cycle == 7) & parsed.write_enable & (~timed_out) & (~port.file.error),
         write_address=parsed.write_address, write_data=parsed.write_data)
-    return font_client_t(command=command, font=font, busy=uint1_t(cycle != 0), done=uint1_t(cycle == 9) & port.ready)
+    return font_client_t(command=command, font=font,
+        packed_config=packed_config_fields(saved_config, saved_fallback), font_layout=saved_layout,
+        packing=packing, busy=uint1_t(cycle != 0), done=uint1_t(cycle == 9) & port.ready)
 
 
 @hw_func

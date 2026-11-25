@@ -81,8 +81,7 @@ def lookup_unicode_page_serial(cp: uint24_t, config: font_v2_config_t,
     and remains stable until another lookup completes. Prefixes are unique.
     """
     codepoint: Reg[uint24_t] = 0
-    pair: Reg[uint2_t] = 0
-    busy: Reg[uint1_t] = 0
+    pair: Reg[uint4_t] = 0
     a0: Reg[uint32_t] = 0
     a1: Reg[uint32_t] = 0
     b0: Reg[uint17_t] = 0
@@ -100,48 +99,60 @@ def lookup_unicode_page_serial(cp: uint24_t, config: font_v2_config_t,
     saved_a: uint32_t = completed_a
     saved_b: uint17_t = completed_b
     saved_present: uint1_t = completed_present
-    old_pair: uint2_t = pair
-    next_pair: uint2_t = old_pair + 1
-    if busy:
+    old_pair: uint4_t = pair
+    next_pair: uint4_t = old_pair << 1
+    if start:
+        next_pair = 1
+    pair = next_pair
+    if old_pair != 0:
         hit0: uint1_t = enabled0 & (codepoint[23:8] == a0[15:0])
         hit1: uint1_t = enabled1 & (codepoint[23:8] == a1[15:0])
-        chosen_a: uint32_t = selected_a
-        chosen_b: uint17_t = selected_b
+        hit: uint1_t = hit0 | hit1
+        # A valid font has unique prefixes. Select the matching lane in
+        # parallel and keep payload writes off the prefix equality chain.
+        match_a: uint32_t = 0
+        match_b: uint17_t = 0
         if hit0:
-            chosen_a = a0
-            chosen_b = b0
+            match_a = a0
+            match_b = b0
         if hit1:
-            chosen_a = a1
-            chosen_b = b1
+            match_a = match_a | a1
+            match_b = match_b | b1
+        chosen_a: uint32_t = selected_a | match_a
+        chosen_b: uint17_t = selected_b | match_b
+        found: uint1_t = present | hit
         selected_a = chosen_a
         selected_b = chosen_b
-        present = present | hit0 | hit1
-        if old_pair == 3:
+        present = found
+        if old_pair[3]:
             completed_cp = codepoint
             completed_a = chosen_a
             completed_b = chosen_b
-            completed_present = present
-            busy = 0
-        else:
-            pair = next_pair
+            completed_present = found
     # Capture page entries before comparison, keeping the directory mux off
     # the prefix-comparison path. Even/odd banks each have four entries.
-    if busy | start:
-        select: uint2_t = next_pair
-        if start:
-            select = 0
-        for i in range(MAX_PAGES // 2):
-            if select == i:
-                a0 = config.pages_a[2*i]
-                a1 = config.pages_a[2*i+1]
-                b0 = config.pages_b[2*i]
-                b1 = config.pages_b[2*i+1]
-                enabled0 = (2*i) < config.page_count
-                enabled1 = (2*i+1) < config.page_count
+    next_a0: uint32_t = 0
+    next_a1: uint32_t = 0
+    next_b0: uint17_t = 0
+    next_b1: uint17_t = 0
+    next_enabled0: uint1_t = 0
+    next_enabled1: uint1_t = 0
+    for i in range(MAX_PAGES // 2):
+        if next_pair[i]:
+            next_a0 = next_a0 | config.pages_a[2*i]
+            next_a1 = next_a1 | config.pages_a[2*i+1]
+            next_b0 = next_b0 | config.pages_b[2*i]
+            next_b1 = next_b1 | config.pages_b[2*i+1]
+            next_enabled0 = next_enabled0 | ((2*i) < config.page_count)
+            next_enabled1 = next_enabled1 | ((2*i+1) < config.page_count)
+    a0 = next_a0
+    a1 = next_a1
+    b0 = next_b0
+    b1 = next_b1
+    enabled0 = next_enabled0
+    enabled1 = next_enabled1
     if start:
         codepoint = cp
-        pair = 0
-        busy = 1
         selected_a = 0
         selected_b = 0
         present = 0

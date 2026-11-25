@@ -1,4 +1,4 @@
-"""Workspace commands for the demand-driven RD02 / RFV2 target."""
+"""Workspace commands for the demand-driven RD03 / RFV2 target."""
 import hashlib
 import json
 from pathlib import Path
@@ -8,6 +8,7 @@ import subprocess
 from fpga.workspace import fpgatool_command
 from fpga.font_v2 import load_font, DEFAULT_FONT, FONT_FILENAME
 from fpga.demand_compile import compile_scene, decode_scene, FILENAME
+from fpga.demand_layout import font_layout_signature
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = 'raster_demand'
@@ -48,15 +49,17 @@ def finish_build(tool_root, staging):
     return info
 
 
-def scene_bytes(args):
+def scene_bytes(args, font):
     if args.binary:
         binary = args.binary.read_bytes()
-        decode_scene(binary)
+        image = decode_scene(binary)
+        if image.texts and image.font_layout != font_layout_signature(font):
+            raise ValueError('RD03 line ranges require the font layout used for export')
         return binary
     script = ('import {compileScene} from "./scene-model.js"; '
               'console.log(JSON.stringify(compileScene(await Bun.file(process.argv[1]).json())));')
     spec = json.loads(subprocess.check_output(['bun', '-e', script, str(args.scene.resolve())], cwd=ROOT, text=True))
-    return compile_scene(spec).to_bytes()
+    return compile_scene(spec, font).to_bytes()
 
 
 def run(args):
@@ -69,7 +72,7 @@ def run(args):
     if args.action == 'export':
         from fpga.backend import OUTPUT
         import tempfile
-        binary = scene_bytes(args)
+        binary = scene_bytes(args, font)
         image = decode_scene(binary)
         OUTPUT.mkdir(exist_ok=True)
         with tempfile.NamedTemporaryFile(prefix='d-programs-', suffix='.bin', dir=OUTPUT, delete=False) as stream:
@@ -84,7 +87,7 @@ def run(args):
     if args.action == 'sim':
         from fpga.hdl_capture import capture
         from fpga.demand_verify import compare
-        binary = scene_bytes(args)
+        binary = scene_bytes(args, font)
         (staging/'fpga/demand-scene.bin').write_bytes(binary)
         (staging/'fpga/font.bin').write_bytes(font.binary)
         entry = staging/('raster_demand_boot_capture.py' if args.boot else 'raster_demand_capture.py')

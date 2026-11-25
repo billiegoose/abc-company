@@ -4,6 +4,7 @@ import {prepareObjectEditorScene,setCanvasSize} from './scene-model.js';
 import {createSceneEditor} from './scene-editor.js';
 import {createSceneHistory} from './scene-history.js';
 import {createRasterSimulator} from './raster-simulator.js';
+import {createFpgaControls} from './fpga/controls.js';
 import {requestedSceneName,hasSceneParameter,syncSceneUrl,appPath} from './scene-url.js';
 
 const $=id=>document.getElementById(id);
@@ -51,6 +52,7 @@ function setSceneFileBusy(busy){sceneFileBusy=busy;syncFileUI();}
 function sceneChanged(){
   sceneRevision++;
   sceneDirty=snapshot()!==savedSnapshot;
+  fpga.markDirty();
   simulator.markDirty();
   syncResolutionUI();
   syncFileUI();
@@ -81,6 +83,7 @@ function newScene(){
   sceneRevision++;
   history.reset();
   editor.clearSelection();
+  fpga.markDirty();
   simulator.markDirty();
   syncResolutionUI();
   syncFileUI();
@@ -109,6 +112,7 @@ async function loadScene(name){
     sceneRevision++;
     history.reset();
     editor.clearSelection();
+    fpga.markDirty();
     simulator.markDirty();
     syncResolutionUI();
     sceneStatus(`Opened ${savedName}.json`);
@@ -154,7 +158,6 @@ function saveScene(){
 }
 function setMode(target){
   $('editor-controls').hidden=target!=='editor';
-  $('simulator-controls').hidden=target!=='simulator';
   $('editor-view').hidden=target!=='editor';
   $('simulator-view').hidden=target!=='simulator';
   for(const [id,mode] of [['back-to-editor','editor'],['run-simulator','simulator']]){
@@ -174,7 +177,11 @@ const history=createSceneHistory({
   onStateChange(){editor?.updateHistoryControls();}
 });
 editor=createSceneEditor({getScene,history,onSimulate(){setMode('simulator');}});
-const simulator=createRasterSimulator({getScene,onEditor:()=>setMode('editor')});
+const fpga=createFpgaControls({getScene,onEngineChange(){
+  simulator.markDirty();
+  if(!$('simulator-view').hidden)void simulator.open();
+}});
+const simulator=createRasterSimulator({getScene,getEngine:()=>fpga.engine,onEditor:()=>setMode('editor')});
 editor.setOnTextInput(sceneChanged);
 
 resolutionPicker.addEventListener('change',()=>{

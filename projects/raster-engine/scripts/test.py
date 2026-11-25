@@ -24,7 +24,8 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_demand_pixels.DemandPixelHardwareTests',
             'fpga.test_demand_engine.DemandEngineHardwareTests',
             'fpga.test_demand_loader.DemandLoaderHardwareTests',
-            'fpga.test_demand_assets.DemandAssetHardwareTests']
+            'fpga.test_demand_assets.DemandAssetHardwareTests',
+            'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests']
 
 
 def run_suite(names):

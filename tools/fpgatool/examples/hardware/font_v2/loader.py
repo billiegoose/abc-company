@@ -20,6 +20,10 @@ class font_v2_load_t(NamedTuple):
     write_enable: uint1_t
     write_address: uint10_t
     write_data: uint32_t
+    glyph_count: uint9_t = 0
+    crop_count: uint6_t = 0
+    row_bytes: uint12_t = 0
+    pattern_count: uint10_t = 0
 
 
 @hw_func
@@ -41,6 +45,9 @@ def _consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
     error: Reg[uint1_t] = 0
     used_words: Reg[uint11_t] = 0
     glyph_count: Reg[uint9_t] = 0
+    crop_count: Reg[uint6_t] = 0
+    row_bytes: Reg[uint12_t] = 0
+    pattern_count: Reg[uint10_t] = 0
     # Cache table capacities at their base words. Count validation then needs
     # a comparison, rather than rounding + adding a base + comparing in one tick.
     metadata_capacity: Reg[uint11_t] = 0
@@ -57,6 +64,9 @@ def _consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
     saved_error: uint1_t = error
     saved_used_words: uint11_t = used_words
     saved_glyph_count: uint9_t = glyph_count
+    saved_crop_count: uint6_t = crop_count
+    saved_row_bytes: uint12_t = row_bytes
+    saved_pattern_count: uint10_t = pattern_count
     saved_packed_map_limit: uint11_t = packed_map_limit
     saved_overlay_map_limit: uint11_t = overlay_map_limit
     # Validate each field in parallel, then reduce the registered fault bits.
@@ -121,6 +131,12 @@ def _consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
             pattern_capacity = saved_used_words - uint11_t(word)
         if slot[10]:
             glyph_count = uint9_t(word)
+        if slot[11]:
+            crop_count = uint6_t(word)
+        if slot[12]:
+            row_bytes = uint12_t(word)
+        if slot[13]:
+            pattern_count = uint10_t(word)
         if slot[14]:
             config.spacing = uint5_t(word)
         if slot[15]:
@@ -159,7 +175,9 @@ def _consume_font_word(word: uint32_t, valid: uint1_t, io_error: uint1_t,
         saved_error = 0
     return font_v2_load_t(config=saved_config, ready=saved_ready, error=saved_error,
                           write_enable=write_enable, write_address=write_address,
-                          write_data=word)
+                          write_data=word, glyph_count=saved_glyph_count,
+                          crop_count=saved_crop_count, row_bytes=saved_row_bytes,
+                          pattern_count=saved_pattern_count)
 
 
 @hw_func
@@ -197,11 +215,13 @@ class font_v2_boot_t(NamedTuple):
     done: uint1_t
 
 
-def make_font_loader(filename: str):
+def make_font_loader(filename: str, *, finish_copy=None, validate_copy=None):
     """Create a font loader that opens this filename at boot and each reload.
 
     The resolved immutable file is reused for preflight and vblank copy. Only
     the proxy's reload pulse requests a new lookup; rendering uses active BRAM.
+    A format adapter can validate parsed layout and finish an in-place
+    conversion under the same blanking deadline before publication.
     """
     read_file = make_file_reader(filename)
 
@@ -222,6 +242,7 @@ def make_font_loader(filename: str):
         active_ready: Reg[uint1_t] = 0
         update_error: Reg[uint1_t] = 0
         runtime_copy: Reg[uint1_t] = 0
+        profile_ok: Reg[uint1_t] = 0
         assembled: Reg[uint32_t] = 0
         byte_index: Reg[uint2_t] = 0
         word: Reg[uint32_t] = 0
@@ -239,7 +260,18 @@ def make_font_loader(filename: str):
         parse_word = word
         parse_valid = word_valid
         word_valid = 0
-        timed_out: uint1_t = (cycle_phase == 6) & runtime_copy & blank_deadline
+        postprocessing: uint1_t = cycle_phase == 9
+        timed_out: uint1_t = ((cycle_phase == 6) | postprocessing) & runtime_copy & blank_deadline
+        profile_valid: uint1_t = 1
+        if validate_copy is not None:
+            profile_valid = profile_ok
+            profile_ok = validate_copy(parsed)
+        finished: uint1_t = 0
+        failed: uint1_t = 0
+        if finish_copy is not None:
+            conversion = finish_copy(parsed, postprocessing, timed_out)
+            finished = conversion.done
+            failed = conversion.error
         reading: uint1_t = (cycle_phase == 3) | (cycle_phase == 6)
         file = read_file(dq, uint1_t(cycle_phase == 0), parser_reset,
                          uint24_t(0), uint13_t(HEADER_BYTES + 4096),
@@ -276,7 +308,11 @@ def make_font_loader(filename: str):
                 update_error = 1
                 phase = 8
             elif parsed.ready & (~file.busy):
-                phase = 4
+                if profile_valid:
+                    phase = 4
+                else:
+                    update_error = 1
+                    phase = 8
         elif cycle_phase == 4:
             # Bootstrap has no visible old font to preserve. Live replacement must
             # begin at the first blank line, never partway through the interval.
@@ -287,13 +323,22 @@ def make_font_loader(filename: str):
         elif cycle_phase == 5:
             phase = 6
         elif cycle_phase == 6:
-            if parsed.error | file.error | timed_out:
+            if parsed.error | file.error | timed_out | (parsed.ready & (~profile_valid)):
                 # A failed in-place copy cannot restore the previous BRAM. Keep
                 # the display disabled until a subsequent successful upload.
                 active_ready = 0
                 update_error = 1
                 phase = 8
             elif parsed.ready & (~file.busy):
+                if finish_copy is None:
+                    phase = 7
+                else:
+                    phase = 9
+        elif cycle_phase == 9:
+            if timed_out | failed:
+                update_error = 1
+                phase = 8
+            elif finished:
                 phase = 7
         elif cycle_phase == 7:
             active_config = parsed.config

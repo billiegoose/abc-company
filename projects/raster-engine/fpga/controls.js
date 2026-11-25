@@ -1,15 +1,15 @@
 /* Export/upload always snapshots the current editor scene, including unsaved edits. */
 import {appPath} from '../scene-url.js';
-export function createFpgaControls({getScene,defaultEngine='demand'}){
+export function createFpgaControls({getScene,defaultEngine='demand',onEngineChange}){
   const button=document.getElementById('fpga-program');
   const status=document.getElementById('fpga-status');
   const download=document.getElementById('fpga-download');
   const engine=document.createElement('select');
   engine.id='fpga-engine';engine.setAttribute('aria-label','FPGA engine');
-  for(const [value,label] of [['demand','Demand-driven text'],['baked','Baked X programs'],['scene','Legacy RECT + TEXT']]){
+  for(const [value,label] of [['demand','Demand-driven text'],['baked','Baked X programs']]){
     const option=document.createElement('option');option.value=value;option.textContent=label;engine.append(option);
   }
-  engine.value=defaultEngine;button.before(engine);
+  engine.value=defaultEngine==='baked'?'baked':'demand';button.before(engine);
   let busy=false,revision=0;
   function update(){
     const scene=getScene();
@@ -18,14 +18,12 @@ export function createFpgaControls({getScene,defaultEngine='demand'}){
     engine.disabled=busy;
     engine.title=engine.value==='demand'
       ? 'RD03 text wraps at whole-glyph boundaries and explicit newlines. The text-box height clips later lines. Rectangles use square corners and the initial palette; upper text suppresses lower text.'
-      : engine.value==='scene'
-        ? 'Legacy RECT + TEXT engine. Select only if matching firmware is installed.'
-        : 'Baked X-program engine. Requires a constant palette and matching firmware.';
+      : 'Baked X-program engine. Requires a constant palette and matching firmware.';
     button.title=supported?(engine.value!=='baked'?'Compile text/rectangle programs and upload them to the Basys 3':'Save a baked .bin and upload it to the Basys 3'):
-      (engine.value!=='baked'?'Dynamic RECT + TEXT requires a 1920 × 1080 scene':
+      (engine.value!=='baked'?'Demand-driven text requires a 1920 × 1080 scene':
         'FPGA ROM v1 requires a 1920 × 1080 scene with a constant palette');
   }
-  engine.addEventListener('change',()=>{revision++;update();});
+  engine.addEventListener('change',()=>{revision++;update();onEngineChange?.();});
   button.addEventListener('click',async()=>{
     if(busy||button.disabled)return;
     busy=true;update();
@@ -46,7 +44,7 @@ export function createFpgaControls({getScene,defaultEngine='demand'}){
           (data.filename?' · The .bin file was saved.':'')+changed;
         status.title=data.log||'';
       }else{
-        const content=data.engine==='demand'?`${data.nodes.toLocaleString()} scene nodes · ${data.textObjects.toLocaleString()} text objects`:data.engine==='scene'?`${data.primitives.toLocaleString()} RECT/glyph records · ${data.glyphs.toLocaleString()} glyphs`:
+        const content=data.engine==='demand'?`${data.nodes.toLocaleString()} scene nodes · ${data.textObjects.toLocaleString()} text objects`:
           `${data.runs.toLocaleString()} runs`;
         status.textContent=`Uploaded ${content} · ${data.bytes.toLocaleString()} bytes`+changed;
         status.title=data.log||'';

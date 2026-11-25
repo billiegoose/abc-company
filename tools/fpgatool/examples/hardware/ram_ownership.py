@@ -151,8 +151,8 @@ def make_clock_owned_ram(elem_t, size, ports=('rw', 'r'), init=None, block=False
     """Two physical ports, one copy, one external ownership-group clock.
 
     Invoke unconditionally in the computer domain. The group's clock comes
-    from select_memory_clock(). Use a 180-degree computer-side memory clock
-    for write setup/hold margin, and the ordinary display clock while rendering.
+    from select_memory_clock(). Choose the computer-side clock phase to meet
+    write setup and hold, and use the ordinary display clock while rendering.
     Requests come from registers in their owner's domain. Both grants must be
     low during clock/address handoff; the storage has one owner-clock read
     latency. Inactive owners ignore responses. No payload buffering is added.

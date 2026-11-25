@@ -4,13 +4,13 @@ import unittest
 
 from fpga.test_hardware import AVAILABLE, HardwareTests as _Base
 from fpga.demand import Program
-from fpga.demand_compile import compile_scene, unpack_text
+from fpga.demand_compile import compile_scene, reference_scene, unpack_text
 from fpga.test_demand_compile import scene
 
 if AVAILABLE:
     import pypeline as p
     from fpga.demand_y import make_demand_y, y_upload_t
-    from fpga.demand_x import x_command_t, SOLID, TEXT, END
+    from fpga.demand_x import x_command_t, SOLID, TEXT, END, TEXT_LEAD
 
 
 class DemandYHardwareTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class DemandYHardwareTests(unittest.TestCase):
         image = compile_scene(spec)
         reader = make_demand_y(image)
         upload = p.sim_zero(y_upload_t)
-        model = Program(spec)
+        model = Program(reference_scene(image))
         all_texts = sorted((n for events in model.events.values() for op, n in events
                             if op == 'ENTER' and n.text), key=lambda n: (n.layer, n.order))
         descriptors = {n.key: unpack_text(w) for n, w in zip(all_texts, image.texts)}
@@ -37,13 +37,13 @@ class DemandYHardwareTests(unittest.TestCase):
             for ins in model.instructions():
                 kw = dict(op=SOLID, length=ins.right-ins.left, layer=ins.layer,
                           background=0, text_start=0, text_end=0, text_width=0,
-                          skip=0, row_y=0)
+                          skip=0, row_y=0, paint_x=ins.left)
                 if ins.op == 'TEXT':
                     n = ins.node
                     d = descriptors[n.key]
                     kw.update(op=TEXT, background=ins.background, text_start=d['first'],
                               text_end=d['end'], text_width=n.width, skip=ins.left-n.left,
-                              row_y=n.row)
+                              row_y=n.row, issue_x=max(0, ins.left-TEXT_LEAD))
                 expected.append(tuple(x_command_t(**kw)))
             expected.append(tuple(p.sim_zero(x_command_t)._replace(op=END)))
             p.sim_call(reader, row, len(image.edges), upload, 1, 0, 0)

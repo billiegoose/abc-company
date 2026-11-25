@@ -63,7 +63,7 @@ test('demand export retains raw text in its own downloadable scene format',async
     expect(data.fileName).toBe('demand-scene.bin');
     const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
-    expect(bytes.subarray(0,4).toString()).toBe('RD02');
+    expect(bytes.subarray(0,4).toString()).toBe('RD03');
     expect(bytes.readUInt32LE(0x1500)).toBe(65);
     expect(bytes.readUInt32LE(0x1508)).toBe(0x2500);
   }finally{await unlink(data.path);}
@@ -100,7 +100,7 @@ test('concurrent FPGA programming is serialized',async()=>{
   release();expect((await first).status).toBe(200);
 });
 
-test('simulator upload snapshots unsaved edits, reports changes and restores the button',async()=>{
+test('shared upload snapshots unsaved edits, reports changes and restores the button',async()=>{
   const dom=new JSDOM('<button id="fpga-program"></button><span id="fpga-status"></span><a id="fpga-download" hidden></a>');
   const previous={document:globalThis.document,fetch:globalThis.fetch};
   globalThis.document=dom.window.document;
@@ -126,24 +126,24 @@ test('simulator upload snapshots unsaved edits, reports changes and restores the
   }finally{globalThis.document=previous.document;globalThis.fetch=previous.fetch;dom.window.close();}
 });
 
-test('dynamic selector snapshots its format and accepts palette events',async()=>{
+test('demand selector snapshots its format and accepts palette events',async()=>{
   const dom=new JSDOM('<button id="fpga-program"></button><span id="fpga-status"></span><a id="fpga-download" hidden></a>');
   const previous={document:globalThis.document,fetch:globalThis.fetch};
   globalThis.document=dom.window.document;
   let captured;
   globalThis.fetch=async(_path,options)=>{
     captured=JSON.parse(options.body);
-    return {ok:true,json:async()=>({ok:true,engine:'scene',primitives:3,glyphs:2,bytes:1234})};
+    return {ok:true,json:async()=>({ok:true,engine:'demand',nodes:3,textObjects:2,bytes:1234})};
   };
   try{
     const source=scene();source.paletteEvents=[{y:10,layer:1,color:'#ff0000'}];
-    createFpgaControls({getScene:()=>source,defaultEngine:'scene'});
+    createFpgaControls({getScene:()=>source,defaultEngine:'demand'});
     const button=document.getElementById('fpga-program');
     expect(button.disabled).toBe(false);
     button.click();
     for(let n=0;n<20&&button.disabled;n++)await new Promise(resolve=>setTimeout(resolve,0));
-    expect(captured.engine).toBe('scene');
-    expect(document.getElementById('fpga-status').textContent).toContain('3 RECT/glyph records');
+    expect(captured.engine).toBe('demand');
+    expect(document.getElementById('fpga-status').textContent).toContain('3 scene nodes');
     const selector=document.getElementById('fpga-engine');selector.value='baked';
     selector.dispatchEvent(new dom.window.Event('change'));
     expect(button.disabled).toBe(true);

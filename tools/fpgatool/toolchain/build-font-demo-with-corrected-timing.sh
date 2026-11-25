@@ -5,13 +5,18 @@
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
-OUT="$ROOT/build/basys3/vga_uart_1920_1080_font_v2_demo"
+case "${1:-}" in
+  "") demo=vga_uart_1920_1080_font_v2_demo ;;
+  --packed) demo=vga_uart_1920_1080_font_v2_packed ;;
+  *) echo "usage: $0 [--packed]" >&2; exit 2 ;;
+esac
+OUT="$ROOT/build/basys3/$demo"
 export FPGA_TOOL_CHIPDB_DIR="$ROOT/build/font-v2-timingdb"
 # The filename loader, shared initializer and live-flash proxy pass with seed 2.
 export PIPELINEC_OPEN_TOOLS_SEED="${PIPELINEC_OPEN_TOOLS_SEED:-2}"
 python3 scripts/build_font_v2_timing_db.py --output "$FPGA_TOOL_CHIPDB_DIR"
 bash toolchain/build-pipelinec.sh /opt/PipelineC \
-    "$ROOT/examples/vga_uart_1920_1080_font_v2_demo.py" "$OUT" \
+    "$ROOT/examples/$demo.py" "$OUT" \
     boards/basys3/pins.xdc xc7a35tcpg236-1 xc7a35tcpg236.bin --comb
 timing_log="$OUT/pipelinec/top/open_tools_final"
 if [ "$PIPELINEC_OPEN_TOOLS_SEED" != 1 ]; then
@@ -23,8 +28,11 @@ import re
 import sys
 from fpgatool import validate_final_timing
 log = Path(sys.argv[1])
-if not re.search(r"Max frequency for clock\s+'clk_148p5':", log.read_text()):
+report = log.read_text()
+if not re.search(r"Max frequency for clock\s+'clk_148p5':", report):
     raise SystemExit(f'Missing final pixel-clock timing report: {log}')
 validate_final_timing(log)
+if 'Warning: Hold/min time violation' in report:
+    raise SystemExit(f'Final font-v2 route reported a hold violation: {log}')
 print('Final font-v2 route passes timing.')
 PY

@@ -7,7 +7,7 @@ let moduleInstance=0;
 async function appHarness(url,{scenes=['first','second','My Scene'],failLoad=null}={}){
   const dom=new JSDOM(readFileSync(new URL('./index.html',import.meta.url),'utf8'),{url});
   const originals=Object.fromEntries(['window','document','Option','fetch'].map(key=>[key,globalThis[key]]));
-  const requests=[],runs=[];
+  const requests=[],runs=[],uploads=[];
   let scrollCalls=0;
   const store=new Map(scenes.map(name=>[name,blankScene()]));
   const $=id=>dom.window.document.getElementById(id);
@@ -24,6 +24,10 @@ async function appHarness(url,{scenes=['first','second','My Scene'],failLoad=nul
   globalThis.fetch=async (path,options={})=>{
     requests.push({path,method:options.method??'GET'});
     const json=(data,status=200)=>({ok:status<400,status,json:async()=>data});
+    if(path==='/api/fpga/program'){
+      uploads.push(JSON.parse(options.body));
+      return json({ok:true,engine:'demand',nodes:1,textObjects:0,bytes:1234,downloadUrl:'/api/fpga/download/test.bin'});
+    }
     if(path==='/api/run'){
       runs.push(JSON.parse(options.body));
       return json({backend:'python',width:4,height:4,program:[{op:'WAIT_Y',y:0},{op:'HALT'}],
@@ -55,7 +59,7 @@ async function appHarness(url,{scenes=['first','second','My Scene'],failLoad=nul
     }
     throw Error('Timed out waiting for app to update: '+$('scene-file-status').textContent);
   };
-  return {dom,$,requests,runs,store,waitFor,scrollCalls:()=>scrollCalls,
+  return {dom,$,requests,runs,uploads,store,waitFor,scrollCalls:()=>scrollCalls,
     cleanup(){for(const [key,value] of Object.entries(originals))globalThis[key]=value;dom.window.close();}
   };
 }
@@ -152,5 +156,40 @@ test('Simulate runs the selected demand reference automatically at row zero and 
     await h.waitFor(()=>h.runs.length===2&&h.$('stats').hidden);
     expect(h.runs).toHaveLength(2);
     expect(h.runs[1].scene.shapes).toHaveLength(1);
+  }finally{h.cleanup();}
+});
+
+
+test('Edit uploads the current unsaved scene without running simulation; controls are shared across views',async()=>{
+  const h=await appHarness('http://localhost/?scene=first.json');
+  try{
+    await h.waitFor(()=>h.$('saved-scenes').value==='first');
+    const button=h.$('fpga-program'),selector=h.$('fpga-engine');
+    expect(button.closest('[hidden]')).toBeNull();
+    expect([...selector.options].map(o=>o.value)).toEqual(['demand','baked']);
+    h.$('scene-resolution').value='1920x1080';
+    h.$('scene-resolution').dispatchEvent(new h.dom.window.Event('change'));
+    h.$('add-rect').click();
+    expect(button.disabled).toBe(false);
+    button.click();
+    await h.waitFor(()=>h.$('fpga-status').textContent.startsWith('Uploaded'));
+    expect(h.uploads).toHaveLength(1);
+    expect(h.uploads[0].engine).toBe('demand');
+    expect(h.uploads[0].scene.shapes).toHaveLength(1);
+    expect(h.runs).toHaveLength(0);
+    expect(h.$('editor-view').hidden).toBe(false);
+    expect(h.$('simulator-view').hidden).toBe(true);
+    expect(h.$('fpga-download').hidden).toBe(false);
+    h.$('run-simulator').click();
+    await h.waitFor(()=>h.runs.length===1&&h.$('stats').hidden);
+    expect(h.$('fpga-program')).toBe(button);
+    expect(button.closest('[hidden]')).toBeNull();
+    selector.value='baked';
+    selector.dispatchEvent(new h.dom.window.Event('change'));
+    await h.waitFor(()=>h.runs.length===2&&h.$('stats').hidden);
+    expect(h.runs[1].backend).toBe('python');
+    h.$('back-to-editor').click();
+    expect(selector.value).toBe('baked');
+    expect(button.closest('[hidden]')).toBeNull();
   }finally{h.cleanup();}
 });

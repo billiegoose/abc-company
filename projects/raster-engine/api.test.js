@@ -10,8 +10,8 @@ test('legacy and demand-driven references are available',()=>{
 test('demand preview retains executable TEXT and hides lower text through spaces',()=>{
   const source={width:32,height:40,palette:Array(64).fill('#ffffff'),paletteEvents:[],
     shapes:[{id:1,x:0,y:0,w:32,h:40,layer:2}],
-    texts:[{id:2,x:0,y:0,w:8,h:40,layer:5,buffer_ptr:'lower'},
-           {id:3,x:0,y:0,w:8,h:40,layer:8,buffer_ptr:'upper'}],
+    texts:[{id:2,x:0,y:0,w:16,h:40,layer:5,buffer_ptr:'lower'},
+           {id:3,x:0,y:0,w:16,h:40,layer:8,buffer_ptr:'upper'}],
     textBuffers:{lower:'BB',upper:' '}};
   const result=runBackend({backend:'demand',scene:source});
   expect(result.scanlines[13].row.slice(0,8)).toEqual(Array(8).fill(2));

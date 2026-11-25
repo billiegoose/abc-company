@@ -153,6 +153,25 @@ its web and legacy BRAM exports. The profile supports 256 global glyph IDs
 two pattern banks, 2,048 row bytes, spacing 0–31, and eight Unicode pages.
 Unsupported fonts fail export rather than silently truncating fields.
 
+### Packed hot-reload experiment
+
+`examples/vga_uart_1920_1080_font_v2_packed.py` uses the same 32-bit RFV2
+file on disk. After the validated copy, it repacks the two Unicode maps
+in place, then widens the glyph descriptors in the same 1024 × 36 font BRAM.
+Row IDs, kerning, and the 21-bit row patterns retain their original addresses.
+The packed reader uses six font reads per glyph with a three-clock issue
+interval and feeds the existing small UART/VGA pixel FIFO.
+
+This experiment accepts the ordered RFV2 tables with a `U+00xx` map overlaid
+on the first 256 pattern words and a `U+25xx` direct map of up to 15 glyphs.
+Layout preflight rejects other RFV2 profiles before touching the active font.
+The renderer remains parked until conversion completes. The existing blanking
+deadline also covers conversion, and an interrupted conversion requires a
+successful replacement before the display resumes.
+
+From the `./fpga shell` environment, build with the corrected timing model
+using `bash toolchain/build-font-demo-with-corrected-timing.sh --packed`.
+
 ### Flash binary ABI
 
 `RED2-Regular-v2.bin` is **4,256 bytes**: a fixed 160-byte header followed by

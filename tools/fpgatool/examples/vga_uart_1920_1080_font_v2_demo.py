@@ -8,10 +8,13 @@ and a small pixel FIFO.
 # pyright: reportInvalidTypeForm=none
 from pypeline import *
 from vga.types import vga_12bpp_t
+from hardware.font_v2.types import glyph_row_t, font_v2_config_t
+from hardware.vga_uart_font_v2_pixels import uart_glyph_request_t
 import fpgatool_board.basys3.part35t
 import fpgatool_board.basys3.vga as board_vga
 import fpgatool_board.basys3.uart as board_uart
 import hardware.vga_uart_font_v2_pixels as renderer
+from hardware.font_v2.renderer import read_glyph_row
 from hardware.font_v2.memory import make_font_v2_rom
 from hardware.font_v2.loader import load_font_from_file
 import fpgatool_board.basys3.qspi as board_qspi
@@ -23,19 +26,24 @@ font_write_address: Wire[uint10_t]
 font_write_data: Wire[uint32_t]
 font_read_enable: Wire[uint1_t]
 
+font_request_a: Wire[uint10_t]
+font_request_b: Wire[uint10_t]
+font_response_a: Wire[uint32_t]
+font_response_b: Wire[uint32_t]
+
 
 @MAIN(148.5)
 def font_v2_memory_clock():
-    address: uint10_t = renderer.font_request_a
+    address: uint10_t = font_request_a
     write_data: uint32_t = 0
     if font_write_enable:
         address = font_write_address
         write_data = font_write_data
     result = _font(_font.p0_in_t(addr=address, wr_data=write_data,
                                 wr_en=font_write_enable, valid=font_read_enable | font_write_enable),
-                   _font.p1_in_t(addr=renderer.font_request_b, valid=font_read_enable))
-    renderer.font_response_a = result.p0.rd_data
-    renderer.font_response_b = result.p1.rd_data
+                   _font.p1_in_t(addr=font_request_b, valid=font_read_enable))
+    font_response_a = result.p0.rd_data
+    font_response_b = result.p1.rd_data
 
 from hardware.uart_diagnostics import uart_diagnostics
 import fpgatool_board.basys3.leds as board_leds
@@ -83,8 +91,6 @@ def vga_uart_1920_1080_font_v2_demo():
     blank_deadline: Reg[uint1_t] = 0
     boot = load_font_from_file(dq, blank_start, blank_deadline,
                                board_live_flash.reload_request, board_live_flash.clear_error)
-    blank_start = renderer.font_blank_start
-    blank_deadline = renderer.font_blank_deadline
     live = board_live_flash.proxy(boot.flash, live_flash_application_t(
         ready=boot.font.ready, busy=boot.busy, quiescent=~boot.busy,
         done=boot.done, error=boot.font.error), dq[1])
@@ -109,7 +115,12 @@ def vga_uart_1920_1080_font_v2_demo():
     write_enable = boot.font.write_enable
     write_address = boot.font.write_address
     write_data = boot.font.write_data
-    status = renderer.uart_text_scanout(board_uart.RsRx, boot.font.config, boot.font.ready)
+    uart_font_ready = boot.font.ready
+    uart_font_config = boot.font.config
+    status = renderer.uart_text_scanout(board_uart.RsRx, boot.font.ready, uart_glyph, uart_glyph_valid)
+    uart_memory_request = status.glyph
+    blank_start = status.glyph.blank_start
+    blank_deadline = status.glyph.blank_deadline
     if locked:
         px = status.video
     diag = uart_diagnostics(board_uart.RsRx, locked, status.received,
@@ -143,3 +154,32 @@ def vga_uart_1920_1080_font_v2_demo():
     board_seven_segment.CF = diag.segments[5]
     board_seven_segment.CG = diag.segments[6]
     board_seven_segment.DP = ~status.underflow
+
+
+uart_memory_request: Wire[uart_glyph_request_t]
+uart_text_address: Wire[uint11_t]
+uart_text_response: Wire[uint24_t]
+uart_font_ready: Wire[uint1_t]
+uart_font_config: Wire[font_v2_config_t]
+uart_glyph: Wire[glyph_row_t]
+uart_glyph_valid: Wire[uint1_t]
+
+
+@MAIN(148.5)
+def glyph_read_clock():
+    req = uart_memory_request
+    glyph = read_glyph_row(uart_font_config, uart_font_ready, uart_text_response, font_response_a, font_response_b,
+        req.y, req.limit, req.first, int13_t(renderer.MARGIN_X), req.start, req.stop, req.take,
+        uint1_t(0), uint1_t(0))
+    font_request_a = glyph.font_address_a
+    font_request_b = glyph.font_address_b
+    uart_text_address = uint11_t(glyph.text_address)
+    uart_glyph = glyph.row
+    uart_glyph_valid = glyph.valid
+
+
+@MAIN(148.5)
+def text_memory_clock():
+    req = uart_memory_request
+    uart_text_response = renderer.text_memory(req.text_write_address, req.text_write_data,
+                                              req.text_write_enable, uart_text_address)

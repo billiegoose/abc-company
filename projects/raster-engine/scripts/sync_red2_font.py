@@ -86,7 +86,7 @@ def main():
     css_version = sha256(css.encode('utf-8')).hexdigest()[:12]
     index = ROOT / 'index.html'
     page = index.read_text(encoding='utf-8')
-    pattern = r'(/fonts/red2-font\.css)(?:\?v=[a-f0-9]+)?'
+    pattern = r'((?:\./|/)?fonts/red2-font\.css)(?:\?v=[a-f0-9]+)?'
     next_page, replaced = re.subn(pattern, lambda match: match.group(1) + '?v=' + css_version, page)
     if replaced != 1:
         raise ValueError('Expected one font stylesheet reference in index.html')

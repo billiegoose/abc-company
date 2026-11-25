@@ -21,7 +21,7 @@ from fpga.demand_assets import load_shared_demand
 from fpga.demand_loader import demand_load_t
 from fpga.demand_y import y_upload_t
 from fpga.loader import load_t
-from fpga.demand_engine import make_demand_engine
+from fpga.demand_engine import demand_font_t, make_demand_engine
 from fpga.scene_live import observe_quiescent, register_status, parked_flash
 from fpga.board import write_video
 
@@ -30,7 +30,9 @@ from hardware.ram_ownership import (make_ram_ownership, select_memory_clock,
 import fpga.demand_memory as memory
 
 _clock = make_mmcm_clock(100.0, MmcmStage(27, 4, 5), MmcmStage(11, 2, 5))
-_computer_memory_clock = make_mmcm_clock(100.0, MmcmStage(10, 1, 10, output_phase=180))
+# Give CPU write paths 7.5 ns from launch to the RAM edge, with 2.5 ns
+# from that edge to the next launch. Check both against the routed delays.
+_computer_memory_clock = make_mmcm_clock(100.0, MmcmStage(10, 1, 10, output_phase=270))
 _ownership = make_ram_ownership()
 pixel_clock: Wire[uint1_t] = make_clock(148.5)
 ram_display_clock: Wire[uint1_t]
@@ -38,21 +40,22 @@ ram_computer_clock: Wire[uint1_t]
 ram_computer_locked: AsyncWire[uint1_t]
 pixel_locked: AsyncWire[uint1_t]
 _timing = make_vga_timing(VGA_1920_1080)
-_draw = make_demand_engine(shared_memory=True)
+_draw = make_demand_engine(shared_memory=True, packed=True)
 _file_bus = make_file_arbiter(FONT_FILENAME, SCENE_FILENAME)
 font_request_a: AsyncWire[uint10_t]
 font_request_b: AsyncWire[uint10_t]
-font_response_a: AsyncWire[uint32_t]
-font_response_b: AsyncWire[uint32_t]
+font_response_a: AsyncWire[uint36_t]
+font_response_b: AsyncWire[uint36_t]
 text_request: AsyncWire[uint12_t]
 text_response: AsyncWire[uint24_t]
 gpu_memory_enable: AsyncWire[uint1_t]
+gpu_font_enable: AsyncWire[uint1_t]
 gpu_grant: AsyncWire[uint1_t]
 gpu_release_request: AsyncWire[uint1_t]
 gpu_release_ack: AsyncWire[uint1_t]
 gpu_published: AsyncWire[uint1_t]
 blank_epoch: AsyncWire[uint1_t]
-shared_font: AsyncWire[font_v2_load_t]
+shared_font: AsyncWire[demand_font_t]
 shared_scene: AsyncWire[demand_load_t]
 shared_error: AsyncWire[uint1_t]
 ownership_fault: AsyncWire[uint1_t]
@@ -102,8 +105,10 @@ def demand_flash():
     dq: uint4_t = concat(board_flash.QspiDQ3_I, board_flash.QspiDQ2_I,
                          board_flash.QspiDQ1_I, board_flash.QspiDQ0_I)
     refresh: uint1_t = reload | board_live_flash.reload_request
+    # Port B returns the previous owner-clock read to the in-place converter.
+    repack_data: Feedback[uint36_t]
     boot = load_shared_font(font_file_port, cycle_blank, uint1_t(0), refresh,
-        board_live_flash.clear_error, owner.computer_grant)
+        board_live_flash.clear_error, owner.computer_grant, uint1_t(1), repack_data)
     scene = load_shared_demand(scene_file_port, cycle_blank, refresh,
         board_live_flash.clear_error, owner.computer_grant)
     bus = _file_bus(dq, boot.command, scene.command, board_live_flash.pause)
@@ -113,9 +118,9 @@ def demand_flash():
     assets: demand_load_t = render_assets
     render_font: Reg[font_v2_load_t]
     font: font_v2_load_t = render_font
-    shared_font = font
+    shared_font = demand_font_t(config=boot.packed_config, ready=boot.font.ready)
     shared_scene = assets
-    writing: uint1_t = font.write_enable | assets.palette_write | assets.edge_write | assets.text_write | assets.codepoint_write
+    writing: uint1_t = font.write_enable | boot.packing.write_enable | assets.palette_write | assets.edge_write | assets.text_write | assets.codepoint_write
     if writing:
         quiet = 0
     else:
@@ -123,22 +128,25 @@ def demand_flash():
             quiet = quiet + 1
         if old_quiet >= 2:
             computer_ack = owner.computer_release
-    if (~boot.font.ready) | (~scene.assets.ready):
+    incompatible: uint1_t = boot.font.ready & scene.assets.ready & (scene.assets.text_count != 0) & (
+        scene.assets.font_layout != boot.font_layout)
+    if (~boot.font.ready) | (~scene.assets.ready) | incompatible:
         computer_lease = 1
     elif (~boot.busy) & (~scene.busy):
         computer_lease = 0
     selected_clock: uint1_t = select_memory_clock(ram_computer_clock, ram_display_clock, owner.select_display)
     ports = memory.service(selected_clock, owner.select_display,
         owner.computer_grant, owner.display_grant, font, assets,
-        font_request_a, font_request_b, text_request, gpu_memory_enable)
+        font_request_a, font_request_b, text_request, gpu_memory_enable, boot.packing, gpu_font_enable)
     font_response_a = ports.font_a
     font_response_b = ports.font_b
+    repack_data = ports.font_b
     text_response = ports.codepoints
     render_font = boot.font
     render_assets = scene.assets
     published: uint1_t = synchronize_bit(gpu_published)
     refresh_status = collect_reload(refresh, boot.done, scene.done)
-    error: uint1_t = boot.font.error | scene.error | owner.fault
+    error: uint1_t = boot.font.error | scene.error | owner.fault | incompatible
     shared_error = error
     awaiting_publication: uint1_t = boot.font.ready & scene.assets.ready & (~published) & (~error)
     busy: uint1_t = refresh_status.busy | bus.busy | boot.busy | scene.busy | owner.busy | awaiting_publication
@@ -180,54 +188,66 @@ def demand_engine():
     sig = _timing()
     epoch: Reg[uint1_t] = 0
     blank_epoch = epoch
-    if (sig.pos.x == 0) & (sig.pos.y == 1080):
+    blank_start: Reg[uint1_t] = 0
+    safe_blank: Reg[uint1_t] = 0
+    old_blank_start: uint1_t = blank_start
+    blank: uint1_t = safe_blank
+    blank_start = (sig.pos.x == 0) & (sig.pos.y == 1080)
+    safe_blank = (sig.pos.y >= 1080) & (sig.pos.y < 1123)
+    if old_blank_start:
         epoch = ~epoch
-    blank: uint1_t = (sig.pos.y >= 1080) & (sig.pos.y < 1123)
     acknowledgement: Reg[uint1_t] = 0
     stopping: Reg[uint1_t] = 0
     publishing: Reg[uint1_t] = 1
     active: Reg[uint1_t] = 0
+    capture: Reg[uint1_t] = 0
+    drain_busy: Reg[uint1_t] = 1
     quiet: Reg[uint3_t] = 0
     old_quiet: uint3_t = quiet
     old_active: uint1_t = active
-    font: Reg[font_v2_load_t]
+    capture_now: uint1_t = capture
+    draining: uint1_t = drain_busy
+    font: Reg[demand_font_t]
     assets: Reg[demand_load_t]
-    held_font: font_v2_load_t = font
+    held_font: demand_font_t = font
     held_assets: demand_load_t = assets
-    if (release != acknowledgement) & blank:
+    release_pending: uint1_t = release != acknowledgement
+    capture = grant & publishing & blank & (~stopping) & (~release_pending)
+    if capture:
+        publishing = 0
+    if capture_now:
+        # The computer holds this descriptor from before grant until after
+        # release acknowledgement. A registered strobe fans out to its fields.
+        font = shared_font
+        assets = demand_load_t(ready=shared_scene.ready, error=shared_scene.error,
+            palette_write=0, edge_write=0, text_write=0, codepoint_write=0,
+            index=0, data=0, edge_count=shared_scene.edge_count,
+            text_count=shared_scene.text_count, codepoint_count=shared_scene.codepoint_count)
+        active = 1
+    if release_pending & blank:
         stopping = 1
         active = 0
     if not grant:
         stopping = 0
         publishing = 1
         active = 0
-    elif publishing & blank & (~stopping) & (release == acknowledgement):
-        # Descriptor is held by the computer for the entire display lease.
-        font = font_v2_load_t(config=shared_font.config, ready=shared_font.ready,
-            error=shared_font.error, write_enable=0, write_address=0, write_data=0)
-        assets = demand_load_t(ready=shared_scene.ready, error=shared_scene.error,
-            palette_write=0, edge_write=0, text_write=0, codepoint_write=0,
-            index=0, data=0, edge_count=shared_scene.edge_count,
-            text_count=shared_scene.text_count, codepoint_count=shared_scene.codepoint_count)
-        active = 1
-        publishing = 0
     enabled: uint1_t = old_active & grant & (~fatal) & locked
     upload: y_upload_t = y_upload_t(enable=0, kind=0, index=0, data=0)
     palette = load_t(request=0, address=0, ready=held_assets.ready & enabled,
         error=held_assets.error, run_count=0, palette_write=0, row_write=0,
         run_write=0, index=0, data=0)
-    draw_font = font_v2_load_t(config=held_font.config,
-        ready=held_font.ready & enabled, error=held_font.error,
-        write_enable=0, write_address=0, write_data=0)
+    draw_font = demand_font_t(config=held_font.config, ready=held_font.ready & enabled)
     output = _draw(sig, enabled & held_assets.ready & (~held_assets.error), held_assets.edge_count,
         upload, palette, draw_font, text_response, font_response_a, font_response_b)
     gpu_memory_enable = enabled & held_font.ready
+    gpu_font_enable = output.font_enable
     font_request_a = output.font_address_a
     font_request_b = output.font_address_b
     text_request = output.text_address
     gpu_published = enabled & held_assets.ready & held_font.ready
     gpu_release_ack = acknowledgement
-    if old_active | output.busy | memory.edge_enable | memory.text_enable:
+    drain_busy = output.busy | memory.edge_enable | memory.text_enable
+    if old_active | draining:
         quiet = 0
     else:
         if quiet < 7:

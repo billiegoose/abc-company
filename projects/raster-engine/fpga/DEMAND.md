@@ -1,64 +1,50 @@
-# Demand-driven single-line Raster: RD02 + RFV2
+# Demand-driven Raster with wrapped RFV2 text
 
-This is the replacement compositor. Select **Demand-driven text** in the editor.
-Each text buffer is one unwrapped line. Newline and other control characters are
-ignored; width clips the line horizontally. There is no line seeking, wrapping,
-or vertical line advance. Y selects glyph row N directly. Rows N >= 32 contain
-no ink until the declared END_TEXT removes the node.
+The scene compiler lays out each text box at its declared width using the
+selected RFV2 font. It starts a fresh line after a newline or before the next
+whole glyph would extend past the box. Placement considers both preceding
+glyphs and preserves spaces. The text box height clips the final line.
 
 ```mermaid
 flowchart LR
-    S["RD02: bounds, raw Unicode, TEXT pointers"] --> Y["Y: lifetimes, span ownership, row N"]
-    Y --> X["Mixed X: SOLID / TEXT(layer, pointer, N, width)"]
-    X --> T["One RFV2 engine: single-line lookup, kerning, glyph rows"]
-    F["Named RFV2 font RAM"] --> T
-    T --> P["Clipped eight-pixel mask packets + row/epoch tags"]
-    X --> P
-    P --> B["Two scanline packet buffers"]
-    B --> V["Palette lookup + 148.5 MHz VGA"]
+    S["RD03 visual lines and shared Unicode"] --> Y["Y resolves visible spans"]
+    Y --> X["X issues text ahead of ordered paint"]
+    X --> F["Queued six-read RFV2 glyph pipeline"]
+    F --> X
+    X --> P["Clipped pixel packets"]
+    P --> V["148.5 MHz VGA scanout"]
 ```
 
-Only the highest text span is evaluated at an X position. Spaces and transparent
-bits reveal the highest solid background, never lower text. Solids at the same
-or higher layer cover text. Equal-layer text ties use later program order.
-Disjoint text spans work normally. The declared text lifetime still owns its
-span on blank glyph rows; it does not expose lower text before END_TEXT.
-Future shadows could reuse one text mask with buffering; SHADOW is not implemented.
+Each visual line records its origin, actual width, vertical lifetime, layer,
+and exclusive Unicode range. Identical source snapshots share buffer storage.
+Y selects the highest text line at each X position. Spaces and transparent
+pixels reveal the highest solid background. Equal-layer text ties use later
+program order. Solid occlusion clips paint against the compiled line and leaves
+its Unicode range intact.
 
-Y walks X-sorted source endpoints, filters their vertical lifetimes and coalesces
-adjacent spans with the same owner. TEXT retains the raw buffer range, clipping
-offset, width and logical row N. X decodes the buffer on the FPGA; the host does
-not expand glyphs. Partial glyphs and kerning overlap are preserved at the right
-clip edge. Y reaching END_TEXT removes the node from the emitted X program.
-The current endpoint walk is bounded, rather than an incremental active-node list.
+X gives text a 192-pixel issue lead and retains the original coordinate for
+paint. A four-command buffer lets the issue cursor pass pending solid paint.
+The font pipeline switches its codepoint cursor after issuing the last
+codepoint of a span. In-flight tags carry each span's glyph row and origin,
+and kerning history restarts at the span boundary. The reader issues one glyph
+every three clocks while unstalled. X holds a 21-pixel glyph window and stalls
+the row producer when the next visible text pixels are pending. VGA retains
+its fixed cadence through the existing scanline packet handoff.
 
-Requests and glyph packets cross register boundaries. The glyph-reader's ready
-signal comes from a registered mailbox, so cancellation cannot ripple through
-multiple interpreters into font-RAM addresses. Clipping and scheduler end-position
-arithmetic have separate packet registers, with row/epoch tags and flush control
-kept together. RAM request/response latency remains one clock.
+## Format and reload
 
-The packet buffers decouple variable-cost production from one-pixel-per-clock
-scanout. Thirteen representative Amber rows take 1019–1614 clocks of the 2200
-available; the full HDL frame also passes its pixel comparison. Capacity alone does not guarantee arbitrary-scene throughput; frequent
-owner switches and fragmented visibility can cost more. Deadline, invalid-row
-and underrun indicators remain part of qualification.
+The named files remain `demand-scene.bin` and `RED2-Regular-v2.bin`. RD03 scene
+exports contain 64 RGB444 colors, a maximum of 255 rectangle and visual-line
+records, at most 64 visual lines, and up to 4095 stored Unicode codepoints.
+Existing RD02 scenes need a new export. RD03 targets 1920 × 1080 rectangular
+geometry with fixed palette entries.
 
-## Format and scene features
-
-RD02 deliberately rejects the earlier experimental RD01 wrapping semantics and
-legacy RY04. The stable named asset is `demand-scene.bin`; the font is
-`RED2-Regular-v2.bin`. The scene contains 64 RGB444 palette entries, source
-endpoints, text descriptors and Unicode scalar values. It contains no glyph
-placements or rasterized text. UTF-8 snapshots retain their raw text, including
-newline characters; the renderer ignores controls. Identical strings share storage.
-
-The physical target is 1920 × 1080, with at most 255 visible source nodes,
-64 text objects and 4095 stored codepoints. Text width is at most 1920; original
-coordinates use signed 13-bit fields and logical row N is at most 4095. Only
-glyph rows 0–31 require font evaluation. Rectangles are square and the initial
-palette is fixed; rounded corners and scanline palette changes are unsupported.
-The editor preview follows these same rules.
+The font file remains 32-bit RFV2. The loader repacks it into the single
+writable 1024 × 36 font BRAM before publishing it. RD03 records a fingerprint
+of glyph widths, kerning classes and values, Unicode mappings, and spacing.
+Pixel and vertical-crop edits, and table relocation, preserve that fingerprint.
+A font whose layout fingerprint differs from the scene requires a scene export
+with the matching font before text can resume.
 
 ## Commands
 
@@ -89,7 +75,7 @@ python3 fpga/tool.py load --dynamic demand
 ```
 
 `load` uses SRAM. `program` writes configuration flash and is not part of temporary
-validation. The editor uploads a named RD02 scene through the live bridge.
+validation. The editor uploads a named RD03 scene through the live bridge.
 Back up the entire original flash before scene writes: appending a named file
 changes journal and blob sectors. For a temporary test, restore all changed
 sectors, verify the complete flash and restart the original configuration.
@@ -100,16 +86,3 @@ target; legacy RY04 counters do not describe it.
 
 Qualification evidence and remaining gates are recorded in
 [the implementation plan](../../../docs/plans/2026-11-12-demand-driven-raster-text.md).
-
-### Shared Unicode page scan
-
-The demand reader selects the shared RFV2 reader's two-comparator mode. It
-checks eight page slots in four registered pairs, accepts a lookup every five
-clocks, and calculates only the selected page's map address. Earlier synchronous
-codepoint prefetch overlaps this scan with the existing five-clock glyph
-schedule. This changes row startup latency, not the font ABI, supported page
-count, or steady glyph interval. All 38 font and 14 focused Raster checks pass, as does the full-frame HDL
-comparison. Synthesis saves 39 estimated logic cells and 17 carry blocks,
-with 95 more registers and unchanged RAM use. Integrated route 6 still fails
-at 109.45 MHz versus 148.5 MHz, with the worst path in the flash controller
-and one endpoint RAM hold violation. It is not qualified for a board load.

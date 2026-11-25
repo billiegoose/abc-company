@@ -3,7 +3,7 @@ import unittest
 
 from fpga.test_hardware import AVAILABLE, HardwareTests as _Base
 from fpga.demand import Program, TextRenderer, execute
-from fpga.demand_compile import compile_scene
+from fpga.demand_compile import compile_scene, reference_scene
 from fpga.font_v2 import load_font
 from fpga.test_demand_compile import scene
 
@@ -12,8 +12,9 @@ if AVAILABLE:
     from fpga.demand_engine import make_demand_engine
     from fpga.demand_y import y_upload_t
     from fpga.loader import load_t
-    from hardware.font_v2.loader import font_v2_load_t
-    from fpga.scene_font import font_config
+    from fpga.demand_engine import demand_font_t
+    from fpga.demand_font36 import packed_probe_config
+    from fpga.demand_font36_image import pack_font
     from vga.types import vga_pos_t, vga_timing_signals_t
 
 
@@ -32,10 +33,12 @@ class DemandEngineHardwareTests(unittest.TestCase):
                       dict(x=30, y=0, w=20, h=1080, layer=9)], {'a': 'AV ─★'})
         image = compile_scene(spec)
         font = load_font()
-        engine = make_demand_engine(image)
+        engine = make_demand_engine(image, packed=True)
         upload = p.sim_zero(y_upload_t)
         palette = p.sim_zero(load_t)
-        loaded = p.sim_zero(font_v2_load_t)._replace(ready=1, config=font_config(font))
+        packed = pack_font(font)
+        words = packed.words + (0,) * (1024-len(packed.words))
+        loaded = demand_font_t(config=packed_probe_config(packed), ready=1)
         data = a = b = 0
         actual = []
         def tick(x, y):
@@ -47,8 +50,9 @@ class DemandEngineHardwareTests(unittest.TestCase):
                              loaded, data, a, b)
             address = int(out.text_address)
             data = image.codepoints[address] if address < len(image.codepoints) else 0
-            a = font.payload[int(out.font_address_a)]
-            b = font.payload[int(out.font_address_b)]
+            if out.font_enable:
+                a = words[int(out.font_address_a)]
+                b = words[int(out.font_address_b)]
             self.assertFalse(out.deadline, f'({x}, {y}) deadline')
             self.assertFalse(out.invalid, f'({x}, {y}) invalid')
             self.assertFalse(out.scanout.underrun, f'({x}, {y}) underrun')
@@ -61,7 +65,7 @@ class DemandEngineHardwareTests(unittest.TestCase):
         for y in range(2):
             for x in range(2200):
                 tick(x, y)
-        program = Program(spec)
+        program = Program(reference_scene(image))
         expected = bytearray()
         for y in range(2):
             program.advance(y)

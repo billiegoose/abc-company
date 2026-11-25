@@ -4,7 +4,6 @@ import {LAYERS,canvasSize} from './scene.js';
 import {paletteView} from './palette-view.js';
 import {compileScene} from './scene-model.js';
 import {appPath} from './scene-url.js';
-import {createFpgaControls} from './fpga/controls.js';
 
 const $=id=>document.getElementById(id);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,8 +24,7 @@ function formatY(ins){
   }
 }
 
-export function createRasterSimulator({getScene,onEditor}){
-  const fpga=createFpgaControls({getScene});
+export function createRasterSimulator({getScene,getEngine,onEditor}){
   const screen=$('screen'),ctx=screen.getContext('2d');
   const timeline=$('timeline'),timelineCtx=timeline.getContext('2d');
   let result=null,selectedY=0,runGeneration=0,revision=0,renderedRevision=-1;
@@ -40,7 +38,6 @@ export function createRasterSimulator({getScene,onEditor}){
   }
 
   function markDirty(){
-    fpga.markDirty();
     revision++;
     simulationStatus();
   }
@@ -144,7 +141,7 @@ export function createRasterSimulator({getScene,onEditor}){
     try{
       const response=await fetch(appPath('/api/run'),{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({backend:fpga.engine==='demand'?'demand':'python',scene:source})
+        body:JSON.stringify({backend:getEngine()==='demand'?'demand':'python',scene:source})
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);

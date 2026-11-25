@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Ordered RD02 byte decoder, used for both preflight and RAM copy.
+"""Ordered RD03 byte decoder, used for both preflight and RAM copy.
 
 The file client gates all writes during preflight. Ready follows checksum,
 record validation and write-pipeline drain; malformed replacement assets never
@@ -24,6 +24,7 @@ class demand_load_t(NamedTuple):
     edge_count: uint10_t
     text_count: uint7_t
     codepoint_count: uint12_t
+    font_layout: uint32_t = 0
 
 
 @hw_func
@@ -45,7 +46,9 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     texts: Reg[uint7_t] = 0
     codepoints: Reg[uint12_t] = 0
     expected: Reg[uint32_t] = 0
+    layout: Reg[uint32_t] = 0
     checksum: Reg[uint32_t] = 0
+    expected_payload: Reg[uint32_t] = 0
     previous_x: Reg[uint11_t] = 0
     previous_layer: Reg[uint6_t] = 0
     finishing: Reg[uint3_t] = 0
@@ -60,6 +63,9 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     byte_valid: uint1_t = raw_valid
     old_received: uint16_t = received
     old_finishing: uint3_t = finishing
+    old_checksum: uint32_t = checksum
+    payload_target: uint32_t = expected_payload
+    expected_payload = expected - layout
     old_error: uint1_t = error
     old_ready: uint1_t = ready
     palette_write: uint1_t = 0
@@ -97,6 +103,8 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
             elif index == 7:
                 if (value != uint32_t(length)) | (value != (uint32_t(CODEPOINTS_OFFSET)+(uint32_t(codepoints) << 2))):
                     error = 1
+            elif index == 8:
+                layout = value
         elif kind == 1:
             if word > 4095:
                 error = 1
@@ -121,7 +129,7 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
                 first: uint12_t = word[11:0]
                 end: uint12_t = word[23:12]
                 width: uint11_t = word[47:37]
-                if ((word >> 67) != 0) | (first > end) | (end > codepoints) | (width == 0) | (width > 1920):
+                if ((word >> 67) != 0) | (first >= end) | (end > codepoints) | (width == 0) | (width > 1920):
                     error = 1
                 if (layer == 0) | (layer < previous_layer):
                     error = 1
@@ -136,11 +144,11 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
         if position >= length:
             error = 1
         if position >= 256:
-            checksum = checksum + uint32_t(byte)
+            checksum = old_checksum + uint32_t(byte)
         zone: uint3_t = 7
         last_part: uint4_t = 3
         slot: uint12_t = 0
-        if position < 32:
+        if position < 36:
             zone = 0
             slot = uint12_t(position >> 2)
         elif (position >= 256) & (position < 384):
@@ -179,7 +187,7 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
             finishing = 1
     if old_finishing != 0:
         if old_finishing == 3:
-            if (checksum != expected) | (received != length):
+            if (old_checksum != payload_target) | (old_received != length):
                 error = 1
             ready = ~error
             finishing = 0
@@ -208,7 +216,9 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
         texts = 0
         codepoints = 0
         expected = 0
+        layout = 0
         checksum = 0
+        expected_payload = 0
         previous_x = 0
         previous_layer = 0
         finishing = 0
@@ -218,4 +228,4 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     return demand_load_t(ready=ready, error=error,
         palette_write=palette_write & writes, edge_write=edge_write & writes,
         text_write=text_write & writes, codepoint_write=codepoint_write & writes,
-        index=index, data=word, edge_count=edges, text_count=texts, codepoint_count=codepoints)
+        index=index, data=word, edge_count=edges, text_count=texts, codepoint_count=codepoints, font_layout=layout)

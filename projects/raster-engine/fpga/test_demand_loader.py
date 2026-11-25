@@ -1,4 +1,4 @@
-"""RD02 preflight/copy decoder with ordered bytes and input stalls."""
+"""RD03 preflight/copy decoder with ordered bytes and input stalls."""
 import struct
 import unittest
 
@@ -39,7 +39,7 @@ class DemandLoaderHardwareTests(unittest.TestCase):
                     writes[k].append((int(out.index), int(out.data)))
             if out.ready or out.error:
                 return out, writes
-        self.fail('RD02 parser did not finish')
+        self.fail('RD03 parser did not finish')
 
     def test_all_source_memories_and_unicode_survive_stalled_byte_delivery(self):
         image = self.image()
@@ -49,6 +49,7 @@ class DemandLoaderHardwareTests(unittest.TestCase):
         self.assertEqual(out.edge_count, len(image.edges))
         self.assertEqual(out.text_count, len(image.texts))
         self.assertEqual(out.codepoint_count, len(image.codepoints))
+        self.assertEqual(out.font_layout, image.font_layout)
         self.assertEqual(writes['palette'], list(enumerate(image.palette)))
         self.assertEqual(writes['edge'], list(enumerate(image.edges+(0,)*(512-len(image.edges)))))
         self.assertEqual(writes['text'], list(enumerate(image.texts+(0,)*(64-len(image.texts)))))
@@ -68,7 +69,7 @@ class DemandLoaderHardwareTests(unittest.TestCase):
         variants.append(data)
         data = bytearray(original)
         struct.pack_into('<I', data, CODEPOINTS_OFFSET, 0x110000)
-        struct.pack_into('<I', data, 24, sum(data[0x100:]) & 0xffffffff)
+        struct.pack_into('<I', data, 24, (struct.unpack_from('<I', data, 32)[0]+sum(data[0x100:])) & 0xffffffff)
         variants.append(data)
         data = bytearray(original)
         struct.pack_into('<I', data, 28, len(data)+4)

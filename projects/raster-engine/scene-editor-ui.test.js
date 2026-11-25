@@ -41,14 +41,14 @@ function harness(){
 test('RED2 text previews show the source notdef box for unsupported Unicode, preserving scene text',()=>{
   const h=harness();try{
     const ptr=String(h.label.buffer_ptr);
-    const raw='UTF-8: ◀ ▶ ▲ ▼\nA★b🌼B';
+    const raw='UTF-8: ◀ ▶ ▲ ▼\nA★d🌼B';
     h.getScene().textBuffers[ptr]=raw;
     h.editor.render();
     const element=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"] .text-content`);
     const tile=h.$('object-list').querySelector(`[data-select-type="text"][data-select-id="${h.label.id}"] .object-thumbnail-text`);
     expect(element.textContent).toBe('UTF-8: ◀ ▶ ▲ ▼\nA\uE000\uE000\uE000B');
     expect(element.title).toContain('U+2605');
-    expect(element.title).toContain('U+0062');
+    expect(element.title).toContain('U+0064');
     expect(element.title).toContain('U+1F33C');
     expect(tile.textContent).toBe('UTF-8: ◀ ▶ ▲ ▼');
     expect(h.getScene().textBuffers[ptr]).toBe(raw);
@@ -60,6 +60,20 @@ test('RED2 text previews show the source notdef box for unsupported Unicode, pre
     textarea.dispatchEvent(new h.dom.window.Event('input',{bubbles:true}));
     expect(h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"] .text-content`).textContent).toBe('ABC \uE000 ▶');
     expect(h.getScene().textBuffers[ptr]).toBe(updated);
+  }finally{h.cleanup();}
+});
+
+test('editor TEXT preview has native 32px em size and zero extra leading',()=>{
+  const h=harness();try{
+    const style=h.dom.window.document.createElement('style');
+    style.textContent=readFileSync(new URL('./fonts/red2-font.css',import.meta.url),'utf8')+'\n'+readFileSync(new URL('./style.css',import.meta.url),'utf8');
+    h.dom.window.document.head.append(style);
+    const object=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"]`);
+    for(const element of [object,object.querySelector('.text-content')]){
+      const computed=h.dom.window.getComputedStyle(element);
+      expect(computed.fontSize).toBe('32px');
+      expect(computed.lineHeight).toBe('32px');
+    }
   }finally{h.cleanup();}
 });
 

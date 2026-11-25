@@ -1,4 +1,4 @@
-# RED2 supported characters (84 Unicode code points)
+# RED2 supported characters (87 Unicode code points)
 # Code point	Character	Unicode name
 U+0020	' '	SPACE
 U+0021	'!'	EXCLAMATION MARK
@@ -65,6 +65,9 @@ U+005D	']'	RIGHT SQUARE BRACKET
 U+005E	'^'	CIRCUMFLEX ACCENT
 U+005F	'_'	LOW LINE
 U+0060	'`'	GRAVE ACCENT
+U+0061	'a'	LATIN SMALL LETTER A
+U+0062	'b'	LATIN SMALL LETTER B
+U+0063	'c'	LATIN SMALL LETTER C
 U+007B	'{'	LEFT CURLY BRACKET
 U+007C	'|'	VERTICAL LINE
 U+007D	'}'	RIGHT CURLY BRACKET

@@ -73,16 +73,14 @@ def text_pixels(config: font_v2_config_t, ready: uint1_t,
         count = uint4_t(remaining)
     offer: uint1_t = (phase == 2) & (old_frontier < old_goal) & active
     done: uint1_t = (phase == 2) & old_ending & (old_frontier == old_goal) & active
-    codepoint: uint24_t = text_data
-    if text_data == 10:
-        codepoint = 0  # LF has no line-layout meaning, like other controls.
     # Child readiness depends only on the registered glyph slot. In particular,
     # cancellation cannot ripple through ready into font-RAM address selection.
     reader_take: uint1_t = ~old_queued_valid
     blank_start: uint1_t = local_start & (local_row >= 32)
-    glyph = read_glyph_row(local_config, local_ready, codepoint, font_a, font_b,
+    # Classify LF with the other controls once the reader captures the codepoint.
+    glyph = read_glyph_row(local_config, local_ready, text_data, font_a, font_b,
         local_row, local_end, local_first, int13_t(0),
-        local_start & (local_row < 32), local_stop | old_halt | blank_start, reader_take, 1)
+        local_start & (local_row < 32), local_stop | old_halt | blank_start, reader_take, 1, 1)
     if glyph.valid & reader_take & (phase != 0):
         queued = glyph.row
         queued_valid = 1
@@ -137,8 +135,10 @@ def text_pixels(config: font_v2_config_t, ready: uint1_t,
     request_start = start & ready
     request_stop = stop | (~ready)
     request_ready = ready
+    # Ownership holds the published configuration stable during rendering.
+    # Keep its wide register bank off the per-command start enable.
+    request_config = config
     if start & ready:
-        request_config = config
         request_row = row_y
         request_first = text_start
         request_end = text_end

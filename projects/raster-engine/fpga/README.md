@@ -48,12 +48,12 @@ fpgatool's pinned toolchain and examples.
 
 ## Export and upload a scene
 
+The shared FPGA toolbar is available in both **Edit** and **Simulate**.
+It defaults to **Demand-driven text** (RD03; see [DEMAND.md](DEMAND.md)).
 For the baked firmware, select **Baked X programs** beside the upload button.
-The simulator defaults to **Dynamic RECT + TEXT**, matching the currently
-installed firmware described in [SCENE.md](SCENE.md).
-Open `amber-components.json`, switch to **Raster simulator**, and click
-**Export .bin & upload FPGA**. The button snapshots the current scene, including
-unsaved edits, then the Python backend:
+Open `amber-components.json` and click **Export .bin & upload FPGA** directly
+from either view; simulation is not required. The button snapshots the current
+scene, including unsaved edits. For the baked format, the Python backend:
 
 1. Renders the reference scanlines and shares identical complete row programs.
 2. Writes `fpga/build/x-programs-<unique>.bin`.

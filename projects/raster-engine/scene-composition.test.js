@@ -269,20 +269,21 @@ test('amber-components file tree uses native RED2 box drawing and an inverse sel
     ['TESTS Directory','├─▶ TESTS'],
     ['README File','└─ README.MD'],
   ];
-  const rowY=[615,647,678,709,740,772,804,836];
+  const rowY=Array.from({length:treeRows.length},(_,index)=>615+32*index);
   for(const [index,[group,text]] of treeRows.entries()){
     const row=inGroup(group,text);
     expect(row).toBeDefined();
     expect(row.obj.x).toBe(1198);
     expect(row.obj.y).toBe(rowY[index]);
+    expect(row.obj.h).toBe(32);
     expect(row.obj.layerId).toBe(group==='Selected Scene File'?'layer-7':'layer-6');
   }
   const selected=scene.shapes.find(shape=>shape.id===150);
   expect(selected.parentId).toBe(groups.get('Selected Scene File').id);
   expect(selected.layerId).toBe('layer-6');
   expect(selected.x).toBeLessThan(1198);
-  expect(selected.y).toBeLessThanOrEqual(inGroup('Selected Scene File','│ └─ SCENE.JSON').obj.y);
-  expect(selected.y+selected.h).toBeGreaterThanOrEqual(inGroup('Selected Scene File','│ └─ SCENE.JSON').obj.y+32);
+  expect(selected.y).toBe(inGroup('Selected Scene File','│ └─ SCENE.JSON').obj.y);
+  expect(selected.h).toBe(32);
   expect(scene.shapes.filter(shape=>shape.id>=135&&shape.parentId===panel.id)).toHaveLength(5);
   expect(scene.shapes.filter(shape=>shape.id>=135&&shape.parentId===groups.get('Selected Scene File').id)).toHaveLength(1);
   const manifest=readFileSync(new URL('./fonts/supported-characters.txt',import.meta.url),'utf8');

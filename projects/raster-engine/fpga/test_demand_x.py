@@ -102,3 +102,33 @@ class DemandXHardwareTests(unittest.TestCase):
 
     def test_solid_only_row_needs_no_text(self):
         self.check([], {}, shapes=[dict(x=7, y=0, w=17, h=108, layer=5)])
+
+    def test_pending_command_cancels_and_invalid_span_never_emits(self):
+        p.sim_reset()
+        config = font_config(load_font())
+        solid = p.sim_zero(x_command_t)._replace(op=SOLID, length=8, layer=5)
+        overrun = solid._replace(length=9)
+
+        def tick(command=solid, valid=0, start=0, cancel=0):
+            return p.sim_call(execute_x, command, valid, config, 1,
+                              0, 0, 0, 8, start, cancel, 1)
+
+        tick(start=1)
+        self.assertTrue(tick(overrun, valid=1).command_ready)
+        self.assertFalse(tick(cancel=1).valid)
+        for _ in range(4):
+            out = tick()
+            self.assertFalse(out.valid or out.error)
+
+        tick(start=1)
+        self.assertTrue(tick(overrun, valid=1).command_ready)
+        outputs = [tick() for _ in range(5)]
+        self.assertFalse(any(out.valid for out in outputs))
+        self.assertTrue(any(out.error for out in outputs))
+
+        tick(start=1)
+        self.assertTrue(tick(solid, valid=1).command_ready)
+        outputs = [tick() for _ in range(5)]
+        packets = [out for out in outputs if out.valid]
+        self.assertEqual([(int(out.x), int(out.count), int(out.background))
+                          for out in packets], [(0, 8, 5)])

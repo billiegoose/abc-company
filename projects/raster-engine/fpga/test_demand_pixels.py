@@ -19,9 +19,9 @@ class DemandPixelHardwareTests(unittest.TestCase):
     def setUp(self):
         _Base.setUp(self)
 
-    def check(self, counts):
+    def check(self, counts, terminal_packets=False):
         palette = tuple((i << 6) | i for i in range(64))
-        reader = make_packet_scanout(palette)
+        reader = make_packet_scanout(palette, terminal_packets=terminal_packets)
         blank = p.sim_zero(load_t)
         ready = blank._replace(ready=1)
         expected = []
@@ -33,7 +33,10 @@ class DemandPixelHardwareTests(unittest.TestCase):
             bits = (i*37) & 255
             fg, bg = 1+i % 31, 32+i % 31
             expected.extend(fg if (bits >> x) & 1 else bg for x in range(count))
-            word = bits | (fg << 8) | (bg << 14) | (count << 20)
+            length = count
+            if terminal_packets:
+                length = (count - 1) | (int(i == len(counts)-1) << 3)
+            word = bits | (fg << 8) | (bg << 14) | (length << 20)
             p.sim_call(reader, beam(0, 1124), blank._replace(run_write=1, index=i), word)
         self.assertEqual(len(expected), 1920)
         # Enter the same horizontal-blank handoff used by the row scheduler.
@@ -53,3 +56,6 @@ class DemandPixelHardwareTests(unittest.TestCase):
 
     def test_one_pixel_packets_sustain_scanout_and_mixed_widths(self):
         self.check([1]*64+[3, 5]*232)
+
+    def test_terminal_packets_match_pixels_and_palette(self):
+        self.check([1]*64+[3, 5]*232, terminal_packets=True)

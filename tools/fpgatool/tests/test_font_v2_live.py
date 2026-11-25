@@ -106,12 +106,18 @@ class LiveReloadTests(unittest.TestCase):
             self.assertEqual(filename, loader.DEFAULT_FONT_FILENAME)
             return File()
         with patch.object(loader, 'make_file_reader', side_effect=make_reader):
-            self.load_font = loader.make_font_loader(loader.DEFAULT_FONT_FILENAME)
+            self.load_font = self.make_loader()
+
+    def make_loader(self):
+        return loader.make_font_loader(loader.DEFAULT_FONT_FILENAME)
+
+    def load(self, start, deadline):
+        return p.sim_call(self.load_font, 0, start, deadline,
+                          self.reload_request, self.clear_error)
 
     def tick(self, start=0, deadline=0, command=0):
         self.ticks += 1
-        boot = p.sim_call(self.load_font, 0, start, deadline,
-                          self.reload_request, self.clear_error)
+        boot = self.load(start, deadline)
         control = p.sim_call(live_flash_control, command, live_flash_application_t(
             ready=boot.font.ready, busy=boot.busy, quiescent=int(not boot.busy),
             done=boot.done, error=boot.font.error))

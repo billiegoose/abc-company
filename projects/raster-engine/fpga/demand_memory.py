@@ -1,11 +1,14 @@
 # pyright: reportInvalidTypeForm=none
-"""One ownership group for Raster's persistent assets; GPU scratch RAM stays private."""
+"""Raster's persistent asset memories and their renderer request interfaces."""
 from pypeline import *
 from ram import make_ram
 from hardware.ram_ownership import make_clock_owned_ram
+from hardware.dual_clock_ram import make_dual_clock_ram
 from hardware.font_v2.loader import font_v2_load_t
+from hardware.font_v2.memory import make_font_v2_rom
+from hardware.font_v2.repack import repack_result_t
 from fpga.demand_loader import demand_load_t, uint72_t
-from fpga.demand_words import words64_t, words72_t
+from fpga.demand_words import make_words64, make_words72, words64_t, words72_t, _mix_byte
 
 edge_address: AsyncWire[uint9_t]
 edge_enable: AsyncWire[uint1_t]
@@ -49,6 +52,19 @@ def read_palette(p0: _palette_in0, p1: _palette_in1) -> _palette_out_t:
 
 read_palette.p0_in_t = _palette_in0
 read_palette.p1_in_t = _palette_in1
+
+
+@hw_func
+def publish_responses(edges: words64_t, texts: words72_t, color: uint12_t):
+    # Either backend instantiates this wire writer exactly once. Keep the
+    # global bindings here so the inactive backend introduces no extra writer.
+    edge_data = edges.data
+    edge_valid = edges.valid
+    text_data = texts.data
+    text_valid = texts.valid
+    palette_data = color
+
+
 _e0 = make_clock_owned_ram(uint8_t, 512, ports=('w', 'r'))
 _e1 = make_clock_owned_ram(uint8_t, 512, ports=('w', 'r'))
 _e2 = make_clock_owned_ram(uint8_t, 512, ports=('w', 'r'))
@@ -69,14 +85,14 @@ _t8 = make_clock_owned_ram(uint8_t, 64, ports=('w', 'r'))
 _c0 = make_clock_owned_ram(uint8_t, 4096, ports=('w', 'r'))
 _c1 = make_clock_owned_ram(uint8_t, 4096, ports=('w', 'r'))
 _c2 = make_clock_owned_ram(uint8_t, 4096, ports=('w', 'r'))
-_font = make_clock_owned_ram(uint32_t, 1024, block=True)
+_font = make_clock_owned_ram(uint36_t, 1024, block=True)
 _palette = make_clock_owned_ram(uint12_t, 64, ports=('w', 'r'))
 
 
 @struct
 class memory_ports_t(NamedTuple):
-    font_a: uint32_t
-    font_b: uint32_t
+    font_a: uint36_t
+    font_b: uint36_t
     codepoints: uint24_t
 
 
@@ -85,7 +101,7 @@ def service(memory_clock: uint1_t, selected: uint1_t,
             computer_grant: uint1_t, display_grant: uint1_t,
             font: font_v2_load_t, scene: demand_load_t,
             font_a: uint10_t, font_b: uint10_t, cp_address: uint12_t,
-            display_enable: uint1_t) -> memory_ports_t:
+            display_enable: uint1_t, packing: repack_result_t, font_enable: uint1_t) -> memory_ports_t:
     e0 = _e0(memory_clock, selected, computer_grant, display_grant,
         _e0.p0_in_t(addr=uint9_t(scene.index), wr_data=uint8_t(scene.data >> 0), wr_en=scene.edge_write, valid=scene.edge_write),
         _e0.p1_in_t(addr=0, valid=0),
@@ -186,22 +202,129 @@ def service(memory_clock: uint1_t, selected: uint1_t,
         _c2.p1_in_t(addr=0, valid=0),
         _c2.p0_in_t(addr=0, wr_data=0, wr_en=0, valid=0),
         _c2.p1_in_t(addr=cp_address, valid=display_enable))
-    edge_data = (uint64_t(e0.p1.rd_data) << 0) | (uint64_t(e1.p1.rd_data) << 8) | (uint64_t(e2.p1.rd_data) << 16) | (uint64_t(e3.p1.rd_data) << 24) | (uint64_t(e4.p1.rd_data) << 32) | (uint64_t(e5.p1.rd_data) << 40) | (uint64_t(e6.p1.rd_data) << 48) | (uint64_t(e7.p1.rd_data) << 56)
-    edge_valid = e0.p1.valid
-    text_data = (uint72_t(t0.p1.rd_data) << 0) | (uint72_t(t1.p1.rd_data) << 8) | (uint72_t(t2.p1.rd_data) << 16) | (uint72_t(t3.p1.rd_data) << 24) | (uint72_t(t4.p1.rd_data) << 32) | (uint72_t(t5.p1.rd_data) << 40) | (uint72_t(t6.p1.rd_data) << 48) | (uint72_t(t7.p1.rd_data) << 56) | (uint72_t(t8.p1.rd_data) << 64)
-    text_valid = t0.p1.valid
+    edge_word: uint64_t = (uint64_t(e0.p1.rd_data) << 0) | (uint64_t(e1.p1.rd_data) << 8) | (uint64_t(e2.p1.rd_data) << 16) | (uint64_t(e3.p1.rd_data) << 24) | (uint64_t(e4.p1.rd_data) << 32) | (uint64_t(e5.p1.rd_data) << 40) | (uint64_t(e6.p1.rd_data) << 48) | (uint64_t(e7.p1.rd_data) << 56)
+    text_word: uint72_t = (uint72_t(t0.p1.rd_data) << 0) | (uint72_t(t1.p1.rd_data) << 8) | (uint72_t(t2.p1.rd_data) << 16) | (uint72_t(t3.p1.rd_data) << 24) | (uint72_t(t4.p1.rd_data) << 32) | (uint72_t(t5.p1.rd_data) << 40) | (uint72_t(t6.p1.rd_data) << 48) | (uint72_t(t7.p1.rd_data) << 56) | (uint72_t(t8.p1.rd_data) << 64)
+    font_write: uint1_t = font.write_enable | packing.write_enable
+    font_address: uint10_t = font.write_address
+    font_word: uint36_t = uint36_t(font.write_data)
+    if packing.write_enable:
+        font_address = packing.write_address
+        font_word = packing.write_data
     font_result = _font(memory_clock, selected, computer_grant, display_grant,
-        _font.p0_in_t(addr=font.write_address, wr_data=font.write_data,
-            wr_en=font.write_enable, valid=font.write_enable),
-        _font.p1_in_t(addr=0, valid=0),
-        _font.p0_in_t(addr=font_a, wr_data=0, wr_en=0, valid=display_enable),
-        _font.p1_in_t(addr=font_b, valid=display_enable))
+        _font.p0_in_t(addr=font_address, wr_data=font_word, wr_en=font_write, valid=font_write),
+        _font.p1_in_t(addr=packing.read_address, valid=packing.read_enable),
+        _font.p0_in_t(addr=font_a, wr_data=0, wr_en=0, valid=font_enable),
+        _font.p1_in_t(addr=font_b, valid=font_enable))
     color = _palette(memory_clock, selected, computer_grant, display_grant,
         _palette.p0_in_t(addr=uint6_t(scene.index), wr_data=uint12_t(scene.data),
             wr_en=scene.palette_write, valid=scene.palette_write),
         _palette.p1_in_t(addr=0, valid=0),
         _palette.p0_in_t(addr=0, wr_data=0, wr_en=0, valid=0),
         _palette.p1_in_t(addr=palette_address, valid=display_enable))
-    palette_data = color.p1.rd_data
-    return memory_ports_t(font_a=font_result.p0.rd_data, font_b=font_result.p1.rd_data,
+    publish_responses(words64_t(valid=e0.p1.valid, data=edge_word),
+        words72_t(valid=t0.p1.valid, data=text_word), color.p1.rd_data)
+    return memory_ports_t(font_a=uint36_t(font_result.p0.rd_data), font_b=uint36_t(font_result.p1.rd_data),
         codepoints=uint24_t(c0.p1.rd_data) | (uint24_t(c1.p1.rd_data) << 8) | (uint24_t(c2.p1.rd_data) << 16))
+
+
+_split_edges = make_words64(512)
+_split_text = make_words72(64)
+_split_c0, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+_split_c1, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+_split_c2, _ = make_ram(uint8_t, 4096, ports=('w', 'r'), read_latency=1)
+_split_font = make_font_v2_rom()
+_split_packed_font = make_font_v2_rom(packed=True)
+_split_palette, _ = make_dual_clock_ram(uint12_t, 64)
+
+
+@hw_func
+def service_split(pixel_clock: uint1_t, computer_grant: uint1_t,
+                  render_enable: uint1_t, palette_enable: uint1_t,
+                  font: font_v2_load_t, scene: demand_load_t,
+                  font_a: uint10_t, font_b: uint10_t, cp_address: uint12_t) -> memory_ports_t:
+    """Service the CPU-side loader and producer, with a VGA-clock palette read.
+
+    Call in the CPU domain. Only palette_address and palette_enable belong to
+    the pixel domain. The caller stops palette reads before granting writes.
+    """
+    edges = _split_edges(uint9_t(scene.index), uint64_t(scene.data),
+        scene.edge_write & computer_grant, edge_address, edge_enable & render_enable)
+    texts = _split_text(uint6_t(scene.index), scene.data,
+        scene.text_write & computer_grant, text_address, text_enable & render_enable)
+
+    cp_write: uint1_t = scene.codepoint_write & computer_grant
+    c0 = _split_c0(_split_c0.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data)),
+        wr_en=cp_write, valid=cp_write), _split_c0.p1_in_t(addr=cp_address, valid=render_enable))
+    c1 = _split_c1(_split_c1.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data >> 8)),
+        wr_en=cp_write, valid=cp_write), _split_c1.p1_in_t(addr=cp_address, valid=render_enable))
+    c2 = _split_c2(_split_c2.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data >> 16)),
+        wr_en=cp_write, valid=cp_write), _split_c2.p1_in_t(addr=cp_address, valid=render_enable))
+
+    font_write: uint1_t = font.write_enable & computer_grant
+    port_a_address: uint10_t = font_a
+    if font_write:
+        port_a_address = font.write_address
+    font_result = _split_font(_split_font.p0_in_t(addr=port_a_address, wr_data=font.write_data,
+        wr_en=font_write, valid=font_write | render_enable),
+        _split_font.p1_in_t(addr=font_b, valid=render_enable))
+
+    palette_write: uint1_t = scene.palette_write & computer_grant
+    color = _split_palette(pixel_clock,
+        _split_palette.p0_in_t(addr=uint6_t(scene.index), wr_data=uint12_t(scene.data),
+            wr_en=palette_write, valid=palette_write),
+        _split_palette.p1_in_t(addr=palette_address, valid=palette_enable))
+    publish_responses(edges, texts, color.p1.rd_data)
+    return memory_ports_t(font_a=uint36_t(font_result.p0.rd_data), font_b=uint36_t(font_result.p1.rd_data),
+        codepoints=uint24_t(_mix_byte(c0.p1.rd_data)) | (uint24_t(_mix_byte(c1.p1.rd_data)) << 8) | (uint24_t(_mix_byte(c2.p1.rd_data)) << 16))
+
+
+@hw_func
+def service_split_packed(pixel_clock: uint1_t, computer_grant: uint1_t,
+                  render_enable: uint1_t, palette_enable: uint1_t,
+                  font: font_v2_load_t, scene: demand_load_t,
+                  font_a: uint10_t, font_b: uint10_t, cp_address: uint12_t,
+                  font_enable: uint1_t, packing: repack_result_t) -> memory_ports_t:
+    """Service packed RD03 and in-place font repacking, with VGA-clock palette.
+
+    Call in the CPU domain. Only palette_address and palette_enable belong to
+    the pixel domain. The caller stops palette reads before granting writes.
+    """
+    edges = _split_edges(uint9_t(scene.index), uint64_t(scene.data),
+        scene.edge_write & computer_grant, edge_address, edge_enable & render_enable)
+    texts = _split_text(uint6_t(scene.index), scene.data,
+        scene.text_write & computer_grant, text_address, text_enable & render_enable)
+
+    cp_write: uint1_t = scene.codepoint_write & computer_grant
+    c0 = _split_c0(_split_c0.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data)),
+        wr_en=cp_write, valid=cp_write), _split_c0.p1_in_t(addr=cp_address, valid=render_enable))
+    c1 = _split_c1(_split_c1.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data >> 8)),
+        wr_en=cp_write, valid=cp_write), _split_c1.p1_in_t(addr=cp_address, valid=render_enable))
+    c2 = _split_c2(_split_c2.p0_in_t(addr=scene.index, wr_data=_mix_byte(uint8_t(scene.data >> 16)),
+        wr_en=cp_write, valid=cp_write), _split_c2.p1_in_t(addr=cp_address, valid=render_enable))
+
+    font_write: uint1_t = (font.write_enable | packing.write_enable) & computer_grant
+    port_a_address: uint10_t = font_a
+    font_word: uint36_t = uint36_t(font.write_data)
+    if font_write:
+        port_a_address = font.write_address
+    if packing.write_enable:
+        port_a_address = packing.write_address
+        font_word = packing.write_data
+    read_packing: uint1_t = packing.read_enable & computer_grant
+    port_b_address: uint10_t = font_b
+    if read_packing:
+        port_b_address = packing.read_address
+    font_read: uint1_t = render_enable & font_enable
+    font_result = _split_packed_font(_split_packed_font.p0_in_t(
+        addr=port_a_address, wr_data=font_word,
+        wr_en=font_write, valid=font_write | font_read),
+        _split_packed_font.p1_in_t(addr=port_b_address, valid=read_packing | font_read))
+
+    palette_write: uint1_t = scene.palette_write & computer_grant
+    color = _split_palette(pixel_clock,
+        _split_palette.p0_in_t(addr=uint6_t(scene.index), wr_data=uint12_t(scene.data),
+            wr_en=palette_write, valid=palette_write),
+        _split_palette.p1_in_t(addr=palette_address, valid=palette_enable))
+    publish_responses(edges, texts, color.p1.rd_data)
+    return memory_ports_t(font_a=uint36_t(font_result.p0.rd_data), font_b=uint36_t(font_result.p1.rd_data),
+        codepoints=uint24_t(_mix_byte(c0.p1.rd_data)) | (uint24_t(_mix_byte(c1.p1.rd_data)) << 8) | (uint24_t(_mix_byte(c2.p1.rd_data)) << 16))
