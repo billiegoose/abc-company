@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/billiegoose/fpgatool",
+  "revision": "c2fcd49580c83e70840f1673914bc290a805a1cb",
+  "files": {
+    "examples/hardware/red2_uart_data.py": {
+      "original_sha256": "d60c8e91f3206ee96d0bcc6e6c925f22b92793fa4a7d87226d883d553a0bac68",
+      "fixture": "columns.py",
+      "fixture_sha256": "d60c8e91f3206ee96d0bcc6e6c925f22b92793fa4a7d87226d883d553a0bac68"
+    },
+    "scripts/font_glyph_ids.py": {
+      "original_sha256": "dc158d3c18df69178899264641de047bcd6113fa363baf08629e16fa4ec82657",
+      "fixture": "glyph_ids.py",
+      "fixture_sha256": "dc158d3c18df69178899264641de047bcd6113fa363baf08629e16fa4ec82657"
+    },
+    "scripts/verify_uart_pixels.py": {
+      "original_sha256": "4726efbe6f006afe4203ddec4c7bf42a8b1bb89ebda8f8aa96806347f2377342",
+      "fixture": "renderer.py",
+      "fixture_sha256": "d505e7016c5780c8a3593189a3063456441e18ab5e40b0295242017993d34931"
+    }
+  },
+  "adaptation": "Only renderer import plumbing changed to a private package; no renderer algorithms or column data changed."
+}

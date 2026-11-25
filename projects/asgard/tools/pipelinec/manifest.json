@@ -1,0 +1,28 @@
+{
+  "base_revision": "2fe880d19852b8df0df1aae00f469c8be6fe8ce1",
+  "patches": [
+    {
+      "file": "pypeline-boolop-instance-names.patch",
+      "sha256": "5dbc9e708d1d3fd73d7e15502d367bd9fbc55f820180c0ff0d96ed11749a381c"
+    },
+    {
+      "file": "pypeline-red2-enhancements.patch",
+      "sha256": "88ea97a8c6662fc60e65c9fe0be014ab493e5782bd4b6becc20ac4813d10034d"
+    },
+    {
+      "file": "pypeline-register-reannotations.patch",
+      "sha256": "b563f502ab12af31eb08b29de137500d29a2ef4660c6b44e309dc4ef4cd39f79"
+    }
+  ],
+  "files": {
+    "src/PY_TO_LOGIC.py": "09ce61a3d5b90c6bb906cc26ef07deeeda0e9d8874ca6b6014d30ff1f3d19a5b",
+    "src/pypeline.py": "27dca6c081793ee22dfe1452381b9b8c5af309f29c404b53b097a5bc8f65ffd3",
+    "src/AUTO.py": "c68e3220034483a67be73fc9a7bcf6686850c8f8b7b346844f809ffc9f1af9d0",
+    "src/AUTO_FSM.py": "6310949669414ea8102e9b77edef6a680c2771c74248ea5df6f42b521380c60f",
+    "src/AUTO_PIPELINE.py": "494b2bbea09b86d03793e1be8cf17a1850fd20bc001aacb3303c4ec1b889fb59",
+    "src/VHDL.py": "c6bf34b1ba96191fae17db0f7144c03be948c654f2b0b4bbfa9d3200bcfed1f8",
+    "src/SYN.py": "4b248d47b13e2df8267936ee34b10745aeee79668b1a07249ac84b76ed6173c6",
+    "src/OPEN_TOOLS.py": "d1476a69f9a1925cc1fbcbd34ca0945fce342a7e6904f0b1351e1dedd6e01a00",
+    "include/pypeline/operators/soft_cmp.py": "e48aca7df8da866540b68fb0483272286ff51debb09341d264b9402491ad060e"
+  }
+}

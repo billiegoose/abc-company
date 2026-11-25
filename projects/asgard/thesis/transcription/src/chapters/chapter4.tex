@@ -1,0 +1,1986 @@
+\chapter{The RED2 Architecture}
+
+% Source PDF page 48
+
+A computer's \emph{architecture} is generally defined to be the collection of hardware attributes seen by a machine language programmer. These attributes include the computer's instruction set, addressing modes, registers, and memory locations that can be directly manipulated or tested by a machine language program [4]. Given this definition, THOR is the architecture of RED2 --- the machine language programmer submits a THOR expression to RED2, which returns a reduced THOR expression as the result of computation. THOR has no notion of registers, memory locations, address modes, or the like. In this regard, RED2 has greatly reduced the `semantic gap' [22] between its architecture and the high-level languages it executes.
+
+I shall go beyond the above definition of computer architecture and describe the implementation of THOR itself. This description includes a graph-oriented instruction set, control and data registers, and a model of how memory is used. I will begin with a simple stack-based machine for the pure \lambdacalculus{} and show how it can be refined and mapped onto hardware. The basic principles of this machine will then be extended to implement THOR.
+
+\section{The Simple Stack Machine (SSM)}
+
+\subsection{Representing Expressions}
+
+The design and performance of reduction machines are strongly influenced by the concrete representation chosen for \(\lambda\)-expressions. To provide high performance, a representation should require a minimum of memory bandwidth and support the identification and contraction of redexes. Implementing the \lambdabetacalculus{} completely adds a further constraint that the chosen representation should allow reconstruction of the expression it represents. Although these constraints are conflicting, there is one representation which satisfies all three to a reasonable degree: graphs.
+
+\subsubsection*{Binary Tree Representation}
+
+A simple and straightforward graph representation for expressions is demonstrated in Figure 4.1. Expressions are represented as binary trees composed of three types of nodes: abstraction nodes, where one branch points to the bound variable and the other points to the body; application nodes, where one branch points to the operator and the other points to the operand; and variable nodes, which form the leaves of the tree. The \emph{spine} of an expression graph is defined to be the path from the graph's root to its leftmost variable node.
+
+% Source PDF page 49
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-1.tex}
+\caption[Binary tree graph representation]{A straightforward graph representation of \((\lambda ab.(a\ (b\ a)))\).}
+\end{figure}
+
+The binary tree representation satisfies two of the three constraints: it supports the decompilation of expressions and the identification and contraction of redexes. The normal order reduction sequence of an expression can be found by making an inorder traversal of the expression's graph representation. Such a traversal amounts to recursively walking down each spine of the graph, which is simple to implement using either a stack or a pointer reversal technique.
+
+The binary tree representation, however, requires a lot of memory bandwidth. In addition to the cost of maintaining a stack or reverse-pointer chain, moving from an abstraction node to its body requires two memory reads --- one read to get the address of the body and another read to get its contents. Moving to either the operator or operand of an application node also costs two reads. This high bandwidth requirement limits the performance of any machine using a binary tree representation.
+
+\subsubsection*{The Linear Graph Representation}
+
+A modification to the binary tree representation reduces bandwidth requirements, supports de-compilation, and provides better support for graph traversal. If memory is viewed as a linear sequence of graph nodes, expressions can be represented in a linear fashion by adopting certain memory conventions:
+
+\begin{itemize}
+\item Abstraction nodes have only one field, which contains the bound variable; \emph{the body is always located in the next sequential node in memory.}
+\item Application nodes also have only one field, which points to the operand; \emph{the operator is always located in the next sequential node in memory.}
+\item Variable nodes have a single field which contains the variable's identifier.
+\end{itemize}
+
+Figure 4.2 shows how the graph in Figure 4.1 is represented using the above conventions.
+
+% Source PDF page 50
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-2.tex}
+\caption[Linear graph representation]{The linear graph representation of \((\lambda ab.(a\ (b\ a)))\). Each node is labeled with an address.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source PDF p. 50 uses x_m in the input/scope but x_n in the output.
+% Retain the printed indices rather than silently regularizing them.
+\setlength{\fboxsep}{8pt}
+\fbox{\(\begin{aligned}
+&C[\THOR{(LAMBDA (}x_1\ \cdots\ x_m\THOR{) }e\THOR{)},s] =\\
+&\quad\THOR{(LAMBDA }x_1\THOR{)}:\cdots:
+  \THOR{(LAMBDA }x_n\THOR{)}:C[e,x_1:\cdots:x_m:s]\\[0.6em]
+&C[(e_1\ e_2),s] = \THOR{(APP }C[e_2,s]\THOR{)}:C[e_1,s]\\[0.6em]
+&C[x,s] = \THOR{(VAR }\mathit{index}(x,s)\THOR{)}\\
+&\quad\begin{aligned}
+\text{where }\mathit{index}(x,x:s') &= 0;\\
+\mathit{index}(x,y:s') &= \mathit{index}(x,s')+1,\quad x\ne y;
+\end{aligned}
+\end{aligned}\)}
+\caption[THOR to linear graph compiler]{Compiler from the pure \lambdacalculus{} subset of THOR to the linear graph representation. The first argument to \(C\) is a THOR expression; the second argument is a scope list, which is initially empty \((\emptyset)\). The colon (:) is an infix sequence constructor.}
+\end{figure}
+
+Traversing a linear graph is easy. To move down the spine of a graph you move to the next node in memory, and to move up the spine you move to the previous node in memory. Because the addresses of abstraction bodies and application operators are computed instead of read from the graph, memory bandwidth and storage requirements are reduced by roughly one-half.
+
+Figure 4.3 presents a compiler for translating the pure \lambdacalculus{} subset
+of THOR into the linear graph representation. Figure 4.4 shows an example linear
+graph produced by this compiler. Although variables are now represented by
+DeBruijn indices instead of named identifiers, abstraction nodes still record
+identifier names for use in de-compilation.
+
+\begin{figure}[htbp]
+\centering
+\setlength{\fboxsep}{8pt}
+\fbox{\(\begin{aligned}
+&C[\THOR{((LAMBDA (A) A) (LAMBDA (B) B))},\emptyset] =\\[0.5em]
+&\quad\THOR{(APP (LAMBDA B):(VAR 0)):}\\
+&\quad\THOR{(LAMBDA A):}\\
+&\quad\THOR{(VAR 0)}
+\end{aligned}\)}
+\caption[Example compilation]{An example of compilation to the linear graph representation.}
+\end{figure}
+
+% Source PDF page 51
+
+\subsection{The Abstract Machine}
+
+I will use the machine configurations introduced in Chapter 3 and Rules 1-6 from Section 3.3 as the starting point for the design of a simple reduction machine for the pure \lambdacalculus{}. The machine configurations and reduction rules will be modified to support the linear graph representation introduced in the previous section.
+
+A normal order search for redexes is accomplished by performing an inorder traversal
+of expression graphs. To support this traversal, four new items are added to the
+machine configuration:
+
+\begin{description}[leftmargin=2.5em,labelwidth=1.25em,labelsep=0.5em,font=\normalfont]
+\item[\(d\)] A flag indicating the current direction of traversal, which is either
+F for forward or B for backward.
+\item[\(c\)] The control stack, which temporarily stores copies of \(\rho\) during
+reduction. The control stack is introduced to facilitate the evolution of the SSM
+into RED2, where the control stack is used to store other things as well.
+\item[\(g\)] The graph stack, which initially contains the graph to be reduced and
+eventually contains the reduced graph.
+\item[\(r\)] The reversal stack, which temporarily stores nodes during graph
+traversal.
+\end{description}
+
+The SSM configuration has the form
+
+\[
+\langle\!\langle d,\phi,q,\rho,c,g,r\rangle\!\rangle
+\]
+
+Since this machine deals only with the pure \lambdacalculus{}, the definition
+context \(\delta\) is omitted.
+
+The control unit of the Simple Stack Machine is specified by the ordered transition rules presented in Figure 4.5. Once each machine cycle, the left hand side of each rule is checked \emph{in the order presented} to see if it matches the current machine configuration; if so, the current configuration is modified to match the right hand side of the rule and the machine advances to the next cycle. The only parts of the graph visible to the control unit are the nodes at the top of the \(p\) and \(r\) stacks.
+
+The basic mechanism underlying the SSM is the inorder traversal of the expression
+graph. The SSM works as follows:
+
+\begin{itemize}
+\item The graph to be reduced is initially stored in stack \(g\). The SSM walks
+down the spine of this graph, looking for \(\beta\)-redexes and creating a
+reversed (and possibly modified) copy of the spine in the \(r\) stack (Rules C1,
+C3, and C4).
+\item When a \(\beta\)-redex is found (Rule C2), a closure for the argument is put
+in the redex store.
+\item When a variable is found (Rule C5), its value is retrieved from the redex
+store and traversed.
+\item When the head of the spine is reached (which is signified by finding a UBV
+node, Rule C7), the SSM reverses the direction of traversal.
+\item The SSM walks up the reversed, copied spine in \(r\) (Rules C9 and C10),
+looking for arguments which need to be reduced (Rule C8).
+\item When an argument is located, a JOIN node is created to coordinate the
+insertion of the reduced argument into its parent spine (Rule C8). The argument
+and its proper redex store are installed in the configuration and the argument is
+reduced.
+\item When the argument has been reduced, its value is inserted in the parent
+spine and traversal of the parent spine continues (Rule C10).
+\end{itemize}
+
+% Source PDF page 52
+
+\begin{figure}[htbp]
+\centering
+% Transcribed from the rule list on source PDF p. 52.
+\newcommand{\ssmstate}[1]{\langle\!\langle #1\rangle\!\rangle}
+\setlength{\fboxsep}{8pt}
+\fbox{\(\begin{array}{@{}r@{\quad}l@{}}
+\text{C1.}&\ssmstate{\mathrm{F},\phi,0,\rho,c,(\THOR{LAMBDA }x):g,r}\redsto\\
+&\ssmstate{\mathrm{F},\phi+1,0,(\THOR{UBV }\phi+1):\rho,c,g,(\THOR{LAMBDA }x):r}\\[0.6em]
+\text{C2.}&\ssmstate{\mathrm{F},\phi,q,\rho_0,\rho_1:c,(\THOR{LAMBDA }x):g,(\THOR{APP }e):r}\redsto\\
+&\ssmstate{\mathrm{F},\phi,q-1,(\THOR{CLOSURE }e\ \rho_1):\rho_0,c,g,r}\\[0.6em]
+\text{C3.}&\ssmstate{\mathrm{F},\phi,q,\rho,c,(\THOR{LAMBDA }x):g,r}\redsto\\
+&\ssmstate{\mathrm{F},\phi+1,q,(\THOR{UBV }\phi+1):\rho,c,g,(\THOR{LAMBDA }x):r}\\[0.6em]
+\text{C4.}&\ssmstate{\mathrm{F},\phi,q,\rho,c,(\THOR{APP }e):g,r}\redsto\\
+&\ssmstate{\mathrm{F},\phi,q,\rho,\rho:c,g,(\THOR{APP }e):r}\\[0.6em]
+\text{C5.}&\ssmstate{\mathrm{F},\phi,q,\rho,c,(\THOR{VAR }i),r}\redsto\\
+&\ssmstate{\mathrm{F},\phi,q,\rho,c,\rho(i),r}\\[0.6em]
+\text{C6.}&\ssmstate{\mathrm{F},\phi,q,\rho_0,c,(\THOR{CLOSURE }e\ \rho_1),r}\redsto\\
+&\ssmstate{\mathrm{F},\phi,q,\rho_1,c,e,r}\\[0.6em]
+\text{C7.}&\ssmstate{\mathrm{F},\phi,q,\rho,c,(\THOR{UBV }i),r}\redsto\\
+&\ssmstate{\mathrm{B},\phi,q,\rho,c,(\THOR{VAR }\phi-i),r}\\[0.6em]
+\text{C8.}&\ssmstate{\mathrm{B},\phi,q,\rho_0,\rho_1:c,g,(\THOR{APP }e):r}\redsto\\
+&\ssmstate{\mathrm{F},\phi,q,\rho_1,c,e,(\THOR{JOIN }g):r}\\[0.6em]
+\text{C9.}&\ssmstate{\mathrm{B},\phi,q,\rho,c,g,(\THOR{LAMBDA }x):r}\redsto\\
+&\ssmstate{\mathrm{B},\phi-1,q,\rho,c,(\THOR{LAMBDA }x):g,r}\\[0.6em]
+\text{C10.}&\ssmstate{\mathrm{B},\phi,q,\rho,c,e,(\THOR{JOIN }g):r}\redsto\\
+&\ssmstate{\mathrm{B},\phi,q,\rho,c,(\THOR{APP }e):g,r}\\[0.6em]
+\text{C11.}&\ssmstate{\mathrm{B},\phi,q,\rho,c,g,(\THOR{STOP})}\redsto\\
+&\ssmstate{\mathrm{B},\phi,q,\rho,c,g,(\THOR{STOP})}
+\end{array}\)}
+\caption[Transition rules for the Simple Stack Machine]{Transition rules for implementing the control unit of the Simple Stack Machine.}
+\end{figure}
+
+% Source PDF page 53
+
+When the STOP node is reached, the graph has been completely traversed and the
+reduced graph is stored in stack \(g\). A sample execution sequence is presented
+in Figure 4.6.
+
+During \(\beta\)-reduction, arguments may get moved around and
+substituted into multiple places, some of which may have different binding
+contexts. This poses problems similar to those faced by Wadsworth's graph
+reducer (see Section 2.2.4). A similar solution is adopted. To avoid context
+problems, arguments are copied during substitution and all modifications are made
+on the copies. The original graph must not be modified in any way; this is why a
+\underline{copy} of the spine is made on the \(r\) stack during traversal.
+
+\subsection{Correctness of the Simple Stack Machine}
+
+It is possible to prove the control rules presented in Figure 4.5 correctly
+implement the operational semantics for the pure \lambdacalculus{} as presented
+in Section 3.3. This will be done by showing the value produced by executing
+the SSM using the linear graph representation generated by compiling any well
+formed THOR expression is the same as the value produced by the THOR abstract
+interpreter for that expression.
+
+The following definitions are necessary:
+
+\begin{insetdefinition}{Equivalent Configurations}
+An SSM configuration is \emph{equivalent} to a THOR abstract machine configuration,
+written
+\[
+\langle\!\langle d,\phi,q,\rho,c,g,r\rangle\!\rangle_{\mathrm{SSM}}
+= \langle \delta,\phi,q,\rho,e\rangle_{\mathrm{THOR}},
+\]
+if and only if
+\[
+\begin{gathered}
+\phi_{\mathrm{SSM}}=\phi_{\mathrm{THOR}}
+\quad\text{and}\quad
+q_{\mathrm{SSM}}=q_{\mathrm{THOR}}
+\quad\text{and}\quad
+\rho_{\mathrm{SSM}}=\rho_{\mathrm{THOR}}
+\quad\text{and}\\[0.5em]
+C^{-1}[g,s]=T^{-1}[e,s]
+\end{gathered}
+\]
+where \(s\) is some scope list. Equivalence will be used to describe initial
+machine configurations, before reduction occurs.
+\end{insetdefinition}
+
+\begin{insetdefinition}{Congruent Configurations}
+An SSM configuration is \emph{congruent} to a THOR abstract machine configuration,
+written
+\[
+\langle\!\langle d,\phi,q,\rho,c,g,r\rangle\!\rangle_{\mathrm{SSM}}
+\simeq \langle \delta,\phi,q,\rho,e\rangle_{\mathrm{THOR}},
+\]
+if and only if
+\[
+\phi_{\mathrm{SSM}}=\phi_{\mathrm{THOR}}
+\quad\text{and}\quad
+q_{\mathrm{SSM}}=q_{\mathrm{THOR}}
+\quad\text{and}\quad C^{-1}[g,s]=T^{-1}[e,s]
+\]
+where \(s\) is some scope list. Congruence will be used to describe final
+machine configurations, after reduction has taken place.
+\end{insetdefinition}
+
+% Source PDF page 54
+
+\begin{figure}[p]
+\centering
+% Transcribed from the complete execution trace on source PDF p. 54.
+\small
+\newcommand{\ssmleft}{\langle\!\langle}
+\newcommand{\ssmright}{\rangle\!\rangle}
+\setlength{\fboxsep}{8pt}
+\fbox{\begin{tabular}{@{}l@{}}
+\textbf{Initial Configuration}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},0,5,\emptyset,\emptyset,\\
+&\quad\THOR{(APP (LAMBDA B):(VAR 0)):(LAMBDA A):(VAR 0)},\\
+&\quad\THOR{(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 1: Apply Rule C4}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},0,5,\emptyset,\emptyset:\emptyset,\\
+&\quad\THOR{(LAMBDA A):(VAR 0)},\\
+&\quad\THOR{(APP (LAMBDA B):(VAR 0)):(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 2: Apply Rule C2}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},0,4,(\THOR{CLOSURE (LAMBDA B):(VAR 0) }\emptyset):\emptyset,\emptyset,\\
+&\quad\THOR{(VAR 0)},\\
+&\quad\THOR{(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 3: Apply Rule C5}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},0,4,(\THOR{CLOSURE (LAMBDA B):(VAR 0) }\emptyset):\emptyset,\emptyset,\\
+&\quad(\THOR{CLOSURE (LAMBDA B):(VAR 0) }\emptyset),\\
+&\quad\THOR{(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 4: Apply Rule C6}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},0,4,\emptyset,\emptyset,\\
+&\quad\THOR{(LAMBDA B):(VAR 0)},\\
+&\quad\THOR{(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 5: Apply Rule C3}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},1,4,\THOR{(UBV 1)}:\emptyset,\emptyset,\\
+&\quad\THOR{(VAR 0)},\\
+&\quad\THOR{(LAMBDA B):(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 6: Apply Rule C5}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{F},1,4,\THOR{(UBV 1)}:\emptyset,\emptyset,\\
+&\quad\THOR{(UBV 1)},\\
+&\quad\THOR{(LAMBDA B):(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 7: Apply Rule C7}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{B},1,4,\THOR{(UBV 1)}:\emptyset,\emptyset,\\
+&\quad\THOR{(VAR 0)},\\
+&\quad\THOR{(LAMBDA B):(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 8: Apply Rule C9}\\
+\(\begin{aligned}
+&\ssmleft\mathrm{B},0,4,\THOR{(UBV 1)}:\emptyset,\emptyset,\\
+&\quad\THOR{(LAMBDA B):(VAR 0)},\\
+&\quad\THOR{(STOP)}\ssmright
+\end{aligned}\)\\\noalign{\vskip 3.5pt}
+\textbf{Cycle 9: Apply Rule C11, Thereby Stopping Machine}
+\end{tabular}}
+\normalsize
+\caption[Sample execution of the Simple Stack Machine]{Sample execution of the expression \(((\lambda a.a)(\lambda b.b))\) by the Simple Stack Machine, with an initial quantum value of 5.}
+\end{figure}
+
+% Source PDF page 55
+
+The function \(C^{-1}\) de-compiles a linear graph sequence, producing a THOR
+expression. Likewise, \(T^{-1}\) translates an operational semantics construct
+into a THOR expression.
+
+The redex stores are not included in the definition of
+congruence because the final values of \(g\) and \(e\) no longer depend on
+their contents; this frees the SSM and the THOR abstract interpreter to use
+different store management policies, if desired. This issue will be discussed
+again in Section 4.2.5.
+
+\noindent\begin{minipage}{\textwidth}
+The correctness of the SSM control rules with respect to the operational
+semantics of THOR is stated by the following theorem:
+
+\begin{quote}
+\textbf{Correctness Theorem:} For every well-formed THOR expression \(e\),
+if
+\[
+\langle \delta,\phi,q,\rho,T[e,s]\rangle
+\longmapsto
+\langle \delta,\phi,q',\rho,e'\rangle
+\]
+where \(s\) is some scope list, then there exists a unique SSM transition
+sequence
+\[
+\langle\!\langle \mathrm{F},\phi,q,\rho,c,C[e,s],r\rangle\!\rangle
+\overset{*}{\longmapsto}
+\langle\!\langle \mathrm{B},\phi,q',\rho',c,e',r\rangle\!\rangle
+\]
+such that
+\[
+\langle\!\langle \mathrm{F},\phi,q,\rho,c,C[e,s],r\rangle\!\rangle
+= \langle \delta,\phi,q,\rho,T[e,s]\rangle
+\]
+and
+\[
+\langle\!\langle \mathrm{B},\phi,q',\rho',c,e',r\rangle\!\rangle
+\simeq \langle \delta,\phi,q',\rho,e'\rangle.
+\]
+\end{quote}
+\end{minipage}\par\medskip
+
+The proof of the Correctness Theorem is by structural induction on the
+expression \(e\). Each case in the proof corresponds to a particular THOR
+semantic rule, so the cases will be presented in the same order as the THOR
+rules. In each case there are three proof obligations:
+
+\begin{enumerate}
+\item Each application condition of the semantic rule must be satisfied.
+\item Execution of the SSM instruction sequence for \(e\) must perform the same
+state changes as the corresponding semantic rule.
+\item All premises of the semantic rule must be valid.
+\end{enumerate}
+
+If the first two items are satisfied, the induction hypothesis can be invoked
+to satisfy the third.
+
+\subsubsection*{Case 1: \(e\) is a \(\beta\)-redex.}
+The operational semantics of \(\beta\)-redexes is described by Rule 1:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho,((\lambda e_0)\ e_1)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,e_2\rangle
+}{
+  \langle \delta,\phi,q_0-1,\rho',e_0\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho',e_2\rangle\\
+\rho'=\rho+[(\THOR{CLOSURE}\ e_1\ \rho)]\\
+q_0>0
+}
+&&
+\end{flalign*}
+This behavior is implemented by Rules C2 and C4. The SSM instruction sequence
+for an arbitrary THOR \(\beta\)-redex, \(((\lambda x.e_0)e_1)\), is of the form
+\[
+(\THOR{APP}\ C[e_1,s]):(\THOR{LAMBDA}\ x):C[e_0,x:s]
+\]
+where \(s\) is some scope list. For brevity, this sequence will be written as
+\[
+(\THOR{APP}\ e_1):(\THOR{LAMBDA}\ x):e_0
+\]
+with the understanding that \(e_0\) and \(e_1\) are instruction sequences. The
+SSM execution sequence for this \(\beta\)-redex is:
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q_0,\rho,c,(\THOR{APP}\ e_1):(\THOR{LAMBDA}\ x):e_0,r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C4: }&
+\langle\!\langle \mathrm{F},\phi,q_0,\rho,\rho:c,(\THOR{LAMBDA}\ x):e_0,(\THOR{APP}\ e_1):r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C2: }&
+\langle\!\langle \mathrm{F},\phi,q_0-1,(\THOR{CLOSURE}\ e_1\ \rho):\rho,c,e_0,r\rangle\!\rangle
+\longmapsto & \mathrm{con1}\\
+&\vdots\\
+&\langle\!\langle \mathrm{B},\phi,q_1,\rho_1,c,e_2,r\rangle\!\rangle
+& \mathrm{con2}
+\end{array}&&
+\end{flalign*}
+
+\indent\textbf{Obligation 1.}\quad The choice of Rule C2 ensures the application
+condition \(q_0>0\) is satisfied. Because the SSM rules are ordered, Rule C2
+will not fire unless \(q_0\ne 0\); if \(q_0=0\), Rule C1 would fire instead.
+This information, together with the fact that the quantum is always greater
+than or equal to zero, implies \(q_0>0\).
+
+\indent\textbf{Obligation 2.}\quad The actions of Rules C4 and C2 perform the same state
+changes as Rule 1. Rules C4 and C2 cooperate to create a closure object for the
+argument and place it in the redex store. Rule C2 decrements \(q_0\) by one.
+
+\indent\textbf{Obligation 3.}\quad From obligations 1 and 2, it is seen that
+configuration con1 is equivalent to the left hand side of the premise of Rule
+1. The induction hypothesis tells us that configuration con2 is congruent to
+the right hand side of the premise, and therefore is congruent to the right hand
+side of the conclusion of Rule 1:
+\[
+\langle\!\langle \mathrm{B},\phi,q_1,\rho_1,c,e_2,r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q_1,\rho,e_2\rangle.
+\]
+
+\subsubsection*{Case 2: \(e\) is an application.}
+The operational semantics of applications is described by Rule 2:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho,(e_0\ e_1)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_2,\rho,e_2\rangle
+}{
+  \langle \delta,\phi,q_0,\rho,e_0\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,e'_0\rangle
+  \\
+  \langle \delta,\phi,q_1,\rho,(e'_0\ e_1)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_2,\rho,e_2\rangle
+}
+&&
+\end{flalign*}
+
+This rule states \(e_0\) is reduced to \(e'_0\), before it is applied to
+argument \(e_1\). This is called \emph{innermost spine reduction} in~[9], where it is
+shown to produce the same result as normal order reduction. While this rule
+correctly describes the normal order semantics of THOR, innermost spine
+reduction is not desirable from an implementation standpoint because the
+operator must be traversed twice---once when reducing \(e_0\) and again when
+reducing \((e'_0\ e_1)\).
+
+The double traversal of the operator is not really necessary. The only way that
+\(e_1\) will interact with \(e'_0\) is if \((e'_0\ e_1)\) is a
+\(\beta\)-redex. If this is the case, the \(\beta\)-redex can be contracted as
+soon as it is discovered that \(e_0\) reduces to an abstraction; the body of the
+abstraction then need only be traversed once. If \((e'_0\ e_1)\) is not a
+\(\beta\)-redex, \(e'_0\) and \(e_1\) will not interact and there is no point
+in trying to reduce \((e'_0\ e_1)\); its value can be produced by first
+reducing \(e_1\) to \(e'_1\) and then forming the application
+\((e'_0\ e'_1)\).
+
+The SSM incorporates these observations to avoid traversing the operator twice.
+The SSM implementation of both cases must be proven correct.
+
+\paragraph{Case 2-1: \((e'_0\ e_1)\) is a \(\beta\)-redex.}
+The proof for this case is analogous to that of Case 1.
+
+% Source PDF page 57
+
+\paragraph{Case 2-2: \((e'_0\ e_1)\) is not a \(\beta\)-redex.}
+Because the operator and operand of the application do not interact, Rule 2 can
+be changed to
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho,(e_0\ e_1)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_2,\rho,(e'_0\ e'_1)\rangle
+}{
+  \begin{array}{ll}
+  \langle \delta,\phi,q_0,\rho,e_0\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,e'_0\rangle
+  & \mathrm{p1}\\
+  \langle \delta,\phi,q_1,\rho,e_1\rangle
+  \longmapsto
+  \langle \delta,\phi,q_2,\rho,e'_1\rangle
+  & \mathrm{p2}
+  \end{array}
+}
+&&
+\end{flalign*}
+
+The reduction of the operator is initiated by Rule C4; reduction of the operand
+is coordinated by Rules C8 and C10.
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q_0,\rho,c,(\THOR{APP}\ e_1):e_0,r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C4: }&
+\langle\!\langle \mathrm{F},\phi,q_0,\rho,\rho:c,e_0,(\THOR{APP}\ e_1):r\rangle\!\rangle
+\longmapsto & \mathrm{con1}\\
+&\vdots\\
+&\langle\!\langle \mathrm{B},\phi,q_1,\rho',\rho:c,e'_0,(\THOR{APP}\ e_1):r\rangle\!\rangle
+\longmapsto & \mathrm{con2}\\
+\text{Rule C8: }&
+\langle\!\langle \mathrm{F},\phi,q_1,\rho,c,e_1,(\THOR{JOIN}\ e'_0):r\rangle\!\rangle
+\longmapsto & \mathrm{con3}\\
+&\vdots\\
+&\langle\!\langle \mathrm{B},\phi,q_2,\rho'',c,e'_1,(\THOR{JOIN}\ e'_0):r\rangle\!\rangle
+\longmapsto & \mathrm{con4}\\
+\text{Rule C10: }&
+\langle\!\langle \mathrm{B},\phi,q_2,\rho'',c,(\THOR{APP}\ e'_1):e'_0,r\rangle\!\rangle
+& \mathrm{con5}
+\end{array}&&
+\end{flalign*}
+
+\indent\textbf{Obligation 1.}\quad There are no application conditions that need to be
+satisfied.
+
+\indent\textbf{Obligation 2.}\quad There are no state modifications to \(\phi\), \(q\),
+or \(\rho\) that need to be made for the application node, and none are made by
+the SSM rules.
+
+\indent\textbf{Obligation 3.}\quad Rule C4 prepares the SSM to reduce the operator of
+the application node. Because C4 does not alter the values of \(\phi\), \(q\),
+and \(\rho\), configuration con1 is equivalent to the left hand side of premise
+p1. By the induction hypothesis, configuration con2 is congruent to the right
+hand side of p1. Rule C8 stores away the value of \(e'_0\) for later use, and
+prepares the SSM to reduce the operand of the application node. By inspection,
+it is seen that con3 is equivalent to the left hand side of premise p2; by the
+induction hypothesis, then, con4 is congruent to the right hand side of p2.
+Rule C10 forms an application node out of the reduced operator and operand. By
+inspection, con5 is congruent to the right hand side of the conclusion of Rule
+2:
+\[
+\langle\!\langle \mathrm{B},\phi,q_2,\rho'',c,(\THOR{APP}\ e'_1):e'_0,r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q_2,\rho,(e'_0\ e'_1)\rangle.
+\]
+
+\subsubsection*{Case 3: \(e\) is an abstraction.}
+The operational semantics of abstractions is described by Rule 3:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho,\lambda.e\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,\lambda.e'\rangle
+}{
+  \langle \delta,\phi+1,q_0,\rho',e\rangle
+  \longmapsto
+  \langle \delta,\phi+1,q_1,\rho',e'\rangle\\
+\rho'=\rho+[(\THOR{UBV}\ \phi+1)]
+}
+&&
+\end{flalign*}
+
+This rule applies in two cases:
+\begin{itemize}
+\item An abstraction is not applied to any arguments. Rules C3 and C9 implement
+this case.
+\item An abstraction does have arguments, but the quantum has expired. Rules C1
+and C9 implement this case.
+\end{itemize}
+
+A proof will be given only for the first case; the second case is analogous.
+The SSM execution sequence for an abstraction is:
+
+% Source PDF page 58
+
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q_0,\rho,c,(\THOR{LAMBDA}\ x):e,r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C3: }&
+\langle\!\langle \mathrm{F},\phi+1,q_0,(\THOR{UBV}\ \phi+1):\rho,c,e,(\THOR{LAMBDA}\ x):r\rangle\!\rangle
+\longmapsto & \mathrm{con1}\\
+&\vdots\\
+&\langle\!\langle \mathrm{B},\phi+1,q_1,\rho_1,c,e',(\THOR{LAMBDA}\ x):r\rangle\!\rangle
+\longmapsto & \mathrm{con2}\\
+\text{Rule C9: }&
+\langle\!\langle \mathrm{B},\phi,q_1,\rho_1,c,(\THOR{LAMBDA}\ x):e',r\rangle\!\rangle
+& \mathrm{con3}
+\end{array}&&
+\end{flalign*}
+
+\indent\textbf{Obligation 1.}\quad There are no application conditions that need to be
+satisfied.
+
+\indent\textbf{Obligation 2.}\quad Rule C3 extends the redex store with a UBV object and
+also increments \(\phi\) by one. Later, Rule C9 decrements \(\phi\) by one,
+thereby restoring its original value.
+
+\indent\textbf{Obligation 3.}\quad From obligations 1 and 2, it is seen that
+configuration con1 is equivalent to the left hand side of the premise of Rule
+3. By the induction hypothesis, configuration con2 is congruent to the right
+hand side of the premise. By inspection, configuration con3 is congruent to the
+right hand side of the conclusion of Rule 3:
+\[
+\langle\!\langle \mathrm{B},\phi,q_1,\rho_1,c,(\THOR{LAMBDA}\ x):e',r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q_1,\rho,\lambda e'\rangle.
+\]
+
+\subsubsection*{Case 4: \(e\) is a variable.}
+The operational semantics of variables is described by Rule 4:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho,(\THOR{VAR}\ i)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,e\rangle
+}{
+  \langle \delta,\phi,q_0,\rho,\rho(i)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho,e\rangle
+}
+&&
+\end{flalign*}
+
+This behavior is implemented by Rule C5. The SSM execution sequence for this
+case is:
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q_0,\rho,c,(\THOR{VAR}\ i),r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C5: }&
+\langle\!\langle \mathrm{F},\phi,q_0,\rho,c,\rho(i),r\rangle\!\rangle
+\longmapsto & \mathrm{con1}\\
+&\vdots\\
+% Source p. 44 prints F here, but B in the equivalence below.
+&\langle\!\langle \mathrm{F},\phi,q_1,\rho',c,e,r\rangle\!\rangle
+& \mathrm{con2}
+\end{array}&&
+\end{flalign*}
+
+\indent\textbf{Obligation 1.}\quad There are no application conditions that need to be
+satisfied.
+
+\indent\textbf{Obligation 2.}\quad There are no modifications to \(\phi\), \(q\), or
+\(\rho\) in Rule 4, and none are performed by Rule C5.
+
+\indent\textbf{Obligation 3.}\quad Rule C5 replaces a variable by its value, which is
+extracted from the redex store. By inspection, configuration con1 is equivalent
+to the left hand side of the premise of Rule 4; by the induction hypothesis,
+con2 is congruent to the right hand side of the premise. By inspection, con2 is
+also congruent to the right hand side of the conclusion of Rule 4:
+\[
+\langle\!\langle \mathrm{B},\phi,q_1,\rho',c,e,r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q_1,\rho,e\rangle.
+\]
+
+\subsubsection*{Case 5: \(e\) is an unbound variable.}
+The operational semantics of unbound variables is described by Rule 5:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+\langle \delta,\phi,q,\rho,(\THOR{UBV}\ i)\rangle
+\longmapsto
+\langle \delta,\phi,q,\rho,(\THOR{VAR}\ \phi-i)\rangle
+}{}
+&&
+\end{flalign*}
+
+This behavior is directly implemented by Rule C7. The SSM execution sequence
+for this case is:
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q,\rho,c,(\THOR{UBV}\ i),r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C7: }&
+\langle\!\langle \mathrm{B},\phi,q,\rho,c,(\THOR{VAR}\ \phi-i),r\rangle\!\rangle
+\end{array}&&
+\end{flalign*}
+
+% Source PDF page 59
+
+There are no application conditions to satisfy, state modifications to perform,
+or premises to validate. It is directly seen that
+\[
+\langle\!\langle \mathrm{B},\phi,q,\rho,c,(\THOR{VAR}\ \phi-i),r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q,\rho,(\THOR{VAR}\ \phi-i)\rangle.
+\]
+
+\subsubsection*{Case 6: \(e\) is a closure.}
+The operational semantics of closures is described by Rule 6:
+\begin{flalign*}
+\hspace{2.5em}&\semanticrule{
+  \langle \delta,\phi,q_0,\rho_0,(\THOR{CLOSURE}\ e\ \rho_1)\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho_0,e'\rangle
+}{
+  \langle \delta,\phi,q_0,\rho_1,e\rangle
+  \longmapsto
+  \langle \delta,\phi,q_1,\rho_1,e'\rangle
+}
+&&
+\end{flalign*}
+
+This behavior is implemented by Rule C6. The SSM execution sequence for this
+case is:
+\begin{flalign*}
+\hspace{1em}&\begin{array}{@{}l@{\quad}l@{\qquad}l@{}}
+&\langle\!\langle \mathrm{F},\phi,q_0,\rho_0,c,(\THOR{CLOSURE}\ e\ \rho_1),r\rangle\!\rangle
+\longmapsto\\
+\text{Rule C6: }&
+\langle\!\langle \mathrm{F},\phi,q_0,\rho_1,c,e,r\rangle\!\rangle
+\longmapsto & \mathrm{con1}\\
+&\vdots\\
+&\langle\!\langle \mathrm{B},\phi,q_1,\rho_2,c,e',r\rangle\!\rangle
+& \mathrm{con2}
+\end{array}&&
+\end{flalign*}
+
+\indent\textbf{Obligation 1.}\quad There are no application conditions that need to be
+satisfied.
+
+\indent\textbf{Obligation 2.}\quad There are no state modifications that need to be
+performed.
+
+\indent\textbf{Obligation 3.}\quad Rule C6 extracts the expression and redex store from
+the closure object and installs them in the configuration. By inspection it is
+seen that configuration con1 is equivalent to the left hand side of the premise
+of Rule 6; by the induction hypothesis, configuration con2 is congruent to the
+right hand side of the premise. Again, by inspection, con2 is congruent to the
+right hand side of the conclusion of Rule 6:
+\[
+\langle\!\langle \mathrm{B},\phi,q_1,\rho_2,c,e',r\rangle\!\rangle
+\simeq
+\langle \delta,\phi,q_1,\rho_0,e'\rangle.
+\]
+
+\noindent\(\square\)
+
+\section{Mapping the SSM onto Hardware: \(\mu\)RED}
+
+The SSM is an abstract description of a computing machine, and as such it is not tied to any particular implementation strategy. Many issues (such as how the stacks and redex store are implemented) are irrelevant to understanding the behavior of the SSM and so have been ignored. These issues are addressed in this section and a specific computing architecture for implementing the SSM, called \(\mu\)RED, is presented.
+
+\subsection{The Instruction Set}
+
+The first step towards developing an architecture is to transform the expression graphs from passive data structures that are interpreted by the SSM control unit into active instructions that drive the reduction process.
+
+The linear graph representation presented in Section 4.1.1 is used as the basis for the \(\mu\)RED instruction set. Each graph node becomes an instruction with an opcode and a data field. The node's type becomes the instruction's opcode, and the instruction's data is either a DeBruijn index or a pointer. For example, the THOR expression
+
+\begin{verbatim}
+(LAMBDA (A B) A B)
+\end{verbatim}
+
+compiles into the linear graph
+
+% Source PDF page 60
+
+\begin{verbatim}
+(LAMBDA A):
+(LAMBDA B):
+(APP (VAR 0)):
+(VAR 1)
+\end{verbatim}
+
+which translates into the proposed instruction set as:
+
+\[
+\begin{array}{rll}
+\text{Address} & \text{Opcode} & \text{Operand}\\
+0: & \THOR{LAMBDA} & \THOR{A}\\
+1: & \THOR{LAMBDA} & \THOR{B}\\
+2: & \THOR{APP} & 4\\
+3: & \THOR{VAR} & 1\\
+4: & \THOR{VAR} & 0
+\end{array}
+\]
+
+The proposed mapping of nodes to instructions works fine for all the node types except
+\THOR{CLOSURE}, which needs two data fields. As a result, closures are mapped onto
+two consecutive words. The first word has the opcode \THOR{CLOSURE} and a data field
+that points into the redex store; the data field of the second word points to an
+instruction sequence.
+
+\subsection{The Memory Model}
+
+The SSM uses stacks to store and manipulate graphs. Stacks are expedient for the SSM because they are abstract and eliminate the need to introduce addressable memory and its associated management issues. With the introduction of randomly accessible memory, the appeal of using stacks diminishes.
+
+The \(g\) and \(r\) stacks and \(\rho\) are replaced by a block of memory which is divided into two areas. The lower end of this block is where graphs are stored and manipulated; this area is called the \emph{graph memory}. The upper end of memory is where the redex store is built; this area is called the \emph{environment}. The size of each area changes dynamically during reduction, with graph memory growing upwards and the environment growing downwards (see Figure 4.7). This dual arrangement allows for maximum use of the available memory.
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-7}
+\caption[The \(\mu\)RED memory model]{Memory model of \(\mu\)RED. The size of the graph memory and environment areas change dynamically during reduction, with each area growing towards the other.}
+\end{figure}
+
+Neither of these areas can be considered a true stack, but their gross memory usage follows a last allocated/first released management policy that is stack-like in behavior.
+
+The control stack, \(c\), is replaced by a second, smaller block of memory which is managed as a true stack.
+
+% Source PDF page 61
+
+\subsection{Registers}
+
+Using pointers to scan and traverse a graph is more efficient than shuttling nodes between the \(g\) and \(r\) stacks. In \(\mu\)RED, these stacks are replaced by two address registers: the \emph{program counter}, or \rt{pc}, which points to the instruction currently being executed and the \emph{free space pointer}, or \rt{fsp}, which points to the next free location in graph memory. These registers are not direct, one-for-one replacements of the \(g\) and \(r\) stacks because each register assumes the roles of both \(g\) and \(r\) at different times during traversal.
+
+The address register \rt{env} points to the top entry of the redex store.
+
+Scratch registers are needed in the implementation of several of the instructions. The
+register \(s_d\) is a scratch data register, and \(s_a\) is a scratch address register.
+
+In addition to these new registers, \(\mu\)RED inherits four registers from the SSM. The data registers \(d\), \(\phi\), and \(q\) play the same role in \(\mu\)RED as they do in the SSM. The address register \(c\) points to the top of the control stack.
+
+\subsection{Register Transfer Notation}
+
+To describe how each \(\mu\)RED instruction is implemented, the configuration-oriented approach used for both the THOR abstract interpreter and the SSM will be abandoned in favor of a simple register transfer language.
+
+In the register transfer language, memory words are represented as structures with opcode and data fields. The value of a field can be extracted by referencing it through a pointer; for example, \(\rtfield{pc}{opcode}\) references the opcode field of the location pointed to by \(\rt{pc}\). Assignment is denoted by the \(\leftarrow\) arrow. \texttt{Register transfer code is written in this font}, while comments appear in the same font as text and are prefixed by three semicolons (\texttt{;;;}).
+
+In most machine descriptions at this level of detail, each of the pointers introduced earlier would consist of an address and data register pair, where the data register would contain the value of the word pointed to by the address register. This is indeed the case with \(\mu\)RED, but to prevent the proliferation of register names (and their associated cognitive burden), I have omitted them from my descriptions. Instead, I will use address pointer references as implicit manipulations of the data registers.
+
+\subsection{The Environment}
+
+The \lambdacalculus{} is lexically scoped; therefore, the complete redex store for an arbitrary expression is a tree which mirrors the expression's syntactic structure. Different paths through this tree are in use at various points during reduction.
+
+The SSM manages the redex store in a very simple way by restricting \(\rho\) to the path currently in use. This allows \(\rho\) to be represented as a linear sequence instead of a tree. Because \(\rho\) is a linear sequence, accessing the value of a variable is a quick, constant time indexing operation. Paths not currently in use are stored on the control stack or in closures. Rule C4 pushes a \underline{copy} of the current path onto the control stack so that it may be restored at an appropriate time in the future. When Rule C2 creates a closure, it includes the path on top of the control stack. Rule C6 restores this path when the closure is activated.
+
+The benefit of constant time variable access is outweighed by the expense (in both time and space) of placing a copy of \(\rho\) in every closure. \(\mu\)RED takes a different approach to managing the redex store --- a single copy of the tree is built in the environment area and
+% Source PDF page 62
+shared. Instead of placing a copy of the current path in a closure, \(\mu\)RED puts in a pointer to the current path.
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-8}
+\caption[The redex store]{The redex store is a tree which mirrors the syntactic structure of the expression being reduced. On the left is the tree for the expression \((\lambda ab.((\lambda c.(a\ c\ (\lambda d.d)))\ (\lambda e.b\ e)))\). The physical representation of this tree is shown on the right.}
+\end{figure}
+
+The redex store is actually an inverted tree, where each child node points to its parent. The physical representation of this tree is composed of \emph{values} and \emph{parent node pointers}. The tree is constructed in such a way that the memory location after any node is either that node's parent or is a pointer to that node's parent. The root of the tree is the last memory location in the environment area. The \rt{env} register always points to the tip of the current path in the tree. Figure 4.8 shows an example of a redex store tree and its physical representation in \(\mu\)RED.
+
+There are two types of values in the environment: unbound variables and closures. Unbound variables are one word in length and are marked with a UBV opcode field. The closure data objects are two words long: the first word has the opcode CLOSURE and its data field points to a path in the redex store; the data field of the second word points to a code sequence in graph memory.
+
+Parent node pointers are one word in length and have a PNP opcode field. Their data field contains a pointer to a parent node in the environment tree.
+
+Access to values in the redex store is no longer a constant time indexing operation, but a linear time traversal along the current path. The variable access function \(\rho(i)\) is implemented by the procedure \THOR{LOOKUP}. When called, the value of \(i\) is expected to be in data register \(s_d\).
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure LOOKUP
+  \(\rtsa \leftarrow \rt{env}\)
+  loop
+    if \(\rtsa\rightarrow\mathtt{opcode} = \mathtt{PNP}\) then
+      \(\rtsa \leftarrow \rtsa\rightarrow\mathtt{data}\)    \textrm{;;; Parent Node Pointer}
+    else if \(\rtsd = 0\) then return  \textrm{;;; Found the Value}
+    else \(\rtsd \leftarrow \rtsd-1\)
+         if \(\rtsa\rightarrow\mathtt{opcode} = \mathtt{UBV}\) then
+           \(\rtsa \leftarrow \rtsa+1\)         \textrm{;;; Unbound Variable}
+         else \(\rtsa \leftarrow \rtsa+2\)      \textrm{;;; Closure}
+end LOOKUP
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+% Source PDF page 63
+
+After \THOR{LOOKUP} returns, the address of the environment word containing the value of variable \(i\) is in register \(s_a\).
+
+It is not necessary to keep the entire tree in memory; it suffices to keep only those branches which may be accessed by the unreduced portion of the graph. The THOR abstract rules in Section 3.3 indicate that after a subgraph has been reduced, any extensions made to the redex store during the subgraph's reduction may be discarded. The discarding of such extensions shall be referred to as `cutting back the environment,' and is implemented by the APP instruction. This will be described in detail later.
+
+The particular environment structure and variable dereferencing scheme described here are not the only ones possible. Indeed, other possibilities may be more efficient in terms of variable access times. The environment structure and access scheme used throughout this dissertation was chosen because of its simplicity.
+
+\subsection{The Execution Model}
+
+Reduction of expressions by \(\mu\)RED is no longer directed by a monolithic control unit, but is accomplished through the efforts of each instruction comprising the graph. Each instruction is responsible for implementing a portion of the SSM control rules: the LAMBDA instruction implements Rules C1-C3 and C9; the APP instruction implements Rules C4 and C8; and so on. This approach streamlines the operation of the \(\mu\)RED control unit to the familiar fetch-decode-execute cycle found in conventional von-Neumann architectures. When an instruction is executed, it modifies the machine state according to the appropriate rule.
+
+The key to coordinating the efforts of each individual instruction is the linear graph representation. This representation has a very important property:
+
+\begin{quote}
+Each spine in an expression graph is represented by a contiguous sequence of instructions.
+\end{quote}
+
+Traversal is accomplished by executing these instruction sequences. Walking down a spine is accomplished by execution in the `forward' direction, and walking up a spine is accomplished by execution in the `reverse' direction.\footnote{Aside from the notion of reverse execution, here is another similarity to von-Neumann computers. The execution of contiguous instruction sequences is one of the things von-Neumann computers do best, particularly the modern pipelined variety.}
+
+\(\mu\)RED is prepared for reduction by placing the code for the graph to be reduced (hereafter referred to as the \emph{problem graph}) at the beginning of graph memory. The \(\rt{pc}\) is set to the address of the problem graph's first instruction. A \THOR{STOP} instruction is placed in the memory word following the problem graph's last instruction, and the \(\rt{fsp}\) is set to this word's address. The control stack and environment are initialized to be empty. The quantum is set to its user specified value, and \(\phi\) is set to zero.
+
+Reduction begins with forward execution of the problem graph. The \(\rt{pc}\) advances down the graph's spine, executing instructions. The effect of instruction execution is to place the arguments of \(\beta\)-redexes into the environment area and to build up a modified copy of the spine in the memory area adjacent to the problem graph. Each copied node is put in the location after that pointed to by the \(\rt{fsp}\), which is then advanced. When the head of the spine is reached, the \(\rt{pc}\) is set to the \(\rt{fsp}\) and reverse execution of the copied spine begins. Arguments are reduced in a similar way.
+
+% Source PDF page 64
+
+Reduction concludes when the \THOR{STOP} instruction is executed. The root of the reduced graph (hereafter called the \emph{result graph}) is pointed to by the \(\rt{pc}\).
+
+\subsection{Implementing the Control Unit}
+
+The job of the \(\mu\)RED control unit is to read the instruction pointed to by the \(\rt{pc}\) and execute the proper actions for that instruction. The specific actions of each instruction are described in the following paragraphs. The instructions are presented in alphabetical order by opcode name. The correctness of each instruction with respect to the SSM control rules can be established by inspection.
+
+\subsubsection*{APP Instruction}
+
+Execution of an \THOR{APP} instruction in the forward direction (Rule C4) pushes a pointer to the current environment path (which is the current value of \(\rt{env}\)) onto the control stack and copies the application instruction to the result graph. These actions prepare \(\mu\)RED for either the contraction of a \(\beta\)-redex or the reduction of an argument during reverse execution.
+
+If the \THOR{APP} instruction is part of a \(\beta\)-redex, the execution of the corresponding \THOR{LAMBDA} instruction will create a closure which contains the data field of the copied \THOR{APP} instruction and the path pointer on the top of the control stack.
+
+If the application instruction is not part of a \(\beta\)-redex, it is an argument that must be reduced when encountered during reverse execution (Rule C8). The environment is cut back using the path pointer on the top of the control stack, and a \THOR{JOIN} instruction is added to the result graph. The \(\rt{pc}\) is set to the address in the data field of the copied \THOR{APP} instruction, and reduction of the argument commences. Figure 4.9 illustrates the effect of executing an \THOR{APP} in reverse.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure APP
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution, Rule C4}
+    \textrm{;;; Copy APP Instruction to Result Graph}
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+    \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+    \textrm{;;; Push Current Path Pointer onto Control Stack}
+    \(\rt{c} \leftarrow \rt{c}+1\)
+    \(\rtfield{c}{data} \leftarrow \rt{env}\)
+    \textrm{;;; Advance to Next Instruction}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution, Rule C8}
+    \textrm{;;; Cut Back Environment and Restore Path for Argument}
+    \(\rt{env} \leftarrow \rtfield{c}{data}\)
+    \(\rt{c} \leftarrow \rt{c}-1\)
+    \textrm{;;; Add JOIN Instruction to Result Graph}
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \mathtt{JOIN}\)
+    \textrm{;;; Reduce Argument}
+    \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+    \(\rt{d} \leftarrow F\)
+end APP
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+% Source PDF page 65
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-9.tex}
+\caption[Reverse APP instruction]{Execution of an APP instruction in the reverse direction. The environment is cut back using the path pointer on top of the control stack. A JOIN instruction is added to the result graph. The argument pointed to by the APP is executed in the forward direction.}
+\end{figure}
+
+% Source PDF page 66
+
+\subsubsection*{CLOSURE Instruction}
+
+The \THOR{CLOSURE} instruction implements Rule C6. \THOR{CLOSURE} instructions only exist in the environment area and are encountered when a closure has been dereferenced as the value of a variable. The data field of the \THOR{CLOSURE} instruction points to the proper environment path to use during reduction of the closure's expression; a pointer to the closure's expression is contained in the data field of the next memory location after the \THOR{CLOSURE} instruction.
+
+It is not correct to simply set \(\rt{env}\) to the closure's path pointer; this action might delete parts of the redex store that are needed by arguments that have not yet been reduced. Instead, a parent node pointer is placed at the tip of the environment to re-establish the proper path for the closure.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure CLOSURE
+  \textrm{;;; Forward Execution Only, Rule C6}
+  \textrm{;;; Place Parent Node Pointer into Environment}
+  \(\rt{env} \leftarrow \rt{env}-1\)
+  \(\rtfield{env}{opcode} \leftarrow \mathtt{PNP}\)
+  \(\rtfield{env}{data} \leftarrow \rtfield{pc}{data}\)
+  \textrm{;;; Retrieve Address of Expression}
+  \(\rt{pc} \leftarrow \rt{pc}+1\)
+  \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+end CLOSURE
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsubsection*{JOIN Instruction}
+
+The \THOR{JOIN} instruction inserts a pointer to a reduced argument into the argument's parent spine (Rule C10). Traversal then continues up the parent spine. The \THOR{JOIN} is only executed in the reverse direction. Figure 4.10 illustrates the effect of executing a \THOR{JOIN}.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure JOIN
+  \textrm{;;; Reverse Execution Only, Rule C10}
+  \textrm{;;; \(\rtsa \leftarrow\) Address of Reduced Argument}
+  \(\rtsa \leftarrow \rt{pc}+1\)
+  \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+  \textrm{;;; Insert Reduced Argument into APP in Parent Spine}
+  \(\rtfield{pc}{data} \leftarrow \rtsa\)
+  \textrm{;;; Continue Walking Up Parent Spine}
+  \(\rt{pc} \leftarrow \rt{pc}-1\)
+end JOIN
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+% Source PDF page 67
+% A top float here can overfill the page carrying the unbreakable LAMBDA listing.
+\begin{figure}[hp]
+\centering
+\input{assets/chapter4/figure-4-10}
+\caption[Execution of JOIN instruction]{Execution of the JOIN instruction inserts a reduced argument into its parent spine.}
+\end{figure}
+
+\subsubsection*{LAMBDA Instruction}
+
+The \THOR{LAMBDA} instruction is responsible for implementing Rules C1-C3 and Rule C9. If the \THOR{LAMBDA} is applied to an argument (i.e., is part of a \(\beta\)-redex) and there is quantum available, a closure containing the argument is placed in the environment area. Figure 4.11 illustrates this situation.
+
+If the \THOR{LAMBDA} is not part of a \(\beta\)-redex or the quantum is exhausted, an unbound variable is placed in the environment and the \THOR{LAMBDA} copies itself into the result graph.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure LAMBDA
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution}
+    if \((\rt{q} = 0)\) or \((\rtfield{fsp}{opcode} \neq \mathtt{APP})\) then
+      \textrm{;;; Rules C1 and C3}
+      \textrm{;;; Copy LAMBDA into Result Graph}
+      \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+      \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+      \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+      \textrm{;;; Place Unbound Variable in Environment}
+      \(\phi \leftarrow \phi+1\)
+      \(\rt{env} \leftarrow \rt{env}-1\)
+      \(\rtfield{env}{opcode} \leftarrow \mathtt{UBV}\)
+      \(\rtfield{env}{data} \leftarrow \phi\)
+    else
+      \textrm{;;; Rule C2, Contract \(\beta\)-Redex}
+      \textrm{;;; Decrement Quantum}
+      \(\rt{q} \leftarrow \rt{q}-1\)
+      \textrm{;;; Place Closure in Environment}
+      \(\rt{env} \leftarrow \rt{env}-1\)
+      \(\rtfield{env}{data} \leftarrow \rtfield{fsp}{data}\)
+      \(\rt{env} \leftarrow \rt{env}-1\)
+      \(\rtfield{env}{opcode} \leftarrow \mathtt{CLOSURE}\)
+      \(\rtfield{env}{data} \leftarrow \rtfield{c}{data}\)
+      \textrm{;;; Pop Control Stack and Result Graph}
+      \(\rt{c} \leftarrow \rt{c}-1\)
+      \(\rt{fsp} \leftarrow \rt{fsp}-1\)
+    \textrm{;;; Continue Walking Down Problem Graph}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution, Rule C9}
+    \(\phi \leftarrow \phi-1\)
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+end LAMBDA
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+% Source PDF page 68
+
+\begin{figure}[htbp]
+\centering
+\input{assets/chapter4/figure-4-11}
+\caption[Execution of LAMBDA instruction]{Execution of a LAMBDA instruction that is part of a \(\beta\)-redex. A closure for the argument is placed in the environment.}
+\end{figure}
+
+% Source PDF page 69
+
+\subsubsection*{STOP Instruction}
+
+The \THOR{STOP} instruction signals the completion of reduction and halts \(\mu\)RED (Rule C11).
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure STOP
+  \textrm{;;; Reverse Execution Only, Rule C11}
+  halt
+end STOP
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsubsection*{UBV Instruction}
+
+The \THOR{UBV} instruction implements Rule C7. \THOR{UBV} instructions only exist in the environment area and are encountered when an unbound variable has been dereferenced as the value of a variable. The \THOR{UBV} places a \THOR{VAR} with the proper DeBruijn index into the result graph and signals the change from forward to reverse execution.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure UBV
+  \textrm{;;; Forward Execution Only, Rule C7}
+  \textrm{;;; Place a VAR Instruction in the Result Graph}
+  \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+  \(\rtfield{fsp}{opcode} \leftarrow \mathtt{VAR}\)
+  \(\rtfield{fsp}{data} \leftarrow \phi-(\rtfield{pc}{data})\)
+  \textrm{;;; Begin Walking Up the Result Graph}
+  \(\rt{pc} \leftarrow \rt{fsp}-1\)
+  \(\rt{d} \leftarrow B\)
+end UBV
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsubsection*{VAR Instruction}
+
+The \THOR{VAR} instruction dereferences a variable, finding the address of its value in the redex store (Rule C5). The \(\rt{pc}\) is set to this address and the value is reduced by \(\mu\)RED.
+
+% Source PDF page 70
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure VAR
+  \textrm{;;; Forward Execution Only, Rule C5}
+  \textrm{;;; Call Procedure LOOKUP to Dereference Variable}
+  \(\rtsd \leftarrow \rtfield{pc}{data}\)
+  call LOOKUP
+  \textrm{;;; Execute Value}
+  \(\rt{pc} \leftarrow \rtsa\)
+end VAR
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsection{Optimizing Single Instruction Arguments}
+
+Consider arguments consisting of a single variable node; in the linear graph representation
+they have the form
+
+\[
+\cdots:\THOR{(APP (VAR }i\THOR{))}:\cdots
+\]
+
+Such arguments are expensive in both memory space and processing time.
+
+The compiled code for such an argument consists of two words, an \THOR{APP} and a
+\THOR{VAR} instruction:
+
+\[
+\begin{array}{rll}
+\vdots\\
+m: & \THOR{APP} & n\\
+\vdots\\
+n: & \THOR{VAR} & i\\
+\vdots
+\end{array}
+\]
+
+This code is wasteful in space because the \THOR{APP} is the same size as the
+expression it points to, which consists only of the \THOR{VAR} instruction. Why not
+drop the \THOR{APP} and place the variable in location \(m\), with some suitable
+marking to indicate the variable is an argument? This can indeed be done by adding
+a new instruction, \THOR{APP-VAR}, to replace the \THOR{APP} and \THOR{VAR}
+combination.
+
+\subsubsection*{Optimizing the Problem Graph}
+
+Introducing the \THOR{APP-VAR} instruction also streamlines execution of the
+problem graph in the forward direction. When the \THOR{APP-VAR} is executed in the
+forward direction, its variable can be immediately dereferenced. The action taken
+depends on the variable's value:
+
+\begin{itemize}
+\item If the value is a \THOR{UBV}, the corrected variable index is computed and stored
+in the result graph as an \THOR{APP-VAR} instruction. This eliminates the argument
+traversal that would have taken place using the \THOR{APP} and \THOR{VAR}
+combination, saving five memory operations.
+
+\item If the value is a closure, an \THOR{APP} instruction pointing to the closure's
+expression is placed into the result graph and the closure's path pointer is pushed
+on the control stack. When this \THOR{APP} instruction is executed in reverse, it
+will produce the same result as executing the \THOR{CLOSURE} instruction.
+\end{itemize}
+
+The register transfer code needed to implement the \THOR{APP-VAR} instruction is
+more complicated than that of the \THOR{VAR} instruction, but the benefits of the
+optimization outweigh this one-time cost.
+
+% Source PDF page 71
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure APP-VAR
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution}
+    \textrm{;;; Call Procedure LOOKUP to Dereference Variable}
+    \(\rtsd \leftarrow \rtfield{pc}{data}\)
+    call LOOKUP
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    if \(\rtsa\rightarrow\mathtt{opcode} = \mathtt{UBV}\) then
+      \textrm{;;; Correct Index and Place into Result Graph}
+      \(\rtfield{fsp}{opcode} \leftarrow \mathtt{APP}\textrm{-}\mathtt{VAR}\)
+      \(\rtfield{fsp}{data} \leftarrow \phi-(\rtsa\rightarrow\mathtt{data})\)
+    else
+      \textrm{;;; Value is a Closure}
+      \textrm{;;; Push Closure Path Pointer onto Control Stack}
+      \(\rt{c} \leftarrow \rt{c}+1\)
+      \(\rtfield{c}{data} \leftarrow \rtsa\rightarrow\mathtt{data}\)
+      \textrm{;;; Place APP Pointing to Closure Expression into Result Graph}
+      \(\rtsa \leftarrow \rtsa+1\)
+      \(\rtfield{fsp}{opcode} \leftarrow \mathtt{APP}\)
+      \(\rtfield{fsp}{data} \leftarrow \rtsa\rightarrow\mathtt{data}\)
+  else
+    \textrm{;;; Reverse Execution}
+    \textrm{;;; Continue Walking Up Result Graph}
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+end APP-VAR
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The \THOR{LAMBDA} instruction must also be changed so that it knows an
+\THOR{APP-VAR} instruction as a \(\beta\)-redex argument should cause an unbound
+variable to be placed in the environment, and not a closure. Here again is a
+savings of a substantial number of memory operations.
+
+\subsubsection*{Optimizing the Result Graph}
+
+Single \THOR{VAR} instruction arguments can also be generated as the result of
+reducing a multiple instruction argument. From the standpoint of memory management
+(and for the sake of symmetry) it is desirable to convert these single \THOR{VAR}
+instruction results into \THOR{APP-VAR} instructions in the parent spine. This is
+accomplished by modifying the \THOR{JOIN} instruction to place an \THOR{APP-VAR}
+instruction into the parent spine if appropriate. The space occupied by the
+\THOR{VAR} and \THOR{JOIN} instructions can then be reclaimed.
+
+% Source PDF page 72
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure JOIN
+  \textrm{;;; Reverse Execution Only, Rule C10}
+  \textrm{;;; \(\rtsa \leftarrow\) Address of Reduced Argument}
+  \(\rtsa \leftarrow \rt{pc}+1\)
+  \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+  if \(\rtsa\rightarrow\mathtt{opcode} = \mathtt{VAR}\) then *
+    \textrm{;;; Insert APP-VAR into Parent Spine *}
+    \(\rtfield{pc}{opcode} \leftarrow \mathtt{APP}\textrm{-}\mathtt{VAR}\) *
+    \(\rtfield{pc}{data} \leftarrow \rtsa\rightarrow\mathtt{data}\) *
+    \(\rt{fsp} \leftarrow \rt{fsp}-2\) *
+  else *
+    \textrm{;;; Insert Reduced Argument into APP in Parent Spine}
+    \(\rtfield{pc}{data} \leftarrow \rtsa\)
+  \textrm{;;; Continue Walking Up Parent Spine}
+  \(\rt{pc} \leftarrow \rt{pc}-1\)
+end JOIN
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The modifications to the original \THOR{JOIN} instruction are marked with an
+asterisk (*).
+
+\section{RED2}
+
+The \(\mu\)RED machine reduces only the pure \lambdacalculus{}. To extend \(\mu\)RED from the pure \lambdacalculus{} to THOR, a variety of changes must be made. These changes include adding instructions for the basic THOR data types and providing support for built-in primitive operators, lazy structures, and mutual recursion. The RED2 machine results from making these changes to \(\mu\)RED.
+
+\subsection{The Head Flag}
+
+The transition from \(\mu\)RED to RED2 will increase the number of instructions substantially. As more instructions and their single instruction argument variants are added, the complexity of the LAMBDA and APP-VAR instructions increases. Rather than create lots of variant instructions, a more modular approach to the single instruction argument problem is to designate a single bit of the opcode field to indicate whether or not an instruction is at the head of a spine. This bit will be called the head flag. This is identical in most respects to creating a new instruction type, but has the advantage that the LAMBDA and APP-VAR can deal with entire classes of instructions in a uniform way by testing the head flag.
+
+The head flag will be visually represented by a circle preceding an instruction's opcode
+value. If the head flag is set (or TRUE) the circle will be filled; otherwise, it will be
+hollow. For example, the code sequence for
+
+\begin{verbatim}
+(LAMBDA (A B) A B)
+\end{verbatim}
+
+is
+
+% Source PDF page 73
+
+\[
+\begin{array}{rll}
+\text{Address} & \text{Opcode} & \text{Operand}\\
+0: & \openhead\THOR{LAMBDA} & \THOR{A}\\
+1: & \openhead\THOR{LAMBDA} & \THOR{B}\\
+2: & \openhead\THOR{VAR} & 0\\
+3: & \closedhead\THOR{VAR} & 1
+\end{array}
+\]
+
+Compare this code sequence with that of Section 4.2.1.
+
+\subsection{Adding Basic Data Types}
+
+A new instruction is introduced for each of the basic data types in THOR: opcode INT is
+used for integer instructions, opcode FLOAT for floating point numbers, opcode CHAR for
+characters, and opcode SYM for symbolic constants. The integer, floating point, and
+character instructions are all similar in nature, so only the integer instruction will be
+presented. Symbolic constants are different and will be dealt with in the next section.
+
+\subsubsection*{Example: The INT Instruction}
+
+The data field of an INT instruction contains a physical representation of an integer
+value. The INT instruction is passive; it only copies itself into the result graph.
+Notice how the single argument variant is included by testing the head flag:
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure INT
+  if \(\rt{d} = F\)
+    \textrm{;;; Forward Execution}
+    \textrm{;;; Copy Integer to Result Graph}
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+    \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+    if \(\rtfield{pc}{head} = \mathtt{TRUE}\) then
+      \textrm{;;; Begin Walking Up the Result Graph}
+      \(\rt{pc} \leftarrow \rt{fsp}-1\)
+      \(\rt{d} \leftarrow B\)
+    else
+      \textrm{;;; Continue Walking Down the Problem Graph}
+      \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution}
+    \textrm{;;; Continue Walking Up the Result Graph}
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+end INT
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsection{Symbolic Constants}
+
+Symbolic constants are different from the other basic data types in two ways. First, they
+are not passive. If a symbol has an associated definition and conditions are appropriate,
+the symbol reduces to its definition. Second, symbolic constants are `indirect' values that
+% Source PDF page 74
+do not `contain' the symbols they represent (at least not in the same sense that integer
+instructions actually contain the binary representation of an integer value). Each symbolic
+constant contains a pointer to an entry in a hash table. The hash table entry contains the
+printed representation of the symbol and information about any associated definitions.
+
+The physical representation of the hash table and how it is managed are not of importance.
+It is enough to know that the THOR compiler takes care of the details of hash table
+management and symbol definitions. The hash table and defined expressions are stored in
+low graph memory, in front of the problem graph area. Entries in the hash table shall be
+considered abstract objects with only one property of interest --- a symbol's associated
+definition. The address of the code for the defined expression shall be retrieved by
+referencing the definition field of the symbol in the same way as opcode and data fields
+are referenced. If there is no definition associated with a symbol, the definition field shall have
+the value~\(\bot\).
+
+The behavior of the SYM instruction executed in the forward direction is fairly
+straightforward. There are three cases to consider:
+
+\begin{enumerate}
+\item The instruction is not at the head of a spine --- the instruction is copied into the result graph and forward execution continues.
+
+\item The instruction is at the head of a spine and there is either no associated definition or the quantum is exhausted --- the instruction is copied into the result graph and execution switches from forward to reverse.
+
+\item The instruction is at the head, quantum is available and there is a definition associated with the symbol --- the definition code is executed.
+\end{enumerate}
+
+The behavior of the SYM instruction in reverse is more complicated. If the symbol is to
+be replaced by its definition, this is done by converting the SYM instruction into an APP
+instruction which points to the symbol's definition code. The APP instruction expects an
+environment path to have been pushed onto the control stack earlier, so the SYM instruction
+must now do this. Because all definitions are closed expressions,\footnote{Closed in the
+THOR sense, as discussed in Chapter 3.} any environment path will suffice; the easiest
+thing to do is push whatever happens to be in the \(\rt{env}\) register.
+
+% Source PDF page 75
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure SYM
+  if \(\rt{d} = F\)
+    \textrm{;;; Forward Execution}
+    if \((\rtfield{pc}{head} = \mathtt{FALSE})\) or \((\rt{q} = 0)\) or \((\rtfield{pc}{definition} = \bot)\) then
+      \textrm{;;; Copy Symbol into Result Graph}
+      \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+      \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+      \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+      if \(\rtfield{pc}{head} = \mathtt{TRUE}\) then
+        \textrm{;;; Begin Walking Up the Result Graph}
+        \(\rt{pc} \leftarrow \rt{fsp}-1\)
+        \(\rt{d} \leftarrow B\)
+      else
+        \(\rt{pc} \leftarrow \rt{pc}+1\)
+    else if \((\rt{q} > 0)\) and \((\rtfield{pc}{head} = \mathtt{TRUE})\) then
+      \textrm{;;; Replace Symbol by its Definition}
+      \(\rt{pc} \leftarrow \rtfield{pc}{definition}\)
+      \(\rt{q} \leftarrow \rt{q}-1\)
+  else
+    \textrm{;;; Reverse Execution}
+    if \((\rt{q} = 0)\) or \((\rtfield{pc}{definition} = \bot)\) then
+      \textrm{;;; Do Not Replace Symbol by Definition}
+      \(\rt{pc} \leftarrow \rt{pc}-1\)
+    else if \(\rt{q} > 0\) then
+      \textrm{;;; Replace Symbol by its Definition}
+      \textrm{;;; Convert SYM to APP Instruction}
+      \(\rtfield{pc}{opcode} \leftarrow \mathtt{APP}\)
+      \(\rtfield{pc}{data} \leftarrow \rtfield{pc}{definition}\)
+      \textrm{;;; Push Path Pointer onto Control Stack}
+      \(\rt{c} \leftarrow \rt{c}+1\)
+      \(\rtfield{c}{data} \leftarrow \rt{env}\)
+      \textrm{;;; Decrement Quantum}
+      \(\rt{q} \leftarrow \rt{q}-1\)
+end SYM
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+\subsection{Built-In Primitives}
+
+The built-in primitive operations of THOR fall into two categories: strict primitives, which reduce their operands before firing; and non-strict, which do not reduce their operands before firing. Some primitives are a bit of both; the IF conditional primitive, for example, is strict in its first operand but not its second and third. The strict primitives are implemented in a uniform way, but the non-strict primitives are each handled separately.
+
+% Source PDF page 76
+
+\subsubsection*{Strict Primitives}
+There are two classes of strict primitives in THOR, unary and binary. The instruction
+words for all unary primitives have an opcode of \texttt{PRIM\_1}; the instruction's data
+field indicates the particular unary primitive. Likewise, binary primitive instructions
+have an opcode of \texttt{PRIM\_2} and a data field which indicates the specific primitive.
+For a strict primitive to fire, five conditions must hold:
+
+\begin{enumerate}
+\item The primitive must be at the head of a spine.
+
+\item The primitive must be applied to the correct number of arguments.
+
+\item The arguments must be reduced.
+
+\item The reduced arguments must be of the proper type.
+
+\item Quantum must be available.
+\end{enumerate}
+
+Each of these conditions is checked in a different way.
+
+The first condition, that the primitive must be at the head of a spine, can be checked using the instruction's head flag.
+
+The second condition, that there be enough arguments, is more difficult to check. A new
+data register, \(\rt{argcnt}\), is introduced to facilitate this check. The \(\rt{argcnt}\)
+register contains the number of arguments in the current spine. This count is initialized
+to zero when a new spine is traversed (which happens at the start of reduction and again
+each time an APP executed in reverse initiates the reduction of an argument). Each time an
+instruction copies itself over to the result graph, the \(\rt{argcnt}\) is incremented; each
+time a LAMBDA instruction removes an argument from the result graph, the \(\rt{argcnt}\) is
+decremented.
+
+The third condition, that the arguments be reduced before firing the primitive, is the
+most difficult of the conditions to ensure. Reduction of arguments normally takes place
+during the walk up the result graph spine. Somehow the control unit must know to stop
+walking back up the spine after the proper number of arguments have been reduced and fire
+the primitive. This is done by introducing two new data registers --- \(\rt{prim}\) and
+\(\rt{fire}\). When a \texttt{PRIM\_X} instruction at the head of a spine is executed, the \(\rt{prim}\)
+register is loaded with the primitive to be fired and the \(\rt{fire}\) register is loaded
+with \(X\), which is the number of arguments that need to be reduced. Each time an argument
+is reduced, \(\rt{fire}\) is decremented; when the count in \(\rt{fire}\) becomes zero, all the
+arguments have been reduced and the primitive in \(\rt{prim}\) is fired.
+
+The arguments to a primitive may be arbitrary expressions, which might contain primitives
+and arguments that need to be reduced. To avoid confusing the firing mechanism, the APP
+instruction is modified to push the \(\rt{prim}\) and \(\rt{fire}\) registers onto the control stack
+before initiating the reduction of an argument. Likewise, the JOIN instruction is modified
+to restore these register values after the argument has been reduced. This situation is
+analogous to the saving and restoring of register values associated with subroutine calls
+and returns in a conventional computer.
+
+There are several ways to realize this firing mechanism. One way is to modify each
+instruction so that when it is executed in reverse, \(\rt{fire}\) is decremented and the
+primitive in \(\rt{prim}\) is invoked if the value in \(\rt{fire}\) is zero. Another way is to build
+the decrement and test into hardware which interrupts the RED2 control unit when \(\rt{fire}\)
+is zero. I will assume the later solution and not present the (trivial) register transfer
+code for the former.
+
+% Source PDF page 77
+
+The coordination of the first three conditions is performed by the \texttt{PRIM\_X}
+instructions. Here is the implementation of the \texttt{PRIM\_1} instruction; the \texttt{PRIM\_2}
+instruction is similar.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure PRIM\_1
+  if \(\rt{d} = F\)
+    \textrm{;;; Forward Execution}
+    \textrm{;;; Copy Instruction into Result Graph}
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+    \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+    if \(\rtfield{pc}{head} = \mathtt{TRUE}\) then
+      if \((\rt{argcnt} >= 1)\) and \((\rt{q} > 0)\) then
+        \textrm{;;; Prime the Firing Mechanism}
+        \(\rt{fire} \leftarrow 1\)
+        \(\rt{prim} \leftarrow \rtfield{pc}{data}\)
+      \textrm{;;; Begin Walking Up the Result Graph}
+      \(\rt{pc} \leftarrow \rt{fsp}-1\)
+      \(\rt{d} \leftarrow B\)
+    else
+      \textrm{;;; Continue Walking Down the Problem Graph}
+      \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution}
+    \textrm{;;; Continue Walking up Result Graph}
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+end PRIM\_1
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+Notice that the quantum is checked before the firing mechanism is primed. This test is
+not sufficient to satisfy the fifth firing condition because the quantum may become
+exhausted during reduction of a strict argument. However, the test is useful. The firing
+mechanism is expensive, and if the quantum is already exhausted, there is no point in
+priming it.
+
+The priming mechanism presented here is not the final word on argument reduction for
+strict primitives. See Section 5.4 for further discussion.
+
+The final two conditions, that all arguments be of the right type and that there be
+quantum available, are checked by the primitive operator itself. If these conditions are
+not satisfied, the operation is not performed. Here is an example of the addition
+primitive:
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure ADD
+  \textrm{;;; Check Quantum and Argument Types}
+  if \((\rt{q}>0)\) and \((\rtfield{pc}{opcode} = \mathtt{INT})\) and \(((\rt{pc}+1)\rightarrow\mathtt{opcode} = \mathtt{INT})\) then
+    \textrm{;;; Perform Addition}
+    \(\rtfield{pc}{data} \leftarrow \rtfield{pc}{data} + ((\rt{pc}+1)\rightarrow\mathtt{data})\)
+    \(\rtfield{pc}{head} \leftarrow \mathtt{TRUE}\)
+    \textrm{;;; Reclaim Memory Space}
+    \(\rt{fsp} \leftarrow \rt{pc}\)
+    \textrm{;;; Decrement Quantum}
+    \(\rt{q} \leftarrow \rt{q}-1\)
+  \textrm{;;; Continue Walking Up Result Graph}
+\(\rt{pc} \leftarrow \rt{pc}-1\)
+end ADD
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+% Source PDF page 78
+
+Only integer addition is shown for illustrative purposes, but the RED2 ADD procedure also
+performs floating point addition and performs implicit type coercion on mixed
+integer-floating point operands.
+
+Several points in the ADD example invite discussion:
+
+\begin{itemize}
+\item When a primitive is fired, the current value of the \(\rt{pc}\) is used to locate the
+arguments. When ADD is fired, the \(\rt{pc}\) is pointing to the second operand of the addition
+and the first operand is in the next higher location in memory (address \(\rt{pc}+1\)).
+
+\item The result of a primitive operation overwrites the primitive-arguments subgraph. In
+ADD, the sum overwrites the data field of the second operand, which gets marked as a head
+node.
+
+\item After an operation is performed, the operator and any leftover arguments are no
+longer part of the result graph, so the memory space they occupy is reclaimed by adjusting
+the \(\rt{fsp}\). This reclamation of space is very important and will be discussed further in
+Chapter 5.
+
+\item If a primitive decides not to perform its operation, the primitive-arguments subgraph
+is not modified and traversal continues up the result graph. In ADD, this is the case if
+either the quantum is exhausted or the arguments do not have the proper type.
+\end{itemize}
+
+These points apply to most of the strict primitives.
+
+\subsubsection*{Non-Strict Primitives}
+
+The non-strict primitives have little in common with one another, so they are implemented
+individually. They generally have a complicated behavior and long, tedious register
+transfer descriptions which I will avoid boring the reader with. An exception is the Y
+single recursion operator, which has a (relatively) short description and yet illustrates
+the basic issues common to the non-strict primitives.
+
+When a \texttt{PRIM\_0} instruction at the head of a spine is executed, the control unit
+immediately invokes the primitive operator specified by the instruction's data field. When
+a \texttt{PRIM\_0} instruction is not at the head of a spine it is passive.
+
+When the Y primitive is executed, it attempts to transform a \((Y\ f)\) graph into a
+\((f\ (Y\ f))\) graph. If the quantum is exhausted or there is no \(f\) argument, the Y is
+passive. Otherwise, it transforms the graph. The transformation is not entirely
+straightforward and warrants explanation.
+
+When the Y primitive fires, the \(f\) argument in the result graph at location \(\rt{fsp}\) is
+changed into an application node that points to the \((Y\ f)\) in the problem graph. The
+\(f\) argument can be overwritten without fear of losing information, because \(f\) is also
+in the problem graph at location \(\rt{pc}-1\). There are now two courses of action, depending
+on the nature of \(f\):
+
+\begin{enumerate}
+\item If \(f\) is an application instruction, the code pointed to \(f\) is executed by
+setting the \(\rt{pc}\) to the address of the code and letting traversal continue.
+
+\item If \(f\) is not an application, several things must be done. First, the current path
+pointer must be pushed onto the control stack because the application instruction just
+created
+% Source PDF page 79
+for \((Y\ f)\) will expect this when it is executed in reverse at sometime later. (If \(f\)
+is an application instruction, then a path pointer was automatically pushed when \(f\) was
+executed.) Second, the \(f\) instruction must now be executed as if it were at the head of
+a spine (because in \((f\ (Y\ f))\), it is). This is done by copying \(f\) to a free
+location in graph memory, marking it as a spine head, and setting the \(\rt{pc}\) to this
+location. The location of choice is taken to be the next free location in memory, which is
+\(\rt{fsp}+1\).
+\end{enumerate}
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure Y
+  \textrm{;;; Check Quantum and Argument Count}
+  if \((\rt{q} = 0)\) or \((\rt{argcnt} < 1)\) then
+    \textrm{;;; Do Nothing, Copy Y to Result Graph}
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \rtfield{pc}{opcode}\)
+    \(\rtfield{fsp}{data} \leftarrow \rtfield{pc}{data}\)
+    \textrm{;;; Begin Walking Up the Result Graph}
+    \(\rt{pc} \leftarrow \rt{fsp}-1\)
+    \(\rt{d} \leftarrow B\)
+  else
+    \(\rt{q} \leftarrow \rt{q}-1\)
+    \textrm{;;; Transform (Y f) Into (f (Y f))}
+    \textrm{;;; Overwrite fsp to Point to (Y f)}
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \mathtt{APP}\)
+    \(\rtfield{fsp}{data} \leftarrow \rt{pc}\)
+    if \(\rtfield{pc}{opcode} = \mathtt{APP}\) then
+      \textrm{;;; Follow APP Pointer}
+      \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+    else
+      \textrm{;;; Push a Path Pointer onto Control Stack}
+      \(\rt{c} \leftarrow \rt{c}+1\)
+      \(\rtfield{c}{data} \leftarrow \rt{env}\)
+      \textrm{;;; Duplicate f on the Result Graph, Mark it as a Head}
+      \((\rt{fsp}+1)\rightarrow\mathtt{opcode} \leftarrow \rtfield{pc}{opcode}\)
+      \((\rt{fsp}+1)\rightarrow\mathtt{data} \leftarrow \rtfield{pc}{data}\)
+      \((\rt{fsp}+1)\rightarrow\mathtt{head} \leftarrow \mathtt{TRUE}\)
+    \(\rt{pc} \leftarrow \rt{fsp}+1\)
+end Y
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The use of detailed knowledge about how RED2 works to justify actions (such as using
+location \(\rt{fsp}+1\) to temporarily store a portion of the problem graph) is commonplace in
+the implementation of non-strict primitives.\footnote{Such tricks are also found in the
+design of conventional computers.} The addition of extra registers could be used to
+eliminate the need for many such clever tricks and speed up many of the primitive
+operations, both strict and non-strict.
+
+% Source PDF page 80
+
+\subsection{Implementing Lazy Structures}
+
+Structures in THOR are composite data objects which prevent their components from being
+reduced. Structures are physically represented as a specially encoded \(\lambda\)-expression.
+Their compilation rule is:
+
+\[
+\begin{aligned}
+&C[\{t\ e_1\ \cdots\ e_n\}, s] =\\
+&\quad
+  \THOR{(STRUCT }t\THOR{):(APP }C[e_n,s]\THOR{):}\cdots\\
+&\quad\THOR{:(APP }C[e_1,s]\THOR{):(VAR 0)}
+\end{aligned}
+\]
+
+where \(s\) is some scope list and \(t\) is the structure's tag symbol.
+
+The STRUCT instruction acts like a LAMBDA instruction except that if it is not applied to
+any arguments, it sets the quantum to zero for the duration of reducing the structure's
+components. Setting the quantum to zero prevents the components from being reduced, but
+does allow \(\beta\)-substitution of variables that may be present in the components. The
+quantum is restored after the structure has been traversed.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure STRUCT
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution}
+    if \(\rt{argcnt} = 0\) then
+      \textrm{;;; Push Quantum on Control Stack and Set to Zero}
+      \(\rt{c} \leftarrow \rt{c}+1\)
+      \(\rtfield{c}{data} \leftarrow \rt{q}\)
+      \(\rt{q} \leftarrow 0\)
+      \textrm{;;; Copy STRUCT Instruction into Result Graph}
+      \(\vdots\)
+      \textrm{;;; Place Unbound Variable in Environment}
+      \(\vdots\)
+    else
+      \textrm{;;; Place Closure in Environment}
+      \(\vdots\)
+    \textrm{;;; Continue Walking Down Problem Graph}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution}
+    \textrm{;;; Restore the Quantum from the Control Stack}
+    \(\rt{q} \leftarrow \rtfield{c}{data}\)
+    \(\rt{c} \leftarrow \rt{c}-1\)
+    \textrm{;;; Continue Walking Up Result Graph}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+end STRUCT
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+A similar manipulation of the quantum is used to prevent the reduction of the true and
+false branches of an IF expression when the conditional does not reduce to a boolean value.
+The STRUCT and VAR instruction combination that surrounds the components of a structure
+work together to allow the components to be accessed by a certain class of
+\(\lambda\)-expression called \emph{selectors}. Selector expressions are of the form
+
+\[
+(\lambda x_1\ \cdots\ x_n.x_i),\quad 1 \leq i \leq n.
+\]
+
+% Source PDF page 81
+
+Applying a structure to a such a selector expression yields the \(i\)th component. For a
+selector to work properly, \(n\) should be equal to the number of components in the
+structure. When a structure type is defined using the \(\vDash\) mechanism, selector
+expressions are automatically defined for each component of the structure. For example,
+the definition
+
+\[
+\THOR{PAIR }\vDash\THOR{ CAR CDR}
+\]
+
+generates
+
+\[
+\THOR{CAR }\equiv\THOR{ (LAMBDA (PAIR) (PAIR (LAMBDA (CAR CDR) CAR)))}
+\]
+
+and
+
+\[
+\THOR{CDR }\equiv\THOR{ (LAMBDA (PAIR) (PAIR (LAMBDA (CAR CDR) CDR))).}
+\]
+
+An example reduction sequence illustrates how these selectors work:
+
+\begin{align*}
+&\THOR{(CAR \{PAIR 1 2\})} \longrightarrow\\
+&\THOR{((LAMBDA (PAIR) (PAIR (LAMBDA (CAR CDR) CAR))) \{PAIR 1 2\})} \longrightarrow\\
+&\THOR{(\{PAIR 1 2\} (LAMBDA (CAR CDR) CAR))} \longrightarrow \qquad (*)\\
+&\THOR{((LAMBDA (CAR CDR) CAR) 1 2)} \longrightarrow \qquad (**)\\
+&\THOR{((LAMBDA (CDR) 1) 2)} \longrightarrow\\
+&1
+\end{align*}
+
+In the reduction marked (*), the PAIR structure is applied to the selector expression
+\THOR{(LAMBDA (CAR CDR) CAR)}. The STRUCT instruction places a closure for the selector
+expression into the environment. The selector expression is then retrieved from the
+environment by the VAR instruction, yielding expression (**).
+
+\subsection{Local Mutual Recursion}
+
+The LETREC abstraction mechanism of THOR is used to create local mutually recursive
+expressions. Its complicated behavior is implemented using three instructions: RBLOCK
+(Recursion BLOCK), RECP (REC Pointer), and RUP (Recursive UPdate). The RBLOCK and RUP
+instructions cooperate to build the recursive context of the LETREC. (It may be helpful to
+review Section 3.7.2 before reading further.) The RECP instruction accesses binding
+expressions in this recursive context. The LETREC compilation rule is
+
+\[
+\begin{aligned}
+&C[\THOR{(LETREC ((}x_1\ e_1\THOR{)}\cdots\THOR{(}x_n\ e_n\THOR{)) }e\THOR{)}, s] =\\
+&\quad
+  \THOR{(RBLOCK (SYM }x_1\THOR{):}C[e_1,s']\THOR{):}\\
+&\quad \vdots\\
+&\quad \THOR{(RBLOCK (SYM }x_n\THOR{):}C[e_n,s']\THOR{):}\\
+&\quad \THOR{(RUP }n\THOR{):}\\
+&\quad C[e,s']\\
+&\qquad\text{where }s' = x_1:\cdots:x_n:s
+\end{aligned}
+\]
+
+The \THOR{(SYM }\(x_i\)\THOR{)} instruction at the start
+of each RBLOCK argument stores the symbolic name of the \(i\)th LETREC binding variable,
+and is only used during de-compilation.\footnote{The LAMBDA instruction uses its data
+field to store the symbolic name of its binding variable. The data field of the RBLOCK
+instruction must point to the binding expression, so the binding variable must be stored
+elsewhere.}
+
+% Source PDF page 82
+
+\subsubsection*{Constructing the Recursive Context}
+The group of \(n\) RBLOCK instructions in the problem graph form the BLOCK construct of
+Section 3.7.2. When executed in the forward mode with quantum available, the RBLOCK
+instructions create the LETREC's recursive context by placing partially filled REC
+constructs in the environment area. The missing information in the RECs is then filled in
+by the RUP instruction.
+
+If the quantum is exhausted, however, the RBLOCK instructions do not create a recursive
+context. Instead, they prepare the binding expressions and body of the LETREC for
+\(\beta\)-substitution by copying themselves to the result graph and placing UBVs for each
+LETREC binding variable in the environment. The RUP instruction completes the preparation
+by pushing \(n\) path pointers onto the control stack, which will be used later when the
+RBLOCKs are executed in reverse. When executed in reverse, the RBLOCK acts much like an
+APP instruction, initiating the traversal of its binding expression.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure RBLOCK
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution}
+    if \(\rt{q} > 0\) then
+      \textrm{;;; Place Partially Filled REC Construct in Environment}
+      \(\rt{env} \leftarrow \rt{env}-3\)
+      \(\rtfield{env}{opcode} \leftarrow \mathtt{REC}\)
+      \(\rtfield{env}{data} \leftarrow (\rtfield{pc}{data})+1\)
+    else
+      \textrm{;;; Place Unbound Variable in Environment}
+      \(\phi \leftarrow \phi+1\)
+      \(\rt{env} \leftarrow \rt{env}+1\)
+      \(\rtfield{env}{opcode} \leftarrow \phi\)
+    \textrm{;;; Continue Walking Down Problem Graph}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution, Traverse Binding Expression}
+    \textrm{;;; Restore Correct Path Pointer from Control Stack}
+    \(\vdots\)
+    \textrm{;;; Save Fire and Prim Registers on Control Stack}
+    \(\vdots\)
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \mathtt{JOIN}\)
+    \(\rtfield{fsp}{data} \leftarrow \rt{pc}\)
+    \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+    \(\rt{argcnt} \leftarrow -1\)
+end RBLOCK
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The assignment of -1 to \(\rt{argcnt}\) during reverse execution is to counteract the effects
+of executing the \THOR{(SYM }\(x_i\)\THOR{)} instruction that begins the binding expression
+code sequence. This SYM instruction is only to be used in de-compilation of the LETREC
+expression; it should not participate in reduction. To ensure that it is not considered as
+part of a \(\beta\)-redex, the
+
+% Source PDF page 83
+
+\(\rt{argcnt}\) is offset by one. When the \THOR{(SYM }\(x_i\)\THOR{)} instruction is executed, it
+is copied to the result graph (which is the desired action) and the \(\rt{argcnt}\) is
+incremented to zero. Note that when a REC is formed in the environment, the pointer to the
+binding expression code is incremented so that it does not include the \THOR{(SYM }\(x_i\)\THOR{)}
+instruction.
+
+When executed in the forward direction with quantum available, the recursive update
+instruction completes filling in the REC constructs by inserting pointers to the recursive
+context and the start of the LETREC's BLOCK construct. If the quantum is exhausted, the
+current path pointer is pushed onto the control stack \(n\) times, once for each RBLOCK
+instruction in the LETREC.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure RUP
+  if \(\rt{d} = F\) then
+    \textrm{;;; Forward Execution}
+    \(\rtsd \leftarrow \rtfield{pc}{data}\)        \textrm{;;; \(\rtsd \leftarrow n\)}
+    if \(\rt{q} > 0\) then
+      \textrm{;;; Complete RECs in Environment}
+      \(\rtsa \leftarrow \rt{env}\)
+      loop while \(\rtsd > 0\)
+        \((\rtsa+1)\rightarrow\mathtt{data} \leftarrow \rt{env}\)       \textrm{;;; Pointer to Recursive Context}
+        \((\rtsa+2)\rightarrow\mathtt{data} \leftarrow \rt{pc}-(\rtfield{pc}{data})\)  \textrm{;;; Pointer to BLOCK Construct}
+        \(\rtsa \leftarrow \rtsa+3\)
+        \(\rtsd \leftarrow \rtsd-1\)
+    else
+      \textrm{;;; Push Path Pointers on Control Stack}
+      loop while \(\rtsd > 0\)
+        \(\rt{c} \leftarrow \rt{c}+1\)
+        \(\rtfield{c}{data} \leftarrow \rt{env}\)
+        \(\rtsd \leftarrow \rtsd-1\)
+      \textrm{;;; Copy RUP Instruction to Result Graph}
+      \(\vdots\)
+    \textrm{;;; Continue Walking Down Problem Graph}
+    \(\rt{pc} \leftarrow \rt{pc}+1\)
+  else
+    \textrm{;;; Reverse Execution}
+    \textrm{;;; Continue Walking Up Result Graph}
+    \(\rt{pc} \leftarrow \rt{pc}-1\)
+end RUP
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The RUP instruction is very similar to Henderson's recursive apply (RAP) instruction
+[24, p. 310], which is used to create recursive binding contexts in the SECD machine.
+
+\subsubsection*{Accessing the Recursive Context}
+Access to the binding expressions in the recursive context is controlled by the RECP
+instruction. Access takes place in two stages. First, when a LETREC recursion variable
+accesses the redex store and dereferences to a REC construct, a RECP instruction pointing
+to that REC construct is generated. Second, execution of this RECP instruction accesses the
+BLOCK construct and makes the binding expression available for reduction.
+
+% Source PDF page 84
+
+When there is quantum available, a RECP at the head of a spine acts like an indirection
+pointer to the binding expression and a RECP that is not at the head of a spine behaves in
+a way similar to the APP instruction. When the quantum is exhausted, however, the RECP is
+responsible for reconstructing the LETREC expression around the recursion variable.
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure RECP
+  if \(\rt{d} = F\)
+    \textrm{;;; Forward Execution}
+    if \(\rtfield{pc}{head} = \mathtt{FALSE}\)
+      \textrm{;;; Copy RECP Instruction into Result Graph}
+      \(\vdots\)
+    else if \(\rt{q} > 0\) then
+      \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+      \textrm{;;; Restore Path for Binding Expression}
+      \(\rt{env} \leftarrow \rt{env}+1\)
+      \(\rtfield{env}{opcode} \leftarrow \mathtt{PNP}\)
+      \(\rtfield{env}{data} \leftarrow (\rt{pc}+1)\rightarrow\mathtt{data}\)
+      \textrm{;;; Execute Binding Expression}
+      \(\rt{pc} \leftarrow \rtfield{pc}{data}\)
+      \(\rt{q} \leftarrow \rt{q}-1\)
+    else
+      \textrm{;;; Reconstruct LETREC Around Variable}
+      call RECONSTRUCT
+  else
+    \textrm{;;; Reverse Execution}
+    if \(\rt{q} > 0\) then
+      \textrm{;;; Execute Binding Expression}
+      \(\rt{q} \leftarrow \rt{q}-1\)
+      \(\rtsa \leftarrow \rtfield{pc}{data}\)
+      \textrm{;;; Convert RECP to APP Instruction}
+      \(\rtfield{pc}{opcode} \leftarrow \mathtt{APP}\)
+      \(\rtfield{pc}{data} \leftarrow \rtsa\rightarrow\mathtt{data}\)
+      \textrm{;;; Push Path Pointer for LETREC onto Control Stack}
+      \(\rt{c} \leftarrow \rt{c}+1\)
+      \(\rtfield{c}{data} \leftarrow (\rtsa+1)\rightarrow\mathtt{data}\)
+    else
+      \textrm{;;; Reconstruct LETREC Around Variable}
+      \textrm{;;; Place JOIN Instruction into Result Graph}
+      \(\vdots\)
+      \textrm{;;; Save Firing Registers on Control Stack}
+      \(\vdots\)
+      call RECONSTRUCT
+end RECP
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+A LETREC is reconstructed around a recursion variable by copying the LETREC's RBLOCK
+instructions in front of the variable. This new expression should be traversed in an
+environment in which all of the LETREC's REC constructs are replaced by unbound variables.
+
+% Source PDF page 85
+
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\begin{alltt}
+procedure RECONSTRUCT
+  \textrm{;;; \(\rtsa \leftarrow\) Address of RBLOCK Instructions}
+  \(\rtsa \leftarrow (\rtfield{pc}{data}+2)\rightarrow\mathtt{data}\)
+  \textrm{;;; \(\rtsd\) Counts Number of RBLOCK Instructions}
+  \(\rtsd \leftarrow 0\)
+  \textrm{;;; Copy RBLOCK Instructions to Result Graph}
+  loop while \(\rtsa\rightarrow\mathtt{opcode} = \mathtt{RBLOCK}\)
+    \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+    \(\rtfield{fsp}{opcode} \leftarrow \rtsa\rightarrow\mathtt{opcode}\)
+    \(\rtfield{fsp}{data} \leftarrow \rtsa\rightarrow\mathtt{data}\)
+    \(\rtsa \leftarrow \rtsa+1\)
+    \(\rtsd \leftarrow \rtsd+1\)
+  \textrm{;;; Replace RECs with UBVs}
+  \textrm{;;; Find Environment Directly Before RECs}
+  \(\rt{env} \leftarrow \rt{env}-1\)
+  \(\rtfield{env}{opcode} \leftarrow \mathtt{PNP}\)
+  \(\rtfield{env}{data} \leftarrow ((\rtfield{pc}{data}+1)\rightarrow\mathtt{data})+(3*\rtsd)\)
+  loop while \(\rtsd > 0\)
+    \textrm{;;; Place UBV into Environment}
+    \(\vdots\)
+    \textrm{;;; Push Path Pointer for RBLOCK}
+    \(\rt{c} \leftarrow \rt{c}+1\)
+    \(\rtfield{c}{data} \leftarrow \rt{env}-\rtsd\)
+    \(\rtsd \leftarrow \rtsd-1\)
+  \textrm{;;; Copy RUP Instruction into Result Graph}
+  \(\vdots\)
+  \textrm{;;; Place Recursion Variable at Head of Spine}
+  \(\rt{fsp} \leftarrow \rt{fsp}+1\)
+  \(\rtfield{fsp}{opcode} \leftarrow \mathtt{VAR}\)
+  \(\rtfield{fsp}{head} \leftarrow \mathtt{TRUE}\)
+  \(\rtfield{fsp}{data} \leftarrow \rtsa-(\rtfield{pc}{data})\)
+  \textrm{;;; Begin Walking Up Result Graph}
+  \(\rt{pc} \leftarrow \rt{fsp}-1\)
+  \(\rt{d} \leftarrow B\)
+end RECONSTRUCT
+\end{alltt}
+\end{minipage}\par\smallskip
+
+
+The complex nature of the LETREC implementation mirrors the complexity of its semantics.
+To my knowledge, THOR is the only programming language which includes a facility for local
+mutual recursion which behaves in such a way.

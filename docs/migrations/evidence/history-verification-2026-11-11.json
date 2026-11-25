@@ -1,0 +1,42 @@
+{
+  "method": "Independent local bare clone without hardlinks, explicit archive-ref fetch, full fsck",
+  "clone": ".migration-backups/2026-11-11/reconstructed-after-asgard.git",
+  "imports": [
+    {
+      "project": "fpgatool",
+      "original_commit": "ec25f192a5c17a1f004a627468968611812c97a5",
+      "import_commit": "8559d8f19a7939171a495350dd35d72c39af46e4",
+      "prefix": "tools/fpgatool",
+      "tree": "b2020a1328e05dd7d9b26d5dbafdd09bf67bd083",
+      "ancestor": true
+    },
+    {
+      "project": "red2-font",
+      "original_commit": "6169b83ac3462b72f48ab6889669a959285a54d7",
+      "import_commit": "2e177d2873071fa6fe9185765826cabdede50b92",
+      "prefix": "libs/red2-font",
+      "tree": "30158bd2d18bcd5b0d03e0dded611daa47882867",
+      "ancestor": true
+    },
+    {
+      "project": "raster-engine",
+      "original_commit": "77d0dc9873ea8ce93c2060c4d0b4eab0a3bd861f",
+      "import_commit": "551b8cef7369a3499f0a9a9ef8ac1065e25b747b",
+      "prefix": "projects/raster-engine",
+      "tree": "5c3b10ff010cad2fa32c07c09003b6d0318bcb76",
+      "ancestor": true
+    },
+    {
+      "project": "asgard",
+      "original_commit": "01b217b9bbfbee7ece81e514c6c1f49cb9050fe2",
+      "import_commit": "c2b6bc0da266ddd6bdc36dc7becfadca871f4601",
+      "prefix": "projects/asgard",
+      "tree": "ded9f29007f80f37fb6b10700da6595c0bc6c7ba",
+      "ancestor": true
+    }
+  ],
+  "archive_refs_equal": true,
+  "remote_publication": "not performed",
+  "asgard_preparation_ancestor": true,
+  "fsck": "passed"
+}

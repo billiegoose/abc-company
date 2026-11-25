@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>
+    // Normalize a slashless subpath before loading relative assets.
+    if (location.pathname !== '/' && !location.pathname.endsWith('/') &&
+        !location.pathname.endsWith('.html')) {
+      location.replace(location.pathname + '/' + location.search + location.hash);
+    }
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raster Engine — Scene Editor & Simulator</title>
+  <link rel="stylesheet" href="fonts/anana-regular.css?v=cb5c89a49e01">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
+    <symbol id="tool-icon-add-rectangle" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="tool-icon-add-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16M7 20h10"/></symbol>
+    <symbol id="tool-icon-undo" viewBox="0 0 24 24"><path d="m9 14-5-5 5-5M4 9h9a7 7 0 0 1 0 14h-2"/></symbol>
+    <symbol id="tool-icon-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5m5 5h-9a7 7 0 0 0 0 14h2"/></symbol>
+    <symbol id="tool-icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="tool-icon-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.2 8.2 11.8 11.8M14 10l6-6M8 16l4-4"/></symbol>
+    <symbol id="tool-icon-paste" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="17" rx="2"/><path d="M9 5V3h6v2M9 12h6M9 16h6"/></symbol>
+    <symbol id="tool-icon-duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2M14 11v6m-3-3h6"/></symbol>
+    <symbol id="tool-icon-delete" viewBox="0 0 24 24"><path d="M3 6h18m-2 0-1 14H6L5 6M9 6V4h6v2M10 10v7m4-7v7"/></symbol>
+
+
+    <symbol id="tool-icon-align" viewBox="0 0 24 24"><path d="M4 4v16M8 7h13M8 12h8M8 17h11"/></symbol>
+    <symbol id="tool-icon-distribute" viewBox="0 0 24 24"><path d="M4 4v16M20 4v16M8 8h8M8 12h8M8 16h8"/></symbol>
+  </defs></svg>
+
+  <main>
+    <header class="workspace-header">
+      <div id="editor-controls" class="scene-file-toolbar" aria-label="Scene files">
+        <label class="scene-file-select">Scene
+          <select id="saved-scenes" aria-label="Scene selector"><option value="">Untitled</option></select>
+        </label>
+        <label class="scene-resolution-select">Canvas
+          <select id="scene-resolution" aria-label="Canvas resolution" title="Change the canvas size without scaling artwork">
+            <option value="1280x720">720p · 1280 × 720</option>
+            <option value="1920x1080">1080p · 1920 × 1080</option>
+          </select>
+        </label>
+        <button id="scene-new" type="button">New</button>
+        <button id="scene-save" type="button" class="primary">Save</button>
+        <button id="scene-save-as" type="button">Save As…</button>
+        <span id="scene-file-status" class="scene-file-status" role="status" aria-live="polite" hidden></span>
+      </div>
+      <div id="fpga-controls" class="workspace-toolbar" role="group" aria-label="FPGA export and upload">
+        <div class="header-actions">
+          <button id="fpga-program" type="button">Export .bin &amp; upload FPGA</button>
+          <a id="fpga-download" class="muted" hidden download style="color:var(--accent)">Download .bin</a>
+        </div>
+        <span id="fpga-status" class="muted" role="status" aria-live="polite"></span>
+      </div>
+      <nav class="workspace-tabs" aria-label="Workspace">
+        <button id="back-to-editor" type="button" class="active" aria-pressed="true">Edit</button>
+        <button id="run-simulator" type="button" aria-pressed="false">Simulate</button>
+      </nav>
+    </header>
+    <section id="editor-view" class="workspace" aria-label="Scene editor">
+      <dialog id="scene-save-as-dialog" class="scene-save-as-dialog" aria-labelledby="scene-save-as-title">
+        <form id="scene-save-as-form">
+          <h2 id="scene-save-as-title">Save scene as</h2>
+          <label for="scene-save-as-name">Scene filename</label>
+          <input id="scene-save-as-name" type="text" maxlength="69" placeholder="my-scene" spellcheck="false" autocomplete="off" required>
+          <p class="muted">Saved directly to ./scenes as a JSON file.</p>
+          <p id="scene-save-as-error" class="scene-save-as-error" role="alert" hidden></p>
+          <div class="scene-dialog-actions">
+            <button id="scene-save-as-cancel" type="button" class="secondary">Cancel</button>
+            <button id="scene-save-as-confirm" type="submit" class="primary">Save</button>
+          </div>
+        </form>
+      </dialog>
+      <div class="workspace-toolbar editor-tools" role="toolbar" aria-label="Scene editing tools">
+        <div class="tool-cluster">
+          <button id="add-rect" type="button"><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-add-rectangle"></use></svg> Rectangle</button>
+          <button id="add-text" type="button"><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-add-text"></use></svg> Text</button>
+        </div>
+        <div class="tool-cluster">
+          <button id="undo-edit" type="button" title="Undo (Ctrl/Cmd+Z)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-undo"></use></svg> Undo</button>
+          <button id="redo-edit" type="button" title="Redo (Ctrl/Cmd+Shift+Z)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-redo"></use></svg> Redo</button>
+        </div>
+        <div class="tool-cluster">
+          <button id="copy-objects" type="button" title="Copy objects (Ctrl/Cmd+C)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-copy"></use></svg> Copy</button>
+          <button id="cut-objects" type="button" title="Cut objects (Ctrl/Cmd+X)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-cut"></use></svg> Cut</button>
+          <button id="paste-objects" type="button" title="Paste objects (Ctrl/Cmd+V)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-paste"></use></svg> Paste</button>
+          <button id="duplicate-objects" type="button" title="Duplicate objects (Ctrl/Cmd+D)" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-duplicate"></use></svg> Duplicate</button>
+          <button id="delete-objects" type="button" title="Delete selection" disabled><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-delete"></use></svg> Delete</button>
+        </div>
+        <div class="tool-cluster">
+          <label class="tool-select"><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-align"></use></svg><select id="align-objects" aria-label="Align selected objects" disabled>
+            <option value="">Align…</option><option value="left">Left</option>
+            <option value="center">Center</option><option value="right">Right</option>
+            <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
+          </select></label>
+          <label class="tool-select"><svg class="tool-icon" aria-hidden="true" focusable="false"><use href="#tool-icon-distribute"></use></svg><select id="distribute-objects" aria-label="Distribute selected objects" disabled>
+            <option value="">Distribute…</option><option value="horizontal">Horizontally</option>
+            <option value="vertical">Vertically</option>
+          </select></label>
+        </div>
+      </div>
+      <div class="editor-layout">
+        <section class="editor-canvas-panel" aria-label="Visual scene">
+          <div class="editor-canvas-scroll">
+            <div id="editor-canvas-shell" class="editor-canvas-shell">
+              <div id="editor-stage" class="editor-stage" role="group" aria-label="Editable 1280 by 720 scene"></div>
+            </div>
+          </div>
+        </section>
+        <aside class="editor-sidebar">
+          <div class="editor-inspector-tabs" role="tablist" aria-label="Editor inspector">
+            <button id="show-objects" type="button" role="tab" aria-selected="true" aria-controls="objects-pane" class="active">Objects</button>
+            <button id="show-palette" type="button" role="tab" aria-selected="false" aria-controls="palette-pane">Palette / Layers</button>
+          </div>
+          <div id="objects-pane" class="editor-inspector-pane" role="tabpanel" aria-labelledby="show-objects">
+            <section class="panel object-list-panel" aria-label="Scene objects">
+              <div class="panel-heading"><h2>Objects</h2><button id="add-folder" type="button" class="secondary">+ Group</button><button id="remove-folder" type="button" class="secondary" disabled title="Remove selected group and keep its contents">− Group</button></div>
+              <div class="object-filter-row"><input id="object-filter" type="search" placeholder="Find objects or groups…" aria-label="Filter scene objects"></div>
+              <div id="object-list" class="object-list" role="tree" aria-label="Object and group hierarchy"></div>
+            </section>
+            <section class="panel properties-panel" aria-label="Selected object properties">
+              <div class="panel-heading"><h2>Properties</h2><span id="selection-summary" class="muted"></span></div>
+              <div id="object-properties"><p class="empty">Select a rectangle or text object on the canvas or in the object list.</p></div>
+            </section>
+          </div>
+          <div id="palette-pane" class="editor-inspector-pane" role="tabpanel" aria-labelledby="show-palette" hidden>
+            <section class="panel palette-layer-panel" aria-label="Palette layer editor">
+              <div class="panel-heading"><h2>Paint layers</h2><button id="add-layer" type="button" class="secondary">+ Layer</button><span id="palette-layer-count" class="muted"></span></div>
+              <p class="muted">Ordered bottom-to-top for painting. Drag to reorder; names and colors are shared by all objects assigned to a layer.</p>
+              <div id="palette-layer-list" class="palette-layer-list" aria-label="Ordered paint layers"></div>
+            </section>
+            <section class="panel palette-events-panel" aria-label="Scanline palette changes">
+              <details>
+                <summary>Advanced · Scanline palette overrides (<span id="palette-event-count"></span>)</summary>
+                <p class="muted">Override any layer's color starting at a scanline.</p>
+                <div id="paletteEvents"></div>
+                <button id="addPalette" type="button" class="secondary">+ Palette event</button>
+              </details>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="simulator-view" class="workspace" hidden aria-label="Raster simulator">
+      <span id="stats" class="muted" role="status" aria-live="polite" hidden></span>
+      <section class="preview" aria-label="Simulated output">
+        <div class="sim-canvas-scroll"><canvas id="screen" width="1280" height="720" aria-label="Rasterized output"></canvas></div>
+        <div class="transport">
+          <button id="play" type="button">▶ Play</button>
+          <button id="prev" type="button">← Row</button>
+          <button id="next" type="button">Row →</button>
+          <label>Scanline <input id="scanline" type="range" min="0" max="719" value="0"><output id="yvalue">0</output></label>
+        </div>
+        <div class="timeline"><canvas id="timeline" width="1280" height="180"></canvas><span>Horizontal: X · Vertical: Y · Gold: Y edits · Cyan: X instructions</span></div>
+      </section>
+      <section class="panel inspector">
+        <div class="panel-heading"><h2>Execution inspector</h2><span id="rowstats"></span></div>
+        <div class="program-columns">
+          <section class="program-pane">
+            <div class="program-heading"><h3>Y-program <small>(<output id="y-count">0</output> instructions)</small></h3><span>Current PC highlighted</span></div>
+            <div id="y-program" class="program-list"></div>
+          </section>
+          <section class="program-pane">
+            <div class="program-heading"><h3>X-program <small>(<output id="x-count">0</output> instructions)</small></h3><span>Row <output id="xrow">0</output></span></div>
+            <div id="x-program" class="program-list"></div>
+          </section>
+          <section class="program-pane palette-inspector">
+            <div class="program-heading"><h3>Palette layers <small>(<output id="palette-count">0</output>)</small></h3><span>Row <output id="palette-row">0</output></span></div>
+            <div id="palette-grid" class="palette-grid"></div>
+          </section>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="app.bundle.js"></script>
+</body>
+</html>

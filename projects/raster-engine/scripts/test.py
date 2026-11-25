@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Run all Raster checks, separating host software and pinned native hardware."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+PROJECT = Path(__file__).resolve().parents[1]
+WORKSPACE = PROJECT.parent.parent
+TOOL = WORKSPACE / 'tools/fpgatool'
+SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
+            'test_x_program_analysis', 'test_workspace', 'fpga.test_image',
+            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile']
+HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTests',
+            'fpga.test_scene_hardware.SceneHardwareTests',
+            'fpga.test_font_v2.FontV2HardwareTests',
+            'fpga.test_scene_reload.ReloadAcknowledgementTests',
+            'fpga.test_scene_reload.SceneReloadTests',
+            'fpga.test_demand_text.DemandTextHardwareTests',
+            'fpga.test_demand_x.DemandXHardwareTests',
+            'fpga.test_demand_y.DemandYHardwareTests',
+            'fpga.test_demand_producer.DemandProducerHardwareTests',
+            'fpga.test_demand_pixels.DemandPixelHardwareTests',
+            'fpga.test_demand_engine.DemandEngineHardwareTests',
+            'fpga.test_demand_loader.DemandLoaderHardwareTests',
+            'fpga.test_demand_assets.DemandAssetHardwareTests',
+            'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests']
+
+
+def run_suite(names):
+    sys.path.insert(0, str(PROJECT))
+    suite = unittest.defaultTestLoader.loadTestsFromNames(names)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    if result.skipped:
+        print('Raster checks require all selected tests to execute; skips are failures.', file=sys.stderr)
+    return int(not result.wasSuccessful() or bool(result.skipped))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--software', action='store_true')
+    modes.add_argument('--hardware', action='store_true')
+    modes.add_argument('--native-child', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.native_child:
+        from functools import lru_cache
+        import pypeline as p
+        p.make_uint_t = lru_cache(maxsize=None)(p.make_uint_t)
+        p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
+        return run_suite(HARDWARE)
+    if not args.hardware:
+        subprocess.run(['bun', 'test'], cwd=PROJECT, check=True)
+        # The native suite below runs in another process/environment.
+        if run_suite(SOFTWARE):
+            return 1
+    if not args.software:
+        fixture = PROJECT/'fpga/build/demand-amber-compiled.json'
+        fixture.parent.mkdir(parents=True, exist_ok=True)
+        script = ('import {compileScene} from "./scene-model.js"; '
+                  'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))')
+        fixture.write_text(subprocess.check_output(['bun', '-e', script], cwd=PROJECT, text=True))
+        sys.path.insert(0, str(TOOL))
+        import fpgatool
+        fpgatool.ensure_podman()
+        fpgatool.ensure_nix_volume()
+        compiler = fpgatool.ensure_pipelinec()
+        runtime = fpgatool.prepare_native_runtime(compiler)
+        paths = [str(Path('/workspace') / runtime.relative_to(TOOL)),
+                 '/opt/PipelineC/src', '/opt/PipelineC/include/pypeline',
+                 '/workspace/examples', '/workspace', '/anana/projects/raster-engine']
+        cmd = fpgatool.podman_base(pipelinec_dir=compiler)
+        cmd[-1:-1] = ['-v', str(WORKSPACE) + ':/anana:ro',
+                      '--env', 'PYTHONPATH=' + ':'.join(paths),
+                      '--env', 'PYPELINE_SIM_SOFT_OPS=none']
+        cmd += ['nix', '--extra-experimental-features', 'nix-command flakes',
+                'develop', 'path:/workspace/toolchain#simulation', '--command',
+                'python3', '/anana/projects/raster-engine/scripts/test.py', '--native-child']
+        return subprocess.call(cmd)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.returncode)

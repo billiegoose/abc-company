@@ -1,0 +1,439 @@
+{
+  "recorded_at_utc": "2026-10-14T10:07:40.056460+00:00",
+  "scope": "IF EP-chase extraction: controlled area mapping, 15,624 typed comparisons, 27 targeted emitted native witnesses, all 847 complete-top native boundary/lifecycle/metadata/poison checks, all 26 saved-IF RTL/Concrete fixtures and all 15 complete RTL/Concrete programs pass; mapped-primitive and board qualification remain pending",
+  "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+  "baseline_source_sha256": "60da01472df92863a3bd50878cbcea92d6c39542b66ca4122e6e244b49ed6271",
+  "configuration": {
+    "RED2_CFG_PILOT_OUT": "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase",
+    "RED2_CFG_PILOT_GRAPH": "1",
+    "RED2_CFG_PILOT_LOOKUP": "1",
+    "RED2_CFG_PILOT_COMPACT": "1",
+    "RED2_CFG_PILOT_OWNED": "1",
+    "RED2_CFG_PILOT_INTEGRATED_NAME": "integrated-stream",
+    "RED2_CFG_PILOT_EXTRA_STATES": "MICRO_STRUCT_SELECTOR_ROOT_READ,MICRO_STRUCT_SELECTOR_DESCRIPTOR_READ,MICRO_STRUCT_SELECTOR_COPY_SCAN,MICRO_STRUCT_SELECTOR_COPY_READ,MICRO_STRUCT_SELECTOR_COPY_WRITE,MICRO_STRUCT_SELECTOR_PROMOTE_SCAN,MICRO_STRUCT_SELECTOR_PROMOTE_READ,MICRO_STRUCT_RESULT_READ,MICRO_STRUCT_RECON_SAVED_Q,MICRO_STRUCT_REVERSE_CONTROL_READ,MICRO_STRUCT_REVERSE_POP,MICRO_JOIN_PARENT_READ,MICRO_JOIN_EP_TARGET_READ,MICRO_JOIN_FRAME_READ,MICRO_JOIN_RBLOCK_PHI_SCAN,MICRO_JOIN_STRUCT_PREFLIGHT_SCAN,MICRO_JOIN_STRUCT_PREFLIGHT_TARGET,MICRO_JOIN_STRUCT_PREFLIGHT_EP_CHASE,MICRO_JOIN_STRUCT_REWRITE_SCAN,MICRO_JOIN_STRUCT_REWRITE_TARGET,MICRO_JOIN_STRUCT_REWRITE_EP_CHASE,MICRO_JOIN_STRUCT_REWRITE_WRITE,MICRO_JOIN_SPECIAL_META_DONE,MICRO_JOIN_CONTROL_CLEAR,MICRO_JOIN_IO_CONT_READ,MICRO_JOIN_IO_PATH_READ,MICRO_JOIN_IO_COMMIT,MICRO_JOIN_IF_FALSE_READ,MICRO_JOIN_IF_TRUE_READ,MICRO_JOIN_IF_TRUE_PATH_READ,MICRO_JOIN_IF_FALSE_PATH_READ,MICRO_JOIN_IF_PATH_CLEAR,MICRO_JOIN_IF_SELECT,MICRO_JOIN_EP_CACHE,MICRO_JOIN_CLOSURE_CODE_READ,MICRO_JOIN_CLOSURE_LAMBDA_SCAN,MICRO_JOIN_CLOSURE_BODY_READ,MICRO_JOIN_CLOSURE_ENV_READ,MICRO_JOIN_CLOSURE_PREFLIGHT,MICRO_JOIN_CLOSURE_WRITE_LAMBDA,MICRO_JOIN_CLOSURE_WRITE_LAMBDA_COMMIT,MICRO_JOIN_CLOSURE_WRITE_BODY,MICRO_JOIN_APP_REWRITE_READ,MICRO_JOIN_APP_REWRITE_WRITE,MICRO_JOIN_MULTI_TARGET_CHASE,MICRO_JOIN_MULTI_TARGET_ADVANCE,MICRO_JOIN_MULTI_TARGET_WRITE_FIRST,MICRO_JOIN_MULTI_TARGET_WRITE_SECOND,MICRO_JOIN_RECP_RBLOCK_SCAN,MICRO_JOIN_RECP_RBLOCK_BINDING_READ,MICRO_JOIN_RECP_RBLOCK_BODY_READ,MICRO_JOIN_FLAT_SCAN,MICRO_U64_DIV,MICRO_JOIN_IF_INLINE_WRITE,MICRO_U64_DIV_FINISH,MICRO_JOIN_SCALAR_INT_POW,MICRO_JOIN_IF_EP_CHASE",
+    "RED2_CFG_PILOT_DICTIONARY": "1",
+    "RED2_CFG_PILOT_STREAM_BRIDGE": "1",
+    "RED2_CFG_PILOT_PUBLICATION_TRANSACTIONS": "1",
+    "RED2_CFG_PILOT_PRUNE_ALIASES": "1",
+    "RED2_CFG_PILOT_SPARSE_PUBLICATION": "1",
+    "RED2_CFG_PILOT_DEAD_TEMPS": "1",
+    "RED2_CFG_PILOT_PUBLICATION_LAUNCHES": "1",
+    "RED2_CFG_PILOT_SCALAR_CORE": "1",
+    "RED2_CFG_PILOT_ONEHOT_IMPORT": "1",
+    "RED2_CFG_PILOT_LITERAL_METADATA": "1",
+    "RED2_CFG_PILOT_CONTROL_COMPACT": "1",
+    "RED2_CFG_PILOT_INTEGER_JOINS": "1",
+    "RED2_SYN_FLOAT": "0",
+    "RED2_SYN_GRAPH_WORDS": "256",
+    "RED2_CFG_PILOT_SHARED_RESPONSE": "1",
+    "RED2_CFG_PILOT_COMPACT_PENDING": "1",
+    "RED2_CFG_PILOT_REVERSE_CONTROL": "1",
+    "RED2_CFG_PILOT_DIRTY_WRITEBACK": "1",
+    "RED2_CFG_PILOT_SHARED_MULTIPLY": "1",
+    "RED2_CFG_PILOT_SHARED_SHIFT": "1"
+  },
+  "controlled_mapping_recipe_byte_identity": {
+    "baseline-area.ys": true,
+    "area.abc": true,
+    "run.sh": true,
+    "backend-versions.txt": true
+  },
+  "core_resources": {
+    "top": "top",
+    "lut": 14855,
+    "lut_memory": 326,
+    "lut_total": 15181,
+    "unknown_memory_primitives": [],
+    "unaccounted_primitives": [],
+    "flipflops": 6090,
+    "bram18": 21,
+    "bram36": 24,
+    "bram36_equivalent": 34.5,
+    "dsp48": 10,
+    "carry4": 538,
+    "muxf7": 0,
+    "muxf8": 0,
+    "primitives": {
+      "BUFG": 1,
+      "CARRY4": 538,
+      "DSP48E1": 10,
+      "FDRE": 6090,
+      "INV": 619,
+      "LUT2": 2255,
+      "LUT3": 2669,
+      "LUT4": 1928,
+      "LUT5": 3349,
+      "LUT6": 4654,
+      "RAM256X1S": 50,
+      "RAM64X1S": 126,
+      "RAMB18E1": 21,
+      "RAMB36E1": 24
+    },
+    "basys3_over_budget": {},
+    "within_basys3_resource_limits": true
+  },
+  "LUT_saving": 334,
+  "flipflop_saving": 80,
+  "control_entries": 128,
+  "control_rows": 15248,
+  "added_control_rows": 88,
+  "scratch_words": 1024,
+  "targeted_IF_EP_cases": 27,
+  "targeted_coverage": {
+    "observed_rows": 88,
+    "hardware_witness_rows": 88,
+    "hardware_witnesses": 27,
+    "all_task_kinds_witnessed": false
+  },
+  "targeted_native_gate": {
+    "scope": "Targeted IF EP-chase valid/invalid paths against original typed handler and actual emitted native controller; not RTL or FPGA qualification",
+    "started_at_utc": "2026-10-14T09:50:28.676031+00:00",
+    "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+    "stages": [
+      {
+        "label": "typed",
+        "passed": true,
+        "pid": 98200,
+        "returncode": 0,
+        "log_sha256": "ee8660b757802b99209b111665ee9d05c91afbd2de67d376f84640bb4d781ce9"
+      },
+      {
+        "label": "controller",
+        "passed": true,
+        "pid": 98434,
+        "returncode": 0,
+        "log_sha256": "ca07402ee3bc9b2d3d879e70084ef6c75f2ce2ab9d28f8c11e1fd8c6bfc6a5ef"
+      }
+    ],
+    "passed": true,
+    "finished_at_utc": "2026-10-14T09:54:12.556405+00:00"
+  },
+  "full_native_gate_progress": "build/red2-if-ep-sharing/if-ep-chase/full-boundary-progress.json",
+  "full_native_gate_exec_session": 90523,
+  "RTL_saved_IF_gate_progress": "build/red2-if-ep-sharing/if-ep-chase/saved-if-rtl-progress.json",
+  "RTL_saved_IF_gate_exec_session": 70543,
+  "usable_fit_candidate": false,
+  "loaded_on_board": false,
+  "artifacts_sha256": {
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/configuration.json": "e6b4f739a0688313a59dadc5a825ea882f4f33e142007adade13eee0ab6eb9e7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/map-progress.json": "f9e01569dbce8fcddb98f2a7814ddea6fed21c89bafb322283e9f76a4cdf29a4",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/targeted-if-ep-progress.json": "7f8b91ca2ee917d197f929ccc2db85c6b256885bfe0973d6a09cd9ab25e7602b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/targeted-if-ep-controller.log": "ca07402ee3bc9b2d3d879e70084ef6c75f2ce2ab9d28f8c11e1fd8c6bfc6a5ef",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/targeted-if-ep-typed.log": "ee8660b757802b99209b111665ee9d05c91afbd2de67d376f84640bb4d781ce9",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/native-cases.targeted-integer-only.json": "9db8119329876c454cead31ffe2b7aca5c2d4f97dde0595c8072c283c93f5867",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/integrated-stream/machine.py": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/integrated-stream/resources.json": "c6d59a86eb77974f0cfb7dfae6aa504f2a11504f2819faffba8d01d2548b79e4",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/integrated-stream/provenance.json": "e3c34677c5b1f21f6c4d008e9b9cb2505f87e6a7babeadfbd31dbb0f46d8495c",
+    "/Users/billie/code/billiegoose/asgard/scripts/experiments/red2_cfg_pilot/if_ep_chase.py": "4f55fe4f57017b2f4b5232e31b4bd0978dc7598b94623a0ed6626869ab22b8d0",
+    "/Users/billie/code/billiegoose/asgard/scripts/experiments/red2_cfg_pilot/check.py": "23809be5800182ec904ecb11275c372fb2799b1573e80443cd804b77b4db7797",
+    "/Users/billie/code/billiegoose/asgard/scripts/experiments/red2_cfg_pilot/check_hardware.py": "d2c07ee5c46d0358bbd92bfc45a3755d8512d372d20c93a4d7ecf78188ba91ce",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/saved-if-rtl-progress.json": "a7ceef4f027e06970ac8a8280711a8951e217fdc825cde1ebe899ab9942081bf",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/saved-if-fixtures.log": "c0b2ab2505c16f04d694e140ca47a82adbb4cee94db2efd866aaeac558b40e20",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/rtl-build-progress.json": "a75ba31152abb20b78cbe358c6285d9143265f5db46a61bf38c2337aa340ee3b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-shared-shift/shared-shift/integrated-stream/integration.json": "465b948ff0229fbc0bbfbe2b5848da7d955a5c2847bc6d6995ba8c0ec540da4b",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/integrated-stream/integration.json": "ec565ed2b5c00c94b61bbd4ed336a29a6be38d8a274c9378f054e3b8d0c45534",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/integrated-stream/resource-attribution-cones.json": "66e8cab54287ccd1f4288a928c63892c1eb968551d78cf2c2fc00a99f50eac65",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/direct-rtl-short-progress.json": "0a3f76c4f6ce1c134d9de0ad9196dafe1c4dd74876b8634ddfdd5602e3a86638",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/direct-rtl-lists-progress.json": "85dc4e736642ca59125ab1adf4d3768bea406c15eb9e6fdf2f3c36dfb2006c13",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/run-direct-rtl-programs.py": "2def96b6d85a9aeaba7bd9752209dc82387d772c901e5475f2ff9dbd0cb0aeb5",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/full-boundary-progress.json": "7e599e123a86a9e7b5e06d38552d974d0ac4e3508d9e64861d5c4a01943a897e",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/native-boundaries.log": "52f4742e96788000765fb004d0ed1227bbadb3c3efba6070249e74aaa9e27ce7",
+    "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/full-typed.log": "94c24ddbe56044edf863452c284db492eecca2b8a4cd28176543a2f64122b1be"
+  },
+  "full_typed_comparisons_passed": 15624,
+  "complete_top_native_witnesses_pending": 0,
+  "updated_at_utc": "2026-10-14T11:04:52.491135+00:00",
+  "same_source_RTL_Concrete_saved_IF_gate": {
+    "progress": {
+      "scope": "Same-source interactive frontend RTL versus independent Concrete RED2 saved-IF fixture architecture and all graph/control RAM; no physical programming",
+      "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+      "passed": true,
+      "stages": [
+        {
+          "label": "build-interactive",
+          "pid": 3390,
+          "passed": true,
+          "log_sha256": "49a56ef9d7235e16a0820227e90a098b46877515561ea52691bc00b3e36fc67c"
+        },
+        {
+          "label": "saved-if-fixtures",
+          "pid": 3407,
+          "passed": true,
+          "log_sha256": "c0b2ab2505c16f04d694e140ca47a82adbb4cee94db2efd866aaeac558b40e20"
+        }
+      ],
+      "saved_IF_fixtures": 26,
+      "finished_at_utc": "2026-10-14T10:13:11.735107+00:00"
+    },
+    "simulated_clocks": 1342196,
+    "admitted_transitions": 2754,
+    "comparison_scope": "Concrete RED2 architecture and expected RAM mutations at each commit plus full graph/control RAM for all 26 saved-IF fixtures; actual same-source frontend RTL; no physical FPGA claim"
+  },
+  "complete_program_RTL_gates": {
+    "scope": "Actual same-source Verilator versus Concrete RED2 at commits and all final graph/control RAM; no expected-output vectors recorded; clock counts may differ from the earlier source",
+    "short": {
+      "progress": "build/red2-if-ep-sharing/if-ep-chase/direct-rtl-short-progress.json",
+      "driver_pid": 6684,
+      "exec_session": 59311,
+      "completed_result": {
+        "scope": "Actual same-source Verilator RTL compared with independent Concrete RED2 at every architectural commit and all final graph/control RAM; each program must HALT; no recorded expected-output trace or FPGA qualification",
+        "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+        "RTL_model_manifest_sha256": "1fe688f3cf98800a701a794eedc342f213b3de3303ee47d8a77848728aa32787",
+        "RTL_binary_sha256": "f88b8155837ca33deb1a5c237273a273f54d7818befefa3ca484e776ade58d44",
+        "checker_sha256": "16b11228e197494a44f1fdeb5de2c15e2804a8510d50a97620a4a2310f4e353b",
+        "started_at_utc": "2026-10-14T10:15:30.007020+00:00",
+        "group": "short",
+        "programs": [
+          {
+            "label": "application",
+            "program": "((LAMBDA (x) x) 7)",
+            "passed": true,
+            "pid": 6685,
+            "returncode": 0,
+            "simulated_clocks": 10690,
+            "log_sha256": "6c3780308de4c9bba964a9bcb371dc20166a32ea04a86a6f25eeb622cd4dfe8a"
+          },
+          {
+            "label": "structure",
+            "program": "(CAR (CONS 7 (CONS 8 NIL)))",
+            "passed": true,
+            "pid": 6710,
+            "returncode": 0,
+            "simulated_clocks": 124267,
+            "log_sha256": "07c79415e3a0d207d73e27ea2b06679da4faee56f758dadd2b42da999228e2fd"
+          },
+          {
+            "label": "add",
+            "program": "(+ 7 8)",
+            "passed": true,
+            "pid": 6777,
+            "returncode": 0,
+            "simulated_clocks": 26339,
+            "log_sha256": "81c39b0464b51e6d1c7c55de8a8924c92b840628e5c8748e5d3baf4e28c9b8b4"
+          },
+          {
+            "label": "signed-add",
+            "program": "(+ -9223372036854775808 1)",
+            "passed": true,
+            "pid": 6813,
+            "returncode": 0,
+            "simulated_clocks": 26339,
+            "log_sha256": "52936e790a7717b9d13671c58a92049b474fb0427f54bd47188c7f4f8b10cb1a"
+          },
+          {
+            "label": "even-negative",
+            "program": "(EVEN? -2)",
+            "passed": true,
+            "pid": 6842,
+            "returncode": 0,
+            "simulated_clocks": 44733,
+            "log_sha256": "ece3f37155839de0cd410fcde4c25c364716946c19ec71e2608f0f1e650d8eb2"
+          },
+          {
+            "label": "multiply",
+            "program": "(* -7 -3)",
+            "passed": true,
+            "pid": 6879,
+            "returncode": 0,
+            "simulated_clocks": 46829,
+            "log_sha256": "35903bc708dff9f17dae987a0b797264246a366ea7dffa704e2557d98f6ab0d1"
+          },
+          {
+            "label": "divide",
+            "program": "(/ -6 2)",
+            "passed": true,
+            "pid": 8164,
+            "returncode": 0,
+            "simulated_clocks": 47082,
+            "log_sha256": "cf00d6a00f5b7304be06100c6e70e0293d5f7ae6e89c988cd2885d34a440c7b1"
+          },
+          {
+            "label": "modulo",
+            "program": "(MOD -7 3)",
+            "passed": true,
+            "pid": 8205,
+            "returncode": 0,
+            "simulated_clocks": 52215,
+            "log_sha256": "958f8c8f9ff66b38a42ccf64ba163e2faf37498458a889ad1ef3dc88d1671591"
+          },
+          {
+            "label": "exponent",
+            "program": "(EXPT -2 3)",
+            "passed": true,
+            "pid": 8264,
+            "returncode": 0,
+            "simulated_clocks": 51342,
+            "log_sha256": "2e197690b5e6b0fbb0ec1104a251da55dd9d1f92f72640dff0abb25a9480b645"
+          },
+          {
+            "label": "multiply-signed-min",
+            "program": "(* -9223372036854775808 1)",
+            "passed": true,
+            "pid": 8307,
+            "returncode": 0,
+            "simulated_clocks": 46475,
+            "log_sha256": "a9e5b14ac71d494f9afabc0fa283685f39cdb1772a851ad6bb4e1ff8f05c213f"
+          },
+          {
+            "label": "divide-high-magnitude",
+            "program": "(/ -9223372036854775808 -9223372036854775808)",
+            "passed": true,
+            "pid": 8339,
+            "returncode": 0,
+            "simulated_clocks": 47062,
+            "log_sha256": "58fbc2cd047386ec6d54d2fcced4de8a5d480d649df03a529f8363faf81883c3"
+          }
+        ],
+        "passed": true,
+        "total_simulated_clocks": 523373,
+        "finished_at_utc": "2026-10-14T10:21:40.687766+00:00"
+      },
+      "progress_sha256": "0a3f76c4f6ce1c134d9de0ad9196dafe1c4dd74876b8634ddfdd5602e3a86638"
+    },
+    "lists": {
+      "progress": "build/red2-if-ep-sharing/if-ep-chase/direct-rtl-lists-progress.json",
+      "driver_pid": 6700,
+      "exec_session": 54246,
+      "completed_result": {
+        "scope": "Actual same-source Verilator RTL compared with independent Concrete RED2 at every architectural commit and all final graph/control RAM; each program must HALT; no recorded expected-output trace or FPGA qualification",
+        "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+        "RTL_model_manifest_sha256": "1fe688f3cf98800a701a794eedc342f213b3de3303ee47d8a77848728aa32787",
+        "RTL_binary_sha256": "f88b8155837ca33deb1a5c237273a273f54d7818befefa3ca484e776ade58d44",
+        "checker_sha256": "16b11228e197494a44f1fdeb5de2c15e2804a8510d50a97620a4a2310f4e353b",
+        "started_at_utc": "2026-10-14T10:15:41.327653+00:00",
+        "group": "lists",
+        "programs": [
+          {
+            "label": "equal-list",
+            "program": "(EQUAL? (CONS 7 NIL) (CONS 7 NIL))",
+            "passed": true,
+            "pid": 6701,
+            "returncode": 0,
+            "simulated_clocks": 811443,
+            "log_sha256": "979dea33887c45ff105b0d22d1f9cc562e3a2bd1c85b722c6a1be0b13931786d"
+          },
+          {
+            "label": "unequal-list",
+            "program": "(EQUAL? (CONS 7 NIL) (CONS 8 NIL))",
+            "passed": true,
+            "pid": 8406,
+            "returncode": 0,
+            "simulated_clocks": 642054,
+            "log_sha256": "368c2fdfaf8d9af83a6c46798989911277283ceabba463c339d48ebaf1bd5cf3"
+          },
+          {
+            "label": "equal-nested",
+            "program": "(EQUAL? (CONS 7 (CONS 8 NIL)) (CONS 7 (CONS 8 NIL)))",
+            "passed": true,
+            "pid": 10031,
+            "returncode": 0,
+            "simulated_clocks": 1379946,
+            "log_sha256": "3c69a40c8f6249242150ef8622f9897ae25546de2f538896361f87ba14783d93"
+          },
+          {
+            "label": "unequal-nested",
+            "program": "(EQUAL? (CONS 7 (CONS 8 NIL)) (CONS 7 (CONS 9 NIL)))",
+            "passed": true,
+            "pid": 12981,
+            "returncode": 0,
+            "simulated_clocks": 1210533,
+            "log_sha256": "4d63b2cb53b432e878048ae0ab8724bbcd6b6e455f9c753cf5258b03c9702ed3"
+          }
+        ],
+        "passed": true,
+        "total_simulated_clocks": 4043976,
+        "finished_at_utc": "2026-10-14T10:39:30.272959+00:00"
+      }
+    },
+    "driver_sha256": "2def96b6d85a9aeaba7bd9752209dc82387d772c901e5475f2ff9dbd0cb0aeb5",
+    "all_passed": true,
+    "total_programs": 15,
+    "total_simulated_clocks": 4567349
+  },
+  "storage_ownership_change": {
+    "new_private_fields": [
+      "join_ep_chase_target",
+      "join_ep_hops"
+    ],
+    "new_private_bits": 80,
+    "private_bits_before": 6260,
+    "private_bits_after": 6340,
+    "bridge_words_before": 171,
+    "bridge_words_after": 169,
+    "proof": "No remaining legacy AST reference after lifecycle-zero writes and Reg declarations removed",
+    "mapped_flipflops_by_named_register_owner": {
+      "integer_arithmetic": 532,
+      "microengine": 1053,
+      "remaining_core_state": 2615,
+      "transfer_bridge": 1723,
+      "unattributed": 167
+    },
+    "interpretation": "Removing the final legacy IF EP-chase consumer permits the 64-bit target and 16-bit hop counter to live exclusively in existing scratch RAM; exactly 80 remaining-core flip-flops disappear. No mapped BRAM/DSP increase. LUT endpoint reachability is not a per-function or removable-area budget."
+  },
+  "native_boundary_milestone_847_passed": true,
+  "full_native_boundary_lifecycle_gate": {
+    "scope": "Full same-source native controller boundaries with integer/product/IF EP corners, complete-top lifecycle/metadata/poison checks; no RTL or FPGA claim",
+    "candidate_source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+    "started_at_utc": "2026-10-14T10:05:11.313284+00:00",
+    "stages": [
+      {
+        "label": "full-typed",
+        "passed": true,
+        "pid": 3382,
+        "returncode": 0,
+        "log_sha256": "94c24ddbe56044edf863452c284db492eecca2b8a4cd28176543a2f64122b1be"
+      },
+      {
+        "label": "native-boundaries",
+        "passed": true,
+        "pid": 3598,
+        "returncode": 0,
+        "log_sha256": "52f4742e96788000765fb004d0ed1227bbadb3c3efba6070249e74aaa9e27ce7"
+      }
+    ],
+    "passed": true,
+    "boundary_witnesses": 847,
+    "cases_sha256": "67c01babf320995b2d3c4f87cb41f7ae0529f64ec4b315ad5b72623e23d2cd61",
+    "finished_at_utc": "2026-10-14T11:02:07.732183+00:00"
+  },
+  "mapped_primitive_partial_followup": {
+    "source_sha256": "7d965e6696d0a2f0ebaa120bceaa1b1efdbdfdd273f29082e39ee1f1a08cd4e4",
+    "completed_cases": [
+      {
+        "label": "lifecycle",
+        "program": null,
+        "vectors": "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/mapped-native-lifecycle/vectors.txt",
+        "metadata_sha256": "36717d4b3da2d06e93a31173754e8c5d865c131882de23995d012fa13449a4b7",
+        "simulated_clocks": 1053,
+        "vectors_sha256": "fb86f6c8977d319a9e27ddad115079ea1da652b62c58c8d6a9093d8b6fed811e",
+        "expected_output_origin": "native hardware-source simulation",
+        "passed": true
+      },
+      {
+        "label": "application",
+        "program": "((LAMBDA (x) x) 7)",
+        "vectors": "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/mapped-native-application/vectors.txt",
+        "metadata_sha256": "5ae3ecaf206f68e403d8806c1ef18279086fb20e419b96f448a87386c7c70385",
+        "simulated_clocks": 10690,
+        "vectors_sha256": "1ec5d68bf0df3ff6cc207b8b26a7dd39519b7e9280ca57753616670c34f5e4e8",
+        "expected_output_origin": "native hardware-source simulation",
+        "passed": true
+      },
+      {
+        "label": "signed-multiply-valid",
+        "program": "(* -9223372036854775808 1)",
+        "vectors": "/Users/billie/code/billiegoose/asgard/build/red2-if-ep-sharing/if-ep-chase/mapped-native-signed-multiply-valid/vectors.txt",
+        "metadata_sha256": "45c8079788ce1d55532cdfe6d475db51ecd85248843eb63cd1d6cdcfb5c7e57c",
+        "simulated_clocks": 46475,
+        "vectors_sha256": "2508706c448e8623b3f1e8d64790942500ea32bc5be858a5690dc95eba92e696",
+        "expected_output_origin": "native hardware-source simulation",
+        "passed": true
+      }
+    ],
+    "overall_gate_passed": false,
+    "pending_stage_at_checkpoint": "mapped-equality-checkpoint",
+    "progress_path": "build/red2-if-ep-sharing/if-ep-chase/mapped-qualification-resume-progress.json",
+    "scope": "Fresh same-source native vectors; complete native/Concrete case, frontend RTL replay, then actual Xilinx mapped primitive replay. All 626 outputs each simulated clock. Final equality-checkpoint gate is still in progress.",
+    "followup_report_sha256": "68ea344df4e47106f7b33fef14c3bcddf8937db5401b29f0ec21348881b1d51e"
+  }
+}

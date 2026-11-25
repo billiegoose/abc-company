@@ -1,0 +1,12 @@
+# Local agent state, secrets, caches, and OS metadata
+.pgc/
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+
+# Python bytecode and virtual environments
+__pycache__/
+*.pyc
+.venv/

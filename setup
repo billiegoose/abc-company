@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve the launcher even when invoked through a PATH symlink.
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+    DIR="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+    LINK="$(readlink "$SOURCE")"
+    if [[ "$LINK" = /* ]]; then
+        SOURCE="$LINK"
+    else
+        SOURCE="$DIR/$LINK"
+    fi
+done
+WORKSPACE="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+if [[ $# -gt 1 ]]; then
+    echo "usage: ./setup [fpga|anana-regular|raster-engine|asgard]" >&2
+    exit 2
+fi
+case "${1:-fpga}" in
+    --help|-h)
+        echo "usage: ./setup [fpga|anana-regular|raster-engine|asgard]"
+        exit 0
+        ;;
+    anana-regular)
+        FONT="$WORKSPACE/libs/anana-regular"
+        if ! command -v uv >/dev/null 2>&1; then
+            echo "ANANA setup: install uv (Python environment manager) first." >&2
+            exit 1
+        fi
+        if [[ ! -x "$FONT/.venv/bin/python" ]]; then
+            uv venv --python 3.14 "$FONT/.venv"
+        fi
+        uv pip sync --python "$FONT/.venv/bin/python" "$FONT/requirements.lock"
+        echo "ANANA type foundry ready. Font exports also require aseprite on PATH."
+        exit 0
+        ;;
+    raster-engine)
+        if ! command -v bun >/dev/null 2>&1; then
+            echo "ANANA setup: install Bun for Raster Engine first." >&2
+            exit 1
+        fi
+        cd "$WORKSPACE/projects/raster-engine"
+        bun install --frozen-lockfile
+        echo "ANANA Raster Engine ready. Native FPGA checks also require root ./setup."
+        exit 0
+        ;;
+    asgard)
+        if ! command -v uv >/dev/null 2>&1; then
+            echo "ANANA setup: install uv (Python environment manager) first." >&2
+            exit 1
+        fi
+        PROJECT="$WORKSPACE/projects/asgard"
+        uv sync --frozen --group fpga --project "$PROJECT"
+        "$PROJECT/.venv/bin/python" "$PROJECT/scripts/setup_pipelinec.py"
+        if command -v mise >/dev/null 2>&1; then
+            mise trust "$PROJECT/.mise.toml"
+        fi
+        echo "ANANA Asgard models and fingerprint-verified compiler ready."
+        exit 0
+        ;;
+    fpga) ;;
+    *)
+        echo "usage: ./setup [fpga|anana-regular|raster-engine|asgard]" >&2
+        exit 2
+        ;;
+esac
+TOOL="$WORKSPACE/tools/fpgatool"
+
+if [[ ! -x "$TOOL/.venv/bin/python" ]]; then
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "ANANA setup: install uv (Python environment manager) first." >&2
+        exit 1
+    fi
+    uv venv --python 3.12 "$TOOL/.venv"
+fi
+"$TOOL/.venv/bin/python" "$TOOL/scripts/setup-dev.py"
+echo "ANANA FPGA development environment ready. Run ./fpga test to verify it."

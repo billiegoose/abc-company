@@ -1,0 +1,32 @@
+name = "Digilent Basys 3"
+
+[fpga]
+family = "artix7"
+part = "xc7a35tcpg236-1"
+chipdb = "xc7a35tcpg236.bin"
+
+[backend]
+type = "pipelinec-openxc7"
+constraints = "boards/basys3/pins.xdc"
+
+[programmer]
+type = "openfpgaloader"
+board = "basys3"
+load_mode = "sram"
+program_mode = "flash"
+
+[live_programming]
+# Physical cable/FPGA protocol, independent of the application's asset format.
+transport = "digilent-xc7-user2-v1"
+
+[flash]
+# 32-Mbit (4 MiB) configuration SPI flash.  Full XC7A35T configuration
+# payloads are 0x21728c bytes; openFPGALoader erases through the containing
+# 64 KiB block. Physical readback confirms 0x220000 is the first free block.
+size_bytes = 0x400000
+configuration_end_offset = 0x220000
+user_data_offset = 0x220000
+erase_block_bytes = 0x10000
+# Existing raw font and scene assets occupy 0x220000 and 0x230000.
+# Keep the MFS1 journal in its own erased 64 KiB sector.
+filesystem_index_offset = 0x240000

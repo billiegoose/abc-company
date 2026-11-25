@@ -1,0 +1,206 @@
+{
+  "date": "2026-11-12",
+  "target": "raster_demand",
+  "format": "RD01",
+  "software": {
+    "browser": {
+      "passed": 128,
+      "failed": 0,
+      "per_test_timeout_ms": 5000,
+      "seconds": 25.0,
+      "verification": "Final default bun test run; 128 passed, 0 failed"
+    },
+    "host_python": {
+      "passed": 69,
+      "failed": 0,
+      "seconds": 11.906
+    },
+    "native": {
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 2017.591,
+      "source_revision": "45cc717",
+      "scope": "Complete project run before the subsequent X/packet pipeline change; affected X/producer/engine coverage is repeated separately"
+    },
+    "validation_feedback_change": {
+      "passed": 4,
+      "failed": 0,
+      "seconds": 99.421,
+      "scope": "RD01 parser and named-file boot/reload after registered error feedback",
+      "cold_start_hdl_pixels_passed": 2073600
+    },
+    "ram_and_client_boundaries": {
+      "client_reload": {
+        "passed": 1,
+        "failed": 0,
+        "seconds": 100.426
+      },
+      "y_producer_scanout": {
+        "passed": 7,
+        "failed": 0,
+        "seconds": 732.338
+      },
+      "amber_row_cycles": {
+        "0": 1134,
+        "19": 1177,
+        "49": 1148,
+        "69": 1018,
+        "126": 1212,
+        "160": 1553,
+        "170": 1595,
+        "172": 1595,
+        "215": 1253,
+        "525": 1032,
+        "632": 1447,
+        "686": 1310,
+        "1079": 1134
+      },
+      "row_budget": 2200
+    },
+    "packet_boundaries": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 855.328,
+      "scope": "X6,producer2,engine1 including active-row font reload and fresh-row restart",
+      "row_budget": 2200,
+      "amber_row_cycles": {
+        "0": 1134,
+        "19": 1179,
+        "49": 1148,
+        "69": 1018,
+        "126": 1212,
+        "160": 1559,
+        "170": 1601,
+        "172": 1601,
+        "215": 1254,
+        "525": 1032,
+        "632": 1451,
+        "686": 1312,
+        "1079": 1134
+      },
+      "staged_rtl_sha256": {
+        "demand_x.py": "73d16af2a23032b03ea3d61978ad2acef4e1b93a91defcac7e419559d7519c64",
+        "demand_engine.py": "bc98a01e0a8ed0b6218f4aa36413b47c4523340f5728ebe574d083ca967f3444",
+        "demand_y.py": "aa1e30f4d29b5cb08500db32e399f2d37dd91ec2bb14cf556bf55bf2da9a9f05"
+      }
+    },
+    "hold_gate_image_suite": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 6.398
+    }
+  },
+  "hdl": {
+    "initialized_scene": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame, boot-loaded RFV2; RD01 node/text RAM initialized from scene",
+      "files_sha256": {
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0"
+      }
+    },
+    "empty_memory_boot": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame; initially empty RD01 and RFV2 memories; both hardware decoders exercised",
+      "files_sha256": {
+        "demand-boot-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "hdl-validation.json": "7675bebaec5c8708759b58ffe6565018673b0299f988b80693b32bc05c27dc08",
+        "demand-boot-hdl.receiver.log": "a91d3c571bbeeb47dca02ab42192c11a311db16c1f80ec04b4ac2e188770d405",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0",
+        "boot-hdl-validation.json": "2cda8e3b41418564983cb27dcbd4a5f930dffa18c9798eb7b730fd1528ebb300"
+      },
+      "source_revision": "f800dad"
+    },
+    "previous_empty_memory_boot": {
+      "status": "passed",
+      "pixels_compared": 2073600,
+      "kind": "Full HDL frame; initially empty RD01 and RFV2 memories; both hardware decoders exercised",
+      "files_sha256": {
+        "demand-boot-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "expected-demand.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "demand-hdl.png": "90f6de22530d1080b9cbe317eb42b5d6048603760061e15937aeab98693bca6c",
+        "hdl-validation.json": "7675bebaec5c8708759b58ffe6565018673b0299f988b80693b32bc05c27dc08",
+        "demand-boot-hdl.receiver.log": "d8f32f1e3938b0aebb5387be455284cda966c36e213bf2ac7feaa2864d39f12d",
+        "demand-hdl.receiver.log": "0449bbd57cb5fa73e2fddd65fe97fa41a977d19aac13754fbf95c2d5eb774280",
+        "demand-scene.bin": "832b99e2161c8880e6c4f4e3f8294d24a2fe8aeeb47c8752b5ded8d6836f1601",
+        "RED2-Regular-v2.bin": "3a07f19f892e9099366aaeab8b730c6ebd8bd2c2b9606fc140eda0fd0469cfa0",
+        "boot-hdl-validation.json": "4d8ee89482a960ffe74c9574f80ba88321ff446fe3cf82c00f9870e966a72924"
+      },
+      "source_revision": "45cc717",
+      "staged_rtl_sha256": {
+        "demand_y.py": "aa1e30f4d29b5cb08500db32e399f2d37dd91ec2bb14cf556bf55bf2da9a9f05",
+        "demand_engine.py": "644cb73de2fbcc94949f2faac815d2e2b3b1cecad7c095b60fc41eb00b9f3c92",
+        "demand_text.py": "8ed5cca4ea68ab0fbafcdcbdec547f0fb582f894d406153e1a2f1946a51104f0",
+        "demand_x.py": "7cfe031f69643d4a737448fbfb80da7605f7e90c73b044a702b0a116904b8843",
+        "demand_loader.py": "6ef14bb39b36695c38a148d4c9dba27df103729a821a54f6c844576654b2628d",
+        "demand_pixels.py": "28532ef230eaf97fb2e9e649df26a315ab364318a4809d0c8657deb351bfc2f4"
+      },
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/hdl-3"
+    }
+  },
+  "physical_route": {
+    "attempt_1": {
+      "passed": false,
+      "clock_mhz": 86.95,
+      "required_mhz": 148.5,
+      "critical_path": "RD01 scene-validation feedback to clock enables",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-1"
+    },
+    "attempt_2": {
+      "passed": false,
+      "clock_mhz": 90.61,
+      "required_mhz": 148.5,
+      "critical_path": "Y endpoint RAM output through bounds/state logic into frontier",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-2"
+    },
+    "attempt_3": {
+      "passed": false,
+      "clock_mhz": 90.19,
+      "required_mhz": 148.5,
+      "critical_path": "X clipping/count output through engine end-position arithmetic into pending result",
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-3"
+    },
+    "attempt_4": {
+      "passed": false,
+      "clock_mhz": 89.08,
+      "required_mhz": 148.5,
+      "critical_path": "cancel/start and child readiness through font-RAM address selection",
+      "reported_hold_violations": 2,
+      "artifact_directory": "out/validation/raster-demand-2026-11-12/route-4"
+    }
+  },
+  "board": "not loaded; original flash retained",
+  "mapped_memory": {
+    "audit_scope": "all_memories",
+    "run_bram_blocks": 0,
+    "packet_bram_blocks": 3,
+    "bram18_blocks": 6,
+    "bram36_blocks": 7,
+    "parity_payload_bits": 3,
+    "font_bram36_blocks": 1,
+    "font_parity_payload_bits": 3,
+    "scene_parity_payload_bits": 0,
+    "native_cascades": 0,
+    "dsp_blocks": 0,
+    "estimated_logic_cells": 3234,
+    "source_revision": "f800dad"
+  },
+  "history_backup": {
+    "source_revision": "f800dad7bc97aa8eb4f59970b7cd37de5110b20d",
+    "bundle": ".migration-backups/2026-11-12/compositor-history/all-history.bundle",
+    "bundle_sha256": "9b3b9f9e18bc3ffd550e33b52b23b6ad0c0daa3331515f3d39600cb5af83b110",
+    "refs_matching": 65,
+    "independent_mirror_fsck": "passed"
+  },
+  "status": "Historical RD01 prototype; superseded by user-requested single-line RD02"
+}

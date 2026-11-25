@@ -1,0 +1,27 @@
+{
+  "source_repository": "https://github.com/billiegoose/fpgatool",
+  "source_commit": "ad377479db8a70b027fdb096bfb8f0df308524bc",
+  "toolchain_tree": "32bf283fd6c079a2414590a218fccf07fc42c83f",
+  "scope": "Exact former Asgard submodule toolchain files and lock; enhanced frontend selection remains projects/asgard/tools/pipelinec/manifest.json",
+  "files_sha256": {
+    "toolchain/build-pipelinec.sh": "0dbe1a5cbfa5add0a7bcf865534ac204ff1a76fed4e55717f9a701d96014712e",
+    "toolchain/compat/complete-bufg-fasm.py": "f733a4e0da6cb9ac731eacf9e0a8f566d2de5988a8d0fabb90c2a371fcd77c08",
+    "toolchain/compat/nextpnr-xilinx": "07324ae9c31d42d26dc514a071d472485f1763d15abb91724c78b685a7d8b1c9",
+    "toolchain/flake.lock": "daa9d4e8f602c760ba509015f7122fc2af1d6643775109c1ce2e22ba79c0eeeb",
+    "toolchain/flake.nix": "6e8375d8bf3c8272d0daee0c60885d595ff67398dd695c194e06ffc95ba52f03",
+    "toolchain/patches/README.md": "d5e08108d7402f43c85b54854ec493d9b4647c4b97662e662198a67e70b732d6",
+    "toolchain/patches/openxc7-mmcm-fasm-with-tests.patch": "aeb3fcc8b78b3de682d1ee0c9121b282f05675a90c864609c3983d0b0f5aa6fe",
+    "toolchain/patches/openxc7-resume-delay-matrix.patch": "2505f527f3ac866f6784c7b4fae19aff3133949dea3ed03de410fe5214e69dc6",
+    "toolchain/patches/openxc7-sdp72-write-width.patch": "50e2d46231fd9e24928d9d1e6b3ad6dbdec0abbf1096f927847891ebc6985655",
+    "toolchain/patches/openxc7-xdc-pullup-normalization.patch": "16423f423bc5e96e485b69fedb7c61187e661b19e4b1a53d6f50bc164f69dcbb",
+    "toolchain/patches/pipelinec-timing-snapshot-memory.patch": "b2948d7ddb39fb37fc97b3b5ec7650ca45751fcc9e2f03ca50dd8dea4d59d98b",
+    "toolchain/patches/pypeline-boolop-instance-names.patch": "5dbc9e708d1d3fd73d7e15502d367bd9fbc55f820180c0ff0d96ed11749a381c",
+    "toolchain/patches/pypeline-native-clock-wires.patch": "6383bbbf16bd525ed19872c7bec738fd4d91e1f303a6c55d34615411ffb3fe42",
+    "toolchain/patches/pypeline-red2-enhancements.patch": "88ea97a8c6662fc60e65c9fe0be014ab493e5782bd4b6becc20ac4813d10034d",
+    "toolchain/patches/pypeline-register-reannotations.patch": "b563f502ab12af31eb08b29de137500d29a2ef4660c6b44e309dc4ef4cd39f79",
+    "toolchain/patches/pypeline-sim-factory-annotations.patch": "f3e774b4e4926cca10e0478e93eaaa9328f653d47abd2a61c7ff943a77204d68",
+    "toolchain/tests/check_red2_compiler.py": "e0b87dc42d210a53bdd2a87d1b6757becc4b9ad007dc734c54a5de2d69b383d4",
+    "toolchain/tests/red2_elif_priority.py": "acf590a559a795c9733cb2b99239e0a2f3ba8592ed6c9bb8a6c55b2fe2a970ae",
+    "toolchain.lock.toml": "595648f09bbb96ac4c49735e756b430721586d4fc6646808aefc7dba52016a00"
+  }
+}

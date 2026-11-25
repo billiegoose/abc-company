@@ -1,0 +1,108 @@
+{
+  "source_commit": "72fd0de",
+  "qualified": false,
+  "baseline": {
+    "fmax": {
+      "gpu": {
+        "achieved": 108.10810852050781,
+        "constraint": 148.50013732910156
+      },
+      "computer": {
+        "achieved": 106.1233139038086,
+        "constraint": 100
+      }
+    },
+    "resources": {
+      "CARRY4": 237,
+      "DSP48E1": 0,
+      "RAMB18E1": 6,
+      "RAMB36E1": 7,
+      "SLICE_FFX": 7052,
+      "SLICE_LUTX": 6123
+    },
+    "ram_paths": [
+      {
+        "from": "posedge clk_148p5",
+        "to": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "delay_ns": 7.635999865829945
+      },
+      {
+        "from": "posedge fpga_demand_top_demand_clock_0clk_94615c49.clk",
+        "to": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "delay_ns": 6.3960000872612
+      },
+      {
+        "from": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "to": "posedge clk_148p5",
+        "delay_ns": 5.865000061690807
+      }
+    ]
+  },
+  "candidate": {
+    "fmax": {
+      "gpu": {
+        "achieved": 109.1226577758789,
+        "constraint": 148.50013732910156
+      },
+      "computer": {
+        "achieved": 124.02332305908203,
+        "constraint": 100
+      }
+    },
+    "resources": {
+      "CARRY4": 237,
+      "DSP48E1": 0,
+      "RAMB18E1": 6,
+      "RAMB36E1": 7,
+      "SLICE_FFX": 7026,
+      "SLICE_LUTX": 6124
+    },
+    "ram_paths": [
+      {
+        "from": "posedge clk_148p5",
+        "to": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "delay_ns": 5.0189999639987946
+      },
+      {
+        "from": "posedge fpga_demand_top_demand_clock_0clk_94615c49.clk",
+        "to": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "delay_ns": 5.273000121116638
+      },
+      {
+        "from": "posedge fpga_demand_top_demand_flash_0clk_8979a3bf.fpga_demand_memory_service_demand_top_py_l131_c12_el133_ec72_memory_clock",
+        "to": "posedge clk_148p5",
+        "delay_ns": 9.454000063240528
+      }
+    ]
+  },
+  "audit": {
+    "audit_scope": "all_memories",
+    "run_bram_blocks": 0,
+    "packet_bram_blocks": 3,
+    "bram18_blocks": 6,
+    "bram36_blocks": 7,
+    "parity_payload_bits": 3,
+    "font_bram36_blocks": 1,
+    "font_parity_payload_bits": 3,
+    "scene_parity_payload_bits": 0,
+    "native_cascades": 0
+  },
+  "checks": {
+    "font_passed": 10,
+    "raster_passed": 11,
+    "legacy_scheduler_passed": 9,
+    "font_interval_clocks": 5,
+    "amber_sampled_max_clocks": 1874,
+    "amber_budget_clocks": 2200,
+    "broad_tests_deferred": true
+  },
+  "hardware_touched": false,
+  "timing_profile_sha256": "dd034a9146c3721b5db2c9487566bf3dba36337282f15491974c3b1a8d8be937",
+  "artifacts": "out/validation/shared-ram-clock-2026-11-13/route-9b",
+  "artifact_sha256": {
+    "top.json": "e2a112f2587347a0e7a1ff15338986b59a924d0eaedbdf4cc3f18adfff3c3f92",
+    "top-timing.json": "8ef21dc1cebf712a6f9d3c55fd9d7b163b0346accfa9903df7c41d92e0f6363a",
+    "top-routed.json": "97cc641fe82fcd7f647a338d97ecc688ea6919368027f52723225fe7784b985e",
+    "top.bit": "662e3ac9a4c31e6ef21b370ae8b3c6b5cd3a3db229573a2a5d7502b8a9875701"
+  }
+}

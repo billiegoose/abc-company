@@ -1,0 +1,2 @@
+# UART fixtures contain intentional editing/control bytes and CRLF sequences.
+assets/anana-regular-v2-*.txt -text whitespace=cr-at-eol

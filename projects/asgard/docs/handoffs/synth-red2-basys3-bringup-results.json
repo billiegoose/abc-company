@@ -1,0 +1,1050 @@
+{
+  "recorded_at_utc": "2026-10-12T22:52:17.380484+00:00",
+  "scope": "Dedicated RED2 fits and passes routed timing; SRAM loading and physical UART work; wide graph-memory writes fixed and tested; complete physical application replay not yet passing",
+  "prepared_directory": "/Users/billie/code/billiegoose/asgard/build/red2-basys3",
+  "preparation": {
+    "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+    "compiler_manifest_sha256": "9834e480170b454874ef9bba3af7471fc6eaeb093b5f88fd7abb97392e2eb555",
+    "validation_report_sha256": "29a8ca0076ae0f1cf15a40802c3cbc41bf3794a5502bc992eaba9d392eccea3e",
+    "mapped_core_sha256": "e164427730ae27154146a6179831f5dab3c4c8c60d8dcddf53a1636614d34a48",
+    "mapped_core_path": "/tmp/asgard-area-next/cfg-integer-joins-regfix/integrated-stream/baseline-area.json",
+    "original_core_resources": {
+      "top": "top",
+      "lut": 18846,
+      "lut_memory": 326,
+      "lut_total": 19172,
+      "unknown_memory_primitives": [],
+      "unaccounted_primitives": [],
+      "flipflops": 8095,
+      "bram18": 21,
+      "bram36": 24,
+      "bram36_equivalent": 34.5,
+      "dsp48": 20,
+      "carry4": 774,
+      "muxf7": 0,
+      "muxf8": 0,
+      "primitives": {
+        "BUFG": 1,
+        "CARRY4": 774,
+        "DSP48E1": 20,
+        "FDRE": 8095,
+        "INV": 883,
+        "LUT2": 2684,
+        "LUT3": 3127,
+        "LUT4": 2826,
+        "LUT5": 3847,
+        "LUT6": 6362,
+        "RAM256X1S": 50,
+        "RAM64X1S": 126,
+        "RAMB18E1": 21,
+        "RAMB36E1": 24
+      },
+      "basys3_over_budget": {},
+      "within_basys3_resource_limits": true
+    },
+    "core_transform": {
+      "removed_cell": "$auto$clkbufmap.cc:261:execute$193446",
+      "removed_type": "BUFG",
+      "clock_connections_rebound": 8333,
+      "replacement": "board BUFGCE; no logic or memory cell changes"
+    },
+    "container_image": "docker.io/nixos/nix@sha256:617d914dba5384bf75adf17081583b69371031ec7defce36c34c5fa14fc819b0",
+    "fpgatool_commit": "f8b237d",
+    "core_clock_mhz": 10,
+    "uart_baud": 115200,
+    "input_width": 722,
+    "output_width": 626,
+    "files_sha256": {
+      "area.abc": "935c283235f83d83e2eeb44e04c187fc20e2e7fdc0b60a438e3ec9ca2e270737",
+      "board.v": "a8ceb22037da7e27cc480049cdcec7e88b61ecac2aae5aad6b145dc67a0d7633",
+      "board.xdc": "58c29c117a3a6f28ed535f8928f598116ed126fd86b1a2546026b160b10f8b1e",
+      "board.ys": "1192c9fe53ee7f5ef372a04db8879443e762199251076951bff6019deac00e0d",
+      "build.sh": "0fc9d546c2b331c6c3525c312164f1b795bd467442cb40deacffeb14578b930d",
+      "core.json": "65a9303c8a1d88cb750a6a7b085d98d0a3caa70a509dbe77900267b5ce005b70",
+      "implement.sh": "86a3429886d65108977e8d89d498416cda0ff480f0ee9aa4b0217b8e56fb997d",
+      "monitor.v": "a0e6148f7c1dec227bf001fa719b4188e46363b6b136ae7c0943c17d8ff8e4b4",
+      "packed.v": "fe33c6a2552f9ce06200c540151df94713b92a93aa83ef55ccfaf79d4a3313ce",
+      "uart.v": "e732f8b096eb487f949d99275d89775a5fc602619dfb53505e9e33584a273d89",
+      "yosys_resources.py": "ff02bfcef29c0af75bfd96ac98f356024b28bf3127a3480c8b3baedab1f30a71"
+    },
+    "status": "prepared; no board mapping, routing or programming result yet"
+  },
+  "preparation_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+  "board_build_status": "Latest normal-monitor hardware still fails repeatedly at command 7506. RAM boundary experiment passes mapped simulation and placement (19834 physical LUT sites). First route stopped after about two CPU hours: core clock SDC lookup missed packed alias. Corrected route running with both packed clock names explicitly constrained to 5 MHz; no new board load yet.",
+  "board_build_attempt_log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/build-driver.log",
+  "board_build_attempt_log_sha256": "538de0a400e471dbbc36c074c6e8744b493f649944634de3edacfa6d5ea2a669",
+  "board_mapping_completed": true,
+  "routed_timing_verified": true,
+  "bitstream_built": true,
+  "loaded_on_board": true,
+  "validation": {
+    "physical_UART_simulation": {
+      "passed": true,
+      "checks": [
+        "start/data/stop bits",
+        "CRC rejection",
+        "nonzero request padding rejection",
+        "abandoned frame recovery",
+        "framing error",
+        "sequence wrap",
+        "full-width data",
+        "exactly one core clock edge per accepted command"
+      ],
+      "log_sha256": "0902bf439d05cac506d226ef769e95c185047d7013986ed24144f71c35b6f3a6",
+      "bench_sha256": "74185b718a6b6f0d2102f98bbb59fd99bad87b2f18c5f49ab52dda9095afd6b6",
+      "log": "/tmp/red2-board-check-3/uart.log"
+    },
+    "actual_RED2_monitor_trace": {
+      "passed": true,
+      "clocks": 10703,
+      "program": "((LAMBDA (x) x) 7)",
+      "output_bits_compared_per_clock": 626,
+      "scope": "real optimized frontend RTL with byte-level monitor and falling-edge clock-enable latch model",
+      "log_sha256": "730c0c31f8e6352a7cf1c67671dd61ce6c4dbbba61d3b71f1cc209c18032dbd6",
+      "bench_sha256": "e518cd78f2da9b3e441117eef41e04729c2674cd4234f4b2eec32cdd19d15f12",
+      "log": "/tmp/red2-board-check-2/core.log",
+      "clean_verilog_sha256": "ab19a4394cc5833c1d2c692f0bd12f75f74724fb528029d473c6549b13dd742b",
+      "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b"
+    },
+    "mapped_core_transform_audit": {
+      "passed": true,
+      "preserved_logic_and_memory_cells": 36700,
+      "rebound_clock_input_connections": 8333,
+      "only_removed_cell_type": "BUFG",
+      "replacement_clock_primitive": "BUFGCE"
+    },
+    "pytest": {
+      "passed": true,
+      "count": 9,
+      "tests": [
+        "tests/test_red2_basys3_audit.py",
+        "tests/test_red2_basys3_transport.py",
+        "tests/test_yosys_resources.py"
+      ],
+      "command": "PYTHONPATH=. .venv/bin/python -m pytest -q tests/test_red2_basys3_audit.py tests/test_red2_basys3_transport.py tests/test_yosys_resources.py"
+    },
+    "ruff_and_shell_syntax": {
+      "passed": true
+    },
+    "explicit_resumed_sdc_clock_regression": {
+      "passed": true,
+      "count": 2,
+      "target_mhz": 10,
+      "model_enabled_and_disabled": true,
+      "log_sha256": "bf74badd269d73ecabcad1f2a3ba1059c96c10ba8a7e2723ebf243e8bf41cbee"
+    },
+    "mapped_primitive_simulation": {
+      "passed": true,
+      "clocks": 10703,
+      "scope": "Frozen mapped core, Yosys logic primitive models and Xilinx RAMB18E1/RAMB36E1 models; independent clocked vector replay",
+      "log_sha256": "6dd573222e6eb834936045637dfad2e4bef1e1fedb8064fc6748ca9ae864e84a",
+      "mapped_core_sha256": "65a9303c8a1d88cb750a6a7b085d98d0a3caa70a509dbe77900267b5ce005b70",
+      "vendor_models_sha256": {
+        "RAMB18E1.v": "f04b8980e1565e9b622723334d48d687e6dc48b93d08cb99ecb1206a0700848b",
+        "RAMB36E1.v": "b6153b595696f7eebe6840b2b8d518e32df698cb8e8b2730c8838648ceec72fb"
+      }
+    }
+  },
+  "current_sources_sha256": {
+    "scripts/boards/red2_basys3/README.md": "faa6615ba9952ffa2142192bf4d1ea0e5fb21d7faa9e2b3d592be75ff9b2a120",
+    "scripts/boards/red2_basys3/board.v": "a8ceb22037da7e27cc480049cdcec7e88b61ecac2aae5aad6b145dc67a0d7633",
+    "scripts/boards/red2_basys3/check.py": "3b37002a81d60ce9cc4c2f748e7cd6141e51d8034204c461f1c8b39cb6f0b74e",
+    "scripts/boards/red2_basys3/host.py": "a0e7a2c69fa413b00f72af28aff277cbfe61e4a42e1815a90f1735c7b31426ad",
+    "scripts/boards/red2_basys3/implement.sh": "d16b9e0dbf2fabdc286c0980e6a81b06c5bb3845539e74a875c70bb4f2ffc0f1",
+    "scripts/boards/red2_basys3/monitor.v": "a0e6148f7c1dec227bf001fa719b4188e46363b6b136ae7c0943c17d8ff8e4b4",
+    "scripts/boards/red2_basys3/prepare.py": "c72b94fa3c091d0086a4246db40b9ff4e15fecc8eefbe40222a6e6fdc98a1336",
+    "scripts/boards/red2_basys3/uart.v": "e732f8b096eb487f949d99275d89775a5fc602619dfb53505e9e33584a273d89",
+    "scripts/boards/red2_basys3/audit.py": "6bb0689ae6dfb55b144f2709f49f16a2ff4c22b21f7ba1afa8918321f2bb13d3",
+    "scripts/boards/red2_basys3/relocate_monitor.py": "24d144a8e7947bdc83dc38bbacf286aa58330514185aed6b617285a3c7dbd6b2"
+  },
+  "limitations": [
+    "Full physical application replay currently fails at clock 7506 on the latest normal-monitor route, repeated after fresh SRAM load",
+    "Mapped/core simulations do not establish physical execution correctness",
+    "Processor monitor, not an interactive THOR host adapter",
+    "Existing list-equality execution gap remains open"
+  ],
+  "previous_permission_failure": "blocked before container start: Podman local socket connect operation not permitted",
+  "active_build_log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/build-driver-live.log",
+  "board_resources": {
+    "top": "red2_basys3",
+    "lut": 19724,
+    "lut_memory": 326,
+    "lut_total": 20050,
+    "unknown_memory_primitives": [],
+    "unaccounted_primitives": [],
+    "flipflops": 10275,
+    "bram18": 21,
+    "bram36": 24,
+    "bram36_equivalent": 34.5,
+    "dsp48": 20,
+    "carry4": 793,
+    "muxf7": 0,
+    "muxf8": 0,
+    "primitives": {
+      "BUFG": 2,
+      "BUFGCE": 1,
+      "CARRY4": 793,
+      "DSP48E1": 20,
+      "FDCE": 2,
+      "FDRE": 10264,
+      "FDSE": 9,
+      "IBUF": 2,
+      "INV": 894,
+      "LUT2": 2714,
+      "LUT3": 3772,
+      "LUT4": 2865,
+      "LUT5": 3908,
+      "LUT6": 6465,
+      "MMCME2_ADV": 1,
+      "OBUF": 9,
+      "RAM256X1S": 50,
+      "RAM64X1S": 126,
+      "RAMB18E1": 21,
+      "RAMB36E1": 24
+    },
+    "basys3_over_budget": {},
+    "within_basys3_resource_limits": true
+  },
+  "board_netlist_sha256": "1339ead9802a6258af356b8745a89b6c19ae592590498508760541c187485cb5",
+  "routing_retry_provenance": {
+    "reason": "Preserve package-bearing xc7a35tcpg236 symlink name; resolving to xc7a50t omitted package selection",
+    "mapped_board_sha256": "1339ead9802a6258af356b8745a89b6c19ae592590498508760541c187485cb5",
+    "resume_script_sha256": "839d418203dc20f1910a83f4ee846d148c91a1fb5fcf9bb74f3da58adf1b21f6",
+    "original_preparation_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b"
+  },
+  "route_toolchain": {
+    "nextpnr_executable": "/nix/store/y8w2pcqwz7zpvfyr4g6hb3ms6k57kmb1-nextpnr-1.0.0/bin/nextpnr-himbaechel",
+    "nextpnr_sha256": "bacb58c590460c27afab787e02e3b787e1da1e3735868fc918a6b548a570a3f6",
+    "package_chipdb": "/nix/store/v2764cclyfrslx741fg1b906rfnnpmix-fpgatool-basys3-himbaechel-chipdb-1.0.0/xc7a35tcpg236.bin",
+    "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760",
+    "compatibility_shim": "/nix/store/iv5gdayjch0i2zxgsqgm088mzpg0jjag-fpgatool-nextpnr-xilinx-compat/bin/nextpnr-xilinx",
+    "fpgatool_commit": "f8b237d",
+    "container_image": "docker.io/nixos/nix@sha256:617d914dba5384bf75adf17081583b69371031ec7defce36c34c5fa14fc819b0"
+  },
+  "hardware_detection": {
+    "jtag_detected": true,
+    "usb_serial": "210183735787",
+    "idcode": "0x0362d093",
+    "device": "xc7a35",
+    "scan_log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/usb-scan.log",
+    "scan_log_sha256": "16ca2e2459dfbc4ce9f2f5f1b6042762991ac179853665b32c0c4bb8164b930e",
+    "detect_log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/board-detect.log",
+    "detect_log_sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+  },
+  "application_trace_snapshot": {
+    "vectors": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/application-vectors.txt",
+    "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+    "metadata": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/application-vectors.json",
+    "metadata_sha256": "40107305705bf48de1044f885b408229b2fa5678ade66abcdd5519d02b287f3c"
+  },
+  "timing_parser_correction": {
+    "reason": "nextpnr aligns shorter clock names with multiple spaces; accept whitespace and require both clocks",
+    "finish_script": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/finish-routed.sh",
+    "finish_script_sha256": "348059a52c3e81d2bded89b2e87c37f14d42dd5beea28ec821fb3dfb5e2c37f3",
+    "active_prepared_scripts_unchanged": true
+  },
+  "active_routing_log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/route-timing-10mhz/route.log",
+  "unbounded_route_attempt": {
+    "stopped": true,
+    "reason": "overuse fell near 100 then rose across subsequent passes, matching the unbounded-expansion divergence described in the pinned router source",
+    "log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/board-route-package.log",
+    "log_sha256": "8d8e954f01b2799e5cdb93f9c7648de4ad7c988b47774d4afc85fe0fbdaec0f1",
+    "routed_timing_verified": false,
+    "placement_estimates_mhz": {
+      "core_clock": 12.07,
+      "clock": 12.19
+    }
+  },
+  "bounded_route_attempt": {
+    "script": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/route-bounded/route.sh",
+    "script_sha256": "09b366e3cac9428ab1a54a9893d3ec563b810bdb579979c4f987ff4ff4e3823c",
+    "parallel_refine": true,
+    "threads": 4,
+    "router2_bb_expand_max": 12,
+    "router2_cong_mult": 1.2,
+    "save_placed_netlist": true,
+    "input_board_sha256": "1339ead9802a6258af356b8745a89b6c19ae592590498508760541c187485cb5"
+  },
+  "live_resume_instructions": "docs/handoffs/red2-basys3-live-resume.md",
+  "spread_route_attempt": {
+    "script": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/route-spread/route.sh",
+    "script_sha256": "21c04dbbe758c04e1aeb55524f8f368582f8157655d19feaa790d7dfd1db4f3b",
+    "alpha": 1.0,
+    "beta": 0.7,
+    "parallel_refine": true,
+    "threads": 4,
+    "router2_bb_expand_max": 12,
+    "router2_cong_mult": 1.2,
+    "save_placed_netlist": true,
+    "input_board_sha256": "1339ead9802a6258af356b8745a89b6c19ae592590498508760541c187485cb5"
+  },
+  "physical_lut_site_audit_pending": false,
+  "placed_physical_lut_site_audit": {
+    "placed_netlist_sha256": "06a24b81b7dcab66cd8204b89b8d95bf864b8efa32e7dac3c831906f53f8efc5",
+    "lut_half_cells": 25704,
+    "unique_physical_lut_sites": 20228,
+    "basys3_lut_limit": 20800,
+    "within_basys3_physical_lut_limit": true,
+    "normalization": "merge A5LUT/A6LUT (and B/C/D) only within the identical tile and slice"
+  },
+  "routed_physical_lut_site_audit_pending": false,
+  "autonomous_bringup_runner": {
+    "script": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/complete-bringup.py",
+    "script_sha256": "f0b6bea6d9c9b99828ca38427c46d6db4a1565e6f1f3c66e4641b255ec45e1d3",
+    "log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/complete-bringup.log",
+    "exec_session": 59206,
+    "scope": "wait for bounded route, gate final physical LUT fit and routed clocks, bit generation, SRAM load, physical application replay; stop on failure; no automatic source commits",
+    "status": "stopped after expected comparison failure; no automatic retries; physical diagnostics now run explicitly"
+  },
+  "sa_fallback": {
+    "passed": false,
+    "reason": "failed to place relative chain during final legalisation",
+    "log": "/Users/billie/code/billiegoose/asgard/build/red2-basys3/route-sa/route.log",
+    "log_sha256": "3b33996951de4b515f31300f9977075b56802429ca2bfd9454f05a058d136211"
+  },
+  "active_backend": {
+    "nextpnr_executable": "/nix/store/0apsy55ndakz03k2vzf1snhfwnbr6b0b-nextpnr-1.0.0/bin/nextpnr-himbaechel",
+    "nextpnr_sha256": "e9fd42e7b779424725302bd79bbc1632ca8d87526dd0fac50daac44a8b4212fc",
+    "chipdb": "/nix/store/v2764cclyfrslx741fg1b906rfnnpmix-fpgatool-basys3-himbaechel-chipdb-1.0.0/xc7a35tcpg236.bin",
+    "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760",
+    "resume_patch_sha256": "2505f527f3ac866f6784c7b4fae19aff3133949dea3ed03de410fe5214e69dc6",
+    "placement_sha256": "253990561c6b7e4daa31e21cd052921d24af3d935d4cc22ebaafacd36d53c25e",
+    "placement_and_circuit_unchanged": false,
+    "regression_driver_sha256": "a1af15141a649013bafb2792e9e0eebe3122e5fe34c6a970cd2d187127541039",
+    "regression_new_log_sha256": "9d9c2ca92bc479d67d97462b1219a2a88e020357e7531a581389d02fe56300bf",
+    "fpgatool_commit": "f8da9ea",
+    "scope": "Both nextpnr fixes active; normal-monitor placement differs from original by thirteen LUT/FF pairs, core circuit unchanged"
+  },
+  "placed_physical_lut_site_audits": {
+    "route-bounded": {
+      "placed_netlist_sha256": "253990561c6b7e4daa31e21cd052921d24af3d935d4cc22ebaafacd36d53c25e",
+      "unique_physical_lut_sites": 19984,
+      "basys3_lut_limit": 20800,
+      "within_basys3_physical_lut_limit": true
+    },
+    "route-spread": {
+      "placed_netlist_sha256": "06a24b81b7dcab66cd8204b89b8d95bf864b8efa32e7dac3c831906f53f8efc5",
+      "lut_half_cells": 25704,
+      "unique_physical_lut_sites": 20228,
+      "basys3_lut_limit": 20800,
+      "within_basys3_physical_lut_limit": true,
+      "normalization": "merge A5LUT/A6LUT (and B/C/D) only within the identical tile and slice"
+    }
+  },
+  "backend_resume_regression": {
+    "old_backend_missing_model_reproduced": true,
+    "patched_tests_passed": 2,
+    "model_enabled_and_explicit_disable_checked": true,
+    "fpgatool_commit": "f5d6dba",
+    "logs_sha256": {
+      "resume-regression-driver.log": "a1af15141a649013bafb2792e9e0eebe3122e5fe34c6a970cd2d187127541039",
+      "resume-regression-old.log": "c3f19d97f31fe58ce73c31aa4d95c6382db124960ce61da11779c3f22b9d5968",
+      "resume-regression-new.log": "9d9c2ca92bc479d67d97462b1219a2a88e020357e7531a581389d02fe56300bf",
+      "resume-regression-toolchains.sha256": "0031898d26f808d1f5ab6c11651afe328b540c9deb2efebab33bba3716339848"
+    },
+    "patch_sha256": "2505f527f3ac866f6784c7b4fae19aff3133949dea3ed03de410fe5214e69dc6",
+    "test_sha256": "0c9f5323822ba81102eca61a4a9b9c75eb43ec8f3cbbd18617e7be333fe1dc0b"
+  },
+  "old_bounded_attempts_stopped": true,
+  "saved_placement_clock_constraint_loss": {
+    "original_placement_target_mhz": 10,
+    "resumed_default_target_mhz": 12,
+    "correction": "Generic SDC loaded after JSON import",
+    "original_route_log_sha256": "d27ede889ff98ea83315d2edf757c24eeac5e9e1fdb66c2cadc629dd60327475",
+    "original_route_fmax_mhz": {
+      "core_clock": 10.39,
+      "clock": 10.35
+    },
+    "original_route_physical_audit": {
+      "placed_netlist_sha256": "253990561c6b7e4daa31e21cd052921d24af3d935d4cc22ebaafacd36d53c25e",
+      "routed_netlist_sha256": "a1d215c00ea399ee54b7cdd1679e07066498cd4011dadfbfb5a8f195dadd20c4",
+      "tilegrid_sha256": "84d4da13bc1bbe8da3f18ef4f514473de576c46e2d7e49ca89a58e9cab3cca3e",
+      "preserved_cell_placements": 37015,
+      "lut_half_cells": 25704,
+      "unique_physical_lut_sites": 19984,
+      "basys3_lut_limit": 20800,
+      "within_basys3_physical_lut_limit": true,
+      "normalization": "physical site/BEL names; merge A5LUT/A6LUT only in identical site"
+    },
+    "timing_verified_at_intended_constraint": true
+  },
+  "resource_overview": "docs/handoffs/red2-basys3-resource-overview.md",
+  "resource_attribution": "docs/handoffs/red2-basys3-resource-attribution.json",
+  "routed_timing": {
+    "core_clock": {
+      "achieved_mhz": 10.57,
+      "status": "PASS",
+      "required_mhz": 10.0
+    },
+    "clock": {
+      "achieved_mhz": 10.45,
+      "status": "PASS",
+      "required_mhz": 10.0
+    }
+  },
+  "routed_physical_lut_site_audit": {
+    "placed_netlist_sha256": "5443178e9e2916d1cf34223e4deb55f38f1368ccde7a0bd789658c546a31d72a",
+    "routed_netlist_sha256": "db991ceb3e4c14bb0d281d8c18b520ff4c5ba59dc31a93af3670d9af11c6e990",
+    "tilegrid_sha256": "84d4da13bc1bbe8da3f18ef4f514473de576c46e2d7e49ca89a58e9cab3cca3e",
+    "preserved_cell_placements": 37015,
+    "lut_half_cells": 25704,
+    "unique_physical_lut_sites": 19991,
+    "basys3_lut_limit": 20800,
+    "within_basys3_physical_lut_limit": true,
+    "normalization": "physical site/BEL names; merge A5LUT/A6LUT only in identical site"
+  },
+  "physical_application_passed": false,
+  "base_sram_load": {
+    "started_at_utc": "2026-10-12T17:32:13.587356+00:00",
+    "command": [
+      "openFPGALoader",
+      "--board",
+      "basys3",
+      "--ftdi-serial",
+      "210183735787",
+      "--write-sram",
+      "--bitstream",
+      "/Users/billie/code/billiegoose/asgard/build/red2-basys3/red2_basys3.bit"
+    ],
+    "usb_serial": "210183735787",
+    "target": "volatile FPGA SRAM",
+    "bitstream_sha256": "f8a97bd2508b4d7cd959bc4e6785bb01751e8fabe2526d8627c3fe796f869e7f",
+    "build_result_sha256": "ba1b217bb9a743cc1e59799c0225b23a78a0c8c823bc97301e1bad16591fb4d0",
+    "program_script_sha256": "ce107c707ce4783cae59175a63ba61afba666735ec20912aec89cb6df7dca277",
+    "loader_version": "openFPGALoader v1.1.1",
+    "returncode": 0,
+    "loaded_on_board": true,
+    "finished_at_utc": "2026-10-12T17:32:16.977869+00:00",
+    "load_log_sha256": "14a9f6fe18456817f8289c5e3597209bc27aa96521773ecec7e21a83d9812c57"
+  },
+  "base_physical_replay": {
+    "port": "/dev/cu.usbserial-2101837357871",
+    "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+    "prepared_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+    "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+    "expected_clocks": 10703,
+    "completed_pass": false,
+    "compared_clocks": 257,
+    "mismatch_clock": 257,
+    "actual": "2000000000000000000000000000000000000000000000000000000007FBFDFEFF0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "expected": "2000000000000000000000000000000000000000000422000000000000000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "error": "FPGA output mismatch at clock 257",
+    "elapsed_seconds": 5.597
+  },
+  "bram72_write_correction": {
+    "fpgatool_commit": "f8da9ea",
+    "backend": "/nix/store/0apsy55ndakz03k2vzf1snhfwnbr6b0b-nextpnr-1.0.0/bin/nextpnr-himbaechel",
+    "backend_sha256": "e9fd42e7b779424725302bd79bbc1632ca8d87526dd0fac50daac44a8b4212fc",
+    "added_configuration_bits": 14,
+    "removed_configuration_bits": 0,
+    "affected_memories": 7,
+    "graph_memory_test_words": 131,
+    "old_graph_mismatches": 74,
+    "corrected_graph_mismatches": 0,
+    "old_backend_regression_missing_A_markers_reproduced": true,
+    "patched_width_regression_passed": true,
+    "patched_resume_regressions_passed": 2,
+    "corrected_load": {
+      "started_at_utc": "2026-10-12T17:41:10.292411+00:00",
+      "command": [
+        "openFPGALoader",
+        "--board",
+        "basys3",
+        "--ftdi-serial",
+        "210183735787",
+        "--write-sram",
+        "--bitstream",
+        "/Users/billie/code/billiegoose/asgard/build/red2-basys3/bram72-width-fix/red2_basys3.bit"
+      ],
+      "usb_serial": "210183735787",
+      "target": "volatile FPGA SRAM",
+      "bitstream_sha256": "160b9d3e1e978c9695589adbd1cf7c54143f73e9de74762b0f39d836f0c9b704",
+      "build_result_sha256": "a9e1a2f6fc77f49c518a073351acde2f1c11ebb1dc1466cb1d08247c3db3f270",
+      "program_script_sha256": "8cedc74becb158019d8c28580f533de4594f807ee881627d4bb5aa6549451124",
+      "loader_version": "openFPGALoader v1.1.1",
+      "returncode": 0,
+      "loaded_on_board": true,
+      "finished_at_utc": "2026-10-12T17:41:13.462309+00:00",
+      "load_log_sha256": "10fb1ab262273f6282f83073617b5e5a10b571c9b1c6d044971b97a50dac6ec6"
+    },
+    "corrected_physical_replay": {
+      "port": "/dev/cu.usbserial-2101837357871",
+      "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+      "prepared_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+      "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+      "expected_clocks": 10703,
+      "completed_pass": false,
+      "compared_clocks": 3999,
+      "mismatch_clock": 3999,
+      "actual": "1000000000000000000000000000000F7000000000422000000000000000000030000000000000000000000000000000000000000000000000801EE0000000000000FA00000803DC001400040A00",
+      "expected": "1000000000000000000000000000000F7000000000422000000000000000000030000000000000000000000000000000000000000000000000801EE0000000000000FA00000803DC001400041A00",
+      "error": "FPGA output mismatch at clock 3999",
+      "elapsed_seconds": 96.431
+    },
+    "evidence_sha256": {
+      "graph-memory-diagnostic.json": "963b8e64f8d37aabd2cfa726d50afb8b20a34da027ab4a86abef2437f664a06e",
+      "graph-memory-diagnostic-fixed.json": "acbe3af0c03e9272b15d6e84e6920d490ad37bbe31035b49fe9d3a094f8abcbb",
+      "sdp72-old-regression.log": "ddd7aa0c4801b2898b380a6044214391fe3c0463f466b442b6dea9d8044f3664",
+      "sdp72-new-regression.log": "018ec77a33c6a0d69d4747f3a484c94fbf861d6ce6b1fe0b36ae0c40b721c1a1",
+      "sdp72-resume-regression.log": "f1e0ded8308b1c6d43f52bdefc60c2e35cd8d8920e39a17be4119e6a34cbe2f7",
+      "bram72-width-fix/frame-changes.json": "93d68f72c8bdba4f322e985ac1de609caedea46f909397c871c3426255423afa",
+      "bram72-width-fix/build-result.json": "a9e1a2f6fc77f49c518a073351acde2f1c11ebb1dc1466cb1d08247c3db3f270",
+      "bram72-width-fix/followthrough-result.json": "a2cdf1b3d710596e740728da3e2e61c76db76799ba84106cd08a88aa17e3e9cd"
+    }
+  },
+  "current_physical_diagnostic": {
+    "variant": "normal-monitor-fullroute",
+    "status": "Loaded; two full-width replay attempts stopped at identical clock-7506 mismatch",
+    "application_capable": true,
+    "application_passed": false,
+    "next_step": "ram-phase-isolation: finish placement, route with 5 MHz SDC, audit physical LUT fit and LUT truth tables, build/load SRAM, replay all 626 bits at UART 57600 baud"
+  },
+  "clock_slow_probe": {
+    "clock_mhz": 8.333333333333334,
+    "uart_baud": 96000,
+    "configuration_bits_changed": 6,
+    "physical_replay": {
+      "port": "/dev/cu.usbserial-2101837357871",
+      "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+      "prepared_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+      "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+      "expected_clocks": 10703,
+      "completed_pass": false,
+      "compared_clocks": 3999,
+      "mismatch_clock": 3999,
+      "actual": "1000000000000000000000000000000F7000000000422000000000000000000030000000000000000000000000000000000000000000000000801EE0000000000000FA00000803DC001400040A00",
+      "expected": "1000000000000000000000000000000F7000000000422000000000000000000030000000000000000000000000000000000000000000000000801EE0000000000000FA00000803DC001400041A00",
+      "error": "FPGA output mismatch at clock 3999",
+      "elapsed_seconds": 129.759
+    },
+    "conclusion": "Same first mismatch at clock 3999; reducing frequency did not cure this fault."
+  },
+  "scratch_initialization_clones": [
+    {
+      "variant": "tdp-scratch-init-0",
+      "valid_host_addresses": [
+        0,
+        255
+      ],
+      "valid_source_addresses": "0..510 step 2",
+      "valid_words": 256,
+      "valid_mismatches": 0,
+      "raw_probe_sha256": "b860c426682961ae7ae929f0bcdfb577083919c896d641222f6f8a03ad43c797",
+      "interpretation": "Host addresses above 255 alias because graph address is eight bits. Raw report contains invalid expectations above that limit; these do not indicate RAM defects."
+    },
+    {
+      "variant": "tdp-scratch-init-1",
+      "valid_host_addresses": [
+        0,
+        255
+      ],
+      "valid_source_addresses": "1..511 step 2",
+      "valid_words": 256,
+      "valid_mismatches": 0,
+      "raw_probe_sha256": "3235a32a74f85cf66752d48220ccb33e1bae087634a0e4ef3ba27bbdbf58a99d",
+      "interpretation": "Host addresses above 255 alias because graph address is eight bits. Raw report contains invalid expectations above that limit; these do not indicate RAM defects."
+    }
+  ],
+  "scratch_simulation_trace": {
+    "scope": "Passing mapped simulation only; intermediate values not yet observed on hardware",
+    "constant_address": 449,
+    "constant_read_value": 13,
+    "constant_read_clock": 3970,
+    "write_address": 4,
+    "write_clock": 3973,
+    "write_value": 13,
+    "bridge_read_address": 4,
+    "bridge_read_clocks": [
+      3996,
+      4002
+    ],
+    "physical_observation": "At clock 3999, visible microstate is 5 instead of 13."
+  },
+  "mapped_board_core_replay": {
+    "source_board_json_sha256": "1339ead9802a6258af356b8745a89b6c19ae592590498508760541c187485cb5",
+    "cells": 28839,
+    "types": {
+      "LUT4": 2826,
+      "FDRE": 8095,
+      "LUT3": 3127,
+      "CARRY4": 774,
+      "LUT5": 3847,
+      "LUT2": 2684,
+      "LUT6": 6362,
+      "RAM64X1S": 126,
+      "INV": 883,
+      "RAM256X1S": 50,
+      "RAMB18E1": 21,
+      "DSP48E1": 20,
+      "RAMB36E1": 24
+    },
+    "boundary": "Cut only the monitor command register outputs and core BUFG clock; retain backward cone of all 626 core result bits, including every reached state element and its inputs.",
+    "passed": true,
+    "compared_clocks": 10703,
+    "files_sha256": {
+      "extract-mapped-board-core.py": "72b395521854c91c99feb735b61df328164c0670683f9b5f85301378077f5d1a",
+      "mapped-board-sim/core.json": "17e6bda2d00bdd4040e0a86211b86f4f045681b4ee30b4640098eed4a581e3f5",
+      "mapped-board-sim/core.v": "04dc58068cccf5a224a668c42c57d2dabdd47fe5372b509c31e99df9aec67dc5",
+      "mapped-board-sim/extraction.json": "74cfa3f1d45aa8a9a30dc9005fa86a14ab6ec3b8a5e032cdbf8593d5b5b6c0ee",
+      "mapped-board-sim/replay.log": "6dd573222e6eb834936045637dfad2e4bef1e1fedb8064fc6748ca9ae864e84a",
+      "mapped-board-sim/compile.log": "c360b97471f9f1007393f6d256db6d1d5a21c2530890557d11d0838410e3a24c",
+      "mapped-sim/replay.sv": "b8f2fb1274d16db403b9e3a110c63abd401f3d0bfeb559de7f73a3e349bf7358",
+      "mapped-sim/cells_sim.v": "f108df3fc3a28f6a6d527cc1c7eefc05261c0dc24fe4e0781fa66c3106ae1151",
+      "mapped-sim/RAMB18E1.v": "f04b8980e1565e9b622723334d48d687e6dc48b93d08cb99ecb1206a0700848b",
+      "mapped-sim/RAMB36E1.v": "b6153b595696f7eebe6840b2b8d518e32df698cb8e8b2730c8838648ceec72fb"
+    }
+  },
+  "scratch_observer_physical": {
+    "diagnostic_only": true,
+    "compared_clocks": 4050,
+    "scratch_debug_mismatches": 0,
+    "other_output_mismatches": 0,
+    "replaced_readback_status_bits": [
+      364,
+      376
+    ],
+    "microstate_at_clock_3999": 13,
+    "elapsed_seconds": 94.799,
+    "route_timing": {
+      "core_clock": {
+        "achieved_mhz": 10.68,
+        "status": "PASS",
+        "required_mhz": 10.0
+      },
+      "clock": {
+        "achieved_mhz": 10.45,
+        "status": "PASS",
+        "required_mhz": 10.0
+      }
+    },
+    "placement_audit": {
+      "placed_netlist_sha256": "7cfaced76020ea943d51d1d79df20954e7bb5cc8a1d0975a83b359b5868a0166",
+      "routed_netlist_sha256": "e6eb426f0b4524979de29d854728578acea010a34509330b0bcc9e758dc5b0ee",
+      "tilegrid_sha256": "84d4da13bc1bbe8da3f18ef4f514473de576c46e2d7e49ca89a58e9cab3cca3e",
+      "preserved_cell_placements": 37015,
+      "lut_half_cells": 25704,
+      "unique_physical_lut_sites": 19991,
+      "basys3_lut_limit": 20800,
+      "within_basys3_physical_lut_limit": true,
+      "normalization": "physical site/BEL names; merge A5LUT/A6LUT only in identical site"
+    },
+    "load": {
+      "started_at_utc": "2026-10-12T19:26:36.048668+00:00",
+      "command": [
+        "openFPGALoader",
+        "--board",
+        "basys3",
+        "--ftdi-serial",
+        "210183735787",
+        "--write-sram",
+        "--bitstream",
+        "/Users/billie/code/billiegoose/asgard/build/red2-basys3/scratch-observer/red2_basys3.bit"
+      ],
+      "usb_serial": "210183735787",
+      "target": "volatile FPGA SRAM",
+      "bitstream_sha256": "2fe79a9e9fbf374de7aa8fe7ad6ceb400b8a629855f4f61b782cbc1b81e2878c",
+      "build_result_sha256": "81f57b43e44d225dfb2d2ef9448144fe2b03660995b1712ec4863108a8300e9f",
+      "program_script_sha256": "ce107c707ce4783cae59175a63ba61afba666735ec20912aec89cb6df7dca277",
+      "loader_version": "openFPGALoader v1.1.1",
+      "returncode": 0,
+      "loaded_on_board": true,
+      "finished_at_utc": "2026-10-12T19:26:39.739191+00:00",
+      "load_log_sha256": "9cc9811d718174e174a985b391c1400212422a0be6856103360fb411f079ba44"
+    },
+    "ram_configuration_comparison": {
+      "scope": "All RAMB18_Y0/Y1 BRAM configuration and initialization feature lines, excluding interconnect PIPs",
+      "old_feature_count": 5835,
+      "new_feature_count": 5835,
+      "old_only": [],
+      "new_only": [],
+      "fasm_sha256": {
+        "bram72-width-fix/corrected.fasm": "fd5a8bb960462f17315b609534781036789c17829b5b0a775d7cc700845edcc4",
+        "scratch-observer/board.fasm": "f9141959b0a35115275460356f0688d7c146af985e86c4cd25c9f1460c8a6222"
+      }
+    },
+    "interpretation": "The failing microstate is correct after rerouting unchanged core logic and placements. This diagnostic replaces thirteen graph readback bits and is not a full application pass. All 4050 scratch observations and all other output bits match simulation.",
+    "evidence_sha256": {
+      "application-result.json": "5fbbb0bc3e0528b8e340c53f8b072ec8f1ff55d22572c8d9020b5ffff6f0f0cf",
+      "application-replay.log": "5861174816f7b1181b98157f27b644f163c49759e4aae2915015298f5be149c5",
+      "build-result.json": "81f57b43e44d225dfb2d2ef9448144fe2b03660995b1712ec4863108a8300e9f",
+      "lut-init-audit.json": "9da26033c9806625886e8f6552c1d103554239aecfdd9ab59cad4587a01aaac5",
+      "ram-configuration-comparison.json": "20ade09b3534cae31e8422ba517441f8a8808efbb2a9347f9e757e97e0761ea6",
+      "pair-route.log": "05680dff1b58cb4b861b93cd096e8d2c79f09d92ef94a9acc5b7d5dccaa3d4a1"
+    }
+  },
+  "normal_monitor_fullroute": {
+    "passed": false,
+    "output_bits_compared_per_command": 626,
+    "route_timing": {
+      "core_clock": {
+        "achieved_mhz": 10.57,
+        "status": "PASS",
+        "required_mhz": 10.0
+      },
+      "clock": {
+        "achieved_mhz": 10.45,
+        "status": "PASS",
+        "required_mhz": 10.0
+      }
+    },
+    "placement_audit": {
+      "placed_netlist_sha256": "5443178e9e2916d1cf34223e4deb55f38f1368ccde7a0bd789658c546a31d72a",
+      "routed_netlist_sha256": "db991ceb3e4c14bb0d281d8c18b520ff4c5ba59dc31a93af3670d9af11c6e990",
+      "tilegrid_sha256": "84d4da13bc1bbe8da3f18ef4f514473de576c46e2d7e49ca89a58e9cab3cca3e",
+      "preserved_cell_placements": 37015,
+      "lut_half_cells": 25704,
+      "unique_physical_lut_sites": 19991,
+      "basys3_lut_limit": 20800,
+      "within_basys3_physical_lut_limit": true,
+      "normalization": "physical site/BEL names; merge A5LUT/A6LUT only in identical site"
+    },
+    "load": {
+      "started_at_utc": "2026-10-12T19:54:32.102533+00:00",
+      "command": [
+        "openFPGALoader",
+        "--board",
+        "basys3",
+        "--ftdi-serial",
+        "210183735787",
+        "--write-sram",
+        "--bitstream",
+        "/Users/billie/code/billiegoose/asgard/build/red2-basys3/normal-monitor-fullroute/red2_basys3.bit"
+      ],
+      "usb_serial": "210183735787",
+      "target": "volatile FPGA SRAM",
+      "bitstream_sha256": "00bc146d22f16b0819bc0a1a0e6b6d30eae58bd184980e2c967c9d8923a88194",
+      "build_result_sha256": "ba0daeac754e993985e50bb2de84a5ab14e5513967db86d8a1ecd27f11292612",
+      "program_script_sha256": "ce107c707ce4783cae59175a63ba61afba666735ec20912aec89cb6df7dca277",
+      "loader_version": "openFPGALoader v1.1.1",
+      "returncode": 0,
+      "loaded_on_board": true,
+      "finished_at_utc": "2026-10-12T19:54:35.513083+00:00",
+      "load_log_sha256": "952d38324132af04f7123cc2f6eb707be313f3fb704da902a4412500a52a3dfd"
+    },
+    "replay": {
+      "port": "/dev/cu.usbserial-2101837357871",
+      "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+      "prepared_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+      "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+      "expected_clocks": 10703,
+      "completed_pass": false,
+      "compared_clocks": 7506,
+      "mismatch_clock": 7506,
+      "actual": "803D800000000000000000000000401EA0000000000000F9E0000003D4001003D4060C",
+      "expected": "462000000000000000000F7000000000000000000000803D800000000000000000000000401EA0000000000000F9E0000003D4001003D40200",
+      "error": "FPGA output mismatch at clock 7506",
+      "elapsed_seconds": 171.358
+    },
+    "confirm_load": {
+      "started_at_utc": "2026-10-12T20:13:28.197429+00:00",
+      "command": [
+        "openFPGALoader",
+        "--board",
+        "basys3",
+        "--ftdi-serial",
+        "210183735787",
+        "--write-sram",
+        "--bitstream",
+        "/Users/billie/code/billiegoose/asgard/build/red2-basys3/normal-monitor-fullroute/red2_basys3.bit"
+      ],
+      "usb_serial": "210183735787",
+      "target": "volatile FPGA SRAM",
+      "bitstream_sha256": "00bc146d22f16b0819bc0a1a0e6b6d30eae58bd184980e2c967c9d8923a88194",
+      "build_result_sha256": "ba0daeac754e993985e50bb2de84a5ab14e5513967db86d8a1ecd27f11292612",
+      "program_script_sha256": "6414dcbb8c948c3c93add8c054133e7bd792d9ad2d4b7d6eda93dfa097f190e2",
+      "loader_version": "openFPGALoader v1.1.1",
+      "returncode": 0,
+      "loaded_on_board": true,
+      "finished_at_utc": "2026-10-12T20:13:31.480890+00:00",
+      "load_log_sha256": "8977279cc75074a36719eccc5357c8787733d26f49ddef6e9a5591a19e186ba5"
+    },
+    "confirm_replay": {
+      "port": "/dev/cu.usbserial-2101837357871",
+      "candidate_source_sha256": "f229a2755c11376093f876e46e9b175148c98727e6e638f179f5e5e53258da68",
+      "prepared_provenance_sha256": "444d86fe64e5f71cd6932bdb8dfe26c60d179df233a83a8c1e8abc230303ba8b",
+      "vectors_sha256": "1d4d8ebee84749bd325b847e899f8d0de81ddc615fb9897d9ef0e857b3d90d2b",
+      "expected_clocks": 10703,
+      "completed_pass": false,
+      "compared_clocks": 7506,
+      "mismatch_clock": 7506,
+      "actual": "803D800000000000000000000000401EA0000000000000F9E0000003D4001003D4060C",
+      "expected": "462000000000000000000F7000000000000000000000803D800000000000000000000000401EA0000000000000F9E0000003D4001003D40200",
+      "error": "FPGA output mismatch at clock 7506",
+      "elapsed_seconds": 210.091
+    },
+    "interpretation": "A fresh route from the observer placement restores all monitor outputs and passes the old clock-3999 failure. Two fresh loads repeat a later clock-7506 graph-memory/fault mismatch. No specific physical timing or routing cause established.",
+    "files_sha256": {
+      "red2_basys3.bit": "00bc146d22f16b0819bc0a1a0e6b6d30eae58bd184980e2c967c9d8923a88194",
+      "build-result.json": "ba0daeac754e993985e50bb2de84a5ab14e5513967db86d8a1ecd27f11292612",
+      "route.log": "fd0a6a470404018d5c94dbb3c55a095440a3a01d380cd574057fb5165ddb7ae7",
+      "lut-init-audit.json": "9da26033c9806625886e8f6552c1d103554239aecfdd9ab59cad4587a01aaac5",
+      "application-board-result.json": "3b845e0055b83d741841b80fe704932246b39336484a4bd549b6fac4229d6f19",
+      "confirm-board-result.json": "a59d8a2baf549e852697516009bb048b9dc41ac752abcce9c5b6e9d1c531d60b",
+      "normal-placed.json": "5443178e9e2916d1cf34223e4deb55f38f1368ccde7a0bd789658c546a31d72a",
+      "restoration.json": "c90bf1848ef3fba42aa32350be0d6707d23ea4abb24b5cbe70f2fa5190565bbe"
+    }
+  },
+  "ram_phase_isolation_experiment": {
+    "status": "Mapped simulation and placement passed; corrected 5 MHz route running; no routed or physical result yet",
+    "mapped_replay_passed": true,
+    "compared_commands": 10703,
+    "output_bits_per_command": 626,
+    "added_used_flip_flops": 2217,
+    "resources": {
+      "top": "red2_basys3",
+      "lut": 19724,
+      "lut_memory": 326,
+      "lut_total": 20050,
+      "unknown_memory_primitives": [],
+      "unaccounted_primitives": [],
+      "flipflops": 12492,
+      "bram18": 21,
+      "bram36": 24,
+      "bram36_equivalent": 34.5,
+      "dsp48": 20,
+      "carry4": 793,
+      "muxf7": 0,
+      "muxf8": 0,
+      "primitives": {
+        "BUFG": 2,
+        "BUFGCE": 1,
+        "CARRY4": 793,
+        "DSP48E1": 20,
+        "FDCE": 2,
+        "FDRE": 12481,
+        "FDSE": 9,
+        "IBUF": 2,
+        "INV": 894,
+        "LUT2": 2714,
+        "LUT3": 3772,
+        "LUT4": 2865,
+        "LUT5": 3908,
+        "LUT6": 6465,
+        "MMCME2_ADV": 1,
+        "OBUF": 9,
+        "RAM256X1S": 50,
+        "RAM64X1S": 126,
+        "RAMB18E1": 21,
+        "RAMB36E1": 24
+      },
+      "basys3_over_budget": {},
+      "within_basys3_resource_limits": true
+    },
+    "clock_mhz": 5,
+    "uart_baud": 57600,
+    "scope": "Negative-edge free monitor-clock registers on variable synchronous RAM inputs and outputs. RAM clocks remain gated core clock. Both buffer layers require enough free-clock edges between commands to settle. UART monitor schedule provides this; not a continuous-core drop-in.",
+    "cause_established": false,
+    "files_sha256": {
+      "prepare.py": "f14e37bfa16408f6a890794d16c30eb76eca203f516cd255b1328eeda16235d0",
+      "board.json": "07a954fdaa27b818410847e50c6e1ffcfdf29b43572fec49634df6b2d6ba3270",
+      "board-clean.json": "0634f8727624ac8b6df612eb3b2e2fbf32a736123f0e2cd46266af9c40d4ace1",
+      "board-resources.json": "3579e086a3a49a3a67c92c659481237093cedad175be695d60b7182fbbe4a720",
+      "isolation.json": "38d05c55a3d045ed33f4ef9d2375672bbe939d6a7532eaf9a59b71a5da6a351e",
+      "board.xdc": "8eee79b7c435a922ca07baf2680b98a98a075c3d5d0eeefd28aa7fac00112f47",
+      "board.sdc": "a8be540e0db41060edfd003a1710803fd256541de9db4fce84bac9e9ed5b9f2e",
+      "place.sh": "65cd92334de46f796aebe37930d37c2157dda1290799333793bfe1bc1813ce5e",
+      "mapped-board-sim/replay.sv": "0ad48dab1781e25ec472fe315b74949733640a475a198fff0c686cc0a073a254",
+      "mapped-board-sim/replay.log": "2c8e98f6812110a105a80c000915e628ea14a73f44ea1ad01f59c3d54a855275",
+      "mapped-board-sim/extraction.json": "f3e5437ebb07b3e4f841a28e25320d03741c3f3afb65c842b11241c871c39788",
+      "complete.sh": "9e9bb6dbe1a6de226e9c82c1f3d98e97b6827a2f4cb87e84f3ac1b8c3b70c578",
+      "finish.sh": "f015d4a1d2f73394c03cfcfb76f182a23b6d846645df06dc828daff6ea565eb8",
+      "route.sh": "5bdc01105a45662022a7c41b612456e100bc1de368711537072bf94596c32224",
+      "replay-board.py": "7dfc4589763bc096c053e3a73579c83bc998e5d6ad1d629cf7dc97b9b71766fd",
+      "program.py": "ce107c707ce4783cae59175a63ba61afba666735ec20912aec89cb6df7dca277",
+      "audit-lut-init.py": "3b7f7941421fac52d90eeb63b054b15db4ef26b909284dc5c74f326c53cb2725"
+    },
+    "runner": {
+      "script": "ram-phase-isolation-route5/complete.sh",
+      "log": "ram-phase-isolation-route5/complete-driver.log",
+      "exec_session": 35428,
+      "container": "red2-phase-route5",
+      "scope": "Reuse completed placement; route with corrected packed clock names and explicit --freq 5; gate physical LUTs/5 MHz timing/LUT truth tables; build/load SRAM; replay all 626 bits at 57600 baud; stop on failure; no implicit retries",
+      "packed_clock_names": [
+        "clock",
+        "core.clk_25p0"
+      ],
+      "both_clock_constraint_messages_verified": true
+    },
+    "placement_completed": true,
+    "placed_physical_lut_sites": 19834,
+    "placed_physical_lut_limit": 20800,
+    "initial_route": {
+      "stopped": true,
+      "container": "red2-phase-route",
+      "route_log": "ram-phase-isolation/route.log",
+      "last_iteration": 5,
+      "overused_resources": 16278,
+      "overuse": 16472,
+      "approximate_cpu_hours": 2.2,
+      "reason": "Packed core clock retained name core.clk_25p0; core_clock SDC lookup matched nothing and route lacked explicit --freq 5. Final clock-name gate would reject this attempt. No route result accepted.",
+      "route_log_sha256": "9575d188ac650541771b66f1b784425902fa0857b4523cf34337183c533d2761"
+    },
+    "corrected_route_files_sha256": {
+      "complete.sh": "1957dbe50afc2d6e5983fac698de04bda56c4430f2abbd209477792744290fda",
+      "finish.sh": "ca1de7879792dd454e48fa375de9db79acb07c86393b3ef1813088a8e11f720a",
+      "route.sh": "949cf2216e18fd71c22842f969eeaeecb70bc3b65324ed3f7b22657677d5b836",
+      "board.sdc": "6237e257c1e7fad70e1768d5eda23ddbc1956e54038b84b5ba50005e8d90a387",
+      "replay-board.py": "7dfc4589763bc096c053e3a73579c83bc998e5d6ad1d629cf7dc97b9b71766fd",
+      "program.py": "ce107c707ce4783cae59175a63ba61afba666735ec20912aec89cb6df7dca277",
+      "audit-lut-init.py": "3b7f7941421fac52d90eeb63b054b15db4ef26b909284dc5c74f326c53cb2725"
+    },
+    "corrected_route_budget": {
+      "maximum_wall_seconds": 3600,
+      "watchdog": "ram-phase-isolation-route5/limit-route.py",
+      "watchdog_exec_session": 16386,
+      "watchdog_sha256": "9f9614630b5ddaf5a050c8cb3c67b1b5c6eff63f5b0d7df85381553fe1ddcaed",
+      "last_observed_iteration": 1,
+      "last_observed_overused_resources": 56321,
+      "stack_sample": "ram-phase-isolation-route5/router-stack-probe.log",
+      "stack_observation": "Active Router2 route_arc path search; no hang established",
+      "previous_complete_router_seconds": 856.67,
+      "next_if_budget_exhausted": "Narrow RAM phase isolation to affected working memories rather than repeat blanket staging"
+    }
+  },
+  "monitor_placement_reproduction": {
+    "script": "scripts/boards/red2_basys3/relocate_monitor.py",
+    "script_sha256": "24d144a8e7947bdc83dc38bbacf286aa58330514185aed6b617285a3c7dbd6b2",
+    "input": "route-bounded/board-placed.json",
+    "report": {
+      "input_sha256": "253990561c6b7e4daa31e21cd052921d24af3d935d4cc22ebaafacd36d53c25e",
+      "output_sha256": "a97abd8a0cd90eadacab11931487c1cf03ce86d5c01d7f1df22aa64bf454f575",
+      "scope": "Move monitor LUT/FF pairs only; preserve all logic and core placements",
+      "moves": [
+        {
+          "status_bit": 364,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204185",
+          "flip_flop": "$auto$ff.cc:337:slice$197225",
+          "old_lut_bel": "X42Y22/SLICE_X0Y0.B5LUT",
+          "new_lut_bel": "X39Y1/SLICE_X1Y0.B5LUT",
+          "old_ff_bel": "X42Y22/SLICE_X0Y0.B5FF",
+          "new_ff_bel": "X39Y1/SLICE_X1Y0.B5FF",
+          "distance_tiles": 24
+        },
+        {
+          "status_bit": 365,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204184",
+          "flip_flop": "$auto$ff.cc:337:slice$197226",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.A5LUT",
+          "new_lut_bel": "X62Y18/SLICE_X0Y0.C5LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.A5FF",
+          "new_ff_bel": "X62Y18/SLICE_X0Y0.C5FF",
+          "distance_tiles": 11
+        },
+        {
+          "status_bit": 366,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204183",
+          "flip_flop": "$auto$ff.cc:337:slice$197227",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.A6LUT",
+          "new_lut_bel": "X62Y16/SLICE_X1Y0.B6LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.AFF",
+          "new_ff_bel": "X62Y16/SLICE_X1Y0.BFF",
+          "distance_tiles": 13
+        },
+        {
+          "status_bit": 367,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204182",
+          "flip_flop": "$auto$ff.cc:337:slice$197228",
+          "old_lut_bel": "X46Y21/SLICE_X0Y0.A5LUT",
+          "new_lut_bel": "X62Y16/SLICE_X1Y0.C5LUT",
+          "old_ff_bel": "X46Y21/SLICE_X0Y0.A5FF",
+          "new_ff_bel": "X62Y16/SLICE_X1Y0.C5FF",
+          "distance_tiles": 21
+        },
+        {
+          "status_bit": 368,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204181",
+          "flip_flop": "$auto$ff.cc:337:slice$197229",
+          "old_lut_bel": "X46Y21/SLICE_X0Y0.A6LUT",
+          "new_lut_bel": "X51Y3/SLICE_X1Y0.B6LUT",
+          "old_ff_bel": "X46Y21/SLICE_X0Y0.AFF",
+          "new_ff_bel": "X51Y3/SLICE_X1Y0.BFF",
+          "distance_tiles": 23
+        },
+        {
+          "status_bit": 369,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204180",
+          "flip_flop": "$auto$ff.cc:337:slice$197230",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.B5LUT",
+          "new_lut_bel": "X51Y3/SLICE_X1Y0.D5LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.B5FF",
+          "new_ff_bel": "X51Y3/SLICE_X1Y0.D5FF",
+          "distance_tiles": 15
+        },
+        {
+          "status_bit": 370,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204179",
+          "flip_flop": "$auto$ff.cc:337:slice$197231",
+          "old_lut_bel": "X46Y21/SLICE_X0Y0.B5LUT",
+          "new_lut_bel": "X67Y18/SLICE_X1Y0.A5LUT",
+          "old_ff_bel": "X46Y21/SLICE_X0Y0.B5FF",
+          "new_ff_bel": "X67Y18/SLICE_X1Y0.A5FF",
+          "distance_tiles": 24
+        },
+        {
+          "status_bit": 371,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204178",
+          "flip_flop": "$auto$ff.cc:337:slice$197232",
+          "old_lut_bel": "X56Y17/SLICE_X0Y0.A5LUT",
+          "new_lut_bel": "X56Y5/SLICE_X0Y0.D5LUT",
+          "old_ff_bel": "X56Y17/SLICE_X0Y0.A5FF",
+          "new_ff_bel": "X56Y5/SLICE_X0Y0.D5FF",
+          "distance_tiles": 12
+        },
+        {
+          "status_bit": 372,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204177",
+          "flip_flop": "$auto$ff.cc:337:slice$197233",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.B6LUT",
+          "new_lut_bel": "X67Y18/SLICE_X1Y0.D6LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.BFF",
+          "new_ff_bel": "X67Y18/SLICE_X1Y0.DFF",
+          "distance_tiles": 16
+        },
+        {
+          "status_bit": 373,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204176",
+          "flip_flop": "$auto$ff.cc:337:slice$197234",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.C5LUT",
+          "new_lut_bel": "X51Y1/SLICE_X1Y0.B5LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.C5FF",
+          "new_ff_bel": "X51Y1/SLICE_X1Y0.B5FF",
+          "distance_tiles": 17
+        },
+        {
+          "status_bit": 374,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204175",
+          "flip_flop": "$auto$ff.cc:337:slice$197235",
+          "old_lut_bel": "X56Y17/SLICE_X0Y0.A6LUT",
+          "new_lut_bel": "X65Y14/SLICE_X0Y0.D6LUT",
+          "old_ff_bel": "X56Y17/SLICE_X0Y0.AFF",
+          "new_ff_bel": "X65Y14/SLICE_X0Y0.DFF",
+          "distance_tiles": 12
+        },
+        {
+          "status_bit": 375,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204174",
+          "flip_flop": "$auto$ff.cc:337:slice$197236",
+          "old_lut_bel": "X56Y17/SLICE_X0Y0.B5LUT",
+          "new_lut_bel": "X62Y8/SLICE_X1Y0.B5LUT",
+          "old_ff_bel": "X56Y17/SLICE_X0Y0.B5FF",
+          "new_ff_bel": "X62Y8/SLICE_X1Y0.B5FF",
+          "distance_tiles": 15
+        },
+        {
+          "status_bit": 376,
+          "lut": "$abc$203829$auto$blifparse.cc:557:parse_blif$204173",
+          "flip_flop": "$auto$ff.cc:337:slice$197237",
+          "old_lut_bel": "X51Y18/SLICE_X1Y0.C6LUT",
+          "new_lut_bel": "X51Y1/SLICE_X1Y0.C6LUT",
+          "old_ff_bel": "X51Y18/SLICE_X1Y0.CFF",
+          "new_ff_bel": "X51Y1/SLICE_X1Y0.CFF",
+          "distance_tiles": 17
+        }
+      ]
+    },
+    "all_cell_dictionaries_equal_to_normal_route_input": true,
+    "cell_count": 37015,
+    "ruff_passed": true,
+    "scope": "Diagnostic reproduction only; not enabled in default build; latest resulting hardware still fails clock 7506"
+  }
+}

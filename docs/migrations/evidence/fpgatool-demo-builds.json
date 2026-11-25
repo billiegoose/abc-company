@@ -1,0 +1,214 @@
+{
+  "generated_at": "2026-11-02T04:11:21.532720+00:00",
+  "base_commit": "e5f1589c5d3945ba690f8c0c97a381367520cf8d",
+  "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+  "input_sha256": {
+    "examples/blink.py": "cd9d6db187a9aa7a0c7e199d0bd500a3411089345827c840d8d7f6af61bb4528",
+    "examples/file_bus_probe.py": "10af61e04fc45e64e8a5a72c264c78d04212a506a624836826c0ae0cb6c4a961",
+    "examples/flash_dspi_read.py": "dd27763c214ceb025808dc65236d682a4d3b38887d3408bd0fba6e51f357c967",
+    "examples/flash_qspi_read.py": "75e30ae729fe0ef8c0d0f9395150c5921776c2bb7a42700224a7055b8d43c268",
+    "examples/flash_qspi_write.py": "580d450dd271806e4bac2c832a4e1b4ac25e1f2a382c117e967ef6bba7f7ad23",
+    "examples/flash_spi_read.py": "156575ff4aa9a0c40a0e9f21656d05bc5ab38b70221a2dff96485a388ed9f7ea",
+    "examples/flash_spi_write.py": "0edeafe951bb2c6239e5197ff196e7ab2da9e7d31b582b73be33705ada7413b1",
+    "examples/font_v2_file_reader_probe.py": "aa78818a9ff292cff1df949f7f90e7ccbbd9e720699d8ceb67e94dc857df0998",
+    "examples/fpgatool_board/__init__.py": "57e0529fd26275524e245a66825e6612a6b7e59f464be6c9438ecee08a9f4ad8",
+    "examples/fpgatool_board/basys3/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "examples/fpgatool_board/basys3/buttons.py": "9d64dfb666c7bfc14757f6bba554e4a3127f4b6cb04169f6f7baa3928bcf60ee",
+    "examples/fpgatool_board/basys3/jtag_flash.py": "82b09936d3740848917ab4ae6fda90444fa4a601945177760c86fa97b4092b20",
+    "examples/fpgatool_board/basys3/leds.py": "8aaba3e1abdf7b104ac87e68c8448ca94dd7a6939eed89e1540219cdd3f98f80",
+    "examples/fpgatool_board/basys3/live_flash.py": "df268b5d28af6b81257ae54537c91c1a9c90d4d4146127426fd256ae4c3bb10e",
+    "examples/fpgatool_board/basys3/part35t.py": "4702248d25bff8c86c5820e9f13024ddad89daf7ae77c74022f2ab7a5f8927dc",
+    "examples/fpgatool_board/basys3/ps2.py": "f5a3ad61f073d8d029393992e0414586ae23b5d60441dd56b737e6cdbf7d0fcb",
+    "examples/fpgatool_board/basys3/qspi.py": "eba1f587558621647f9dec1f587775df6b946244fa214e4b6ec3ff31475f97b5",
+    "examples/fpgatool_board/basys3/seven_segment.py": "adfcdb5096f8f13c0e0ed2f2ba1704add367986ff146cb2d10a152adecb9c21f",
+    "examples/fpgatool_board/basys3/switches.py": "efac59ff64910553730d1d2ea5892539583d5650e61895525aecf3bea9315b29",
+    "examples/fpgatool_board/basys3/uart.py": "b6f99b5ab869d48f636e6d9433abb565ee98fd751f9aab9da781545efe985d7e",
+    "examples/fpgatool_board/basys3/vga.py": "210dcbd41727bd49b76257ef100b1dd8597fc5b11035e3ef5d867c449d6f41e2",
+    "examples/hardware/DSPI.py": "3535d9c7e984a38ad75cac0c0ff1491ce58fdb23dfa556c6de2a7cf903864782",
+    "examples/hardware/QSPI.py": "d181a2286d866f9f951f148c354037bd978fc07819790c7e2cafa30ea837d2c3",
+    "examples/hardware/SPI.py": "ae707decf21fa1ff8b127ee241ff0054d1d27568feb5e507c5fa55f6702107a5",
+    "examples/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "examples/hardware/blink.py": "64eb5cf33d77304f850b7accea13edd31c2044ed8c45c1d10a1fd0bd749e0f71",
+    "examples/hardware/buttons.py": "c5e1116d5074924773fa6dab812de5745a084df612cc17bae053d903bd7064e8",
+    "examples/hardware/file_bus.py": "cb2fcced4e313e39ece10cd735e2f82421a2c1c2f4c2a4066a007b98fbebf5c9",
+    "examples/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+    "examples/hardware/font_row_aa_rom.py": "e67e98f64b4a5cf2c70f0b2628b2b63ef476e89885a76b595ee8c53e0fa23534",
+    "examples/hardware/font_row_rom.py": "3025602033923b289cc325209b4f9ef78f76035bb03ec9a02fc93465a8bba390",
+    "examples/hardware/font_v2/__init__.py": "eb969c422da167fe3b336c2b173d4fcc5c1a6b304e8a6675f569ebee09bafd7e",
+    "examples/hardware/font_v2/format.py": "2f412e96cf9394d944ce50103c3a16ef7e0535bb09530ba77a9e7d8a26bad346",
+    "examples/hardware/font_v2/loader.py": "e517668ad32013ce074c26e9097e3b21802ae915b0cc0f38ba69ffe8bb76e448",
+    "examples/hardware/font_v2/mapping.py": "19b5f1ec5422addf4bea95688b19f012fd5bb215040646b75992e58b03af87bc",
+    "examples/hardware/font_v2/memory.py": "e9fb6fa9891aeb3d007b7e096f45606fadb9138208a702f3420125e8925997f1",
+    "examples/hardware/font_v2/renderer.py": "e0247d6c4e6ab131573321a105f8020c43a796f63bf52363007a416fdb99d772",
+    "examples/hardware/font_v2/row_address.py": "17501af35bec8c6907e0c556ef4e73dcc38310c379713fc2d46ef6140f73f82c",
+    "examples/hardware/font_v2/types.py": "719e4037ba23860e31925e8d2d3c1fce3d1f7d6c063c840d5c5b78eac4557975",
+    "examples/hardware/font_v2_live_protocol.py": "a07374d4a639bfe31d5b147821cf9610284e0e884b0be06c3cfdd837a5fa6987",
+    "examples/hardware/led_chaser.py": "4b52f6413fc403cad23f8dc4b32a8f872eb4759f3937cfe080bb852cd2862d9e",
+    "examples/hardware/live_flash.py": "67c97036bf985e95f3c78c3366c4d88f1ea3e4dfa648f9ebb4d5c6bc8d3b838a",
+    "examples/hardware/live_flash_protocol.py": "d0f1e8ab7cf3f6b720106399c0a6be6210fda4f4b86f4ea130b51d98a90d7e4b",
+    "examples/hardware/mini_filesystem.py": "d8f743cb990e7299851e03d306398efc9188ca104a3ce34de136fe31f7d09499",
+    "examples/hardware/mouse_cursor.py": "5e87cf0193f03d1aaeabc76c96e3106275e080a4dbe12121cd1f1409881ac35b",
+    "examples/hardware/ps2_mouse.py": "00091eee0b2712a12fcde95604a7e47f64c3512e56e6e31465fd328075317504",
+    "examples/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+    "examples/hardware/red2_aa_row_data.py": "64bf43dc68f41b0d5ce4c674df2367cdd2e226dee078b6b3fedbf4cdb2f868cc",
+    "examples/hardware/red2_aa_uart_data.py": "9d87059bbe3353eb4d8a7cf47cf2e297d036c40e7f3ef8ce67aaaca8794421b4",
+    "examples/hardware/red2_font_v2_data.py": "899d596ec8834d8b6e6a8db5034cf1255a6d028e73b773b266b57072857e216f",
+    "examples/hardware/red2_row_data.py": "6bc24b2c41b16f0230c545865086097a0f907d19a8dd3fa170db99d88b7f920f",
+    "examples/hardware/red2_uart_data.py": "bd04eb7afced63bf557f491342598067f7e5ac5bb2ced61f721e0561f87066ce",
+    "examples/hardware/uart.py": "d52ca31bd385240a99424916e60b8f4b1277013997e0b2ad5652e3dc30d5b9d9",
+    "examples/hardware/uart_codepoints.py": "53a3e1bf5da4b1a1fb4dbbb33a4b9377e24d7cff18e1b8bd5fcc7c0557e707cc",
+    "examples/hardware/uart_diagnostics.py": "149bf87bf39b9de5ae2b2b37f853e69ac4194d28a277e34b13d9b59e6a76d6ce",
+    "examples/hardware/uart_rx.py": "118ff38c70ae631178670bc9e980ad6a295f25d1e36d196f877d8a9410aad47a",
+    "examples/hardware/uart_text_buffer.py": "82ca3fe670c78c144998df8f3f9012c89275f523a508ec07884cd6874a8c927b",
+    "examples/hardware/uart_utf8.py": "02d277809c25c555b5d7aa9f400b95aa7258cb7e90044a07e851610885aa475e",
+    "examples/hardware/vga_test_bars.py": "75e845c65e0113890f450ca365d3879cb929d43d17dc89537fb40a1e56e8bd38",
+    "examples/hardware/vga_uart_aa_pixels.py": "b92c28ff0547d42521965da7b9f418bdf9427bc1b3ec1d8db647e95f1af1ee4c",
+    "examples/hardware/vga_uart_font_v2_pixels.py": "50a03a23c7e4cf5a34a9cafe7290ab6ca63142e96deb3c217b418e58a2eea8ab",
+    "examples/hardware/vga_uart_pixels.py": "4888f60d26bf913a67dd351344a7ba191f315d5bb71607b60b5f3176a5e665aa",
+    "examples/hardware/xilinx7_clock.py": "be22e09b3dd91da47436a00f628407fe3d503c0202db033d6e14d9334b49470f",
+    "examples/kitchen_sink_demo.py": "7fd9e77bd23ddcfbee78f10eea2e32041b190a713080ddb62119dff41598d732",
+    "examples/led_chaser.py": "483a753dfc72e1b4926cab11b4b48c3fae2c7fa440652f10562acdd4fe9d8321",
+    "examples/mini_filesystem_demo.py": "5134cce50f9364f037e11127dd7ed01a64e870461a233049be4c6a0a31efd6c3",
+    "examples/mini_filesystem_spi_engine_probe.py": "312f48dcd49dc8dd3910ced452b4f852beabaff0b90f9b6bc0a42d3621faaf6f",
+    "examples/mini_filesystem_spi_probe.py": "6d6f8768f1aa72c5b56ffe38e26ea76a131bf72a8c4d67f9c7a3c347fce497d1",
+    "examples/mouse_demo.py": "21d861280015707935bcf0241943067e834a27fcfffedb3f4e4265a2486cdbcc",
+    "examples/uart_echo.py": "fe25dc93e19b085f5e707f773466742e4cbd70546f29c1a870cc69816c3b7bdf",
+    "examples/vga_1280_720_test_bars.py": "070a33289f4583f4215faff1fd953fb3fb2d769110b4ab6ecaee16c4203328c0",
+    "examples/vga_1920_1080_test_bars.py": "ae9bd992a649a844965ebeabe7ab44c95876c23138f7ac62c33809392225620c",
+    "examples/vga_800_600_test_bars.py": "eecc7c7008704dcaa28bd24d6f867a96920dbe492770b54cc3e6e152de10d6d9",
+    "examples/vga_test_bars.py": "428f3b34c71a0d6c0a76ff1165836a39332c3ce6bfcc593c2749eae766117775",
+    "examples/vga_uart_1920_1080_aa_capture.py": "22de1404d9dab48869aa1231c3939e0f88932cee50867d44247c62b88cfe6ae5",
+    "examples/vga_uart_1920_1080_aa_demo.py": "5c62d01d147a0b359d656a546ade1f7dd66ba821e9f4de2de71320b82dc6a1ab",
+    "examples/vga_uart_1920_1080_capture.py": "785e8e98ab00040256faa6b169c8c0df65825026c9c774154199a607626ae3c3",
+    "examples/vga_uart_1920_1080_demo.py": "411d033511aaae17ff2721e34d7dbcfbab530c5a26d6a87a637445e7ee6771b5",
+    "examples/vga_uart_1920_1080_font_v2_capture.py": "ba12484d1cab5c5f9a0837463689c8aa9f3b1996bbbc9c3a11ad8e195689941b",
+    "examples/vga_uart_1920_1080_font_v2_demo.py": "1329793d009e243b36fd29a4c0e46824fc9e894858a73ca2615c2534769101f6",
+    "boards/basys3/pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+    "boards/basys3.toml": "0c5f8f5da7dfedd9872e353fc085a1702bd549af2cccc225064f9a7661c4f5e2",
+    "toolchain/build-font-demo-with-corrected-timing.sh": "c2cfc662c16163a1edb7195f2cb260eef1044e77fe7d8a5fe157cd50ab33aae4",
+    "toolchain/build-pipelinec.sh": "c6c920a1030c57319b3d607140e42316da03973af8172b20127529d112e9133f",
+    "toolchain/compat/nextpnr-xilinx": "7d3a2420f1fe5ff933b305d04f8872f6c370ba8b68e6cd62cfa5c025216cfc63",
+    "toolchain/flake.lock": "daa9d4e8f602c760ba509015f7122fc2af1d6643775109c1ce2e22ba79c0eeeb",
+    "toolchain/flake.nix": "b856352d99250c1ea3ab361bde8032b3f62b914106c9450f8a894d784f83a844",
+    "toolchain/patches/README.md": "c0c0d1a9775ea0ee4a0c4c26ccf03fc756035383624cdcd1e982dd8b8488e0a4",
+    "toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",
+    "toolchain/patches/openxc7-mmcm-fasm-with-tests.patch": "aeb3fcc8b78b3de682d1ee0c9121b282f05675a90c864609c3983d0b0f5aa6fe",
+    "toolchain/patches/openxc7-xdc-pullup-normalization.patch": "16423f423bc5e96e485b69fedb7c61187e661b19e4b1a53d6f50bc164f69dcbb",
+    "toolchain/patches/pipelinec-timing-snapshot-memory.patch": "b2948d7ddb39fb37fc97b3b5ec7650ca45751fcc9e2f03ca50dd8dea4d59d98b",
+    "toolchain/patches/pypeline-boolop-instance-names.patch": "5dbc9e708d1d3fd73d7e15502d367bd9fbc55f820180c0ff0d96ed11749a381c",
+    "toolchain/patches/pypeline-native-clock-wires.patch": "6383bbbf16bd525ed19872c7bec738fd4d91e1f303a6c55d34615411ffb3fe42",
+    "toolchain/patches/pypeline-red2-enhancements.patch": "88ea97a8c6662fc60e65c9fe0be014ab493e5782bd4b6becc20ac4813d10034d",
+    "toolchain/patches/pypeline-sim-factory-annotations.patch": "f3e774b4e4926cca10e0478e93eaaa9328f653d47abd2a61c7ff943a77204d68",
+    "toolchain/tests/check_red2_compiler.py": "8c092f058fccc2bc262118601a603e21ad90352cffc32eb84661f2c2a393c366",
+    "toolchain/tests/red2_elif_priority.py": "ff02b59b94497f393fc9133959c1c3416fffb176fbf0e190447a76c8c5c8e3d1",
+    "toolchain.lock.toml": "595648f09bbb96ac4c49735e756b430721586d4fc6646808aefc7dba52016a00"
+  },
+  "software_tests": {
+    "python": 245,
+    "node": 12,
+    "transcript": "build/migration-investigation/fix-tests.log"
+  },
+  "hardware_programmed": false,
+  "builds": [
+    {
+      "example": "flash_qspi_read",
+      "command": "./fpga build examples/flash_qspi_read.py",
+      "profile": "pinned-default",
+      "bitstream": "build/basys3/flash_qspi_read/flash_qspi_read.bit",
+      "bitstream_sha256": "f16b720adaa05f4f2665bd71c5311c381eb7be6e8ed61abb6bb6c9bf9b29602a",
+      "final_log": "build/basys3/flash_qspi_read/pipelinec/top/open_tools_final.log",
+      "final_log_sha256": "8d4098949abd2d9a2cbb607dfc15fef4639a018071fac992fed8add4f7bc9c16",
+      "clocks": {
+        "flash_qspi_read_0clk_b90d6729.clk": {
+          "achieved_mhz": 139.2,
+          "status": "PASS",
+          "required_mhz": 100.0
+        }
+      }
+    },
+    {
+      "example": "flash_qspi_write",
+      "command": "./fpga build examples/flash_qspi_write.py",
+      "profile": "pinned-default",
+      "bitstream": "build/basys3/flash_qspi_write/flash_qspi_write.bit",
+      "bitstream_sha256": "b274da4960719828d478c7227ccc4d80b7402a0f295bdcaa11f59b70f71051ba",
+      "final_log": "build/basys3/flash_qspi_write/pipelinec/top/open_tools_final.log",
+      "final_log_sha256": "77471252d0dc00c5e0abf83dba44e742dc29a72239145f90aa23acefa48bb2f9",
+      "clocks": {
+        "flash_qspi_write_0clk_faed0374.clk": {
+          "achieved_mhz": 149.57,
+          "status": "PASS",
+          "required_mhz": 100.0
+        }
+      }
+    },
+    {
+      "example": "mini_filesystem_demo",
+      "command": "./fpga build examples/mini_filesystem_demo.py",
+      "profile": "pinned-default",
+      "bitstream": "build/basys3/mini_filesystem_demo/mini_filesystem_demo.bit",
+      "bitstream_sha256": "24cb8b20977365309153eb82e92cb5348c2c7707485c116641b47ea603ca888b",
+      "final_log": "build/basys3/mini_filesystem_demo/pipelinec/top/open_tools_final.log",
+      "final_log_sha256": "d8df05d73f38e61ca6af371b015a5e8ed08bb15c65faf8b4e7d95639b8e12781",
+      "clocks": {
+        "mini_filesystem_demo_0clk_f8bd8ada.fpgatool_board_basys3_live_flash_proxy_mini_filesystem_demo_py_l359_c15_el361_ec45.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.update": {
+          "achieved_mhz": 1043.84,
+          "status": "PASS",
+          "required_mhz": 12.0
+        },
+        "mini_filesystem_demo_0clk_f8bd8ada.fpgatool_board_basys3_live_flash_proxy_mini_filesystem_demo_py_l359_c15_el361_ec45.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.drck": {
+          "achieved_mhz": 501.0,
+          "status": "PASS",
+          "required_mhz": 12.0
+        },
+        "mini_filesystem_demo_0clk_f8bd8ada.clk": {
+          "achieved_mhz": 116.47,
+          "status": "PASS",
+          "required_mhz": 100.0
+        }
+      }
+    },
+    {
+      "example": "font_v2_file_reader_probe",
+      "command": "./fpga build examples/font_v2_file_reader_probe.py --comb",
+      "profile": "pinned-default",
+      "bitstream": "build/basys3/font_v2_file_reader_probe/font_v2_file_reader_probe.bit",
+      "bitstream_sha256": "290a3ac2157d6fbfa58404c89bdcf9ba9ee932b1bab4c732204b4a9f90579234",
+      "final_log": "build/basys3/font_v2_file_reader_probe/pipelinec/top/open_tools_final.log",
+      "final_log_sha256": "7ae0fc8469d267b4743ee8622fd455e9b920618cd3d8974045ab38f85129cb9b",
+      "clocks": {
+        "clk_170p0": {
+          "achieved_mhz": 191.98,
+          "status": "PASS",
+          "required_mhz": 170.01
+        }
+      }
+    },
+    {
+      "example": "vga_uart_1920_1080_font_v2_demo",
+      "command": "./fpga shell; bash toolchain/build-font-demo-with-corrected-timing.sh",
+      "profile": "font-v2-corrected",
+      "bitstream": "build/basys3/vga_uart_1920_1080_font_v2_demo/pipelinec/top/top.bit",
+      "bitstream_sha256": "4290945fee539f73e803ab17cbf62c50be28d2b2f16e5f0921cf273d5381cada",
+      "final_log": "build/basys3/vga_uart_1920_1080_font_v2_demo/pipelinec/top/open_tools_final_seed2.log",
+      "final_log_sha256": "6f436a11c206d90b299fee032333bb33f0f65116eea2b8d3d064380cc08d2df5",
+      "clocks": {
+        "vga_uart_1920_1080_font_v2_demo_0clk_15fb3261.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_demo_py_l88_c11_el90_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.update": {
+          "achieved_mhz": 924.21,
+          "status": "PASS",
+          "required_mhz": 12.0
+        },
+        "vga_uart_1920_1080_font_v2_demo_0clk_15fb3261.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_demo_py_l88_c11_el90_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.drck": {
+          "achieved_mhz": 406.5,
+          "status": "PASS",
+          "required_mhz": 12.0
+        },
+        "clk_148p5": {
+          "achieved_mhz": 155.01,
+          "status": "PASS",
+          "required_mhz": 148.5
+        }
+      }
+    }
+  ]
+}
