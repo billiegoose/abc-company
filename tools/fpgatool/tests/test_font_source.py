@@ -16,25 +16,25 @@ class FontSourceTests(unittest.TestCase):
             root = Path(directory)
             tool = root / 'tools/fpgatool'
             tool.mkdir(parents=True)
-            font = root / 'libs/red2-font'
+            font = root / 'libs/anana-regular'
             font.mkdir(parents=True)
             (font / 'generate_font.py').touch()
-            (tool.parent / 'red2-font').mkdir()
+            (tool.parent / 'anana-regular').mkdir()
             self.assertEqual(default_font_dir(tool), font)
 
     def test_standalone_checkout_retains_sibling_default(self):
         with tempfile.TemporaryDirectory() as directory:
             tool = Path(directory) / 'fpgatool'
             tool.mkdir()
-            self.assertEqual(default_font_dir(tool), tool.parent / 'red2-font')
+            self.assertEqual(default_font_dir(tool), tool.parent / 'anana-regular')
 
     def test_empty_workspace_directory_does_not_shadow_standalone_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             tool = root / 'tools/fpgatool'
             tool.mkdir(parents=True)
-            (root / 'libs/red2-font').mkdir(parents=True)
-            self.assertEqual(default_font_dir(tool), tool.parent / 'red2-font')
+            (root / 'libs/anana-regular').mkdir(parents=True)
+            self.assertEqual(default_font_dir(tool), tool.parent / 'anana-regular')
 
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 
 Measured from `scenes/amber-components.json` at its native **1920 × 1080**.
 The existing `compileScene()` resolves editor layers, and `iter_scanlines()`
-renders the reference pixels, including RED2 text, clipping and overlaps.
+renders the reference pixels, including Anana text, clipping and overlaps.
 These are functional measurements, not FPGA cycle simulations.
 
 Regenerate metrics and initialization files with:

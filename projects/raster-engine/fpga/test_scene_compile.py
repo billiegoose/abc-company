@@ -52,7 +52,7 @@ class SceneCompilerTests(unittest.TestCase):
         scene = json.loads(subprocess.check_output(['bun', '-e', script], cwd=root, text=True))
         program = self.check(scene)
         self.assertEqual(program.metrics['lanes'], 55)
-        self.assertEqual(program.metrics['primitives'], 480)
+        self.assertEqual(program.metrics['primitives'], 481)
 
     def test_utf8_wrap_clip_snapshot_and_overlapping_layers(self):
         scene = self.scene()

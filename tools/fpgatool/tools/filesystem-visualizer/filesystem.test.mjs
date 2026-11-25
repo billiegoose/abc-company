@@ -47,8 +47,8 @@ test('full flash and partition dumps yield identical locations', () => {
 });
 test('aliases share one footprint and history remains allocated', () => {
   const fs = parseImage(demo());
-  const blob = fs.blobs.find(b => b.entries.some(e => e.name === 'red2-regular.bin'));
-  assert.deepEqual(blob.entries.map(e => e.name), ['red2-regular.bin', 'red2-ui.bin']);
+  const blob = fs.blobs.find(b => b.entries.some(e => e.name === 'anana-regular.bin'));
+  assert.deepEqual(blob.entries.map(e => e.name), ['anana-regular.bin', 'anana-ui.bin']);
   assert.equal(blob.length, 4300);
   assert.equal(fs.entries.filter(e => e.name === 'boot-scene.bin' && e.current).length, 1);
   assert.equal(fs.blobs.filter(b => b.entries.some(e => e.name === 'boot-scene.bin')).length, 2);

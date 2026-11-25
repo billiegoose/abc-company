@@ -10,7 +10,7 @@ from fifo import make_fifo
 from vga.timing import VGA_1920_1080, make_vga_timing
 from vga.types import vga_12bpp_t
 from hardware.font_row_rom import make_font_row_rom
-from hardware.red2_row_data import (FONT_WORDS, METADATA, FONT_KERNING_BASE,
+from hardware.anana_row_data import (FONT_WORDS, METADATA, FONT_KERNING_BASE,
                                     KERNING_RIGHT_BITS, SPACING, UNICODE_CODEPOINTS)
 from hardware.uart_rx import make_uart_rx, uart_rx_t
 from hardware.uart_text_buffer import make_uart_text_writer

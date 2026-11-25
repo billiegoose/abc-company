@@ -10,7 +10,7 @@ Further timing builds of this superseded architecture are stopped. Board flash i
 flowchart TD
     H["Host: layout, wrapping, kerning, glyph IDs, lane allocation"]
     H --> S["scene.bin / RY04: palette, Y pointers, RECT and glyph events"]
-    F["RED2-Regular-v2.bin / RFV2"]
+    F["Anana-Regular-v2.bin / RFV2"]
     S --> FS["QSPI flash + MFS1 named-file service"]
     F --> FS
     FS --> SL["Scene loader"]

@@ -42,7 +42,7 @@ class ImageTests(unittest.TestCase):
                   'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())));')
         scene = json.loads(subprocess.check_output(['bun', '-e', source], cwd=root, text=True))
         image = bake(scene)
-        self.assertEqual(len(image.runs), 33028)
+        self.assertEqual(len(image.runs), 33132)
         restored = decode(image.to_bytes())
         for frame in iter_scanlines(scene):
             self.assertEqual(restored.scanline(frame['y']), frame['row'])

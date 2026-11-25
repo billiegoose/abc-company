@@ -255,7 +255,7 @@ class MiniFilesystemTests(unittest.TestCase):
         self.flash.programs.clear()
 
         registered_font, changed = fs.register_existing(
-            START, len(font), 'RED2-Regular-v2.bin', 2,
+            START, len(font), 'Anana-Regular-v2.bin', 2,
             expected_digest=content_id(font))
         self.assertTrue(changed)
         self.assertEqual(registered_font.address, START)
@@ -270,7 +270,7 @@ class MiniFilesystemTests(unittest.TestCase):
         self.assertEqual(self.flash.read(ebook_address, len(ebook)), ebook)
         writes_before_retry = len(self.flash.programs)
         repeated, changed = fs.register_existing(
-            START, len(font), 'RED2-Regular-v2.bin', 2,
+            START, len(font), 'Anana-Regular-v2.bin', 2,
             expected_digest=content_id(font))
         self.assertFalse(changed)
         self.assertEqual(repeated, registered_font)

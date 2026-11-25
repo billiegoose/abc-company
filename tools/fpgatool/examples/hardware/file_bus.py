@@ -56,7 +56,7 @@ def idle_file() -> file_read_t:
                        busy=1, error=0, data=0, valid=0, done=0)
 
 
-def make_file_arbiter(font_name='RED2-Regular-v2.bin', scene_name='scene.bin',
+def make_file_arbiter(font_name='Anana-Regular-v2.bin', scene_name='scene.bin',
                       initialize_flash=True):
     reader = make_file_reader_bank((font_name, scene_name), initialize_flash)
 

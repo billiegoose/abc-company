@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Basys 3 timing probe for the compiled-in RED2 glyph pipeline."""
+"""Basys 3 timing probe for the compiled-in Anana glyph pipeline."""
 from pypeline import *
 from ram import RamConfig, make_ram, ram_vhdl_text
 import fpgatool_board.basys3.part35t

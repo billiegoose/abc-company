@@ -37,8 +37,8 @@ def build_demo():
     add('readme.txt', 520, 0x41, 1)
     add('settings.txt', 83, 0x42, 1)
     add('palette.bin', 256, 0x43)
-    add('red2-regular.bin', 4300, 0x44, 2)
-    add('red2-ui.bin', 4300, 0x44, 2)  # Alias, no new flash allocation.
+    add('anana-regular.bin', 4300, 0x44, 2)
+    add('anana-ui.bin', 4300, 0x44, 2)  # Alias, no new flash allocation.
     add('splash.bin', 16400, 0x45, 3)
     add('amber-components.bin', 103180, 0x46, 3)
     add('glyph-cache.bin', 24576, 0x47, 2)

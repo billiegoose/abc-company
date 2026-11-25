@@ -12,8 +12,8 @@ except ImportError:
 else:
     from hardware.font_v2.renderer import read_glyph_row
     from hardware.font_v2.types import font_v2_config_t
-    from hardware import red2_font_v2_data as font, red2_row_data as old
-    from hardware.red2_uart_data import COLUMNS, DESCRIPTORS, ADVANCES
+    from hardware import anana_font_v2_data as font, anana_row_data as old
+    from hardware.anana_uart_data import COLUMNS, DESCRIPTORS, ADVANCES
 
 
 @unittest.skipIf(p is None, 'requires Pypeline')

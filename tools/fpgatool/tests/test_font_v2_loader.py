@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'examples'))
 from hardware.font_v2.format import HEADER_WORDS, CHECKSUM_WORD
-from hardware import red2_font_v2_data as font
+from hardware import anana_font_v2_data as font
 try:
     import pypeline as p
 except ImportError:
@@ -120,7 +120,7 @@ class FontV2LoaderTests(unittest.TestCase):
             previous = cp
 
     def test_blank_non_ascii_image_is_loadable(self):
-        # Hand-built wire fixture; asset compilation belongs to red2-font.
+        # Hand-built wire fixture; asset compilation belongs to anana-regular.
         payload = [0]*1024
         payload[0] = payload[1] = 3 << 26
         payload[132:196] = [0xffffffff]*64

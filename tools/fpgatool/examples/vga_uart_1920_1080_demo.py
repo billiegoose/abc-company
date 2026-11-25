@@ -1,4 +1,4 @@
-"""Basys 3 UART -> RED2 text, 1920x1080 VGA at 60 Hz.
+"""Basys 3 UART -> Anana text, 1920x1080 VGA at 60 Hz.
 
 115200 baud, 8-N-1. LF starts a new line; CR and unsupported characters are
 ignored. Backspace (08) and Delete (7F) remove the last buffered byte.

@@ -126,8 +126,8 @@ class FPGAToolTests(unittest.TestCase):
         run.assert_called_once_with(['/usr/bin/python3', str(project / 'scripts/test.py')], cwd=project)
 
     def test_font_project_test_uses_separate_environment(self):
-        args = fpgatool.parser().parse_args(['test', '--project', 'red2-font'])
-        project = ROOT.parent.parent / 'libs/red2-font'
+        args = fpgatool.parser().parse_args(['test', '--project', 'anana-regular'])
+        project = ROOT.parent.parent / 'libs/anana-regular'
         with mock.patch.object(fpgatool, 'run') as run, mock.patch.object(
             Path, 'is_file', return_value=True
         ):

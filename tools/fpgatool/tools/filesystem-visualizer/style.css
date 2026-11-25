@@ -1,11 +1,11 @@
-@font-face { font-family: RED2; src: url('./fonts/RED2-Regular.woff2') format('woff2'); font-display: swap; font-weight: 400; }
-:root { color-scheme: dark; --bg:#060200; --dim:#5b2400; --ink:#dd5800; --alert:#ff3400; font-family:RED2,monospace; font-size:24px; line-height:1.15; color:var(--ink); background:var(--bg); font-synthesis:none; }
+@font-face { font-family: Anana; src: url('./fonts/Anana-Regular.woff2') format('woff2'); font-display: swap; font-weight: 400; }
+:root { color-scheme: dark; --bg:#060200; --dim:#5b2400; --ink:#dd5800; --alert:#ff3400; font-family:Anana,monospace; font-size:24px; line-height:1.15; color:var(--ink); background:var(--bg); font-synthesis:none; }
 * { box-sizing:border-box; }
 body { margin:0; }
 body, button, input, select { text-transform:uppercase; }
 button, input, select { font:inherit; }
 /* Amber Components uses 40px controls and a 31px label box at native 32px
-   RED2 size. Center that artwork box rather than the font's taller line box. */
+   Anana size. Center that artwork box rather than the font's taller line box. */
 button, .file-button { border:1px solid var(--ink); border-radius:6px; color:var(--ink); background:var(--bg); height:40px; min-height:40px; padding:0 16px; display:inline-flex; align-items:center; justify-content:center; font-size:32px; line-height:1.125; cursor:pointer; }
 .button-label { display:block; height:.96875em; line-height:1.125; white-space:nowrap; transform:translateY(.5px); }
 button:hover, .file-button:hover { background:var(--dim); }

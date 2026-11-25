@@ -132,7 +132,7 @@ class BinaryTextTests(unittest.TestCase):
         return {y: source.scanline_bits(y, w) for y in range(max(rows) + 1) if y in wanted}
 
     def test_unicode_triangle_glyph_rows_match_source_artwork(self):
-        # Golden source rows from red2-font; no Pillow/Aseprite dependency in tests.
+        # Golden source rows from anana-regular; no Pillow/Aseprite dependency in tests.
         triangles = {
             '▲': (17, {9: 256, 12: 1984, 17: 16376}),
             '▶': (17, {8: 16, 13: 8176, 18: 16}),
@@ -151,7 +151,7 @@ class BinaryTextTests(unittest.TestCase):
         self.assertFalse(metadata(ord('★'))['valid'])
 
     def test_unicode_kerning_and_exact_scanline_positions(self):
-        # Advances are verified against red2-font's independent AutoKerning.
+        # Advances are verified against anana-regular's independent AutoKerning.
         for text, step in [('◀▶', 17), ('▶▲', 17), ('▲▼', 17),
                            ('▼◀', 17), ('A▲', 18), ('▲A', 17),
                            ('│▼', 17), ('├▶', 17)]:

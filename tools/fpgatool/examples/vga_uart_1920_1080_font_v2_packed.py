@@ -1,4 +1,4 @@
-"""Basys 3 hot-reloading 36-bit RED2 font experiment at 1080p60.
+"""Basys 3 hot-reloading 36-bit Anana Regular font experiment at 1080p60.
 
 115200 baud, 8-N-1. LF starts a new line; CR is ignored. Undefined codepoints
 render .notdef. Backspace (08) and Delete (7F) remove the last buffered codepoint.

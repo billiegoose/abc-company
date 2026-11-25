@@ -35,14 +35,14 @@ def changed_font(font, *, pattern=None, spacing=None, width=None, relocate_words
 
 
 class FontV2Tests(unittest.TestCase):
-    def test_binary_matches_red2_font_independent_decoder(self):
+    def test_binary_matches_anana_font_independent_decoder(self):
         font = load_font()
         source = font_root() / 'src/v2_tools.py'
         if not source.exists():
-            self.skipTest('requires sibling red2-font for independent comparison')
+            self.skipTest('requires sibling anana-regular for independent comparison')
         # Give relative imports a distinct package name to avoid affecting callers.
         import sys
-        package = importlib.util.spec_from_file_location('raster_red2_reference', source.with_name('__init__.py'),
+        package = importlib.util.spec_from_file_location('raster_anana_reference', source.with_name('__init__.py'),
             submodule_search_locations=[str(source.parent)])
         module = importlib.util.module_from_spec(package)
         sys.modules[package.name] = module
@@ -79,7 +79,7 @@ class FontV2Tests(unittest.TestCase):
             self.assertEqual(command[1], 'program-file')
             self.assertEqual(command[command.index('--name')+1], 'scene.bin')
             self.assertEqual(command[command.index('--type')+1], 'scene')
-            self.assertEqual(result['fontFileName'], 'RED2-Regular-v2.bin')
+            self.assertEqual(result['fontFileName'], 'Anana-Regular-v2.bin')
             self.assertEqual(Path(result['path']).read_bytes()[:4], b'RY04')
             self.assertFalse(result['ok'])
 
@@ -96,7 +96,7 @@ class FontV2Tests(unittest.TestCase):
                 self.assertEqual(main(), 0)
                 command = run.call_args.args[0]
                 self.assertEqual(command[1], 'program-file')
-                self.assertEqual(command[command.index('--name')+1], 'RED2-Regular-v2.bin')
+                self.assertEqual(command[command.index('--name')+1], 'Anana-Regular-v2.bin')
                 self.assertEqual(command[command.index('--type')+1], 'font')
                 run.reset_mock()
                 invalid = bytearray(path.read_bytes())

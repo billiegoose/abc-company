@@ -17,17 +17,17 @@ in volatile SRAM. Programming persistent configuration flash is a separate step.
 
 ```sh
 # Optional: regenerate the checked-in simulation reference (not the live font).
-../../libs/red2-font/.venv/bin/python ../../libs/red2-font/generate_font.py v2-reference \
-  examples/hardware/red2_row_data.py --output examples/hardware/red2_font_v2_data.py \
+../../libs/anana-regular/.venv/bin/python ../../libs/anana-regular/generate_font.py v2-reference \
+  examples/hardware/anana_row_data.py --output examples/hardware/anana_font_v2_data.py \
   --binary build/reference-font-v2.bin
 ./fpgatool.sh sim examples/vga_uart_1920_1080_font_v2_capture.py \
-  --no-open --uart-file assets/red2-font-v2-stress.txt --frames 8
+  --no-open --uart-file assets/anana-regular-v2-stress.txt --frames 8
 python3 scripts/verify_uart_pixels.py \
   build/basys3/vga_uart_1920_1080_font_v2_capture/sim/frame.png \
-  assets/red2-font-v2-stress.txt --notdef
+  assets/anana-regular-v2-stress.txt --notdef
 ```
 
-Use `assets/red2-font-v2-notdef.txt` with the same capture and verification
+Use `assets/anana-regular-v2-notdef.txt` with the same capture and verification
 commands to exercise lowercase/undefined Unicode fallback and editing.
 
 Use the corrected-model build described in the validation results below for
@@ -94,7 +94,7 @@ Fallback glyphs paint and participate in width/kerning history like supported
 glyphs. Newline, editing controls, and the existing ignored control tokens keep
 their special behavior.
 
-The hardware demo opens **`RED2-Regular-v2.bin`** in the MFS1 filesystem.
+The hardware demo opens **`Anana-Regular-v2.bin`** in the MFS1 filesystem.
 `hardware.mini_filesystem` resolves its journal entry and streams its bytes;
 the font subsystem no longer chooses a physical flash address. The entry must
 have type `font` and contain exactly 4,256 bytes. An existing raw font at
@@ -108,7 +108,7 @@ Write commands cross a register boundary before BRAM and settle before ready.
 VGA timing and UART reception continue throughout.
 
 ```sh
-# In the sibling red2-font checkout:
+# In the sibling anana-regular checkout:
 python3 generate_font.py --export v2
 
 # In fpgatool: install the optional host dependency once.
@@ -116,7 +116,7 @@ uv pip install --python .venv/bin/python pyftdi==0.57.1
 
 # Build and load the updated demo once (see build commands above).
 # Then append a new immutable font blob and update its filename:
-./fpgatool.sh program-file ../../libs/red2-font/dist/RED2-Regular-v2.bin --name RED2-Regular-v2.bin --type font
+./fpgatool.sh program-file ../../libs/anana-regular/dist/Anana-Regular-v2.bin --name Anana-Regular-v2.bin --type font
 ```
 
 The host verifies the blob and commits its filename record through resident
@@ -144,7 +144,7 @@ another successful reload. Host programming failure sends RELEASE and never
 reloads. `--ftdi-serial SERIAL` selects the adapter. Raw `program-data` remains
 available for other consumers, but does not update the font's filename entry.
 For host-side font validation, run `generate_font.py validate-v2 FONT.bin` in
-red2-font. The general CLI does not parse font images. No board programming is
+anana-regular. The general CLI does not parse font images. No board programming is
 performed by the build.
 
 The standalone exporter uses the same prepared glyphs and validated kerning as
@@ -174,7 +174,7 @@ using `bash toolchain/build-font-demo-with-corrected-timing.sh --packed`.
 
 ### Flash binary ABI
 
-`RED2-Regular-v2.bin` is **4,256 bytes**: a fixed 160-byte header followed by
+`Anana-Regular-v2.bin` is **4,256 bytes**: a fixed 160-byte header followed by
 4,096 bytes of BRAM32. All integers and payload words are little endian.
 Payload addresses are word offsets relative to BRAM word zero, excluding the
 header. The checksum is the two's complement of the sum of all other 32-bit
@@ -370,7 +370,7 @@ blank, using the same parser, registered BRAM writes, read-port gating, and
 renderer. It emits words at the 14.85 MHz burst cadence while bypassing filename
 lookup and SPI pads. Native file-reader integration tests exercise the real
 filename lookup, font preflight, relocation and retry path.
-Compare every captured frame using red2-font's independent binary decoder and
+Compare every captured frame using anana-regular's independent binary decoder and
 full-history pixel renderer. The font file must match the original simulation
 fixture; generate it with `v2-reference` as shown above, rather than using a
 newer artwork export:
@@ -378,10 +378,10 @@ newer artwork export:
 ```sh
 FPGATOOL_FONT_RELOAD_CAPTURE=1 ./fpgatool.sh sim \
   examples/vga_uart_1920_1080_font_v2_capture.py --frames 8 --no-open \
-  --uart-file assets/red2-font-v2-notdef.txt
-../../libs/red2-font/.venv/bin/python ../../libs/red2-font/generate_font.py verify-v2-reload \
+  --uart-file assets/anana-regular-v2-notdef.txt
+../../libs/anana-regular/.venv/bin/python ../../libs/anana-regular/generate_font.py verify-v2-reload \
   build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
-  assets/red2-font-v2-notdef.txt --font build/reference-font-v2.bin
+  assets/anana-regular-v2-notdef.txt --font build/reference-font-v2.bin
 ```
 
 Eight captured frames match the independent reference exactly: one complete

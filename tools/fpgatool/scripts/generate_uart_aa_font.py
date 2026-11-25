@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export raw RED2 artwork and kerning as ordinary Pypeline ROM constants."""
+"""Export raw Anana artwork and kerning as ordinary Pypeline ROM constants."""
 import argparse
 from pathlib import Path
 import sys
@@ -19,7 +19,7 @@ def main():
     from render_font import load_glyphs, AutoKerning
     from src.specimen import EXAMPLE_TEXT
     from src.antialias import compile_glyph, FITTED_PALETTE
-    glyphs, unicode_codepoints = assign_glyph_ids(load_glyphs(args.font_dir / 'RED2 Font.aseprite', args.aseprite))
+    glyphs, unicode_codepoints = assign_glyph_ids(load_glyphs(args.font_dir / 'Anana Regular.aseprite', args.aseprite))
     kerning = AutoKerning(glyphs, spacing=4)
     aa_glyphs = {code: compile_glyph(glyph) for code, glyph in glyphs.items()}
     columns, aa_columns, descriptors, advances = [], [], [0] * 256, [0] * (256 * 256)
@@ -43,7 +43,7 @@ def main():
             advances[(left << 8) | right] = advance
     checked = verify_two_glyph_history(advances, sorted(glyphs), stride=256)
     print(f'Two-glyph history verified across {checked:,} combinations at spacing 4')
-    lines = ['"""Generated from raw RED2 Aseprite slices; no R2BF dependency.',
+    lines = ['"""Generated from raw Anana Aseprite slices; no R2BF dependency.',
              'Descriptor: valid bit 18, width bits 17:10, base column bits 9:0.',
              'Advance index: (previous glyph ID << 8) | current glyph ID.',
              'Bitmap bit 0 is the top pixel. Regenerate with scripts/generate_uart_aa_font.py.',
@@ -54,7 +54,7 @@ def main():
         for start in range(0, len(values), 16):
             lines.append('    ' + ', '.join(map(str, values[start:start+16])) + ',')
         lines.append(')\n')
-    output = ROOT / 'examples/hardware/red2_aa_uart_data.py'
+    output = ROOT / 'examples/hardware/anana_aa_uart_data.py'
     output.write_text('\n'.join(lines))
     # Crop vertical blank margins and dictionary-code row-major scanout data.
     # Compute how far any future glyph can reach back from this glyph's origin.
@@ -127,7 +127,7 @@ def main():
     row_indices.extend([0] * (2048 - len(row_indices)))
     print(f'AA font: {dictionary_count} distinct 42-bit patterns, '
           f'{cropped_count} cropped rows with nine-bit indices')
-    row_lines = ['"""Raw RED2 row-major font ROMs for the streaming pixel engine.',
+    row_lines = ['"""Raw Anana row-major font ROMs for the streaming pixel engine.',
                  'Row address = base + glyph_y - top_y, only within cropped height.',
                  'ROW_DICTIONARY[ROW_INDICES[address]] packs two-bit pixels, left pixel in bits 1:0.',
                  'Palette indices 0..3 use fitted sRGB levels 0, 59, 198, 255.',
@@ -147,8 +147,8 @@ def main():
         for start in range(0, len(values), 16):
             row_lines.append('    ' + ', '.join(map(str, values[start:start+16])) + ',')
         row_lines.append(')\n')
-    (ROOT / 'examples/hardware/red2_aa_row_data.py').write_text('\n'.join(row_lines))
-    (ROOT / 'assets/red2-readme-example.txt').write_text(EXAMPLE_TEXT)
+    (ROOT / 'examples/hardware/anana_aa_row_data.py').write_text('\n'.join(row_lines))
+    (ROOT / 'assets/anana-readme-example.txt').write_text(EXAMPLE_TEXT)
     print(f'Generated {len(glyphs)} glyphs, {len(columns)} columns and glyph-ID pair advances: {output}')
 
 

@@ -127,7 +127,7 @@ def stage(action):
     package.mkdir(parents=True, exist_ok=True)
     fonts = directory/'fonts'
     fonts.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'fonts/RED2-Regular-v2.bin', fonts/'RED2-Regular-v2.bin')
+    shutil.copy2(ROOT/'fonts/Anana-Regular-v2.bin', fonts/'Anana-Regular-v2.bin')
     # Host-side scene validation and staged tests use the same text/layout
     # helpers as the simulator, rather than depending on a sibling mount.
     for source in ROOT.glob('*.py'):

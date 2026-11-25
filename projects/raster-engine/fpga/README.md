@@ -1,7 +1,7 @@
 # Baked ROM X-program engine for Basys 3
 
 The runtime **RECT + TEXT** target is documented in [SCENE.md](SCENE.md).
-It uses the MFS1 files `RED2-Regular-v2.bin` and `scene.bin` rather than fixed addresses.
+It uses the MFS1 files `Anana-Regular-v2.bin` and `scene.bin` rather than fixed addresses.
 The shared addressed file service coordinates live font and scene reloads.
 Its two-buffer scheduler is described in [PINGPONG.md](PINGPONG.md).
 The baked Amber flash engine described below remains a separate target.
@@ -13,7 +13,7 @@ data: the same bitstream reads any supported exported image at a fixed flash
 address.
 
 The first version displays **1920 × 1080 at 60 Hz**, with a constant 64-entry
-RGB444 palette. The host bakes rectangles, hard rounded edges, RED2 text,
+RGB444 palette. The host bakes rectangles, hard rounded edges, Anana text,
 clipping and overlaps into final visible runs. The FPGA executes those runs;
 there is no runtime Y interpreter or text renderer. Other resolutions,
 scanline palette changes and images exceeding 65,536 shared run records are

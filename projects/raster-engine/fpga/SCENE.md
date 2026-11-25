@@ -28,7 +28,7 @@ It does not use the UART demo's text compositor or pixel FIFO.
 
 | MFS1 filename | Type | Format |
 | --- | --- | --- |
-| `RED2-Regular-v2.bin` | font | RFV2: 160-byte header + 1024 little-endian u32 words |
+| `Anana-Regular-v2.bin` | font | RFV2: 160-byte header + 1024 little-endian u32 words |
 | `scene.bin` | scene | RY04 palette, Y pointers, and positioned RECT/glyph events |
 
 Both names resolve through the MFS1 journal at `0x240000`. No physical blob
@@ -38,7 +38,7 @@ journal binding. Re-export RY03 scenes as RY04. The old `legacy-scene.bin`
 import is not a substitute for a validated RY04 export named `scene.bin`.
 The baked RX01 target retains its separate raw-flash programming path.
 
-The checked-in font binary is a snapshot of the production red2-font export;
+The checked-in font binary is a snapshot of the production anana-regular export;
 `--font FILE` selects another RFV2 asset for scene compilation and simulation.
 The binary contains the full font, with no scene-specific glyph subset.
 Positioned glyph IDs remain compiled into the scene. Re-export the scene when
@@ -86,9 +86,9 @@ real application pins until GRANTED; JTAG CDC stays in the resident proxy.
 
 ```sh
 # Seed/update these names using an already running compatible resident bridge.
-(cd ../red2-font && python3 generate_font.py --export v2)
-fpgatool program-file ../red2-font/dist/RED2-Regular-v2.bin \
-  --name RED2-Regular-v2.bin --type font --reload-timeout 15
+(cd ../anana-regular && python3 generate_font.py --export v2)
+fpgatool program-file ../anana-regular/dist/Anana-Regular-v2.bin \
+  --name Anana-Regular-v2.bin --type font --reload-timeout 15
 python3 fpga/tool.py export --dynamic scene
 fpgatool program-file PATH_TO_Y_PROGRAMS.bin \
   --name scene.bin --type scene --reload-timeout 15
@@ -98,12 +98,12 @@ python3 fpga/tool.py build --dynamic scene
 python3 fpga/tool.py load --dynamic scene
 
 # Later font and simulator scene uploads use program-file and the global RELOAD.
-python3 fpga/tool.py program-font --font ../red2-font/dist/RED2-Regular-v2.bin
+python3 fpga/tool.py program-font --font ../anana-regular/dist/Anana-Regular-v2.bin
 ```
 
 The simulator's dynamic TEXT/RECT upload uses `program-file --name scene.bin
 --type scene`; it no longer erases/programs a fixed scene address. `program-font`
-validates the RFV2 binary and updates `RED2-Regular-v2.bin` as type font. Both
+validates the RFV2 binary and updates `Anana-Regular-v2.bin` as type font. Both
 operations preserve FPGA configuration and use a 15-second reload timeout.
 
 LD0 indicates clock lock, LD11 selected flash activity, LD12 scene/font ready,
@@ -246,7 +246,7 @@ requests, readiness flushing, parser-driven replacement of the existing BRAM,
 RECT/TEXT overlap, lane reuse, capacity/corruption, and UART diagnostics.
 Host tests compare scene pixels against the existing independent text layout
 engine supplied with the selected v2 data, and compare the decoder against
-red2-font's reference. HDL boot capture starts with both memories empty and
+anana-regular's reference. HDL boot capture starts with both memories empty and
 runs the real scene loader and RFV2 parser/write path. Captures validate pixels;
 new physical routing and live-board programming require separate evidence.
 Historical RY03 verification under `fpga/build/` does not validate this revision.

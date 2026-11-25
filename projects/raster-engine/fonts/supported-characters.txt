@@ -1,4 +1,4 @@
-# RED2 supported characters (87 Unicode code points)
+# Anana supported characters (87 Unicode code points)
 # Code point	Character	Unicode name
 U+0020	' '	SPACE
 U+0021	'!'	EXCLAMATION MARK

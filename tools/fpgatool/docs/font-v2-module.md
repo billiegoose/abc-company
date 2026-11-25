@@ -88,7 +88,7 @@ actors); reading and then assigning that same wire in one function becomes an
 external readback input. The demo's `text_memory()` adapter shows this wiring.
 
 `hardware.font_v2.loader.load_font_from_file()` is the optional asset loader.
-It opens `RED2-Regular-v2.bin` through `hardware.mini_filesystem`, rather than
+It opens `Anana-Regular-v2.bin` through `hardware.mini_filesystem`, rather than
 reading a fixed flash address. Use `make_font_loader('my-font.bin')` to create
 a loader for another compile-time UTF-8 filename. The index entry must have
 type `font` and length 4,256 bytes. Files may live in either permitted blob

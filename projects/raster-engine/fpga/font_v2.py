@@ -1,4 +1,4 @@
-"""Host RFV2 validation/layout adapter, matching red2-font/src/v2{,_tools}.py.
+"""Host RFV2 validation/layout adapter, matching anana-regular/src/v2{,_tools}.py.
 
 The binary is an independent user-data asset, never part of the scene image.
 Hardware decoding and boot/reload use fpgatool's hardware.font_v2 package.
@@ -9,9 +9,9 @@ import struct
 HEADER_WORDS = 40
 FONT_FLASH_BASE = 0x220000
 SCENE_FLASH_BASE = 0x230000
-FONT_FILENAME = 'RED2-Regular-v2.bin'
+FONT_FILENAME = 'Anana-Regular-v2.bin'
 SCENE_FILENAME = 'scene.bin'
-DEFAULT_FONT = Path(__file__).resolve().parents[1]/'fonts/RED2-Regular-v2.bin'
+DEFAULT_FONT = Path(__file__).resolve().parents[1]/'fonts/Anana-Regular-v2.bin'
 
 
 def validate_image(data):

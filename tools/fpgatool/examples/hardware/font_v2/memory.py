@@ -7,7 +7,7 @@ from ram import make_ram, RamConfig, ram_vhdl_text, ram_model_class
 def make_font_v2_rom(words=None, *, packed=False):
     elem_t = uint36_t if packed else uint32_t
     reference, out_t = make_ram(elem_t, 1024, ports=('rw', 'r'), read_latency=1, init=words)
-    cfg = RamConfig('red2_font_v2_rom', elem_t, 1024, ('rw', 'r'), 1, 0, 0, words, False)
+    cfg = RamConfig('anana_font_v2_rom', elem_t, 1024, ('rw', 'r'), 1, 0, 0, words, False)
     body = ram_vhdl_text(cfg, handshake=False)
     body = body.replace('\nbegin\n', '\nattribute ram_style : string;\n'
                         'attribute ram_style of ram_mem : signal is "block";\nbegin\n', 1)

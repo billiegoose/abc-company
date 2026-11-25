@@ -14,7 +14,7 @@ from hardware.xilinx7_clock import MmcmStage, make_mmcm_clock, synchronize_clock
 _clock = make_mmcm_clock(100.0, MmcmStage(17, 2, 5))
 clock_170: Wire[uint1_t] = make_clock(170.0)
 clock_locked: AsyncWire[uint1_t]
-_file = make_file_reader('RED2-Regular-v2.bin', initialize_flash=False)
+_file = make_file_reader('Anana-Regular-v2.bin', initialize_flash=False)
 
 
 @MAIN(100.0)

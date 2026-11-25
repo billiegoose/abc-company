@@ -38,7 +38,7 @@ function harness(){
   return {dom,$,getScene:()=>scene,rect,label,history,editor,click,change,drag,cleanup};
 }
 
-test('RED2 text previews show the source notdef box for unsupported Unicode, preserving scene text',()=>{
+test('Anana text previews show the source notdef box for unsupported Unicode, preserving scene text',()=>{
   const h=harness();try{
     const ptr=String(h.label.buffer_ptr);
     const raw='UTF-8: ◀ ▶ ▲ ▼\nA★d🌼B';
@@ -46,6 +46,8 @@ test('RED2 text previews show the source notdef box for unsupported Unicode, pre
     h.editor.render();
     const element=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"] .text-content`);
     const tile=h.$('object-list').querySelector(`[data-select-type="text"][data-select-id="${h.label.id}"] .object-thumbnail-text`);
+    expect(element.classList.contains('anana-regular')).toBe(true);
+    expect(tile.classList.contains('anana-regular')).toBe(true);
     expect(element.textContent).toBe('UTF-8: ◀ ▶ ▲ ▼\nA\uE000\uE000\uE000B');
     expect(element.title).toContain('U+2605');
     expect(element.title).toContain('U+0064');
@@ -66,7 +68,7 @@ test('RED2 text previews show the source notdef box for unsupported Unicode, pre
 test('editor TEXT preview has native 32px em size and zero extra leading',()=>{
   const h=harness();try{
     const style=h.dom.window.document.createElement('style');
-    style.textContent=readFileSync(new URL('./fonts/red2-font.css',import.meta.url),'utf8')+'\n'+readFileSync(new URL('./style.css',import.meta.url),'utf8');
+    style.textContent=readFileSync(new URL('./fonts/anana-regular.css',import.meta.url),'utf8')+'\n'+readFileSync(new URL('./style.css',import.meta.url),'utf8');
     h.dom.window.document.head.append(style);
     const object=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"]`);
     for(const element of [object,object.querySelector('.text-content')]){
@@ -77,7 +79,7 @@ test('editor TEXT preview has native 32px em size and zero extra leading',()=>{
   }finally{h.cleanup();}
 });
 
-test('RED2 scene preview decodes byte-array buffers as UTF-8',()=>{
+test('Anana scene preview decodes byte-array buffers as UTF-8',()=>{
   const h=harness();try{
     const ptr=String(h.label.buffer_ptr), content='UTF-8: ◀ ▶ ▲ ▼';
     const bytes=[...new TextEncoder().encode(content)];

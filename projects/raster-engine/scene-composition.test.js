@@ -241,7 +241,7 @@ test('amber-components has meaningful nested groups and no legacy object group I
 });
 
 
-test('amber-components file tree uses native RED2 box drawing and an inverse selected row',()=>{
+test('amber-components file tree uses native Anana box drawing and an inverse selected row',()=>{
   const scene=JSON.parse(readFileSync(new URL('./scenes/amber-components.json',import.meta.url),'utf8'));
   expect(validateScene(scene)).toBe(scene);
   const groups=new Map(scene.objectFolders.map(group=>[group.name,group]));

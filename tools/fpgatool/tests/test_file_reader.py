@@ -363,7 +363,7 @@ class FileReaderTests(unittest.TestCase):
 
     def test_font_boot_and_reload_follow_the_filename_to_a_new_blob(self):
         from hardware.font_v2.loader import make_font_loader, DEFAULT_FONT_FILENAME
-        from hardware import red2_font_v2_data as reference
+        from hardware import anana_font_v2_data as reference
         words = list(reference.FONT_HEADER_WORDS + reference.FONT_WORDS)
         original = struct.pack('<1064I', *words)
         self.entry(0, DEFAULT_FONT_FILENAME, original, address=0x220000)

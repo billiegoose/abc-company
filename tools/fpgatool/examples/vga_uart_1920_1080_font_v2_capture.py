@@ -16,7 +16,7 @@ from hardware.font_v2.renderer import read_glyph_row
 from hardware.font_v2.memory import make_font_v2_rom
 from hardware.font_v2.loader import consume_font_word
 from hardware.font_v2.format import HEADER_WORDS, PAYLOAD_WORDS
-from hardware import red2_font_v2_data as reference
+from hardware import anana_font_v2_data as reference
 import os
 _font = make_font_v2_rom()
 font_write_enable: Wire[uint1_t]

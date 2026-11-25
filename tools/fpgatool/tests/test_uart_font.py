@@ -6,8 +6,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'examples'))
 sys.path.insert(0, str(ROOT / 'scripts'))
-from hardware import red2_row_data as row
-from hardware import red2_uart_data as column
+from hardware import anana_row_data as row
+from hardware import anana_uart_data as column
 from generate_uart_font import pack_kerning
 
 

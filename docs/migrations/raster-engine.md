@@ -57,9 +57,9 @@ is not selected for the baked representative build.
   distinct hardware classes in a pinned child environment. Selected skips
   fail the runner; imported base-class aliases are not executed repeatedly.
 - The root `./fpga test` default remains the fpgatool suites. Font checks are
-  also available through `./fpga test --project red2-font` after font setup.
+  also available through `./fpga test --project anana-regular` after font setup.
 - Tooling and programmer commands prefer the workspace launcher before a
-  standalone PATH fallback. Font source tools locate `libs/red2-font`.
+  standalone PATH fallback. Font source tools locate `libs/anana-regular`.
 - Existing fpgatool-local source staging is retained as an explicit transitional
   build interface, with separate action directories. It is not shared-library
   extraction or compiler unification.

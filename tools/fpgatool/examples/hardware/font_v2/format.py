@@ -1,6 +1,6 @@
 """Wire-format constants for the FPGA font-v2 loader.
 
-Font compilation, serialization and validation belong to red2-font.
+Font compilation, serialization and validation belong to anana-regular.
 """
 MAGIC = 0x32564652  # b"RFV2"
 VERSION = 2

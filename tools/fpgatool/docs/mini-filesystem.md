@@ -50,7 +50,7 @@ not require a new FPGA bitstream.
 
 ## Register existing flash objects
 
-The Basys 3 used for development already contains a RED2 font at `0x220000`, a legacy scene payload at `0x230000`, and `tiny_e_book.txt` at `0x3e0000`. Their full byte ranges and BLAKE2s-128 hashes were verified over USER1 JTAG without modifying flash. These objects can be **registered in place**: only the index sector receives new records; the original blob bytes are never copied or reprogrammed.
+The Basys 3 used for development already contains a Anana Regular font at `0x220000`, a legacy scene payload at `0x230000`, and `tiny_e_book.txt` at `0x3e0000`. Their full byte ranges and BLAKE2s-128 hashes were verified over USER1 JTAG without modifying flash. These objects can be **registered in place**: only the index sector receives new records; the original blob bytes are never copied or reprogrammed.
 
 First build and load the updated `mini_filesystem_demo.py` reader, whose index starts at `0x240000`. Then preflight the import:
 
@@ -95,10 +95,10 @@ shared initializer. `examples/font_v2_file_reader_probe.py` uses this mode to
 evaluate the new file-reader core at 170 MHz independently of the existing QSPI
 startup state machine; the normal font loader retains initialization.
 
-The font-v2 loader opens `RED2-Regular-v2.bin` (type `font`, 4,256 bytes) at boot
+The font-v2 loader opens `Anana-Regular-v2.bin` (type `font`, 4,256 bytes) at boot
 and on the proxy's reload pulse. It reuses one resolved handle for preflight
 and the vertical-blank copy, so journal lookup cannot delay that copy. Upload
-with `program-file --name RED2-Regular-v2.bin --type font`; the existing indexed
+with `program-file --name Anana-Regular-v2.bin --type font`; the existing indexed
 legacy font is also supported. No raw-address fallback is used.
 
 ## Version-one layout

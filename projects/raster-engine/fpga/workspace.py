@@ -24,5 +24,5 @@ def resolve_tool_root():
 
 
 def font_root():
-    candidate = WORKSPACE / 'libs/red2-font'
-    return candidate if (candidate / 'generate_font.py').is_file() else ROOT.parent / 'red2-font'
+    candidate = WORKSPACE / 'libs/anana-regular'
+    return candidate if (candidate / 'generate_font.py').is_file() else ROOT.parent / 'anana-regular'

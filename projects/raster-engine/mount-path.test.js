@@ -17,7 +17,7 @@ test('root and subpath resolve scripts, styles, API and downloads',()=>{
       const css=[...doc.querySelectorAll('link[rel="stylesheet"]')];
       expect(new URL(script.getAttribute('src'),doc.baseURI).pathname).toBe(prefix+'/app.bundle.js');
       expect(css.map(el=>new URL(el.getAttribute('href'),doc.baseURI).pathname)).toEqual([
-        prefix+'/fonts/red2-font.css',prefix+'/style.css'
+        prefix+'/fonts/anana-regular.css',prefix+'/style.css'
       ]);
       for(const route of ['/api/scenes','/api/scenes/My%20Scene','/api/run',
                           '/api/fpga/program','/api/fpga/files/d-programs-test.bin']){

@@ -15,7 +15,7 @@ else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
     from hardware.uart_utf8 import make_uart_utf8_decoder
     from hardware.uart_rx import uart_rx_t
-    from hardware.red2_row_data import UNICODE_CODEPOINTS
+    from hardware.anana_row_data import UNICODE_CODEPOINTS
 
 
 class GlyphMappingTests(unittest.TestCase):

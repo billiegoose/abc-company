@@ -137,7 +137,7 @@ test('Amber component atlas uses native 1080p pixels, aligned columns, tabs and 
     expect(obj.y+obj.h).toBeLessThanOrEqual(1080);
   }
   expect(shapes.get(1).w).toBe(1920);
-  expect(label(9)).toBe('RED2 / 1080P');
+  expect(label(9)).toBe('ANANA / 1080P');
   expect(texts.get(9).y).toBe(1045);
   expect(compileScene(scene)).toMatchObject({width:1920,height:1080});
 });

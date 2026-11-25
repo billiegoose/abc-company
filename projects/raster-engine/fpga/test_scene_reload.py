@@ -10,7 +10,7 @@ if importlib.util.find_spec('pypeline') is None:
 import pypeline as p
 from hardware import file_bus as bus
 from hardware.mini_filesystem import file_bank_read_t, file_read_t
-from hardware import red2_font_v2_data as reference
+from hardware import anana_font_v2_data as reference
 from programming.mini_filesystem import content_id
 from fpga.scene_assets import load_shared_font, load_shared_scene, collect_reload
 from fpga.scene_compile import SceneProgram

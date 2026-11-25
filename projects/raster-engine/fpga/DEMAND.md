@@ -33,7 +33,7 @@ its fixed cadence through the existing scanline packet handoff.
 
 ## Format and reload
 
-The named files remain `demand-scene.bin` and `RED2-Regular-v2.bin`. RD03 scene
+The named files remain `demand-scene.bin` and `Anana-Regular-v2.bin`. RD03 scene
 exports contain 64 RGB444 colors, a maximum of 255 rectangle and visual-line
 records, at most 64 visual lines, and up to 4095 stored Unicode codepoints.
 Existing RD02 scenes need a new export. RD03 targets 1920 × 1080 rectangular

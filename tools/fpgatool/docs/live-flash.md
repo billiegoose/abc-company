@@ -20,8 +20,8 @@ The application owns its storage layout and reload operation. The current
 mailbox carries no address, length or asset selector. A design may reload one
 configured region, inspect an application manifest, or refresh several resources.
 The caller must update the storage expected by that design. The font demo's hook
-opens `RED2-Regular-v2.bin` from the mini-filesystem; use
-`program-file FONT.bin --name RED2-Regular-v2.bin --type font` for its uploads.
+opens `Anana-Regular-v2.bin` from the mini-filesystem; use
+`program-file FONT.bin --name Anana-Regular-v2.bin --type font` for its uploads.
 That command requests RELOAD after a changed, verified upload. File content does
 not automatically select a reload handler; the font still uses the proxy's pulse.
 

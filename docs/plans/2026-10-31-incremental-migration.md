@@ -2,7 +2,7 @@
 
 Date: 2026-10-31
 
-Status: Active. fpgatool, RED2 Font, and Raster Engine have accepted software
+Status: Active. fpgatool, Anana Regular, and Raster Engine have accepted software
 and representative build gates. Asgard is imported with a green software suite;
 its hardware gate remains open because an unchanged original-source Fibonacci
 lockstep failure reproduces before and after migration.
@@ -40,27 +40,27 @@ See [the import manifest](../migrations/fpgatool.md) for source commits, retaine
 
 ## Subsequent checkpoints (one decision at a time)
 
-The order is RED2 Font, Raster Engine, then Asgard. On 2026-11-11 the user
+The order is Anana Regular, Raster Engine, then Asgard. On 2026-11-11 the user
 requested continuation of the migration and testing; proceed through these
 imports sequentially, accepting each gate before starting the next. Prompt the
 user when physical FPGA validation is needed; builds and software tests do not
 authorize loading or programming hardware.
 
-## Checkpoint 2: RED2 Font (accepted 2026-11-11)
+## Checkpoint 2: Anana Regular (accepted 2026-11-11)
 
-- Imported unsquashed into `libs/red2-font` from `6169b83`; the source commit is
+- Imported unsquashed into `libs/red2-font` (now `libs/anana-regular`) from `6169b83`; the source commit is
   an ancestor and the initial subtree exactly matches its root tree.
 - All source refs and a verified recovery bundle are retained. The source
   working tree remains clean.
 - Source and imported full suites each passed **90 tests**. Representative
   exports of WOFF2, TTF, BRAM, and RFV2 passed; comparisons of all 12 output
   files preserve their contents, with only documented timestamps/path metadata.
-- Root `./setup red2-font` provisions the validated dependencies separately.
+- Root `./setup anana-regular` provisions the validated dependencies separately.
   fpgatool font-source discovery has three passing focused integration tests.
 - Existing consumer ROMs, assets, bitstreams, compiler pins, and timing database
   selections were not changed. No FPGA was loaded/programmed.
 
-See [the import manifest](../migrations/red2-font.md) and its linked evidence.
+See [the import manifest](../migrations/anana-regular.md) and its linked evidence.
 This software/export gate permits starting Raster Engine's source baseline.
 
 ## Remaining checkpoints

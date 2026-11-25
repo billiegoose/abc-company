@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
 from hardware.font_v2.format import HEADER_WORDS
-from hardware import red2_font_v2_data as reference
+from hardware import anana_font_v2_data as reference
 try:
     import pypeline as p
 except ImportError:

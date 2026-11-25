@@ -19,11 +19,11 @@
     },
     {
       "slot": 4,
-      "hex": "02de87d055e1bbac3e680170071be899b2009f25cc1000726564322d726567756c61722e62696effffffffffffffffffffffffffffffff10ffff8a5cf81eff00"
+      "hex": "02de87d055e1bbac3e680170071be899b2009f25cc1000616e616e612d726567756c61722e62696effffffffffffffffffffffffffffff11ffff6fb1c28bff00"
     },
     {
       "slot": 5,
-      "hex": "02de87d055e1bbac3e680170071be899b2009f25cc1000726564322d75692e62696effffffffffffffffffffffffffffffffffffffffff0bffff8c0b2f16ff00"
+      "hex": "02de87d055e1bbac3e680170071be899b2009f25cc1000616e616e612d75692e62696effffffffffffffffffffffffffffffffffffffff0cffff9b61608cff00"
     },
     {
       "slot": 6,

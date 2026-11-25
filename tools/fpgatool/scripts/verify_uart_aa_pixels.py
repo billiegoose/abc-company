@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a VGA capture with an independent column-major RED2 renderer."""
+"""Compare a VGA capture with an independent column-major Anana renderer."""
 import argparse
 from pathlib import Path
 import sys
@@ -7,7 +7,7 @@ from font_glyph_ids import edited_glyph_ids
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'examples'))
-from hardware.red2_aa_uart_data import AA_COLUMNS, DESCRIPTORS, ADVANCES, UNICODE_CODEPOINTS
+from hardware.anana_aa_uart_data import AA_COLUMNS, DESCRIPTORS, ADVANCES, UNICODE_CODEPOINTS
 
 
 def expected_pixels(text, width=1920, height=1080, margin_x=5, margin_y=2):

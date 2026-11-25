@@ -98,29 +98,29 @@ The browser has two distinct workspaces that share one editable JSON scene:
   All editing operations participate in undo/redo.
 
 The DOM canvas is an **editing approximation**: it uses CSS rounded corners
-and RED2's own OpenType web font (32px artwork scale, 36px line height, with
+and Anana's own OpenType web font (32px artwork scale, 36px line height, with
 OpenType `calt` and `kern` enabled). The Objects-pane text thumbnails also use
-that font at a reduced size. The web-font assets originate from `../../libs/red2-font/dist/`. After exporting
+that font at a reduced size. The web-font assets originate from `../../libs/anana-regular/dist/`. After exporting
 updated artwork with `python export_web_font.py` in that repository, run
-`../../libs/red2-font/.venv/bin/python scripts/sync_red2_font.py` here. The script
+`../../libs/anana-regular/.venv/bin/python scripts/sync_anana_font.py` here. The script
 copies the WOFF2, TTF, and `supported-characters.txt`, generates
-`red2-supported-characters.js`, adds an internal U+E000 mapping to a copy of
+`anana-supported-characters.js`, adds an internal U+E000 mapping to a copy of
 the source `.notdef` pixel-art box (without changing the upstream font), and
 cache-busts the font URLs and CSS link. The supported-characters manifest
 represents actual source Unicode characters; U+E000 is **not** listed as
-supported. Glyphs and contextual kerning match RED2, including Unicode
+supported. Glyphs and contextual kerning match Anana, including Unicode
 ▲ (U+25B2), ▶ (U+25B6), ▼ (U+25BC), and ◀ (U+25C0), along with all 11 light
 box-drawing characters (`─│┌┐└┘├┤┬┴┼`). Browser anti-aliasing
 and CSS text wrapping can still differ from the pixel-accurate renderer.
 
-The scene editor and Objects-list previews render only RED2 glyphs: unsupported
+The scene editor and Objects-list previews render only Anana glyphs: unsupported
 codepoints are shown as the source pixel-art missing-glyph box, **not** by
 letting the browser substitute a system font. The editor tooltip lists missing
 Unicode codepoints; the original scene text remains unchanged. The text buffer
 may contain UTF-8 strings or byte arrays. Font coverage comes from the
 generated manifest so updating the font also updates preview validation.
 
-The simulator renders authoritative palette pixels and exact 1-bit RED2 glyphs,
+The simulator renders authoritative palette pixels and exact 1-bit Anana glyphs,
 with differing corner-pixel details where CSS and the rasterizer's integer
 circles diverge. **No background raster rendering happens while dragging.**
 Scenes can be saved and reopened as JSON files in the local `scenes/` folder
@@ -133,7 +133,7 @@ in the scene-file toolbar to switch the current scene between **720p (1280 × 72
 and **1080p (1920 × 1080)**. The change is undoable, and saving the scene
 persists the dimensions; opening another scene restores that scene's resolution.
 The editor and simulator operate at the scene's real pixel dimensions, rather
-than scaling pixels or RED2 glyphs. Resizing only expands or clips the visible
+than scaling pixels or Anana glyphs. Resizing only expands or clips the visible
 canvas: existing rectangles, text, and coordinates retain their original sizes
 and positions. New scenes default to 720p, while old JSON files without
 `width`/`height` are read as 720p for backward compatibility. The reference
@@ -185,7 +185,7 @@ The repository includes editable example scenes, including `breakout.json`
 and `paint.json`.
 
 
-## 1-bit RED2 text (Python backend prototype)
+## 1-bit Anana text (Python backend prototype)
 
 `TEXT` is a Y-program instruction. Each text object refers to its **own byte
 buffer** through `buffer_ptr` (an allocation handle; not a process pointer in
@@ -212,7 +212,7 @@ scene['texts'] = [
 just two persistent X-program nodes: `START_MASK` and `STOP_MASK`. The nodes
 represent the text rectangle; they do **not** multiply with the number of
 glyphs or pixel transitions. On each occupied scanline, the text producer
-replays that buffer's bytes, decodes the compressed binary RED2 glyph-row ROM,
+replays that buffer's bytes, decodes the compressed binary Anana glyph-row ROM,
 performs Pypeline's two-glyph-history kerning, and supplies a 1-bit ink mask.
 The X interpreter chooses the highest covered palette layer, respecting
 overlapping rectangles and other text objects. The buffer's contents are
@@ -221,21 +221,21 @@ snapshotted at source activation, and `buffer_length` can limit the snapshot.
 The Python model decodes UTF-8 text-buffer bytes (including the four
 triangles and 11 box-drawing characters above). `buffer_length` is a **byte count**, and truncated or invalid
 UTF-8 sequences are ignored without swallowing subsequent valid bytes.
-Unsupported code points are rendered as RED2's source `.notdef` box,
+Unsupported code points are rendered as Anana's source `.notdef` box,
 with matching pixel rows and advance metrics. Malformed UTF-8 bytes are
 ignored; the original ASCII font remains in its
 2048-byte hardware-compatible compressed ROM, vendored from
-`fpgatool/examples/hardware/red2_row_data.py` as `red2_font_data.py`.
+`fpgatool/examples/hardware/anana_row_data.py` as `anana_font_data.py`.
 The triangle bitmaps, 11 box-drawing glyphs, `.notdef` box, and kerning
-extensions are stored separately in `red2_unicode_data.py`, generated from
-`../../libs/red2-font/RED2 Font.aseprite` by
-`../../libs/red2-font/.venv/bin/python scripts/generate_red2_unicode.py`. Generation
+extensions are stored separately in `anana_unicode_data.py`, generated from
+`../../libs/anana-regular/Anana Regular.aseprite` by
+`../../libs/anana-regular/.venv/bin/python scripts/generate_anana_unicode.py`. Generation
 asserts that all original ASCII glyphs, positions, and kerning classes remain
 unchanged. The 11 box glyphs use sparse pair-kerning overrides, keeping the original
 six-bit hardware kerning classes and compressed ASCII ROM untouched. SPACE's
 new 13-pixel advance width is applied as a metadata override; the original
 reference ROM still stores its previous 12-pixel width. The file-tree scene
-uses native RED2 `├─`, `│`, and `└─` glyphs rather than rectangle connectors.
+uses native Anana `├─`, `│`, and `└─` glyphs rather than rectangle connectors.
 Rendering requires no Aseprite/Pillow dependency.
 `test_binary_text.py` compares glyph rows, every supported kerning pair,
 whole multiline/wrapped images, and clipped oversized glyphs with
@@ -317,7 +317,7 @@ Suggested progression:
 5. Benchmark FPGA cost and timing (BRAM, LUTs, DSPs, pixel throughput)
    before deciding between on-the-fly channel blending, precomputed
    palette mixtures, and other resource-conscious representations.
-   Explore antialiasing RED2 text separately once rounded rectangles work.
+   Explore antialiasing Anana text separately once rounded rectangles work.
 
 **Acceptance criteria:** the 1-bit/hard-edge mode remains available and
 unchanged; the new mode has deterministic software tests for radii,

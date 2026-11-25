@@ -1,4 +1,4 @@
-"""Hardware-oriented, 1-bit RED2 text scanline source.
+"""Hardware-oriented, 1-bit Anana text scanline source.
 
 Consumes the same compressed ROM, kerning classes and two-glyph history as
 fpgatool/examples/hardware/vga_uart_pixels.py. Unlike an image compositor, it
@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from red2_font_data import FONT_WORDS, METADATA, KERNING, KERNING_RIGHT_COUNT
-from red2_unicode_data import (
+from anana_font_data import FONT_WORDS, METADATA, KERNING, KERNING_RIGHT_COUNT
+from anana_unicode_data import (
     UNICODE_METADATA, UNICODE_ROWS, UNICODE_KERNING,
     BOX_METADATA, BOX_ROWS, BOX_KERNING, ASCII_SPACE_WIDTH,
     NOTDEF_METADATA, NOTDEF_ROWS, NOTDEF_AS_LEFT_ADVANCES,
@@ -219,7 +219,7 @@ class TextSource:
                 continue
             meta = metadata(code)
             if not meta['valid']:
-                code = 0  # Render the reserved RED2 .notdef bitmap for unsupported Unicode.
+                code = 0  # Render the reserved Anana .notdef bitmap for unsupported Unicode.
                 meta = metadata(code)
             origin = 0
             for prev_code, prev_origin, prev_meta in history:

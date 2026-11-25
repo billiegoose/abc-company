@@ -7,7 +7,7 @@ The working Amber RX01 flash engine remains available separately. This developme
 target implements the producer/consumer pipeline for dynamic X programs. Its
 procedural producers compute runs in hardware from Y and X coordinates;
 they do not read baked row programs. The separate scene target adds RECT,
-RED2 glyph rasterization and layer composition; rounded corners remain future work.
+Anana glyph rasterization and layer composition; rounded corners remain future work.
 
 Everything runs on the same 148.5 MHz pixel clock, including both RAM ports.
 The VGA timing bundle is registered before scheduling to separate counter

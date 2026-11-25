@@ -74,7 +74,7 @@ commits. Original sibling repositories and qualified artifacts remain intact.
 
 ## Explicitly deferred
 
-- Importing RED2 Font, Raster Engine, or Asgard.
+- Importing Anana Regular, Raster Engine, or Asgard.
 - Lifting the current fpgatool source-location restriction for future project targets and introducing the workspace target registry.
 - Extracting shared hardware from `tools/fpgatool/examples/hardware/` or board facts from `tools/fpgatool/boards/`.
 - Reconciling Asgard's differing compiler pins/patches or vendoring PipelineC.

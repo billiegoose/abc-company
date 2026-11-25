@@ -42,8 +42,8 @@ uncommitted work. It is a migration baseline, not a claim about upstream HEAD.
 | Component | Current role and coupling | Consequence |
 | --- | --- | --- |
 | `fpgatool` | Host CLI, Podman/Nix environment, programming, simulation, boards, demos, shared hardware, and patches all live together. Shared modules are imported as `hardware.*` and `fpgatool_board.*` from `examples/`. | Other projects depend on what appears to be example code and on fpgatool's checkout layout. |
-| `red2-font` | Aseprite artwork, font compilation, kerning, web/TTF/BRAM/RFV2 exports, and reference tools. | It is both a creative project and a shared asset/compiler dependency. It already generates RFV2 without an FPGA runtime. |
-| `raster-engine` | Bun browser editor/server, Python reference rasterizer, scene assets, and FPGA implementations. Font sync scripts read `../red2-font`; FPGA code imports fpgatool hardware. `fpga/tool.py` stages sources under fpgatool's `build/` and adapts its build wrapper. | Builds depend on sibling layout, a PATH executable resolving to the right checkout, copied sources, and internal tool functions. |
+| `anana-regular` | Aseprite artwork, font compilation, kerning, web/TTF/BRAM/RFV2 exports, and reference tools. | It is both a creative project and a shared asset/compiler dependency. It already generates RFV2 without an FPGA runtime. |
+| `raster-engine` | Bun browser editor/server, Python reference rasterizer, scene assets, and FPGA implementations. Font sync scripts read `../anana-regular`; FPGA code imports fpgatool hardware. `fpga/tool.py` stages sources under fpgatool's `build/` and adapts its build wrapper. | Builds depend on sibling layout, a PATH executable resolving to the right checkout, copied sources, and internal tool functions. |
 | `asgard` | THOR/RED2 models, compiler/runtime work, synthesizable processor, board targets, historical archives, and thesis transcription. Pins `tools/fpgatool` as a submodule; some deployment code also refers to sibling `../fpgatool`. | There are multiple ways to select tooling, and qualified builds depend on particular compiler/backend artifacts. |
 | Upstream modifications | PipelineC/Pypeline patches, OpenXC7/nextpnr patches, compatibility wrappers, Nix overrides, timing database changes, and some inline source rewrites. | A directory of patch files alone does not describe the effective toolchain. |
 
@@ -52,8 +52,8 @@ The current dependency shape is roughly:
 ```text
 Asgard FPGA targets ------> fpgatool submodule/toolchain + enhanced PipelineC
 Raster FPGA targets -----> sibling fpgatool CLI, hardware, boards, toolchain
-Raster editor/reference -> RED2 font exports and generated data
-fpgatool font demos ------> RED2 font exports and generated fixtures
+Raster editor/reference -> Anana Regular font exports and generated data
+fpgatool font demos ------> Anana Regular font exports and generated fixtures
 ```
 
 There are important differences to preserve before deduplicating:
@@ -94,7 +94,7 @@ abc-company/
 
   libs/
     fpga/                         # Reusable synthesizable blocks + their tests
-    red2-font/                    # Artwork, font compiler, format/reference tools,
+    anana-regular/                    # Artwork, font compiler, format/reference tools,
                                   # font tests and supported export recipes
 
   boards/
@@ -147,7 +147,7 @@ shared pieces in later, reviewable commits.
   live together. Application-specific clocks and data allocations belong to
   targets. Family primitives such as Xilinx-7 clocking can live in
   `libs/fpga` under an explicit family namespace.
-- **`libs/red2-font` owns font source and formats.** Production compilation,
+- **`libs/anana-regular` owns font source and formats.** Production compilation,
   serialization, validation, and reference rendering live here. Hardware
   decoding lives in `libs/fpga`; the host CLI does not acquire font knowledge.
 - **fpgatool owns host operations.** Programming transports, host filesystem
@@ -186,7 +186,7 @@ an FPGA. Font export must remain usable without the FPGA environment.
 
 Replace generic Python imports such as `hardware`, `src`, and `programming`
 with explicit package namespaces as pieces are extracted. For example,
-`fpga_hw`, `fpga_boards`, `red2_font`, and `fpgatool` are proposed names; audit
+`fpga_hw`, `fpga_boards`, `anana_font`, and `fpgatool` are proposed names; audit
 PipelineC's import/elaboration behavior before choosing the exact packaging.
 Retain existing Asgard package names and CLI names initially. Temporary import
 shims can ease extraction, with a stated removal phase.
@@ -279,7 +279,7 @@ is generated for upstream submission. For a frozen patch profile, the ordered
 patch files remain authoritative. Never automatically apply both to the same
 tree. Record which profile uses which representation.
 
-First-party fpgatool, Asgard, Raster Engine, and RED2 Font become ordinary source
+First-party fpgatool, Asgard, Raster Engine, and Anana Regular become ordinary source
 directories in this repository. Reserve submodule/subrepo mechanisms for the
 actual upstream dependency boundary; do not retain Asgard's nested first-party
 fpgatool copy as the permanent structure.
@@ -323,7 +323,7 @@ been independently validated.
 
 ## Fonts, generated data, and artifacts
 
-Make RED2 Font the authoritative producer of the artwork-derived outputs and
+Make Anana Regular the authoritative producer of the artwork-derived outputs and
 record export parameters explicitly. Spacing, kerning slack, widening policy,
 Unicode coverage, and output format are part of an asset's identity. Existing
 consumers may intentionally use different settings; consolidation must not
@@ -380,7 +380,7 @@ repository, preserving its current history too.
 | --- | --- |
 | Asgard | `projects/asgard` |
 | Raster Engine | `projects/raster-engine` |
-| RED2 Font | `libs/red2-font` |
+| Anana Regular | `libs/anana-regular` |
 | fpgatool | `tools/fpgatool` |
 
 Do these imports before extracting hardware, demos, board support, or toolchain
@@ -417,7 +417,7 @@ git subtree add --prefix=tools/fpgatool <full-import-commit>
 git tag imports/fpgatool/baseline <full-import-commit>
 ```
 
-Repeat with unique source names for Asgard, Raster Engine, and RED2 Font. Branch
+Repeat with unique source names for Asgard, Raster Engine, and Anana Regular. Branch
 and tag names can collide across repositories, so do not fetch them into a
 shared unqualified namespace. Record original tag names alongside archived
 names; retain original annotated tag objects and their signatures. Signatures
@@ -502,7 +502,7 @@ the known working builds.
 ### 2. Import history and make the projects coexist
 
 - Import Asgard under `projects/asgard`, Raster under `projects/raster-engine`,
-  RED2 Font under `libs/red2-font`, and fpgatool initially under
+  Anana Regular under `libs/anana-regular`, and fpgatool initially under
   `tools/fpgatool`. Follow the unsquashed subtree procedure above, retaining
   original commit IDs through merge ancestry and publishing archived refs.
 - Preserve original repositories as read-only migration references until

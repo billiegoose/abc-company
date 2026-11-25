@@ -1,9 +1,9 @@
 # Amber / Flash Atlas
 
 Read-only browser visualizer for the Basys 3 MFS1 user-flash filesystem. It uses
-the RED2 font copied from `raster-engine/fonts/RED2-Regular.woff2` and Amber
+the Anana Regular font copied from `raster-engine/fonts/Anana-Regular.woff2` and Amber
 Components' original palette: `#060200`, `#5b2400`, `#dd5800`, `#ff3400`.
-All text is rendered uppercase with CSS because the current RED2 font has no
+All text is rendered uppercase with CSS because the current Anana Regular font has no
 lowercase glyphs. Filenames, search values, and extracted bytes keep their
 original case and contents.
 

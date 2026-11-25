@@ -6,7 +6,7 @@ from hardware.mini_filesystem import make_file_reader, TYPE_FONT
 from hardware.font_v2.format import (MAGIC, VERSION, HEADER_BYTES, HEADER_WORDS,
                                     PAYLOAD_WORDS, PAGE_WORD_BASE, MAX_PAGES)
 
-DEFAULT_FONT_FILENAME = 'RED2-Regular-v2.bin'
+DEFAULT_FONT_FILENAME = 'Anana-Regular-v2.bin'
 
 
 from hardware.font_v2.types import font_v2_config_t

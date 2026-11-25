@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""In-place 32-to-36-bit conversion for the two-page RED2 font layout."""
+"""In-place 32-to-36-bit conversion for the two-page Anana Regular font layout."""
 from pypeline import *
 from hardware.font_v2.loader import font_v2_load_t
 from hardware.font_v2.types import font_v2_config_t, packed_font_config_t

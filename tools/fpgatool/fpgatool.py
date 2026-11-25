@@ -664,11 +664,11 @@ def cmd_test(args: argparse.Namespace) -> None:
         root = ROOT.parent.parent / 'projects/raster-engine'
         run([require_tool('python3'), str(root / 'scripts/test.py')], cwd=root)
         return
-    if project == 'red2-font':
-        root = ROOT.parent.parent / 'libs/red2-font'
+    if project == 'anana-regular':
+        root = ROOT.parent.parent / 'libs/anana-regular'
         python = root / '.venv/bin/python'
         if not python.is_file():
-            raise FPGAToolError('run the workspace ./setup red2-font first')
+            raise FPGAToolError('run the workspace ./setup anana-regular first')
         run([str(python), '-m', 'unittest', 'discover', '-s', 'tests', '-v'], cwd=root)
         return
     run([str(ROOT / "test.sh")], cwd=ROOT)
@@ -695,7 +695,7 @@ def parser() -> argparse.ArgumentParser:
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
     p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
-    p.add_argument('--project', choices=('fpgatool', 'red2-font', 'raster-engine', 'asgard'),
+    p.add_argument('--project', choices=('fpgatool', 'anana-regular', 'raster-engine', 'asgard'),
                    default='fpgatool', help='test: select a workspace project (default: fpgatool)')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")

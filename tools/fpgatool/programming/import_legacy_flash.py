@@ -31,7 +31,7 @@ class LegacyBlob:
 # The scene's length is inferred from its final non-0xff byte. Its historical
 # serialization format has not yet been identified independently.
 LEGACY_BLOBS = (
-    LegacyBlob('RED2-Regular-v2.bin', 'font', 0x220000, 4256,
+    LegacyBlob('Anana-Regular-v2.bin', 'font', 0x220000, 4256,
                '57598c8276f2482a16195479e417738b'),
     LegacyBlob('legacy-scene.bin', 'scene', 0x230000, 37590,
                'd93b6485cb677ccf15a050e475279c05'),
