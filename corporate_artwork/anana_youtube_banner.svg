@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440"
+     viewBox="0 0 1672 941" role="img" aria-labelledby="title desc">
+  <title id="title">ANANA — Banana Computer Company</title>
+  <desc id="desc">Black retro-computer banner with the original ANANA vector wordmark, warm golden subtitle, glowing 45-degree circuit rails, and amber diagonal background streaks. All branding fits the YouTube all-devices safe area.</desc>
+  <defs>
+    <!-- Gradient stays in the original ANANA wordmark coordinate system. -->
+    <linearGradient id="wordmark-colors" gradientUnits="userSpaceOnUse" x1="0" y1="812" x2="0" y2="1024">
+      <stop offset="0" stop-color="#ffb40a"/>
+      <stop offset=".55" stop-color="#ffb40a"/>
+      <stop offset=".55" stop-color="#ff9f0a"/>
+      <stop offset=".685" stop-color="#ff9f0a"/>
+      <stop offset=".685" stop-color="#ff801f"/>
+      <stop offset=".8" stop-color="#ff801f"/>
+      <stop offset=".8" stop-color="#ff6327"/>
+      <stop offset="1" stop-color="#ff6327"/>
+    </linearGradient>
+    <clipPath id="letter-stripes" clipPathUnits="userSpaceOnUse">
+      <rect x="0" y="812" width="1280" height="118"/>
+      <rect x="0" y="935" width="1280" height="19"/>
+      <rect x="0" y="959" width="1280" height="21"/>
+      <rect x="0" y="985" width="1280" height="40"/>
+    </clipPath>
+
+    <!-- Transverse reflections track each diagonal; masks soften them along the streak. -->
+    <linearGradient id="band-left-thin" gradientUnits="userSpaceOnUse"
+                    x1="17" y1="0" x2="45.120" y2="18.278">
+      <stop offset="0" stop-color="#130a02"/>
+      <stop offset="1" stop-color="#2f1801"/>
+    </linearGradient>
+    <linearGradient id="band-left-wide" gradientUnits="userSpaceOnUse"
+                    x1="85" y1="0" x2="173.576" y2="57.575">
+      <stop offset="0" stop-color="#231202"/>
+      <stop offset="1" stop-color="#482601"/>
+    </linearGradient>
+    <linearGradient id="band-left-secondary" gradientUnits="userSpaceOnUse"
+                    x1="257" y1="0" x2="303.397" y2="30.158">
+      <stop offset="0" stop-color="#1d0d01"/>
+      <stop offset="1" stop-color="#412006"/>
+    </linearGradient>
+    <linearGradient id="band-left-lower" gradientUnits="userSpaceOnUse"
+                    x1="502" y1="0" x2="592.685" y2="58.946">
+      <stop offset="0" stop-color="#342002"/>
+      <stop offset="1" stop-color="#251401"/>
+    </linearGradient>
+    <linearGradient id="band-right-upper" gradientUnits="userSpaceOnUse"
+                    x1="1713" y1="0" x2="1793.844" y2="52.548">
+      <stop offset="0" stop-color="#271301"/>
+      <stop offset="1" stop-color="#211001"/>
+    </linearGradient>
+    <linearGradient id="band-right-lower" gradientUnits="userSpaceOnUse"
+                    x1="1962" y1="0" x2="2051.982" y2="58.489">
+      <stop offset="0" stop-color="#3e2202"/>
+      <stop offset="1" stop-color="#291501"/>
+    </linearGradient>
+    <linearGradient id="band-right-secondary" gradientUnits="userSpaceOnUse"
+                    x1="2117" y1="0" x2="2206.982" y2="58.489">
+      <stop offset="0" stop-color="#2c1901"/>
+      <stop offset="1" stop-color="#1b0d01"/>
+    </linearGradient>
+    <linearGradient id="left-thin-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.9"/>
+      <stop offset="0.09564" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.18066" stop-color="white" stop-opacity="0.6"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.6"/>
+    </linearGradient>
+    <mask id="left-thin-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-thin-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-wide-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.75"/>
+      <stop offset="0.14878" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.29756" stop-color="white" stop-opacity="0.88"/>
+      <stop offset="0.44633" stop-color="white" stop-opacity="0.25"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.25"/>
+    </linearGradient>
+    <mask id="left-wide-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-wide-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-secondary-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.75"/>
+      <stop offset="0.14878" stop-color="white" stop-opacity="0.88"/>
+      <stop offset="0.29756" stop-color="white" stop-opacity="0.85"/>
+      <stop offset="0.45696" stop-color="white" stop-opacity="0.45"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.3"/>
+    </linearGradient>
+    <mask id="left-secondary-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-secondary-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-lower-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0"/>
+      <stop offset="0.45165" stop-color="white" stop-opacity="0.09"/>
+      <stop offset="0.60574" stop-color="white" stop-opacity="0.45"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="0.68"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.92"/>
+      <stop offset="0.90329" stop-color="white" stop-opacity="1"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="left-lower-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-lower-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-upper-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.10627" stop-color="white" stop-opacity="0.85"/>
+      <stop offset="0.27630" stop-color="white" stop-opacity="0.62"/>
+      <stop offset="0.45696" stop-color="white" stop-opacity="0"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="right-upper-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-upper-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-lower-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.3"/>
+      <stop offset="0.47821" stop-color="white" stop-opacity="0.6"/>
+      <stop offset="0.60574" stop-color="white" stop-opacity="0.86"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.92455" stop-color="white" stop-opacity="0.54"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.39"/>
+    </linearGradient>
+    <mask id="right-lower-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-lower-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-secondary-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.3"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.90329" stop-color="white" stop-opacity="0.79"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.52"/>
+    </linearGradient>
+    <mask id="right-secondary-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-secondary-fade-gradient)"/>
+    </mask>
+    <filter id="ambient-haze" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="23"/>
+    </filter>
+    <linearGradient id="rail-top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffd739"/><stop offset="1" stop-color="#ffce1d"/></linearGradient>
+    <linearGradient id="rail-mid" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffbc36"/><stop offset="1" stop-color="#ffaf19"/></linearGradient>
+    <linearGradient id="rail-low" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff8c2b"/><stop offset="1" stop-color="#ff7a20"/></linearGradient>
+    <filter id="rail-glow" x="-25%" y="-150%" width="150%" height="400%">
+      <feGaussianBlur stdDeviation="4.5" result="halo"/>
+      <feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1672" height="941" fill="#000"/>
+
+  <!-- These shapes, not raster effects, recreate the long reference streaks. -->
+  <g id="diagonal-amber-streaks">
+    <g opacity="0.35" filter="url(#ambient-haze)">
+    <polygon points="17.00,0.00 57.00,0.00 -554.65,941.00 -594.65,941.00" fill="url(#band-left-thin)" mask="url(#left-thin-fade)"/>
+    <polygon points="85.00,0.00 211.00,0.00 -400.65,941.00 -526.65,941.00" fill="url(#band-left-wide)" mask="url(#left-wide-fade)"/>
+    <polygon points="257.00,0.00 323.00,0.00 -288.65,941.00 -354.65,941.00" fill="url(#band-left-secondary)" mask="url(#left-secondary-fade)"/>
+    <polygon points="225.75,425.00 354.75,425.00 19.35,941.00 -109.65,941.00" fill="url(#band-left-lower)" mask="url(#left-lower-fade)"/>
+    <polygon points="1713.00,0.00 1828.00,0.00 1538.75,445.00 1423.75,445.00" fill="url(#band-right-upper)" mask="url(#right-upper-fade)"/>
+    <polygon points="1962.00,0.00 2090.00,0.00 1478.35,941.00 1350.35,941.00" fill="url(#band-right-lower)" mask="url(#right-lower-fade)"/>
+    <polygon points="2117.00,0.00 2245.00,0.00 1633.35,941.00 1505.35,941.00" fill="url(#band-right-secondary)" mask="url(#right-secondary-fade)"/>
+    </g>
+    <polygon points="17.00,0.00 57.00,0.00 -554.65,941.00 -594.65,941.00" fill="url(#band-left-thin)" mask="url(#left-thin-fade)"/>
+    <polygon points="85.00,0.00 211.00,0.00 -400.65,941.00 -526.65,941.00" fill="url(#band-left-wide)" mask="url(#left-wide-fade)"/>
+    <polygon points="257.00,0.00 323.00,0.00 -288.65,941.00 -354.65,941.00" fill="url(#band-left-secondary)" mask="url(#left-secondary-fade)"/>
+    <polygon points="225.75,425.00 354.75,425.00 19.35,941.00 -109.65,941.00" fill="url(#band-left-lower)" mask="url(#left-lower-fade)"/>
+    <polygon points="1713.00,0.00 1828.00,0.00 1538.75,445.00 1423.75,445.00" fill="url(#band-right-upper)" mask="url(#right-upper-fade)"/>
+    <polygon points="1962.00,0.00 2090.00,0.00 1478.35,941.00 1350.35,941.00" fill="url(#band-right-lower)" mask="url(#right-lower-fade)"/>
+    <polygon points="2117.00,0.00 2245.00,0.00 1633.35,941.00 1505.35,941.00" fill="url(#band-right-secondary)" mask="url(#right-secondary-fade)"/>
+  </g>
+
+  <!-- Side circuits: the bends closely follow the reference image's 40–43px diagonals. -->
+  <g id="circuit-rails" filter="url(#rail-glow)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <g id="left-rails">
+      <path d="M0 397 H228 L271 439 H375" stroke="url(#rail-top)" stroke-width="5.6"/>
+    <circle cx="375" cy="439" r="9.5" fill="url(#rail-top)" stroke="none"/>
+    <path d="M0 452 H225 L264 488 H375" stroke="url(#rail-mid)" stroke-width="5.6"/>
+    <circle cx="375" cy="488" r="9.5" fill="url(#rail-mid)" stroke="none"/>
+    <path d="M0 508 H224 L262 545 H375" stroke="url(#rail-low)" stroke-width="5.6"/>
+    <circle cx="375" cy="545" r="9.5" fill="url(#rail-low)" stroke="none"/>
+    </g>
+    <g id="right-rails">
+      <path d="M1672 397 H1419 L1376 439 H1276" stroke="url(#rail-top)" stroke-width="5.6"/>
+    <circle cx="1276" cy="439" r="9.5" fill="url(#rail-top)" stroke="none"/>
+    <path d="M1672 452 H1420 L1381 488 H1276" stroke="url(#rail-mid)" stroke-width="5.6"/>
+    <circle cx="1276" cy="488" r="9.5" fill="url(#rail-mid)" stroke="none"/>
+    <path d="M1672 508 H1420 L1383 545 H1276" stroke="url(#rail-low)" stroke-width="5.6"/>
+    <circle cx="1276" cy="545" r="9.5" fill="url(#rail-low)" stroke="none"/>
+    </g>
+  </g>
+
+  <!-- Exact corrected lettering paths from ANANA's vector master, not a raster trace. -->
+  <g id="brand-lockup">
+    <g id="wordmark" aria-label="ANANA" fill="url(#wordmark-colors)"
+       transform="translate(314 -311.2) scale(.802)">
+      <g clip-path="url(#letter-stripes)"><path d="M330.351 812V1024H118.351L330.351 812ZM286.1843 909V954H241.1847L286.1843 909ZM286.1843 1000V1024H185.0648L209.0649 1000H286.1843Z" fill-rule="evenodd"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M350.351 812 H398.248 L480.943 930 V812 H530.943 V1024 H480.943 L400.351 909 V1024 H350.351 Z"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M615 812H665L749.057 1024H530.943L615 812ZM640 909 658.904 954H621.097L640 909ZM608.515 1000H671.485L681.567 1024H598.433L608.515 1000Z" fill-rule="evenodd"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M749.057 812 H796.954 L879.649 930 V812 H929.649 V1024 H879.649 L799.057 909 V1024 H749.057 Z"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M949.649 812V1024H1161.649L949.649 812ZM993.8157 909V954H1038.8153L993.8157 909ZM993.8157 1000V1024H1094.9352L1070.9351 1000H993.8157Z" fill-rule="evenodd"/></g>
+    </g>
+    <text id="company-name" x="826" y="574" text-anchor="middle"
+          font-family="DejaVu Sans, Arial, sans-serif" font-size="50"
+          font-weight="700" fill="#ffb40a">Banana Computer Company</text>
+  </g>
+</svg>

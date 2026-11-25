@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440"
+     viewBox="0 0 1672 941" role="img" aria-labelledby="title desc">
+  <title id="title">ANANA — Banana Computer Company</title>
+  <desc id="desc">Black retro-computer banner with the original ANANA vector wordmark, warm golden subtitle, glowing 45-degree circuit rails, and amber diagonal background streaks. All branding fits the YouTube all-devices safe area.</desc>
+  <defs>
+    <!-- Gradient stays in the original ANANA wordmark coordinate system. -->
+    <linearGradient id="wordmark-colors" gradientUnits="userSpaceOnUse" x1="0" y1="812" x2="0" y2="1024">
+      <stop offset="0" stop-color="#ffb40a"/>
+      <stop offset=".55" stop-color="#ffb40a"/>
+      <stop offset=".55" stop-color="#ff9f0a"/>
+      <stop offset=".685" stop-color="#ff9f0a"/>
+      <stop offset=".685" stop-color="#ff801f"/>
+      <stop offset=".8" stop-color="#ff801f"/>
+      <stop offset=".8" stop-color="#ff6327"/>
+      <stop offset="1" stop-color="#ff6327"/>
+    </linearGradient>
+    <clipPath id="letter-stripes" clipPathUnits="userSpaceOnUse">
+      <rect x="0" y="812" width="1280" height="118"/>
+      <rect x="0" y="935" width="1280" height="19"/>
+      <rect x="0" y="959" width="1280" height="21"/>
+      <rect x="0" y="985" width="1280" height="40"/>
+    </clipPath>
+
+    <!-- Transverse reflections track each diagonal; masks soften them along the streak. -->
+    <linearGradient id="band-left-thin" gradientUnits="userSpaceOnUse"
+                    x1="17" y1="0" x2="45.120" y2="18.278">
+      <stop offset="0" stop-color="#130a02"/>
+      <stop offset="1" stop-color="#2f1801"/>
+    </linearGradient>
+    <linearGradient id="band-left-wide" gradientUnits="userSpaceOnUse"
+                    x1="85" y1="0" x2="173.576" y2="57.575">
+      <stop offset="0" stop-color="#231202"/>
+      <stop offset="1" stop-color="#482601"/>
+    </linearGradient>
+    <linearGradient id="band-left-secondary" gradientUnits="userSpaceOnUse"
+                    x1="257" y1="0" x2="303.397" y2="30.158">
+      <stop offset="0" stop-color="#1d0d01"/>
+      <stop offset="1" stop-color="#412006"/>
+    </linearGradient>
+    <linearGradient id="band-left-lower" gradientUnits="userSpaceOnUse"
+                    x1="502" y1="0" x2="592.685" y2="58.946">
+      <stop offset="0" stop-color="#342002"/>
+      <stop offset="1" stop-color="#251401"/>
+    </linearGradient>
+    <linearGradient id="band-right-upper" gradientUnits="userSpaceOnUse"
+                    x1="1713" y1="0" x2="1793.844" y2="52.548">
+      <stop offset="0" stop-color="#271301"/>
+      <stop offset="1" stop-color="#211001"/>
+    </linearGradient>
+    <linearGradient id="band-right-lower" gradientUnits="userSpaceOnUse"
+                    x1="1962" y1="0" x2="2051.982" y2="58.489">
+      <stop offset="0" stop-color="#3e2202"/>
+      <stop offset="1" stop-color="#291501"/>
+    </linearGradient>
+    <linearGradient id="band-right-secondary" gradientUnits="userSpaceOnUse"
+                    x1="2117" y1="0" x2="2206.982" y2="58.489">
+      <stop offset="0" stop-color="#2c1901"/>
+      <stop offset="1" stop-color="#1b0d01"/>
+    </linearGradient>
+    <linearGradient id="left-thin-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.9"/>
+      <stop offset="0.09564" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.18066" stop-color="white" stop-opacity="0.6"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.6"/>
+    </linearGradient>
+    <mask id="left-thin-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-thin-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-wide-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.75"/>
+      <stop offset="0.14878" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.29756" stop-color="white" stop-opacity="0.88"/>
+      <stop offset="0.44633" stop-color="white" stop-opacity="0.25"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.25"/>
+    </linearGradient>
+    <mask id="left-wide-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-wide-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-secondary-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.75"/>
+      <stop offset="0.14878" stop-color="white" stop-opacity="0.88"/>
+      <stop offset="0.29756" stop-color="white" stop-opacity="0.85"/>
+      <stop offset="0.45696" stop-color="white" stop-opacity="0.45"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.3"/>
+    </linearGradient>
+    <mask id="left-secondary-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-secondary-fade-gradient)"/>
+    </mask>
+    <linearGradient id="left-lower-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0"/>
+      <stop offset="0.45165" stop-color="white" stop-opacity="0.09"/>
+      <stop offset="0.60574" stop-color="white" stop-opacity="0.45"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="0.68"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.92"/>
+      <stop offset="0.90329" stop-color="white" stop-opacity="1"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="left-lower-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#left-lower-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-upper-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.10627" stop-color="white" stop-opacity="0.85"/>
+      <stop offset="0.27630" stop-color="white" stop-opacity="0.62"/>
+      <stop offset="0.45696" stop-color="white" stop-opacity="0"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="right-upper-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-upper-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-lower-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.3"/>
+      <stop offset="0.47821" stop-color="white" stop-opacity="0.6"/>
+      <stop offset="0.60574" stop-color="white" stop-opacity="0.86"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="1"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.92455" stop-color="white" stop-opacity="0.54"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.39"/>
+    </linearGradient>
+    <mask id="right-lower-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-lower-fade-gradient)"/>
+    </mask>
+    <linearGradient id="right-secondary-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="941">
+      <stop offset="0.00000" stop-color="white" stop-opacity="0.3"/>
+      <stop offset="0.69075" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.79702" stop-color="white" stop-opacity="0.8"/>
+      <stop offset="0.90329" stop-color="white" stop-opacity="0.79"/>
+      <stop offset="1.00000" stop-color="white" stop-opacity="0.52"/>
+    </linearGradient>
+    <mask id="right-secondary-fade" x="0" y="0" width="1672" height="941" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" style="mask-type:alpha">
+      <rect x="0" y="0" width="1672" height="941" fill="url(#right-secondary-fade-gradient)"/>
+    </mask>
+    <filter id="ambient-haze" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="23"/>
+    </filter>
+    <linearGradient id="rail-top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffd739"/><stop offset="1" stop-color="#ffce1d"/></linearGradient>
+    <linearGradient id="rail-mid" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffbc36"/><stop offset="1" stop-color="#ffaf19"/></linearGradient>
+    <linearGradient id="rail-low" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff8c2b"/><stop offset="1" stop-color="#ff7a20"/></linearGradient>
+    <filter id="rail-glow" x="-25%" y="-150%" width="150%" height="400%">
+      <feGaussianBlur stdDeviation="4.5" result="halo"/>
+      <feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1672" height="941" fill="#000"/>
+
+  <!-- These shapes, not raster effects, recreate the long reference streaks. -->
+  <g id="diagonal-amber-streaks">
+    <g opacity="0.35" filter="url(#ambient-haze)">
+    <polygon points="17.00,0.00 57.00,0.00 -554.65,941.00 -594.65,941.00" fill="url(#band-left-thin)" mask="url(#left-thin-fade)"/>
+    <polygon points="85.00,0.00 211.00,0.00 -400.65,941.00 -526.65,941.00" fill="url(#band-left-wide)" mask="url(#left-wide-fade)"/>
+    <polygon points="257.00,0.00 323.00,0.00 -288.65,941.00 -354.65,941.00" fill="url(#band-left-secondary)" mask="url(#left-secondary-fade)"/>
+    <polygon points="225.75,425.00 354.75,425.00 19.35,941.00 -109.65,941.00" fill="url(#band-left-lower)" mask="url(#left-lower-fade)"/>
+    <polygon points="1713.00,0.00 1828.00,0.00 1538.75,445.00 1423.75,445.00" fill="url(#band-right-upper)" mask="url(#right-upper-fade)"/>
+    <polygon points="1962.00,0.00 2090.00,0.00 1478.35,941.00 1350.35,941.00" fill="url(#band-right-lower)" mask="url(#right-lower-fade)"/>
+    <polygon points="2117.00,0.00 2245.00,0.00 1633.35,941.00 1505.35,941.00" fill="url(#band-right-secondary)" mask="url(#right-secondary-fade)"/>
+    </g>
+    <polygon points="17.00,0.00 57.00,0.00 -554.65,941.00 -594.65,941.00" fill="url(#band-left-thin)" mask="url(#left-thin-fade)"/>
+    <polygon points="85.00,0.00 211.00,0.00 -400.65,941.00 -526.65,941.00" fill="url(#band-left-wide)" mask="url(#left-wide-fade)"/>
+    <polygon points="257.00,0.00 323.00,0.00 -288.65,941.00 -354.65,941.00" fill="url(#band-left-secondary)" mask="url(#left-secondary-fade)"/>
+    <polygon points="225.75,425.00 354.75,425.00 19.35,941.00 -109.65,941.00" fill="url(#band-left-lower)" mask="url(#left-lower-fade)"/>
+    <polygon points="1713.00,0.00 1828.00,0.00 1538.75,445.00 1423.75,445.00" fill="url(#band-right-upper)" mask="url(#right-upper-fade)"/>
+    <polygon points="1962.00,0.00 2090.00,0.00 1478.35,941.00 1350.35,941.00" fill="url(#band-right-lower)" mask="url(#right-lower-fade)"/>
+    <polygon points="2117.00,0.00 2245.00,0.00 1633.35,941.00 1505.35,941.00" fill="url(#band-right-secondary)" mask="url(#right-secondary-fade)"/>
+  </g>
+
+  <!-- Side circuits: the bends closely follow the reference image's 40–43px diagonals. -->
+  <g id="circuit-rails" filter="url(#rail-glow)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <g id="left-rails">
+      <path d="M0 397 H228 L271 439 H375" stroke="url(#rail-top)" stroke-width="5.6"/>
+    <circle cx="375" cy="439" r="9.5" fill="url(#rail-top)" stroke="none"/>
+    <path d="M0 452 H225 L264 488 H375" stroke="url(#rail-mid)" stroke-width="5.6"/>
+    <circle cx="375" cy="488" r="9.5" fill="url(#rail-mid)" stroke="none"/>
+    <path d="M0 508 H224 L262 545 H375" stroke="url(#rail-low)" stroke-width="5.6"/>
+    <circle cx="375" cy="545" r="9.5" fill="url(#rail-low)" stroke="none"/>
+    </g>
+    <g id="right-rails">
+      <path d="M1672 397 H1419 L1376 439 H1276" stroke="url(#rail-top)" stroke-width="5.6"/>
+    <circle cx="1276" cy="439" r="9.5" fill="url(#rail-top)" stroke="none"/>
+    <path d="M1672 452 H1420 L1381 488 H1276" stroke="url(#rail-mid)" stroke-width="5.6"/>
+    <circle cx="1276" cy="488" r="9.5" fill="url(#rail-mid)" stroke="none"/>
+    <path d="M1672 508 H1420 L1383 545 H1276" stroke="url(#rail-low)" stroke-width="5.6"/>
+    <circle cx="1276" cy="545" r="9.5" fill="url(#rail-low)" stroke="none"/>
+    </g>
+  </g>
+
+  <!-- Exact corrected lettering paths from ANANA's vector master, not a raster trace. -->
+  <g id="brand-lockup">
+    <g id="wordmark" aria-label="ANANA" fill="url(#wordmark-colors)"
+       transform="translate(314 -311.2) scale(.802)">
+      <g clip-path="url(#letter-stripes)"><path d="M330.351 812V1024H118.351L330.351 812ZM286.1843 909V954H241.1847L286.1843 909ZM286.1843 1000V1024H185.0648L209.0649 1000H286.1843Z" fill-rule="evenodd"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M350.351 812 H398.248 L480.943 930 V812 H530.943 V1024 H480.943 L400.351 909 V1024 H350.351 Z"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M615 812H665L749.057 1024H530.943L615 812ZM640 909 658.904 954H621.097L640 909ZM608.515 1000H671.485L681.567 1024H598.433L608.515 1000Z" fill-rule="evenodd"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M749.057 812 H796.954 L879.649 930 V812 H929.649 V1024 H879.649 L799.057 909 V1024 H749.057 Z"/></g>
+      <g clip-path="url(#letter-stripes)"><path d="M949.649 812V1024H1161.649L949.649 812ZM993.8157 909V954H1038.8153L993.8157 909ZM993.8157 1000V1024H1094.9352L1070.9351 1000H993.8157Z" fill-rule="evenodd"/></g>
+    </g>
+    <g id="company-name-outlined" aria-label="Banana Computer Company" fill="#ffb40a" transform="translate(434.42969 574) scale(0.024414062 -0.024414062)">
+      <path d="M786 915Q877 915 924.0 955.0Q971 995 971 1073Q971 1150 924.0 1190.5Q877 1231 786 1231H573V915ZM799 262Q915 262 973.5 311.0Q1032 360 1032 459Q1032 556 974.0 604.5Q916 653 799 653H573V262ZM1157 799Q1281 763 1349.0 666.0Q1417 569 1417 428Q1417 212 1271.0 106.0Q1125 0 827 0H188V1493H766Q1077 1493 1216.5 1399.0Q1356 1305 1356 1098Q1356 989 1305.0 912.5Q1254 836 1157 799Z" transform="translate(0.00000 0)"/>
+      <path d="M674 504Q562 504 505.5 466.0Q449 428 449 354Q449 286 494.5 247.5Q540 209 621 209Q722 209 791.0 281.5Q860 354 860 463V504ZM1221 639V0H860V166Q788 64 698.0 17.5Q608 -29 479 -29Q305 -29 196.5 72.5Q88 174 88 336Q88 533 223.5 625.0Q359 717 649 717H860V745Q860 830 793.0 869.5Q726 909 584 909Q469 909 370.0 886.0Q271 863 186 817V1090Q301 1118 417.0 1132.5Q533 1147 649 1147Q952 1147 1086.5 1027.5Q1221 908 1221 639Z" transform="translate(1560.96000 0)"/>
+      <path d="M1298 682V0H938V111V522Q938 667 931.5 722.0Q925 777 909 803Q888 838 852.0 857.5Q816 877 770 877Q658 877 594.0 790.5Q530 704 530 551V0H172V1120H530V956Q611 1054 702.0 1100.5Q793 1147 903 1147Q1097 1147 1197.5 1028.0Q1298 909 1298 682Z" transform="translate(2942.72000 0)"/>
+      <path d="M674 504Q562 504 505.5 466.0Q449 428 449 354Q449 286 494.5 247.5Q540 209 621 209Q722 209 791.0 281.5Q860 354 860 463V504ZM1221 639V0H860V166Q788 64 698.0 17.5Q608 -29 479 -29Q305 -29 196.5 72.5Q88 174 88 336Q88 533 223.5 625.0Q359 717 649 717H860V745Q860 830 793.0 869.5Q726 909 584 909Q469 909 370.0 886.0Q271 863 186 817V1090Q301 1118 417.0 1132.5Q533 1147 649 1147Q952 1147 1086.5 1027.5Q1221 908 1221 639Z" transform="translate(4400.64000 0)"/>
+      <path d="M1298 682V0H938V111V522Q938 667 931.5 722.0Q925 777 909 803Q888 838 852.0 857.5Q816 877 770 877Q658 877 594.0 790.5Q530 704 530 551V0H172V1120H530V956Q611 1054 702.0 1100.5Q793 1147 903 1147Q1097 1147 1197.5 1028.0Q1298 909 1298 682Z" transform="translate(5782.40000 0)"/>
+      <path d="M674 504Q562 504 505.5 466.0Q449 428 449 354Q449 286 494.5 247.5Q540 209 621 209Q722 209 791.0 281.5Q860 354 860 463V504ZM1221 639V0H860V166Q788 64 698.0 17.5Q608 -29 479 -29Q305 -29 196.5 72.5Q88 174 88 336Q88 533 223.5 625.0Q359 717 649 717H860V745Q860 830 793.0 869.5Q726 909 584 909Q469 909 370.0 886.0Q271 863 186 817V1090Q301 1118 417.0 1132.5Q533 1147 649 1147Q952 1147 1086.5 1027.5Q1221 908 1221 639Z" transform="translate(7240.32000 0)"/>
+      <path d="M1372 82Q1266 27 1151.0 -1.0Q1036 -29 911 -29Q538 -29 320.0 179.5Q102 388 102 745Q102 1103 320.0 1311.5Q538 1520 911 1520Q1036 1520 1151.0 1492.0Q1266 1464 1372 1409V1100Q1265 1173 1161.0 1207.0Q1057 1241 942 1241Q736 1241 618.0 1109.0Q500 977 500 745Q500 514 618.0 382.0Q736 250 942 250Q1057 250 1161.0 284.0Q1265 318 1372 391Z" transform="translate(9335.04000 0)"/>
+      <path d="M705 891Q586 891 523.5 805.5Q461 720 461 559Q461 398 523.5 312.5Q586 227 705 227Q822 227 884.0 312.5Q946 398 946 559Q946 720 884.0 805.5Q822 891 705 891ZM705 1147Q994 1147 1156.5 991.0Q1319 835 1319 559Q1319 283 1156.5 127.0Q994 -29 705 -29Q415 -29 251.5 127.0Q88 283 88 559Q88 835 251.5 991.0Q415 1147 705 1147Z" transform="translate(10837.76000 0)"/>
+      <path d="M1210 934Q1278 1038 1371.5 1092.5Q1465 1147 1577 1147Q1770 1147 1871.0 1028.0Q1972 909 1972 682V0H1612V584Q1613 597 1613.5 611.0Q1614 625 1614 651Q1614 770 1579.0 823.5Q1544 877 1466 877Q1364 877 1308.5 793.0Q1253 709 1251 550V0H891V584Q891 770 859.0 823.5Q827 877 745 877Q642 877 586.0 792.5Q530 708 530 551V0H170V1120H530V956Q596 1051 681.5 1099.0Q767 1147 870 1147Q986 1147 1075.0 1091.0Q1164 1035 1210 934Z" transform="translate(12244.48000 0)"/>
+      <path d="M530 162V-426H172V1120H530V956Q604 1054 694.0 1100.5Q784 1147 901 1147Q1108 1147 1241.0 982.5Q1374 818 1374 559Q1374 300 1241.0 135.5Q1108 -29 901 -29Q784 -29 694.0 17.5Q604 64 530 162ZM768 887Q653 887 591.5 802.5Q530 718 530 559Q530 400 591.5 315.5Q653 231 768 231Q883 231 943.5 315.0Q1004 399 1004 559Q1004 719 943.5 803.0Q883 887 768 887Z" transform="translate(14378.24000 0)"/>
+      <path d="M160 436V1120H520V1008Q520 917 519.0 779.5Q518 642 518 596Q518 461 525.0 401.5Q532 342 549 315Q571 280 606.5 261.0Q642 242 688 242Q800 242 864.0 328.0Q928 414 928 567V1120H1286V0H928V162Q847 64 756.5 17.5Q666 -29 557 -29Q363 -29 261.5 90.0Q160 209 160 436Z" transform="translate(15844.48000 0)"/>
+      <path d="M563 1438V1120H932V864H563V389Q563 311 594.0 283.5Q625 256 717 256H901V0H594Q382 0 293.5 88.5Q205 177 205 389V864H27V1120H205V1438Z" transform="translate(17302.40000 0)"/>
+      <path d="M1290 563V461H453Q466 335 544.0 272.0Q622 209 762 209Q875 209 993.5 242.5Q1112 276 1237 344V68Q1110 20 983.0 -4.5Q856 -29 729 -29Q425 -29 256.5 125.5Q88 280 88 559Q88 833 253.5 990.0Q419 1147 709 1147Q973 1147 1131.5 988.0Q1290 829 1290 563ZM922 682Q922 784 862.5 846.5Q803 909 707 909Q603 909 538.0 850.5Q473 792 457 682Z" transform="translate(18281.60000 0)"/>
+      <path d="M1004 815Q957 837 910.5 847.5Q864 858 817 858Q679 858 604.5 769.5Q530 681 530 516V0H172V1120H530V936Q599 1046 688.5 1096.5Q778 1147 903 1147Q921 1147 942.0 1145.5Q963 1144 1003 1139Z" transform="translate(19670.40000 0)"/>
+      <path d="M1372 82Q1266 27 1151.0 -1.0Q1036 -29 911 -29Q538 -29 320.0 179.5Q102 388 102 745Q102 1103 320.0 1311.5Q538 1520 911 1520Q1036 1520 1151.0 1492.0Q1266 1464 1372 1409V1100Q1265 1173 1161.0 1207.0Q1057 1241 942 1241Q736 1241 618.0 1109.0Q500 977 500 745Q500 514 618.0 382.0Q736 250 942 250Q1057 250 1161.0 284.0Q1265 318 1372 391Z" transform="translate(21393.28000 0)"/>
+      <path d="M705 891Q586 891 523.5 805.5Q461 720 461 559Q461 398 523.5 312.5Q586 227 705 227Q822 227 884.0 312.5Q946 398 946 559Q946 720 884.0 805.5Q822 891 705 891ZM705 1147Q994 1147 1156.5 991.0Q1319 835 1319 559Q1319 283 1156.5 127.0Q994 -29 705 -29Q415 -29 251.5 127.0Q88 283 88 559Q88 835 251.5 991.0Q415 1147 705 1147Z" transform="translate(22896.00000 0)"/>
+      <path d="M1210 934Q1278 1038 1371.5 1092.5Q1465 1147 1577 1147Q1770 1147 1871.0 1028.0Q1972 909 1972 682V0H1612V584Q1613 597 1613.5 611.0Q1614 625 1614 651Q1614 770 1579.0 823.5Q1544 877 1466 877Q1364 877 1308.5 793.0Q1253 709 1251 550V0H891V584Q891 770 859.0 823.5Q827 877 745 877Q642 877 586.0 792.5Q530 708 530 551V0H170V1120H530V956Q596 1051 681.5 1099.0Q767 1147 870 1147Q986 1147 1075.0 1091.0Q1164 1035 1210 934Z" transform="translate(24302.72000 0)"/>
+      <path d="M530 162V-426H172V1120H530V956Q604 1054 694.0 1100.5Q784 1147 901 1147Q1108 1147 1241.0 982.5Q1374 818 1374 559Q1374 300 1241.0 135.5Q1108 -29 901 -29Q784 -29 694.0 17.5Q604 64 530 162ZM768 887Q653 887 591.5 802.5Q530 718 530 559Q530 400 591.5 315.5Q653 231 768 231Q883 231 943.5 315.0Q1004 399 1004 559Q1004 719 943.5 803.0Q883 887 768 887Z" transform="translate(26436.48000 0)"/>
+      <path d="M674 504Q562 504 505.5 466.0Q449 428 449 354Q449 286 494.5 247.5Q540 209 621 209Q722 209 791.0 281.5Q860 354 860 463V504ZM1221 639V0H860V166Q788 64 698.0 17.5Q608 -29 479 -29Q305 -29 196.5 72.5Q88 174 88 336Q88 533 223.5 625.0Q359 717 649 717H860V745Q860 830 793.0 869.5Q726 909 584 909Q469 909 370.0 886.0Q271 863 186 817V1090Q301 1118 417.0 1132.5Q533 1147 649 1147Q952 1147 1086.5 1027.5Q1221 908 1221 639Z" transform="translate(27902.72000 0)"/>
+      <path d="M1298 682V0H938V111V522Q938 667 931.5 722.0Q925 777 909 803Q888 838 852.0 857.5Q816 877 770 877Q658 877 594.0 790.5Q530 704 530 551V0H172V1120H530V956Q611 1054 702.0 1100.5Q793 1147 903 1147Q1097 1147 1197.5 1028.0Q1298 909 1298 682Z" transform="translate(29284.48000 0)"/>
+      <path d="M25 1120H383L684 360L940 1120H1298L827 -106Q756 -293 661.5 -367.5Q567 -442 412 -442H205V-207H317Q408 -207 449.5 -178.0Q491 -149 514 -74L524 -43Z" transform="translate(30742.40000 0)"/>
+    </g>
+  </g>
+</svg>
