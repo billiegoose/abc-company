@@ -26,6 +26,7 @@ class row_writer_t(NamedTuple):
     font_address_b: uint10_t
     invalid: uint1_t
     font_enable: uint1_t = 0
+    fault_code: uint16_t = 0
 
 
 @struct
@@ -53,6 +54,8 @@ def make_row_writer(image=None, shared_memory=True, *, packed=False, producer=No
         result: Reg[uint1_t] = 0
         invalid: Reg[uint1_t] = 0
         queued_pixels: Reg[x_pixels_t]
+        first_code: Reg[uint16_t] = 0
+        old_code: uint16_t = first_code
         state: uint2_t = phase
         old_row: uint11_t = row
         old_index: uint11_t = index
@@ -76,6 +79,13 @@ def make_row_writer(image=None, shared_memory=True, *, packed=False, producer=No
             | (uint24_t(saved.background) << 14) | (uint24_t(count_minus_one) << 20)
             | (uint24_t(last) << 23))
         write: uint1_t = enabled & (state == 2) & saved.valid & (~saved.error)
+        if old_code == 0:
+            if pixels.fault_kind != 0:
+                first_code = (uint16_t(pixels.fault_kind) << 12) | uint16_t(old_row)
+            elif write & (old_index == 2047):
+                first_code = uint16_t(0x6000) | uint16_t(old_row)
+            elif enabled & (state == 2) & saved.error:
+                first_code = uint16_t(0x6000) | uint16_t(old_row)
         if not enabled:
             # A declined or interrupted request completes unsuccessfully so
             # neither side waits for a request across an asset reload.
@@ -111,7 +121,7 @@ def make_row_writer(image=None, shared_memory=True, *, packed=False, producer=No
             address=address, packet=packet, write=write,
             text_address=pixels.text_address, font_address_a=pixels.font_address_a,
             font_address_b=pixels.font_address_b, invalid=old_invalid,
-            font_enable=pixels.font_enable)
+            font_enable=pixels.font_enable, fault_code=old_code)
     return writer
 
 

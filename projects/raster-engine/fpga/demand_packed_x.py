@@ -280,4 +280,5 @@ def execute_packed_x(command: x_command_t, command_valid: uint1_t,
     return x_pixels_t(command_ready=can_write, text_address=glyph.text_address,
         font_address_a=glyph.font_address_a, font_address_b=glyph.font_address_b,
         valid=offer, bits=bits, count=count, layer=next_paint.layer,
-        background=background, x=output_x, done=done, error=saved_fault, font_enable=glyph.enable)
+        background=background, x=output_x, done=done, error=saved_fault,
+        font_enable=glyph.enable, fault_kind=uint4_t(0))

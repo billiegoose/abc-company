@@ -26,7 +26,7 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation, curves=None):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False):
     _, source = stage(name + ('-sim' if simulation else ''))
     for path in sorted((HERE/'fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
@@ -43,7 +43,7 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None):
     if curves is None:
         curve_asset.unlink(missing_ok=True)
     else:
-        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step)))
+        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write)))
     digest = hashlib.sha256()
     for filename, data in (('demand-scene.bin', image.to_bytes()), ('font.bin', font.binary),
                            ('fixed-radius-entrants.json', json.dumps(entrants).encode())):
@@ -90,13 +90,17 @@ def run_board(build, entry, seed, bitstream):
             print(log.read_text()[-3000:], flush=True)
 
 
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('prepare', 'simulate', 'build'))
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
     parser.add_argument('--output')
+    parser.add_argument('--boot-curves', action='store_true', help='write baked-in curve data into empty BRAM before admitting frames')
     args = parser.parse_args()
+    if args.boot_curves and not args.scene_radii:
+        parser.error('--boot-curves requires --scene-radii with prepare, simulate or build')
     if args.output is None:
         args.output = ('amber_components_original_corners_1080p60' if args.scene_radii
                        else 'amber_components_fixed_radius_checkpoint')
@@ -124,7 +128,7 @@ def main():
         image, entrants, peak = compile_fixed_scene(scene, font)
         if peak > 8:
             raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves)
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return

@@ -15,6 +15,8 @@ from hardware.font_v2.types import packed_font_config_t
 from fpga.demand_compile import decode_scene
 from fpga.board import write_video
 from fpga.demand_fixed_banks import make_fixed_producer
+from fpga.demand_curve_boot import make_curve_boot
+from fpga.demand_loader import demand_load_t
 from fpga.demand_row_handoff import make_row_writer, row_request_t
 from fpga.moving_scanout import make_moving_scanout
 import fpga.moving_packet_memory as packets
@@ -35,12 +37,36 @@ FONT_MATCH = int(not _image.texts or _image.font_layout == font_layout_signature
 _fixed_scene = Path(__file__).with_name('fixed-radius-entrants.json')
 _fixed_entrants = tuple(json.loads(_fixed_scene.read_text()))
 _curve_asset = Path(__file__).with_name('corner-deltas.json')
-if _curve_asset.is_file():
-    _curves = json.loads(_curve_asset.read_text())
-    _producer = make_fixed_producer(_image, _fixed_entrants,
-        tuple(_curves['words']), _curves['max_left_step'])
+_curves = json.loads(_curve_asset.read_text()) if _curve_asset.is_file() else None
+_boot_write = bool(_curves and _curves.get('boot_write',False))
+boot_assets: Wire[demand_load_t]
+boot_ready: Wire[uint1_t]
+boot_permit: AsyncWire[uint1_t]
+
+@hw_func
+def read_curve_assets() -> demand_load_t:
+    return boot_assets
+
+
+@hw_func
+def no_curve_boot() -> demand_load_t:
+    return demand_load_t(ready=1,error=0,palette_write=0,edge_write=0,
+        text_write=0,codepoint_write=0,index=0,data=0,edge_count=0,
+        text_count=0,codepoint_count=0,font_layout=0,curve_write=0)
+
+
+if _boot_write:
+    _boot = make_curve_boot(_curves['words'])
+    _producer = make_fixed_producer(_image,_fixed_entrants,None,
+        _curves['max_left_step'],curve_assets_reader=read_curve_assets)
 else:
-    _producer = make_fixed_producer(_image, _fixed_entrants)
+    _boot = no_curve_boot
+
+    if _curves is not None:
+        _producer = make_fixed_producer(_image, _fixed_entrants,
+            tuple(_curves['words']), _curves['max_left_step'])
+    else:
+        _producer = make_fixed_producer(_image, _fixed_entrants)
 _render = make_row_writer(_image, shared_memory=False, packed=True, producer=_producer)
 _scanout = make_moving_scanout(_image.palette,
     packet_readers=(packets.packet_low, packets.packet_mid, packets.packet_high))
@@ -76,6 +102,14 @@ def board_clocks():
 
 
 @MAIN(74.25)
+def initialize_curves():
+    assets = _boot()
+    boot_assets = assets
+    boot_ready = assets.ready
+    boot_permit = assets.ready
+
+
+@MAIN(74.25)
 def demand_font_memory():
     result = _font(_font.p0_in_t(addr=font_request_a, wr_data=0,
         wr_en=0, valid=font_read_enable), _font.p1_in_t(addr=font_request_b, valid=font_read_enable))
@@ -108,7 +142,7 @@ def render_components():
     row: uint11_t = row_sample
     row_sample = request.row
     token: uint1_t = synchronize_bit(request.token)
-    render = _render(row, token, uint1_t(FONT_MATCH), uint10_t(EDGE_COUNT), config,
+    render = _render(row, token, uint1_t(FONT_MATCH) & boot_ready, uint10_t(EDGE_COUNT), config,
         text_response, font_response_a, font_response_b)
     packets.write_packets(video_memory_clock, render.address, render.packet, render.write)
     text_request = render.text_address
@@ -124,6 +158,7 @@ def scan_components():
     video: Reg[vga_12bpp_t]
     write_video(video)
     locked: uint1_t = synchronize_clock_lock(pixel_locked)
-    scan = _scanout(_timing(), locked, completed, success)
+    ready: uint1_t = synchronize_bit(boot_permit)
+    scan = _scanout(_timing(), locked & ready, completed, success)
     request = scan.request
     video = scan.output.video

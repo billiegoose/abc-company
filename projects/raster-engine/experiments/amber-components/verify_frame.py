@@ -18,20 +18,22 @@ single_clock_driver = compiled.driver_source
 
 def dual_clock_driver(verilog):
     assert 'input clk_74p25;' in verilog and 'input clk_148p5;' in verilog
-    assert 'input fpga_demand_capture_scan_components_test_pixel_clock;' in verilog
+    port = next(name for name in ('fpga_demand_capture_scan_components_test_pixel_clock',
+                                 'fpga_rounded_top_scan_components_test_pixel_clock')
+                if f'input {name};' in verilog)
     driver = single_clock_driver(verilog.replace('input clk_74p25;', 'wire clk_74p25;'))
     old = '  dut.clk_148p5=0; dut.eval();\n  dut.clk_148p5=1; dut.eval();'
     assert old in driver
     # The read clock is the actual pixel edge, while the render edge runs
     # halfway between alternating pixel edges. The row protocol must work
     # without relying on the two clock trees' relative phase.
-    return driver.replace(old, '''  dut.clk_148p5=0;
-  dut.fpga_demand_capture_scan_components_test_pixel_clock=0;
+    return driver.replace(old, f'''  dut.clk_148p5=0;
+  dut.{port}=0;
   dut.eval();
   dut.clk_74p25=(cycle & 1) == 0;
   dut.eval();
   dut.clk_148p5=1;
-  dut.fpga_demand_capture_scan_components_test_pixel_clock=1;
+  dut.{port}=1;
   dut.eval();''')
 
 

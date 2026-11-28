@@ -61,3 +61,36 @@ The original-radius build matched all 2,073,600 RGB444 pixels in HDL
 simulation. One RAMB18 holds the curve deltas. Routed setup margin was
 +0.53 ns at 148.5 MHz and +3.25 ns at 74.25 MHz, with zero reported hold
 violations.
+
+## Writable curve BRAM checkpoint
+
+The `--boot-curves` experiment isolates runtime curve memory writes from
+flash and full-scene replacement. The original scene assets remain baked
+into the bitstream. A configuration-initialized source emits all 1,024
+two-bit curve entries into an initially zero-filled writable curve BRAM.
+Rendering is not admitted until the last write has retired.
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py simulate --scene-radii --boot-curves --output amber_curve_boot_simulation
+python3 projects/raster-engine/experiments/amber-components/build.py build --scene-radii --boot-curves --output amber_curve_boot_board --seed 1
+```
+
+Qualified November 28, 2026:
+
+- Native tests verified ordered, exactly-once initialization before READY
+  and read-first equivalence of the two-bit writable dual-port memory.
+- Compiled two-clock HDL simulation matched all 2,073,600 RGB444 pixels.
+- The coarse netlist contains a zero-initialized 1,024 x 2 memory with two
+  read ports and one write port. The mapped destination occupies one
+  RAMB18E1, with no parity-lane or cascade connections.
+- Resources: 5,031 LUTs, 4,397 flip-flops, ten RAMB36 and two RAMB18.
+- Placement seed 2 failed hold timing on a packet memory write path.
+  Rerouting the same mapped netlist with seed 1 achieved 170.01 MHz pixel
+  and 90.88 MHz renderer setup limits, with zero reported hold violations.
+- Qualified bitstream: `amber_curve_boot_v3_seed1/amber-components-scene-radii-1080p60-basys3.bit`,
+  SHA-256 `c9500c92a1a71da4818357a4c9a6c26e7f2ca9b731744d9e41c99780850583e7`.
+- SRAM programming succeeded, and the operator visually confirmed the
+  original rounded scene rendered correctly on the physical monitor.
+  This is a visual hardware check, not a physical pixel-by-pixel capture.
+
+The next experiment changes only the curve initialization source to flash.

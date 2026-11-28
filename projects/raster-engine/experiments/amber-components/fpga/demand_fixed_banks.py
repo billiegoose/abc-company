@@ -3,6 +3,7 @@
 from pypeline import *
 from hardware.font_v2.types import packed_font_config_t
 from fpga.demand_compile import HEIGHT
+from fpga.demand_loader import demand_load_t
 from fpga.demand_fixed_profile import INSETS, MAX_LEFT_STEP
 from fpga.demand_producer import make_demand_producer
 from fpga.demand_x import x_pixels_t
@@ -38,18 +39,20 @@ class fixed_banks_status_t(NamedTuple):
     response: bank_edge_response_t
 
 
-def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
-    entry, _ = make_data_ram(uint56_t, 512, ports=('r',), init=entrants)
+def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False):
+    entry, _ = make_data_ram(uint56_t, 512, ports=('rw',), init=entrants)
     a, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     b, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
-    entry_count = len(entrants)
-    use_curves = int(curve_deltas is not None)
+    entry_count = len(entrants or ())
+    writable = int(runtime)
+    curve_writable = int(runtime or curve_runtime)
+    use_curves = int(curve_writable or curve_deltas is not None)
     use_fixed = 1 - use_curves
-    curve_rom, _ = make_data_ram(uint2_t, 1024, ports=('r', 'r'), init=curve_deltas)
+    curve_rom, _ = make_data_ram(uint2_t, 1024, ports=('rw', 'r'), init=curve_deltas)
 
     @hw_func
     def banks(start: uint1_t, target: uint11_t, source_count: uint10_t,
-              read: uint1_t, address: uint9_t, owner: uint11_t) -> fixed_banks_status_t:
+              read: uint1_t, address: uint9_t, owner: uint11_t, assets: demand_load_t) -> fixed_banks_status_t:
         # States 2–7 are one certified successor step. Scene profiles insert
         # state 8 after the BRAM lookup at state 4 to apply its response.
         phase: Reg[uint4_t] = 0
@@ -103,7 +106,15 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
         br = b(b.p0_in_t(addr=address_b, wr_data=data_b, wr_en=write & destination,
                          valid=(write & destination) | (issue & (~destination))),
                b.p1_in_t(addr=address, valid=read & uint1_t(owner)))
-        er = entry(entry.p0_in_t(addr=uint9_t(index), valid=1))
+        entry_address: uint9_t = uint9_t(index)
+        total_entries: uint10_t = uint10_t(entry_count)
+        entry_write: uint1_t = uint1_t(writable) & assets.edge_write
+        if uint1_t(writable):
+            total_entries = assets.edge_count
+        if entry_write:
+            entry_address = uint9_t(assets.index)
+        er = entry(entry.p0_in_t(addr=entry_address, valid=1,
+            wr_en=entry_write, wr_data=uint56_t(assets.data)))
         returned: uint56_t = br.p0.rd_data
         valid: uint1_t = br.p0.valid
         if destination:
@@ -125,8 +136,13 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
             below: uint11_t = bottom - 1 - old_row
             pair: uint10_t = uint10_t(uint4_t(prior[21:16])) << 6
             lookup: uint1_t = (state == 4) & have_prior & (~prior[15])
+            curve_address: uint10_t = pair | uint10_t(uint5_t(above))
+            curve_write: uint1_t = uint1_t(curve_writable) & assets.curve_write
+            if curve_write:
+                curve_address = uint10_t(assets.index)
             insets = curve_rom(
-                curve_rom.p0_in_t(addr=pair | uint10_t(uint5_t(above)), valid=lookup),
+                curve_rom.p0_in_t(addr=curve_address, valid=lookup | curve_write,
+                    wr_en=curve_write, wr_data=uint2_t(assets.data)),
                 curve_rom.p1_in_t(addr=pair | 32 | uint10_t(uint5_t(below)), valid=lookup))
             shrink: uint11_t = 0
             grow: uint11_t = 0
@@ -176,7 +192,7 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
             prior_word = returned
             has_prior = pending & valid
             entrant_word = er.p0.rd_data
-            entrant_ready = er.p0.valid & (index < entry_count) & (er.p0.rd_data[32:22] == old_row)
+            entrant_ready = er.p0.valid & (index < total_entries) & (er.p0.rd_data[32:22] == old_row)
             if pending != valid:
                 fault = 1
             phase = 4
@@ -208,9 +224,23 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
     return banks
 
 
-def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
-    banks = make_fixed_banks(entrants, curve_deltas, left_step)
+def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, assets_reader=None, curve_assets_reader=None):
+    runtime = assets_reader is not None
+    if runtime and curve_assets_reader is not None:
+        raise ValueError("choose full-scene or curve-only loading")
+    banks = make_fixed_banks(entrants, curve_deltas, left_step, runtime=runtime,
+                            curve_runtime=curve_assets_reader is not None)
     compose = make_demand_producer(image, packed=True, banked=True)
+    reject_upload = int(not runtime)
+    if curve_assets_reader is not None:
+        read_assets = curve_assets_reader
+    elif assets_reader is None:
+        @hw_func
+        def read_assets() -> demand_load_t:
+            result: demand_load_t = 0
+            return result
+    else:
+        read_assets = assets_reader
 
     @hw_func
     def produce(row: uint11_t, edge_count: uint10_t, upload: y_upload_t,
@@ -226,6 +256,7 @@ def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_S
         owner_count: Reg[uint10_t] = 0
         fault: Reg[uint1_t] = 0
         old_fault: uint1_t = fault
+        first_kind: Reg[uint4_t] = 0
         current_row: uint11_t = owner
         current_count: uint10_t = owner_count
         bootstrap: uint1_t = ready & start & (row == 0)
@@ -243,10 +274,13 @@ def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_S
 
         read: Feedback[uint1_t]
         address: Feedback[uint9_t]
-        status = banks(prime | build_next, target, source_count, read, address, owner)
+        assets = read_assets()
+        status = banks(prime | build_next, target, source_count, read, address, owner, assets)
         # The capture scene is immutable. A row and its outstanding reads
         # retire normally before a following dispatch can reuse its bank.
-        result = compose(current_row, current_count, upload, config, 1,
+        text_upload = y_upload_t(enable=upload.enable | assets.text_write, kind=upload.kind | assets.text_write,
+            index=uint9_t(assets.index), data=assets.data)
+        result = compose(current_row, current_count, text_upload, config, 1,
                          text, font_a, font_b, dispatch, 0, take, 0, 0, status.response)
         read = result.read
         address = result.address
@@ -265,10 +299,20 @@ def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_S
             prepared = 1
             prepared_row = status.row
             prepared_count = status.count
-        if (status.fault | result.pixels.error | upload.enable |
-                (ready & start & (~(prime | dispatch)))):
+        schedule_error: uint1_t = (upload.enable & uint1_t(reject_upload)) | (ready & start & (~(prime | dispatch)))
+        kind: uint4_t = first_kind
+        if not old_fault:
+            if status.fault:
+                kind = 2
+            elif result.pixels.error:
+                kind = result.pixels.fault_kind
+            elif schedule_error:
+                kind = 5
+        if status.fault | result.pixels.error | schedule_error:
             fault = 1
+            first_kind = kind
         pixels: x_pixels_t = result.pixels
         pixels.error = result.pixels.error | status.fault | old_fault
+        pixels.fault_kind = kind
         return pixels
     return produce

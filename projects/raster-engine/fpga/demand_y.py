@@ -33,6 +33,7 @@ class y_command_t(NamedTuple):
     command: x_command_t
     done: uint1_t
     error: uint1_t
+    fault_kind: uint4_t
 
 
 @struct
@@ -184,7 +185,7 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
                          row: uint11_t, active: uint1_t, reset: uint1_t, take: uint1_t,
                          upload_address: uint6_t, upload_data: uint72_t,
                          upload_enable: uint1_t) -> span_resolver_t:
-            return span_resolver_t(ready=0,valid=0,done=0,error=0,
+            return span_resolver_t(ready=0,valid=0,done=0,error=0,fault_kind=0,
                 command=x_command_t(op=END,length=0,layer=0,background=0,
                     text_start=0,text_end=0,text_width=0,skip=0,row_y=0))
 
@@ -298,10 +299,13 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
         merged_length: Reg[uint11_t] = 0
         advance_frontier: Reg[uint1_t] = 0
         fault: Reg[uint1_t] = 0
+        kind: Reg[uint4_t] = 0
+        old_kind: uint4_t = kind
         state: uint5_t = phase
         saved_command: x_command_t = command
         saved_held: x_command_t = held
-        saved_fault: uint1_t = fault | edge_read_fault
+        saved_read_fault: uint1_t = edge_read_fault
+        saved_fault: uint1_t = fault | saved_read_fault
         saved_edge: uint25_t = edge
         saved_descriptor: uint72_t = descriptor
         saved_boundary: uint11_t = boundary
@@ -384,6 +388,8 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
                 if take_edge:
                     if not in_range:
                         fault = 1
+                        if not saved_fault:
+                            kind = 10
                     elif new_boundary:
                         span_left = sweep_front
                         span_right = next_x
@@ -396,6 +402,8 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
                     # an ordinary snapshot. Never generate a zero-width span.
                     if (overlap.solids != 1) | (overlap.texts != 0):
                         fault = 1
+                        if not saved_fault:
+                            kind = 11
                     if sweep_front == 1920:
                         sweep_finished = 1
                     elif snapshot_room:
@@ -460,6 +468,7 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
             last = 0
             fault = (edge_count > 512) | ((~uint1_t(source_is_banked)) & (edge_count > 510))
             held_valid = 0
+            kind = 3
         elif cancel | upload.enable:
             phase = 0
         elif state == 1:
@@ -610,6 +619,8 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
             phase = 0
         if overlap.error:
             fault = 1
+            if not saved_fault:
+                kind = 12
         advance_frontier = retire
         if retire:
             if banked_path:
@@ -618,10 +629,17 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
                 phase = 13
             else:
                 phase = 4
-        result: y_command_t = y_command_t(valid=valid, command=output, done=done, error=saved_fault)
+        report_kind: uint4_t = 0
+        if saved_fault:
+            report_kind = old_kind
+            if saved_read_fault:
+                report_kind = 9
+        elif resolved.error:
+            report_kind = resolved.fault_kind
+        result: y_command_t = y_command_t(valid=valid, command=output, done=done, error=saved_fault,fault_kind=report_kind)
         if banked_path:
             result = y_command_t(valid=resolved.valid,command=resolved.command,
-                done=resolved.done,error=saved_fault | resolved.error)
+                done=resolved.done,error=saved_fault | resolved.error,fault_kind=report_kind)
         return bank_y_status_t(output=result,read=issued_edge_valid & enabled,address=issued_edge)
     if banked:
         return produce

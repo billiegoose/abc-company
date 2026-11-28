@@ -20,6 +20,7 @@ HARDWARE_SOURCES = {'__init__.py', 'board.py', 'format.py', 'image.py', 'loader.
     'scene_dynamic.py', 'scene_live.py', 'scene_assets.py', 'asset_probe.py', 'scene_top.py', 'scene_capture.py', 'scene_boot_capture.py', 'scene_diagnostics.py'}
 
 HARDWARE_SOURCES |= {p.name for p in (ROOT/'fpga').glob('demand*.py')}
+HARDWARE_SOURCES |= {'endpoint_frontier.py', 'endpoint_sort.py', 'geometry_memory.py', 'rounded_format.py', 'composition_cost.py'}
 
 
 def read_timing(path):

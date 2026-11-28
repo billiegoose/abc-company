@@ -25,6 +25,7 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_demand_engine.DemandEngineHardwareTests',
             'fpga.test_demand_loader.DemandLoaderHardwareTests',
             'fpga.test_demand_assets.DemandAssetHardwareTests',
+            'fpga.test_geometry_memory.GeometryMemoryHardwareTests',
             'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests']
 
 
@@ -43,13 +44,18 @@ def main():
     modes.add_argument('--software', action='store_true')
     modes.add_argument('--hardware', action='store_true')
     modes.add_argument('--native-child', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--native-test', action='append', metavar='NAME')
     args = parser.parse_args()
+    if args.native_test and not (args.hardware or args.native_child):
+        parser.error('--native-test requires --hardware')
+    if args.native_test and any(not any(name == test or name.startswith(test+'.') for test in HARDWARE) for name in args.native_test):
+        parser.error('--native-test must name a registered native test class or method')
     if args.native_child:
         from functools import lru_cache
         import pypeline as p
         p.make_uint_t = lru_cache(maxsize=None)(p.make_uint_t)
         p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
-        return run_suite(HARDWARE)
+        return run_suite(args.native_test or HARDWARE)
     if not args.hardware:
         subprocess.run(['bun', 'test'], cwd=PROJECT, check=True)
         # The native suite below runs in another process/environment.
@@ -77,6 +83,8 @@ def main():
         cmd += ['nix', '--extra-experimental-features', 'nix-command flakes',
                 'develop', 'path:/workspace/toolchain#simulation', '--command',
                 'python3', '/anana/projects/raster-engine/scripts/test.py', '--native-child']
+        for name in args.native_test or ():
+            cmd.extend(['--native-test', name])
         return subprocess.call(cmd)
     return 0
 

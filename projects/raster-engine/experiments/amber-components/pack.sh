@@ -10,7 +10,7 @@ import sys
 mode=sys.argv[1]
 expected={'60':148.5,'30':74.25}[mode]
 d=json.loads(Path(f'fixed-{mode}-timing.json').read_text())
-if set(d['fmax']) != {'clk_74p25', 'clk_148p5'} or any(abs(d['fmax'][n]['constraint']-f) >= 0.002 for n,f in [('clk_74p25',74.25),('clk_148p5',expected)]):
+if not {'clk_74p25', 'clk_148p5'}.issubset(d['fmax']) or any(abs(d['fmax'][n]['constraint']-f) >= 0.002 for n,f in [('clk_74p25',74.25),('clk_148p5',expected)]):
     raise SystemExit('Routed report lacks the required pixel clock constraint')
 for name,clock in d['fmax'].items():
     if clock['achieved'] < clock['constraint']:

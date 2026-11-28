@@ -222,6 +222,7 @@ class DemandYHardwareTests(unittest.TestCase):
                     else:
                         response = response._replace(**{wrong:int(getattr(response,wrong))+1})
                 if result.output.error:
+                    self.assertEqual(int(result.output.fault_kind),9,wrong)
                     break
             else:
                 self.fail(f'{wrong} response was not rejected')

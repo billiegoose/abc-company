@@ -25,7 +25,7 @@ class CurveScene:
         return 9 + 7*self.max_steps
 
 
-def compile_curve_scene(scene, font):
+def compile_curve_scene(scene, font, *, left_step=None):
     """Preserve engine-normalized corner values and certify the 8-slot bank."""
     pairs = {(0, 0): 0}
     shape_pairs = {}
@@ -43,7 +43,26 @@ def compile_curve_scene(scene, font):
     radii = tuple(sorted({radius for pair in pairs for radius in pair if radius}))
     if radii and radii[-1] > 31:
         raise ValueError('Curve ROM supports radii through 31 pixels')
-    profiles = {radius: circle_insets(radius) + [0]*(32-radius) for radius in (0, *radii)}
+    supplied = scene.get('precomputedCurves')
+    inputs = {}
+    if supplied is not None:
+        if not isinstance(supplied, dict) or supplied.get('version') != 1 or not isinstance(supplied.get('profiles'), list):
+            raise ValueError('Invalid precomputed curve section')
+        previous = 0
+        for item in supplied['profiles']:
+            radius, insets = item['radius'], item['insets']
+            if (type(radius) is not int or not previous < radius <= 2047 or
+                    not isinstance(insets, list) or len(insets) != radius or
+                    any(type(n) is not int for n in insets) or insets != circle_insets(radius)):
+                raise ValueError('Invalid or stale precomputed curve profile')
+            inputs[radius] = insets
+            previous = radius
+        if not set(radii).issubset(inputs):
+            raise ValueError('Precomputed curve section is missing a required radius')
+    profiles = {0: [0]*32}
+    for radius in radii:
+        profile = inputs[radius] if supplied is not None else circle_insets(radius)
+        profiles[radius] = profile + [0]*(32-radius)
     deltas = []
     for top, bottom in pairs:
         upper, lower = profiles[top], profiles[bottom]
@@ -51,9 +70,13 @@ def compile_curve_scene(scene, font):
         # the profile backward. Distance 0 at the top is handled by entry.
         deltas.extend((0, *(old-new for old, new in zip(upper, upper[1:]))))
         deltas.extend((*(new-old for new, old in zip(lower, lower[1:])), 0))
-    left_step = max(deltas)
-    if left_step > 3:
+    movement = max(deltas)
+    if movement > 3:
         raise ValueError('Curve ROM deltas must fit in two bits')
+    if left_step is None:
+        left_step = movement
+    if not movement <= left_step <= 3:
+        raise ValueError('Frontier movement bound does not cover the curve table')
 
     def advance_x(key, row):
         x = key >> 45

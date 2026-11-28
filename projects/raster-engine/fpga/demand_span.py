@@ -46,6 +46,7 @@ class span_resolver_t(NamedTuple):
     command: x_command_t
     done: uint1_t
     error: uint1_t
+    fault_kind: uint4_t
 
 
 @hw_func
@@ -88,6 +89,8 @@ def make_span_resolver(sources):
         held_valid: Reg[uint1_t] = 0
         terminal: Reg[uint2_t] = 0
         fault: Reg[uint1_t] = 0
+        kind: Reg[uint4_t] = 0
+        old_kind: uint4_t = kind
         g: span_group_t = group_data
         gv: uint1_t = group_valid
         s: span_selected_t = selected_data
@@ -136,6 +139,7 @@ def make_span_resolver(sources):
             held_valid = 0
             terminal = 0
             fault = 0
+            kind = 0
         else:
             if accept:
                 group_data = span_group_t(span=span,
@@ -163,6 +167,8 @@ def make_span_resolver(sources):
                 if p.has_text:
                     if not response.valid:
                         fault = 1
+                        if not old_fault:
+                            kind = 13
                     elif word[66:61] > p.layer:
                         difference: int14_t = int14_t(row)-int14_t(int13_t(word[60:48]))
                         offset: int14_t = int14_t(p.left)-int14_t(int13_t(word[36:24]))
@@ -171,6 +177,8 @@ def make_span_resolver(sources):
                             lead = p.left-TEXT_LEAD
                         if (difference < 0) | (difference >= 32) | (offset < 0) | (offset > 1920):
                             fault = 1
+                            if not old_fault:
+                                kind = 14
                         command = x_command_t(op=TEXT,length=p.right-p.left,
                             layer=word[66:61],background=p.layer,
                             text_start=word[11:0],text_end=word[23:12],
@@ -179,6 +187,8 @@ def make_span_resolver(sources):
                         style = uint13_t(1 << 12) | (uint13_t(p.source) << 6) | uint13_t(p.layer)
                 if (p.left >= p.right) | (n == 4):
                     fault = 1
+                    if not old_fault:
+                        kind = 15
                 commands[t] = command
                 styles[t] = style
                 tail = t+1
@@ -198,9 +208,11 @@ def make_span_resolver(sources):
             elif drained & (~hv) & (state == 0):
                 # A valid viewport always produces at least one span.
                 fault = 1
+                if not old_fault:
+                    kind = 15
                 terminal = 1
             elif (state == 1) & take:
                 terminal = 2
         return span_resolver_t(ready=ready,valid=emit | ((state == 1) & enabled),
-            command=output,done=(state == 2) & enabled,error=old_fault & enabled)
+            command=output,done=(state == 2) & enabled,error=old_fault & enabled,fault_kind=old_kind)
     return resolve

@@ -80,12 +80,17 @@ def make_demand_producer(image=None, shared_memory=False, *, packed=False, banke
         request_cancel = cancel | (~ready)
         request_ready = ready
         active: uint1_t = ready & (~start) & (~cancel) & (~local_start) & (~local_cancel)
+        fault_kind: uint4_t = 0
+        if active & generated.error:
+            fault_kind = generated.fault_kind
+        elif active & pixels.error:
+            fault_kind = 4
         result = x_pixels_t(command_ready=0, text_address=pixels.text_address,
             font_address_a=pixels.font_address_a, font_address_b=pixels.font_address_b,
             valid=pixels.valid & active, bits=pixels.bits, count=pixels.count,
             layer=pixels.layer, background=pixels.background, x=pixels.x,
             done=pixels.done & active, error=(pixels.error | generated.error) & active,
-            font_enable=pixels.font_enable & active)
+            font_enable=pixels.font_enable & active, fault_kind=fault_kind)
         return bank_producer_status_t(pixels=result, read=source.read & active,
             address=source.address)
     if banked:

@@ -45,6 +45,7 @@ class x_pixels_t(NamedTuple):
     done: uint1_t
     error: uint1_t
     font_enable: uint1_t = 0
+    fault_kind: uint4_t = 0
 
 
 @hw_func
@@ -241,4 +242,5 @@ def execute_x(command: x_command_t, command_valid: uint1_t,
     return x_pixels_t(command_ready=asking, text_address=text.text_address,
         font_address_a=text.font_address_a, font_address_b=text.font_address_b,
         valid=offer, bits=bits, count=count, layer=layer, background=background,
-        x=old_produced, done=old_finished, error=old_fault)
+        x=old_produced, done=old_finished, error=old_fault,
+        font_enable=uint1_t(0), fault_kind=uint4_t(0))

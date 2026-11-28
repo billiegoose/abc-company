@@ -1,0 +1,83 @@
+"""Logical and cycle parity for padded whole-word synchronous memories."""
+import random
+import unittest
+from fpga.test_hardware import AVAILABLE, HardwareTests as _Base
+
+if AVAILABLE:
+    import pypeline as p
+    from fpga.geometry_memory import make_data_ram,padded_word
+    from ram import make_ram
+
+
+@unittest.skipUnless(AVAILABLE,'requires pinned native runtime')
+class GeometryMemoryHardwareTests(unittest.TestCase):
+    setUp = _Base.setUp
+
+    def check_memory(self,width,depth,ports):
+        rng=random.Random(width+depth)
+        elem=p.make_uint_t(width)
+        init={0:(1<<width)-1,depth-1:rng.getrandbits(width),7:rng.getrandbits(width)}
+        actor,_=make_data_ram(elem,depth,ports=ports,init=init)
+        reference,_=make_ram(elem,depth,ports=ports,read_latency=1,init=init)
+        memory=[init.get(i,0) for i in range(depth)]
+        pending=[dict(addr=0,valid=0,**({'wr_data':0,'wr_en':0} if kind!='r' else {}),
+                      **({'rd_data':0} if kind!='w' else {})) for kind in ports]
+        for cycle in range(200):
+            address=0 if cycle<4 else depth-1 if cycle<8 else rng.randrange(depth)
+            requests=[]
+            for i,kind in enumerate(ports):
+                a=address if i==0 or cycle%3==0 else rng.randrange(depth)
+                q=dict(addr=a,valid=int(cycle<8 or rng.randrange(4)!=0))
+                if kind!='r':
+                    q.update(wr_data=rng.getrandbits(width),wr_en=int(cycle%2==1))
+                requests.append(q)
+            args=[getattr(actor,f'p{i}_in_t')(**q) for i,q in enumerate(requests)]
+            actual=p.sim_call(actor,*args)
+            for i,expected in enumerate(pending):
+                result=getattr(actual,f'p{i}')
+                self.assertEqual({k:int(getattr(result,k)) for k in expected},expected,(width,ports,cycle,i))
+            pending=[dict(q,**({'rd_data':memory[q['addr']]} if kind!='w' else {})) for q,kind in zip(requests,ports)]
+            for q,kind in zip(requests,ports):
+                if kind!='r' and q['valid'] and q['wr_en']:
+                    memory[q['addr']]=q['wr_data']
+        self.assertEqual(actor.latency,reference.latency)
+        self.assertEqual(padded_word((1<<width)-1,width).bit_count(),width)
+        for i in range((width+7)//8):
+            self.assertFalse(padded_word((1<<width)-1,width)&(1<<(9*i+8)))
+
+    def test_descriptor_and_event_storage(self):
+        self.check_memory(251,256,('w','r'))
+        self.check_memory(20,512,('w','r'))
+
+    def test_dual_read_endpoint_and_curve_storage(self):
+        self.check_memory(56,512,('rw','r'))
+        self.check_memory(11,2048,('rw','r'))
+
+    def test_candidate_and_survivor_storage(self):
+        self.check_memory(112,256,('w','r'))
+        self.check_memory(56,512,('w','r'))
+
+    def test_static_and_single_port_storage(self):
+        self.check_memory(20,512,('r',))
+        self.check_memory(20,512,('rw',))
+
+    def test_curve_boot_writes_every_address_before_ready(self):
+        from fpga.demand_curve_boot import make_curve_boot
+        words = tuple((i ^ (i >> 3)) & 3 for i in range(1024))
+        boot = make_curve_boot(words)
+        writes = []
+        for cycle in range(1032):
+            status = p.sim_call(boot)
+            self.assertFalse(status.error)
+            self.assertFalse(status.edge_write or status.text_write or status.palette_write or status.codepoint_write)
+            if status.curve_write:
+                self.assertFalse(status.ready)
+                writes.append((int(status.index),int(status.data)))
+            if status.ready:
+                self.assertEqual(writes,list(enumerate(words)))
+                self.assertFalse(status.curve_write)
+        self.assertTrue(status.ready)
+        self.assertEqual(writes,list(enumerate(words)))
+
+    def test_writable_two_bit_curve_bram(self):
+        self.check_memory(2,1024,('rw','r'))

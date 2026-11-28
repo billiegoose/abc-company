@@ -37,10 +37,12 @@ elif phase=='pad':
     source=source.replace(original_assert,"assert not nw or all(c['WR_DATA'][k] == '0' for k in padding_positions)")
     namespace={'__name__':'fixed_radius_late_padder'}
     exec(compile(source,'<pad_bram_data_lanes with read-only support>','exec'),namespace)
+    live = (out.parents[1]/'live-rounded.json').is_file()
     selected=set()
     memory_attrs={}
     def matches(name):
         return (any(f'.{kind}_demand_fixed_banks' in name for kind in ('a','b','entry','curve_rom'))
+                or live and any(f'.v_cp{i}_rounded_top' in name for i in range(3))
                 or 'moving_packet_memory' in name and doc['modules']['top']['cells'][name].get('attributes',{}).get('ram_style')=='block')
     for name,cell in doc['modules']['top']['cells'].items():
         if cell['type']!='$mem_v2':
@@ -51,7 +53,7 @@ elif phase=='pad':
             attrs['ram_style']='block'
         else:
             memory_attrs[name]=attrs.pop('ram_style',None)
-    expected = 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
+    expected = 10 if live else 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
     assert len(selected)==expected, sorted(selected)
     result,report=namespace['pad_memories'](doc)
     assert {mem['name'] for mem in report}==selected
@@ -83,7 +85,7 @@ elif phase=='audit':
         active_input=sum(isinstance(x,int) for p in ('DIPADIP','DIPBDIP') for x in c.get(p,[]))
         active_output=sum(isinstance(x,int) and x in used for p in ('DOPADOP','DOPBDOP') for x in c.get(p,[]))
         cascades=sum(isinstance(x,int) for p in ('CASCADEINA','CASCADEINB') for x in c.get(p,[]))
-        font='font_demand_capture' in name
+        font=any(prefix in name for prefix in ('font_demand_capture','font_rounded_top'))
         result.append(dict(name=name,type=t,font=font,parity_inputs=active_input,
                            parity_outputs=active_output,cascades=cascades))
     counts=Counter(c['type'] for c in cells.values())
