@@ -11,6 +11,29 @@ def scene(texts=(), shapes=(), buffers=None):
 
 
 class DemandCompileTests(unittest.TestCase):
+    def test_fixed_radius_admission_rejects_unsupported_geometry(self):
+        from fpga.demand_fixed_compile import compile_fixed_scene
+        from fpga.font_v2 import load_font
+
+        rounded = dict(x=40, y=0, w=16, h=16, layer=3, radius=8)
+        font = load_font()
+        for invalid, reason in [
+            (dict(rounded, radius=7), 'uniform radius 8'),
+            (dict(rounded, x=-1), 'inside the viewport'),
+            (dict(rounded, h=15), 'at least 16'),
+        ]:
+            with self.subTest(rectangle=invalid):
+                with self.assertRaisesRegex(ValueError, reason):
+                    compile_fixed_scene(scene(shapes=[invalid]), font)
+
+    def test_fixed_radius_admission_rejects_dense_frontier(self):
+        from fpga.demand_fixed_compile import compile_fixed_scene
+        from fpga.font_v2 import load_font
+
+        rounded = dict(x=40, y=0, w=16, h=16, layer=3, radius=8)
+        with self.assertRaisesRegex(ValueError, 'exceeds 16 pending edges on row 1'):
+            compile_fixed_scene(scene(shapes=[rounded] * 17), load_font())
+
     def test_roundtrip_contains_raw_unicode_and_text_descriptors_not_glyphs(self):
         text = dict(x=-3, y=-2, w=300, h=80, layer=8, buffer_ptr='a')
         image = compile_scene(scene([text], buffers={'a': 'AV─😀\nB'}))

@@ -1,0 +1,107 @@
+import hashlib
+import json
+from pathlib import Path
+import sys
+from collections import Counter
+
+out=Path(__file__).parent/'pipelinec/top'
+root=Path(__file__).resolve().parents[3]
+phase=sys.argv[1]
+
+if phase=='coarse':
+    lines=(out/'top_yosys.ys').read_text().splitlines()
+    imports=[line for line in lines if line.startswith('ghdl ')]
+    assert len(imports)==1
+    (out/'fixed-coarse.ys').write_text(imports[0]+'\n'
+        'synth_xilinx -flatten -abc9 -nosrl -arch xc7 -top top -run begin:map_memory\n'
+        'write_rtlil fixed-coarse.il\n')
+    (out/'fixed-map.ys').write_text('read_verilog -lib -specify +/xilinx/cells_sim.v\n'
+        'read_verilog -lib +/xilinx/cells_xtra.v\n'
+        'read_json fixed-padded.json\nhierarchy -check -top top\n'
+        'setattr -set keep 1 w:* a:ASYNC_REG=TRUE %i\n'
+        'synth_xilinx -flatten -abc9 -nosrl -arch xc7 -top top -run map_memory:\n'
+        'check -assert\nwrite_json fixed-mapped.json\n')
+elif phase=='pad':
+    doc=json.loads((out/'fixed-coarse.json').read_text())
+    # Reuse the project's late BRAM padding and exact projection check. The
+    # fixed scene's read-only entrant bank has no write connection to pad.
+    source=(root/'scripts/pad_bram_data_lanes.py').read_text()
+    original_guard='or nw != 1:'
+    assert source.count(original_guard)==1
+    source=source.replace(original_guard,'or nw not in (0, 1):')
+    enable_guard='if len(enable) != width or any(b != enable[0] for b in enable):'
+    assert source.count(enable_guard)==1
+    source=source.replace(enable_guard,'if nw and (len(enable) != width or any(b != enable[0] for b in enable)):')
+    original_assert="assert all(c['WR_DATA'][k] == '0' for k in padding_positions)"
+    assert source.count(original_assert)==1
+    source=source.replace(original_assert,"assert not nw or all(c['WR_DATA'][k] == '0' for k in padding_positions)")
+    namespace={'__name__':'fixed_radius_late_padder'}
+    exec(compile(source,'<pad_bram_data_lanes with read-only support>','exec'),namespace)
+    selected=set()
+    memory_attrs={}
+    def matches(name):
+        return (any(f'.{kind}_demand_fixed_banks' in name for kind in ('a','b','entry'))
+                or 'moving_packet_memory' in name and doc['modules']['top']['cells'][name].get('attributes',{}).get('ram_style')=='block')
+    for name,cell in doc['modules']['top']['cells'].items():
+        if cell['type']!='$mem_v2':
+            continue
+        attrs=cell.setdefault('attributes',{})
+        if matches(name):
+            selected.add(name)
+            attrs['ram_style']='block'
+        else:
+            memory_attrs[name]=attrs.pop('ram_style',None)
+    assert len(selected)==6, sorted(selected)
+    result,report=namespace['pad_memories'](doc)
+    assert {mem['name'] for mem in report}==selected
+    for name,style in memory_attrs.items():
+        if style is not None:
+            result['modules']['top']['cells'][name]['attributes']['ram_style']=style
+    (out/'fixed-padded.json').write_text(json.dumps(result,separators=(',',':'))+'\n')
+    (out/'fixed-padding-audit.json').write_text(json.dumps(report,indent=2)+'\n')
+    print('Checked logical projection after padding endpoint and packet memories',flush=True)
+elif phase=='audit':
+    path=out/'fixed-mapped.json'
+    doc=json.loads(path.read_text())
+    top=doc['modules']['top']
+    cells=top['cells']
+    used={bit for c in cells.values() for p,d in c['port_directions'].items() if d=='input'
+          for bit in c['connections'][p] if isinstance(bit,int)}
+    result=[]
+    repaired=[]
+    for name,cell in cells.items():
+        t=cell['type']
+        c=cell['connections']
+        if t.startswith('FD') and c.get('D')==['x']:
+            if t!='FDSE' or c['CE']!=c['S'] or int(cell['parameters'].get('IS_S_INVERTED','0'),2):
+                raise ValueError('Undefined register input is not proved irrelevant: '+name)
+            c['D']=['0']
+            repaired.append(name)
+        if t not in ('RAMB18E1','RAMB36E1'):
+            continue
+        active_input=sum(isinstance(x,int) for p in ('DIPADIP','DIPBDIP') for x in c.get(p,[]))
+        active_output=sum(isinstance(x,int) and x in used for p in ('DOPADOP','DOPBDOP') for x in c.get(p,[]))
+        cascades=sum(isinstance(x,int) for p in ('CASCADEINA','CASCADEINB') for x in c.get(p,[]))
+        font='font_demand_capture' in name
+        result.append(dict(name=name,type=t,font=font,parity_inputs=active_input,
+                           parity_outputs=active_output,cascades=cascades))
+    counts=Counter(c['type'] for c in cells.values())
+    assert counts['MMCME2_ADV']==2
+    assert 'clk_100p0' in top['ports'] and not {'clk_74p25','clk_148p5'} & top['ports'].keys()
+    assert sum(m['font'] for m in result)==1
+    assert all(any(f'.{kind}_demand_fixed_banks' in m['name'] for m in result) for kind in ('a','b','entry'))
+    failed=[m for m in result if m['parity_inputs'] or m['cascades'] or (m['parity_outputs'] and not m['font'])]
+    report=dict(memory=result,irrelevant_fdse_inputs=repaired,
+        resources=dict(luts=sum(counts[f'LUT{i}'] for i in range(1,7))+counts['LUT6_2'],
+                       flip_flops=sum(v for k,v in counts.items() if k.startswith('FD')),
+                       ramb36=counts['RAMB36E1'],ramb18=counts['RAMB18E1'],dsp=counts['DSP48E1']),
+        verified_data_lanes=not failed)
+    (out/'fixed-pin-audit.json').write_text(json.dumps(report,indent=2)+'\n')
+    if failed:
+        raise ValueError('Unexpected BRAM parity or cascade pins: '+repr(failed))
+    # nextpnr has no interpretation for synthesis-only hierarchy records.
+    top['cells']={name:c for name,c in cells.items() if c['type']!='$scopeinfo'}
+    (out/'fixed-route-input.json').write_text(json.dumps(doc,separators=(',',':'))+'\n')
+    print('Audited all block-memory pins and verified both MMCMs',report['resources'],flush=True)
+else:
+    raise ValueError(phase)

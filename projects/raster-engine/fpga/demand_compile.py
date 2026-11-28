@@ -75,14 +75,17 @@ class DemandImage:
         return bytes(data)
 
 
-def compile_scene(scene, font=None):
-    if (scene['width'], scene['height']) != (WIDTH, HEIGHT):
-        raise ValueError('RD03 target requires 1920 x 1080')
-    font = load_font() if font is None else font
-    program = Program(scene)
+def prepare_visual_text(program, font):
+    """Shared RD03 text preparation, with clipping to the program viewport.
+
+    Return descriptor words, deduplicated Unicode storage and packed endpoints.
+    Only the scene exporter requires a fixed 1920x1080 viewport; the geometry
+    experiment can use these identical layout rules at native scene dimensions.
+    """
+    canvas_width, height = program.width, program.height
     nodes = [n for events in program.events.values() for op, n in events
-             if op == 'ENTER' and n.left < WIDTH and n.left+n.width > 0
-             and n.top < HEIGHT]
+             if op == 'ENTER' and n.left < canvas_width and n.left+n.width > 0
+             and n.top < height]
     text_nodes = sorted((n for n in nodes if n.text), key=lambda n: (n.layer, n.order))
     codepoints, texts, snapshots, edges = [], [], {}, []
     for n in text_nodes:
@@ -91,7 +94,7 @@ def compile_scene(scene, font=None):
         points = snapshot(program.buffers, n.pointer, n.length)
         for row, (first, end, width) in enumerate(visual_lines(points, n.width, font)):
             top = n.top+row*GLYPH_HEIGHT
-            bottom = min(HEIGHT, top+GLYPH_HEIGHT, n.top+n.height)
+            bottom = min(height, top+GLYPH_HEIGHT, n.top+n.height)
             if top >= bottom:
                 break
             if not width or bottom <= 0 or n.left+width <= 0:
@@ -107,7 +110,20 @@ def compile_scene(scene, font=None):
                 raise ValueError('RD03 exceeds 64 visual TEXT lines')
             texts.append(pack_text(base+first, base+end, n.left, width, top, n.layer))
             edges.append(pack_edge(max(0, n.left), n.layer, True, True, source, max(0, top), bottom))
-            edges.append(pack_edge(min(WIDTH, n.left+width), n.layer, False, True, source, max(0, top), bottom))
+            edges.append(pack_edge(min(canvas_width, n.left+width), n.layer, False, True, source, max(0, top), bottom))
+    return tuple(texts), tuple(codepoints), tuple(edges)
+
+
+def compile_scene(scene, font=None):
+    if (scene['width'], scene['height']) != (WIDTH, HEIGHT):
+        raise ValueError('RD03 target requires 1920 x 1080')
+    font = load_font() if font is None else font
+    program = Program(scene)
+    nodes = [n for events in program.events.values() for op, n in events
+             if op == 'ENTER' and n.left < WIDTH and n.left+n.width > 0
+             and n.top < HEIGHT]
+    texts, codepoints, text_edges = prepare_visual_text(program, font)
+    edges = list(text_edges)
     for n in nodes:
         if not n.text:
             top, bottom = max(0, n.top), min(HEIGHT, n.top+n.height)

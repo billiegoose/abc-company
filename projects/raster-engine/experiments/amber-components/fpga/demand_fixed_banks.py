@@ -1,0 +1,247 @@
+# pyright: reportInvalidTypeForm=none
+"""Fixed-radius frontier builder with independently readable endpoint banks."""
+from pypeline import *
+from hardware.font_v2.types import packed_font_config_t
+from fpga.demand_compile import HEIGHT
+from fpga.demand_fixed_profile import INSETS, MAX_LEFT_STEP
+from fpga.demand_producer import make_demand_producer
+from fpga.demand_x import x_pixels_t
+from fpga.demand_y import bank_edge_response_t, y_upload_t
+from fpga.endpoint_frontier import END_OF_ROW, endpoint_frontier, frontier_request_t
+from fpga.endpoint_sort import uint56_t
+from fpga.geometry_memory import make_data_ram
+
+PROFILE_WORD = sum(inset << (3*i) for i, inset in enumerate(INSETS))
+LOW_FIELDS = (1 << 45) - 1
+
+
+@hw_func
+def fixed_inset(row: uint11_t, top: uint11_t, bottom: uint11_t) -> uint3_t:
+    upper: uint11_t = row - top
+    lower: uint11_t = bottom - 1 - row
+    distance: uint11_t = upper
+    if lower < upper:
+        distance = lower
+    shift: uint5_t = (uint5_t(uint3_t(distance)) << 1) + uint5_t(uint3_t(distance))
+    inset: uint3_t = 0
+    if distance < 8:
+        inset = uint3_t(uint24_t(PROFILE_WORD) >> shift)
+    return inset
+
+
+@struct
+class fixed_banks_status_t(NamedTuple):
+    done: uint1_t
+    row: uint11_t
+    count: uint10_t
+    fault: uint1_t
+    response: bank_edge_response_t
+
+
+def make_fixed_banks(entrants):
+    entry, _ = make_data_ram(uint56_t, 512, ports=('r',), init=entrants)
+    a, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
+    b, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
+    entry_count = len(entrants)
+
+    @hw_func
+    def banks(start: uint1_t, target: uint11_t, source_count: uint10_t,
+              read: uint1_t, address: uint9_t, owner: uint11_t) -> fixed_banks_status_t:
+        # State 1 begins the frontier. States 2–7 are one certified step:
+        # BRAM request, capture, inset evaluation, compare, merge, and write.
+        phase: Reg[uint3_t] = 0
+        row: Reg[uint11_t] = 0
+        limit: Reg[uint10_t] = 0
+        cursor: Reg[uint10_t] = 0
+        pending: Reg[uint1_t] = 0
+        written: Reg[uint10_t] = 0
+        next_entry: Reg[uint10_t] = 0
+        response_row: Reg[uint11_t] = 0
+        bad: Reg[uint1_t] = 0
+        prior_word: Reg[uint56_t] = 0
+        has_prior: Reg[uint1_t] = 0
+        entrant_word: Reg[uint56_t] = 0
+        entrant_ready: Reg[uint1_t] = 0
+        arrival: Reg[uint56_t] = 0
+        arrival_kept: Reg[uint1_t] = 0
+        arrival_floor: Reg[uint12_t] = 0
+        outgoing: Reg[uint56_t] = 0
+        queued_write: Reg[uint1_t] = 0
+        finished: Reg[uint1_t] = 0
+        state: uint3_t = phase
+        destination: uint1_t = uint1_t(row)
+        old_row: uint11_t = row
+        index: uint10_t = next_entry
+        count: uint10_t = written
+        reply_row: uint11_t = response_row
+        prior: uint56_t = prior_word
+        have_prior: uint1_t = has_prior
+        output_key: uint56_t = outgoing
+        fault: uint1_t = bad
+        done: uint1_t = (state == 7) & finished & (~fault)
+        issue: uint1_t = (state == 2) & (cursor < limit)
+        write: uint1_t = (state == 7) & queued_write & (~fault)
+        address_a: uint9_t = uint9_t(cursor)
+        address_b: uint9_t = uint9_t(written)
+        if not destination:
+            address_a = uint9_t(written)
+            address_b = uint9_t(cursor)
+        data_a: uint56_t = 0
+        data_b: uint56_t = 0
+        if destination:
+            data_b = output_key
+        else:
+            data_a = output_key
+        ar = a(a.p0_in_t(addr=address_a, wr_data=data_a, wr_en=write & (~destination),
+                         valid=(write & (~destination)) | (issue & destination)),
+               a.p1_in_t(addr=address, valid=read & (~uint1_t(owner))))
+        br = b(b.p0_in_t(addr=address_b, wr_data=data_b, wr_en=write & destination,
+                         valid=(write & destination) | (issue & (~destination))),
+               b.p1_in_t(addr=address, valid=read & uint1_t(owner)))
+        er = entry(entry.p0_in_t(addr=uint9_t(index), valid=1))
+        returned: uint56_t = br.p0.rd_data
+        valid: uint1_t = br.p0.valid
+        if destination:
+            returned = ar.p0.rd_data
+            valid = ar.p0.valid
+        response = bank_edge_response_t(valid=ar.p1.valid, key=ar.p1.rd_data,
+                                         row=reply_row, frame=0, generation=0)
+        if uint1_t(reply_row):
+            response = bank_edge_response_t(valid=br.p1.valid, key=br.p1.rd_data,
+                                             row=reply_row, frame=0, generation=0)
+        response_row = owner
+
+        previous_x: uint11_t = prior[55:45]
+        top: uint11_t = prior[32:22]
+        bottom: uint11_t = prior[43:33]
+        x: uint11_t = previous_x
+        if prior[16] & (~prior[15]):
+            old_inset = fixed_inset(old_row - 1, top, bottom)
+            new_inset = fixed_inset(old_row, top, bottom)
+            if prior[44]:
+                x = previous_x + uint11_t(new_inset) - uint11_t(old_inset)
+            else:
+                x = previous_x + uint11_t(old_inset) - uint11_t(new_inset)
+        floor: uint12_t = END_OF_ROW
+        if have_prior:
+            floor = 0
+            if previous_x >= MAX_LEFT_STEP:
+                floor = uint12_t(previous_x) - MAX_LEFT_STEP
+        sorted_step = endpoint_frontier(frontier_request_t(begin=state == 1,
+            compare=(state == 5) & (~fault), apply=(state == 6) & (~fault),
+            floor=arrival_floor, keep=arrival_kept, survivor=arrival,
+            has_entrant=entrant_ready, entrant=entrant_word))
+
+        if start & (state == 0):
+            row = target
+            limit = source_count
+            cursor = 0
+            written = 0
+            phase = 1
+            if target == 0:
+                next_entry = 0
+        elif state == 1:
+            phase = 2
+        elif state == 2:
+            pending = issue
+            if issue:
+                cursor = cursor + 1
+            phase = 3
+        elif state == 3:
+            prior_word = returned
+            has_prior = pending & valid
+            entrant_word = er.p0.rd_data
+            entrant_ready = er.p0.valid & (index < entry_count) & (er.p0.rd_data[32:22] == old_row)
+            if pending != valid:
+                fault = 1
+            phase = 4
+        elif state == 4:
+            arrival = (uint56_t(x) << 45) | (prior & LOW_FIELDS)
+            arrival_floor = floor
+            arrival_kept = have_prior & (old_row < bottom)
+            phase = 5
+        elif state == 5:
+            phase = 6
+        elif state == 6:
+            outgoing = sorted_step.key
+            queued_write = sorted_step.write
+            finished = sorted_step.done
+            next_entry = index + uint10_t(sorted_step.take_entrant)
+            phase = 7
+        elif state == 7:
+            if write:
+                written = written + 1
+            phase = 2
+            if done | fault:
+                phase = 0
+        fault = fault | sorted_step.fault | (start & (state != 0))
+        bad = fault
+        return fixed_banks_status_t(done=done, row=old_row, count=count,
+                                     fault=fault, response=response)
+    return banks
+
+
+def make_fixed_producer(image, entrants):
+    banks = make_fixed_banks(entrants)
+    compose = make_demand_producer(image, packed=True, banked=True)
+
+    @hw_func
+    def produce(row: uint11_t, edge_count: uint10_t, upload: y_upload_t,
+                config: packed_font_config_t, ready: uint1_t,
+                text: uint24_t, font_a: uint36_t, font_b: uint36_t,
+                start: uint1_t, cancel: uint1_t, take: uint1_t) -> x_pixels_t:
+        priming: Reg[uint1_t] = 0
+        prepared: Reg[uint1_t] = 0
+        prepared_row: Reg[uint11_t] = 0
+        prepared_count: Reg[uint10_t] = 0
+        composing: Reg[uint1_t] = 0
+        owner: Reg[uint11_t] = 0
+        owner_count: Reg[uint10_t] = 0
+        fault: Reg[uint1_t] = 0
+        old_fault: uint1_t = fault
+        current_row: uint11_t = owner
+        current_count: uint10_t = owner_count
+        bootstrap: uint1_t = ready & start & (row == 0)
+        prime: uint1_t = bootstrap & (~old_fault) & (~composing) & (~priming) & (~prepared)
+        requested: uint1_t = ready & start & (row != 0) & (row == prepared_row)
+        dispatch: uint1_t = prepared & (priming | requested) & (~composing) & (~old_fault)
+        build_next: uint1_t = dispatch & (prepared_row < HEIGHT-1)
+        target: uint11_t = 0
+        source_count: uint10_t = 0
+        if dispatch:
+            current_row = prepared_row
+            current_count = prepared_count
+            target = prepared_row + 1
+            source_count = prepared_count
+
+        read: Feedback[uint1_t]
+        address: Feedback[uint9_t]
+        status = banks(prime | build_next, target, source_count, read, address, owner)
+        # The capture scene is immutable. A row and its outstanding reads
+        # retire normally before a following dispatch can reuse its bank.
+        result = compose(current_row, current_count, upload, config, 1,
+                         text, font_a, font_b, dispatch, 0, take, 0, 0, status.response)
+        read = result.read
+        address = result.address
+
+        if prime:
+            priming = 1
+        if dispatch:
+            priming = 0
+            prepared = 0
+            composing = 1
+            owner = current_row
+            owner_count = current_count
+        elif result.pixels.done:
+            composing = 0
+        if status.done:
+            prepared = 1
+            prepared_row = status.row
+            prepared_count = status.count
+        if (status.fault | result.pixels.error | upload.enable |
+                (ready & start & (~(prime | dispatch)))):
+            fault = 1
+        pixels: x_pixels_t = result.pixels
+        pixels.error = result.pixels.error | status.fault | old_fault
+        return pixels
+    return produce
