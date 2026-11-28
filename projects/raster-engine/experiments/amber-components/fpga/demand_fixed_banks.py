@@ -38,18 +38,21 @@ class fixed_banks_status_t(NamedTuple):
     response: bank_edge_response_t
 
 
-def make_fixed_banks(entrants):
+def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
     entry, _ = make_data_ram(uint56_t, 512, ports=('r',), init=entrants)
     a, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     b, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     entry_count = len(entrants)
+    use_curves = int(curve_deltas is not None)
+    use_fixed = 1 - use_curves
+    curve_rom, _ = make_data_ram(uint2_t, 1024, ports=('r', 'r'), init=curve_deltas)
 
     @hw_func
     def banks(start: uint1_t, target: uint11_t, source_count: uint10_t,
               read: uint1_t, address: uint9_t, owner: uint11_t) -> fixed_banks_status_t:
-        # State 1 begins the frontier. States 2–7 are one certified step:
-        # BRAM request, capture, inset evaluation, compare, merge, and write.
-        phase: Reg[uint3_t] = 0
+        # States 2–7 are one certified successor step. Scene profiles insert
+        # state 8 after the BRAM lookup at state 4 to apply its response.
+        phase: Reg[uint4_t] = 0
         row: Reg[uint11_t] = 0
         limit: Reg[uint10_t] = 0
         cursor: Reg[uint10_t] = 0
@@ -68,7 +71,9 @@ def make_fixed_banks(entrants):
         outgoing: Reg[uint56_t] = 0
         queued_write: Reg[uint1_t] = 0
         finished: Reg[uint1_t] = 0
-        state: uint3_t = phase
+        upper_near: Reg[uint1_t] = 0
+        lower_near: Reg[uint1_t] = 0
+        state: uint4_t = phase
         destination: uint1_t = uint1_t(row)
         old_row: uint11_t = row
         index: uint10_t = next_entry
@@ -115,7 +120,27 @@ def make_fixed_banks(entrants):
         top: uint11_t = prior[32:22]
         bottom: uint11_t = prior[43:33]
         x: uint11_t = previous_x
-        if prior[16] & (~prior[15]):
+        if uint1_t(use_curves):
+            above: uint11_t = old_row - top
+            below: uint11_t = bottom - 1 - old_row
+            pair: uint10_t = uint10_t(uint4_t(prior[21:16])) << 6
+            lookup: uint1_t = (state == 4) & have_prior & (~prior[15])
+            insets = curve_rom(
+                curve_rom.p0_in_t(addr=pair | uint10_t(uint5_t(above)), valid=lookup),
+                curve_rom.p1_in_t(addr=pair | 32 | uint10_t(uint5_t(below)), valid=lookup))
+            shrink: uint11_t = 0
+            grow: uint11_t = 0
+            if upper_near & insets.p0.valid:
+                shrink = uint11_t(insets.p0.rd_data)
+            if lower_near & insets.p1.valid:
+                grow = uint11_t(insets.p1.rd_data)
+            if prior[44]:
+                x = previous_x + grow - shrink
+            else:
+                x = previous_x + shrink - grow
+            upper_near = above < 32
+            lower_near = below < 32
+        elif prior[16] & (~prior[15]):
             old_inset = fixed_inset(old_row - 1, top, bottom)
             new_inset = fixed_inset(old_row, top, bottom)
             if prior[44]:
@@ -125,8 +150,8 @@ def make_fixed_banks(entrants):
         floor: uint12_t = END_OF_ROW
         if have_prior:
             floor = 0
-            if previous_x >= MAX_LEFT_STEP:
-                floor = uint12_t(previous_x) - MAX_LEFT_STEP
+            if previous_x >= left_step:
+                floor = uint12_t(previous_x) - left_step
         sorted_step = endpoint_frontier(frontier_request_t(begin=state == 1,
             compare=(state == 5) & (~fault), apply=(state == 6) & (~fault),
             floor=arrival_floor, keep=arrival_kept, survivor=arrival,
@@ -155,11 +180,13 @@ def make_fixed_banks(entrants):
             if pending != valid:
                 fault = 1
             phase = 4
-        elif state == 4:
+        elif ((state == 4) & uint1_t(use_fixed)) | (state == 8):
             arrival = (uint56_t(x) << 45) | (prior & LOW_FIELDS)
             arrival_floor = floor
             arrival_kept = have_prior & (old_row < bottom)
             phase = 5
+        elif state == 4:
+            phase = 8
         elif state == 5:
             phase = 6
         elif state == 6:
@@ -181,8 +208,8 @@ def make_fixed_banks(entrants):
     return banks
 
 
-def make_fixed_producer(image, entrants):
-    banks = make_fixed_banks(entrants)
+def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_STEP):
+    banks = make_fixed_banks(entrants, curve_deltas, left_step)
     compose = make_demand_producer(image, packed=True, banked=True)
 
     @hw_func

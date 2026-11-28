@@ -17,9 +17,7 @@ class _KeyedEdge:
 
 def compile_fixed_scene(scene, font):
     """Return the RD03 assets, one resolved key per entering edge, and peak occupancy."""
-    if scene.get('paletteEvents'):
-        raise ValueError('Fixed-radius demand capture requires a fixed palette')
-    rounded = set()
+    profiles = {}
     for ident, raw in enumerate(scene.get('shapes', ())):
         radii = _expand_radii(raw.get('radius', 0))
         if any(radii):
@@ -29,38 +27,59 @@ def compile_fixed_scene(scene, font):
             if (r['radii'] != radii or r['x'] < 0 or r['y'] < 0 or
                     r['x'] + r['w'] > WIDTH or r['y'] + r['h'] > HEIGHT):
                 raise ValueError('Rounded rectangles must fit inside the viewport and be at least 16 × 16')
-            rounded.add(ident)
+            profiles[ident] = (1, 1)
+    image, entrants, peak, _ = compile_ordered_scene(
+        scene, font, profiles, MAX_LEFT_STEP, PENDING_CAPACITY)
+    return image, entrants, peak
 
+
+def compile_ordered_scene(scene, font, profiles, left_step, capacity, advance_x=None):
+    """Compile entrants and replay each immutable successor through the frontier."""
+    if scene.get('paletteEvents'):
+        raise ValueError('Endpoint-bank demand capture requires a fixed palette')
     image = compile_scene(scene, font)
     reference = RoundedPixelReference(scene, font)
     identities = [f'rect:{r["id"]}' for r in reference.rects]
     identities.extend(f'text:{i}' for i in range(len(reference.texts)))
+    if len(identities) > 256:
+        raise ValueError('Endpoint identities exceed the nine-bit bank field')
     ids = {f'{identity}:{side}': 2*i + end for i, identity in enumerate(identities)
            for end, side in enumerate(('start', 'stop'))}
-    entrants, previous, peak = [], (), 0
+    entrants, previous, peak, max_steps = [], (), 0, 0
     for row in range(HEIGHT):
-        old_ids = {edge.key for edge in previous}
+        old = {edge.key: edge for edge in previous}
         candidates, entering = {}, []
         for edge in reference.endpoints(row):
             word = edge.packed
-            if edge.op == 'PAINT' and edge.shape in rounded:
-                word |= 1 << 19  # Spare source bit on solid edges in the internal bank.
+            if edge.op == 'PAINT' and edge.shape in profiles:
+                left, right = profiles[edge.shape]
+                # The source field identifies a TEXT descriptor only for text.
+                # A solid can carry its profile pair without widening the bank.
+                word |= (left if edge.delta == 1 else right) << 19
             key = ((edge.x << 45) | (((word >> 17) & 1) << 44) |
                    ((word >> 18) << 15) | (edge.layer << 9) | ids[edge.key])
             candidates[edge.key] = _KeyedEdge(edge.x, edge.key, key)
-            if edge.key not in old_ids:
+            if edge.key in old:
+                if advance_x is not None and advance_x(old[edge.key].order, row) != edge.x:
+                    raise AssertionError(f'Successor motion disagrees for {edge.key} on row {row}')
+            else:
                 if row != edge.top:
                     raise ValueError(f'Endpoint reappears inside its lifetime on row {row}')
                 entering.append(key)
         ordered = []
-        for step in frontier_cycles(previous, candidates, left_step=MAX_LEFT_STEP):
+        steps = 0
+        for step in frontier_cycles(previous, candidates, left_step=left_step):
+            steps += 1
             peak = max(peak, step.pending)
-            if step.pending > PENDING_CAPACITY:
-                raise ValueError(f'Fixed-radius successor exceeds {PENDING_CAPACITY} pending edges on row {row}')
+            if step.pending > capacity:
+                raise ValueError(f'Endpoint successor exceeds {capacity} pending edges on row {row}')
             if step.written is not None:
                 ordered.append(step.written)
         if ordered != sorted(candidates.values(), key=lambda edge: edge.order):
-            raise AssertionError(f'Fixed-radius frontier order failed on row {row}')
+            raise AssertionError(f'Endpoint frontier order failed on row {row}')
+        max_steps = max(max_steps, steps)
         previous = tuple(ordered)
         entrants.extend(sorted(entering))
-    return image, tuple(entrants), peak
+    if len(entrants) > 512:
+        raise ValueError('Endpoint entrant ROM exceeds 512 records')
+    return image, tuple(entrants), peak, max_steps

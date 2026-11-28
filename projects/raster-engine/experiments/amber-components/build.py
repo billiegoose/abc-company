@@ -15,6 +15,7 @@ TOOL = PROJECT.parents[1] / 'tools/fpgatool'
 sys.path[:0] = [str(PROJECT), str(TOOL)]
 
 import fpgatool
+from fpga.demand_curve_compile import compile_curve_scene
 from fpga.demand_fixed_compile import compile_fixed_scene
 from fpga.font_v2 import load_font
 from fpga.tool import stage
@@ -25,7 +26,7 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None):
     _, source = stage(name + ('-sim' if simulation else ''))
     for path in sorted((HERE/'fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
@@ -38,6 +39,11 @@ def stage_capture(name, image, entrants, font, *, simulation):
         body = body.replace('def scan_components():', 'def scan_components(test_pixel_clock: uint1_t):\n    video_memory_clock = test_pixel_clock')
         body = body.replace('locked: uint1_t = synchronize_clock_lock(pixel_locked)', 'locked: uint1_t = 1')
         capture.write_text(body)
+    curve_asset = source/'fpga/corner-deltas.json'
+    if curves is None:
+        curve_asset.unlink(missing_ok=True)
+    else:
+        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step)))
     digest = hashlib.sha256()
     for filename, data in (('demand-scene.bin', image.to_bytes()), ('font.bin', font.binary),
                            ('fixed-radius-entrants.json', json.dumps(entrants).encode())):
@@ -52,7 +58,7 @@ def stage_capture(name, image, entrants, font, *, simulation):
     return entry
 
 
-def run_board(build, entry, seed):
+def run_board(build, entry, seed, bitstream):
     fpgatool.ensure_podman()
     fpgatool.ensure_nix_volume()
     compiler = fpgatool.ensure_pipelinec()
@@ -73,7 +79,7 @@ def run_board(build, entry, seed):
         ('elaborate.sh', '/opt/PipelineC', container(entry), container(build),
          'boards/basys3/pins.xdc', 'xc7a35tcpg236-1', 'xc7a35tcpg236.bin', '--comb'),
         ('map.sh', container(build), str(seed)),
-        ('pack.sh', container(build), BITSTREAM),
+        ('pack.sh', container(build), bitstream),
     )
     for script, *args in commands:
         log = build/(Path(script).stem+'.log')
@@ -88,8 +94,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('prepare', 'simulate', 'build'))
     parser.add_argument('--seed', type=int, default=1)
-    parser.add_argument('--output', default='amber_components_fixed_radius_checkpoint')
+    parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
+    parser.add_argument('--output')
     args = parser.parse_args()
+    if args.output is None:
+        args.output = ('amber_components_original_corners_1080p60' if args.scene_radii
+                       else 'amber_components_fixed_radius_checkpoint')
     if not args.output.isidentifier():
         parser.error('--output must be a directory name using letters, digits and underscores')
     simulation = args.action == 'simulate'
@@ -98,18 +108,32 @@ def main():
     if build.exists():
         raise FileExistsError(build)
     scene = read_scene(PROJECT/'scenes/amber-components.json')
-    for shape in scene['shapes']:
-        if shape.get('radius'):
-            shape['radius'] = 8 if min(shape['w'], shape['h']) >= 16 else 0
     font = load_font()
-    image, entrants, peak = compile_fixed_scene(scene, font)
-    if peak > 8:
-        raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation)
+    curves = None
+    bitstream = BITSTREAM
+    if args.scene_radii:
+        curves = compile_curve_scene(scene, font)
+        image, entrants, peak = curves.image, curves.entrants, curves.peak_pending
+        bitstream = 'amber-components-scene-radii-1080p60-basys3'
+        print(f'Radii {curves.radii}, {curves.pair_count} profile pairs, '
+              f'{curves.geometry_clocks} geometry clocks per row', flush=True)
+    else:
+        for shape in scene['shapes']:
+            if shape.get('radius'):
+                shape['radius'] = 8 if min(shape['w'], shape['h']) >= 16 else 0
+        image, entrants, peak = compile_fixed_scene(scene, font)
+        if peak > 8:
+            raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return
     build.mkdir(parents=True, exist_ok=False)
+    if curves is not None:
+        (build/'scene-radii.json').write_text(json.dumps(dict(
+            radii=curves.radii, pairs=curves.pair_count, peak_pending=peak,
+            max_left_step=curves.max_left_step, geometry_clocks=curves.geometry_clocks),
+            indent=2)+'\n')
     if simulation:
         reference = RoundedPixelReference(scene, font)
         with (build/'expected-frame.rgb444').open('wb') as out:
@@ -120,7 +144,7 @@ def main():
         subprocess.run(['/bin/bash', '-c', 'ulimit -s 65532 && exec "$@"',
                         'verify', sys.executable, str(verify), str(entry)], check=True)
     else:
-        run_board(build, entry, args.seed)
+        run_board(build, entry, args.seed, bitstream)
 
 
 if __name__ == '__main__':

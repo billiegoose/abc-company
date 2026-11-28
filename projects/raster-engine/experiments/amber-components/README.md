@@ -33,3 +33,31 @@ margin was +1.50 ns at 148.5 MHz and +1.69 ns at 74.25 MHz. The timing tool
 reported zero hold violations. The Basys 3 SRAM loader subsequently
 reported DONE for the tested image with SHA-256
 `f96fcc9a708952b63ad13a94dbf51046d26b0e761d7ebe36eebb91358fc22e11`.
+
+## Original scene radii
+
+Pass `--scene-radii` to `prepare`, `simulate` or `build` to use the original
+Amber Components geometry. The scene compiler groups each rectangle side
+by its top and bottom radii. Each solid endpoint carries the four-bit pair
+index in the field that text endpoints use to identify glyph sources.
+A dual-read ROM stores two-bit shrink and grow deltas. The successor
+uses those deltas on the previous row's ordered endpoints and publishes
+to the other bank.
+
+The compiler checks every surviving endpoint against direct circle
+evaluation on all 1,080 rows before admitting the scene. Amber Components'
+12 nonzero radii form 16 pairs including the square pair. The largest
+leftward movement is three pixels, peak frontier occupancy is eight, and
+the geometry bound is 359 renderer clocks per row. The experiment accepts
+up to 16 pairs, radii through 31 and deltas through three pixels. Curved
+rectangles must fit inside the viewport.
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py simulate --scene-radii
+python3 projects/raster-engine/experiments/amber-components/build.py build --scene-radii
+```
+
+The original-radius build matched all 2,073,600 RGB444 pixels in HDL
+simulation. One RAMB18 holds the curve deltas. Routed setup margin was
++0.53 ns at 148.5 MHz and +3.25 ns at 74.25 MHz, with zero reported hold
+violations.

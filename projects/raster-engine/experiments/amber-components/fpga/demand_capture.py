@@ -34,7 +34,13 @@ SPACING = _packed.spacing
 FONT_MATCH = int(not _image.texts or _image.font_layout == font_layout_signature(_source_font))
 _fixed_scene = Path(__file__).with_name('fixed-radius-entrants.json')
 _fixed_entrants = tuple(json.loads(_fixed_scene.read_text()))
-_producer = make_fixed_producer(_image, _fixed_entrants)
+_curve_asset = Path(__file__).with_name('corner-deltas.json')
+if _curve_asset.is_file():
+    _curves = json.loads(_curve_asset.read_text())
+    _producer = make_fixed_producer(_image, _fixed_entrants,
+        tuple(_curves['words']), _curves['max_left_step'])
+else:
+    _producer = make_fixed_producer(_image, _fixed_entrants)
 _render = make_row_writer(_image, shared_memory=False, packed=True, producer=_producer)
 _scanout = make_moving_scanout(_image.palette,
     packet_readers=(packets.packet_low, packets.packet_mid, packets.packet_high))

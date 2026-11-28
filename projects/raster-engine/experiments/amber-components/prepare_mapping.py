@@ -40,7 +40,7 @@ elif phase=='pad':
     selected=set()
     memory_attrs={}
     def matches(name):
-        return (any(f'.{kind}_demand_fixed_banks' in name for kind in ('a','b','entry'))
+        return (any(f'.{kind}_demand_fixed_banks' in name for kind in ('a','b','entry','curve_rom'))
                 or 'moving_packet_memory' in name and doc['modules']['top']['cells'][name].get('attributes',{}).get('ram_style')=='block')
     for name,cell in doc['modules']['top']['cells'].items():
         if cell['type']!='$mem_v2':
@@ -51,7 +51,8 @@ elif phase=='pad':
             attrs['ram_style']='block'
         else:
             memory_attrs[name]=attrs.pop('ram_style',None)
-    assert len(selected)==6, sorted(selected)
+    expected = 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
+    assert len(selected)==expected, sorted(selected)
     result,report=namespace['pad_memories'](doc)
     assert {mem['name'] for mem in report}==selected
     for name,style in memory_attrs.items():
