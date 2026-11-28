@@ -16,7 +16,7 @@ from fpga.demand_compile import decode_scene
 from fpga.board import write_video
 from fpga.demand_fixed_banks import make_fixed_producer
 from fpga.demand_curve_boot import make_curve_boot
-from fpga.demand_descriptor_boot import make_descriptor_source
+from fpga.demand_descriptor_boot import make_descriptor_source, make_descriptor_flash_source
 from fpga.demand_loader import demand_load_t
 from fpga.demand_row_handoff import make_row_writer, row_request_t
 from fpga.moving_scanout import make_moving_scanout
@@ -42,6 +42,7 @@ _curves = json.loads(_curve_asset.read_text()) if _curve_asset.is_file() else No
 _boot_write = bool(_curves and _curves.get('boot_write',False))
 _flash_write = bool(_curves and _curves.get('flash_write',False))
 _descriptor_boot = bool(_curves and _curves.get('boot_descriptors',False))
+_descriptor_flash = bool(_curves and _curves.get('flash_descriptors',False))
 boot_assets: Wire[demand_load_t]
 boot_ready: Wire[uint1_t]
 boot_permit: AsyncWire[uint1_t]
@@ -76,7 +77,12 @@ def report_descriptor_check(ready: uint1_t, error: uint1_t) -> uint1_t:
     return ready
 
 
-if _descriptor_boot:
+if _descriptor_flash:
+    _boot = no_curve_boot
+    _descriptor_source = make_descriptor_flash_source(_image.texts,read_curve_assets,report_descriptor_check)
+    _producer = make_fixed_producer(_image,_fixed_entrants,
+        tuple(_curves['words']),_curves['max_left_step'],descriptor_source=_descriptor_source)
+elif _descriptor_boot:
     _boot = no_curve_boot
     _descriptor_source = make_descriptor_source(_image.texts,report_descriptor_check)
     _producer = make_fixed_producer(_image,_fixed_entrants,
@@ -144,7 +150,7 @@ def initialize_curves():
     ready: uint1_t = assets.ready
     if uint1_t(int(_flash_write)):
         ready = assets.ready & curve_verified & (~curve_verify_error)
-    if uint1_t(int(_descriptor_boot)):
+    if uint1_t(int(_descriptor_boot or _descriptor_flash)):
         ready = ready & descriptor_ready & (~descriptor_error)
     boot_ready = ready
     boot_permit = ready

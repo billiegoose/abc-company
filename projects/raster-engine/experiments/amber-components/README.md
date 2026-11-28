@@ -141,3 +141,35 @@ Qualified November 28, 2026:
 - SHA-256: `c668cc3d80553fc481078cbb0cf6ffaebbbecafa3fbceb12149de0020264a069`.
 - Physical volatile SRAM programming succeeded. The operator confirmed
   correct monitor rendering, including text. Physical verification was visual.
+
+## Flash-populated text descriptor checkpoint
+
+The `--flash-descriptors` experiment exercises the complete production
+RDC1 two-pass loader through the physical named-file service. Only the
+nine writable descriptor banks receive decoded asset writes. Endpoints,
+curves, codepoints, palette and font remain configuration-initialized.
+The full decoder index is checked before narrowing; competing renderer
+writes are rejected. Frame admission requires successful loader completion
+and exhaustive readback of all 64 destination slots against a baked reference.
+
+Qualified November 28, 2026:
+
+- Seven native descriptor tests and three production loader integration
+  tests passed, including checksum and font-layout rejection, ordered
+  population, full-width index rejection and competing-write rejection.
+- Compiled two-clock HDL matched all 2,073,600 RGB444 pixels exactly.
+- Nine zero-initialized 64 x 8 destination memories, each with one read
+  and one write port, mapped to 27 RAM64M primitives.
+- Resources: 6,809 LUTs, 6,478 flip-flops, ten RAMB36 and two RAMB18.
+- Seed 1: 174.73 MHz pixel and 89.69 MHz renderer setup limits;
+  zero reported hold violations. Memory pin audit and IDCODE checks passed.
+- Bitstream: `amber_flash_descriptors_v1/amber-components-scene-radii-1080p60-basys3.bit`.
+- SHA-256: `4581e72b77f0844c900841b2aab11779532b47d27f1ed3883b60d47cbe8e8700`.
+- Physical volatile SRAM programming succeeded without changing flash.
+  A.P.P.L.E.P.I.E. board capture showed no illuminated fault code.
+  The operator confirmed correct monitor rendering. Physical verification
+  was visual rather than an exhaustive physical pixel capture.
+
+This qualifies descriptor initialization through the complete RDC1 parser,
+not simultaneous runtime replacement of all scene assets. The next
+independent experiment targets Unicode codepoint memory.

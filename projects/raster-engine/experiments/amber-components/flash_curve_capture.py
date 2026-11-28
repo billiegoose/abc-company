@@ -71,11 +71,27 @@ DIAGNOSTICS = """
 """
 
 
-def stage_flash_capture(source, scene, font, curves, simulation):
+def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False):
     image = compile_rounded_scene(scene,font)
     binary = image.to_bytes()
     assert tuple(image.entrants) == tuple(curves.entrants), 'flash endpoints differ from baked reference'
     assert binary[CURVES_OFFSET:CURVES_OFFSET+CURVE_WORDS] == bytes(curves.deltas).ljust(CURVE_WORDS,b'\0'), 'flash curves differ from baked reference'
+    assert tuple(image.texts) == tuple(curves.image.texts), 'flash descriptors differ from baked reference'
+    imports, board, sim, diagnostics = IMPORTS, BOARD, SIM, DIAGNOSTICS
+    if descriptors:
+        imports = imports.replace('from fpga.demand_curve_flash import load_flash_curves',
+            'from fpga.rounded_assets import load_rounded_scene')
+        for transport in ('board', 'sim'):
+            body = board if transport == 'board' else sim
+            body = body.replace('load_flash_curves(file_port)',
+                'load_rounded_scene(file_port, uint1_t(0), uint1_t(0), uint1_t(1), uint32_t(font_layout_signature_value))')
+            if transport == 'board':
+                board = body
+            else:
+                sim = body
+        from fpga.demand_layout import font_layout_signature
+        imports += f'font_layout_signature_value = {font_layout_signature(font)}\n'
+        diagnostics = diagnostics.replace('curve_verify_error', 'descriptor_error').replace('0x1002', '0x1003')
     path = source/'fpga/demand_capture.py'
     text = path.read_text()
     marker = '@MAIN(74.25)\ndef initialize_curves():'
@@ -83,12 +99,12 @@ def stage_flash_capture(source, scene, font, curves, simulation):
     if simulation:
         from file_mock import MOCK
         (source/'fpga/rounded-scene.bin').write_bytes(binary)
-        text = text.replace(marker, IMPORTS+MOCK+SIM+'\n'+marker)
+        text = text.replace(marker, imports+MOCK+sim+'\n'+marker)
     else:
-        text = text.replace(marker, IMPORTS+BOARD+'\n'+marker)
+        text = text.replace(marker, imports+board+'\n'+marker)
     idle = '    idle_ready: Reg[uint1_t] = 1\n    saved_idle_ready: uint1_t = idle_ready\n    idle_ready = 1\n    assets = demand_load_t(ready=saved_idle_ready,error=0,palette_write=0,\n        edge_write=0,text_write=0,codepoint_write=0,index=0,data=0,\n        edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)'
     assert text.count(idle) == 1
     text = text.replace(idle, '    assets = flash_curve_source()')
     if not simulation:
-        text = text.replace('    boot_permit = ready','    boot_permit = ready'+DIAGNOSTICS)
+        text = text.replace('    boot_permit = ready','    boot_permit = ready'+diagnostics)
     path.write_text(text)

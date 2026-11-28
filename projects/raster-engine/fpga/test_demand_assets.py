@@ -130,3 +130,85 @@ class FlashCurveAssetHardwareTests(unittest.TestCase):
         self.assertFalse(out.assets.ready)
         self.assertEqual(self.writes,[])
         self.assertEqual(self.reads,[])
+
+
+class FlashDescriptorAssetHardwareTests(unittest.TestCase):
+    """The production two-pass parser feeds the real descriptor destination."""
+    def setUp(self):
+        from fpga.rounded_format import compile_rounded_scene
+        from fpga.rounded_assets import load_rounded_scene
+        from fpga.demand_descriptor_boot import make_descriptor_flash_adapter
+        from fpga.demand_layout import font_layout_signature
+        from hardware.file_bus import file_command_t
+        _Fixture.setUp(self)
+        self.loader = load_rounded_scene
+        self.idle = p.sim_zero(file_command_t)
+        self.image = compile_rounded_scene(scene(
+            [dict(x=0,y=0,w=26,h=100,layer=8,buffer_ptr='a')],
+            buffers={'a': ',<'*8}), self.font)
+        self.files[1] = self.image.to_bytes()
+        self.font_layout = font_layout_signature(self.font)
+        self.words = self.image.texts + (0,)*(64-len(self.image.texts))
+        self.assertTrue(self.image.texts)
+        self.adapter = make_descriptor_flash_adapter(self.image.texts)
+        self.writes = []
+        self.complete_cycles = 0
+
+    def tick(self, grant=1, address=0, read=0):
+        out = p.sim_call(self.loader,self.scene_port,0,0,grant,self.font_layout)
+        shared = p.sim_call(self.arbiter,0,self.idle,out.command,0)
+        self.scene_port = shared.scene
+        a = out.assets
+        if a.text_write:
+            self.assertFalse(a.ready)
+            self.writes.append((int(a.index),int(a.data)))
+        checked = p.sim_call(self.adapter,a,0,address,read)
+        if a.ready:
+            self.complete_cycles += 1
+        if checked.ready:
+            self.assertTrue(a.ready)
+            self.assertGreaterEqual(self.complete_cycles,65)
+            self.assertEqual(self.writes,list(enumerate(self.words)))
+        if not checked.ready:
+            self.assertFalse(checked.response.valid)
+        return out,shared,checked
+
+    def finish(self):
+        for _ in range(40000):
+            out,bus,checked = self.tick()
+            if (checked.ready or checked.error) and not (out.busy or bus.busy):
+                return out,checked
+        self.fail(f'descriptor initialization did not retire: reads={self.reads}, writes={len(self.writes)}')
+
+    def test_preflight_copy_and_readback(self):
+        for _ in range(len(self.files[1])+200):
+            out,_,checked = self.tick(grant=0)
+            self.assertFalse(out.error or checked.error or checked.ready)
+        reads = [(1,0,4096),(1,4096,len(self.files[1])-4096)]
+        self.assertEqual(self.reads,reads)
+        self.assertEqual(self.writes,[])
+        out,checked = self.finish()
+        self.assertTrue(out.assets.ready and checked.ready)
+        self.assertFalse(out.error or checked.error)
+        self.assertEqual(self.opens,[1])
+        self.assertEqual(self.reads,reads*2)
+        for address in range(65):
+            _,_,checked = self.tick(address=address%64,read=int(address<64))
+            if address:
+                self.assertTrue(checked.response.valid)
+                self.assertEqual(int(checked.response.data),self.words[address-1])
+
+    def test_bad_checksum_never_writes(self):
+        bad = bytearray(self.files[1]); bad[0x100] ^= 1
+        self.files[1] = bytes(bad)
+        out,checked = self.finish()
+        self.assertTrue(out.error and checked.error)
+        self.assertFalse(out.assets.ready or checked.ready)
+        self.assertEqual(self.writes,[])
+
+    def test_wrong_font_layout_never_writes(self):
+        self.font_layout ^= 1
+        out,checked = self.finish()
+        self.assertTrue(out.error and checked.error)
+        self.assertFalse(out.assets.ready or checked.ready)
+        self.assertEqual(self.writes,[])

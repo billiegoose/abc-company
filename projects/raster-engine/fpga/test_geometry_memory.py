@@ -165,3 +165,89 @@ class DescriptorBootHardwareTests(unittest.TestCase):
         out = p.sim_call(boot,0,0,0,0,0)
         self.assertTrue(out.error)
         self.assertFalse(out.ready)
+
+
+class DescriptorFlashHardwareTests(unittest.TestCase):
+    def exercise(self, missing=None, wrong_address=None, wrong_data=None, loader_error=False):
+        from fpga.demand_descriptor_boot import make_descriptor_flash_boot
+        import pypeline as p
+        p.sim_reset()
+        rng = random.Random(183)
+        words = tuple(rng.getrandbits(72) for _ in range(51)) + (0,)*13
+        boot = make_descriptor_flash_boot(words)
+        for i, word in enumerate(words):
+            if i == missing:
+                continue
+            # Exercise the gaps between nine-byte decoded records.
+            for _ in range(8):
+                result = p.sim_call(boot,0,0,0,0,0,0,0)
+                self.assertFalse(result.ready)
+            address = i ^ 1 if i == wrong_address else i
+            data = word ^ (1 << 71) if i == wrong_data else word
+            result = p.sim_call(boot,address,data,1,0,0,0,0)
+            self.assertFalse(result.ready)
+        for _ in range(70):
+            result = p.sim_call(boot,0,0,0,0,0,1,int(loader_error))
+            if result.ready or result.error:
+                return boot, words, result
+        self.fail('descriptor readback did not retire')
+
+    def test_ordered_external_population(self):
+        import pypeline as p
+        boot, words, result = self.exercise()
+        self.assertTrue(result.ready)
+        self.assertFalse(result.error)
+        for address in range(65):
+            result = p.sim_call(boot,0,0,0,address%64,int(address<64),1,0)
+            if address:
+                self.assertTrue(result.response.valid)
+                self.assertEqual(int(result.response.data),words[address-1])
+        p.sim_call(boot,0,0,1,0,0,1,0)
+        result = p.sim_call(boot,0,0,0,0,0,1,0)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_missing_final_word_rejected(self):
+        _, _, result = self.exercise(missing=63)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_misordered_word_rejected(self):
+        _, _, result = self.exercise(wrong_address=34)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_corrupted_high_byte_rejected(self):
+        _, _, result = self.exercise(wrong_data=42)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_loader_failure_prevents_admission(self):
+        _, _, result = self.exercise(loader_error=True)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+
+    def test_full_decoder_index_cannot_alias_destination(self):
+        from fpga.demand_descriptor_boot import make_descriptor_flash_adapter
+        from fpga.demand_loader import demand_load_t
+        import pypeline as p
+        p.sim_reset()
+        adapter = make_descriptor_flash_adapter((123,))
+        idle = p.sim_zero(demand_load_t)
+        p.sim_call(adapter,idle._replace(index=64,data=123,text_write=1),0,0,0)
+        out = p.sim_call(adapter,idle,0,0,0)
+        self.assertTrue(out.error)
+        self.assertFalse(out.ready)
+
+    def test_competing_renderer_write_rejected(self):
+        from fpga.demand_descriptor_boot import make_descriptor_flash_adapter
+        from fpga.demand_loader import demand_load_t
+        import pypeline as p
+        p.sim_reset()
+        adapter = make_descriptor_flash_adapter((123,))
+        idle = p.sim_zero(demand_load_t)
+        p.sim_call(adapter,idle,1,0,0)
+        out = p.sim_call(adapter,idle,0,0,0)
+        self.assertTrue(out.error)
+        self.assertFalse(out.ready)
