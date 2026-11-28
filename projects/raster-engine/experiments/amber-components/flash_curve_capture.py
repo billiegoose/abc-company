@@ -1,0 +1,94 @@
+"""Stage the same curve loader against a physical file bus or a simulated file."""
+from fpga.rounded_format import compile_rounded_scene, CURVES_OFFSET, CURVE_WORDS
+
+IMPORTS = """from fpga.demand_curve_flash import load_flash_curves
+from hardware.file_bus import file_command_t, file_port_t
+"""
+
+BOARD = """import fpgatool_board.basys3.qspi as board_flash
+import fpgatool_board.basys3.leds as leds
+import fpgatool_board.basys3.seven_segment_display as fault_display
+from hardware.fault_reporter import fault_reporter
+from hardware.file_bus import make_file_arbiter
+from fpga.rounded_format import FILENAME
+_bus = make_file_arbiter(scene_name=FILENAME)
+
+@hw_func
+def flash_curve_source() -> demand_load_t:
+    file_port: Reg[file_port_t]
+    result = load_flash_curves(file_port)
+    bus = _bus(concat(board_flash.QspiDQ3_I, board_flash.QspiDQ2_I,
+                     board_flash.QspiDQ1_I, board_flash.QspiDQ0_I),
+        file_command_t(valid=0,destination=0,operation=0,offset=0,length=0,claim=0,release=0),
+        result.command, uint1_t(0))
+    file_port = bus.scene
+    pins = bus.flash
+    board_flash.QspiCSn = board_flash.drive_clock_and_cs(pins.cclk,pins.cs_n,~pins.busy)
+    board_flash.QspiDQ0_O = pins.dq0
+    board_flash.QspiDQ0_T = pins.dq0_t
+    board_flash.QspiDQ1_O = pins.dq1
+    board_flash.QspiDQ1_T = pins.dq1_t
+    board_flash.QspiDQ2_O = pins.dq2
+    board_flash.QspiDQ2_T = pins.dq2_t
+    board_flash.QspiDQ3_O = pins.dq3
+    board_flash.QspiDQ3_T = pins.dq3_t
+    return result.assets
+"""
+
+SIM = """
+@hw_func
+def flash_curve_source() -> demand_load_t:
+    file_port: Reg[file_port_t]
+    result = load_flash_curves(file_port)
+    file_port = file_source(result.command)
+    return result.assets
+"""
+
+DIAGNOSTICS = """
+    leds.LD0 = assets.ready
+    leds.LD1 = ready
+    leds.LD2 = assets.error
+    leds.LD3 = curve_verify_error
+    leds.LD4 = uint1_t(0)
+    leds.LD5 = uint1_t(0)
+    leds.LD6 = uint1_t(0)
+    leds.LD7 = uint1_t(0)
+    leds.LD8 = uint1_t(0)
+    leds.LD9 = uint1_t(0)
+    leds.LD10 = uint1_t(0)
+    leds.LD11 = uint1_t(0)
+    leds.LD12 = uint1_t(0)
+    leds.LD13 = uint1_t(0)
+    leds.LD14 = uint1_t(0)
+    leds.LD15 = uint1_t(0)
+    code: uint16_t = 0
+    if assets.error:
+        code = 0x1001
+    elif curve_verify_error:
+        code = 0x1002
+    display = fault_reporter(code != 0,code)
+    fault_display.drive_mask(~display.segments,uint1_t(0),~display.anodes)
+"""
+
+
+def stage_flash_capture(source, scene, font, curves, simulation):
+    image = compile_rounded_scene(scene,font)
+    binary = image.to_bytes()
+    assert tuple(image.entrants) == tuple(curves.entrants), 'flash endpoints differ from baked reference'
+    assert binary[CURVES_OFFSET:CURVES_OFFSET+CURVE_WORDS] == bytes(curves.deltas).ljust(CURVE_WORDS,b'\0'), 'flash curves differ from baked reference'
+    path = source/'fpga/demand_capture.py'
+    text = path.read_text()
+    marker = '@MAIN(74.25)\ndef initialize_curves():'
+    assert text.count(marker) == 1
+    if simulation:
+        from file_mock import MOCK
+        (source/'fpga/rounded-scene.bin').write_bytes(binary)
+        text = text.replace(marker, IMPORTS+MOCK+SIM+'\n'+marker)
+    else:
+        text = text.replace(marker, IMPORTS+BOARD+'\n'+marker)
+    idle = '    idle_ready: Reg[uint1_t] = 1\n    saved_idle_ready: uint1_t = idle_ready\n    idle_ready = 1\n    assets = demand_load_t(ready=saved_idle_ready,error=0,palette_write=0,\n        edge_write=0,text_write=0,codepoint_write=0,index=0,data=0,\n        edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)'
+    assert text.count(idle) == 1
+    text = text.replace(idle, '    assets = flash_curve_source()')
+    if not simulation:
+        text = text.replace('    boot_permit = ready','    boot_permit = ready'+DIAGNOSTICS)
+    path.write_text(text)

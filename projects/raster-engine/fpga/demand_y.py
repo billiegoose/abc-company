@@ -147,7 +147,7 @@ def groups(mask: uint64_t) -> uint8_t:
     return result
 
 
-def make_demand_y(image=None, shared_memory=False, *, banked=False):
+def make_demand_y(image=None, shared_memory=False, *, banked=False, descriptor_source=None):
     source_is_banked = int(banked)
     # The banked source reserves at request formation, before the registered
     # address, synchronous response, raw/check stages and FIFO retirement.
@@ -156,7 +156,11 @@ def make_demand_y(image=None, shared_memory=False, *, banked=False):
     queue_capacity = 8 if banked else 4
     queue_index_t = uint3_t if banked else uint2_t
     reservation_t = uint4_t if banked else uint3_t
-    if shared_memory:
+    if descriptor_source is not None:
+        if shared_memory or not banked:
+            raise ValueError("descriptor checkpoint requires private banked composition")
+        sources = descriptor_source
+    elif shared_memory:
         from fpga.demand_memory import read_texts
         sources = read_texts
     else:

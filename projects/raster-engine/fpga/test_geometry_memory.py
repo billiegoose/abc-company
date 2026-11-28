@@ -81,3 +81,87 @@ class GeometryMemoryHardwareTests(unittest.TestCase):
 
     def test_writable_two_bit_curve_bram(self):
         self.check_memory(2,1024,('rw','r'))
+
+
+class CurveCheckHardwareTests(unittest.TestCase):
+    def exercise(self, wrong=None, missing=None, wrong_address=None):
+        from fpga.demand_curve_check import make_curve_check
+        import pypeline as p
+        p.sim_reset()
+        words = tuple((i ^ (i >> 3)) & 3 for i in range(1024))
+        check = make_curve_check(words)
+        valid = addr = data = 0
+        requests = []
+        for cycle in range(1032):
+            result = p.sim_call(check, int(cycle >= 4), valid, addr, data)
+            valid = int(result.read)
+            addr = int(result.address)
+            data = words[addr]
+            if valid:
+                requests.append(addr)
+                if addr == wrong:
+                    data ^= 1
+                if addr == missing:
+                    valid = 0
+                if addr == wrong_address:
+                    addr ^= 1
+            if result.ready or result.error:
+                return result, requests
+        self.fail('curve check did not retire')
+
+    def test_all_addresses_verified(self):
+        result, requests = self.exercise()
+        self.assertTrue(result.ready)
+        self.assertFalse(result.error)
+        self.assertEqual(requests,list(range(1024)))
+
+    def test_wrong_word_rejected(self):
+        result, _ = self.exercise(wrong=517)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_missing_response_rejected(self):
+        result, _ = self.exercise(missing=517)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+    def test_wrong_address_rejected(self):
+        result, _ = self.exercise(wrong_address=517)
+        self.assertTrue(result.error)
+        self.assertFalse(result.ready)
+
+
+class DescriptorBootHardwareTests(unittest.TestCase):
+    def test_all_72_bits_written_and_read_back(self):
+        from fpga.demand_descriptor_boot import make_descriptor_boot
+        import pypeline as p
+        p.sim_reset()
+        rng = random.Random(812)
+        words = tuple(rng.getrandbits(72) for _ in range(51)) + (0,)*13
+        boot = make_descriptor_boot(words)
+        for cycle in range(140):
+            out = p.sim_call(boot,0,0,0,0,0)
+            self.assertFalse(out.error)
+            self.assertFalse(out.response.valid)
+            if out.ready:
+                break
+        else:
+            self.fail('descriptor initialization did not retire')
+        self.assertGreaterEqual(cycle,128)
+        for address in range(65):
+            out = p.sim_call(boot,0,0,0,address%64,int(address<64))
+            self.assertTrue(out.ready)
+            self.assertFalse(out.error)
+            if address:
+                self.assertTrue(out.response.valid)
+                self.assertEqual(int(out.response.data),words[address-1])
+
+    def test_external_write_is_a_terminal_error(self):
+        from fpga.demand_descriptor_boot import make_descriptor_boot
+        import pypeline as p
+        p.sim_reset()
+        boot = make_descriptor_boot((1,2,3))
+        p.sim_call(boot,0,0,1,0,0)
+        out = p.sim_call(boot,0,0,0,0,0)
+        self.assertTrue(out.error)
+        self.assertFalse(out.ready)

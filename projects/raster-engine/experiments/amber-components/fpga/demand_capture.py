@@ -16,6 +16,7 @@ from fpga.demand_compile import decode_scene
 from fpga.board import write_video
 from fpga.demand_fixed_banks import make_fixed_producer
 from fpga.demand_curve_boot import make_curve_boot
+from fpga.demand_descriptor_boot import make_descriptor_source
 from fpga.demand_loader import demand_load_t
 from fpga.demand_row_handoff import make_row_writer, row_request_t
 from fpga.moving_scanout import make_moving_scanout
@@ -39,9 +40,15 @@ _fixed_entrants = tuple(json.loads(_fixed_scene.read_text()))
 _curve_asset = Path(__file__).with_name('corner-deltas.json')
 _curves = json.loads(_curve_asset.read_text()) if _curve_asset.is_file() else None
 _boot_write = bool(_curves and _curves.get('boot_write',False))
+_flash_write = bool(_curves and _curves.get('flash_write',False))
+_descriptor_boot = bool(_curves and _curves.get('boot_descriptors',False))
 boot_assets: Wire[demand_load_t]
 boot_ready: Wire[uint1_t]
 boot_permit: AsyncWire[uint1_t]
+curve_verified: Wire[uint1_t]
+curve_verify_error: Wire[uint1_t]
+descriptor_ready: Wire[uint1_t]
+descriptor_error: Wire[uint1_t]
 
 @hw_func
 def read_curve_assets() -> demand_load_t:
@@ -55,7 +62,31 @@ def no_curve_boot() -> demand_load_t:
         text_count=0,codepoint_count=0,font_layout=0,curve_write=0)
 
 
-if _boot_write:
+@hw_func
+def report_curve_check(ready: uint1_t, error: uint1_t) -> uint1_t:
+    curve_verified = ready
+    curve_verify_error = error
+    return ready
+
+
+@hw_func
+def report_descriptor_check(ready: uint1_t, error: uint1_t) -> uint1_t:
+    descriptor_ready = ready
+    descriptor_error = error
+    return ready
+
+
+if _descriptor_boot:
+    _boot = no_curve_boot
+    _descriptor_source = make_descriptor_source(_image.texts,report_descriptor_check)
+    _producer = make_fixed_producer(_image,_fixed_entrants,
+        tuple(_curves['words']),_curves['max_left_step'],descriptor_source=_descriptor_source)
+elif _flash_write:
+    _boot = no_curve_boot
+    _producer = make_fixed_producer(_image,_fixed_entrants,None,
+        _curves['max_left_step'],curve_assets_reader=read_curve_assets,
+        curve_verify_words=tuple(_curves['words']),curve_check_reporter=report_curve_check)
+elif _boot_write:
     _boot = make_curve_boot(_curves['words'])
     _producer = make_fixed_producer(_image,_fixed_entrants,None,
         _curves['max_left_step'],curve_assets_reader=read_curve_assets)
@@ -103,10 +134,20 @@ def board_clocks():
 
 @MAIN(74.25)
 def initialize_curves():
-    assets = _boot()
+    idle_ready: Reg[uint1_t] = 1
+    saved_idle_ready: uint1_t = idle_ready
+    idle_ready = 1
+    assets = demand_load_t(ready=saved_idle_ready,error=0,palette_write=0,
+        edge_write=0,text_write=0,codepoint_write=0,index=0,data=0,
+        edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)
     boot_assets = assets
-    boot_ready = assets.ready
-    boot_permit = assets.ready
+    ready: uint1_t = assets.ready
+    if uint1_t(int(_flash_write)):
+        ready = assets.ready & curve_verified & (~curve_verify_error)
+    if uint1_t(int(_descriptor_boot)):
+        ready = ready & descriptor_ready & (~descriptor_error)
+    boot_ready = ready
+    boot_permit = ready
 
 
 @MAIN(74.25)

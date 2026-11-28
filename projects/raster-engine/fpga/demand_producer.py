@@ -14,9 +14,9 @@ class bank_producer_status_t(NamedTuple):
     address: uint9_t
 
 
-def make_demand_producer(image=None, shared_memory=False, *, packed=False, banked=False):
+def make_demand_producer(image=None, shared_memory=False, *, packed=False, banked=False, descriptor_source=None):
     if banked:
-        y = make_demand_y(image, shared_memory, banked=True)
+        y = make_demand_y(image, shared_memory, banked=True, descriptor_source=descriptor_source)
     else:
         legacy_y = make_demand_y(image, shared_memory)
 

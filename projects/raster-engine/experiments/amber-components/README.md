@@ -94,3 +94,50 @@ Qualified November 28, 2026:
   This is a visual hardware check, not a physical pixel-by-pixel capture.
 
 The next experiment changes only the curve initialization source to flash.
+
+## Flash-populated curve BRAM checkpoint
+
+The `--flash-curves` experiment replaces only the curve initialization
+source with a read of the existing RDC1 file at offset `0x1500`.
+Endpoints, text descriptors, codepoints, palette and font remain baked in.
+Every destination curve word is read back and compared with an independent
+configuration-initialized reference before frame admission.
+
+Qualified November 28, 2026:
+
+- Three native flash loader tests and four readback verifier tests passed.
+- Compiled HDL simulation using a file ROM matched all 2,073,600 pixels.
+- Destination mapping: one zero-initialized 1024 x 2 RAMB18E1, two read
+  ports, one write port, no parity-lane or cascade connections.
+- Resources: 5,813 LUTs, 5,104 flip-flops, ten RAMB36 and two RAMB18.
+- Placement seed 1: 208.99 MHz pixel and 88.42 MHz renderer setup limits;
+  zero reported hold violations.
+- Bitstream: `amber_flash_curves_v2/amber-components-scene-radii-1080p60-basys3.bit`,
+  SHA-256 `c0132c15681a5c5c50cbb4d01fd5d9c93b5d6c0044b85eb3f1c31fcbe988dcfe`.
+- Physical SRAM programming succeeded without changing the existing flash
+  scene. The fault display remained blank, and the operator confirmed
+  correct rendering on the monitor. Frame admission requires both flash
+  transfer completion and successful destination BRAM readback.
+- Physical verification is visual, not an exhaustive physical pixel capture.
+
+## Boot-populated text descriptor checkpoint
+
+The `--boot-descriptors` experiment preserves the existing nine byte-banked
+64 x 8 descriptor memories, but initializes all 64 descriptors at runtime
+from a configuration-initialized reference ROM. All 72 bits of every slot
+are read back and compared before frame admission. Curves, endpoints,
+codepoints, palette and font remain configuration-initialized.
+
+Qualified November 28, 2026:
+
+- Both native descriptor initialization and external-write rejection tests passed.
+- Compiled HDL simulation matched all 2,073,600 RGB444 pixels.
+- Coarse mapping confirmed nine zero-initialized 64 x 8 memories, each
+  with one read and one write port. Mapped destination: 27 RAM64M primitives.
+- Resources: 5217 LUTs, 4535 flip-flops, ten RAMB36 and two RAMB18.
+- Seed 1: 170.44 MHz pixel and 83.65 MHz renderer setup limits;
+  zero reported hold violations.
+- Bitstream: `amber_descriptor_boot_v5/amber-components-scene-radii-1080p60-basys3.bit`.
+- SHA-256: `c668cc3d80553fc481078cbb0cf6ffaebbbecafa3fbceb12149de0020264a069`.
+- Physical volatile SRAM programming succeeded. The operator confirmed
+  correct monitor rendering, including text. Physical verification was visual.

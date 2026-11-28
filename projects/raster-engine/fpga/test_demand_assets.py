@@ -78,3 +78,55 @@ class DemandAssetHardwareTests(unittest.TestCase):
             self.assertTrue(loaded.font.ready and source.assets.ready)
             self.assertEqual(loaded.font_layout == source.assets.font_layout, compatible)
             self.assertEqual(self.scene_writes, 0)
+
+
+class FlashCurveAssetHardwareTests(unittest.TestCase):
+    def setUp(self):
+        from fpga.demand_curve_flash import load_flash_curves
+        from hardware.file_bus import file_command_t
+        from fpga.rounded_format import CURVES_OFFSET, CURVE_WORDS
+        _Fixture.setUp(self)
+        self.loader = load_flash_curves
+        self.idle = p.sim_zero(file_command_t)
+        self.expected = bytes((i ^ (i >> 3)) & 3 for i in range(CURVE_WORDS))
+        self.files[1] = bytes(CURVES_OFFSET) + self.expected
+        self.writes = []
+
+    def finish(self):
+        for _ in range(4000):
+            out = p.sim_call(self.loader,self.scene_port)
+            shared = p.sim_call(self.arbiter,0,self.idle,out.command,0)
+            self.scene_port = shared.scene
+            a = out.assets
+            self.assertFalse(a.edge_write or a.text_write or a.palette_write or a.codepoint_write)
+            if a.curve_write:
+                self.assertFalse(a.ready)
+                self.writes.append((int(a.index),int(a.data)))
+            if not (out.busy or shared.busy):
+                return out
+        self.fail('curve loader failed to retire')
+
+    def test_read_only_curve_section(self):
+        from fpga.rounded_format import CURVES_OFFSET, CURVE_WORDS
+        out = self.finish()
+        self.assertTrue(out.assets.ready)
+        self.assertFalse(out.error)
+        self.assertEqual(self.reads,[(1,CURVES_OFFSET,CURVE_WORDS)])
+        self.assertEqual(self.writes,list(enumerate(self.expected)))
+
+    def test_invalid_curve_byte_prevents_admission(self):
+        from fpga.rounded_format import CURVES_OFFSET
+        bad = bytearray(self.files[1]); bad[CURVES_OFFSET+517] = 4
+        self.files[1] = bytes(bad)
+        out = self.finish()
+        self.assertTrue(out.error)
+        self.assertFalse(out.assets.ready)
+        self.assertEqual(self.writes,list(enumerate(self.expected[:517])))
+
+    def test_short_file_prevents_any_write(self):
+        self.files[1] = self.files[1][:-1]
+        out = self.finish()
+        self.assertTrue(out.error)
+        self.assertFalse(out.assets.ready)
+        self.assertEqual(self.writes,[])
+        self.assertEqual(self.reads,[])
