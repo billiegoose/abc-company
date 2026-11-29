@@ -20,6 +20,18 @@ if 'Hold/min time violation' in log:
     raise SystemExit('Routed hold timing failed')
 audit=json.loads(Path('fixed-pin-audit.json').read_text())
 assert audit['verified_data_lanes']
+if Path('../../buffer-bram-inputs.json').is_file():
+    from hashlib import sha256
+    repair = json.loads(Path('hold-repair-audit.json').read_text())
+    assert audit['hold_repair'] == repair and repair['logical_projection_verified']
+    assert sha256(Path('fixed-route-input-unbuffered.json').read_bytes()).hexdigest() == repair['original_sha256']
+    assert sha256(Path('fixed-route-input.json').read_bytes()).hexdigest() == repair['repaired_sha256']
+    cells = json.loads(Path(f'fixed-{mode}-routed.json').read_text())['modules']['top']['cells']
+    for change in repair['changes']:
+        cell = cells[change['lut']]
+        assert cell['parameters']['INIT'] == '10'
+        assert cell['attributes']['X_ORIG_TYPE'] == 'LUT1'
+
 resources=audit['resources']
 assert resources['luts']<=20800 and resources['flip_flops']<=41600
 assert resources['ramb36']*2+resources['ramb18']<=100

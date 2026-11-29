@@ -16,6 +16,37 @@ class entrant_boot_t(NamedTuple):
     fault_code: uint16_t
 
 
+
+def make_runtime_entrant_ram():
+    """Single-port 512 x 56 RAM backed by two independent data-only banks.
+
+    Preserve the original read-first, one-cycle request/response interface.
+    No baked reference, boot-only restriction, or extra register stage.
+    """
+    interface, _ = make_data_ram(uint56_t,512,ports=('rw',))
+    entry_low, _ = make_data_ram(uint32_t,512,ports=('rw',))
+    entry_high, _ = make_data_ram(uint24_t,512,ports=('rw',))
+    input_t = interface.p0_in_t
+    output_t = interface.p0_out_t
+    result_t = interface.out_t
+
+    @hw_func
+    def runtime_entry(p0: input_t) -> result_t:
+        low = entry_low(entry_low.p0_in_t(addr=p0.addr,
+            wr_data=uint32_t(p0.wr_data),wr_en=p0.wr_en,valid=p0.valid))
+        high = entry_high(entry_high.p0_in_t(addr=p0.addr,
+            wr_data=uint24_t(p0.wr_data >> 32),wr_en=p0.wr_en,valid=p0.valid))
+        data: uint56_t = uint56_t(low.p0.rd_data) | (uint56_t(high.p0.rd_data) << 32)
+        written: uint56_t = uint56_t(low.p0.wr_data) | (uint56_t(high.p0.wr_data) << 32)
+        valid: uint1_t = low.p0.valid & high.p0.valid & (low.p0.addr == high.p0.addr)
+        return result_t(p0=output_t(addr=low.p0.addr,wr_data=written,
+            wr_en=low.p0.wr_en & high.p0.wr_en,valid=valid,rd_data=data))
+    runtime_entry.p0_in_t = input_t
+    runtime_entry.p0_out_t = output_t
+    runtime_entry.out_t = result_t
+    return runtime_entry
+
+
 def make_entrant_flash_boot(words):
     words = tuple(words)
     if len(words) > 512 or any(not 0 <= w < (1 << 56) for w in words):

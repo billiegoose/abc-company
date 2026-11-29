@@ -11,6 +11,7 @@ from fpga.demand_y import bank_edge_response_t, y_upload_t
 from fpga.endpoint_frontier import END_OF_ROW, endpoint_frontier, frontier_request_t
 from fpga.endpoint_sort import uint56_t
 from fpga.geometry_memory import make_data_ram
+from fpga.demand_entrant_boot import make_runtime_entrant_ram
 from fpga.demand_curve_check import make_curve_check
 
 PROFILE_WORD = sum(inset << (3*i) for i, inset in enumerate(INSETS))
@@ -43,10 +44,13 @@ class fixed_banks_status_t(NamedTuple):
 
 
 def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False, curve_verify_words=None, entrant_source=None):
-    if entrant_source is None:
-        entry, _ = make_data_ram(uint56_t, 512, ports=('rw',), init=entrants)
-    else:
+    if entrant_source is not None:
         entry = entrant_source
+    elif runtime:
+        assert entrants is None
+        entry = make_runtime_entrant_ram()
+    else:
+        entry, _ = make_data_ram(uint56_t, 512, ports=('rw',), init=entrants)
     a, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     b, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     entry_count = len(entrants or ())

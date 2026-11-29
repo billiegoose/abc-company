@@ -65,6 +65,35 @@ class EntrantBootHardwareTests(unittest.TestCase):
                 self.assertEqual(out.address,addresses[i-1])
                 self.assertEqual(out.data,self.words[addresses[i-1]])
 
+    def test_runtime_split_memory_matches_read_first_interface(self):
+        import random
+        from fpga.demand_entrant_boot import make_runtime_entrant_ram
+        from fpga.geometry_memory import make_data_ram
+        from fpga.endpoint_sort import uint56_t
+        rng = random.Random(560518)
+        split = make_runtime_entrant_ram()
+        reference, _ = make_data_ram(uint56_t,512,ports=('rw',))
+
+        def tick(address, data=0, write=0, valid=1):
+            fields = dict(addr=address,wr_data=data,wr_en=write,valid=valid)
+            actual = p.sim_call(split,split.p0_in_t(**fields)).p0
+            expected = p.sim_call(reference,reference.p0_in_t(**fields)).p0
+            self.assertEqual(actual.valid,expected.valid)
+            if expected.valid:
+                self.assertEqual(actual,expected)
+
+        for generation in range(3):
+            for address in range(512):
+                tick(address,rng.getrandbits(56),1)
+                if address % 17 == 0:
+                    tick(address,rng.getrandbits(56),0,0)
+            for address in reversed(range(512)):
+                tick(address)
+            tick(0,valid=0)
+        for cycle in range(1024):
+            tick(rng.randrange(512),rng.getrandbits(56),rng.randrange(2),rng.randrange(2))
+        tick(0,valid=0)
+
     def test_corrupted_high_byte_rejected(self):
         self.populate(corrupt=True)
         _,out = self.verify()
