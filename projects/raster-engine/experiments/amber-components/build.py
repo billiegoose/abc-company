@@ -26,7 +26,7 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False, flash_palette=False):
     _, source = stage(name + ('-sim' if simulation else ''))
     for path in sorted((HERE/'fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
@@ -43,16 +43,16 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     if curves is None:
         curve_asset.unlink(missing_ok=True)
     else:
-        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors, flash_codepoints=flash_codepoints)))
+        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors, flash_codepoints=flash_codepoints, flash_palette=flash_palette)))
     if boot_write:
         capture = source/'fpga/demand_capture.py'
         text = capture.read_text()
         idle = '    idle_ready: Reg[uint1_t] = 1\n    saved_idle_ready: uint1_t = idle_ready\n    idle_ready = 1\n    assets = demand_load_t(ready=saved_idle_ready,error=0,palette_write=0,\n        edge_write=0,text_write=0,codepoint_write=0,index=0,data=0,\n        edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)'
         assert text.count(idle) == 1
         capture.write_text(text.replace(idle, '    assets = _boot()'))
-    if flash_write or flash_descriptors or flash_codepoints:
+    if flash_write or flash_descriptors or flash_codepoints or flash_palette:
         from flash_curve_capture import stage_flash_capture
-        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints)
+        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints, palette=flash_palette)
     # Pypeline requires exactly one instantiated writer for every global
     # wire. Remove diagnostics belonging to inactive checkpoint variants.
     capture = source/'fpga/demand_capture.py'
@@ -76,6 +76,27 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     else:
         remove('codepoint_ready: Wire[uint1_t]\ncodepoint_error: Wire[uint1_t]\n')
         remove('    if uint1_t(int(_codepoint_flash)):\n        ready = ready & codepoint_ready & (~codepoint_error)\n')
+    if flash_palette:
+        body = body.replace('from fpga.demand_codepoint_boot import make_codepoint_flash_boot',
+            'from fpga.demand_codepoint_boot import make_codepoint_flash_boot\n'
+            'from fpga.demand_palette_boot import make_palette_boot_check\n'
+            'import fpga.demand_palette_bridge as palette_boot')
+        body = body.replace('_scanout = make_moving_scanout(_image.palette,',
+            '_palette_check = make_palette_boot_check(_image.palette)\n'
+            '_scanout = make_moving_scanout(None, palette_reader=palette_boot.read_palette,')
+        body = body.replace('    boot_ready = ready',
+            '    write_error: uint1_t = palette_boot.service_palette(video_memory_clock,assets)\n'
+            '    checked: uint1_t = synchronize_bit(palette_boot.verified)\n'
+            '    check_error: uint1_t = synchronize_bit(palette_boot.verify_error)\n'
+            '    palette_error: uint1_t = write_error | check_error\n'
+            '    ready = ready & checked & (~palette_error)\n'
+            '    boot_ready = ready')
+        body = body.replace('    scan = _scanout(_timing(), locked & ready, completed, success)',
+            '    start: uint1_t = synchronize_bit(palette_boot.written)\n'
+            '    checked = _palette_check(start,palette_boot.response_valid,palette_boot.response_address,palette_boot.response_data)\n'
+            '    scan = _scanout(_timing(), locked & ready & checked.ready, completed, success)\n'
+            '    palette_boot.select_palette_read(checked,scan.rendering)')
+        assert 'palette_boot.select_palette_read' in body and 'palette_boot.service_palette' in body
     compile(body, str(capture), 'exec')
     capture.write_text(body)
     digest = hashlib.sha256()
@@ -136,7 +157,10 @@ def main():
     parser.add_argument('--boot-descriptors', action='store_true', help='populate and verify initially empty descriptor memory')
     parser.add_argument('--flash-descriptors', action='store_true', help='decode the full named RDC1 file and populate only descriptor RAM')
     parser.add_argument('--flash-codepoints', action='store_true', help='decode the full RDC1 file and populate only Unicode memory')
+    parser.add_argument('--flash-palette', action='store_true', help='qualify only the dual-clock palette through RDC1')
     args = parser.parse_args()
+    if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves):
+        parser.error('--flash-palette requires an isolated static scene-radii build')
     if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves):
         parser.error('--flash-codepoints requires an isolated static scene-radii build')
     if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves):
@@ -174,7 +198,7 @@ def main():
         image, entrants, peak = compile_fixed_scene(scene, font)
         if peak > 8:
             raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints)
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints, flash_palette=args.flash_palette)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return

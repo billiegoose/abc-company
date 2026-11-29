@@ -186,3 +186,16 @@ Seed 1 failed pixel setup at 141.82 MHz. Seed 2 rerouted the identical mapped ne
 Qualified bitstream: `amber_flash_codepoints_v1_seed2/amber-components-scene-radii-1080p60-basys3.bit`, SHA-256 `76b18b1a592994a5ce8d9162a5f8176df95a46ef5894bfad78b58a7ea4b0e7d3`. Volatile Basys 3 programming succeeded; board camera showed no illuminated fault code, and the operator confirmed correct monitor rendering. Physical validation is visual, not pixel-capture comparison.
 
 Reproduce with `build.py simulate --scene-radii --flash-codepoints --output amber_flash_codepoints_v1` and `build.py build --scene-radii --flash-codepoints --output amber_flash_codepoints_v1 --seed 2` using fresh output directories.
+
+
+## Flash-populated dual-clock palette checkpoint
+
+Stage 7 routes only RDC1 palette records to a zero-initialized 64x12 RGB444 memory using the production dual-clock RAM primitive. The renderer-domain writer accepts exactly 64 ordered writes at 74.25 MHz; the pixel-domain controller verifies every address and color at 148.5 MHz before frame admission. Only synchronized single-bit completion/error signals cross the control boundary. All other scene assets remain baked. Palette verification failure reports 1005.
+
+Nine native controller tests passed. Compiled HDL matched all 2,073,600 RGB444 pixels exactly. The physical memory audit found one zero-initialized 64x12 destination with independent read and write clocks, mapped to four RAM64M primitives. Total implementation: 6624 LUTs, 6372 FFs, 10 RAMB36, 2 RAMB18. Block-memory pin and MMCM audits passed.
+
+Seed 1 failed pixel setup at 146.80 MHz. Seed 2 rerouted the identical mapped netlist (SHA-256 bfac7e6978eef292cbcc3730ee7b1f215fec814e84fd0c2d1bf71658dac033bc), passing at 180.90/93.48 MHz with zero reported hold violations.
+
+Qualified bitstream: `amber_flash_palette_v1_seed2/amber-components-scene-radii-1080p60-basys3.bit`, SHA-256 `cf4e75393fb4fbd12acbdf59662ca1e571f051cc615d4d53f7a1c19ee5acf0fd`. Volatile Basys 3 programming succeeded, the board camera showed no illuminated fault code, and the operator confirmed correct monitor rendering. Physical validation is visual rather than pixel-capture comparison.
+
+Reproduce with `build.py simulate --scene-radii --flash-palette --output amber_flash_palette_v1` and `build.py build --scene-radii --flash-palette --output amber_flash_palette_v1 --seed 2` using fresh output directories.

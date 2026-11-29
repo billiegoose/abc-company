@@ -32,6 +32,7 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_demand_assets.FlashDescriptorAssetHardwareTests',
             'fpga.test_demand_codepoint_boot.CodepointBootHardwareTests',
             'fpga.test_demand_codepoint_boot.CodepointAssetHardwareTests',
+            'fpga.test_demand_palette_boot.PaletteBootHardwareTests',
             'fpga.test_geometry_memory.DescriptorFlashHardwareTests',
             'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests']
 
