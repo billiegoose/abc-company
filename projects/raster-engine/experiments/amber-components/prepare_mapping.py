@@ -38,10 +38,12 @@ elif phase=='pad':
     namespace={'__name__':'fixed_radius_late_padder'}
     exec(compile(source,'<pad_bram_data_lanes with read-only support>','exec'),namespace)
     live = (out.parents[1]/'live-rounded.json').is_file()
+    entrant_boot = (out.parents[1]/'entrant-boot.json').is_file()
     selected=set()
     memory_attrs={}
     def matches(name):
         return (any(f'.{kind}_demand_fixed_banks' in name for kind in ('a','b','entry','curve_rom'))
+                or entrant_boot and 'demand_entrant_boot' in name
                 or live and any(f'.v_cp{i}_rounded_top' in name for i in range(3))
                 or 'moving_packet_memory' in name and doc['modules']['top']['cells'][name].get('attributes',{}).get('ram_style')=='block')
     for name,cell in doc['modules']['top']['cells'].items():
@@ -53,7 +55,7 @@ elif phase=='pad':
             attrs['ram_style']='block'
         else:
             memory_attrs[name]=attrs.pop('ram_style',None)
-    expected = 10 if live else 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
+    expected = 9 if entrant_boot else 10 if live else 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
     assert len(selected)==expected, sorted(selected)
     result,report=namespace['pad_memories'](doc)
     assert {mem['name'] for mem in report}==selected
@@ -92,7 +94,14 @@ elif phase=='audit':
     assert counts['MMCME2_ADV']==2
     assert 'clk_100p0' in top['ports'] and not {'clk_74p25','clk_148p5'} & top['ports'].keys()
     assert sum(m['font'] for m in result)==1
-    assert all(any(f'.{kind}_demand_fixed_banks' in m['name'] for m in result) for kind in ('a','b','entry'))
+    assert all(any(f'.{kind}_demand_fixed_banks' in m['name'] for m in result) for kind in ('a','b'))
+    if (out.parents[1]/'entrant-boot.json').is_file():
+        for bank in ('entry_low', 'entry_high'):
+            matches = [m for m in result if f'.{bank}_demand_entrant_boot' in m['name']]
+            assert len(matches) == 1 and matches[0]['type'] == 'RAMB18E1', (bank, matches)
+        assert not any('.entry_demand_entrant_boot' in m['name'] for m in result)
+    else:
+        assert any('.entry_demand_fixed_banks' in m['name'] for m in result)
     failed=[m for m in result if m['parity_inputs'] or m['cascades'] or (m['parity_outputs'] and not m['font'])]
     report=dict(memory=result,irrelevant_fdse_inputs=repaired,
         resources=dict(luts=sum(counts[f'LUT{i}'] for i in range(1,7))+counts['LUT6_2'],

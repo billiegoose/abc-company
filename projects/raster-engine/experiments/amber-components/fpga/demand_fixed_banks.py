@@ -42,8 +42,11 @@ class fixed_banks_status_t(NamedTuple):
     curve_error: uint1_t
 
 
-def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False, curve_verify_words=None):
-    entry, _ = make_data_ram(uint56_t, 512, ports=('rw',), init=entrants)
+def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False, curve_verify_words=None, entrant_source=None):
+    if entrant_source is None:
+        entry, _ = make_data_ram(uint56_t, 512, ports=('rw',), init=entrants)
+    else:
+        entry = entrant_source
     a, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     b, _ = make_data_ram(uint56_t, 512, ports=('rw', 'r'))
     entry_count = len(entrants or ())
@@ -248,13 +251,13 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, ru
 
 
 def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, assets_reader=None, curve_assets_reader=None,
-                        curve_verify_words=None, curve_check_reporter=None, descriptor_source=None):
+                        curve_verify_words=None, curve_check_reporter=None, descriptor_source=None, entrant_source=None):
     runtime = assets_reader is not None
     if runtime and curve_assets_reader is not None:
         raise ValueError("choose full-scene or curve-only loading")
     banks = make_fixed_banks(entrants, curve_deltas, left_step, runtime=runtime,
                             curve_runtime=curve_assets_reader is not None,
-                            curve_verify_words=curve_verify_words)
+                            curve_verify_words=curve_verify_words, entrant_source=entrant_source)
     verify_curves = int(curve_verify_words is not None)
     if bool(verify_curves) != (curve_check_reporter is not None):
         raise ValueError('curve verification requires a status reporter')

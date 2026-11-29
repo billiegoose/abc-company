@@ -71,14 +71,14 @@ DIAGNOSTICS = """
 """
 
 
-def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False, codepoints=False, palette=False):
+def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False, codepoints=False, palette=False, entrants=False):
     image = compile_rounded_scene(scene,font)
     binary = image.to_bytes()
     assert tuple(image.entrants) == tuple(curves.entrants), 'flash endpoints differ from baked reference'
     assert binary[CURVES_OFFSET:CURVES_OFFSET+CURVE_WORDS] == bytes(curves.deltas).ljust(CURVE_WORDS,b'\0'), 'flash curves differ from baked reference'
     assert tuple(image.texts) == tuple(curves.image.texts), 'flash descriptors differ from baked reference'
     imports, board, sim, diagnostics = IMPORTS, BOARD, SIM, DIAGNOSTICS
-    if descriptors or codepoints or palette:
+    if descriptors or codepoints or palette or entrants:
         imports = imports.replace('from fpga.demand_curve_flash import load_flash_curves',
             'from fpga.rounded_assets import load_rounded_scene')
         for transport in ('board', 'sim'):
@@ -91,7 +91,9 @@ def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=
                 sim = body
         from fpga.demand_layout import font_layout_signature
         imports += f'font_layout_signature_value = {font_layout_signature(font)}\n'
-        diagnostics = diagnostics.replace('curve_verify_error', 'palette_error' if palette else 'codepoint_error' if codepoints else 'descriptor_error').replace('0x1002', '0x1005' if palette else '0x1004' if codepoints else '0x1003')
+        diagnostics = diagnostics.replace('curve_verify_error', 'entrant_error' if entrants else 'palette_error' if palette else 'codepoint_error' if codepoints else 'descriptor_error').replace('0x1002', '0x1006' if entrants else '0x1005' if palette else '0x1004' if codepoints else '0x1003')
+    if entrants:
+        diagnostics = diagnostics.replace('code = 0x1006','code = entrant_fault_code')
     assert tuple(image.codepoints) == tuple(curves.image.codepoints), 'flash codepoints differ from baked reference'
     assert tuple(image.palette) == tuple(curves.image.palette), 'flash palette differs from baked reference'
     path = source/'fpga/demand_capture.py'
