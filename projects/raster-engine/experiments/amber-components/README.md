@@ -199,3 +199,29 @@ Seed 1 failed pixel setup at 146.80 MHz. Seed 2 rerouted the identical mapped ne
 Qualified bitstream: `amber_flash_palette_v1_seed2/amber-components-scene-radii-1080p60-basys3.bit`, SHA-256 `cf4e75393fb4fbd12acbdf59662ca1e571f051cc615d4d53f7a1c19ee5acf0fd`. Volatile Basys 3 programming succeeded, the board camera showed no illuminated fault code, and the operator confirmed correct monitor rendering. Physical validation is visual rather than pixel-capture comparison.
 
 Reproduce with `build.py simulate --scene-radii --flash-palette --output amber_flash_palette_v1` and `build.py build --scene-radii --flash-palette --output amber_flash_palette_v1 --seed 2` using fresh output directories.
+
+## Combined filesystem cold-load checkpoint
+
+`--scene-radii --flash-all` routes one production RDC1 loader into all five
+independent destination verification controllers. The entrant store uses
+the qualified 32+24-bit split RAMB18 topology. Rendering begins only after
+all destination checks pass. This experiment does not permit hot reload.
+
+Qualified November 29, 2026:
+
+- Compiled HDL matched all 2,073,600 RGB444 pixels at 1080p60.
+- Original mapped netlist SHA-256: `747411e75aabd7ea9a57b5feadf113bb31fb6f5dbec802e1896d08a631e1a614`.
+- Ordinary seeds 2 and 4 failed hold timing on direct registered BRAM inputs.
+  Two individual identity LUT insertions merely moved violations to other inputs.
+- `tools/fpgatool/scripts/buffer_bram_inputs.py` reproduces the qualified
+  102-LUT transformation exactly. It preserves the input netlist and checks
+  exact reverse projection. No pipeline registers or clock cycles are added.
+  This is an optional physical implementation transformation, not a timing waiver.
+- Buffered netlist SHA-256: `45d0aaf5aa4f01738f04227efc04e0f047d8228ae23d44df9b8068dc8cefde51`.
+- Seed 2 retained all 102 LUTs and passed setup at 150.8068/90.4404 MHz,
+  with zero hold violations. 7490 LUTs, 6846 FFs, 12 RAMB36, 6 RAMB18.
+- Bitstream: `amber_flash_all_split_v1_hold_all/amber-components-scene-radii-1080p60-basys3.bit`.
+  SHA-256: `b29edd174cbb23c44a5a6e95ed1b1d4d7c2dff27f4f8a795047f4c9d1db0f5ce`.
+- Volatile programming succeeded; the operator confirmed correct monitor
+  output. Independent board-camera inspection was unavailable because its
+  unattended authorization had expired.

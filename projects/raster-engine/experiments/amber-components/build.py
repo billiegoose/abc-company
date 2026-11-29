@@ -26,7 +26,9 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False, flash_palette=False, flash_entrants=False):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False, flash_palette=False, flash_entrants=False, flash_all=False):
+    if flash_all:
+        flash_write = flash_descriptors = flash_codepoints = flash_palette = flash_entrants = True
     _, source = stage(name + ('-sim' if simulation else ''))
     for path in sorted((HERE/'fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
@@ -52,7 +54,7 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
         capture.write_text(text.replace(idle, '    assets = _boot()'))
     if flash_write or flash_descriptors or flash_codepoints or flash_palette or flash_entrants:
         from flash_curve_capture import stage_flash_capture
-        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints, palette=flash_palette, entrants=flash_entrants)
+        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints, palette=flash_palette, entrants=flash_entrants, combined=flash_all)
     # Pypeline requires exactly one instantiated writer for every global
     # wire. Remove diagnostics belonging to inactive checkpoint variants.
     capture = source/'fpga/demand_capture.py'
@@ -114,6 +116,24 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
         body = body.replace('    boot_ready = ready',
             '    ready = ready & entrant_ready & (~entrant_error)\n    boot_ready = ready')
         assert 'entrant_source=_entrant_source' in body and 'ready & entrant_ready' in body
+    if flash_all:
+        # The curve path owns only curve writes. The descriptor and entrant
+        # adapters consume the unmodified shared loader stream separately.
+        old = '    _producer = make_fixed_producer(_image,_fixed_entrants,tuple(_curves[\'words\']),_curves[\'max_left_step\'],entrant_source=_entrant_source)'
+        assert body.count(old) == 1
+        body = body.replace(old,
+            '    _descriptor_source = make_descriptor_flash_source(_image.texts,read_curve_assets,report_descriptor_check)\n'
+            '    _producer = make_fixed_producer(_image,_fixed_entrants,None,_curves[\'max_left_step\'],\n'
+            '        curve_assets_reader=read_curve_only_assets,curve_verify_words=tuple(_curves[\'words\']),\n'
+            '        curve_check_reporter=report_curve_check,descriptor_source=_descriptor_source,entrant_source=_entrant_source)')
+        marker = '@hw_func\ndef no_curve_boot()'
+        assert body.count(marker) == 1
+        body = body.replace(marker,
+            '@hw_func\ndef read_curve_only_assets() -> demand_load_t:\n'
+            '    result: demand_load_t = boot_assets\n'
+            '    result.text_write = 0\n    result.edge_write = 0\n'
+            '    result.codepoint_write = 0\n    result.palette_write = 0\n'
+            '    return result\n\n\n'+marker)
     compile(body, str(capture), 'exec')
     capture.write_text(body)
     digest = hashlib.sha256()
@@ -176,7 +196,10 @@ def main():
     parser.add_argument('--flash-codepoints', action='store_true', help='decode the full RDC1 file and populate only Unicode memory')
     parser.add_argument('--flash-palette', action='store_true', help='qualify only the dual-clock palette through RDC1')
     parser.add_argument('--flash-entrants', action='store_true', help='qualify only the production entrant RAM through RDC1')
+    parser.add_argument('--flash-all', action='store_true', help='qualify all five RDC1 destination memories together without reload')
     args = parser.parse_args()
+    if args.flash_all and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.flash_entrants or args.boot_curves or args.flash_curves):
+        parser.error('--flash-all requires a combined static scene-radii build without individual switches')
     if args.flash_entrants and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.boot_curves or args.flash_curves):
         parser.error('--flash-entrants requires an isolated static scene-radii build')
     if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves):
@@ -218,7 +241,7 @@ def main():
         image, entrants, peak = compile_fixed_scene(scene, font)
         if peak > 8:
             raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints, flash_palette=args.flash_palette, flash_entrants=args.flash_entrants)
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints, flash_palette=args.flash_palette, flash_entrants=args.flash_entrants, flash_all=args.flash_all)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return
@@ -228,7 +251,7 @@ def main():
             radii=curves.radii, pairs=curves.pair_count, peak_pending=peak,
             max_left_step=curves.max_left_step, geometry_clocks=curves.geometry_clocks),
             indent=2)+'\n')
-    if args.flash_entrants:
+    if args.flash_entrants or args.flash_all:
         (build/'entrant-boot.json').write_text('{}\n')
     if simulation:
         reference = RoundedPixelReference(scene, font)
