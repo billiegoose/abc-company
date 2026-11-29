@@ -18,6 +18,7 @@ from fpga.demand_fixed_banks import make_fixed_producer
 from fpga.demand_curve_boot import make_curve_boot
 from fpga.demand_descriptor_boot import make_descriptor_source, make_descriptor_flash_source
 from fpga.demand_loader import demand_load_t
+from fpga.demand_codepoint_boot import make_codepoint_flash_boot
 from fpga.demand_row_handoff import make_row_writer, row_request_t
 from fpga.moving_scanout import make_moving_scanout
 import fpga.moving_packet_memory as packets
@@ -43,6 +44,7 @@ _boot_write = bool(_curves and _curves.get('boot_write',False))
 _flash_write = bool(_curves and _curves.get('flash_write',False))
 _descriptor_boot = bool(_curves and _curves.get('boot_descriptors',False))
 _descriptor_flash = bool(_curves and _curves.get('flash_descriptors',False))
+_codepoint_flash = bool(_curves and _curves.get('flash_codepoints',False))
 boot_assets: Wire[demand_load_t]
 boot_ready: Wire[uint1_t]
 boot_permit: AsyncWire[uint1_t]
@@ -50,6 +52,8 @@ curve_verified: Wire[uint1_t]
 curve_verify_error: Wire[uint1_t]
 descriptor_ready: Wire[uint1_t]
 descriptor_error: Wire[uint1_t]
+codepoint_ready: Wire[uint1_t]
+codepoint_error: Wire[uint1_t]
 
 @hw_func
 def read_curve_assets() -> demand_load_t:
@@ -112,6 +116,7 @@ _font = make_font_v2_rom(_packed.words, packed=True)
 _cp0, _ = make_ram(uint8_t, 4096, ports=('r',), read_latency=1, init=tuple(cp & 255 for cp in _image.codepoints))
 _cp1, _ = make_ram(uint8_t, 4096, ports=('r',), read_latency=1, init=tuple((cp >> 8) & 255 for cp in _image.codepoints))
 _cp2, _ = make_ram(uint8_t, 4096, ports=('r',), read_latency=1, init=tuple(cp >> 16 for cp in _image.codepoints))
+_codepoint_boot = make_codepoint_flash_boot(_image.codepoints) if _codepoint_flash else None
 EDGE_COUNT = len(_image.edges)
 font_request_a: Wire[uint10_t]
 font_request_b: Wire[uint10_t]
@@ -152,6 +157,8 @@ def initialize_curves():
         ready = assets.ready & curve_verified & (~curve_verify_error)
     if uint1_t(int(_descriptor_boot or _descriptor_flash)):
         ready = ready & descriptor_ready & (~descriptor_error)
+    if uint1_t(int(_codepoint_flash)):
+        ready = ready & codepoint_ready & (~codepoint_error)
     boot_ready = ready
     boot_permit = ready
 

@@ -71,14 +71,14 @@ DIAGNOSTICS = """
 """
 
 
-def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False):
+def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False, codepoints=False):
     image = compile_rounded_scene(scene,font)
     binary = image.to_bytes()
     assert tuple(image.entrants) == tuple(curves.entrants), 'flash endpoints differ from baked reference'
     assert binary[CURVES_OFFSET:CURVES_OFFSET+CURVE_WORDS] == bytes(curves.deltas).ljust(CURVE_WORDS,b'\0'), 'flash curves differ from baked reference'
     assert tuple(image.texts) == tuple(curves.image.texts), 'flash descriptors differ from baked reference'
     imports, board, sim, diagnostics = IMPORTS, BOARD, SIM, DIAGNOSTICS
-    if descriptors:
+    if descriptors or codepoints:
         imports = imports.replace('from fpga.demand_curve_flash import load_flash_curves',
             'from fpga.rounded_assets import load_rounded_scene')
         for transport in ('board', 'sim'):
@@ -91,7 +91,8 @@ def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=
                 sim = body
         from fpga.demand_layout import font_layout_signature
         imports += f'font_layout_signature_value = {font_layout_signature(font)}\n'
-        diagnostics = diagnostics.replace('curve_verify_error', 'descriptor_error').replace('0x1002', '0x1003')
+        diagnostics = diagnostics.replace('curve_verify_error', 'codepoint_error' if codepoints else 'descriptor_error').replace('0x1002', '0x1004' if codepoints else '0x1003')
+    assert tuple(image.codepoints) == tuple(curves.image.codepoints), 'flash codepoints differ from baked reference'
     path = source/'fpga/demand_capture.py'
     text = path.read_text()
     marker = '@MAIN(74.25)\ndef initialize_curves():'

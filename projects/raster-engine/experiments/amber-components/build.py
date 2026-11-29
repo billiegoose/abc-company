@@ -26,7 +26,7 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False):
     _, source = stage(name + ('-sim' if simulation else ''))
     for path in sorted((HERE/'fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
@@ -43,16 +43,16 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     if curves is None:
         curve_asset.unlink(missing_ok=True)
     else:
-        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors)))
+        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors, flash_codepoints=flash_codepoints)))
     if boot_write:
         capture = source/'fpga/demand_capture.py'
         text = capture.read_text()
         idle = '    idle_ready: Reg[uint1_t] = 1\n    saved_idle_ready: uint1_t = idle_ready\n    idle_ready = 1\n    assets = demand_load_t(ready=saved_idle_ready,error=0,palette_write=0,\n        edge_write=0,text_write=0,codepoint_write=0,index=0,data=0,\n        edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)'
         assert text.count(idle) == 1
         capture.write_text(text.replace(idle, '    assets = _boot()'))
-    if flash_write or flash_descriptors:
+    if flash_write or flash_descriptors or flash_codepoints:
         from flash_curve_capture import stage_flash_capture
-        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors)
+        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints)
     # Pypeline requires exactly one instantiated writer for every global
     # wire. Remove diagnostics belonging to inactive checkpoint variants.
     capture = source/'fpga/demand_capture.py'
@@ -69,6 +69,13 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
         remove('descriptor_ready: Wire[uint1_t]\ndescriptor_error: Wire[uint1_t]\n')
         remove('@hw_func\ndef report_descriptor_check(ready: uint1_t, error: uint1_t) -> uint1_t:\n    descriptor_ready = ready\n    descriptor_error = error\n    return ready\n\n\n')
         remove('    if uint1_t(int(_descriptor_boot or _descriptor_flash)):\n        ready = ready & descriptor_ready & (~descriptor_error)\n')
+    if flash_codepoints:
+        start = body.index('@MAIN(74.25)\ndef demand_text_memory():')
+        end = body.index('request: AsyncWire[row_request_t]',start)
+        body = body[:start] + '@MAIN(74.25)\ndef demand_text_memory():\n    result = _codepoint_boot(boot_assets,text_request,uint1_t(1))\n    text_response = result.data\n    codepoint_ready = result.ready\n    codepoint_error = result.error\n\n\n' + body[end:]
+    else:
+        remove('codepoint_ready: Wire[uint1_t]\ncodepoint_error: Wire[uint1_t]\n')
+        remove('    if uint1_t(int(_codepoint_flash)):\n        ready = ready & codepoint_ready & (~codepoint_error)\n')
     compile(body, str(capture), 'exec')
     capture.write_text(body)
     digest = hashlib.sha256()
@@ -128,7 +135,10 @@ def main():
     parser.add_argument('--flash-curves', action='store_true', help='load only the curve table from the named flash scene and verify BRAM')
     parser.add_argument('--boot-descriptors', action='store_true', help='populate and verify initially empty descriptor memory')
     parser.add_argument('--flash-descriptors', action='store_true', help='decode the full named RDC1 file and populate only descriptor RAM')
+    parser.add_argument('--flash-codepoints', action='store_true', help='decode the full RDC1 file and populate only Unicode memory')
     args = parser.parse_args()
+    if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves):
+        parser.error('--flash-codepoints requires an isolated static scene-radii build')
     if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves):
         parser.error('--flash-descriptors requires an isolated static scene-radii build')
     if args.boot_descriptors and (not args.scene_radii or args.boot_curves or args.flash_curves):
@@ -164,7 +174,7 @@ def main():
         image, entrants, peak = compile_fixed_scene(scene, font)
         if peak > 8:
             raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors)
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return

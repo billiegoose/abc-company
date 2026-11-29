@@ -173,3 +173,16 @@ Qualified November 28, 2026:
 This qualifies descriptor initialization through the complete RDC1 parser,
 not simultaneous runtime replacement of all scene assets. The next
 independent experiment targets Unicode codepoint memory.
+
+
+## Flash-populated Unicode codepoint checkpoint
+
+Stage 6 routes only the RDC1 codepoint write stream to three initially zero 4096x8 RAM banks. All other scene assets remain baked. Publication requires ordered writes, the expected count, and exhaustive readback of all 4096 addresses including the zero tail. Invalid Unicode, competing publication/write, and subsequent writes are terminal faults. Codepoint failure reports 1004.
+
+Seven isolated native tests and two production-loader integration tests passed. Compiled HDL compared all 2,073,600 RGB444 pixels exactly at 148.5/74.25 MHz. The three writable banks mapped to three RAMB36E1 primitives; the reference ROM used three RAMB18E1 primitives. Total implementation: 6630 LUTs, 6387 FFs, 12 RAMB36 and 4 RAMB18. All block-memory pins and both MMCMs passed audit.
+
+Seed 1 failed pixel setup at 141.82 MHz. Seed 2 rerouted the identical mapped netlist (SHA-256 1dafb1eb717c5939b11159c43aea77b1aac9f2d94fc2d1357889b2461ec873b5), passing at 176.83/79.80 MHz with zero reported hold violations.
+
+Qualified bitstream: `amber_flash_codepoints_v1_seed2/amber-components-scene-radii-1080p60-basys3.bit`, SHA-256 `76b18b1a592994a5ce8d9162a5f8176df95a46ef5894bfad78b58a7ea4b0e7d3`. Volatile Basys 3 programming succeeded; board camera showed no illuminated fault code, and the operator confirmed correct monitor rendering. Physical validation is visual, not pixel-capture comparison.
+
+Reproduce with `build.py simulate --scene-radii --flash-codepoints --output amber_flash_codepoints_v1` and `build.py build --scene-radii --flash-codepoints --output amber_flash_codepoints_v1 --seed 2` using fresh output directories.
