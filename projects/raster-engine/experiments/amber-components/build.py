@@ -150,7 +150,9 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     return entry
 
 
-def run_board(build, entry, seed, bitstream):
+def run_board(build, entry, seed, bitstream, *, buffer_bram_inputs=False):
+    if buffer_bram_inputs:
+        (build/'buffer-bram-inputs.json').write_text('{}\n')
     fpgatool.ensure_podman()
     fpgatool.ensure_nix_volume()
     compiler = fpgatool.ensure_pipelinec()
@@ -183,9 +185,36 @@ def run_board(build, entry, seed, bitstream):
 
 
 
+def stage_firmware(args, build, scene, font):
+    _, directory = stage(args.output + ('-file-sim' if args.action == 'simulate-file' else ''))
+    for path in sorted((HERE/'fpga').glob('*.py')):
+        shutil.copy2(path, directory/'fpga'/path.name)
+    (directory/'fpga/font.bin').write_bytes(font.binary)
+    build.mkdir(parents=True, exist_ok=False)
+    (build/'live-rounded.json').write_text('{}\n')
+    entry = directory/'raster_rounded.py'
+    entry.write_text('import sys\nfrom pathlib import Path\n'
+                     'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
+                     'from fpga.rounded_top import *\n')
+    if args.cold_only:
+        source = directory/'fpga/rounded_top.py'
+        text = source.read_text()
+        old = 'load_rounded_scene(file_port, board_live_flash.reload_request,\n        board_live_flash.clear_error,'
+        assert text.count(old) == 1
+        text = text.replace(old, 'load_rounded_scene(file_port, uint1_t(0),\n        uint1_t(0),')
+        compile(text, str(source), 'exec')
+        source.write_text(text)
+        (build/'cold-only.json').write_text('{}\n')
+    if args.action == 'firmware':
+        run_board(build, entry, args.seed, 'raster-rounded-1080p60-basys3',
+                  buffer_bram_inputs=args.buffer_bram_inputs)
+        return
+    from simulate_file import simulate_file
+    simulate_file(directory, entry, build, scene, font)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'simulate', 'build'))
+    parser.add_argument('action', choices=('prepare', 'simulate', 'build', 'firmware', 'simulate-file'))
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
     parser.add_argument('--output')
@@ -197,35 +226,45 @@ def main():
     parser.add_argument('--flash-palette', action='store_true', help='qualify only the dual-clock palette through RDC1')
     parser.add_argument('--flash-entrants', action='store_true', help='qualify only the production entrant RAM through RDC1')
     parser.add_argument('--flash-all', action='store_true', help='qualify all five RDC1 destination memories together without reload')
+    parser.add_argument('--buffer-bram-inputs', action='store_true', help='insert audited identity LUTs on direct FF-to-BRAM data inputs before routing')
+    parser.add_argument('--cold-only', action='store_true', help='disable loader reload requests for production cold-load qualification')
     args = parser.parse_args()
-    if args.flash_all and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.flash_entrants or args.boot_curves or args.flash_curves):
+    if args.buffer_bram_inputs and args.action not in ('build','firmware'):
+        parser.error('--buffer-bram-inputs requires a board build')
+    if args.cold_only and args.action not in ('firmware','simulate-file'):
+        parser.error('--cold-only requires production firmware')
+    if args.flash_all and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.flash_entrants or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--flash-all requires a combined static scene-radii build without individual switches')
-    if args.flash_entrants and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.boot_curves or args.flash_curves):
+    if args.flash_entrants and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--flash-entrants requires an isolated static scene-radii build')
-    if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves):
+    if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--flash-palette requires an isolated static scene-radii build')
-    if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves):
+    if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--flash-codepoints requires an isolated static scene-radii build')
-    if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves):
+    if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--flash-descriptors requires an isolated static scene-radii build')
-    if args.boot_descriptors and (not args.scene_radii or args.boot_curves or args.flash_curves):
+    if args.boot_descriptors and (not args.scene_radii or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
         parser.error('--boot-descriptors requires an isolated static scene-radii build')
-    if args.flash_curves and (args.boot_curves or not args.scene_radii):
+    if args.flash_curves and (args.boot_curves or not args.scene_radii or args.action in ('firmware','simulate-file')):
         parser.error('--flash-curves requires --scene-radii and excludes --boot-curves and full-scene firmware')
-    if args.boot_curves and (not args.scene_radii):
+    if args.boot_curves and (not args.scene_radii or args.action in ('firmware','simulate-file')):
         parser.error('--boot-curves requires --scene-radii with prepare, simulate or build')
     if args.output is None:
-        args.output = ('amber_components_original_corners_1080p60' if args.scene_radii
+        args.output = ('rounded_raster_firmware' if args.action in ('firmware','simulate-file')
+                       else 'amber_components_original_corners_1080p60' if args.scene_radii
                        else 'amber_components_fixed_radius_checkpoint')
     if not args.output.isidentifier():
         parser.error('--output must be a directory name using letters, digits and underscores')
-    simulation = args.action == 'simulate'
+    simulation = args.action in ('simulate','simulate-file')
     output = args.output + ('_sim' if simulation else '')
     build = TOOL/'build/basys3'/output
     if build.exists():
         raise FileExistsError(build)
     scene = read_scene(PROJECT/'scenes/amber-components.json')
     font = load_font()
+    if args.action in ('firmware','simulate-file'):
+        stage_firmware(args, build, scene, font)
+        return
     curves = None
     bitstream = BITSTREAM
     if args.scene_radii:
@@ -263,7 +302,7 @@ def main():
         subprocess.run(['/bin/bash', '-c', 'ulimit -s 65532 && exec "$@"',
                         'verify', sys.executable, str(verify), str(entry)], check=True)
     else:
-        run_board(build, entry, args.seed, bitstream)
+        run_board(build, entry, args.seed, bitstream, buffer_bram_inputs=args.buffer_bram_inputs)
 
 
 if __name__ == '__main__':

@@ -225,3 +225,32 @@ Qualified November 29, 2026:
 - Volatile programming succeeded; the operator confirmed correct monitor
   output. Independent board-camera inspection was unavailable because its
   unattended authorization had expired.
+
+## Production cold-only checkpoint
+
+Build the production datapath with the optional audited BRAM input buffering:
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py firmware --cold-only --buffer-bram-inputs --seed 4 --output rounded_production_split_cold_v1
+```
+
+The cold-only variant ties the scene reload and clear-error inputs inactive.
+The JTAG flash transport is still present; do not issue flash mutations during
+this qualification. Unlike the combined verification experiment, production
+has no baked scene reference or exhaustive boot readback controllers.
+
+Qualified November 29, 2026:
+
+- Runtime entrant RAM split into 32+24-bit data-only RAMB18 banks; 20 native
+  entrant tests passed. Production compiled HDL matched all 2,073,600 pixels.
+- Seed 2 failed pixel setup at 146.028 MHz with zero hold violations.
+- Seed 4 routed the identical buffered netlist at 184.2978/93.6067 MHz,
+  both JTAG clocks met their constraints, and zero hold violations were reported.
+- 6778 LUTs, 6670 FFs, 11 RAMB36, 3 RAMB18; all 102 identity LUTs retained.
+- Buffered netlist SHA-256: `172bf47607544cf407f5e986fdd9cc7f4167e6f2f5eb67ce5faf1ef48adc686a`.
+- Qualified bitstream: `rounded_production_split_cold_v1_seed4/raster-rounded-1080p60-basys3.bit`.
+  SHA-256: `1c23c1bf805f0a8a98e184ada063082ff66e8ee6edb9ff43adfb9b4c95f388f8`.
+- Volatile programming succeeded. The operator confirmed the monitor scene
+  was correct; board-camera inspection showed the fault display blank.
+- Hot reload remains unqualified. The next experiment cycles ownership
+  without modifying any scene assets.
