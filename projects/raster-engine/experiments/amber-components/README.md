@@ -317,3 +317,41 @@ visible rendering. Physical pixel correctness was assessed visually, not by
 exhaustive capture. The original 32AA fault has not recurred; its precise
 root cause remains unproven. Distinct geometry and text replacement is the
 next qualification stage.
+
+## Stage 12: distinct scene replacement and autonomous switching
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py simulate-file --distinct-cycle --output rounded_production_distinct_cycle_v1
+python3 projects/raster-engine/experiments/amber-components/build.py firmware --switch-probe --buffer-bram-inputs --seed 4 --output rounded_production_switch_probe_v1
+```
+
+The alternate scene contains 14 entering endpoints, three text descriptors
+and 53 codepoints (6612 bytes). SHA-256:
+`67cd111160d4f00e08978c58f248bd8ba837fe573aa65588b9116c406effe4bc`.
+Install it as `rounded-alternate.bin`, type scene, using the normal live
+production firmware before loading the diagnostic firmware. The original
+`rounded-scene.bin` remains intact.
+
+Compiled HDL qualified four actual replacements and one unchanged-digest
+control: 9527 exact ordered asset writes including boot, 18 exact admitted
+frames, five black frames and 47692800 checked active pixels. Nine native
+scanout/controller/debounce tests passed.
+
+The diagnostic firmware uses one physical filesystem reader, one production
+loader and one set of scene memories. It performs four automatic transitions
+with one-second dwells, then accepts debounced BTNC presses using make_button.
+Host uploads are disabled in this diagnostic mode. LD0–7 count completed
+transitions; LD13 selects scene B; LD14 indicates failure; LD15 indicates
+successful completion of automatic cycling. Fault 1008 reports a controller
+qualification failure.
+
+Physical implementation: 6923 LUTs, 6688 FFs, 11 RAMB36, 3 RAMB18,
+102 audited BRAM input buffers, setup 167.1682/76.4584 MHz, JTAG setup passed,
+zero hold violations. Bitstream:
+`rounded_production_switch_probe_v1/raster-rounded-1080p60-basys3.bit`.
+SHA-256 `7d87605b1e6b77764b35c94f4c699ae2bb14ce1706fcfb8556f6da201a4833ee`.
+Physical automatic completion was confirmed by board LEDs and blank fault
+display. The operator confirmed successful manual scene switching on
+November 29, 2026. Physical visual correctness was assessed by the operator,
+not exhaustive pixel capture. Preserve this diagnostic firmware separately
+from the normal live-upload production firmware.

@@ -32,18 +32,20 @@ static unsigned le32(const std::vector<unsigned char>& a,unsigned at) {
 }
 int main(int argc,char** argv) {
  Verilated::commandArgs(argc,argv);
- if(argc!=4) return 2;
- auto rgb=read_file(argv[1]);
+ if(argc!=4 && argc!=5) return 2;
+ std::array<std::vector<unsigned char>,2> rgb={read_file(argv[1]),read_file(argc==5?argv[4]:argv[1])};
  std::array<std::vector<unsigned char>,2> scenes={read_file(argv[2]),read_file(argv[3])};
- if(rgb.size()!=W*H*2 || scenes[0].size()<0x1900 || scenes[0].size()!=scenes[1].size() || scenes[0]==scenes[1]) return 2;
- unsigned cp=le32(scenes[0],20);
- if(scenes[0].size()!=0x1900+4*cp || le32(scenes[1],20)!=cp) return 2;
- const std::array<unsigned,5> limits={64,512,64,cp,1024}, offsets={0x100,0x200,0x1200,0x1900,0x1500}, widths={2,8,9,4,1};
+ if(rgb[0].size()!=W*H*2 || rgb[1].size()!=W*H*2 || scenes[0].size()<0x1900 || scenes[1].size()<0x1900 || scenes[0]==scenes[1]) return 2;
+ if(argc==5 && rgb[0]==rgb[1]) return 2;
+ std::array<unsigned,2> cp={le32(scenes[0],20),le32(scenes[1],20)};
+ for(unsigned i=0;i<2;++i) if(scenes[i].size()!=0x1900+4*cp[i]) return 2;
+ const std::array<unsigned,5> offsets={0x100,0x200,0x1200,0x1900,0x1500}, widths={2,8,9,4,1};
+ std::array<unsigned,5> limits={64,512,64,cp[0],1024};
  std::array<unsigned,5> counts={};
  Vtop dut;
  bool locked=false,previous_vs=false,previous_held=false,boot_seen=false,admitted=false,frame_open=false,in_trial=false;
  unsigned phase=0,frame=0,trial=0,trial_frame=3,variant=0,releases=0,grants=0,done_count=0,exact=0,blank=0,last_exact=0;
- unsigned release_base=0,grant_base=0,done_base=0,exact_base=0;
+ unsigned release_base=0,grant_base=0,done_base=0,exact_base=0,active_variant=0,frame_variant=0;
  uint64_t reload_until=0,checked_pixels=0,total_writes=0;
  for(uint64_t cycle=0;cycle<uint64_t(PERIOD)*(4*N+12);++cycle) {
   dut.TEST_RELOAD=cycle<reload_until;dut.TEST_VARIANT=variant;
@@ -60,7 +62,7 @@ int main(int argc,char** argv) {
   if(writes && (ready || held || permit || live || ack)) return fail("asset write before exclusive ownership");
   if(live && !held) return fail("admitted frame without ownership");
   if(previous_held && !held) { if(live||ack||permit) return fail("release before drain"); if(boot_seen) ++releases; }
-  if(!previous_held && held && boot_seen) ++grants;
+  if(!previous_held && held && boot_seen) { ++grants; active_variant=variant; }
   previous_held=held;
   if((cycle&1)==0) {
    if(dut.TEST_DONE) ++done_count;
@@ -86,18 +88,18 @@ int main(int argc,char** argv) {
   previous_vs=vs;if(!locked)continue;
   unsigned x=phase%HT,y=(1084+phase/HT)%VT;
   if(hs!=!(x>=2008&&x<2052)||vs!=!(y>=1084&&y<1089))return fail("VGA timing mismatch");
-  if(x==0&&y==0){++frame;admitted=live;frame_open=true;if(admitted&&!boot_seen)return fail("early admission");}
+  if(x==0&&y==0){++frame;admitted=live;frame_variant=active_variant;frame_open=true;if(admitted&&!boot_seen)return fail("early admission");}
   if(frame_open&&x<W&&y<H){
    if(live!=admitted)return fail("admission changed within active frame");
-   unsigned actual=RGB_EXPRESSION,at=2*(y*W+x),expected=admitted?(unsigned(rgb[at])|(unsigned(rgb[at+1])<<8)):0;
+   unsigned actual=RGB_EXPRESSION,at=2*(y*W+x),expected=admitted?(unsigned(rgb[frame_variant][at])|(unsigned(rgb[frame_variant][at+1])<<8)):0;
    if(actual!=expected){std::fprintf(stderr,"pixel %u,%u actual=%03x expected=%03x\n",x,y,actual,expected);return fail("VGA pixel mismatch");}
    ++checked_pixels;
-   if(x==W-1&&y==H-1){if(admitted){++exact;last_exact=frame;}else ++blank;frame_open=false;std::printf("Frame %u: %s\n",frame,admitted?"exact":"black");std::fflush(stdout);}
+   if(x==W-1&&y==H-1){if(admitted){++exact;last_exact=frame;}else ++blank;frame_open=false;std::printf("Frame %u: %s (scene %u)\n",frame,admitted?"exact":"black",frame_variant);std::fflush(stdout);}
   }
   if(trial<N&&!in_trial&&frame==trial_frame&&x==trials[trial].x&&y==trials[trial].y){
    if(!boot_seen||!ready||!held||!permit||!live||!ack||dut.TEST_BUSY||done_count!=trial+1)return fail("reload did not start from healthy retired scene");
    release_base=releases;grant_base=grants;done_base=done_count;exact_base=exact;counts.fill(0);
-   variant=trials[trial].variant;reload_until=cycle+3;in_trial=true;
+   variant=trials[trial].variant;limits[3]=cp[variant];reload_until=cycle+3;in_trial=true;
    std::printf("Trial %u: %s at (%u,%u), variant %u\n",trial+1,trials[trial].replacement?"replace":"unchanged digest control",x,y,variant);std::fflush(stdout);
   }
   if(in_trial&&frame==trial_frame+3&&x==W-1&&y==H-1){
@@ -108,7 +110,7 @@ int main(int argc,char** argv) {
    ++trial;trial_frame+=4;in_trial=false;
   }
   if(trial==N&&frame>=trial_frame&&x==W-1&&y==H-1){
-   if(!admitted||releases!=4||grants!=4||done_count!=N+1||total_writes!=uint64_t(5)*(64+512+64+cp+1024))return fail("incomplete coverage");
+   if(!admitted||releases!=4||grants!=4||done_count!=N+1||total_writes!=uint64_t(5)*(64+512+64+1024)+3*cp[0]+2*cp[1])return fail("incomplete coverage");
    std::printf("PASS: unchanged digest control, four actual replacements, %llu verified ordered asset writes including boot, %u exact admitted frames, %u black frames, %llu verified active pixels, no faults\n",(unsigned long long)total_writes,exact,blank,(unsigned long long)checked_pixels);dut.final();return 0;
   }
   phase=(phase+1)%PERIOD;
@@ -149,6 +151,9 @@ if __name__=='__main__':
     binary=compiled.build(Path(sys.argv[1]).resolve(),tool/'.fpgatool/cache/PipelineC')
     log=build/'reload-cycle.log'
     with log.open('w') as out:
-        result=subprocess.run([str(binary),str(build/'expected-frame.rgb444'),str(build/'scene-a.rdc1'),str(build/'scene-b.rdc1')],stdout=out,stderr=subprocess.STDOUT,timeout=900)
+        args=[str(binary),str(build/'expected-frame.rgb444'),str(build/'scene-a.rdc1'),str(build/'scene-b.rdc1')]
+        if (build/'expected-frame-b.rgb444').is_file():
+            args.append(str(build/'expected-frame-b.rgb444'))
+        result=subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,timeout=900)
     print(log.read_text(),flush=True)
     result.check_returncode()

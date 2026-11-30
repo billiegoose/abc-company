@@ -47,18 +47,28 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, reload_cycle=False):
+def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, reload_cycle=False, distinct_cycle=False):
     image = compile_rounded_scene(scene, font)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     mock = MOCK
     if reload_cycle:
-        from reload_fixture import equivalent_files
-        a, b, index = equivalent_files(image, scene, font)
+        if distinct_cycle:
+            from distinct_fixture import alternate_scene
+            other_scene = alternate_scene()
+            other_image = compile_rounded_scene(other_scene, font)
+            a, b = image.to_bytes(), other_image.to_bytes()
+            reference_b = RoundedPixelReference(other_scene, font)
+            with (build/'expected-frame-b.rgb444').open('wb') as out:
+                for row in range(1080):
+                    out.write(struct.pack('<1920H', *(other_image.palette[layer] for layer in reference_b.render(row))))
+        else:
+            from reload_fixture import equivalent_files
+            a, b, index = equivalent_files(image, scene, font)
+            print(f'Only palette index {index} differs; independent reference proves it invisible', flush=True)
         for name, data in [('a', a), ('b', b)]:
             (build/f'scene-{name}.rdc1').write_bytes(data)
             print(f'Scene {name}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}, BLAKE2s-128 {hashlib.blake2s(data,digest_size=16).hexdigest()}', flush=True)
-        print(f'Only palette index {index} differs; independent reference proves it invisible', flush=True)
-        stride = 1 << (len(a)-1).bit_length()
+        stride = 1 << (max(len(a),len(b))-1).bit_length()
         (directory/'fpga/rounded-scene-pair.bin').write_bytes(a.ljust(stride,b'\0')+b.ljust(stride,b'\0'))
         digest_a, digest_b = (int.from_bytes(hashlib.blake2s(v,digest_size=16).digest(),'little') for v in (a,b))
         mock = mock.replace("_binary = Path(__file__).with_name('rounded-scene.bin').read_bytes()", "_binary = Path(__file__).with_name('rounded-scene-pair.bin').read_bytes()")
@@ -69,6 +79,7 @@ def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, re
         mock = mock.replace('    open_handle: Reg[uint1_t] = 0', '    open_handle: Reg[uint1_t] = 0\n    selected: Reg[uint1_t] = 0\n    previous: uint1_t = selected')
         mock = mock.replace('addr=addressed, valid=', f'addr=addressed | (uint16_t(previous)*{stride}), valid=')
         mock = mock.replace('            open_handle = 1','            open_handle = 1\n            selected = variant')
+        mock = mock.replace('    file: file_read_t = file_read_t(', f'    size: uint24_t = {len(a)}\n    if previous:\n        size = {len(b)}\n    file: file_read_t = file_read_t(').replace('length=FILE_SIZE, busy=busy', 'length=size, busy=busy')
         mock = mock.replace('    return file_port_t(destination=SCENE,', f'    digest: uint128_t = {digest_a}\n    if previous:\n        digest = {digest_b}\n    return file_port_t(destination=SCENE,').replace('digest=1)', 'digest=digest)')
 
     source = directory/'fpga/rounded_top.py'

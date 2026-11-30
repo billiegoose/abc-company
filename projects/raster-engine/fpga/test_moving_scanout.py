@@ -160,3 +160,56 @@ class MovingScanoutHardwareTests(unittest.TestCase):
             status = p.sim_call(actor, 1, 1, 1, 1, 1, 0, 0)
             self.assertTrue(status.failed)
             self.assertFalse(status.passed)
+
+    def test_scene_switch_probe_automatic_then_manual(self):
+        from fpga.scene_switch_probe import make_scene_switch
+        actor=make_scene_switch(dwell_clocks=5, automatic_switches=2, timeout_clocks=80)
+        def tick(pressed=0, paused=0, busy=0, done=0, ready=1, held=1, permit=1, visible=1, ack=1, writes=0, fault=0):
+            status=p.sim_call(actor,pressed,paused,busy,done,ready,held,permit,visible,ack,writes,fault)
+            self.assertFalse(status.failed)
+            return status
+        def copy():
+            for mask in (1,2,4,8,16):
+                tick(busy=1,ready=0,held=0,permit=0,visible=0,ack=0,writes=mask)
+            tick(done=1,busy=1,visible=0)
+            for _ in range(4):status=tick()
+            return status
+        def launch(pressed=0):
+            status=tick(pressed=pressed)
+            for _ in range(12):
+                if status.reload:return status
+                status=tick()
+            self.fail('no reload pulse')
+        status=copy()
+        self.assertEqual(int(status.completed),0)
+        for number in (1,2):
+            status=launch()
+            self.assertEqual(int(status.selection),number%2)
+            status=copy()
+            self.assertEqual(int(status.completed),number)
+        self.assertTrue(status.automatic_done)
+        for _ in range(15):
+            status=tick()
+            self.assertFalse(status.reload or status.switching)
+        status=launch(pressed=1)
+        self.assertEqual(int(status.selection),1)
+        status=copy()
+        self.assertEqual(int(status.completed),3)
+        self.assertTrue(status.automatic_done)
+
+    def test_scene_switch_probe_rejects_write_while_held(self):
+        from fpga.scene_switch_probe import make_scene_switch
+        actor=make_scene_switch(dwell_clocks=5, automatic_switches=2, timeout_clocks=80)
+        p.sim_call(actor,0,0,1,0,0,1,0,0,0,1,0)
+        for _ in range(4):
+            status=p.sim_call(actor,0,0,0,0,0,0,0,0,0,0,0)
+            self.assertTrue(status.failed)
+            self.assertFalse(status.reload)
+
+    def test_scene_switch_uses_one_debounced_press_per_hold(self):
+        from hardware.buttons import make_button
+        button=make_button(DEBOUNCE_CYCLES=4,REPEAT_DELAY_CYCLES=7,REPEAT_INTERVAL_CYCLES=3)
+        sequence=[0]*8+[1,0,1,0]+[1]*40+[0,1,0,1]+[0]*12+[1]*20+[0]*12
+        results=[p.sim_call(button,raw) for raw in sequence]
+        self.assertEqual(sum(int(r.pressed) for r in results),2)
+        self.assertGreater(sum(int(r.repeat) for r in results),2)
