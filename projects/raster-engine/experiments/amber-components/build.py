@@ -214,7 +214,7 @@ def stage_firmware(args, build, scene, font):
                   buffer_bram_inputs=args.buffer_bram_inputs)
         return
     from simulate_file import simulate_file
-    simulate_file(directory, entry, build, scene, font, lease_cycle=args.lease_cycle)
+    simulate_file(directory, entry, build, scene, font, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -233,7 +233,10 @@ def main():
     parser.add_argument('--buffer-bram-inputs', action='store_true', help='insert audited identity LUTs on direct FF-to-BRAM data inputs before routing')
     parser.add_argument('--cold-only', action='store_true', help='disable loader reload requests for production cold-load qualification')
     parser.add_argument('--lease-cycle', action='store_true', help='exercise production lease release/reacquisition with immutable assets')
+    parser.add_argument('--reload-cycle', action='store_true', help='qualify actual production replacement with equivalent RDC1 files')
     args = parser.parse_args()
+    if args.reload_cycle and (args.action != 'simulate-file' or args.cold_only or args.lease_cycle):
+        parser.error('--reload-cycle requires simulate-file without --cold-only or --lease-cycle')
     if args.lease_cycle and (args.action not in ('simulate-file','firmware') or not args.cold_only):
         parser.error('--lease-cycle requires production firmware with --cold-only')
     if args.buffer_bram_inputs and args.action not in ('build','firmware'):

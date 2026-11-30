@@ -288,3 +288,32 @@ SHA-256 `0e12c414dfb4028ee6dc1c9977a5f16901346bc882c2d9056ea7cb20fec99f52`.
 Board camera confirmed LD15 on, LD14 off, fault display blank. The operator
 confirmed the final scene and directly observed the black/scene cycling after
 reprogramming. No scene mutations were attempted; hot reload is not yet qualified.
+
+## Stage 11: live replacement with equivalent scene content
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py simulate-file --reload-cycle --output rounded_production_reload_cycle_v1
+python3 projects/raster-engine/experiments/amber-components/build.py firmware --buffer-bram-inputs --seed 4 --output rounded_production_live_v1
+```
+
+The two valid 7868-byte RDC1 fixtures differ only in invisible palette entry
+63 and the associated checksum. The independent reference proves that all
+visible pixels are identical. The unchanged-digest control performs no writes
+or ownership cycles. Four actual replacements each perform 2031 ordered,
+address/data-verified asset writes while ownership is released. Including
+boot, compiled HDL checked 10155 writes, 18 exact admitted frames, five black
+frames, and 47692800 active pixels, with no faults.
+
+Full live production implementation: 6741 LUTs, 6670 FFs, 11 RAMB36 and
+3 RAMB18; 102 audited identity LUTs; setup 180.1153/89.5015 MHz, both JTAG
+constraints passed, zero hold violations. Qualified bitstream:
+`rounded_production_live_v1/raster-rounded-1080p60-basys3.bit`, SHA-256
+`2a38d05dedbf7a7c66688025d5ae3e73a4f645cd88c521af605602cfc6e45d71`.
+
+On November 29, 2026, four real JTAG named-file replacements A→B→A→B→A
+were acknowledged without FPGA reset. The original scene was restored,
+the sticky fault display remained blank, and the operator confirmed correct
+visible rendering. Physical pixel correctness was assessed visually, not by
+exhaustive capture. The original 32AA fault has not recurred; its precise
+root cause remains unproven. Distinct geometry and text replacement is the
+next qualification stage.

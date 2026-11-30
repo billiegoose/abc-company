@@ -47,9 +47,30 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False):
+def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, reload_cycle=False):
     image = compile_rounded_scene(scene, font)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
+    mock = MOCK
+    if reload_cycle:
+        from reload_fixture import equivalent_files
+        a, b, index = equivalent_files(image, scene, font)
+        for name, data in [('a', a), ('b', b)]:
+            (build/f'scene-{name}.rdc1').write_bytes(data)
+            print(f'Scene {name}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}, BLAKE2s-128 {hashlib.blake2s(data,digest_size=16).hexdigest()}', flush=True)
+        print(f'Only palette index {index} differs; independent reference proves it invisible', flush=True)
+        stride = 1 << (len(a)-1).bit_length()
+        (directory/'fpga/rounded-scene-pair.bin').write_bytes(a.ljust(stride,b'\0')+b.ljust(stride,b'\0'))
+        digest_a, digest_b = (int.from_bytes(hashlib.blake2s(v,digest_size=16).digest(),'little') for v in (a,b))
+        mock = mock.replace("_binary = Path(__file__).with_name('rounded-scene.bin').read_bytes()", "_binary = Path(__file__).with_name('rounded-scene-pair.bin').read_bytes()")
+        mock = mock.replace('FILE_SIZE = len(_binary)', f'FILE_SIZE = {len(a)}')
+        mock = mock.replace('1 << (FILE_SIZE-1).bit_length()', str(2*stride))
+        mock = mock.replace('from hardware.mini_filesystem import TYPE_SCENE, file_read_t','from hardware.mini_filesystem import TYPE_SCENE, file_read_t, uint128_t')
+        mock = mock.replace('def file_source(command: file_command_t)', 'def file_source(command: file_command_t, variant: uint1_t)')
+        mock = mock.replace('    open_handle: Reg[uint1_t] = 0', '    open_handle: Reg[uint1_t] = 0\n    selected: Reg[uint1_t] = 0\n    previous: uint1_t = selected')
+        mock = mock.replace('addr=addressed, valid=', f'addr=addressed | (uint16_t(previous)*{stride}), valid=')
+        mock = mock.replace('            open_handle = 1','            open_handle = 1\n            selected = variant')
+        mock = mock.replace('    return file_port_t(destination=SCENE,', f'    digest: uint128_t = {digest_a}\n    if previous:\n        digest = {digest_b}\n    return file_port_t(destination=SCENE,').replace('digest=1)', 'digest=digest)')
+
     source = directory/'fpga/rounded_top.py'
     text = source.read_text()
     for line in ('import fpgatool_board.basys3.qspi as board_flash',
@@ -66,18 +87,22 @@ def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False):
     service = text[text.index('@MAIN(74.25)\ndef service_scene()',start):
                    text.index('    visible:',start)]
     service = service.replace('    retire: Reg[uint1_t] = 0\n','')
-    service = service.replace('board_live_flash.reload_request','uint1_t(0)').replace('board_live_flash.clear_error','uint1_t(0)')
+    service = service.replace('board_live_flash.reload_request','test_reload' if reload_cycle else 'uint1_t(0)').replace('board_live_flash.clear_error','uint1_t(0)')
     bus_start = service.index('    bus = ')
     bus_end = service.index('    assets = scene.assets',bus_start)
     service = service[:bus_start]+'    file_port = file_source(scene.command)\n'+service[bus_end:]
-    if lease_cycle:
+    if lease_cycle or reload_cycle:
         # Only the request into the real lease is controllable. The real
         # loader still performs cold boot, and all asset strobes reach the
         # unchanged production memory interfaces.
         assert service.count('def service_scene():') == 1
-        service = service.replace('def service_scene():', 'def service_scene(test_want: uint1_t):')
-        assert service.count('scene_lease(assets.ready,') == 1
-        service = service.replace('scene_lease(assets.ready,', 'scene_lease(assets.ready & test_want,')
+        if lease_cycle:
+            service = service.replace('def service_scene():', 'def service_scene(test_want: uint1_t):')
+            assert service.count('scene_lease(assets.ready,') == 1
+            service = service.replace('scene_lease(assets.ready,', 'scene_lease(assets.ready & test_want,')
+        else:
+            service = service.replace('def service_scene():', 'def service_scene(test_reload: uint1_t, test_variant: uint1_t):')
+            service = service.replace('file_source(scene.command)', 'file_source(scene.command, test_variant)')
         service += '''    test_ready = assets.ready
     test_held = lease.held
     test_permit = lease.permit
@@ -89,11 +114,15 @@ def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False):
     test_loader_error = scene.error
     test_render_fault = render_fault
 '''
-    text = text[:start]+MOCK+'\n\n'+service+'\n\n'+text[end:]
+    if reload_cycle:
+        service += '    test_done = scene.done\n    test_busy = scene.busy\n'
+        service += ''.join(f'    test_index_{i} = assets.index[{i}]\n' for i in range(12))
+        service += ''.join(f'    test_data_{i} = assets.data[{i}]\n' for i in range(72))
+    text = text[:start]+mock+'\n\n'+service+'\n\n'+text[end:]
     text = text.replace('def scan_components():',
         'def scan_components(test_pixel_clock: uint1_t):\n    video_memory_clock = test_pixel_clock')
     text = text.replace('locked: uint1_t = synchronize_clock_lock(pixel_locked)','locked: uint1_t = 1')
-    if lease_cycle:
+    if lease_cycle or reload_cycle:
         old = 'def scan_components(test_pixel_clock: uint1_t):'
         assert text.count(old) == 1
         # Explicit scalar output pins avoid flattened bus identifiers.
@@ -121,6 +150,11 @@ test_ack: Output[uint1_t]
 test_deadline: Output[uint1_t]
 test_underrun: Output[uint1_t]
 ''')
+    if reload_cycle:
+        declarations = 'test_done: Output[uint1_t]\ntest_busy: Output[uint1_t]\n'
+        declarations += ''.join(f'test_index_{i}: Output[uint1_t]\n' for i in range(12))
+        declarations += ''.join(f'test_data_{i}: Output[uint1_t]\n' for i in range(72))
+        text = text.replace(marker, marker+declarations)
     compile(text, str(source), 'exec')
     source.write_text(text)
     entry.write_text(entry.read_text()+'\n# scene image: '+hashlib.sha256(image.to_bytes()).hexdigest()+'\n')
@@ -128,8 +162,8 @@ test_underrun: Output[uint1_t]
     with (build/'expected-frame.rgb444').open('wb') as out:
         for row in range(1080):
             out.write(struct.pack('<1920H', *(image.palette[layer] for layer in reference.render(row))))
-    verifier = Path(__file__).with_name('verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
-    if lease_cycle:
+    verifier = Path(__file__).with_name('verify_reload_cycles.py' if reload_cycle else 'verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
+    if lease_cycle or reload_cycle:
         entry.write_text(entry.read_text()+'\n# lease test source: '+hashlib.sha256(source.read_bytes()+verifier.read_bytes()).hexdigest()+'\n')
     verify = build/verifier.name
     shutil.copy2(verifier, verify)
