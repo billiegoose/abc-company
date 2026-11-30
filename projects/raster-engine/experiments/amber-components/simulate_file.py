@@ -47,12 +47,25 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False):
+def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False):
     if version != 1 and lease_cycle:
         raise ValueError('RDC2 isolated lease verifier not yet qualified')
     image = compile_rounded_scene(scene, font, version=version)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     mock = MOCK
+    if runtime_font:
+        if not staged_vbi or version != 2 or lease_cycle or reload_cycle:
+            raise ValueError('Runtime font cold simulation requires staged RDC2 without reload probes')
+        (directory/'fpga/sim-font.bin').write_bytes(font.binary)
+        # Both clients run their actual loader FSMs. The font owns the
+        # synthetic transport until it releases its immutable file handle.
+        font_mock = MOCK.replace("'rounded-scene.bin'", "'sim-font.bin'")
+        for old,new in (('_binary','_font_binary'), ('FILE_SIZE','FONT_FILE_SIZE'),
+                        ('_file_rom','_font_file_rom'), ('file_source','font_source'),
+                        ('TYPE_SCENE','TYPE_FONT'), ('destination=SCENE','destination=FONT')):
+            font_mock = font_mock.replace(old,new)
+        font_mock = font_mock.replace('import SCENE, OPEN, idle_file','import FONT, OPEN, idle_file')
+        mock = mock + '\n' + font_mock
     if reload_cycle:
         if distinct_cycle:
             from distinct_fixture import alternate_scene
@@ -125,6 +138,8 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
 
     source = directory/'fpga/rounded_top.py'
     text = source.read_text()
+    if runtime_font:
+        text = 'from pathlib import Path\n' + text
     for line in ('import fpgatool_board.basys3.qspi as board_flash',
                  'import fpgatool_board.basys3.live_flash as board_live_flash',
                    'import fpgatool_board.basys3.seven_segment_display as fault_display',
@@ -142,7 +157,10 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
     service = service.replace('board_live_flash.reload_request','test_reload' if reload_cycle else 'uint1_t(0)').replace('board_live_flash.clear_error','uint1_t(0)')
     bus_start = service.index('    bus = ')
     bus_end = service.index('    assets = scene.assets',bus_start)
-    service = service[:bus_start]+'    file_port = file_source(scene.command)\n'+service[bus_end:]
+    if runtime_font:
+        service = service[:bus_start] + "    font_port = font_source(boot.command)\n    scene_command: file_command_t = scene.command\n    if boot.busy:\n        scene_command = file_command_t(valid=0,destination=0,operation=0,offset=0,length=0,claim=0,release=0)\n    file_port = file_source(scene_command)\n" + service[bus_end:]
+    else:
+        service = service[:bus_start]+'    file_port = file_source(scene.command)\n'+service[bus_end:]
     if lease_cycle or reload_cycle:
         # Only the request into the real lease is controllable. The real
         # loader still performs cold boot, and all asset strobes reach the

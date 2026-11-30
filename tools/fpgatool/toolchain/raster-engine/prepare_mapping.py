@@ -124,7 +124,33 @@ elif phase=='audit':
             for bank in ('entry_low', 'entry_high')) for m in entries), entries
     else:
         assert any('.entry_demand_fixed_banks' in m['name'] for m in result)
-    failed=[m for m in result if m['parity_inputs'] or m['cascades'] or (m['parity_outputs'] and not m['font'])]
+    runtime_font = (out.parents[1]/'runtime-font.json').is_file()
+    if runtime_font:
+        assert json.loads((out.parents[1]/'runtime-font.json').read_text()) == {'mode':'cold'}
+        assert expected_font_blocks == 1
+        for memory in result:
+            if not memory['font']:
+                continue
+            assert memory['type'] == 'RAMB36E1'
+            cell = cells[memory['name']]
+            params, pins = cell['parameters'], cell['connections']
+            assert params['RAM_MODE'] == 'TDP'
+            for key, width in (('READ_WIDTH_A',36),('READ_WIDTH_B',36),
+                               ('WRITE_WIDTH_A',36),('WRITE_WIDTH_B',0),
+                               ('DOA_REG',0),('DOB_REG',0)):
+                assert int(params[key],2) == width, (key,params[key])
+            assert params['RAM_EXTENSION_A'] == params['RAM_EXTENSION_B'] == 'NONE'
+            assert pins['CLKARDCLK'] == pins['CLKBWRCLK']
+            assert len(pins['DIADI']) == 32 and all(isinstance(b,int) for b in pins['DIADI'])
+            assert len(pins['DIPADIP']) == 4 and all(isinstance(b,int) for b in pins['DIPADIP'])
+            assert all(b == '0' for key in ('DIBDI','DIPBDIP','WEBWE') for b in pins[key])
+            assert len(pins['WEA']) == 4 and len(set(pins['WEA'])) == 1 and isinstance(pins['WEA'][0],int)
+            assert memory['parity_inputs'] == 4 and memory['parity_outputs'] == 7
+            assert not any('1' in value for key,value in params.items() if key.startswith(('INIT_','INITP_')))
+            memory['writable_packed_font'] = True
+    failed=[m for m in result if m['cascades'] or
+            (m['parity_inputs'] and not m.get('writable_packed_font',False)) or
+            (m['parity_outputs'] and not m['font'])]
     report=dict(memory=result,irrelevant_fdse_inputs=repaired,
         resources=dict(luts=sum(counts[f'LUT{i}'] for i in range(1,7))+counts['LUT6_2'],
                        flip_flops=sum(v for k,v in counts.items() if k.startswith('FD')),

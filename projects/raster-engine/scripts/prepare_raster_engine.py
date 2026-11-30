@@ -21,7 +21,8 @@ def prepare_firmware(name, build, font, *, rdc2):
     _, directory = stage(name)
     for path in sorted((HARDWARE/'fpga').glob('*.py')):
         shutil.copy2(path, directory/'fpga'/path.name)
-    (directory/'fpga/font.bin').write_bytes(font.binary)
+    if font is not None:
+        (directory/'fpga/font.bin').write_bytes(font.binary)
     build.mkdir(parents=True, exist_ok=False)
     (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if rdc2 else 1))+'\n')
     source = directory/'fpga/rounded_top.py'
@@ -38,7 +39,7 @@ def prepare_firmware(name, build, font, *, rdc2):
     return directory, entry
 
 
-def prepare_target(name):
+def prepare_target(name, *, runtime_font=False):
     if not name.isidentifier():
         raise ValueError('Build name must be a Python identifier')
     from fpga.workspace import resolve_tool_root
@@ -47,14 +48,20 @@ def prepare_target(name):
     staged = tool / 'build/raster-engine-source' / name
     if build.exists() or staged.exists():
         raise FileExistsError(f'Build attempt already exists: {name}')
-    directory, entry = prepare_firmware(name, build, load_font(), rdc2=True)
+    directory, entry = prepare_firmware(name, build, None if runtime_font else load_font(), rdc2=True)
     from firmware.stage_vbi_commit import stage_vbi_commit
     stage_vbi_commit(directory / 'fpga/rounded_top.py')
     (build / 'staged-vbi.json').write_text('{}\n')
+    if runtime_font:
+        from firmware.stage_runtime_font import stage_runtime_font
+        stage_runtime_font(directory / 'fpga/rounded_top.py')
+        (build / 'runtime-font.json').write_text('{"mode":"cold"}\n')
     return entry
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name')
-    print(prepare_target(parser.parse_args().name))
+    parser.add_argument('--runtime-font', action='store_true')
+    args = parser.parse_args()
+    print(prepare_target(args.name, runtime_font=args.runtime_font))

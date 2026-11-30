@@ -10,7 +10,11 @@ yosys -Q -T -s fixed-map.ys > fixed-map.log 2>&1
 python3 "$build/prepare_mapping.py" audit
 if [ -f "$build/buffer-bram-inputs.json" ]; then
     mv fixed-route-input.json fixed-route-input-unbuffered.json
-    python3 /workspace/scripts/buffer_bram_inputs.py fixed-route-input-unbuffered.json fixed-route-input.json hold-repair-audit.json
+    repair_options=()
+    if [ -f "$build/runtime-font.json" ]; then
+        repair_options+=(--include-parity)
+    fi
+    python3 /workspace/scripts/buffer_bram_inputs.py fixed-route-input-unbuffered.json fixed-route-input.json hold-repair-audit.json "${repair_options[@]}"
     python3 - <<'PY_AUDIT'
 import json
 from pathlib import Path

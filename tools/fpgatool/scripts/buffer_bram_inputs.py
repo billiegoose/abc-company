@@ -16,7 +16,7 @@ def encode(document):
     return (json.dumps(document, separators=(',', ':')) + '\n').encode()
 
 
-def buffer_inputs(document):
+def buffer_inputs(document, *, include_parity=False):
     original = encode(document)
     result = deepcopy(document)
     module = result['modules']['top']
@@ -32,7 +32,8 @@ def buffer_inputs(document):
     for name, cell in cells.items():
         if cell['type'] not in ('RAMB18E1', 'RAMB36E1'):
             continue
-        for port in ('DIADI', 'DIBDI'):
+        ports = ('DIADI', 'DIBDI', 'DIPADIP', 'DIPBDIP') if include_parity else ('DIADI', 'DIBDI')
+        for port in ports:
             for index, bit in enumerate(cell['connections'].get(port, [])):
                 sources = drivers.get(bit, [])
                 if len(sources) == 1 and sources[0][1] in ('FDRE', 'FDSE', 'FDCE', 'FDPE') and sources[0][2] == 'Q':
@@ -87,6 +88,7 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('audit', type=Path)
+    parser.add_argument('--include-parity', action='store_true', help='also repair direct register paths into writable packed-memory data lanes')
     args = parser.parse_args()
     paths = {p.resolve() for p in (args.source, args.destination, args.audit)}
     if len(paths) != 3 or args.destination.exists() or args.audit.exists():
@@ -95,7 +97,7 @@ def main():
     document = json.loads(raw)
     if raw != encode(document):
         parser.error('expected canonical compact Yosys netlist')
-    result, audit = buffer_inputs(document)
+    result, audit = buffer_inputs(document, include_parity=args.include_parity)
     args.destination.write_bytes(encode(result))
     args.audit.write_text(json.dumps(audit, indent=2) + '\n')
     print(f"Inserted {len(audit['changes'])} identity LUTs; exact logical projection verified")

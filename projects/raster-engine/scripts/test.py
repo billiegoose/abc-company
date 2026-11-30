@@ -17,6 +17,7 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_font_v2.FontV2HardwareTests',
             'fpga.test_scene_reload.ReloadAcknowledgementTests',
             'fpga.test_scene_reload.SceneReloadTests',
+            'fpga.test_runtime_font.RuntimeFontTests',
             'fpga.test_demand_text.DemandTextHardwareTests',
             'fpga.test_demand_x.DemandXHardwareTests',
             'fpga.test_demand_y.DemandYHardwareTests',
