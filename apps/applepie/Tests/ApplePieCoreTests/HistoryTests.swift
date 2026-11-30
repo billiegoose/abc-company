@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func persistentHistorySurvivesReloadAndPreservesBothSources() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

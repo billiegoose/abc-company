@@ -1,6 +1,6 @@
 import Foundation
 import SwiftUI
-import ALIARCore
+import ApplePieCore
 
 struct CaptureHistoryPanel: View {
     @ObservedObject var lab: LabModel

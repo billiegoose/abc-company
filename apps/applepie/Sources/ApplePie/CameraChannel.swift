@@ -3,7 +3,7 @@ import AVFoundation
 import CoreImage
 import Foundation
 import SwiftUI
-import ALIARCore
+import ApplePieCore
 
 struct CameraCaptureError: LocalizedError {
     let message: String

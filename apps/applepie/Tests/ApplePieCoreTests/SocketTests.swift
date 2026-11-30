@@ -1,10 +1,10 @@
 import Darwin
 import Foundation
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func localSocketHandlesMockCaptureAndRejectsInvalidRequests() async throws {
-    let temporary = URL(fileURLWithPath: "/tmp/aliar-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    let temporary = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: temporary) }
     let socketURL = temporary.appendingPathComponent("lab.sock")
     let server = LocalCaptureSocket(socketURL: socketURL) { request in
@@ -39,7 +39,7 @@ import Testing
 }
 
 @Test func localSocketDoesNotOverwriteUnrelatedFiles() throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("aliar-file-\(UUID().uuidString)")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("applepie-file-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let path = dir.appendingPathComponent("lab.sock")

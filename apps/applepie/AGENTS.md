@@ -1,6 +1,6 @@
 # A.P.P.L.E.P.I.E. implementation guidance
 
-Read this file and `docs/implementation-brief.md` before implementation. Also obey the parent ANANA workspace `AGENTS.md` and active migration procedure. Keep work scoped to `apps/a-liar/` unless an integration change outside this directory is necessary and can be reviewed separately. Do not disturb the ongoing fpgatool migration or another agent's work.
+Read this file and `docs/implementation-brief.md` before implementation. Also obey the parent ANANA workspace `AGENTS.md` and active migration procedure. Keep work scoped to `apps/applepie/` unless an integration change outside this directory is necessary and can be reviewed separately. Do not disturb the ongoing fpgatool migration or another agent's work.
 
 ## Mission
 

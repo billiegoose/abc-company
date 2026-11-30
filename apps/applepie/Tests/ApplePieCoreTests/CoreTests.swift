@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func configurationDefaultsDenyAll() throws {
     let configuration = AppConfiguration()

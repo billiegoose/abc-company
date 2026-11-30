@@ -2,7 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func disconnectedDeviceRetainsMapping() throws {
     let inventory = DeviceInventory(deviceIDs: ["board-webcam"])

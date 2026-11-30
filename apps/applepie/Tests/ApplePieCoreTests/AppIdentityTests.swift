@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func appIdentityUsesApplePieNameAndPaths() {
     #expect(AppIdentity.name == "A.P.P.L.E.P.I.E.")

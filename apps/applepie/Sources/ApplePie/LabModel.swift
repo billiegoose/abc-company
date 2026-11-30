@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
-import ALIARCore
+import ApplePieCore
 
 @MainActor
 final class LabModel: ObservableObject {

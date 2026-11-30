@@ -10,7 +10,7 @@ A.P.P.L.E.P.I.E. is a native, standalone macOS application. The company assures 
 
 ## Commissioning
 
-A.P.P.L.E.P.I.E. requires macOS 14 or later and Xcode with Swift 6. Build and test from `apps/a-liar/`:
+A.P.P.L.E.P.I.E. requires macOS 14 or later and Xcode with Swift 6. Build and test from `apps/applepie/`:
 
 ```sh
 swift test
@@ -28,7 +28,6 @@ APPLEPIE_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" bash scripts/buil
 
 The default ad-hoc signature is for iteration only; macOS may treat a rebuilt ad-hoc-signed app as a different Camera-permission identity. The new `com.ananabanana.APPLEPIE` identity requires a fresh macOS Camera grant after replacing the old app.
 
-On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and capture-history log from `~/Library/Application Support/A-LIAR/` into its new private `~/Library/Application Support/APPLEPIE/` directory, without overwriting newer settings. The old directory and any old JPEGs remain in place for recovery; the prior unattended session grant is deliberately not transferred.
 
 1. Open the app and grant Camera permission through macOS.
 2. Assign physical webcams to `board` and `monitor`; assignments persist by AVFoundation `uniqueID`.
@@ -39,3 +38,5 @@ On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and captur
 No background recording, remote server, cloud video stream, or FPGA programming is included.
 
 For protocol details, safety rules, limitations, and physical qualification steps, see [engineering operation notes](docs/operation.md). The [implementation brief](docs/implementation-brief.md) remains the original specification.
+
+On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and capture-history log from `~/Library/Application Support/A-LIAR/` into its new private `~/Library/Application Support/APPLEPIE/` directory, without overwriting newer settings. The old directory and any old JPEGs remain in place for recovery; the prior unattended session grant is deliberately not transferred.

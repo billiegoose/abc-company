@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
-import ALIARCore
+import ApplePieCore
 
 @main
 struct APPLEPIEApp: App {

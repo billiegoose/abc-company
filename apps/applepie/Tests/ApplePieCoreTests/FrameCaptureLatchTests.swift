@@ -1,5 +1,5 @@
 import Testing
-@testable import ALIARCore
+@testable import ApplePieCore
 
 @Test func stillFrameLatchIsOneShotAndResettable() {
     let latch = FrameCaptureLatch()

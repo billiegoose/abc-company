@@ -8,16 +8,16 @@ if [[ "$configuration" != debug && "$configuration" != release ]]; then
     exit 2
 fi
 
-swift build -c "$configuration" --product ALIAR
+swift build -c "$configuration" --product ApplePie
 binary_dir="$(swift build -c "$configuration" --show-bin-path)"
 app="build/APPLEPIE.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary_dir/ALIAR" "$app/Contents/MacOS/APPLEPIE"
+cp "$binary_dir/ApplePie" "$app/Contents/MacOS/APPLEPIE"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 
 # A persistent Developer ID / Apple Development signing identity is recommended.
 # Ad-hoc signing is suitable for local iteration, but not stable TCC authorization.
-identity="${APPLEPIE_SIGN_IDENTITY:-${ALIAR_SIGN_IDENTITY:--}}"
+identity="${APPLEPIE_SIGN_IDENTITY:--}"
 codesign --force --sign "$identity" --timestamp=none "$app"
 codesign --verify --verbose=2 "$app"
 echo "Built $app (signature: $identity)"
