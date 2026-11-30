@@ -3,14 +3,14 @@
 Run these commands from the workspace root:
 
 ```sh
-./setup anana-regular
-(cd libs/anana-regular && .venv/bin/python -m unittest discover -s tests -v)
-libs/anana-regular/.venv/bin/python libs/anana-regular/generate_font.py \
+./setup font
+(cd projects/font && .venv/bin/python -m unittest discover -s tests -v)
+projects/font/.venv/bin/python projects/font/generate_font.py \
   --export woff2,ttf,bram,v2 --output-dir out/anana-regular
 ```
 
 Setup uses a separate Python 3.14 environment and the dependency versions captured
-from the validated source environment in `libs/anana-regular/requirements.lock`.
+from the validated source environment in `projects/font/requirements.lock`.
 It also works when the absolute setup path is invoked from another directory.
 The FPGA tool's default `./setup` environment remains separate and unchanged.
 Real artwork tests and font exports require `aseprite` on PATH; migration
@@ -21,17 +21,17 @@ two-predecessor placement without pair widening. It does not update the checked
 fixtures in fpgatool or any consumer's existing assets. Preserve each consumer's
 own export recipe when deliberately regenerating those assets.
 
-The font demo generators now discover `libs/anana-regular` automatically, while
+The font demo generators now discover `projects/font` automatically, while
 retaining `--font-dir` and the standalone sibling-checkout fallback. For example,
 from `tools/fpgatool` a deliberate ROM regeneration uses:
 
 ```sh
-../../libs/anana-regular/.venv/bin/python scripts/generate_uart_font.py
+../../projects/font/.venv/bin/python scripts/generate_uart_font.py
 ```
 
 The font generator's `v2-reference` command can instead create disposable RFV2
 fixtures from existing ROM constants without changing checked-in assets. See
-[the font manual](../../libs/anana-regular/README.md) and
+[the font manual](../../projects/font/README.md) and
 [the import manifest](../migrations/anana-regular.md).
 
 ## Existing FPGA flash installations

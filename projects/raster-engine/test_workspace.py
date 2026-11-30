@@ -19,7 +19,7 @@ class WorkspaceTests(unittest.TestCase):
             os.chdir(directory)
             self.assertEqual(resolve_tool_root(), WORKSPACE / 'tools/fpgatool')
             self.assertEqual(fpgatool_command(), str(WORKSPACE / 'fpga'))
-            self.assertEqual(font_root(), WORKSPACE / 'libs/anana-regular')
+            self.assertEqual(font_root(), WORKSPACE / 'projects/font')
 
     def test_staging_keeps_canonical_rfv2_sources_and_asset_contents(self):
         with patch.dict(os.environ, {'PATH': ''}):

@@ -253,3 +253,9 @@ the expected Amber image, with the missing content and black streaks gone.
 ## Seamless RDC2 replacement
 
 The recommended qualified Basys 3 firmware uses ordinary RAM staging and single-bank VBI commit. Build with `python3 experiments/amber-components/build.py firmware --rdc2 --staged-vbi --buffer-bram-inputs --seed 4 --output rounded_rdc2_staged_vbi_rebuild` from the raster-engine directory. The editor still uploads the same RDC2 format. Omitting `--staged-vbi` selects the previous flash-copy implementation, which can interrupt a visible frame. See the [qualification and handoff record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md) for architecture, evidence, reproduction and artifact retention.
+
+## Production build
+
+Use `./fpga build --target raster-engine` from the workspace root. The maintained source overlay is in `projects/raster-engine/firmware/`, and the implementation profile is in `tools/fpgatool/toolchain/raster-engine/`. The production build does not require a scene fixture.
+
+Scenes are loaded and hot-replaced from the filesystem. The current qualified firmware still embeds its RFV2 font during elaboration; restoring runtime font loading is the next hardware milestone. Shared default font exports live in `projects/font/exports/`.

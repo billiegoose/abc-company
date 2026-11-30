@@ -17,7 +17,7 @@ in volatile SRAM. Programming persistent configuration flash is a separate step.
 
 ```sh
 # Optional: regenerate the checked-in simulation reference (not the live font).
-../../libs/anana-regular/.venv/bin/python ../../libs/anana-regular/generate_font.py v2-reference \
+../../projects/font/.venv/bin/python ../../projects/font/generate_font.py v2-reference \
   examples/hardware/anana_row_data.py --output examples/hardware/anana_font_v2_data.py \
   --binary build/reference-font-v2.bin
 ./fpgatool.sh sim examples/vga_uart_1920_1080_font_v2_capture.py \
@@ -116,7 +116,7 @@ uv pip install --python .venv/bin/python pyftdi==0.57.1
 
 # Build and load the updated demo once (see build commands above).
 # Then append a new immutable font blob and update its filename:
-./fpgatool.sh program-file ../../libs/anana-regular/dist/Anana-Regular-v2.bin --name Anana-Regular-v2.bin --type font
+./fpgatool.sh program-file ../../projects/font/dist/Anana-Regular-v2.bin --name Anana-Regular-v2.bin --type font
 ```
 
 The host verifies the blob and commits its filename record through resident
@@ -379,7 +379,7 @@ newer artwork export:
 FPGATOOL_FONT_RELOAD_CAPTURE=1 ./fpgatool.sh sim \
   examples/vga_uart_1920_1080_font_v2_capture.py --frames 8 --no-open \
   --uart-file assets/anana-regular-v2-notdef.txt
-../../libs/anana-regular/.venv/bin/python ../../libs/anana-regular/generate_font.py verify-v2-reload \
+../../projects/font/.venv/bin/python ../../projects/font/generate_font.py verify-v2-reload \
   build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
   assets/anana-regular-v2-notdef.txt --font build/reference-font-v2.bin
 ```

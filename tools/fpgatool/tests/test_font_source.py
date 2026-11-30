@@ -16,7 +16,7 @@ class FontSourceTests(unittest.TestCase):
             root = Path(directory)
             tool = root / 'tools/fpgatool'
             tool.mkdir(parents=True)
-            font = root / 'libs/anana-regular'
+            font = root / 'projects/font'
             font.mkdir(parents=True)
             (font / 'generate_font.py').touch()
             (tool.parent / 'anana-regular').mkdir()
@@ -33,7 +33,7 @@ class FontSourceTests(unittest.TestCase):
             root = Path(directory)
             tool = root / 'tools/fpgatool'
             tool.mkdir(parents=True)
-            (root / 'libs/anana-regular').mkdir(parents=True)
+            (root / 'projects/font').mkdir(parents=True)
             self.assertEqual(default_font_dir(tool), tool.parent / 'anana-regular')
 
 

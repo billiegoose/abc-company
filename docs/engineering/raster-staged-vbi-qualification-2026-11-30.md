@@ -54,7 +54,7 @@ This section records the actual November 30 implementation, not a proposed repla
 
 ### Entry points and source specialization
 
-- Editable hardware top: `projects/raster-engine/experiments/amber-components/fpga/rounded_top.py`.
+- Editable hardware top (relocated after qualification): `projects/raster-engine/firmware/fpga/rounded_top.py`.
 - Build driver: `projects/raster-engine/experiments/amber-components/build.py`, action `firmware`, function `stage_firmware()`.
 - Actual qualified compiler entry: `tools/fpgatool/build/raster-engine-source/rounded_rdc2_staged_vbi_v1/raster_rounded.py`.
 - Actual specialized hardware top: `tools/fpgatool/build/raster-engine-source/rounded_rdc2_staged_vbi_v1/fpga/rounded_top.py`.
@@ -180,3 +180,9 @@ These SHA-256 fingerprints are from the retained artifacts of the physically qua
 | `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/pipelinec/top/fixed-60-routed.json` | `e6759c29096c338a6818260909694c37dc9642fd57caf4841d3348a7af970757` |
 | `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/pipelinec/top/fixed-60.fasm` | `94285cd0ab0743f3a5307f711136d2df40ba36927ab1b4f936725ef298a31898` |
 | `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit` | `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2` |
+
+## Primary build-tool reproduction and next milestone
+
+The primary command `./fpga build --target raster-engine` reproduced the qualified design on 2026-11-30, using seed 4 and the audited BRAM input buffering profile. The unbuffered and buffered mapped netlists, routed netlist, FASM and configuration frames are byte-identical to the physically qualified checkpoint. The configuration payload SHA-256 is `7f1857070728f568a3d62c5223124c07410855f88ac28df5db1324094e89a258`; only the bitstream packaging timestamp differs. The original physical checkpoint remains preserved.
+
+The current design loads and hot-replaces RDC2 scenes, but still embeds its RFV2 font at elaboration. After build-tool and source-layout consolidation, restore runtime RFV2 font loading and qualify replacement with the shared file arbiter and scene admission protocol. The target architecture treats both font and scene as independent replaceable data. Do not assume earlier standalone font-loader qualification proves combined raster-engine hot replacement.

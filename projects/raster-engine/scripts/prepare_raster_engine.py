@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Prepare the maintained scene-independent raster-engine firmware.
+
+No scene fixture is needed. Preserve the qualified elaboration module names
+and overlay order until a separately qualified source-layout migration.
+"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import sys
+
+PROJECT = Path(__file__).resolve().parents[1]
+HARDWARE = PROJECT / 'firmware'
+sys.path.insert(0, str(PROJECT))
+from fpga.tool import stage
+from fpga.font_v2 import load_font
+
+
+def prepare_firmware(name, build, font, *, rdc2):
+    _, directory = stage(name)
+    for path in sorted((HARDWARE/'fpga').glob('*.py')):
+        shutil.copy2(path, directory/'fpga'/path.name)
+    (directory/'fpga/font.bin').write_bytes(font.binary)
+    build.mkdir(parents=True, exist_ok=False)
+    (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if rdc2 else 1))+'\n')
+    source = directory/'fpga/rounded_top.py'
+    text = source.read_text()
+    assert text.count('ROUNDED_VERSION = 1') == 1
+    if rdc2:
+        text = text.replace('ROUNDED_VERSION = 1', 'ROUNDED_VERSION = 2')
+    compile(text, str(source), 'exec')
+    source.write_text(text)
+    entry = directory/'raster_rounded.py'
+    entry.write_text('import sys\nfrom pathlib import Path\n'
+                     'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
+                     'from fpga.rounded_top import *\n')
+    return directory, entry
+
+
+def prepare_target(name):
+    if not name.isidentifier():
+        raise ValueError('Build name must be a Python identifier')
+    from fpga.workspace import resolve_tool_root
+    tool = resolve_tool_root()
+    build = tool / 'build/basys3' / name
+    staged = tool / 'build/raster-engine-source' / name
+    if build.exists() or staged.exists():
+        raise FileExistsError(f'Build attempt already exists: {name}')
+    directory, entry = prepare_firmware(name, build, load_font(), rdc2=True)
+    from firmware.stage_vbi_commit import stage_vbi_commit
+    stage_vbi_commit(directory / 'fpga/rounded_top.py')
+    (build / 'staged-vbi.json').write_text('{}\n')
+    return entry
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('name')
+    print(prepare_target(parser.parse_args().name))

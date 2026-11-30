@@ -1,4 +1,4 @@
-// Generated from ../anana-regular/dist/supported-characters.txt.
+// Generated from projects/font/dist/supported-characters.txt.
 // U+E000 is a private internal missing-glyph alias, NOT a supported character.
 export const ANANA_MISSING_CODEPOINT = 0xE000;
 export const ANANA_SUPPORTED_CODEPOINTS = new Set([

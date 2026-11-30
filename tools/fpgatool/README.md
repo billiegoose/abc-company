@@ -27,7 +27,7 @@ working directory first, then this tool's directory for built-in examples and
 outputs. For now, design sources must live under `tools/fpgatool/`; importing
 other projects and supporting their external target roots are separate,
 validated migration steps. The later font-regeneration examples still refer
-to the former sibling `../../libs/anana-regular` checkout; those paths will be updated as
+to the former sibling `../../projects/font` checkout; those paths will be updated as
 part of Anana Regular's own gated import. Checked-in font fixtures remain usable.
 
 The remaining examples in this engineering manual use project-local paths.
@@ -298,14 +298,14 @@ Regenerate the row ROMs, column data for verification, and README sample from th
 environment):
 
 ```sh
-../../libs/anana-regular/.venv/bin/python scripts/generate_uart_font.py
+../../projects/font/.venv/bin/python scripts/generate_uart_font.py
 ```
 
 Capture verification uses an independent renderer based on the column-major
 font data, rather than the streaming compositor:
 
 ```sh
-../../libs/anana-regular/.venv/bin/python scripts/verify_uart_pixels.py \
+../../projects/font/.venv/bin/python scripts/verify_uart_pixels.py \
   build/vga_uart_readme_1080.png assets/anana-readme-example.txt
 ```
 
@@ -388,8 +388,8 @@ Install the optional live-upload dependency once, then font-only updates use:
 
 ```sh
 uv pip install --python .venv/bin/python pyftdi==0.57.1
-(cd ../../libs/anana-regular && python3 generate_font.py --export v2)
-./fpgatool.sh program-file ../../libs/anana-regular/dist/Anana-Regular-v2.bin --name Anana-Regular-v2.bin --type font
+(cd ../../projects/font && python3 generate_font.py --export v2)
+./fpgatool.sh program-file ../../projects/font/dist/Anana-Regular-v2.bin --name Anana-Regular-v2.bin --type font
 ```
 
 The resident USER1 JTAG bridge appends and verifies the file while video
@@ -462,14 +462,14 @@ sample from the adjacent `anana-regular` checkout (requires Aseprite and its Pil
 environment):
 
 ```sh
-../../libs/anana-regular/.venv/bin/python scripts/generate_uart_aa_font.py
+../../projects/font/.venv/bin/python scripts/generate_uart_aa_font.py
 ```
 
 Capture verification uses an independent renderer based on the column-major
 font data, rather than the streaming compositor:
 
 ```sh
-../../libs/anana-regular/.venv/bin/python scripts/verify_uart_aa_pixels.py \
+../../projects/font/.venv/bin/python scripts/verify_uart_aa_pixels.py \
   build/vga_uart_aa_readme_1080.png assets/anana-readme-example.txt
 ```
 
@@ -678,3 +678,13 @@ PipelineC and OpenXC7 are pinned independently. See `toolchain.lock.toml`.
 This intentionally starts with one proven implementation per boundary rather than
 pretending untested boards and synthesis backends are supported. More board
 profiles and programmers can be added without changing the one-command UX.
+
+## Maintained hardware targets
+
+From the workspace root, build the production 1080p60 raster-engine for Basys 3:
+
+```sh
+./fpga build --target raster-engine
+```
+
+The target owns its implementation recipe, including seed 4, the corrected timing database and audited BRAM input buffering. Each invocation creates a fresh attempt directory and retains its staged sources, implementation logs, netlists, timing reports and bitstream. Building does not program the board. Ordinary source-file builds remain supported.

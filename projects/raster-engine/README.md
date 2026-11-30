@@ -102,9 +102,9 @@ The browser has two distinct workspaces that share one editable JSON scene:
 The DOM canvas is an **editing approximation**: it uses CSS rounded corners
 and Anana's own OpenType web font (32px artwork scale, 36px line height, with
 OpenType `calt` and `kern` enabled). The Objects-pane text thumbnails also use
-that font at a reduced size. The web-font assets originate from `../../libs/anana-regular/dist/`. After exporting
+that font at a reduced size. The web-font assets originate from `../../projects/font/dist/`. After exporting
 updated artwork with `python export_web_font.py` in that repository, run
-`../../libs/anana-regular/.venv/bin/python scripts/sync_anana_font.py` here. The script
+`../../projects/font/.venv/bin/python scripts/sync_anana_font.py` here. The script
 copies the WOFF2, TTF, and `supported-characters.txt`, generates
 `anana-supported-characters.js`, adds an internal U+E000 mapping to a copy of
 the source `.notdef` pixel-art box (without changing the upstream font), and
@@ -230,8 +230,8 @@ ignored; the original ASCII font remains in its
 `fpgatool/examples/hardware/anana_row_data.py` as `anana_font_data.py`.
 The triangle bitmaps, 11 box-drawing glyphs, `.notdef` box, and kerning
 extensions are stored separately in `anana_unicode_data.py`, generated from
-`../../libs/anana-regular/Anana Regular.aseprite` by
-`../../libs/anana-regular/.venv/bin/python scripts/generate_anana_unicode.py`. Generation
+`../../projects/font/Anana Regular.aseprite` by
+`../../projects/font/.venv/bin/python scripts/generate_anana_unicode.py`. Generation
 asserts that all original ASCII glyphs, positions, and kerning classes remain
 unchanged. The 11 box glyphs use sparse pair-kerning overrides, keeping the original
 six-bit hardware kerning classes and compressed ASCII ROM untouched. SPACE's

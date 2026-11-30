@@ -335,3 +335,9 @@ Tests cover artwork metadata, kerning bounds and history proofs, stable class
 selection, pixel rendering, web-font shaping/rasterization, and decoding BRAM
 ROMs. The generation tests verify that all requested formats share one prepared
 kerning table and that the preferred slack-2 result remains 29×29.
+
+## Workspace integration
+
+The font project is the canonical owner of Anana Regular source artwork and published exports. From the workspace root, use `./setup font` and `./fpga test --project font`. Standard generated exports go to `dist/`; checked-in shared assets live in `exports/`. The browser-preview export adds a private missing-glyph alias without changing the public character repertoire.
+
+After generating the standard exports, `./.venv/bin/python export_preview.py` from this directory publishes the browser variants. The raster-engine's `scripts/sync_anana_font.py` additionally updates its character-coverage module and stylesheet version. The RFV2 asset is currently preserved as the qualified hardware input; publishing a replacement RFV2 image is an explicit operation.

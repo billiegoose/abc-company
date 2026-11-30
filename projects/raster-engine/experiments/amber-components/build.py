@@ -32,7 +32,7 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     if flash_all:
         flash_write = flash_descriptors = flash_codepoints = flash_palette = flash_entrants = True
     _, source = stage(name + ('-sim' if simulation else ''))
-    for path in sorted((HERE/'fpga').glob('*.py')):
+    for path in sorted((PROJECT/'firmware/fpga').glob('*.py')):
         shutil.copy2(path, source/'fpga'/path.name)
     if simulation:
         capture = source/'fpga/demand_capture.py'
@@ -160,58 +160,18 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
 
 
 def run_board(build, entry, seed, bitstream, *, buffer_bram_inputs=False):
-    if buffer_bram_inputs:
-        (build/'buffer-bram-inputs.json').write_text('{}\n')
-    fpgatool.ensure_podman()
-    fpgatool.ensure_nix_volume()
-    compiler = fpgatool.ensure_pipelinec()
-    timing = TOOL/'build/font-v2-timingdb'
-    for name in ('elaborate.sh', 'map.sh', 'route.sh', 'pack.sh', 'prepare_mapping.py'):
-        shutil.copy2(HERE/name, build/name)
-    prefix = fpgatool.podman_base(pipelinec_dir=compiler)
-    prefix[-1:-1] = ['--env', 'FPGA_TOOL_CHIPDB_DIR=/workspace/build/font-v2-timingdb']
-    prefix += ['nix', '--extra-experimental-features', 'nix-command flakes',
-               'develop', 'path:/workspace/toolchain', '--command']
-    container = fpgatool.container_design_path
-    if not all((timing/name).is_file() for name in ('xc7a35tcpg236.bin','timing-audit.json')):
-        if timing.exists():
-            raise ValueError(f'Timing database is incomplete: {timing}')
-        fpgatool.run(prefix+['python3', 'scripts/build_font_v2_timing_db.py', '--output',
-                            container(timing)], log_path=build/'timing-database.log')
-    commands = (
-        ('elaborate.sh', '/opt/PipelineC', container(entry), container(build),
-         'boards/basys3/pins.xdc', 'xc7a35tcpg236-1', 'xc7a35tcpg236.bin', '--comb'),
-        ('map.sh', container(build), str(seed)),
-        ('pack.sh', container(build), bitstream),
-    )
-    for script, *args in commands:
-        log = build/(Path(script).stem+'.log')
-        print(f'{script} → {log}', flush=True)
-        try:
-            fpgatool.run(prefix + ['bash', container(build/script), *args], log_path=log)
-        finally:
-            print(log.read_text()[-3000:], flush=True)
-
+    # Historical experiments use the same implementation profile as the
+    # maintained raster-engine target.
+    from implementation import run_raster_openxc7
+    run_raster_openxc7(fpgatool, build, entry, seed, bitstream,
+                      buffer_bram_inputs=buffer_bram_inputs)
 
 
 def stage_firmware(args, build, scene, font):
-    _, directory = stage(args.output + ('-file-sim' if args.action == 'simulate-file' else ''))
-    for path in sorted((HERE/'fpga').glob('*.py')):
-        shutil.copy2(path, directory/'fpga'/path.name)
-    (directory/'fpga/font.bin').write_bytes(font.binary)
-    build.mkdir(parents=True, exist_ok=False)
-    (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if args.rdc2 else 1))+'\n')
-    source = directory/'fpga/rounded_top.py'
-    text = source.read_text()
-    assert text.count('ROUNDED_VERSION = 1') == 1
-    if args.rdc2:
-        text = text.replace('ROUNDED_VERSION = 1', 'ROUNDED_VERSION = 2')
-    compile(text, str(source), 'exec')
-    source.write_text(text)
-    entry = directory/'raster_rounded.py'
-    entry.write_text('import sys\nfrom pathlib import Path\n'
-                     'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
-                     'from fpga.rounded_top import *\n')
+    from scripts.prepare_raster_engine import prepare_firmware
+    directory, entry = prepare_firmware(
+        args.output + ('-file-sim' if args.action == 'simulate-file' else ''),
+        build, font, rdc2=args.rdc2)
     if args.cold_only:
         source = directory/'fpga/rounded_top.py'
         text = source.read_text()
@@ -222,7 +182,7 @@ def stage_firmware(args, build, scene, font):
         source.write_text(text)
         (build/'cold-only.json').write_text('{}\n')
     if args.staged_vbi:
-        from stage_vbi_commit import stage_vbi_commit
+        from firmware.stage_vbi_commit import stage_vbi_commit
         stage_vbi_commit(directory/'fpga/rounded_top.py')
         (build/'staged-vbi.json').write_text('{}\n')
     if args.action == 'firmware':

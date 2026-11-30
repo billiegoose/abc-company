@@ -15,7 +15,7 @@ From the repository root:
 ```sh
 ./setup
 ./fpga test
-./setup anana-regular
+./setup font
 ./setup raster-engine
 ./fpga test --project raster-engine
 ./fpga build examples/blink.py
@@ -31,7 +31,7 @@ The full command reference, board examples, host programming protocols, and tool
 ## Current departments
 
 - **FPGA engineering** — `tools/fpgatool/`: build/programming tools, Basys 3 board support, examples, source-level hardware modules, and their tests.
-- **Type foundry** — `libs/anana-regular/`: the company's Anana Regular lettering, font-making apparatus, and web and hardware editions. Prepare the foundry with `./setup anana-regular`; see [the foundry engineering notes](docs/engineering/anana-regular.md) for tests and exports.
+- **Type foundry** — `projects/font/`: the company's Anana Regular lettering, font-making apparatus, and web and hardware editions. Prepare the foundry with `./setup font`; see [the foundry engineering notes](docs/engineering/anana-regular.md) for tests and exports.
 - **Display apparatus** — `projects/raster-engine/`: a scene editor, reference rasterizer, and FPGA display engines. See [the display engineering notes](docs/engineering/raster-engine.md).
 - **Reduction machinery** — `projects/asgard/`: THOR and RED2 models, language tools, and processor research, with its archives and thesis kept together. See [the reduction engineering notes](docs/engineering/asgard.md).
 - **Corporate artwork** — `corporate_artwork/`: approved pineapple insignia and wordmark.
