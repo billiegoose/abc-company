@@ -1,3 +1,4 @@
+import {withPrecomputedCurves} from './scene-curves.js';
 import {validateScene} from './scene-store.js';
 import {test, expect} from 'bun:test';
 import {mkdtemp, rm, readdir, readFile, writeFile, symlink, mkdir} from 'node:fs/promises';
@@ -32,17 +33,17 @@ test('scene store creates ./scenes and round-trips rectangles, text, palette and
     const result = await api(store, '/api/scenes/my%20first%20scene', 'PUT', original);
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({name: 'my first scene'});
-    expect(JSON.parse(await readFile(join(directory, 'my first scene.json'), 'utf8'))).toEqual(original);
+    expect(JSON.parse(await readFile(join(directory, 'my first scene.json'), 'utf8'))).toEqual(withPrecomputedCurves(original));
     const names = await api(store, '/api/scenes');
     expect(await names.json()).toEqual({scenes: ['my first scene']});
     const loaded = await api(store, '/api/scenes/my%20first%20scene');
     expect(loaded.status).toBe(200);
-    expect(await loaded.json()).toEqual({name: 'my first scene', scene: original});
+    expect(await loaded.json()).toEqual({name: 'my first scene', scene: withPrecomputedCurves(original)});
     expect((await readdir(directory)).filter(name => name.endsWith('.tmp'))).toEqual([]);
     getLayer(original,'layer-20').color = '#003344';
     original.shapes.pop();
     expect((await api(store, '/api/scenes/my%20first%20scene.json', 'PUT', original)).status).toBe(200);
-    expect(await store.load('my first scene')).toEqual(original);
+    expect(await store.load('my first scene')).toEqual(withPrecomputedCurves(original));
     expect(await store.list()).toEqual(['my first scene']);
   });
 });

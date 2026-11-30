@@ -23,7 +23,7 @@ function expandRadii(radius){
   return values.slice(0,4);
 }
 
-function normalizeRect(shape){
+export function normalizeRect(shape){
   const x=Math.round(Number(shape.x)||0);
   const y=Math.round(Number(shape.y)||0);
   const w=Math.max(0,Math.round(Number(shape.w)||0));

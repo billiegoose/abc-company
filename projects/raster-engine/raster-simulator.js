@@ -24,7 +24,7 @@ function formatY(ins){
   }
 }
 
-export function createRasterSimulator({getScene,getEngine,onEditor}){
+export function createRasterSimulator({getScene,onEditor}){
   const screen=$('screen'),ctx=screen.getContext('2d');
   const timeline=$('timeline'),timelineCtx=timeline.getContext('2d');
   let result=null,selectedY=0,runGeneration=0,revision=0,renderedRevision=-1;
@@ -141,7 +141,7 @@ export function createRasterSimulator({getScene,getEngine,onEditor}){
     try{
       const response=await fetch(appPath('/api/run'),{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({backend:getEngine()==='demand'?'demand':'python',scene:source})
+        body:JSON.stringify({backend:'python',scene:source})
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);

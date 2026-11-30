@@ -249,6 +249,7 @@ export function compileScene(source){
   const palette=Array.from({length:LAYERS},(_,i)=>leaves[i]?.color??'#ffffff');
   return {
     ...canvasSize(source),
+    ...(source.precomputedCurves===undefined?{}:{precomputedCurves:structuredClone(source.precomputedCurves)}),
     palette,
     shapes:(source.shapes??[]).map(({layerId,parentId,group_id,...object})=>({...object,layer:physical(layerId)})),
     texts:(source.texts??[]).map(({layerId,parentId,group_id,...object})=>({...object,layer:physical(layerId)})),

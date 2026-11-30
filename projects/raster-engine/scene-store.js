@@ -4,6 +4,7 @@ import {mkdir, readdir, lstat, readFile, writeFile, rename, unlink} from 'node:f
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {canvasSize} from './scene.js';
+import {validatePrecomputedCurves,withPrecomputedCurves} from './scene-curves.js';
 
 export const MAX_SCENE_BYTES = 1024 * 1024;
 
@@ -135,6 +136,8 @@ export function validateScene(scene) {
       typeof event.color==='string'&&/^#[0-9a-f]{6}$/i.test(event.color))){
     throw new SceneStoreError('Invalid palette event');
   }
+  try { validatePrecomputedCurves(scene.precomputedCurves); }
+  catch(error){ throw new SceneStoreError(error.message); }
   return scene;
 }
 export function createSceneStore(directory = join(import.meta.dir, 'scenes')) {
@@ -169,7 +172,7 @@ export function createSceneStore(directory = join(import.meta.dir, 'scenes')) {
     async save(name, value) {
       const canonical = sceneName(name);
       validateScene(value);
-      const text = JSON.stringify(value, null, 2) + '\n';
+      const text = JSON.stringify(withPrecomputedCurves(value), null, 2) + '\n';
       if (Buffer.byteLength(text) > MAX_SCENE_BYTES) throw new SceneStoreError('Scene too large', 413);
       await mkdir(directory, {recursive: true});
       const temp = join(directory, `.${randomUUID()}.tmp`);

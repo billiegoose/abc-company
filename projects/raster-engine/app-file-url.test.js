@@ -26,7 +26,7 @@ async function appHarness(url,{scenes=['first','second','My Scene'],failLoad=nul
     const json=(data,status=200)=>({ok:status<400,status,json:async()=>data});
     if(path==='/api/fpga/program'){
       uploads.push(JSON.parse(options.body));
-      return json({ok:true,engine:'demand',nodes:1,textObjects:0,bytes:1234,downloadUrl:'/api/fpga/download/test.bin'});
+      return json({ok:true,engine:'rounded',nodes:1,textObjects:0,bytes:1234,downloadUrl:'/api/fpga/download/test.bin'});
     }
     if(path==='/api/run'){
       runs.push(JSON.parse(options.body));
@@ -143,7 +143,7 @@ test('Simulate runs the selected demand reference automatically at row zero and 
     h.$('run-simulator').click();
     await h.waitFor(()=>h.$('screen').width===4);
     expect(h.runs).toHaveLength(1);
-    expect(h.runs[0].backend).toBe('demand');
+    expect(h.runs[0].backend).toBe('python');
     expect(h.requests.some(r=>r.path==='/api/backends')).toBe(false);
     expect(h.$('yvalue').textContent).toBe('0');
     expect(h.$('stats').hidden).toBe(true);
@@ -164,9 +164,9 @@ test('Edit uploads the current unsaved scene without running simulation; control
   const h=await appHarness('http://localhost/?scene=first.json');
   try{
     await h.waitFor(()=>h.$('saved-scenes').value==='first');
-    const button=h.$('fpga-program'),selector=h.$('fpga-engine');
+    const button=h.$('fpga-program');
     expect(button.closest('[hidden]')).toBeNull();
-    expect([...selector.options].map(o=>o.value)).toEqual(['demand','baked']);
+    expect(h.$('fpga-engine')).toBeNull();
     h.$('scene-resolution').value='1920x1080';
     h.$('scene-resolution').dispatchEvent(new h.dom.window.Event('change'));
     h.$('add-rect').click();
@@ -174,7 +174,7 @@ test('Edit uploads the current unsaved scene without running simulation; control
     button.click();
     await h.waitFor(()=>h.$('fpga-status').textContent.startsWith('Uploaded'));
     expect(h.uploads).toHaveLength(1);
-    expect(h.uploads[0].engine).toBe('demand');
+    expect(h.uploads[0].engine).toBe('rounded');
     expect(h.uploads[0].scene.shapes).toHaveLength(1);
     expect(h.runs).toHaveLength(0);
     expect(h.$('editor-view').hidden).toBe(false);
@@ -184,12 +184,9 @@ test('Edit uploads the current unsaved scene without running simulation; control
     await h.waitFor(()=>h.runs.length===1&&h.$('stats').hidden);
     expect(h.$('fpga-program')).toBe(button);
     expect(button.closest('[hidden]')).toBeNull();
-    selector.value='baked';
-    selector.dispatchEvent(new h.dom.window.Event('change'));
-    await h.waitFor(()=>h.runs.length===2&&h.$('stats').hidden);
-    expect(h.runs[1].backend).toBe('python');
+    expect(h.runs[0].backend).toBe('python');
     h.$('back-to-editor').click();
-    expect(selector.value).toBe('baked');
+    expect(h.$('fpga-engine')).toBeNull();
     expect(button.closest('[hidden]')).toBeNull();
   }finally{h.cleanup();}
 });

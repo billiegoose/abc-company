@@ -1,4 +1,4 @@
-"""Export/program named scene files and the legacy baked image."""
+"""Export and live-upload RDC1 scenes through the named-file service."""
 from __future__ import annotations
 
 import argparse
@@ -12,9 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from fpga.format import FLASH_BASE
-from fpga.image import bake
-from fpga.font_v2 import FONT_FILENAME, SCENE_FILENAME
+from fpga.rounded_format import FILENAME, compile_rounded_scene
 from fpga.workspace import fpgatool_command
 
 OUTPUT = Path(__file__).resolve().parent/'build'
@@ -38,46 +36,24 @@ def run_programmer(command):
     return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-def export(scene, directory=OUTPUT, *, engine='baked', font=None):
-    if engine == 'scene':
-        from fpga.scene_compile import compile_scene
-        image = compile_scene(scene, font)
-    elif engine == 'demand':
-        from fpga.demand_compile import compile_scene
-        image = compile_scene(scene, font)
-    elif engine == 'baked':
-        image = bake(scene)
-    else:
-        raise ValueError('Unknown FPGA engine')
+def export(scene, directory=OUTPUT, *, font=None):
+    image = compile_rounded_scene(scene, font)
     data = image.to_bytes()
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    # Unique exports also make simultaneous requests and retained failure files safe.
-    fd, filename = tempfile.mkstemp(prefix='d-programs-' if engine == 'demand' else 'y-programs-' if engine == 'scene' else 'x-programs-', suffix='.bin', dir=directory)
+    fd, filename = tempfile.mkstemp(prefix='c-programs-', suffix='.bin', dir=directory)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
-    result = dict(path=filename, filename=Path(filename).name, bytes=len(data))
-    if engine == 'demand':
-        from fpga.demand_compile import FILENAME
-        result.update(engine=engine, fileName=FILENAME, fontFileName=FONT_FILENAME,
-                      nodes=len(image.edges)//2, textObjects=len(image.texts), codepoints=len(image.codepoints))
-    elif engine == 'scene':
-        result.update(engine=engine, fileName=SCENE_FILENAME, fontFileName=FONT_FILENAME, **image.metrics)
-    else:
-        result['flashAddress'] = FLASH_BASE
-        result['runs'] = len(image.runs)
-    return result
+    return dict(path=filename, filename=Path(filename).name, bytes=len(data),
+                engine='rounded', fileName=FILENAME,
+                nodes=len(image.entrants)//2, textObjects=len(image.texts),
+                codepoints=len(image.codepoints))
 
 
-def program(scene, directory=OUTPUT, *, engine='baked', font=None):
-    result = export(scene, directory, engine=engine, font=font)
-    command = [fpgatool_command(), 'program-data', result['path'], '--board', 'basys3',
-               '--offset', hex(FLASH_BASE)]
-    if engine in ('scene', 'demand'):
-        from fpga.demand_compile import FILENAME
-        filename = FILENAME if engine == 'demand' else SCENE_FILENAME
-        command = [fpgatool_command(), 'program-file', result['path'], '--board', 'basys3',
-                   '--name', filename, '--type', 'scene', '--reload-timeout', '15']
+def program(scene, directory=OUTPUT, *, font=None):
+    result = export(scene, directory, font=font)
+    command = [fpgatool_command(), 'program-file', result['path'], '--board', 'basys3',
+               '--name', FILENAME, '--type', 'scene', '--reload-timeout', '15']
     try:
         completed = run_programmer(command)
     except FileNotFoundError:
@@ -94,11 +70,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('export', 'program'))
     parser.add_argument('--scene', type=Path, help='Compiled scene JSON; stdin if omitted')
-    parser.add_argument('--engine', choices=('baked', 'scene', 'demand'), default='baked')
+    # Former explicit rounded requests remain safe during a server upgrade.
+    parser.add_argument('--engine', choices=('rounded',), default='rounded', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         scene = json.loads(args.scene.read_text()) if args.scene else json.load(sys.stdin)['scene']
-        result = program(scene, engine=args.engine) if args.action == 'program' else dict(**export(scene, engine=args.engine), ok=True)
+        result = program(scene) if args.action == 'program' else dict(**export(scene), ok=True)
         print(json.dumps(result))
     except (ValueError, KeyError, TypeError) as error:
         print(json.dumps(dict(ok=False, error=str(error))))

@@ -177,11 +177,8 @@ const history=createSceneHistory({
   onStateChange(){editor?.updateHistoryControls();}
 });
 editor=createSceneEditor({getScene,history,onSimulate(){setMode('simulator');}});
-const fpga=createFpgaControls({getScene,onEngineChange(){
-  simulator.markDirty();
-  if(!$('simulator-view').hidden)void simulator.open();
-}});
-const simulator=createRasterSimulator({getScene,getEngine:()=>fpga.engine,onEditor:()=>setMode('editor')});
+const fpga=createFpgaControls({getScene});
+const simulator=createRasterSimulator({getScene,onEditor:()=>setMode('editor')});
 editor.setOnTextInput(sceneChanged);
 
 resolutionPicker.addEventListener('change',()=>{
