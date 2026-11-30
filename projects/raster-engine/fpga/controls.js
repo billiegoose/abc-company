@@ -7,11 +7,14 @@ export function createFpgaControls({getScene}){
   let busy=false,revision=0;
   function update(){
     const scene=getScene();
-    const supported=scene.width===1920&&scene.height===1080&&!scene.paletteEvents?.length;
-    button.disabled=busy||!supported;
-    button.title=supported
-      ? 'Compile rounded geometry and text to RDC1 and live-upload the scene to the Basys 3'
-      : 'FPGA scenes require 1920 × 1080 and a constant palette';
+    const resolutionSupported=scene.width===1920&&scene.height===1080;
+    const paletteSupported=!scene.paletteEvents?.length;
+    button.disabled=busy||!resolutionSupported||!paletteSupported;
+    button.title=!resolutionSupported
+      ? 'FPGA upload requires a 1920 × 1080 canvas'
+      : !paletteSupported
+        ? 'FPGA upload requires a constant palette'
+        : 'Compile rounded geometry and text to RDC1 and live-upload the scene to the Basys 3';
   }
   button.addEventListener('click',async()=>{
     if(busy||button.disabled)return;

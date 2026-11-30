@@ -190,3 +190,27 @@ test('Edit uploads the current unsaved scene without running simulation; control
     expect(button.closest('[hidden]')).toBeNull();
   }finally{h.cleanup();}
 });
+
+test('FPGA upload follows the open scene resolution and resolution edits',async()=>{
+  const h=await appHarness('http://localhost/?scene=first.json');
+  try{
+    await h.waitFor(()=>h.$('saved-scenes').value==='first');
+    const button=h.$('fpga-program');
+    expect(button.disabled).toBe(true);
+    expect(button.title).toContain('1920 × 1080');
+    h.store.set('second',{...blankScene(),width:1920,height:1080});
+    const picker=h.$('saved-scenes');
+    picker.value='second';
+    picker.dispatchEvent(new h.dom.window.Event('change'));
+    await h.waitFor(()=>h.$('scene-file-status').textContent.includes('Opened second.json'));
+    expect(button.disabled).toBe(false);
+    const resolution=h.$('scene-resolution');
+    resolution.value='1280x720';
+    resolution.dispatchEvent(new h.dom.window.Event('change'));
+    expect(button.disabled).toBe(true);
+    button.click();expect(h.uploads).toHaveLength(0);
+    resolution.value='1920x1080';
+    resolution.dispatchEvent(new h.dom.window.Event('change'));
+    expect(button.disabled).toBe(false);
+  }finally{h.cleanup();}
+});

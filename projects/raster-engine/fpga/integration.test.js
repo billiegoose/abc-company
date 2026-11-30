@@ -45,6 +45,9 @@ test('legacy formats and palette events are rejected before compilation or progr
     }
     const source=scene();source.paletteEvents=[{y:10,layer:1,color:'#ff0000'}];
     expect((await handle(request(path,source),path)).status).toBe(400);
+    for(const [width,height] of [[1280,720],[1920,720],[1280,1080],[1080,1920]]){
+      expect((await handle(request(path,{...scene(),width,height}),path)).status).toBe(400);
+    }
   }
   for(const prefix of ['x','y','d']){
     const path='/api/fpga/files/'+prefix+'-programs-test.bin';

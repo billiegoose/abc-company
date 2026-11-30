@@ -114,10 +114,10 @@ class DemandCompileTests(unittest.TestCase):
         from fpga.backend import program
         with TemporaryDirectory() as directory, patch('fpga.backend.run_programmer',
                 return_value=SimpleNamespace(returncode=0, stdout='', stderr='')) as upload:
-            result = program(scene(), directory=directory, engine='demand')
+            result = program(scene(), directory=directory)
             self.assertTrue(result['ok'])
-            self.assertEqual(result['fileName'], 'demand-scene.bin')
+            self.assertEqual(result['fileName'], 'rounded-scene.bin')
             command = upload.call_args.args[0]
             self.assertEqual(command[1], 'program-file')
-            self.assertEqual(command[command.index('--name')+1], 'demand-scene.bin')
+            self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
             self.assertEqual(command[command.index('--type')+1], 'scene')

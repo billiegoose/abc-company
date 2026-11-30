@@ -60,21 +60,25 @@ class ImageTests(unittest.TestCase):
 
     def test_unsupported_scene_fails_before_programming(self):
         for changes in ({'width': 1280, 'height': 720},
+                        {'width': 1920, 'height': 720},
+                        {'width': 1280, 'height': 1080},
                         {'paletteEvents': [{'y': 1, 'layer': 1, 'color': '#ffffff'}]}):
             with patch('fpga.backend.run_programmer') as run:
                 with self.assertRaises(ValueError):
                     program(dict(self.scene(), **changes))
                 run.assert_not_called()
 
-    def test_program_uses_fixed_offset_and_retains_binary_after_failure(self):
+    def test_program_uses_named_rdc1_file_and_retains_binary_after_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch('fpga.backend.run_programmer', return_value=subprocess.CompletedProcess([], 1, '', 'No device')) as run:
                 result = program(self.scene(), directory)
             self.assertFalse(result['ok'])
             self.assertTrue(Path(result['path']).is_file())
-            self.assertEqual(decode(Path(result['path']).read_bytes()).scanline(0), bytearray(WIDTH))
-            self.assertEqual(run.call_args.args[0], [fpgatool_command(), 'program-data', result['path'],
-                                                  '--board', 'basys3', '--offset', hex(FLASH_BASE)])
+            data = Path(result['path']).read_bytes()
+            self.assertEqual(data[:4], b'RDC1')
+            self.assertEqual(struct.unpack_from('<I', data, 4)[0], WIDTH | HEIGHT << 16)
+            self.assertEqual(run.call_args.args[0], [fpgatool_command(), 'program-file', result['path'],
+                '--board', 'basys3', '--name', 'rounded-scene.bin', '--type', 'scene', '--reload-timeout', '15'])
 
     def test_final_timing_checks_padded_clock_names_and_last_routed_result(self):
         with tempfile.TemporaryDirectory() as directory:

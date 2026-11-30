@@ -66,7 +66,7 @@ class FontV2Tests(unittest.TestCase):
                          [p.left+5*i for i,p in enumerate(before.primitives)])
         self.assertEqual([p.glyph for p in before.primitives], [p.glyph for p in after.primitives])
 
-    def test_scene_upload_uses_named_filesystem_binding(self):
+    def test_rounded_scene_upload_uses_builtin_font_binding(self):
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -74,13 +74,13 @@ class FontV2Tests(unittest.TestCase):
         scene = dict(width=1920,height=1080,palette=['#000000']+['#ffffff']*63)
         with TemporaryDirectory() as directory, patch('fpga.backend.run_programmer',
                 return_value=SimpleNamespace(returncode=1,stdout='',stderr='no board')) as run:
-            result = program(scene, directory, engine='scene')
+            result = program(scene, directory)
             command = run.call_args.args[0]
             self.assertEqual(command[1], 'program-file')
-            self.assertEqual(command[command.index('--name')+1], 'scene.bin')
+            self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
             self.assertEqual(command[command.index('--type')+1], 'scene')
-            self.assertEqual(result['fontFileName'], 'Anana-Regular-v2.bin')
-            self.assertEqual(Path(result['path']).read_bytes()[:4], b'RY04')
+            self.assertNotIn('fontFileName', result)
+            self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC1')
             self.assertFalse(result['ok'])
 
     def test_font_programming_validates_before_requesting_live_reload(self):

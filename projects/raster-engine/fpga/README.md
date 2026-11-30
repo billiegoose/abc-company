@@ -1,4 +1,18 @@
-# Baked ROM X-program engine for Basys 3
+# Production FPGA Raster Engine (RDC1)
+
+The production editor uses Rounded Demand-driven Composition, version 1 (RDC1), exclusively. The qualified Basys 3 firmware renders at 1920 × 1080, 60 Hz, with a constant RGB444 palette, runtime text composition and rounded endpoint geometry. See [the qualification checkpoints](../experiments/amber-components/README.md).
+
+## Live scene upload
+
+Open a 1920 × 1080 scene and click **Export .bin & upload FPGA** from Edit or Simulate. No engine selection or simulation is required. The current unsaved scene is snapshotted, its curve tables regenerated, and the result validated before hardware access. Unsupported canvas sizes and palette events disable the button and are rejected by the HTTP API and compiler. Additional geometry, text, memory and timing limits are enforced during compilation. In particular, RDC1 has a 31-pixel radius address limit, 16 top/bottom profile pairs including (0, 0), and two-bit curve deltas (at most three pixels of horizontal movement per row). These are independent constraints: radii of 30 and 31 pixels already exceed the movement limit. The compiler must admit the complete scene; satisfying the radius address limit alone is insufficient.
+
+The editor writes a unique downloadable RDC1 binary, then invokes `fpgatool program-file <binary> --board basys3 --name rounded-scene.bin --type scene --reload-timeout 15`. It never raw-programs scene data or reconfigures the FPGA. Uploads are serialized, the host timeout is 180 seconds, and failed uploads retain their exported binary when available.
+
+## Historical engineering targets
+
+The following material describes older experimental hardware, not the active editor upload path. Their standalone CLI tools and regression tests remain available. Do not load their firmware when using the production editor.
+
+### Baked ROM X-program engine for Basys 3
 
 The runtime **RECT + TEXT** target is documented in [SCENE.md](SCENE.md).
 It uses the MFS1 files `Anana-Regular-v2.bin` and `scene.bin` rather than fixed addresses.
@@ -46,45 +60,9 @@ does not modify tracked fpgatool files. Canonical sources stay here. Pypeline,
 RAM/FIFO primitives, the board pin bindings, MMCM and SPI transport come from
 fpgatool's pinned toolchain and examples.
 
-## Export and upload a scene
+## Historical baked export
 
-The shared FPGA toolbar is available in both **Edit** and **Simulate**.
-It defaults to **Demand-driven text** (RD03; see [DEMAND.md](DEMAND.md)).
-For the baked firmware, select **Baked X programs** beside the upload button.
-Open `amber-components.json` and click **Export .bin & upload FPGA** directly
-from either view; simulation is not required. The button snapshots the current
-scene, including unsaved edits. For the baked format, the Python backend:
-
-1. Renders the reference scanlines and shares identical complete row programs.
-2. Writes `fpga/build/x-programs-<unique>.bin`.
-3. Executes an argument array equivalent to:
-
-   ```sh
-   fpgatool program-data /absolute/path/to/x-programs.bin --board basys3 --offset 0x220000
-   ```
-
-4. Returns a download link and the upload result. The binary remains available
-   when programming fails, including when no board is attached.
-
-The CLI syntax is `program-data`, rather than a `--program-data` option in the
-installed fpgatool. Programming uses its existing verified data-flash path and
-reserves the touched user-data erase blocks beginning at `0x220000`.
-
-Uploads are serialized, have a 180-second host timeout and leave the HTTP
-server responsive. Unsupported scenes disable the button. The API validates
-the scene again before invoking the programmer. Edits made during an upload
-are reported as requiring another upload.
-
-Export the default Amber scene without hardware:
-
-```sh
-python3 fpga/tool.py export
-python3 fpga/tool.py export --scene scenes/amber-components.json
-```
-
-Amber uses **33,028 shared run records** and produces a **103,180-byte binary**.
-Its palette indices match the reference exactly; RGB values use the upper
-four bits of each source channel for the Basys 3 VGA DAC.
+The standalone engineering command `python3 fpga/tool.py export` still exports RX01 for the old baked target. It is not used by the GUI or HTTP upload backend.
 
 ## Fixed flash ABI, version RX01
 

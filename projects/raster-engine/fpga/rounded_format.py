@@ -1,4 +1,4 @@
-"""Host encoding for the rounded endpoint renderer's named scene file."""
+"""RDC1: Rounded Demand-driven Composition, version 1."""
 import struct
 from dataclasses import dataclass
 
@@ -40,6 +40,11 @@ class RoundedImage:
 
 
 def compile_rounded_scene(scene, font=None):
+    from engine import canvas_size
+    if canvas_size(scene) != (WIDTH, HEIGHT):
+        raise ValueError('RDC1 requires 1920 x 1080')
+    if scene.get('paletteEvents'):
+        raise ValueError('RDC1 requires a constant palette')
     from fpga.demand_curve_compile import compile_curve_scene
     font = load_font() if font is None else font
     compiled = compile_curve_scene(scene, font, left_step=LEFT_STEP)
