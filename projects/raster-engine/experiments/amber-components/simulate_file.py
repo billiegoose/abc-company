@@ -47,7 +47,7 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False):
+def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False):
     if version != 1 and lease_cycle:
         raise ValueError('RDC2 isolated lease verifier not yet qualified')
     image = compile_rounded_scene(scene, font, version=version)
@@ -62,6 +62,16 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
             else:
                 other_scene = alternate_scene()
             other_image = compile_rounded_scene(other_scene, font, version=version)
+            compact_b = None
+            if max_staged_scene:
+                from dataclasses import replace
+                from fpga.rounded_format import RDC2_MAX_LENGTH
+                # Preserve every referenced Unicode scalar and rendered pixel.
+                # Fill the unreferenced tail to exercise the full commit bound.
+                compact_length = len(other_image.to_bytes())
+                other_image = replace(other_image, codepoints=other_image.codepoints + (0x41,)*(4095-len(other_image.codepoints)))
+                compact_b = other_image.to_bytes()[:compact_length]
+                assert len(other_image.to_bytes()) == RDC2_MAX_LENGTH
             a, b = image.to_bytes(), other_image.to_bytes()
             reference_b = RoundedPixelReference(other_scene, font)
             with (build/'expected-frame-b.rgb444').open('wb') as out:
@@ -74,8 +84,9 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
         for name, data in [('a', a), ('b', b)]:
             (build/f'scene-{name}.rdc{version}').write_bytes(data)
             print(f'Scene {name}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}, BLAKE2s-128 {hashlib.blake2s(data,digest_size=16).hexdigest()}', flush=True)
-        stride = 1 << (max(len(a),len(b))-1).bit_length()
-        (directory/'fpga/rounded-scene-pair.bin').write_bytes(a.ljust(stride,b'\0')+b.ljust(stride,b'\0'))
+        rom_b = compact_b if max_staged_scene else b
+        stride = 1 << (max(len(a),len(rom_b))-1).bit_length()
+        (directory/'fpga/rounded-scene-pair.bin').write_bytes(a.ljust(stride,b'\0')+rom_b.ljust(stride,b'\0'))
         digest_a, digest_b = (int.from_bytes(hashlib.blake2s(v,digest_size=16).digest(),'little') for v in (a,b))
         mock = mock.replace("_binary = Path(__file__).with_name('rounded-scene.bin').read_bytes()", "_binary = Path(__file__).with_name('rounded-scene-pair.bin').read_bytes()")
         mock = mock.replace('FILE_SIZE = len(_binary)', f'FILE_SIZE = {len(a)}')
@@ -87,6 +98,30 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
         mock = mock.replace('            open_handle = 1','            open_handle = 1\n            selected = variant')
         mock = mock.replace('    file: file_read_t = file_read_t(', f'    size: uint24_t = {len(a)}\n    if previous:\n        size = {len(b)}\n    file: file_read_t = file_read_t(').replace('length=FILE_SIZE, busy=busy', 'length=size, busy=busy')
         mock = mock.replace('    return file_port_t(destination=SCENE,', f'    digest: uint128_t = {digest_a}\n    if previous:\n        digest = {digest_b}\n    return file_port_t(destination=SCENE,').replace('digest=1)', 'digest=digest)')
+
+    if max_staged_scene:
+        # Generate only the appended, unreferenced U+0041 scalars. Keep
+        # the real header/checksum and all referenced bytes in the ROM.
+        # The response tag and padding predicate follow the ROM latency.
+        old = '    response = _file_rom(_file_rom.p0_in_t(addr=addressed | (uint16_t(previous)*'+str(stride)+'), valid=pending != 0))'
+        assert mock.count(old)==1
+        mock = mock.replace(old, '''    tail: Reg[uint1_t] = 0
+    tail_byte: Reg[uint8_t] = 0
+    saved_tail: uint1_t = tail
+    saved_byte: uint8_t = tail_byte
+    tail = previous & (addressed >= '''+str(len(compact_b))+''')
+    tail_byte = uint8_t(0x41) if addressed[1:0] == 0 else uint8_t(0)
+    rom_address: uint16_t = addressed | (uint16_t(previous)*'''+str(stride)+''')
+    if tail:
+        rom_address = 0
+    response = _file_rom(_file_rom.p0_in_t(addr=rom_address, valid=pending != 0))
+    payload: uint8_t = saved_byte if saved_tail else response.p0.rd_data''')
+        mock = mock.replace('data=response.p0.rd_data,','data=payload,')
+
+    if staged_vbi:
+        # The real arbiter relinquishes its grant after RELEASE. The old ROM
+        # substitute held it permanently, which is not a valid staged source.
+        mock = mock.replace('granted=1, ready=~delivering', 'granted=command.claim & (~command.release), ready=(~delivering) & command.claim & (~command.release)')
 
     source = directory/'fpga/rounded_top.py'
     text = source.read_text()
@@ -184,5 +219,16 @@ test_underrun: Output[uint1_t]
         entry.write_text(entry.read_text()+'\n# lease test source: '+hashlib.sha256(source.read_bytes()+verifier.read_bytes()).hexdigest()+'\n')
     verify = build/verifier.name
     shutil.copy2(verifier, verify)
+    if staged_vbi and reload_cycle:
+        # Require an uninterrupted display after the initial admitted frame.
+        v = verify.read_text()
+        v = v.replace('bool locked=false,','bool ever_admitted=false;\n bool locked=false,')
+        marker = 'if(frame_open&&x<W&&y<H){'
+        assert v.count(marker)==1
+        v = v.replace(marker, marker+'\n   if(admitted) ever_admitted=true;\n   else if(ever_admitted) return fail(\"visible frame interrupted by reload\");')
+        marker = 'if((cycle&1)==0) {'
+        assert v.count(marker)==1
+        v = v.replace(marker, 'if(writes && boot_seen && locked && (1084+phase/HT)%VT < H) return fail(\"replacement write outside VBI\");\n  '+marker)
+        verify.write_text(v)
     subprocess.run(['/bin/bash','-c','ulimit -s 65532 && exec "$@"',
         'verify',sys.executable,str(verify),str(entry)],check=True)

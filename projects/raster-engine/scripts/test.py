@@ -26,6 +26,7 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_demand_loader.DemandLoaderHardwareTests',
             'fpga.test_demand_assets.DemandAssetHardwareTests',
             'fpga.test_demand_assets.RoundedAssetHardwareTests',
+            'fpga.test_staged_rounded_assets.StagedRoundedAssetTests',
             'fpga.test_geometry_memory.GeometryMemoryHardwareTests',
             'fpga.test_geometry_memory.CurveCheckHardwareTests',
             'fpga.test_geometry_memory.DescriptorBootHardwareTests',

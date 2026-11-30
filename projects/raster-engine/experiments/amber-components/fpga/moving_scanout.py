@@ -81,7 +81,7 @@ class moving_scanout_status_t(NamedTuple):
     lease_ack: uint1_t = 0
 
 
-def make_moving_scanout(palette_init=None,*,shared_memory=False,packet_readers=None,palette_reader=None):
+def make_moving_scanout(palette_init=None,*,shared_memory=False,packet_readers=None,palette_reader=None,admission_end=1084):
     draw=make_packet_scanout(palette_init,shared_memory,
         packet_readers=packet_readers,terminal_packets=True,palette_reader=palette_reader,
         registered_coordinates=True)
@@ -140,7 +140,7 @@ def make_moving_scanout(palette_init=None,*,shared_memory=False,packet_readers=N
         # transaction that retires too late cannot shorten the guaranteed
         # startup interval. The registered blank predicate permits at most
         # one additional pixel clock beyond the raw early-blank window.
-        safe_blank=(sig.pos.y >= 1080) & (sig.pos.y < 1084)
+        safe_blank=(sig.pos.y >= 1080) & (sig.pos.y < admission_end)
         return moving_scanout_status_t(request=scheduled.request,output=output,
             rendering=scheduled.rendering,deadline=scheduled.deadline,
             synchronized_completion=complete,enabled=scheduled.live,

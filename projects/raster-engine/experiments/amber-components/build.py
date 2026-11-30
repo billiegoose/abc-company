@@ -221,6 +221,10 @@ def stage_firmware(args, build, scene, font):
         compile(text, str(source), 'exec')
         source.write_text(text)
         (build/'cold-only.json').write_text('{}\n')
+    if args.staged_vbi:
+        from stage_vbi_commit import stage_vbi_commit
+        stage_vbi_commit(directory/'fpga/rounded_top.py')
+        (build/'staged-vbi.json').write_text('{}\n')
     if args.action == 'firmware':
         if args.switch_probe:
             from stage_switch_probe import stage_switch_probe
@@ -234,7 +238,7 @@ def stage_firmware(args, build, scene, font):
                   buffer_bram_inputs=args.buffer_bram_inputs)
         return
     from simulate_file import simulate_file
-    simulate_file(directory, entry, build, scene, font, version=2 if args.rdc2 else 1, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle, distinct_cycle=args.distinct_cycle)
+    simulate_file(directory, entry, build, scene, font, version=2 if args.rdc2 else 1, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle, distinct_cycle=args.distinct_cycle, staged_vbi=args.staged_vbi, max_staged_scene=args.max_staged_scene)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -242,6 +246,8 @@ def main():
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
     parser.add_argument('--output')
+    parser.add_argument('--max-staged-scene', action='store_true', help='stress a maximum-length RDC2 submission in distinct-scene HDL simulation')
+    parser.add_argument('--staged-vbi', action='store_true', help='stage RDC2 in ordinary RAM and commit during vertical blank')
     parser.add_argument('--rdc2', action='store_true', help='experimental scene-independent RDC2 firmware')
     parser.add_argument('--scene', choices=('amber-components','paint','breakout'),
                         help='select the input fixture for simulate-file')
@@ -262,6 +268,10 @@ def main():
     parser.add_argument('--distinct-cycle', action='store_true', help='qualify replacement of visibly distinct scenes with different asset counts')
     parser.add_argument('--switch-probe', action='store_true', help='automatic and BTNC-controlled switching between two named RDC1 files')
     args = parser.parse_args()
+    if args.max_staged_scene and (not args.staged_vbi or not args.rdc2 or not args.distinct_cycle or args.action != 'simulate-file'):
+        parser.error('--max-staged-scene requires RDC2 staged VBI distinct-cycle simulation')
+    if args.staged_vbi and (not args.rdc2 or args.action not in ('firmware','simulate-file') or args.lease_cycle or args.switch_probe):
+        parser.error('--staged-vbi requires ordinary RDC2 firmware or file simulation')
     if args.rdc2 and (args.action not in ('firmware','simulate-file') or args.rdc2_static or args.scene_radii or args.switch_probe or args.lease_cycle):
         parser.error('--rdc2 supports ordinary firmware and file simulation; board switch and lease probes remain RDC1-only')
     if args.scene and args.action != 'simulate-file':
