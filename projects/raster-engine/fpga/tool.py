@@ -248,8 +248,28 @@ def main():
             scene = json.loads(subprocess.check_output(['bun', '-e', script, str(args.scene.resolve())],
                                                        cwd=ROOT, text=True))
         if args.action == 'export':
-            from fpga.backend import export
-            print(json.dumps(export(scene, engine='scene' if args.dynamic == 'scene' else 'baked', font=font),indent=2))
+            # Historical engineering targets only. The GUI backend is RDC1-only.
+            import tempfile
+            if args.dynamic == 'scene':
+                from fpga.scene_compile import compile_scene
+                from fpga.font_v2 import SCENE_FILENAME
+                image = compile_scene(scene, font)
+                prefix = 'y-programs-'
+                metrics = dict(engine='scene', fileName=SCENE_FILENAME,
+                               fontFileName=FONT_FILENAME, **image.metrics)
+            else:
+                from fpga.image import bake
+                from fpga.format import FLASH_BASE
+                image = bake(scene)
+                prefix = 'x-programs-'
+                metrics = dict(flashAddress=FLASH_BASE, runs=len(image.runs))
+            output = ROOT/'fpga/build'
+            output.mkdir(parents=True, exist_ok=True)
+            data = image.to_bytes()
+            with tempfile.NamedTemporaryFile(prefix=prefix, suffix='.bin', dir=output, delete=False) as stream:
+                stream.write(data)
+                filename = stream.name
+            print(json.dumps(dict(path=filename, filename=Path(filename).name, bytes=len(data), **metrics), indent=2))
             return 0
         staging = 'sim-boot' if args.boot else args.action
         tool_root, directory = stage(staging+'-dynamic' if args.dynamic else staging)
