@@ -82,6 +82,28 @@ class GeometryMemoryHardwareTests(unittest.TestCase):
     def test_writable_two_bit_curve_bram(self):
         self.check_memory(2,1024,('rw','r'))
 
+    def test_writable_four_bit_curve_bram(self):
+        self.check_memory(4,4096,('rw','r'))
+
+    def test_rdc2_curve_boot_writes_all_4096_words(self):
+        from fpga.demand_curve_boot import make_curve_boot
+        from fpga.demand_curve_layout import RDC2_CURVES
+        words = tuple((i ^ (i >> 4)) % 9 for i in range(4095)) + (8,)
+        boot = make_curve_boot(words, layout=RDC2_CURVES)
+        writes = []
+        for cycle in range(4104):
+            status = p.sim_call(boot)
+            self.assertFalse(status.error)
+            self.assertFalse(status.edge_write or status.text_write or status.palette_write or status.codepoint_write)
+            if status.curve_write:
+                self.assertFalse(status.ready)
+                writes.append((int(status.index),int(status.data)))
+            if status.ready:
+                self.assertEqual(writes,list(enumerate(words)))
+                self.assertFalse(status.curve_write)
+        self.assertTrue(status.ready)
+        self.assertEqual(writes,list(enumerate(words)))
+
 
 class CurveCheckHardwareTests(unittest.TestCase):
     def exercise(self, wrong=None, missing=None, wrong_address=None):
@@ -129,6 +151,61 @@ class CurveCheckHardwareTests(unittest.TestCase):
         result, _ = self.exercise(wrong_address=517)
         self.assertTrue(result.error)
         self.assertFalse(result.ready)
+
+    def exercise_rdc2(self, *, corrupt=None, missing=None, alias=None):
+        from fpga.demand_curve_check import make_curve_check
+        from fpga.demand_curve_layout import RDC2_CURVES
+        import pypeline as p
+        p.sim_reset()
+        words = tuple((i ^ (i >> 4)) % 9 for i in range(4095)) + (8,)
+        check = make_curve_check(words, layout=RDC2_CURVES)
+        valid = addr = data = 0
+        requests = []
+        for cycle in range(4108):
+            result = p.sim_call(check, int(cycle >= 4), valid, addr, data)
+            valid = int(result.read)
+            addr = int(result.address)
+            data = words[addr]
+            if valid:
+                requests.append(addr)
+                if addr == corrupt:
+                    data ^= 8
+                if addr == missing:
+                    valid = 0
+                if addr == alias:
+                    addr ^= 2048
+            if result.ready or result.error:
+                self.assertFalse(result.ready and result.error)
+                if result.ready:
+                    self.assertEqual(requests,list(range(4096)))
+                for _ in range(4):
+                    terminal = p.sim_call(check,1,0,0,0)
+                    self.assertEqual(int(terminal.ready),int(result.ready))
+                    self.assertEqual(int(terminal.error),int(result.error))
+                    self.assertFalse(terminal.read)
+                return result
+        self.fail('RDC2 curve verification did not retire')
+
+    def test_rdc2_all_addresses_verified(self):
+        self.assertTrue(self.exercise_rdc2().ready)
+
+    def test_rdc2_high_data_bit_corruption_rejected(self):
+        self.assertTrue(self.exercise_rdc2(corrupt=4095).error)
+
+    def test_rdc2_final_response_missing_rejected(self):
+        self.assertTrue(self.exercise_rdc2(missing=4095).error)
+
+    def test_rdc2_high_address_alias_rejected(self):
+        self.assertTrue(self.exercise_rdc2(alias=3073).error)
+
+    def test_rdc2_rejects_invalid_reference(self):
+        from fpga.demand_curve_boot import make_curve_boot
+        from fpga.demand_curve_check import make_curve_check
+        from fpga.demand_curve_layout import RDC2_CURVES
+        for factory in (make_curve_boot, make_curve_check):
+            for words in ((9,),(-1,),(0,)*4097):
+                with self.assertRaises(ValueError):
+                    factory(words,layout=RDC2_CURVES)
 
 
 class DescriptorBootHardwareTests(unittest.TestCase):

@@ -14,7 +14,7 @@ export function createFpgaControls({getScene}){
       ? 'FPGA upload requires a 1920 × 1080 canvas'
       : !paletteSupported
         ? 'FPGA upload requires a constant palette'
-        : 'Compile rounded geometry and text to RDC1 and live-upload the scene to the Basys 3';
+        : 'Compile rounded geometry and text to RDC2 and live-upload the scene to the Basys 3';
   }
   button.addEventListener('click',async()=>{
     if(busy||button.disabled)return;

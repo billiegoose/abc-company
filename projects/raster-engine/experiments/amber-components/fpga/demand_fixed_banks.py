@@ -8,7 +8,8 @@ from fpga.demand_fixed_profile import INSETS, MAX_LEFT_STEP
 from fpga.demand_producer import make_demand_producer
 from fpga.demand_x import x_pixels_t
 from fpga.demand_y import bank_edge_response_t, y_upload_t
-from fpga.endpoint_frontier import END_OF_ROW, endpoint_frontier, frontier_request_t
+from fpga.endpoint_frontier import END_OF_ROW, make_endpoint_frontier, frontier_request_t
+from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 from fpga.endpoint_sort import uint56_t
 from fpga.geometry_memory import make_data_ram
 from fpga.demand_entrant_boot import make_runtime_entrant_ram
@@ -43,7 +44,19 @@ class fixed_banks_status_t(NamedTuple):
     curve_error: uint1_t
 
 
-def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False, curve_verify_words=None, entrant_source=None):
+def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, runtime=False, curve_runtime=False, curve_verify_words=None, entrant_source=None, curve_layout=RDC1_CURVES):
+    if curve_layout not in (RDC1_CURVES, RDC2_CURVES):
+        raise ValueError('unsupported curve layout')
+    if curve_layout == RDC2_CURVES and curve_runtime and curve_verify_words is None:
+        raise ValueError('RDC2 isolated curve initialization requires verification')
+    if curve_layout == RDC2_CURVES and left_step != curve_layout.max_left_step:
+        raise ValueError('RDC2 requires its certified successor movement bound')
+    span = curve_layout.profile_span
+    shift = (span-1).bit_length()
+    addr_t = make_uint_t(shift+5)
+    distance_t = make_uint_t(shift)
+    delta_t = make_uint_t(curve_layout.delta_bits)
+    endpoint_frontier = make_endpoint_frontier(curve_layout.pending_capacity)
     if entrant_source is not None:
         entry = entrant_source
     elif runtime:
@@ -61,8 +74,8 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, ru
     verify_curves = int(curve_verify_words is not None)
     if verify_curves and not curve_runtime:
         raise ValueError("startup verification requires curve-only initialization")
-    check = make_curve_check(curve_verify_words or ())
-    curve_rom, _ = make_data_ram(uint2_t, 1024, ports=('rw', 'r'), init=curve_deltas)
+    check = make_curve_check(curve_verify_words or (), layout=curve_layout)
+    curve_rom, _ = make_data_ram(delta_t, curve_layout.words, ports=('rw', 'r'), init=curve_deltas)
 
     @hw_func
     def banks(start: uint1_t, target: uint11_t, source_count: uint10_t,
@@ -150,23 +163,23 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, ru
         if uint1_t(use_curves):
             above: uint11_t = old_row - top
             below: uint11_t = bottom - 1 - old_row
-            pair: uint10_t = uint10_t(uint4_t(prior[21:16])) << 6
+            pair: addr_t = addr_t(uint4_t(prior[21:16])) << (shift+1)
             lookup: uint1_t = (state == 4) & have_prior & (~prior[15])
-            curve_address: uint10_t = pair | uint10_t(uint5_t(above))
+            curve_address: addr_t = pair | addr_t(distance_t(above))
             curve_write: uint1_t = uint1_t(curve_writable) & assets.curve_write
             if curve_write:
-                curve_address = uint10_t(assets.index)
+                curve_address = addr_t(assets.index)
             check_read: Feedback[uint1_t]
-            check_address: Feedback[uint10_t]
-            lower_address: uint10_t = pair | 32 | uint10_t(uint5_t(below))
+            check_address: Feedback[addr_t]
+            lower_address: addr_t = pair | span | addr_t(distance_t(below))
             if check_read:
-                lower_address = check_address
+                lower_address = addr_t(check_address)
             insets = curve_rom(
                 curve_rom.p0_in_t(addr=curve_address, valid=lookup | curve_write,
-                    wr_en=curve_write, wr_data=uint2_t(assets.data)),
+                    wr_en=curve_write, wr_data=delta_t(assets.data)),
                 curve_rom.p1_in_t(addr=lower_address, valid=lookup | check_read))
             check_read = uint1_t(0)
-            check_address = uint10_t(0)
+            check_address = addr_t(0)
             if uint1_t(verify_curves):
                 checked = check(assets.ready, insets.p1.valid, insets.p1.addr, insets.p1.rd_data)
                 check_read = checked.read
@@ -183,8 +196,8 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, ru
                 x = previous_x + grow - shrink
             else:
                 x = previous_x + shrink - grow
-            upper_near = above < 32
-            lower_near = below < 32
+            upper_near = above < span
+            lower_near = below < span
         elif prior[16] & (~prior[15]):
             old_inset = fixed_inset(old_row - 1, top, bottom)
             new_inset = fixed_inset(old_row, top, bottom)
@@ -255,13 +268,13 @@ def make_fixed_banks(entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, ru
 
 
 def make_fixed_producer(image, entrants, curve_deltas=None, left_step=MAX_LEFT_STEP, *, assets_reader=None, curve_assets_reader=None,
-                        curve_verify_words=None, curve_check_reporter=None, descriptor_source=None, entrant_source=None):
+                        curve_verify_words=None, curve_check_reporter=None, descriptor_source=None, entrant_source=None, curve_layout=RDC1_CURVES):
     runtime = assets_reader is not None
     if runtime and curve_assets_reader is not None:
         raise ValueError("choose full-scene or curve-only loading")
     banks = make_fixed_banks(entrants, curve_deltas, left_step, runtime=runtime,
                             curve_runtime=curve_assets_reader is not None,
-                            curve_verify_words=curve_verify_words, entrant_source=entrant_source)
+                            curve_verify_words=curve_verify_words, entrant_source=entrant_source, curve_layout=curve_layout)
     verify_curves = int(curve_verify_words is not None)
     if bool(verify_curves) != (curve_check_reporter is not None):
         raise ValueError('curve verification requires a status reporter')

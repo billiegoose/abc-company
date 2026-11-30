@@ -15,6 +15,7 @@ from hardware.font_v2.types import packed_font_config_t
 from fpga.demand_compile import decode_scene
 from fpga.board import write_video
 from fpga.demand_fixed_banks import make_fixed_producer
+from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 from fpga.demand_curve_boot import make_curve_boot
 from fpga.demand_descriptor_boot import make_descriptor_source, make_descriptor_flash_source
 from fpga.demand_loader import demand_load_t
@@ -41,6 +42,8 @@ _fixed_entrants = tuple(json.loads(_fixed_scene.read_text()))
 _curve_asset = Path(__file__).with_name('corner-deltas.json')
 _curves = json.loads(_curve_asset.read_text()) if _curve_asset.is_file() else None
 _boot_write = bool(_curves and _curves.get('boot_write',False))
+_curve_layout = RDC2_CURVES if _curves and _curves.get('version',1)==2 else RDC1_CURVES
+_verify_boot_curves = _boot_write and _curve_layout == RDC2_CURVES
 _flash_write = bool(_curves and _curves.get('flash_write',False))
 _descriptor_boot = bool(_curves and _curves.get('boot_descriptors',False))
 _descriptor_flash = bool(_curves and _curves.get('flash_descriptors',False))
@@ -57,7 +60,13 @@ codepoint_error: Wire[uint1_t]
 
 @hw_func
 def read_curve_assets() -> demand_load_t:
-    return boot_assets
+    result: demand_load_t = boot_assets
+    if uint1_t(int(_flash_write and _curve_layout == RDC2_CURVES)):
+        result.palette_write = 0
+        result.edge_write = 0
+        result.text_write = 0
+        result.codepoint_write = 0
+    return result
 
 
 @hw_func
@@ -95,17 +104,25 @@ elif _flash_write:
     _boot = no_curve_boot
     _producer = make_fixed_producer(_image,_fixed_entrants,None,
         _curves['max_left_step'],curve_assets_reader=read_curve_assets,
-        curve_verify_words=tuple(_curves['words']),curve_check_reporter=report_curve_check)
+        curve_verify_words=tuple(_curves['words']),curve_check_reporter=report_curve_check,
+        curve_layout=_curve_layout)
 elif _boot_write:
-    _boot = make_curve_boot(_curves['words'])
-    _producer = make_fixed_producer(_image,_fixed_entrants,None,
-        _curves['max_left_step'],curve_assets_reader=read_curve_assets)
+    _boot = make_curve_boot(_curves['words'],layout=_curve_layout)
+    if _verify_boot_curves:
+        _producer = make_fixed_producer(_image,_fixed_entrants,None,
+            _curves['max_left_step'],curve_assets_reader=read_curve_assets,
+            curve_verify_words=tuple(_curves['words']),curve_check_reporter=report_curve_check,
+            curve_layout=_curve_layout)
+    else:
+        _producer = make_fixed_producer(_image,_fixed_entrants,None,
+            _curves['max_left_step'],curve_assets_reader=read_curve_assets)
 else:
     _boot = no_curve_boot
 
     if _curves is not None:
         _producer = make_fixed_producer(_image, _fixed_entrants,
-            tuple(_curves['words']), _curves['max_left_step'])
+            tuple(_curves['words']), _curves['max_left_step'],
+            curve_layout=RDC2_CURVES if _curves.get('version',1)==2 else RDC1_CURVES)
     else:
         _producer = make_fixed_producer(_image, _fixed_entrants)
 _render = make_row_writer(_image, shared_memory=False, packed=True, producer=_producer)
@@ -153,7 +170,7 @@ def initialize_curves():
         edge_count=0,text_count=0,codepoint_count=0,font_layout=0,curve_write=0)
     boot_assets = assets
     ready: uint1_t = assets.ready
-    if uint1_t(int(_flash_write)):
+    if uint1_t(int(_flash_write or _verify_boot_curves)):
         ready = assets.ready & curve_verified & (~curve_verify_error)
     if uint1_t(int(_descriptor_boot or _descriptor_flash)):
         ready = ready & descriptor_ready & (~descriptor_error)

@@ -47,15 +47,21 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, reload_cycle=False, distinct_cycle=False):
-    image = compile_rounded_scene(scene, font)
+def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False):
+    if version != 1 and lease_cycle:
+        raise ValueError('RDC2 isolated lease verifier not yet qualified')
+    image = compile_rounded_scene(scene, font, version=version)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     mock = MOCK
     if reload_cycle:
         if distinct_cycle:
             from distinct_fixture import alternate_scene
-            other_scene = alternate_scene()
-            other_image = compile_rounded_scene(other_scene, font)
+            if version == 2:
+                from scripts.analyze_x_programs import compile_scene as read_scene
+                other_scene = read_scene(Path(__file__).resolve().parents[2]/'scenes/amber-components.json')
+            else:
+                other_scene = alternate_scene()
+            other_image = compile_rounded_scene(other_scene, font, version=version)
             a, b = image.to_bytes(), other_image.to_bytes()
             reference_b = RoundedPixelReference(other_scene, font)
             with (build/'expected-frame-b.rgb444').open('wb') as out:
@@ -66,7 +72,7 @@ def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False, re
             a, b, index = equivalent_files(image, scene, font)
             print(f'Only palette index {index} differs; independent reference proves it invisible', flush=True)
         for name, data in [('a', a), ('b', b)]:
-            (build/f'scene-{name}.rdc1').write_bytes(data)
+            (build/f'scene-{name}.rdc{version}').write_bytes(data)
             print(f'Scene {name}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}, BLAKE2s-128 {hashlib.blake2s(data,digest_size=16).hexdigest()}', flush=True)
         stride = 1 << (max(len(a),len(b))-1).bit_length()
         (directory/'fpga/rounded-scene-pair.bin').write_bytes(a.ljust(stride,b'\0')+b.ljust(stride,b'\0'))

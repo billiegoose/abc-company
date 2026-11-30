@@ -80,7 +80,7 @@ class FontV2Tests(unittest.TestCase):
             self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
             self.assertEqual(command[command.index('--type')+1], 'scene')
             self.assertNotIn('fontFileName', result)
-            self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC1')
+            self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC2')
             self.assertFalse(result['ok'])
 
     def test_font_programming_validates_before_requesting_live_reload(self):

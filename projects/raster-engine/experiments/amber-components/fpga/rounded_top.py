@@ -1,5 +1,5 @@
 # pyright: reportInvalidTypeForm=none
-"""Basys 3 live RDC1 scene player with the shipped packed RFV2 font."""
+"""Basys 3 version-selected rounded scene player with the shipped packed RFV2 font."""
 from pathlib import Path
 from pypeline import *
 from ram import make_ram
@@ -28,7 +28,13 @@ from fpga.font_v2 import FontImage
 from fpga.moving_scene_lease import scene_lease
 from fpga.moving_scanout import make_moving_scanout
 from fpga.rounded_assets import load_rounded_scene
-from fpga.rounded_format import FILENAME, LEFT_STEP
+from fpga.rounded_format import FILENAME
+from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
+
+# Selected at staging time; never inferred from untrusted file contents.
+ROUNDED_VERSION = 1
+CURVE_LAYOUT = RDC2_CURVES if ROUNDED_VERSION == 2 else RDC1_CURVES
+RDC2_MODE = int(ROUNDED_VERSION == 2)
 from fpga.scene_live import observe_quiescent, parked_flash, register_status
 import fpga.moving_packet_memory as packets
 import fpga.moving_palette_memory as palette
@@ -81,7 +87,8 @@ def read_assets() -> demand_load_t:
     return scene_asset_data
 
 
-_producer = make_fixed_producer(None, None, left_step=LEFT_STEP, assets_reader=read_assets)
+_producer = make_fixed_producer(None, None, left_step=CURVE_LAYOUT.max_left_step,
+    assets_reader=read_assets, curve_layout=CURVE_LAYOUT)
 _render = make_row_writer(packed=True, producer=_producer)
 
 
@@ -101,7 +108,7 @@ def service_scene():
     retire: Reg[uint1_t] = 0
     lease = scene_lease(assets.ready, uint32_t(0), pixel_ack)
     scene = load_rounded_scene(file_port, board_live_flash.reload_request,
-        board_live_flash.clear_error, ~lease.held, uint32_t(FONT_LAYOUT))
+        board_live_flash.clear_error, ~lease.held, uint32_t(FONT_LAYOUT), uint1_t(RDC2_MODE))
     bus = _bus(concat(board_flash.QspiDQ3_I, board_flash.QspiDQ2_I,
                      board_flash.QspiDQ1_I, board_flash.QspiDQ0_I),
         file_command_t(valid=0, destination=0, operation=0, offset=0, length=0, claim=0, release=0),

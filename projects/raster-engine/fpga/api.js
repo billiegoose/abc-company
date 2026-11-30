@@ -1,4 +1,4 @@
-/* Local HTTP bridge to the Python RDC1 compiler and host fpgatool command. */
+/* Local HTTP bridge to the Python RDC2 compiler and host fpgatool command. */
 import {compileScene} from '../scene-model.js';
 import {withPrecomputedCurves} from '../scene-curves.js';
 
@@ -15,7 +15,7 @@ async function python(action,scene){
     new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited
   ]);
   try{return JSON.parse(stdout);}
-  catch{throw Error(stderr.trim()||`Python RDC1 compiler exited with status ${code}`);}
+  catch{throw Error(stderr.trim()||`Python RDC2 compiler exited with status ${code}`);}
 }
 
 export function createFpgaApi({runPython=python}={}){
@@ -46,12 +46,12 @@ export function createFpgaApi({runPython=python}={}){
       const body=await request.text();
       if(Buffer.byteLength(body)>1024*1024)return json({error:'Scene too large'},413);
       const {scene,engine='rounded'}=JSON.parse(body);
-      if(engine!=='rounded')return json({error:'Only RDC1 rounded scenes are supported'},400);
+      if(engine!=='rounded')return json({error:'Only RDC2 rounded scenes are supported'},400);
       if(!scene||!Array.isArray(scene.shapes)||(!Array.isArray(scene.layers)&&!Array.isArray(scene.palette)))
         return json({error:'Expected a scene with shapes and palette/layers'},400);
       const compiled=compileScene(withPrecomputedCurves(scene));
       if(compiled.width!==1920||compiled.height!==1080)return json({error:'FPGA requires a 1920 × 1080 scene'},400);
-      if(compiled.paletteEvents?.length)return json({error:'RDC1 requires a constant palette'},400);
+      if(compiled.paletteEvents?.length)return json({error:'RDC2 requires a constant palette'},400);
       // Recheck after reading the body: two uploads may arrive concurrently.
       if(action==='program'){
         if(programming)return json({error:'An FPGA upload is already running'},409);

@@ -1,4 +1,4 @@
-"""Export and live-upload RDC1 scenes through the named-file service."""
+"""Export and live-upload rounded scenes through the named-file service."""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,7 @@ from fpga.rounded_format import FILENAME, compile_rounded_scene
 from fpga.workspace import fpgatool_command
 
 OUTPUT = Path(__file__).resolve().parent/'build'
+PRODUCTION_VERSION = 2
 
 
 def run_programmer(command):
@@ -36,8 +37,8 @@ def run_programmer(command):
     return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-def export(scene, directory=OUTPUT, *, font=None):
-    image = compile_rounded_scene(scene, font)
+def export(scene, directory=OUTPUT, *, font=None, version=PRODUCTION_VERSION):
+    image = compile_rounded_scene(scene, font, version=version)
     data = image.to_bytes()
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -45,13 +46,13 @@ def export(scene, directory=OUTPUT, *, font=None):
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
     return dict(path=filename, filename=Path(filename).name, bytes=len(data),
-                engine='rounded', fileName=FILENAME,
+                engine='rounded', version=image.version, fileName=FILENAME,
                 nodes=len(image.entrants)//2, textObjects=len(image.texts),
                 codepoints=len(image.codepoints))
 
 
-def program(scene, directory=OUTPUT, *, font=None):
-    result = export(scene, directory, font=font)
+def program(scene, directory=OUTPUT, *, font=None, version=PRODUCTION_VERSION):
+    result = export(scene, directory, font=font, version=version)
     command = [fpgatool_command(), 'program-file', result['path'], '--board', 'basys3',
                '--name', FILENAME, '--type', 'scene', '--reload-timeout', '15']
     try:
@@ -72,10 +73,12 @@ def main():
     parser.add_argument('--scene', type=Path, help='Compiled scene JSON; stdin if omitted')
     # Former explicit rounded requests remain safe during a server upgrade.
     parser.add_argument('--engine', choices=('rounded',), default='rounded', help=argparse.SUPPRESS)
+    parser.add_argument('--version', type=int, choices=(1, 2), default=PRODUCTION_VERSION,
+                        help='Scene format version; must match the resident firmware (default: RDC2)')
     args = parser.parse_args()
     try:
         scene = json.loads(args.scene.read_text()) if args.scene else json.load(sys.stdin)['scene']
-        result = program(scene) if args.action == 'program' else dict(**export(scene), ok=True)
+        result = program(scene, version=args.version) if args.action == 'program' else dict(**export(scene, version=args.version), ok=True)
         print(json.dumps(result))
     except (ValueError, KeyError, TypeError) as error:
         print(json.dumps(dict(ok=False, error=str(error))))

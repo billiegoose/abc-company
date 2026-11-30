@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from engine import circle_insets
 from fpga.demand_compile import HEIGHT, WIDTH, DemandImage
+from fpga.demand_curve_layout import RDC1_CURVES
 from fpga.demand_fixed_compile import compile_ordered_scene
 from scripts.analyze_endpoint_banks import solid_specs
 
@@ -25,8 +26,9 @@ class CurveScene:
         return 9 + 7*self.max_steps
 
 
-def compile_curve_scene(scene, font, *, left_step=None):
-    """Preserve engine-normalized corner values and certify the 8-slot bank."""
+def compile_curve_scene(scene, font, *, left_step=None, layout=RDC1_CURVES):
+    """Preserve normalized corners and certify the selected successor layout."""
+    span = layout.profile_span
     pairs = {(0, 0): 0}
     shape_pairs = {}
     for rect in solid_specs(scene):
@@ -41,8 +43,8 @@ def compile_curve_scene(scene, font, *, left_step=None):
     if len(pairs) > 16:
         raise ValueError('Curve ROM fits at most 16 top/bottom pairs including (0, 0)')
     radii = tuple(sorted({radius for pair in pairs for radius in pair if radius}))
-    if radii and radii[-1] > 31:
-        raise ValueError('Curve ROM supports radii through 31 pixels')
+    if radii and radii[-1] >= span:
+        raise ValueError(f'Curve ROM supports radii through {span-1} pixels')
     supplied = scene.get('precomputedCurves')
     inputs = {}
     if supplied is not None:
@@ -59,10 +61,10 @@ def compile_curve_scene(scene, font, *, left_step=None):
             previous = radius
         if not set(radii).issubset(inputs):
             raise ValueError('Precomputed curve section is missing a required radius')
-    profiles = {0: [0]*32}
+    profiles = {0: [0]*span}
     for radius in radii:
         profile = inputs[radius] if supplied is not None else circle_insets(radius)
-        profiles[radius] = profile + [0]*(32-radius)
+        profiles[radius] = profile + [0]*(span-radius)
     deltas = []
     for top, bottom in pairs:
         upper, lower = profiles[top], profiles[bottom]
@@ -71,26 +73,27 @@ def compile_curve_scene(scene, font, *, left_step=None):
         deltas.extend((0, *(old-new for old, new in zip(upper, upper[1:]))))
         deltas.extend((*(new-old for new, old in zip(lower, lower[1:])), 0))
     movement = max(deltas)
-    if movement > 3:
-        raise ValueError('Curve ROM deltas must fit in two bits')
+    if movement >= 1 << layout.delta_bits:
+        bits = {2: 'two', 4: 'four'}[layout.delta_bits]
+        raise ValueError(f'Curve ROM deltas must fit in {bits} bits')
     if left_step is None:
         left_step = movement
-    if not movement <= left_step <= 3:
+    if not movement <= left_step <= layout.max_left_step:
         raise ValueError('Frontier movement bound does not cover the curve table')
 
     def advance_x(key, row):
         x = key >> 45
         if key & (1 << 15):  # TEXT
             return x
-        base = ((key >> 16) & 15) << 6
+        base = ((key >> 16) & 15) * layout.pair_words
         above = row-((key >> 22) & 2047)
         below = ((key >> 33) & 2047)-1-row
-        shrink = deltas[base+above] if above < 32 else 0
-        grow = deltas[base+32+below] if below < 32 else 0
+        shrink = deltas[base+above] if above < span else 0
+        grow = deltas[base+span+below] if below < span else 0
         return x+(grow-shrink if key & (1 << 44) else shrink-grow)
 
     image, entrants, peak, max_steps = compile_ordered_scene(
-        scene, font, shape_pairs, left_step, 8, advance_x)
+        scene, font, shape_pairs, left_step, layout.pending_capacity, advance_x)
     result = CurveScene(image, entrants, tuple(deltas), radii, len(pairs),
                         left_step, peak, max_steps)
     if result.geometry_clocks >= 1100:

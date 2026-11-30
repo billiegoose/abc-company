@@ -1,5 +1,7 @@
 """Stage the same curve loader against a physical file bus or a simulated file."""
-from fpga.rounded_format import compile_rounded_scene, CURVES_OFFSET, CURVE_WORDS
+from fpga.rounded_format import compile_rounded_scene, CURVES_OFFSET, CURVE_WORDS, RDC2_CURVE_WORDS
+from dataclasses import replace
+import json
 
 IMPORTS = """from fpga.demand_curve_flash import load_flash_curves
 from hardware.file_bus import file_command_t, file_port_t
@@ -71,14 +73,22 @@ DIAGNOSTICS = """
 """
 
 
-def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=False, codepoints=False, palette=False, entrants=False, combined=False):
-    image = compile_rounded_scene(scene,font)
+def stage_flash_capture(source, scene, font, curves, simulation, *, curve_version=1, descriptors=False, codepoints=False, palette=False, entrants=False, combined=False):
+    image = compile_rounded_scene(scene,font,version=curve_version)
+    words = tuple(curves.deltas)
+    capacity = CURVE_WORDS
+    if curve_version == 2:
+        assert not any((descriptors,codepoints,palette,entrants,combined))
+        capacity = RDC2_CURVE_WORDS
+        words = tuple(json.loads((source/'fpga/corner-deltas.json').read_text())['words'])
+        assert words[:len(curves.deltas)] == curves.deltas
+        image = replace(image,deltas=words)
     binary = image.to_bytes()
     assert tuple(image.entrants) == tuple(curves.entrants), 'flash endpoints differ from baked reference'
-    assert binary[CURVES_OFFSET:CURVES_OFFSET+CURVE_WORDS] == bytes(curves.deltas).ljust(CURVE_WORDS,b'\0'), 'flash curves differ from baked reference'
+    assert binary[CURVES_OFFSET:CURVES_OFFSET+capacity] == bytes(words).ljust(capacity,b'\0'), 'flash curves differ from baked reference'
     assert tuple(image.texts) == tuple(curves.image.texts), 'flash descriptors differ from baked reference'
     imports, board, sim, diagnostics = IMPORTS, BOARD, SIM, DIAGNOSTICS
-    if descriptors or codepoints or palette or entrants:
+    if curve_version == 2 or descriptors or codepoints or palette or entrants:
         imports = imports.replace('from fpga.demand_curve_flash import load_flash_curves',
             'from fpga.rounded_assets import load_rounded_scene')
         for transport in ('board', 'sim'):
@@ -91,7 +101,11 @@ def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=
                 sim = body
         from fpga.demand_layout import font_layout_signature
         imports += f'font_layout_signature_value = {font_layout_signature(font)}\n'
-        diagnostics = diagnostics.replace('curve_verify_error', 'entrant_error' if entrants else 'palette_error' if palette else 'codepoint_error' if codepoints else 'descriptor_error').replace('0x1002', '0x1006' if entrants else '0x1005' if palette else '0x1004' if codepoints else '0x1003')
+        if curve_version == 2:
+            board = board.replace('uint32_t(font_layout_signature_value))','uint32_t(font_layout_signature_value), uint1_t(1))')
+            sim = sim.replace('uint32_t(font_layout_signature_value))','uint32_t(font_layout_signature_value), uint1_t(1))')
+        else:
+            diagnostics = diagnostics.replace('curve_verify_error', 'entrant_error' if entrants else 'palette_error' if palette else 'codepoint_error' if codepoints else 'descriptor_error').replace('0x1002', '0x1006' if entrants else '0x1005' if palette else '0x1004' if codepoints else '0x1003')
     if combined:
         assert descriptors and codepoints and palette and entrants
         diagnostics = DIAGNOSTICS.replace('    leds.LD4 = uint1_t(0)', '    leds.LD4 = descriptor_ready')
@@ -112,9 +126,9 @@ def stage_flash_capture(source, scene, font, curves, simulation, *, descriptors=
     text = path.read_text()
     marker = '@MAIN(74.25)\ndef initialize_curves():'
     assert text.count(marker) == 1
+    (source/'fpga/rounded-scene.bin').write_bytes(binary)
     if simulation:
         from file_mock import MOCK
-        (source/'fpga/rounded-scene.bin').write_bytes(binary)
         text = text.replace(marker, imports+MOCK+sim+'\n'+marker)
     else:
         text = text.replace(marker, imports+board+'\n'+marker)

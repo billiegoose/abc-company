@@ -1,4 +1,4 @@
-"""Check genuine RDC1 replacement, unchanged-digest control and every VGA pixel."""
+"""Check genuine rounded-scene replacement, unchanged-digest control and every VGA pixel."""
 from pathlib import Path
 import re
 import subprocess
@@ -35,12 +35,17 @@ int main(int argc,char** argv) {
  if(argc!=4 && argc!=5) return 2;
  std::array<std::vector<unsigned char>,2> rgb={read_file(argv[1]),read_file(argc==5?argv[4]:argv[1])};
  std::array<std::vector<unsigned char>,2> scenes={read_file(argv[2]),read_file(argv[3])};
- if(rgb[0].size()!=W*H*2 || rgb[1].size()!=W*H*2 || scenes[0].size()<0x1900 || scenes[1].size()<0x1900 || scenes[0]==scenes[1]) return 2;
+ if(rgb[0].size()!=W*H*2 || rgb[1].size()!=W*H*2 || scenes[0].size()<36 || scenes[1].size()<36 || scenes[0]==scenes[1]) return 2;
+ unsigned magic=le32(scenes[0],0);
+ if(magic!=0x31434452 && magic!=0x32434452) return 2;
+ if(le32(scenes[1],0)!=magic) return 2;
+ unsigned cp_offset=magic==0x32434452?0x2500:0x1900;
+ unsigned curve_words=cp_offset-0x1500;
  if(argc==5 && rgb[0]==rgb[1]) return 2;
  std::array<unsigned,2> cp={le32(scenes[0],20),le32(scenes[1],20)};
- for(unsigned i=0;i<2;++i) if(scenes[i].size()!=0x1900+4*cp[i]) return 2;
- const std::array<unsigned,5> offsets={0x100,0x200,0x1200,0x1900,0x1500}, widths={2,8,9,4,1};
- std::array<unsigned,5> limits={64,512,64,cp[0],1024};
+ for(unsigned i=0;i<2;++i) if(scenes[i].size()!=cp_offset+4*cp[i]) return 2;
+ const std::array<unsigned,5> offsets={0x100,0x200,0x1200,cp_offset,0x1500}, widths={2,8,9,4,1};
+ std::array<unsigned,5> limits={64,512,64,cp[0],curve_words};
  std::array<unsigned,5> counts={};
  Vtop dut;
  bool locked=false,previous_vs=false,previous_held=false,boot_seen=false,admitted=false,frame_open=false,in_trial=false;
@@ -110,7 +115,7 @@ int main(int argc,char** argv) {
    ++trial;trial_frame+=4;in_trial=false;
   }
   if(trial==N&&frame>=trial_frame&&x==W-1&&y==H-1){
-   if(!admitted||releases!=4||grants!=4||done_count!=N+1||total_writes!=uint64_t(5)*(64+512+64+1024)+3*cp[0]+2*cp[1])return fail("incomplete coverage");
+   if(!admitted||releases!=4||grants!=4||done_count!=N+1||total_writes!=uint64_t(5)*(64+512+64+curve_words)+3*cp[0]+2*cp[1])return fail("incomplete coverage");
    std::printf("PASS: unchanged digest control, four actual replacements, %llu verified ordered asset writes including boot, %u exact admitted frames, %u black frames, %llu verified active pixels, no faults\n",(unsigned long long)total_writes,exact,blank,(unsigned long long)checked_pixels);dut.final();return 0;
   }
   phase=(phase+1)%PERIOD;
@@ -151,7 +156,10 @@ if __name__=='__main__':
     binary=compiled.build(Path(sys.argv[1]).resolve(),tool/'.fpgatool/cache/PipelineC')
     log=build/'reload-cycle.log'
     with log.open('w') as out:
-        args=[str(binary),str(build/'expected-frame.rgb444'),str(build/'scene-a.rdc1'),str(build/'scene-b.rdc1')]
+        versions = [v for v in (1,2) if (build/f'scene-a.rdc{v}').is_file() and (build/f'scene-b.rdc{v}').is_file()]
+        assert len(versions)==1, versions
+        v = versions[0]
+        args=[str(binary),str(build/'expected-frame.rgb444'),str(build/f'scene-a.rdc{v}'),str(build/f'scene-b.rdc{v}')]
         if (build/'expected-frame-b.rgb444').is_file():
             args.append(str(build/'expected-frame-b.rgb444'))
         result=subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,timeout=900)

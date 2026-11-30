@@ -10,7 +10,7 @@ const request=(path,source=scene(),extra={})=>new Request('http://localhost'+pat
   method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify({scene:source})
 });
 
-test('default export produces a downloadable RDC1 scene with raw Unicode',async()=>{
+test('default export produces a downloadable RDC2 scene with raw Unicode',async()=>{
   const handle=createFpgaApi();
   const source=scene();
   source.texts=[{id:1,x:0,y:0,w:300,h:40,layerId:'layer-1',buffer_ptr:0}];
@@ -20,14 +20,15 @@ test('default export produces a downloadable RDC1 scene with raw Unicode',async(
   const data=await response.json();
   try{
     expect(data.engine).toBe('rounded');
+    expect(data.version).toBe(2);
     expect(data.fileName).toBe('rounded-scene.bin');
     expect(data.textObjects).toBe(1);
     const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
-    expect(bytes.subarray(0,4).toString()).toBe('RDC1');
+    expect(bytes.subarray(0,4).toString()).toBe('RDC2');
     expect(bytes.readUInt32LE(4)).toBe(1920|(1080<<16));
-    expect(bytes.readUInt32LE(0x1900)).toBe(65);
-    expect(bytes.readUInt32LE(0x1908)).toBe(0x2500);
+    expect(bytes.readUInt32LE(0x2500)).toBe(65);
+    expect(bytes.readUInt32LE(0x2508)).toBe(0x2500);
     expect(download.headers.get('content-disposition')).toContain(data.filename);
   }finally{await unlink(data.path);}
 },10000);
@@ -137,7 +138,7 @@ test('the sole FPGA upload control requires constant palette and snapshots round
   }finally{globalThis.document=previous.document;globalThis.fetch=previous.fetch;dom.window.close();}
 });
 
-test('rounded export regenerates curves from unsaved geometry and emits an RDC1 curve section',async()=>{
+test('rounded export regenerates curves from unsaved geometry and emits an RDC2 curve section',async()=>{
   const handle=createFpgaApi();
   const source=scene();
   source.shapes=[{id:1,x:10,y:20,w:40,h:30,radius:[8,0,4,0],layerId:'layer-1'}];
@@ -152,9 +153,28 @@ test('rounded export regenerates curves from unsaved geometry and emits an RDC1 
     expect(data.fileName).toBe('rounded-scene.bin');
     const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
-    expect(bytes.subarray(0,4).toString()).toBe('RDC1');
+    expect(bytes.subarray(0,4).toString()).toBe('RDC2');
     expect(bytes.readUInt32LE(12)).toBe(2);
-    expect(bytes.subarray(0x1500,0x1540).every(byte=>byte===0)).toBe(true);
-    expect(bytes.subarray(0x1540,0x1900).some(byte=>byte>0)).toBe(true);
+    expect(bytes.subarray(0x1500,0x1600).every(byte=>byte===0)).toBe(true);
+    expect(bytes.subarray(0x1600,0x2500).some(byte=>byte>0)).toBe(true);
   }finally{await unlink(data.path);}
 },10000);
+
+
+test('production editor exports Paint with its original radius-42 geometry',async()=>{
+  const handle=createFpgaApi();
+  const source={...await Bun.file(new URL('../scenes/paint.json',import.meta.url)).json(),width:1920,height:1080};
+  const response=await handle(request('/api/fpga/export',source),'/api/fpga/export');
+  expect(response.status).toBe(200);
+  const data=await response.json();
+  try{
+    expect(data.version).toBe(2);
+    const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
+    const bytes=Buffer.from(await download.arrayBuffer());
+    expect(bytes.subarray(0,4).toString()).toBe('RDC2');
+    expect(bytes.length).toBe(9472);
+    expect(bytes.readUInt32LE(12)).toBe(92);
+    expect(Math.max(...bytes.subarray(0x1500,0x2500))).toBe(5);
+    expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe('f3ca1cf4800a904d0a47aa0a8d9cb8337063a0a6889f4a0527af4b16e213ec51');
+  }finally{await unlink(data.path);}
+},15000);

@@ -68,14 +68,14 @@ class ImageTests(unittest.TestCase):
                     program(dict(self.scene(), **changes))
                 run.assert_not_called()
 
-    def test_program_uses_named_rdc1_file_and_retains_binary_after_failure(self):
+    def test_program_uses_named_rdc2_file_and_retains_binary_after_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch('fpga.backend.run_programmer', return_value=subprocess.CompletedProcess([], 1, '', 'No device')) as run:
                 result = program(self.scene(), directory)
             self.assertFalse(result['ok'])
             self.assertTrue(Path(result['path']).is_file())
             data = Path(result['path']).read_bytes()
-            self.assertEqual(data[:4], b'RDC1')
+            self.assertEqual(data[:4], b'RDC2')
             self.assertEqual(struct.unpack_from('<I', data, 4)[0], WIDTH | HEIGHT << 16)
             self.assertEqual(run.call_args.args[0], [fpgatool_command(), 'program-file', result['path'],
                 '--board', 'basys3', '--name', 'rounded-scene.bin', '--type', 'scene', '--reload-timeout', '15'])

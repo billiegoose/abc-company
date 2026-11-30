@@ -80,6 +80,115 @@ class DemandAssetHardwareTests(unittest.TestCase):
             self.assertEqual(self.scene_writes, 0)
 
 
+class RoundedAssetHardwareTests(unittest.TestCase):
+    def setUp(self):
+        from fpga.rounded_format import compile_rounded_scene
+        from fpga.rounded_assets import load_rounded_scene
+        from hardware.file_bus import file_command_t
+
+        _Fixture.setUp(self)
+        self.loader = load_rounded_scene
+        self.rdc2 = 0
+        self.asset_writes = {k: [] for k in ('palette','edge','text','codepoint','curve')}
+        self.idle_command = p.sim_zero(file_command_t)
+        self.image = compile_rounded_scene(
+            scene(shapes=[dict(x=13,y=25,w=40,h=30,layer=3,radius=[8,4,0,5])]), self.font)
+        self.files[1] = self.image.to_bytes()
+        self.writes = []
+
+    def tick(self, grant=1, reload=0):
+        out = p.sim_call(self.loader, self.scene_port, reload, reload, grant, self.image.font_layout, self.rdc2)
+        shared = p.sim_call(self.arbiter, 0, self.idle_command, out.command, 0)
+        self.scene_port = shared.scene
+        for kind, writes in self.asset_writes.items():
+            if getattr(out.assets, kind+'_write'):
+                self.assertFalse(out.assets.ready)
+                writes.append((int(out.assets.index),int(out.assets.data)))
+        if out.assets.curve_write:
+            self.writes.append((int(out.assets.index), int(out.assets.data)))
+        return out, shared
+
+    def finish(self):
+        for _ in range(40000):
+            out, bus = self.tick()
+            if not (out.busy or bus.busy):
+                return out
+        self.fail(f'rounded scene did not publish, reads={self.reads}')
+
+    def test_preflight_waits_for_lease_and_replacement_failure_preserves_assets(self):
+        for _ in range(len(self.files[1]) + 200):
+            out, _ = self.tick(grant=0)
+            self.assertTrue(out.busy)
+            self.assertFalse(out.assets.ready)
+            self.assertFalse(out.error)
+        reads = [(1,0,4096), (1,4096,len(self.files[1])-4096)]
+        self.assertEqual(self.reads, reads)
+        self.assertEqual(self.writes, [])
+
+        out = self.finish()
+        self.assertTrue(out.assets.ready)
+        self.assertFalse(out.error)
+        self.assertEqual(self.reads, reads*2)
+        self.assertEqual(self.writes, list(enumerate(self.image.deltas+(0,)*(1024-len(self.image.deltas)))))
+
+        bad = bytearray(self.files[1])
+        bad[0x1500] = 4
+        self.files[1] = bytes(bad)
+        self.writes.clear()
+        self.tick(reload=1)
+        out = self.finish()
+        self.assertTrue(out.error)
+        self.assertTrue(out.assets.ready)
+        self.assertEqual(self.writes, [])
+
+
+    def test_rdc2_preflight_copy_and_invalid_replacement(self):
+        from dataclasses import replace
+        import struct
+        from fpga.rounded_format import compile_rounded_scene, CURVES_OFFSET
+        self.rdc2 = 1
+        self.image = compile_rounded_scene(scene(
+            [dict(x=10,y=10,w=256,h=32,layer=5,buffer_ptr='a')],
+            [dict(x=40,y=50,w=300,h=300,layer=3,radius=42)],
+            {'a':'A─😀'}), self.font, version=2)
+        words = self.image.deltas + (0,)*(4095-len(self.image.deltas)) + (8,)
+        self.image = replace(self.image,deltas=words)
+        self.files[1] = self.image.to_bytes()
+        reads = [(1,offset,min(4096,len(self.files[1])-offset))
+                 for offset in range(0,len(self.files[1]),4096)]
+        self.assertEqual(len(reads),3)
+        for _ in range(len(self.files[1])+200):
+            out,_ = self.tick(grant=0)
+            self.assertFalse(out.error or out.assets.ready)
+            self.assertTrue(out.busy)
+        self.assertEqual(self.reads,reads)
+        self.assertFalse(any(self.asset_writes.values()))
+        out = self.finish()
+        self.assertTrue(out.assets.ready)
+        self.assertFalse(out.error)
+        self.assertEqual(self.reads,reads*2)
+        self.assertEqual(self.asset_writes['curve'],list(enumerate(words)))
+        self.assertEqual(self.asset_writes['palette'],list(enumerate(self.image.palette)))
+        self.assertEqual(self.asset_writes['edge'],list(enumerate(self.image.entrants+(0,)*(512-len(self.image.entrants)))))
+        self.assertEqual(self.asset_writes['text'],list(enumerate(self.image.texts+(0,)*(64-len(self.image.texts)))))
+        self.assertEqual(self.asset_writes['codepoint'],list(enumerate(self.image.codepoints)))
+        self.assertEqual(int(out.assets.font_layout),self.image.font_layout)
+        bad = bytearray(self.files[1])
+        bad[CURVES_OFFSET+4095] = 9
+        ne,nt,nc = struct.unpack_from('<3I',bad,12)
+        struct.pack_into('<I',bad,24,(self.image.font_layout+ne+nt+nc+sum(bad[256:])) & 0xffffffff)
+        self.files[1] = bytes(bad)
+        for writes in self.asset_writes.values():
+            writes.clear()
+        self.writes.clear()
+        self.reads.clear()
+        self.tick(reload=1)
+        out = self.finish()
+        self.assertTrue(out.error and out.assets.ready)
+        self.assertFalse(any(self.asset_writes.values()))
+        self.assertEqual(self.reads,reads)
+
+
 class FlashCurveAssetHardwareTests(unittest.TestCase):
     def setUp(self):
         from fpga.demand_curve_flash import load_flash_curves

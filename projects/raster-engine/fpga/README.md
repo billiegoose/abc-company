@@ -1,12 +1,14 @@
-# Production FPGA Raster Engine (RDC1)
+# Production FPGA Raster Engine (RDC2)
 
-The production editor uses Rounded Demand-driven Composition, version 1 (RDC1), exclusively. The qualified Basys 3 firmware renders at 1920 × 1080, 60 Hz, with a constant RGB444 palette, runtime text composition and rounded endpoint geometry. See [the qualification checkpoints](../experiments/amber-components/README.md).
+The production editor uses Rounded Demand-driven Composition, version 2 (RDC2). The qualified Basys 3 firmware renders at 1920 × 1080, 60 Hz, with a constant RGB444 palette, runtime text composition and rounded endpoint geometry. See [the qualification checkpoints](../experiments/amber-components/README.md).
 
 ## Live scene upload
 
-Open a 1920 × 1080 scene and click **Export .bin & upload FPGA** from Edit or Simulate. No engine selection or simulation is required. The current unsaved scene is snapshotted, its curve tables regenerated, and the result validated before hardware access. Unsupported canvas sizes and palette events disable the button and are rejected by the HTTP API and compiler. Additional geometry, text, memory and timing limits are enforced during compilation. In particular, RDC1 has a 31-pixel radius address limit, 16 top/bottom profile pairs including (0, 0), and two-bit curve deltas (at most three pixels of horizontal movement per row). These are independent constraints: radii of 30 and 31 pixels already exceed the movement limit. The compiler must admit the complete scene; satisfying the radius address limit alone is insufficient.
+Open a 1920 × 1080 scene and click **Export .bin & upload FPGA** from Edit or Simulate. No engine selection or simulation is required. The current unsaved scene is snapshotted, its curve tables regenerated, and the result validated before hardware access. Unsupported canvas sizes and palette events disable the button and are rejected by the HTTP API and compiler. Additional geometry, text, memory and timing limits are enforced during compilation. In particular, RDC2 has a 127-pixel radius address limit, 16 top/bottom profile pairs including (0, 0), and four-bit curve deltas (at most eight pixels of horizontal movement per row) and a 12-entry pending frontier. These are independent constraints. The compiler must admit the complete scene; satisfying the radius address limit alone is insufficient.
 
-The editor writes a unique downloadable RDC1 binary, then invokes `fpgatool program-file <binary> --board basys3 --name rounded-scene.bin --type scene --reload-timeout 15`. It never raw-programs scene data or reconfigures the FPGA. Uploads are serialized, the host timeout is 180 seconds, and failed uploads retain their exported binary when available.
+The editor writes a unique downloadable RDC2 binary, then invokes `fpgatool program-file <binary> --board basys3 --name rounded-scene.bin --type scene --reload-timeout 15`. It never raw-programs scene data or reconfigures the FPGA. Uploads are serialized, the host timeout is 180 seconds, and failed uploads retain their exported binary when available.
+
+The editor requires matching RDC2 firmware. Build the qualified architecture with `python3 experiments/amber-components/build.py firmware --rdc2 --seed 4 --buffer-bram-inputs`. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Uploading does not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
 
 ## Historical engineering targets
 

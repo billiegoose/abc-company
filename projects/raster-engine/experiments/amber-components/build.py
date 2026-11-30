@@ -16,6 +16,8 @@ sys.path[:0] = [str(PROJECT), str(TOOL)]
 
 import fpgatool
 from fpga.demand_curve_compile import compile_curve_scene
+from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
+from fpga.rounded_format import verify_composition_budget
 from fpga.demand_fixed_compile import compile_fixed_scene
 from fpga.font_v2 import load_font
 from fpga.tool import stage
@@ -26,7 +28,7 @@ ENTRY = 'amber_components_fixed_radius_1080p60_pipelined.py'
 BITSTREAM = 'amber-components-fixed-radius-1080p60-basys3'
 
 
-def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False, flash_palette=False, flash_entrants=False, flash_all=False):
+def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_write=False, flash_write=False, scene=None, boot_descriptors=False, flash_descriptors=False, flash_codepoints=False, flash_palette=False, flash_entrants=False, flash_all=False, curve_version=1):
     if flash_all:
         flash_write = flash_descriptors = flash_codepoints = flash_palette = flash_entrants = True
     _, source = stage(name + ('-sim' if simulation else ''))
@@ -45,7 +47,14 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     if curves is None:
         curve_asset.unlink(missing_ok=True)
     else:
-        curve_asset.write_text(json.dumps(dict(words=curves.deltas, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors, flash_codepoints=flash_codepoints, flash_palette=flash_palette, flash_entrants=flash_entrants)))
+        words = curves.deltas
+        if curve_version == 2 and (boot_write or flash_write):
+            # Diagnostic data occupies only unreferenced profile pairs.
+            assert len(words) == curves.pair_count * RDC2_CURVES.pair_words
+            words = words + tuple((i ^ (i >> 4)) % 9 for i in range(len(words), RDC2_CURVES.words))
+            if curves.pair_count < 16:
+                words = words[:-1] + (8,)
+        curve_asset.write_text(json.dumps(dict(version=curve_version, words=words, max_left_step=curves.max_left_step, boot_write=boot_write, flash_write=flash_write, boot_descriptors=boot_descriptors, flash_descriptors=flash_descriptors, flash_codepoints=flash_codepoints, flash_palette=flash_palette, flash_entrants=flash_entrants)))
     if boot_write:
         capture = source/'fpga/demand_capture.py'
         text = capture.read_text()
@@ -54,7 +63,7 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
         capture.write_text(text.replace(idle, '    assets = _boot()'))
     if flash_write or flash_descriptors or flash_codepoints or flash_palette or flash_entrants:
         from flash_curve_capture import stage_flash_capture
-        stage_flash_capture(source, scene, font, curves, simulation, descriptors=flash_descriptors, codepoints=flash_codepoints, palette=flash_palette, entrants=flash_entrants, combined=flash_all)
+        stage_flash_capture(source, scene, font, curves, simulation, curve_version=curve_version, descriptors=flash_descriptors, codepoints=flash_codepoints, palette=flash_palette, entrants=flash_entrants, combined=flash_all)
     # Pypeline requires exactly one instantiated writer for every global
     # wire. Remove diagnostics belonging to inactive checkpoint variants.
     capture = source/'fpga/demand_capture.py'
@@ -63,10 +72,10 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
         nonlocal body
         assert body.count(fragment) == 1, fragment
         body = body.replace(fragment, '')
-    if not flash_write:
+    if not (flash_write or (curve_version == 2 and boot_write)):
         remove('curve_verified: Wire[uint1_t]\ncurve_verify_error: Wire[uint1_t]\n')
         remove('@hw_func\ndef report_curve_check(ready: uint1_t, error: uint1_t) -> uint1_t:\n    curve_verified = ready\n    curve_verify_error = error\n    return ready\n\n\n')
-        remove('    if uint1_t(int(_flash_write)):\n        ready = assets.ready & curve_verified & (~curve_verify_error)\n')
+        remove('    if uint1_t(int(_flash_write or _verify_boot_curves)):\n        ready = assets.ready & curve_verified & (~curve_verify_error)\n')
     if not (boot_descriptors or flash_descriptors):
         remove('descriptor_ready: Wire[uint1_t]\ndescriptor_error: Wire[uint1_t]\n')
         remove('@hw_func\ndef report_descriptor_check(ready: uint1_t, error: uint1_t) -> uint1_t:\n    descriptor_ready = ready\n    descriptor_error = error\n    return ready\n\n\n')
@@ -191,7 +200,14 @@ def stage_firmware(args, build, scene, font):
         shutil.copy2(path, directory/'fpga'/path.name)
     (directory/'fpga/font.bin').write_bytes(font.binary)
     build.mkdir(parents=True, exist_ok=False)
-    (build/'live-rounded.json').write_text('{}\n')
+    (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if args.rdc2 else 1))+'\n')
+    source = directory/'fpga/rounded_top.py'
+    text = source.read_text()
+    assert text.count('ROUNDED_VERSION = 1') == 1
+    if args.rdc2:
+        text = text.replace('ROUNDED_VERSION = 1', 'ROUNDED_VERSION = 2')
+    compile(text, str(source), 'exec')
+    source.write_text(text)
     entry = directory/'raster_rounded.py'
     entry.write_text('import sys\nfrom pathlib import Path\n'
                      'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
@@ -218,7 +234,7 @@ def stage_firmware(args, build, scene, font):
                   buffer_bram_inputs=args.buffer_bram_inputs)
         return
     from simulate_file import simulate_file
-    simulate_file(directory, entry, build, scene, font, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle, distinct_cycle=args.distinct_cycle)
+    simulate_file(directory, entry, build, scene, font, version=2 if args.rdc2 else 1, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle, distinct_cycle=args.distinct_cycle)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -226,6 +242,11 @@ def main():
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
     parser.add_argument('--output')
+    parser.add_argument('--rdc2', action='store_true', help='experimental scene-independent RDC2 firmware')
+    parser.add_argument('--scene', choices=('amber-components','paint','breakout'),
+                        help='select the input fixture for simulate-file')
+    parser.add_argument('--rdc2-static', choices=('amber-components','paint','breakout'),
+                        help='qualify expanded curve geometry with configuration-initialized assets at 1080p60')
     parser.add_argument('--boot-curves', action='store_true', help='write baked-in curve data into empty BRAM before admitting frames')
     parser.add_argument('--flash-curves', action='store_true', help='load only the curve table from the named flash scene and verify BRAM')
     parser.add_argument('--boot-descriptors', action='store_true', help='populate and verify initially empty descriptor memory')
@@ -241,6 +262,19 @@ def main():
     parser.add_argument('--distinct-cycle', action='store_true', help='qualify replacement of visibly distinct scenes with different asset counts')
     parser.add_argument('--switch-probe', action='store_true', help='automatic and BTNC-controlled switching between two named RDC1 files')
     args = parser.parse_args()
+    if args.rdc2 and (args.action not in ('firmware','simulate-file') or args.rdc2_static or args.scene_radii or args.switch_probe or args.lease_cycle):
+        parser.error('--rdc2 supports ordinary firmware and file simulation; board switch and lease probes remain RDC1-only')
+    if args.scene and args.action != 'simulate-file':
+        parser.error('--scene requires simulate-file')
+    if args.rdc2_static:
+        if args.action not in ('prepare','simulate','build') or any((
+                args.boot_descriptors, args.flash_descriptors, args.flash_codepoints, args.flash_palette,
+                args.flash_entrants, args.flash_all, args.cold_only, args.lease_cycle, args.reload_cycle,
+                args.distinct_cycle, args.switch_probe)):
+            parser.error('--rdc2-static allows only isolated static assets or verified curve loading')
+        args.scene_radii = True
+        if args.output is None:
+            args.output = ('rdc2_flash_' if args.flash_curves else 'rdc2_boot_' if args.boot_curves else 'rdc2_static_')+args.rdc2_static.replace('-','_')
     if args.switch_probe and (args.action != 'firmware' or args.cold_only or args.lease_cycle or args.reload_cycle or args.distinct_cycle):
         parser.error('--switch-probe requires isolated diagnostic production firmware')
     if args.distinct_cycle:
@@ -270,7 +304,7 @@ def main():
     if args.boot_curves and (not args.scene_radii or args.action in ('firmware','simulate-file')):
         parser.error('--boot-curves requires --scene-radii with prepare, simulate or build')
     if args.output is None:
-        args.output = ('rounded_raster_firmware' if args.action in ('firmware','simulate-file')
+        args.output = (('rounded_raster_rdc2_firmware' if args.rdc2 else 'rounded_raster_firmware') if args.action in ('firmware','simulate-file')
                        else 'amber_components_original_corners_1080p60' if args.scene_radii
                        else 'amber_components_fixed_radius_checkpoint')
     if not args.output.isidentifier():
@@ -280,7 +314,9 @@ def main():
     build = TOOL/'build/basys3'/output
     if build.exists():
         raise FileExistsError(build)
-    scene = read_scene(PROJECT/'scenes/amber-components.json')
+    scene = read_scene(PROJECT/'scenes'/((args.rdc2_static or args.scene or 'amber-components')+'.json'))
+    if args.rdc2_static or args.scene:
+        scene = dict(scene, width=1920, height=1080)
     font = load_font()
     if args.action in ('firmware','simulate-file'):
         stage_firmware(args, build, scene, font)
@@ -288,7 +324,11 @@ def main():
     curves = None
     bitstream = BITSTREAM
     if args.scene_radii:
-        curves = compile_curve_scene(scene, font)
+        layout = RDC2_CURVES if args.rdc2_static else RDC1_CURVES
+        curves = compile_curve_scene(scene, font, layout=layout,
+                                     left_step=layout.max_left_step if args.rdc2_static else None)
+        if args.rdc2_static:
+            verify_composition_budget(scene, font)
         image, entrants, peak = curves.image, curves.entrants, curves.peak_pending
         bitstream = 'amber-components-scene-radii-1080p60-basys3'
         print(f'Radii {curves.radii}, {curves.pair_count} profile pairs, '
@@ -300,11 +340,14 @@ def main():
         image, entrants, peak = compile_fixed_scene(scene, font)
         if peak > 8:
             raise ValueError(f'Scene needs {peak} pending edges, the prototype fits eight')
-    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints, flash_palette=args.flash_palette, flash_entrants=args.flash_entrants, flash_all=args.flash_all)
+    entry = stage_capture(args.output, image, entrants, font, simulation=simulation, curves=curves, boot_write=args.boot_curves, flash_write=args.flash_curves, scene=scene, boot_descriptors=args.boot_descriptors, flash_descriptors=args.flash_descriptors, flash_codepoints=args.flash_codepoints, flash_palette=args.flash_palette, flash_entrants=args.flash_entrants, flash_all=args.flash_all, curve_version=2 if args.rdc2_static else 1)
     print(f'{len(entrants)} entrant endpoints, peak frontier {peak} → {entry}', flush=True)
     if args.action == 'prepare':
         return
     build.mkdir(parents=True, exist_ok=False)
+    if args.rdc2_static:
+        (build/'rdc2-static-scene.json').write_text(json.dumps(dict(
+            version=2, text_count=len(image.texts), verified_curve_boot=args.boot_curves, verified_curve_flash=args.flash_curves), indent=2)+'\n')
     if curves is not None:
         (build/'scene-radii.json').write_text(json.dumps(dict(
             radii=curves.radii, pairs=curves.pair_count, peak_pending=peak,

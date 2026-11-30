@@ -93,7 +93,18 @@ elif phase=='audit':
     counts=Counter(c['type'] for c in cells.values())
     assert counts['MMCME2_ADV']==2
     assert 'clk_100p0' in top['ports'] and not {'clk_74p25','clk_148p5'} & top['ports'].keys()
-    assert sum(m['font'] for m in result)==1
+    # A configuration-initialized text-free RDC2 scene has no font
+    # requests; synthesis may eliminate its entire font ROM. Runtime
+    # firmware must retain the font, regardless of the initial scene.
+    static_scene = out.parents[1]/'rdc2-static-scene.json'
+    expected_font_blocks = 1
+    if static_scene.is_file():
+        assert not (out.parents[1]/'live-rounded.json').is_file()
+        metadata = json.loads(static_scene.read_text())
+        assert metadata['version'] == 2
+        assert type(metadata['text_count']) is int and metadata['text_count'] >= 0
+        expected_font_blocks = int(metadata['text_count'] != 0)
+    assert sum(m['font'] for m in result)==expected_font_blocks
     assert all(any(f'.{kind}_demand_fixed_banks' in m['name'] for m in result) for kind in ('a','b'))
     if (out.parents[1]/'entrant-boot.json').is_file():
         for bank in ('entry_low', 'entry_high'):

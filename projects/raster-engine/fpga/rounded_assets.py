@@ -4,13 +4,14 @@ from pypeline import *
 from hardware.file_bus import FILESYSTEM, OPEN, READ, file_command_t, file_port_t
 from hardware.mini_filesystem import TYPE_SCENE, uint128_t
 from fpga.demand_assets import demand_client_t
-from fpga.demand_loader import consume_scene_byte, demand_load_t
-from fpga.rounded_format import CODEPOINTS_OFFSET, MAX_LENGTH
+from fpga.demand_loader import consume_scene_byte, demand_load_t, RDC2_MAX_LENGTH
+from fpga.rounded_format import CODEPOINTS_OFFSET, MAX_LENGTH, RDC2_CODEPOINTS_OFFSET
 
 
 @hw_func
 def load_rounded_scene(port: file_port_t, reload: uint1_t, clear_error: uint1_t,
-                       copy_granted: uint1_t, font_layout: uint32_t) -> demand_client_t:
+                       copy_granted: uint1_t, font_layout: uint32_t,
+                       rdc2: uint1_t = 0) -> demand_client_t:
     phase: Reg[uint4_t] = 1
     active: Reg[demand_load_t]
     available: Reg[uint1_t] = 0
@@ -36,8 +37,13 @@ def load_rounded_scene(port: file_port_t, reload: uint1_t, clear_error: uint1_t,
         chunk = uint13_t(left)
     port_idle: uint1_t = port.ready & (~port.file.busy)
     issue: uint1_t = reading & (~in_flight) & (left != 0) & port_idle
+    minimum_length: uint16_t = CODEPOINTS_OFFSET
+    maximum_length: uint16_t = MAX_LENGTH
+    if rdc2:
+        minimum_length = RDC2_CODEPOINTS_OFFSET
+        maximum_length = RDC2_MAX_LENGTH
     decoded = consume_scene_byte(port.file.data, reading & in_flight & port.file.valid,
-        reading & port.file.error, resetting, length, uint1_t(1))
+        reading & port.file.error, resetting, length, uint1_t(1), rdc2)
 
     if cycle == 0:
         if reload:
@@ -50,7 +56,7 @@ def load_rounded_scene(port: file_port_t, reload: uint1_t, clear_error: uint1_t,
             if port.file.error | (~port.file.opened) | (port.file.object_type != TYPE_SCENE):
                 bad = 1
                 phase = 9
-            elif (port.file.length < CODEPOINTS_OFFSET) | (port.file.length > MAX_LENGTH):
+            elif (port.file.length < minimum_length) | (port.file.length > maximum_length):
                 bad = 1
                 phase = 9
             elif ready & (port.digest == active_digest):

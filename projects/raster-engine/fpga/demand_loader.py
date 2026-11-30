@@ -7,7 +7,13 @@ become executable. Each decoded word ends at a register before validation.
 """
 from pypeline import *
 from fpga.demand_compile import MAGIC, CODEPOINTS_OFFSET
-from fpga.rounded_format import MAGIC as ROUNDED_MAGIC, CURVES_OFFSET, MAX_LENGTH
+from fpga.rounded_format import MAGIC as ROUNDED_MAGIC, CURVES_OFFSET, MAX_LENGTH, RDC2_CODEPOINTS_OFFSET
+from fpga.demand_curve_layout import RDC2_CURVES
+
+RDC2_MAGIC = int.from_bytes(b'RDC2', 'little')
+RDC2_MAX_LENGTH = RDC2_CODEPOINTS_OFFSET + 4*4095
+RDC2_MAX_DELTA = RDC2_CURVES.max_left_step
+RDC2_SQUARE_WORDS = RDC2_CURVES.pair_words
 
 uint72_t = make_uint_t(72)
 
@@ -31,7 +37,8 @@ class demand_load_t(NamedTuple):
 
 @hw_func
 def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
-                       reset: uint1_t, length: uint16_t, rounded: uint1_t = 0) -> demand_load_t:
+                       reset: uint1_t, length: uint16_t, rounded: uint1_t = 0,
+                       rdc2: uint1_t = 0) -> demand_load_t:
     received: Reg[uint16_t] = 0
     raw_byte: Reg[uint8_t] = 0
     raw_valid: Reg[uint1_t] = 0
@@ -73,11 +80,19 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
     cp_offset: uint16_t = CODEPOINTS_OFFSET
     max_length: uint16_t = 21756
     magic: uint32_t = MAGIC
+    max_delta: uint8_t = 3
+    square_words: uint12_t = 64
     if rounded:
         expected_payload = expected - layout - uint32_t(edges) - uint32_t(texts) - uint32_t(codepoints)
         cp_offset = CURVES_OFFSET + 1024
         max_length = MAX_LENGTH
         magic = ROUNDED_MAGIC
+        if rdc2:
+            cp_offset = RDC2_CODEPOINTS_OFFSET
+            max_length = RDC2_MAX_LENGTH
+            magic = RDC2_MAGIC
+            max_delta = RDC2_MAX_DELTA
+            square_words = RDC2_SQUARE_WORDS
     old_error: uint1_t = error
     old_ready: uint1_t = ready
     palette_write: uint1_t = 0
@@ -168,7 +183,7 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
                 error = 1
         elif kind == 5:
             curve_write = 1
-            if (word > 3) | ((index < 64) & (word != 0)):
+            if (word > uint72_t(max_delta)) | ((index < square_words) & (word != 0)):
                 error = 1
         elif kind == 4:
             codepoint_write = 1
@@ -231,7 +246,7 @@ def consume_scene_byte(data: uint8_t, valid: uint1_t, io_error: uint1_t,
             finishing = 0
         else:
             finishing = old_finishing + 1
-    if io_error | (length < cp_offset) | (length > max_length):
+    if io_error | (length < cp_offset) | (length > max_length) | (rdc2 & (~rounded)):
         error = 1
     raw_byte = data
     # Validation accumulates into the sticky error register. Do not feed the
