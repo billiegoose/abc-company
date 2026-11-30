@@ -113,3 +113,50 @@ class MovingScanoutHardwareTests(unittest.TestCase):
         for _ in range(8):s=tick(ack=0,want=1,generation=8)
         self.assertTrue(s.held and s.permit)
         self.assertEqual(int(s.generation),8)
+
+    def test_qualification_probe_completes_only_after_acknowledged_cycles(self):
+        from fpga.lease_cycle_probe import make_lease_probe
+        actor = make_lease_probe(on_clocks=3, off_clocks=4, rounds=2, timeout_clocks=32)
+        def tick(held=1, permit=1, visible=1, ack=1, writes=0, fault=0):
+            status = p.sim_call(actor, 1, held, permit, visible, ack, writes, fault)
+            self.assertFalse(status.failed)
+            return status
+        for n in range(2):
+            for _ in range(10):
+                status = tick()
+                if not status.want:
+                    break
+            else:
+                self.fail('never withdrew permission')
+            self.assertEqual(int(status.cycles), n)
+            for _ in range(6):
+                status = tick(permit=0)
+                self.assertFalse(status.want or status.passed)
+            for _ in range(12):
+                status = tick(held=0, permit=0, visible=0, ack=0)
+                if status.want:
+                    break
+            else:
+                self.fail('never reacquired permission')
+            self.assertEqual(int(status.cycles), n)
+            for _ in range(3):
+                status = tick(visible=0)
+                self.assertEqual(int(status.cycles), n)
+            status = tick()
+            status = tick()
+            self.assertEqual(int(status.cycles), n+1)
+        for _ in range(10):
+            status = tick()
+            self.assertTrue(status.passed and status.want)
+            self.assertEqual(int(status.cycles), 2)
+
+    def test_qualification_probe_reports_post_admission_write(self):
+        from fpga.lease_cycle_probe import make_lease_probe
+        actor = make_lease_probe(on_clocks=3, off_clocks=4, rounds=2, timeout_clocks=32)
+        for _ in range(2):
+            p.sim_call(actor, 1, 1, 1, 1, 1, 0, 0)
+        p.sim_call(actor, 1, 1, 1, 1, 1, 1, 0)
+        for _ in range(5):
+            status = p.sim_call(actor, 1, 1, 1, 1, 1, 0, 0)
+            self.assertTrue(status.failed)
+            self.assertFalse(status.passed)

@@ -206,11 +206,15 @@ def stage_firmware(args, build, scene, font):
         source.write_text(text)
         (build/'cold-only.json').write_text('{}\n')
     if args.action == 'firmware':
+        if args.lease_cycle:
+            from stage_lease_probe import stage_lease_probe
+            stage_lease_probe(directory/'fpga/rounded_top.py')
+            (build/'lease-cycle.json').write_text('{}\n')
         run_board(build, entry, args.seed, 'raster-rounded-1080p60-basys3',
                   buffer_bram_inputs=args.buffer_bram_inputs)
         return
     from simulate_file import simulate_file
-    simulate_file(directory, entry, build, scene, font)
+    simulate_file(directory, entry, build, scene, font, lease_cycle=args.lease_cycle)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -228,7 +232,10 @@ def main():
     parser.add_argument('--flash-all', action='store_true', help='qualify all five RDC1 destination memories together without reload')
     parser.add_argument('--buffer-bram-inputs', action='store_true', help='insert audited identity LUTs on direct FF-to-BRAM data inputs before routing')
     parser.add_argument('--cold-only', action='store_true', help='disable loader reload requests for production cold-load qualification')
+    parser.add_argument('--lease-cycle', action='store_true', help='exercise production lease release/reacquisition with immutable assets')
     args = parser.parse_args()
+    if args.lease_cycle and (args.action not in ('simulate-file','firmware') or not args.cold_only):
+        parser.error('--lease-cycle requires production firmware with --cold-only')
     if args.buffer_bram_inputs and args.action not in ('build','firmware'):
         parser.error('--buffer-bram-inputs requires a board build')
     if args.cold_only and args.action not in ('firmware','simulate-file'):

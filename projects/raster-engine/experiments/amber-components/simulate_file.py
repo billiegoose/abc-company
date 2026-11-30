@@ -47,7 +47,7 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font):
+def simulate_file(directory, entry, build, scene, font, *, lease_cycle=False):
     image = compile_rounded_scene(scene, font)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     source = directory/'fpga/rounded_top.py'
@@ -70,17 +70,68 @@ def simulate_file(directory, entry, build, scene, font):
     bus_start = service.index('    bus = ')
     bus_end = service.index('    assets = scene.assets',bus_start)
     service = service[:bus_start]+'    file_port = file_source(scene.command)\n'+service[bus_end:]
+    if lease_cycle:
+        # Only the request into the real lease is controllable. The real
+        # loader still performs cold boot, and all asset strobes reach the
+        # unchanged production memory interfaces.
+        assert service.count('def service_scene():') == 1
+        service = service.replace('def service_scene():', 'def service_scene(test_want: uint1_t):')
+        assert service.count('scene_lease(assets.ready,') == 1
+        service = service.replace('scene_lease(assets.ready,', 'scene_lease(assets.ready & test_want,')
+        service += '''    test_ready = assets.ready
+    test_held = lease.held
+    test_permit = lease.permit
+    test_palette_write = assets.palette_write
+    test_edge_write = assets.edge_write
+    test_text_write = assets.text_write
+    test_codepoint_write = assets.codepoint_write
+    test_curve_write = assets.curve_write
+    test_loader_error = scene.error
+    test_render_fault = render_fault
+'''
     text = text[:start]+MOCK+'\n\n'+service+'\n\n'+text[end:]
     text = text.replace('def scan_components():',
         'def scan_components(test_pixel_clock: uint1_t):\n    video_memory_clock = test_pixel_clock')
     text = text.replace('locked: uint1_t = synchronize_clock_lock(pixel_locked)','locked: uint1_t = 1')
+    if lease_cycle:
+        old = 'def scan_components(test_pixel_clock: uint1_t):'
+        assert text.count(old) == 1
+        # Explicit scalar output pins avoid flattened bus identifiers.
+        old = '    video = scan.output.video'
+        assert text.count(old) == 1
+        text = text.replace(old, old+'''
+    test_live = scan.enabled
+    test_ack = scan.lease_ack
+    test_deadline = scan.deadline
+    test_underrun = scan.output.underrun''')
+        marker = 'video_memory_clock: AsyncWire[uint1_t]\n'
+        assert text.count(marker) == 1
+        text = text.replace(marker, marker+'''test_ready: Output[uint1_t]
+test_held: Output[uint1_t]
+test_permit: Output[uint1_t]
+test_palette_write: Output[uint1_t]
+test_edge_write: Output[uint1_t]
+test_text_write: Output[uint1_t]
+test_codepoint_write: Output[uint1_t]
+test_curve_write: Output[uint1_t]
+test_loader_error: Output[uint1_t]
+test_render_fault: Output[uint1_t]
+test_live: Output[uint1_t]
+test_ack: Output[uint1_t]
+test_deadline: Output[uint1_t]
+test_underrun: Output[uint1_t]
+''')
+    compile(text, str(source), 'exec')
     source.write_text(text)
     entry.write_text(entry.read_text()+'\n# scene image: '+hashlib.sha256(image.to_bytes()).hexdigest()+'\n')
     reference = RoundedPixelReference(scene, font)
     with (build/'expected-frame.rgb444').open('wb') as out:
         for row in range(1080):
             out.write(struct.pack('<1920H', *(image.palette[layer] for layer in reference.render(row))))
-    verify = build/'verify_frame.py'
-    shutil.copy2(Path(__file__).with_name('verify_frame.py'), verify)
+    verifier = Path(__file__).with_name('verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
+    if lease_cycle:
+        entry.write_text(entry.read_text()+'\n# lease test source: '+hashlib.sha256(source.read_bytes()+verifier.read_bytes()).hexdigest()+'\n')
+    verify = build/verifier.name
+    shutil.copy2(verifier, verify)
     subprocess.run(['/bin/bash','-c','ulimit -s 65532 && exec "$@"',
         'verify',sys.executable,str(verify),str(entry)],check=True)

@@ -254,3 +254,37 @@ Qualified November 29, 2026:
   was correct; board-camera inspection showed the fault display blank.
 - Hot reload remains unqualified. The next experiment cycles ownership
   without modifying any scene assets.
+
+## Stage 10: immutable scene lease cycling
+
+Compiled HDL qualification:
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py simulate-file --cold-only --lease-cycle --output rounded_production_lease_cycle
+```
+
+The verifier checks actual VGA pins, production lease observations, all five
+asset write strobes and loader/renderer/pixel faults. Four withdrawal positions:
+(32,0), (1000,341), (1000,682), and (1919,1079). Four acknowledged releases
+and reacquisitions, ten exact admitted frames, nine black unadmitted frames,
+39,398,400 verified active pixels; no post-boot asset writes or faults.
+
+Physical qualification:
+
+```sh
+python3 projects/raster-engine/experiments/amber-components/build.py firmware --cold-only --lease-cycle --buffer-bram-inputs --seed 4 --output rounded_production_lease_probe_v2
+```
+
+The autonomous probe performs sixteen lease cycles without modifying assets.
+LD0–LD4 report the completed count, LD10–LD13 report visible/permit/held/want,
+LD14 indicates sticky failure and LD15 indicates completion. Diagnostic 1007
+indicates a probe invariant failure. On successful completion the scene remains
+admitted indefinitely. Six native scanout/lease/probe tests passed.
+
+Qualified November 29, 2026: 6900 LUTs, 6714 FFs, 11 RAMB36, 3 RAMB18;
+102 audited identity LUTs, setup 210.3049/79.2519 MHz, zero hold violations.
+Bitstream `rounded_production_lease_probe_v2/raster-rounded-1080p60-basys3.bit`,
+SHA-256 `0e12c414dfb4028ee6dc1c9977a5f16901346bc882c2d9056ea7cb20fec99f52`.
+Board camera confirmed LD15 on, LD14 off, fault display blank. The operator
+confirmed the final scene and directly observed the black/scene cycling after
+reprogramming. No scene mutations were attempted; hot reload is not yet qualified.
