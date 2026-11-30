@@ -2,7 +2,7 @@
 
 ## Milestone status
 
-Physically qualified on Digilent Basys 3 at 1920×1080, 60 Hz. The operator confirmed the new firmware works correctly after the previously observed black-frame blink during live editing. This is the raster-engine stopping point before repository, build-tool and infrastructure work. The prior qualified single-bank flash-copy implementation remains available for recovery. The new firmware is loaded into volatile FPGA SRAM; a power cycle may restore an older configuration.
+Physically qualified on Digilent Basys 3 at 1920×1080, 60 Hz. The operator confirmed the new firmware works correctly after the previously observed black-frame blink during live editing. This is the raster-engine stopping point before repository, build-tool and infrastructure work. The staged-VBI implementation is the definitive checkpoint. Historical build artifacts are not retained; their source history remains in Git. The new firmware is loaded into volatile FPGA SRAM; a power cycle may restore an older configuration.
 
 ## Architecture
 
@@ -29,7 +29,7 @@ Final routed setup: 154.25 MHz pixel and 87.39 MHz renderer (required 148.5 and 
 - Initial maximum-size HDL build encountered an internal Verilator fault with a larger ROM. Compact ROM with procedurally generated unreferenced scalar tail passed; exact expected file bytes are still checked against every asset write.
 - Physical memory audit, setup and hold passed. Device-specific bitstream packed and hash checked, then successfully loaded via volatile programming. Operator confirmed successful live editing/upload on the monitor. This is visual qualification, not an instrumented hardware pixel comparison or a physical maximum-size stress test.
 
-## Reproduction and recovery
+## Reproduction and artifact retention
 
 From `projects/raster-engine`:
 
@@ -40,7 +40,7 @@ python3 -u experiments/amber-components/build.py simulate-file --rdc2 --staged-v
 python3 -u experiments/amber-components/build.py firmware --rdc2 --staged-vbi --buffer-bram-inputs --seed 4 --output rounded_rdc2_staged_vbi_rebuild
 ```
 
-Use unique output directories. The recommended qualified bitstream is `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit`, SHA-256 `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2`. Its local qualification manifest and physical reports are preserved. The previous `rounded_rdc2_live_v1` bitstream remains a recovery checkpoint, SHA-256 `053682b9d876d045c761af0c9f0c26b335a0be99be6516c3bfbbabae1b2b89d1`. Omit `--staged-vbi` to select the old architecture. RDC2 file format and editor upload API remain unchanged. From the repository root, use `./fpga load <bitstream> --board basys3` for volatile programming.
+Use unique output directories. The recommended qualified bitstream is `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit`, SHA-256 `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2`. Its local qualification manifest and physical reports are preserved. The historical `rounded_rdc2_live_v1` bitstream is superseded and its build artifacts are disposable; its recorded SHA-256 was `053682b9d876d045c761af0c9f0c26b335a0be99be6516c3bfbbabae1b2b89d1`. Omit `--staged-vbi` to select the old architecture. RDC2 file format and editor upload API remain unchanged. From the repository root, use `./fpga load <bitstream> --board basys3` for volatile programming.
 
 ## Deferred work
 
