@@ -87,7 +87,7 @@ elif phase=='audit':
         active_input=sum(isinstance(x,int) for p in ('DIPADIP','DIPBDIP') for x in c.get(p,[]))
         active_output=sum(isinstance(x,int) and x in used for p in ('DOPADOP','DOPBDOP') for x in c.get(p,[]))
         cascades=sum(isinstance(x,int) for p in ('CASCADEINA','CASCADEINB') for x in c.get(p,[]))
-        font=any(prefix in name for prefix in ('font_demand_capture','font_rounded_top'))
+        font=any(prefix in name for prefix in ('font_demand_capture','font_rounded_top','font_stage_rounded_top'))
         result.append(dict(name=name,type=t,font=font,parity_inputs=active_input,
                            parity_outputs=active_output,cascades=cascades))
     counts=Counter(c['type'] for c in cells.values())
@@ -97,7 +97,10 @@ elif phase=='audit':
     # requests; synthesis may eliminate its entire font ROM. Runtime
     # firmware must retain the font, regardless of the initial scene.
     static_scene = out.parents[1]/'rdc2-static-scene.json'
-    expected_font_blocks = 1
+    runtime_marker = out.parents[1]/'runtime-font.json'
+    runtime_mode = json.loads(runtime_marker.read_text())['mode'] if runtime_marker.is_file() else None
+    assert runtime_mode in (None, 'cold', 'hot')
+    expected_font_blocks = 2 if runtime_mode == 'hot' else 1
     if static_scene.is_file():
         assert not (out.parents[1]/'live-rounded.json').is_file()
         metadata = json.loads(static_scene.read_text())
@@ -126,8 +129,8 @@ elif phase=='audit':
         assert any('.entry_demand_fixed_banks' in m['name'] for m in result)
     runtime_font = (out.parents[1]/'runtime-font.json').is_file()
     if runtime_font:
-        assert json.loads((out.parents[1]/'runtime-font.json').read_text()) == {'mode':'cold'}
-        assert expected_font_blocks == 1
+        assert json.loads(runtime_marker.read_text()) == {'mode':runtime_mode}
+        assert expected_font_blocks == (2 if runtime_mode == 'hot' else 1)
         for memory in result:
             if not memory['font']:
                 continue
@@ -135,7 +138,8 @@ elif phase=='audit':
             cell = cells[memory['name']]
             params, pins = cell['parameters'], cell['connections']
             assert params['RAM_MODE'] == 'TDP'
-            for key, width in (('READ_WIDTH_A',36),('READ_WIDTH_B',36),
+            staging = runtime_mode == 'hot' and 'font_stage_rounded_top' in memory['name']
+            for key, width in (('READ_WIDTH_A',0 if staging else 36),('READ_WIDTH_B',36),
                                ('WRITE_WIDTH_A',36),('WRITE_WIDTH_B',0),
                                ('DOA_REG',0),('DOB_REG',0)):
                 assert int(params[key],2) == width, (key,params[key])
@@ -145,7 +149,11 @@ elif phase=='audit':
             assert len(pins['DIPADIP']) == 4 and all(isinstance(b,int) for b in pins['DIPADIP'])
             assert all(b == '0' for key in ('DIBDI','DIPBDIP','WEBWE') for b in pins[key])
             assert len(pins['WEA']) == 4 and len(set(pins['WEA'])) == 1 and isinstance(pins['WEA'][0],int)
-            assert memory['parity_inputs'] == 4 and memory['parity_outputs'] == 7
+            assert memory['parity_inputs'] == 4
+            if runtime_mode == 'cold':
+                assert memory['parity_outputs'] == 7
+            else:
+                assert memory['parity_outputs'] == (4 if staging else 7)
             assert not any('1' in value for key,value in params.items() if key.startswith(('INIT_','INITP_')))
             memory['writable_packed_font'] = True
     failed=[m for m in result if m['cascades'] or

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import sys
 from uuid import uuid4
 
-TARGETS = ('raster-engine', 'raster-engine-runtime-font')
+TARGETS = ('raster-engine', 'raster-engine-runtime-font', 'raster-engine-hot-font')
 
 
 def build_target(tool, args):
@@ -20,6 +20,8 @@ def build_target(tool, args):
     command = [sys.executable, str(project / 'scripts/prepare_raster_engine.py'), name]
     if args.target == 'raster-engine-runtime-font':
         command.append('--runtime-font')
+    elif args.target == 'raster-engine-hot-font':
+        command.append('--hot-font')
     tool.run(command)
     if not entry.is_file() or not build.is_dir():
         raise tool.FPGAToolError('raster-engine source preparation produced no build entry')

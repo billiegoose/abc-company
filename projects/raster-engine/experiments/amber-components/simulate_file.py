@@ -47,14 +47,15 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False):
+def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False, hot_font=False):
     if version != 1 and lease_cycle:
         raise ValueError('RDC2 isolated lease verifier not yet qualified')
+    runtime_font = runtime_font or hot_font
     image = compile_rounded_scene(scene, font, version=version)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     mock = MOCK
     if runtime_font:
-        if not staged_vbi or version != 2 or lease_cycle or reload_cycle:
+        if not staged_vbi or version != 2 or lease_cycle or (reload_cycle and not hot_font):
             raise ValueError('Runtime font cold simulation requires staged RDC2 without reload probes')
         (directory/'fpga/sim-font.bin').write_bytes(font.binary)
         # Both clients run their actual loader FSMs. The font owns the
@@ -65,8 +66,38 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
                         ('TYPE_SCENE','TYPE_FONT'), ('destination=SCENE','destination=FONT')):
             font_mock = font_mock.replace(old,new)
         font_mock = font_mock.replace('import SCENE, OPEN, idle_file','import FONT, OPEN, idle_file')
+        if hot_font and reload_cycle:
+            from fpga.test_font_v2 import changed_font
+            from fpga.demand_layout import font_layout_signature
+            from fpga.demand_font36_image import pack_font
+            alternative = changed_font(font, pattern=0x15555)
+            assert font_layout_signature(alternative) == font_layout_signature(font)
+            assert compile_rounded_scene(scene, alternative, version=2).to_bytes() == image.to_bytes()
+            stride = 8192
+            (directory/'fpga/sim-font-pair.bin').write_bytes(font.binary.ljust(stride,b'\0')+alternative.binary.ljust(stride,b'\0'))
+            font_mock = font_mock.replace("'sim-font.bin'", "'sim-font-pair.bin'")
+            font_mock = font_mock.replace('FONT_FILE_SIZE = len(_font_binary)', 'FONT_FILE_SIZE = 4256')
+            font_mock = font_mock.replace('1 << (FONT_FILE_SIZE-1).bit_length()', str(2*stride))
+            font_mock = font_mock.replace('def font_source(command: file_command_t)', 'def font_source(command: file_command_t, variant: uint1_t)')
+            font_mock = font_mock.replace('    open_handle: Reg[uint1_t] = 0', '    open_handle: Reg[uint1_t] = 0\n    selected: Reg[uint1_t] = 0\n    previous: uint1_t = selected')
+            font_mock = font_mock.replace('addr=addressed, valid=', f'addr=addressed | (uint16_t(previous)*{stride}), valid=')
+            font_mock = font_mock.replace('            open_handle = 1', '            open_handle = 1\n            selected = variant')
+            font_mock = font_mock.replace('digest=1)', 'digest=uint128_t(previous)+1)')
+            font_mock = font_mock.replace('TYPE_FONT, file_read_t', 'TYPE_FONT, file_read_t, uint128_t')
+            for label, fixture in (('a',font),('b',alternative)):
+                h=fixture.header
+                packed=pack_font(fixture)
+                expected=list(fixture.payload)
+                for dest,start,count in ((h[5],0,h[10]),(h[7],packed.rows_base,(h[12]+3)//4),(h[8],packed.kerning_base,128),(h[9],packed.patterns_base,256),((h[26]>>16)&1023,packed.direct_map_base,64)):
+                    expected[dest:dest+count]=packed.words[start:start+count]
+                assert len(expected)==1024
+                (build/f'font-{label}.packed').write_bytes(struct.pack('<1024Q',*expected))
+            reference_b=RoundedPixelReference(scene,alternative)
+            with (build/'expected-frame-b.rgb444').open('wb') as out:
+                for row in range(1080):
+                    out.write(struct.pack('<1920H',*(image.palette[layer] for layer in reference_b.render(row))))
         mock = mock + '\n' + font_mock
-    if reload_cycle:
+    if reload_cycle and not hot_font:
         if distinct_cycle:
             from distinct_fixture import alternate_scene
             if version == 2:
@@ -157,7 +188,9 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
     service = service.replace('board_live_flash.reload_request','test_reload' if reload_cycle else 'uint1_t(0)').replace('board_live_flash.clear_error','uint1_t(0)')
     bus_start = service.index('    bus = ')
     bus_end = service.index('    assets = scene.assets',bus_start)
-    if runtime_font:
+    if hot_font:
+        service = service[:bus_start] + "    font_port = font_source(boot.command)\n    file_port = file_source(scene_command)\n" + service[bus_end:]
+    elif runtime_font:
         service = service[:bus_start] + "    font_port = font_source(boot.command)\n    scene_command: file_command_t = scene.command\n    if boot.busy:\n        scene_command = file_command_t(valid=0,destination=0,operation=0,offset=0,length=0,claim=0,release=0)\n    file_port = file_source(scene_command)\n" + service[bus_end:]
     else:
         service = service[:bus_start]+'    file_port = file_source(scene.command)\n'+service[bus_end:]
@@ -172,7 +205,10 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
             service = service.replace('scene_lease(assets.ready,', 'scene_lease(assets.ready & test_want,')
         else:
             service = service.replace('def service_scene():', 'def service_scene(test_reload: uint1_t, test_variant: uint1_t):')
-            service = service.replace('file_source(scene.command)', 'file_source(scene.command, test_variant)')
+            if hot_font:
+                service = service.replace('font_source(boot.command)', 'font_source(boot.command, test_variant)')
+            else:
+                service = service.replace('file_source(scene.command)', 'file_source(scene.command, test_variant)')
         service += '''    test_ready = assets.ready
     test_held = lease.held
     test_permit = lease.permit
@@ -188,6 +224,10 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
         service += '    test_done = scene.done\n    test_busy = scene.busy\n'
         service += ''.join(f'    test_index_{i} = assets.index[{i}]\n' for i in range(12))
         service += ''.join(f'    test_data_{i} = assets.data[{i}]\n' for i in range(72))
+    if hot_font and reload_cycle:
+        service += "    test_font_write = active.write\n    test_font_ready = active.ready\n    test_font_busy = font_busy\n    test_font_error = boot.font.error | active.error\n    test_font_publish = active.published\n    test_stage_write = raw_write | boot.packing.write_enable\n"
+        service += ''.join(f'    test_font_address_{i} = active.write_address[{i}]\n' for i in range(10))
+        service += ''.join(f'    test_font_data_{i} = active.write_data[{i}]\n' for i in range(36))
     text = text[:start]+mock+'\n\n'+service+'\n\n'+text[end:]
     text = text.replace('def scan_components():',
         'def scan_components(test_pixel_clock: uint1_t):\n    video_memory_clock = test_pixel_clock')
@@ -224,6 +264,10 @@ test_underrun: Output[uint1_t]
         declarations = 'test_done: Output[uint1_t]\ntest_busy: Output[uint1_t]\n'
         declarations += ''.join(f'test_index_{i}: Output[uint1_t]\n' for i in range(12))
         declarations += ''.join(f'test_data_{i}: Output[uint1_t]\n' for i in range(72))
+        if hot_font:
+            declarations += ''.join(f'{name}: Output[uint1_t]\n' for name in ('test_font_write','test_font_ready','test_font_busy','test_font_error','test_font_publish','test_stage_write'))
+            declarations += ''.join(f'test_font_address_{i}: Output[uint1_t]\n' for i in range(10))
+            declarations += ''.join(f'test_font_data_{i}: Output[uint1_t]\n' for i in range(36))
         text = text.replace(marker, marker+declarations)
     compile(text, str(source), 'exec')
     source.write_text(text)
@@ -232,12 +276,12 @@ test_underrun: Output[uint1_t]
     with (build/'expected-frame.rgb444').open('wb') as out:
         for row in range(1080):
             out.write(struct.pack('<1920H', *(image.palette[layer] for layer in reference.render(row))))
-    verifier = Path(__file__).with_name('verify_reload_cycles.py' if reload_cycle else 'verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
+    verifier = Path(__file__).with_name('verify_font_reload.py' if hot_font and reload_cycle else 'verify_reload_cycles.py' if reload_cycle else 'verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
     if lease_cycle or reload_cycle:
         entry.write_text(entry.read_text()+'\n# lease test source: '+hashlib.sha256(source.read_bytes()+verifier.read_bytes()).hexdigest()+'\n')
     verify = build/verifier.name
     shutil.copy2(verifier, verify)
-    if staged_vbi and reload_cycle:
+    if staged_vbi and reload_cycle and not hot_font:
         # Require an uninterrupted display after the initial admitted frame.
         v = verify.read_text()
         v = v.replace('bool locked=false,','bool ever_admitted=false;\n bool locked=false,')

@@ -39,7 +39,8 @@ def prepare_firmware(name, build, font, *, rdc2):
     return directory, entry
 
 
-def prepare_target(name, *, runtime_font=False):
+def prepare_target(name, *, runtime_font=False, hot_font=False):
+    runtime_font = runtime_font or hot_font
     if not name.isidentifier():
         raise ValueError('Build name must be a Python identifier')
     from fpga.workspace import resolve_tool_root
@@ -56,6 +57,10 @@ def prepare_target(name, *, runtime_font=False):
         from firmware.stage_runtime_font import stage_runtime_font
         stage_runtime_font(directory / 'fpga/rounded_top.py')
         (build / 'runtime-font.json').write_text('{"mode":"cold"}\n')
+    if hot_font:
+        from firmware.stage_hot_font import stage_hot_font
+        stage_hot_font(directory / 'fpga/rounded_top.py')
+        (build / 'runtime-font.json').write_text('{"mode":"hot"}\n')
     return entry
 
 
@@ -63,5 +68,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name')
     parser.add_argument('--runtime-font', action='store_true')
+    parser.add_argument('--hot-font', action='store_true')
     args = parser.parse_args()
-    print(prepare_target(args.name, runtime_font=args.runtime_font))
+    print(prepare_target(args.name, runtime_font=args.runtime_font, hot_font=args.hot_font))
