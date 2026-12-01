@@ -1,6 +1,6 @@
 # Local Vivado environment — Task 18, 2026-12-01
 
-**Current status: local x86-64 Ubuntu guest boot and SSH verified; blocked on obtaining the official AMD installer.** The original capacity assessment below is retained as historical evidence. The operator subsequently waived the storage limits for this task and authorized the installer attempt. No Vivado installation or implementation qualification has yet occurred. Do not use guest qualification as Vivado backend qualification.
+**Current status: local x86-64 Ubuntu guest boot and SSH verified; official AMD installer obtained and checksum verified; installation pending exclusive capacity lease.** The original capacity assessment below is retained as historical evidence. The operator subsequently waived the storage limits for this task and authorized the installer attempt. No Vivado installation or implementation qualification has yet occurred. Do not use guest qualification as Vivado backend qualification.
 
 ## Host and virtualization inventory
 
@@ -139,3 +139,7 @@ ssh -i "$root/guest_ed25519" -o IdentitiesOnly=yes \
 ```
 
 Once the official installer is available in host Downloads, verify the recorded SHA-256, transfer it into the guest using `scp -i "$root/guest_ed25519" -o UserKnownHostsFile="$root/known_hosts" -o StrictHostKeyChecking=yes -P 22218`, and use the official batch extraction, authentication, configuration and installation procedure above. Install only required Artix-7 components; observe actual host backing growth and physical free space even with the operator's exception (a full physical disk remains a hard limit). The smoke invocation above also needs the same SSH identity and host-key options. Shut down the guest and release the lease after all related processes stop. Actual Vivado part recognition, synthesis, routing and bitstream generation remain unrun.
+
+## Authenticated installer obtained
+
+The operator downloaded `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin` into host Downloads on December 1. The file is 318,492,558 bytes and its SHA-256 matches the official digest recorded above. No proprietary file is tracked in Git. At this admission attempt Task 3 held the shared capacity lease for its Raster regression. Task 18 requested a coordinated handoff and did not interrupt the regression or bypass the lock. The operator’s storage-limit exception does not waive exclusive resource ownership. Guest installation and actual Vivado smoke qualification remain pending.
