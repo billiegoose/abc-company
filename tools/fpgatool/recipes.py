@@ -14,6 +14,8 @@ OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'raster-openxc7'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
 CHECKS = frozenset({'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
+RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
+PRIVATE_PATH_COMPONENTS = frozenset({'build', 'out', '.cache', '__pycache__', '.fpgatool', '.git', '.venv', 'node_modules', '.pgc', '.todos', '.migration-backups'})
 
 
 class RecipeError(ValueError):
@@ -99,7 +101,7 @@ def existing_path(workspace, value, *, file=False):
         fail(f'not a {"file" if file else "file or directory"}: {value!r}')
     # Build/cache state is not a portable recipe input.
     for candidate in (path, resolved):
-        if any(part in {'build', '.fpgatool', '.git', '.venv', 'node_modules'}
+        if any(part in PRIVATE_PATH_COMPONENTS
                for part in candidate.relative_to(workspace).parts):
             fail(f'generated or private state is not a recipe input: {value!r}')
     return path
@@ -318,8 +320,8 @@ def _read_recipe(path, workspace, owner, name, owner_root):
             if preparation is None or 'memory-pins' not in acceptance.checks:
                 fail('raster-openxc7 requires preparation and memory-pins acceptance')
             clocks = dict(acceptance.clocks)
-            if clocks != {'clk_148p5': 148.5, 'clk_74p25': 74.25}:
-                fail('raster-openxc7 requires the 148.5 and 74.25 MHz clock roles')
+            if clocks != dict(RASTER_CLOCKS):
+                fail('raster-openxc7 requires pixel 148.5 MHz, renderer 74.25 MHz, JTAG DRCK 12 MHz and JTAG UPDATE 12 MHz clock roles')
         elif acceptance.checks:
             fail('fpgatool-openxc7 does not expose structural acceptance checks yet')
     elif {'implementation', 'acceptance', 'physical'}.intersection(data):

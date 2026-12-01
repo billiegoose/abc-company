@@ -3,21 +3,14 @@ build="$1"
 cd "$build/pipelinec/top"
 mode=60
 part=xc7a35tcpg236-1
+# The optional third argument is the named recipe's resolved clock contract.
+# Historical experiments that lack JTAG use the original two-clock contract.
+python3 "$build/check_timing.py" "fixed-${mode}-timing.json" "fixed-${mode}-route.log" "${3:-}"
 python3 - "$mode" <<'PY'
 from pathlib import Path
 import json
 import sys
 mode=sys.argv[1]
-expected={'60':148.5,'30':74.25}[mode]
-d=json.loads(Path(f'fixed-{mode}-timing.json').read_text())
-if not {'clk_74p25', 'clk_148p5'}.issubset(d['fmax']) or any(abs(d['fmax'][n]['constraint']-f) >= 0.002 for n,f in [('clk_74p25',74.25),('clk_148p5',expected)]):
-    raise SystemExit('Routed report lacks the required pixel clock constraint')
-for name,clock in d['fmax'].items():
-    if clock['achieved'] < clock['constraint']:
-        raise SystemExit(f'Failed setup constraint: {name}')
-log=Path(f'fixed-{mode}-route.log').read_text()
-if 'Hold/min time violation' in log:
-    raise SystemExit('Routed hold timing failed')
 audit=json.loads(Path('fixed-pin-audit.json').read_text())
 assert audit['verified_data_lanes']
 if Path('../../buffer-bram-inputs.json').is_file():

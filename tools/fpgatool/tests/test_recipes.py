@@ -230,6 +230,34 @@ class RecipeTests(unittest.TestCase):
         self.write('projects/other/prepare.py', '')
         self.rejected(prepared.replace('tools/fpgatool/targets/example/prepare.py', 'projects/other/prepare.py'), 'owned by the target project')
 
+    def test_cache_paths_and_resolved_aliases_are_rejected(self):
+        for component in ('.cache', '__pycache__', 'out', '.pgc', '.todos', '.migration-backups'):
+            with self.subTest(component=component):
+                relative = f'tools/fpgatool/{component}/source.py'
+                file = self.write(relative, '')
+                alias = self.workspace/'tools/fpgatool/examples/cache-alias.py'
+                alias.symlink_to(file)
+                for value in (relative, 'tools/fpgatool/examples/cache-alias.py'):
+                    self.rejected(BOARD.replace('tools/fpgatool/examples/example.py', value),
+                                  'generated or private state')
+                alias.unlink()
+
+    def test_raster_requires_all_four_clock_roles_at_correct_frequencies(self):
+        recipe = recipes.discover_recipes().resolve('raster-engine')
+        original = recipe.path.read_text()
+        self.assertEqual(dict(recipe.acceptance.clocks), dict(recipes.RASTER_CLOCKS))
+        # Validate modified copies using the real workspace's source inputs,
+        # without changing the checked-in recipe or executing preparation.
+        for role, mhz in recipes.RASTER_CLOCKS:
+            for replacement in ('', f'{role} = {mhz + 1}'):
+                with self.subTest(role=role, replacement=replacement):
+                    lines = original.splitlines()
+                    text = '\n'.join(replacement if line.startswith(role + ' =') else line for line in lines)
+                    path = self.write('raster-test.toml', text)
+                    with self.assertRaisesRegex(recipes.RecipeError, 'JTAG DRCK 12 MHz'):
+                        recipes.read_recipe(path, recipes.WORKSPACE, 'raster-engine', 'runtime',
+                                            recipes.WORKSPACE/'projects/raster-engine')
+
     def test_checked_in_recipes_preserve_production_contract(self):
         registry = recipes.discover_recipes()
         raster = registry.resolve('raster-engine')

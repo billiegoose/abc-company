@@ -2,9 +2,10 @@
 
 A target recipe describes checked-in **intent**, not an execution result or a
 qualification attestation. It is deliberately data-only TOML parsed by Python's
-standard library. It is not a build language. See the [reproducible-build
-proposal](../../../docs/plans/2026-11-29-reproducible-fpga-builds.md) for the
-subsequent dispatch, implementation-profile, manifest and qualification work.
+standard library. It is not a build language. Subsequent tasks cover dispatch,
+implementation profiles, manifests and qualification. The tracked
+[staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
+records the maintained raster implementation evidence and timing requirements.
 
 ## Discovery
 
@@ -63,8 +64,10 @@ least one `[[physical.tests]]`. Simulation recipes cannot declare those tables.
 
 `design.inputs` is a nonempty array of repository-relative source file/directory
 paths. Paths must exist, remain inside the repository after symlink resolution,
-and must not refer to generated/private build, cache, Git, virtual environment
-or dependency state. Absolute paths, empty components, `.`/`..`, backslashes
+and must not refer to generated/private build, Git, virtual environment,
+Python bytecode, workspace cache, output, local agent state or dependency
+directories. Both lexical and symlink-resolved components
+are checked. Absolute paths, empty components, `.`/`..`, backslashes
 and drive prefixes are invalid. Directory inputs describe a source scope; a
 future manifest producer must resolve and hash the actual dependency closure,
 excluding generated state and rejecting escaping descendants. Merely naming a
@@ -111,8 +114,15 @@ options and profiles need implementation and validation together in future work.
 `[acceptance]` requires `max_hold_violations = 0`, `require_device_id = true`,
 and a nonempty `[acceptance.clocks]` mapping from stable logical roles to positive
 finite MHz values. Optional `checks` are typed structural gate IDs. The raster
-profile requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, and
-`memory-pins` checks. BRAM buffering requires both `bram-transform-projection`
+profile requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, `jtag_drck = 12.0`,
+`jtag_update = 12.0`, and `memory-pins` checks. The split implementation
+passes these four requirements into the independent pre-pack timing gate.
+JTAG roles match the stable `.drck` and `.update` report suffixes, each
+uniquely and with a common bridge prefix, rather than generated hierarchy
+names or frequency alone. Missing, ambiguous or incorrect constraints fail;
+all additional reported clocks must also meet setup, with zero hold failures.
+Historical direct experiment builds without a named recipe retain their
+original two-clock contract. BRAM buffering requires both `bram-transform-projection`
 and `bram-transform-retention`; neither may be declared without buffering. The
 legacy generic flow cannot yet enforce these structural checks or the complete
 new acceptance contract, so its candidate recipes cannot dispatch through the

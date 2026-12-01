@@ -40,6 +40,8 @@ checks = ["memory-pins", "bram-transform-projection", "bram-transform-retention"
 [acceptance.clocks]
 clk_148p5 = 148.5
 clk_74p25 = 74.25
+jtag_drck = 12.0
+jtag_update = 12.0
 
 [qualification]
 checks = ["raster-runtime-font-native", "raster-runtime-scene-native", "raster-runtime-exact-hdl"]

@@ -102,7 +102,8 @@ class RasterBuildTargetTests(unittest.TestCase):
                 entry.write_text('# staged entry')
                 (build_root/'basys3'/name).mkdir(parents=True)
                 entries.append(entry)
-            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs):
+            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs, required_clocks):
+                self.assertEqual(required_clocks, {'clk_148p5': 148.5, 'clk_74p25': 74.25, 'jtag_drck': 12.0, 'jtag_update': 12.0})
                 self.assertEqual(seed, 4)
                 self.assertTrue(buffer_bram_inputs)
                 self.assertEqual(entry, entries[-1])

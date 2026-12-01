@@ -49,7 +49,8 @@ def build_target(tool, args):
         raise tool.FPGAToolError('raster-engine source preparation produced no safe build entry')
     options = recipe.implementation
     run_raster_openxc7(tool, build, entry, options.seed, options.bitstream,
-                       buffer_bram_inputs='buffer-bram-inputs' in options.transforms)
+                       buffer_bram_inputs='buffer-bram-inputs' in options.transforms,
+                       required_clocks=dict(recipe.acceptance.clocks))
     result = build / (options.bitstream + '.bit')
     if not result.is_file():
         raise tool.FPGAToolError(f'qualified implementation produced no bitstream: {result}')
