@@ -1,6 +1,6 @@
 # Runtime scene and font qualification — closeout
 
-Date: 2026-12-01. Yardmaster task 2. Basys 3, XC7A35T, 1920×1080 at 60 Hz. **Status: existing qualified checkpoints verified; combined production qualification closeout remains incomplete.** This record separates retained physical observations, exact HDL results, and new read-only verification. It does not assert a new physical pass.
+Date: 2026-12-01. Yardmaster task 2. Basys 3, XC7A35T, 1920×1080 at 60 Hz. **Status: retained checkpoints verified and combined production HDL qualification passed; explicit physical seamlessness confirmation remains outstanding.** This record separates retained physical observations, exact HDL results, and new read-only verification. It does not assert a new physical pass.
 
 ## Source and maintained target
 
@@ -98,3 +98,71 @@ The measured `fpgatool-nix` volume occupies 24,141,928 KiB. A read-only Nix refe
 The focused regression is now implemented in `projects/raster-engine/scripts/verify_runtime_scene_reload.py`, which stages the maintained canonical top and uses the distinct RDC2 scene cycle with a constant runtime RFV2 file. The verifier additionally checks cold font publication, absence of subsequent font writes/publications, and font errors. Host-side fixture generation reproduced both prior scene binaries and both independent RGB444 reference frames byte for byte. Python syntax checks and generated C++ syntax/port-mapping checks (legacy and combined variants) passed; these checks used stub HDL ports and do not establish actual HDL behavior. The full compiled HDL execution remains outstanding. Historical simulation substitutions and physical authorization limitations above still apply.
 
 After capacity admission, run `python3 projects/raster-engine/scripts/verify_runtime_scene_reload.py <unique_attempt_identifier>` with the repository's normal pinned toolchain environment. Preserve the actual staged source, fixture hashes, compilation diagnostics and exact-pixel/write-count result. Do not promote this harness to qualified evidence until that run passes.
+
+
+## Operator-approved fixed capacity baseline (December 1)
+
+The operator superseded the original 40 GB total cap: take the current measured baseline and allow 40 GB additional retained growth, preserving 20 GB actual host free space. Task 6 recorded the same fixed policy in `2f6c422` and coordination in `ff07a21`. This is not a rolling baseline.
+
+| Original measured root | Allocated bytes |
+| --- | ---: |
+| `Primary tools/fpgatool/build` | 18,271,330,304 |
+| `Primary tools/fpgatool/.fpgatool` | 1,401,180,160 |
+| `Primary out` | 5,636,653,056 |
+| `Primary .migration-backups` | 687,288,320 |
+| `Primary .cache` | 24,043,520 |
+| `Primary projects/asgard/build` | 88,223,744 |
+| `Primary projects/raster-engine/fpga/build` | 4,583,424 |
+| `Task 4 worktree tools/fpgatool/build` | 0 |
+| `Task 4 worktree tools/fpgatool/.fpgatool` | 109,068,288 |
+| `Task 5 worktree tools/fpgatool/build` | 0 |
+| `Task 5 worktree tools/fpgatool/.fpgatool` | 110,841,856 |
+| `Host ~/.local/share/containers/podman` | 32,384,495,616 |
+| `Host /nix/store` | 11,463,475,200 |
+| `Host ~/.cache/nix` | 185,303,040 |
+| **Total** | **70,366,486,528** |
+
+Original measurement formula: sum `du -sk` allocated KiB multiplied by 1024 for each existing listed root. The primary checkout is `/Users/billie/code/billiegoose/abc-company`; all sibling worktrees under `~/.t3/worktrees/abc-company/` were checked for the seven repository-relative roots listed above. Task 4 and task 5 worktree suffixes are `0008036aef6e54b9` and `23fa5e867ef08a7b`, respectively. Other candidate roots were absent. The full Podman host backing allocation is charged once; do not add guest Nix volume or overlay totals again. The host Nix store/cache and mixed repository roots are conservatively charged without assuming that their contents are evictable. No new inventory was performed to reconstruct these measurements.
+
+Fixed cap = 70,366,486,528 + 40,000,000,000 = **110,366,486,528 bytes**. Independent host reserve = **20,000,000,000 bytes**. The task 2 regression lease was acquired at 2026-12-01T15:38:15Z with 62,273,171,456 bytes available and a 5 GB peak additional allocation guard. No cleanup was required solely for the superseded cap.
+
+
+## First combined HDL execution — wall-clock timeout
+
+HDL elaboration, Yosys Verilog generation, Verilator translation and native C++ linking succeeded. The actual simulator reached frame 17 with two startup black frames and 15 exact admitted frames. The unchanged digest control passed with zero writes and ownership cycles. Both complete distinct replacements passed with 5,103 and 4,736 ordered scene writes, respectively, and one acknowledged ownership cycle each. Replacement at row 682 produced exact old and new frames before the original 900-second wall-clock execution timeout. No production fault, pixel mismatch, ownership or font-independence assertion was reported. This is partial evidence, not a complete regression pass. The compiled simulator is reusable; retain the original logs and fixtures unchanged.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/reload-cycle.log` | `cc04fd7061322ff634a097d5d9c9e13238d25ba0e0e8f10d48e3eeb222755e0d` |
+| `tools/fpgatool/build/runtime_scene_reload_1796139496.log` | `e1d02bd4ec2978e06a3e9be858960c6b6f28ea89438ef3d8766abb2a97604c62` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/obj/Vtop` | `985d248dfcf24d4a3c53601e6359702b18453fb56bfc487d4f57aae4cdd98ee5` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/driver.cpp` | `c869fcf287e717dc581a07ee3f9eb7570cf715b4ec247f5bf38313080ce860cf` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/top.v` | `75e81e54c1fdfa1d8cdfec89fc349e6b581be2c57f111f48ef494e6a4589ed6d` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/expected-frame.rgb444` | `f166d60f6d4af9d8e883256bbcc1356956c0775311e95b3c7c7c364fbe958b93` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/expected-frame-b.rgb444` | `bbe6948eab1eb58815a8775328455f3fa5e24ed0895242e897d45f69dd7a68e0` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/scene-a.rdc2` | `f3ca1cf4800a904d0a47aa0a8d9cb8337063a0a6889f4a0527af4b16e213ec51` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/scene-b.rdc2` | `69f2d7383b1caeaa3d4c053e4c1587cdf4529b04dd5b5325d0cdb40031b8053e` |
+
+
+## Combined runtime scene/font architecture — completed HDL qualification
+
+**PASS**, December 1, 2026. The execution-only retry reused the exact compiled binary from the timed-out attempt, without rebuilding or changing any stimulus, HDL, C++ assertions, or independent pixel reference. The initial retry setup failed before simulator launch because Python could not raise the inherited stack limit; the successful invocation used the original Bash `ulimit -s 65532` mechanism. Only the execution wall-clock bound was increased to 1,800 seconds. The full execution exited zero after 1,720.9 seconds.
+
+- Unchanged digest control: zero writes and zero acknowledged ownership cycles.
+- Four distinct scene replacements: 5,103 / 4,736 / 5,103 / 4,736 ordered writes, each with exactly one acknowledged ownership cycle. Reload requests at (32,0), (1000,341), (1000,682), and (1919,1079).
+- 24,414 verified ordered scene asset writes including boot; 21 exact admitted frames plus two startup black frames, accounting for 47,692,800 active pixels checked. No replacement black frame, ownership violation or production fault.
+- Exactly 1,024 cold font writes and one font publication; zero post-boot active or staging font writes or further publications.
+- Minimum observed free bytes: 59,806,420,992. Final free bytes: 59,825,770,496. The independent 20 GB reserve was maintained.
+
+Preserve these worktree-local attempt roots and their actual compiled simulator. Do not infer that they reside in the primary checkout or remove them on worktree retirement without transferring and verifying custody. The retained qualification continues to distinguish mock file transport/clock stimulus from physical QSPI/VGA observations.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/execution-only-retry.log` | `aa80dad5484041e1071b870934f5395c5285f82b1e375cad262cf1d04a9eb03e` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/execution-only-retry-result.txt` | `5ce3665e1ab6fc8cb1c98a3e235277f6ce0a9bda443517f9ac2f7d0dde26ceef` |
+| `tools/fpgatool/build/basys3/runtime_scene_reload_1796139496/capacity-lease-retry.txt` | `35ea33b8b0286648d2af28b65a2a09dee11f55423f66c21cd152ca94a143e1d5` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/obj/Vtop` | `985d248dfcf24d4a3c53601e6359702b18453fb56bfc487d4f57aae4cdd98ee5` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/driver.cpp` | `c869fcf287e717dc581a07ee3f9eb7570cf715b4ec247f5bf38313080ce860cf` |
+| `tools/fpgatool/.fpgatool/cache/hdl-sim/fddcdc86db656715384b566f/top.v` | `75e81e54c1fdfa1d8cdfec89fc349e6b581be2c57f111f48ef494e6a4589ed6d` |
+
+Remaining gate: explicit operator-authorized physical inspection and seamless scene/font monitor observations; no new hardware or camera operation was authorized or performed. The previous physical checkpoint remains protected. No new FPGA bitstream or production source change is required for the completed automated regression.

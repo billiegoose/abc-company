@@ -186,6 +186,9 @@ if __name__=='__main__':
         args=[str(binary),str(build/'expected-frame.rgb444'),str(build/f'scene-a.rdc{v}'),str(build/f'scene-b.rdc{v}')]
         if (build/'expected-frame-b.rgb444').is_file():
             args.append(str(build/'expected-frame-b.rgb444'))
-        result=subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,timeout=900)
+        # Large combined runtime-font/scene HDL may require substantially longer
+        # host execution than the historical embedded-font test. The C++
+        # verifier retains its independent bounded hardware-cycle deadline.
+        result=subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,timeout=3600)
     print(log.read_text(),flush=True)
     result.check_returncode()
