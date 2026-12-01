@@ -42,3 +42,17 @@ While holding the lease:
 Do not use cleanup as a substitute for owner coordination: no broad `git clean`, Podman/Nix prune, removal of another worktree, or deletion of unidentified build/cache directories. A later retention task must implement precise classification, manifests, and eviction rules; until then, preserve all identified definitive qualification material and obtain owner approval before deleting ambiguous output.
 
 The procedure is deliberately conservative. It enables parallel source work while admitting only one physical-board owner and one expensive storage consumer at a time. The next build-infrastructure task should make these locks and capacity checks part of the supported host command path, with tests for contention, failures, stale leases, and budget boundaries. No software lock or resource reservation bypasses the existing hardware authorization requirements.
+
+## T3 Code coordination from Poor Girl's Codex
+
+When native T3 orchestration tools are absent and the ACP MCP fallback is unavailable, check the installed `t3` CLI before declaring thread coordination blocked. The CLI was verified working from a Poor Girl's Codex Yardmaster worktree on December 1, 2026.
+
+```sh
+t3 thread list --project /Users/billie/code/billiegoose/abc-company --json
+t3 thread show --messages 4 THREAD_ID
+t3 thread send THREAD_ID "Coordination or handoff request" --json
+```
+
+Use `t3 thread --help` and the individual subcommand help to discover supported options. `thread send --wait --json` supports synchronous replies when appropriate; `--output-schema` supports structured output. A successful send is not an acknowledgement. Read the recipient's actual reply before releasing a coordination gate. Busy threads receive messages as their next turn without interruption.
+
+Resolve the project using its main checkout path, not an isolated worktree. Use returned thread links in user-facing reports. Respect existing delegation restrictions, ownership boundaries and hardware authorization; do not use the CLI to bypass them. For handoff enquiries, explicitly prohibit unrelated file modifications, builds and physical hardware operations.
