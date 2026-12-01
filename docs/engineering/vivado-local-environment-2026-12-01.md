@@ -1,6 +1,6 @@
 # Local Vivado environment — Task 18, 2026-12-01
 
-**Current status: local x86-64 Ubuntu guest boot and SSH verified; official AMD installer obtained and checksum verified; installation pending exclusive capacity lease.** The original capacity assessment below is retained as historical evidence. The operator subsequently waived the storage limits for this task and authorized the installer attempt. No Vivado installation or implementation qualification has yet occurred. Do not use guest qualification as Vivado backend qualification.
+**Current status: local x86-64 Ubuntu guest boot and SSH verified; official AMD installer extracted and Artix-7-only configuration generated; installation pending private AMD payload authentication.** The original capacity assessment below is retained as historical evidence. The operator subsequently waived the storage limits for this task and authorized the installer attempt. No Vivado installation or implementation qualification has yet occurred. Do not use guest qualification as Vivado backend qualification.
 
 ## Host and virtualization inventory
 
@@ -143,3 +143,11 @@ Once the official installer is available in host Downloads, verify the recorded 
 ## Authenticated installer obtained
 
 The operator downloaded `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin` into host Downloads on December 1. The file is 318,492,558 bytes and its SHA-256 matches the official digest recorded above. No proprietary file is tracked in Git. At this admission attempt Task 3 held the shared capacity lease for its Raster regression. Task 18 requested a coordinated handoff and did not interrupt the regression or bypass the lock. The operator’s storage-limit exception does not waive exclusive resource ownership. Guest installation and actual Vivado smoke qualification remain pending.
+
+## Installer extraction and selective configuration
+
+Task 3 released its capacity reservation and Task 18 acquired the shared lease at 18:01:05 UTC on December 1. The existing guest was restarted, the authenticated web installer was copied in and SHA-256 independently reverified in Linux, and the official `--keep --noexec --target` extraction succeeded. `xsetup --help` confirmed the batch interface. The configuration generator needed an adequately long timeout for catalog loading and both menu selections on stdin; an initial EOF-driven attempt timed out and its verified child processes were terminated. The successful command was `printf '2\n1\n' | ./xsetup -b ConfigGen`, selecting Vivado and Vivado ML Standard from the actual release menus.
+
+The generated configuration was narrowed to `Artix-7:1` and every other selectable module set to `0`, including Spartan-7, Kintex, Zynq, UltraScale, Versal, Kria, Model Composer and DocNav. Destination is `/opt/Xilinx` in the guest, owned by the unprivileged `vivado` account. Desktop/menu/file-association integration is disabled and vendor disk usage optimization remains enabled. The actual nonsecret configuration resides at `~/vivado-artix7-install.txt` inside the VM. No payload installation has occurred, and an exact installed footprint has not yet been measured.
+
+`xsetup -b AuthTokenGen` validated internet connectivity and explicitly requested the AMD account email and password. The browser installer download does not supply this separate payload token. The authentication probe was cancelled without entering credentials. The harness does not expose a secret request tool or ACP MCP fallback, so credentials must be entered in a private interactive Terminal session connected to the guest, not in conversation or tool arguments. Once authentication succeeds, reacquire the capacity lease and invoke `./xsetup -b Install -a XilinxEULA,3rdPartyEULA -c "$HOME/vivado-artix7-install.txt"` from the extracted installer directory after operator authorization of the terms; monitor actual host and guest free space. No token or secret belongs in the engineering record.
