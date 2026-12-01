@@ -1,0 +1,32 @@
+schema = 1
+id = "fpgatool/vga-1080p-bars"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/vga_1920_1080_test_bars.py"
+inputs = ["tools/fpgatool/examples/vga_1920_1080_test_bars.py", "tools/fpgatool/examples/hardware", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "vga_1920_1080_test_bars"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+pixel = 148.5
+
+[qualification]
+checks = ["vga-test-bars-native"]
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "monitor-pattern"
+kind = "vga"
+instructions = "Observe the physical monitor after authorized volatile configuration; check its reported mode and visible pattern."
+expected = "Stable 1920x1080 at 60 Hz with all seven expected colors and geometry markers."
+destructive = false
