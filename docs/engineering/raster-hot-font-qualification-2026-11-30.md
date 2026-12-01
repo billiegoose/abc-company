@@ -32,3 +32,5 @@ Physical observation confirms both font changes, but does not independently meas
 ## Canonical target consolidation
 
 The maintained command is now `./fpga build --target raster-engine`. The intermediate named targets have been retired. The flattened production source reproduces the physically qualified mapped netlist, FASM, frames and configuration payload exactly.
+
+See the [December 1 qualification closeout](raster-runtime-assets-closeout-2026-12-01.md) for independently verified artifact identities, retained evidence, and the remaining combined-architecture qualification gates.

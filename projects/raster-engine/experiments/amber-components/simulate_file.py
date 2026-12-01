@@ -47,10 +47,15 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
-def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False, hot_font=False):
+def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False, hot_font=False, scene_only=False):
     if version != 1 and lease_cycle:
         raise ValueError('RDC2 isolated lease verifier not yet qualified')
     runtime_font = runtime_font or hot_font
+    if scene_only and not (hot_font and reload_cycle and distinct_cycle and staged_vbi and version == 2):
+        raise ValueError("Scene-only runtime regression requires hot-font RDC2 distinct-cycle mode")
+    font_cycle = hot_font and reload_cycle and not scene_only
+    scene_cycle = reload_cycle and not font_cycle
+    font_mock = ""
     image = compile_rounded_scene(scene, font, version=version)
     (directory/'fpga/rounded-scene.bin').write_bytes(image.to_bytes())
     mock = MOCK
@@ -66,7 +71,7 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
                         ('TYPE_SCENE','TYPE_FONT'), ('destination=SCENE','destination=FONT')):
             font_mock = font_mock.replace(old,new)
         font_mock = font_mock.replace('import SCENE, OPEN, idle_file','import FONT, OPEN, idle_file')
-        if hot_font and reload_cycle:
+        if font_cycle:
             from fpga.test_font_v2 import changed_font
             from fpga.demand_layout import font_layout_signature
             from fpga.demand_font36_image import pack_font
@@ -96,8 +101,7 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
             with (build/'expected-frame-b.rgb444').open('wb') as out:
                 for row in range(1080):
                     out.write(struct.pack('<1920H',*(image.palette[layer] for layer in reference_b.render(row))))
-        mock = mock + '\n' + font_mock
-    if reload_cycle and not hot_font:
+    if scene_cycle:
         if distinct_cycle:
             from distinct_fixture import alternate_scene
             if version == 2:
@@ -162,6 +166,7 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
     payload: uint8_t = saved_byte if saved_tail else response.p0.rd_data''')
         mock = mock.replace('data=response.p0.rd_data,','data=payload,')
 
+    mock = mock + "\n" + font_mock
     if staged_vbi:
         # The real arbiter relinquishes its grant after RELEASE. The old ROM
         # substitute held it permanently, which is not a valid staged source.
@@ -205,10 +210,13 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
             service = service.replace('scene_lease(assets.ready,', 'scene_lease(assets.ready & test_want,')
         else:
             service = service.replace('def service_scene():', 'def service_scene(test_reload: uint1_t, test_variant: uint1_t):')
-            if hot_font:
+            if font_cycle:
                 service = service.replace('font_source(boot.command)', 'font_source(boot.command, test_variant)')
             else:
-                service = service.replace('file_source(scene.command)', 'file_source(scene.command, test_variant)')
+                command = 'scene_command' if scene_only else 'scene.command'
+                old = f'file_source({command})'
+                assert service.count(old) == 1
+                service = service.replace(old, f'file_source({command}, test_variant)')
         service += '''    test_ready = assets.ready
     test_held = lease.held
     test_permit = lease.permit
@@ -221,7 +229,7 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
     test_render_fault = render_fault
 '''
     if reload_cycle:
-        service += '    test_done = scene.done\n    test_busy = scene.busy\n'
+        service += '    test_done = scene.done\n    test_busy = scene.busy' + (' | font_busy' if scene_only else '') + '\n'
         service += ''.join(f'    test_index_{i} = assets.index[{i}]\n' for i in range(12))
         service += ''.join(f'    test_data_{i} = assets.data[{i}]\n' for i in range(72))
     if hot_font and reload_cycle:
@@ -276,12 +284,12 @@ test_underrun: Output[uint1_t]
     with (build/'expected-frame.rgb444').open('wb') as out:
         for row in range(1080):
             out.write(struct.pack('<1920H', *(image.palette[layer] for layer in reference.render(row))))
-    verifier = Path(__file__).with_name('verify_font_reload.py' if hot_font and reload_cycle else 'verify_reload_cycles.py' if reload_cycle else 'verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
+    verifier = Path(__file__).with_name('verify_font_reload.py' if font_cycle else 'verify_reload_cycles.py' if reload_cycle else 'verify_lease_cycles.py' if lease_cycle else 'verify_frame.py')
     if lease_cycle or reload_cycle:
         entry.write_text(entry.read_text()+'\n# lease test source: '+hashlib.sha256(source.read_bytes()+verifier.read_bytes()).hexdigest()+'\n')
     verify = build/verifier.name
     shutil.copy2(verifier, verify)
-    if staged_vbi and reload_cycle and not hot_font:
+    if staged_vbi and scene_cycle:
         # Require an uninterrupted display after the initial admitted frame.
         v = verify.read_text()
         v = v.replace('bool locked=false,','bool ever_admitted=false;\n bool locked=false,')
