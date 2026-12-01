@@ -1,6 +1,6 @@
 # Yardmaster task 1 — baseline and outstanding-source handoff
 
-Date: 2026-12-01. **Gate status: awaiting shared-checkout owner acknowledgement.** This is a coordination record, not a new hardware qualification.
+Date: 2026-12-01. **Gate status: three original agents released their work; diagnostic-refactor release or operator decision remains outstanding.** This is a coordination record, not a new hardware qualification.
 
 ## Verified baseline
 
@@ -14,7 +14,7 @@ The [entrypoint inventory](../../tools/fpgatool/docs/build-entrypoints.md) and [
 
 The accompanying [exact per-file manifest](yardmaster-task-1-source-handoff-2026-12-01.json) enumerates every modified or untracked non-ignored file in the shared checkout at capture: 21 modified, 189 untracked, no staged changes, 40,992,662 source bytes. The archive contains the complete file bytes, binary-capable tracked patch and original porcelain status. Its contents and the shared source hashes were verified before and after capture. No file in the shared checkout was changed, staged, stashed, removed or reset.
 
-The shared-checkout owner retains custody of all original changes until acknowledging transfer. The receiving owners below are designated by task scope; they are **proposed assignments, not acknowledgements from those agents**. Yardmaster must not treat the gate as passed simply because the snapshot exists.
+The receiving owners below are designated by task scope. See the confirmed handoffs below for original-agent releases and the outstanding diagnostic-refactor acknowledgement. Receiving task assignments do not imply that the receiving agents have already imported the files. Yardmaster must not treat the gate as passed simply because the snapshot exists.
 
 | Manifest group | Files | Receiving owner / disposition |
 | --- | ---: | --- |
@@ -29,7 +29,7 @@ The moving-endpoint group includes the complete untracked endpoint-banks analysi
 
 ## Handoff procedure and release condition
 
-1. The operator or current shared-checkout owner identifies active threads and acknowledges the exact per-file manifest and receiving owners. Direct T3 thread coordination was attempted, but the `t3_thread_list` command was unavailable and the ACP MCP fallback environment was absent. No acknowledgement was obtained by this agent.
+1. The operator or current shared-checkout owner identifies active threads and acknowledges the exact per-file manifest and receiving owners. Native orchestration and the ACP MCP fallback were unavailable, but the T3 CLI subsequently worked; see the confirmed handoffs below.
 2. Before handoff, compare current shared checkout HEAD, index, status and per-file hashes with the manifest; if any differ, preserve a new version and reconcile with its owner. Never assume this captured snapshot includes later edits or ignored output. Confirm active work and any additional artifacts with the owner.
 3. Receiving agents start from the agreed committed baseline (including task 1 after integration). Verify the archive SHA-256 against the checked-in manifest, test the ZIP, and verify each extracted file hash. Extract into a temporary directory first. For modified files, review the recorded `tracked.patch` and apply only explicitly assigned hunks against the recipient's base, using `git apply --check` before application; do not copy full file contents over newer work. For untracked files, copy only selected reviewed files after confirming the destination does not exist. Record accepted files, rejected hunks, conflicts, and the receiving commit or explicit archive-only disposition. The archive is not an automatically applied patch.
 4. The shared-checkout owner alone coordinates reconciliation of the originals. For task 1's two planning documents, identical bytes in the handoff commit establish a transferred copy, not authorization to delete the untracked originals. After owner approval, arrange integration of the task branch and reconcile those paths deliberately; untracked-file collisions may otherwise prevent a fast-forward. Do not run a broad clean, reset, stash or checkout against the shared tree.
@@ -37,13 +37,14 @@ The moving-endpoint group includes the complete untracked endpoint-banks analysi
 
 ## Protected qualification evidence
 
-Read-only SHA-256 checks in the shared checkout passed for all 11 entries in the staged-VBI qualification fingerprint table, including staged sources, font, constraints, toolchain lock, corrected timing database, original/transformed netlists, routed netlist, FASM and bitstream. The following three definitive bitstreams also match their respective checked-in records:
+Read-only SHA-256 checks in the shared checkout passed for all 11 entries in the staged-VBI qualification fingerprint table, including staged sources, font, constraints, toolchain lock, corrected timing database, original/transformed netlists, routed netlist, FASM and bitstream. The following four definitive bitstreams match their recorded SHA-256 fingerprints (the canonical consolidation fingerprint was supplied by the original production agent):
 
 | Shared-checkout-relative bitstream (under `tools/fpgatool/build/basys3/`) | SHA-256 |
 | --- | --- |
 | `rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit` | `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2` |
 | `runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit` | `87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40` |
 | `runtime_font_hot_seed4_1796077707/raster-rounded-1080p60-basys3.bit` | `fe7ffd97a150e25850027291e5ac90970ae3ea44c2d4757274da50c413225a4f` |
+| `raster_engine_20261130_234213_8a5aff77/raster-rounded-1080p60-basys3.bit` | `e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687` |
 
 The records are [staged VBI](raster-staged-vbi-qualification-2026-11-30.md), [cold RFV2](raster-runtime-font-qualification-2026-11-30.md), and [hot RFV2](raster-hot-font-qualification-2026-11-30.md). Preserve their entire associated attempt directories, source staging, manifests, route inputs, timing reports, reference captures, replay logs, audit results, and corrected timing model until the retention owner has inventoried and explicitly protected the necessary evidence. Preserve the canonical consolidation's reproduction evidence as well. This pass did not inventory every ignored output or recheck every cold/hot intermediate hash; it did not run physical tests. Existing historical records explicitly note that some superseded build outputs were not retained. Missing historical artifacts are not evidence of a new failure.
 
@@ -52,3 +53,35 @@ At inspection, host free space was 61,946,396 KiB (about 59 GiB); the shared fpg
 ## Coordination access update
 
 The installed T3 CLI subsequently proved usable for listing, reading and messaging project threads despite the absent MCP fallback. See the T3 coordination section of the shared resource procedure. The thread list showed no other running project thread at inspection. Relevant original thread histories were recovered and explicit handoff requests were issued; actual owner acknowledgements remain necessary before releasing the gate.
+
+## Confirmed handoffs — resumed task 1
+
+The following original thread replies were retrieved using `t3 thread show`. All four requests were delivered successfully. Three explicit releases were received; the fourth thread failed before answering. The entire 210-file source snapshot, archive hash, ZIP integrity, source hashes and shared-checkout HEAD were reverified on resume. GitHub independently confirmed that main still equals the baseline.
+
+| Original owner / T3 thread | Result | Receiving scope |
+| --- | --- | --- |
+| [Efficient Rounded Corner Rasterization](https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/d777c2f4-5ef8-4ec0-a833-6154be1dbc08) | Explicit release; no active work; agrees to abandon experimental architecture subject to preserving production dependencies and useful techniques. Did not independently inspect the manifest. | Moving-endpoint removal, engineering guidance, historical raster evidence and review of shared simulation changes. |
+| [Reproducible FPGA Build Recipes](https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/d126980f-3101-473e-bbe5-56b4b78d3561) | Explicit release; no outstanding implementation; accepts transfer of the two planning documents. | Build infrastructure and demo qualification. Preserve Asgard's independent pinned toolchain; no silent changes of seeds, timing models or implementation strategies. |
+| [Qualify Filesystem-Backed Memories](https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/586302cf-0c34-413e-afde-07b65e94ed6b) | Explicit production release; no uncommitted work, active build or retained board/build lease. | Production raster and qualification closeout. |
+| [FPGA Fault Code Display](https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/4d2a9d65-f67e-4933-a4d3-34494c237039) | Request delivered, run failed: `Your ChatGPT usage limit was reached.` No release received. Previous completed reply reports focused tests and three successful routed builds. | Nine-file diagnostic-refactor group remains preserved and assigned, but awaits original-owner release or explicit operator authorization of transfer. |
+
+The experimental owner specifically requests preservation of runtime-populated curve BRAM, nine-bank descriptor RAM qualification techniques, exhaustive memory readback, ordered-write verification, first-fault reporting, APPLEPIE and engineering guidance on registered validity, single-writer wires, memory structure and timing. These are review/preservation requirements, not reasons to retain the abandoned architecture as a maintained target. Preserve the historical 32AA investigation and Stage 5 isolated tests. The original agent explicitly permits retiring that experiment and reports no active work.
+
+The last board state reported by the production owner is the qualified hot-font firmware with the original Anana font restored and visually confirmed. This is a historical report, not a fresh physical inspection. The project thread list showed only task 1 running after the replies. No common resource lease directory/record was found and a process-name check found no matching nextpnr, Yosys, Verilator, PipelineC, Pypeline or openFPGALoader processes. These observations are not proof that unrelated host processes cannot exist. No board access, compilation or artifact deletion was performed.
+
+### Retention additions
+
+All paths below are relative to the shared checkout's `tools/fpgatool/build/` directory. Protect them from eviction until the retention task has inventoried their necessary evidence. Do not duplicate complete build trees merely to mark them protected.
+
+- `basys3/raster_engine_20261130_234213_8a5aff77/`: canonical consolidation; bitstream hash independently rechecked. Production agent reports configuration payload SHA-256 `3ebe78d464d2bee92c7a658eb55d7eafdef1f7455efbe4187265898476657dec`, equivalence to qualified hot-font configuration payload, route inputs, FASM and frames, 183.722 MHz pixel and 84.581 MHz renderer setup results and zero hold violations. Only the complete bitstream hash was independently rechecked in this resumed pass.
+- `raster-engine-source/raster_engine_20261130_234213_8a5aff77/` and corresponding cold/hot/staged source snapshots: retain source provenance where present, together with the corrected timing database and required toolchain identity.
+- `basys3/runtime_font_cold_hdl_1796068104/`, `basys3/runtime_font_hot_cold_hdl_1796073474/`, `basys3/runtime_font_hot_reload_hdl_1796074432/`: definitive simulation evidence directories observed present; retain original/test font binaries and physical qualification records identified by the owner. The separate `runtime_font_hot_reload_hdl_1796074273/` attempt is also present; classify it before any eviction. Individual contents are not exhaustively rehashed here.
+- `seven-segment-refactor/basys3/{fault_reporter_demo,flash_qspi_read,flash_spi_write}/`: all three routed bitstreams, FASM and final logs observed present. Preserve as prior build evidence, not a new physical qualification.
+- `seven-segment-wrapper/`, `basys3/fault_reporter_demo/`, and `basys3/fault-reporter-decoder-comparison/`: earlier diagnostic implementation, comparison and routing evidence observed present; retain pending diagnostic owner's review.
+- The four shared diagnostic dependencies `examples/hardware/{fault_reporter,seven_segment_glyphs,seven_segment_scan}.py` and `examples/fpgatool_board/basys3/seven_segment_display.py` are already tracked in main. The remaining nine source changes are in the handoff archive. Do not assume the entire refactor is untracked or rebuild these dependencies from scratch.
+
+The moving-endpoint owner requested preservation of four historical amber checkpoints if still present: `basys3/amber_components_original_corners_1080p60`, `basys3/amber_curve_boot_v3_seed1`, `basys3/amber_flash_curves_v2`, and `basys3/amber_descriptor_boot_v5`. All four expected directories/bitstreams were absent at reinspection. The earlier `manual-cleanup-20261130-014340.json` lists superseded intermediates from some of those builds but does not establish when or why the complete directories disappeared. Preserve that record and the historical handoff; do not represent the older bitstreams as recoverable or rebuild them just to satisfy retention. The definitive current production checkpoints are intact.
+
+### Outstanding operator decision
+
+The diagnostic thread is no longer running, but its failed reply is not consent. Request explicit operator authorization to transfer custody of the nine-file diagnostic-refactor group (and any diagnostic-related guidance hunks) to the designated Yardmaster refactor task without the original agent's reply, or obtain that reply when its provider is available. Keep the archive and all original files intact. Do not start dependent work or mark the ownership gate satisfied before that decision. The operator must also confirm adoption of the shared resource procedure by subsequent tasks. No receiving task is expected to start just to acknowledge an assignment while this gate is blocked; the designated task must acknowledge custody on entry.
