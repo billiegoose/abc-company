@@ -26,7 +26,9 @@ class RasterBuildTargetTests(unittest.TestCase):
             self.assertEqual(build.call_args.args[1].target, 'raster-engine')
 
     def test_only_canonical_raster_target_remains(self):
-        self.assertEqual(targets.TARGETS, ('raster-engine',))
+        registry = targets.discover_recipes()
+        self.assertEqual(registry.resolve('raster-engine').id, 'raster-engine/runtime')
+        self.assertEqual(registry.resolve('raster-engine/runtime'), registry.resolve('raster-engine'))
         for obsolete in ('raster-engine-runtime-font', 'raster-engine-hot-font'):
             with self.subTest(target=obsolete):
                 with self.assertRaises(SystemExit) as error:
@@ -57,6 +59,36 @@ class RasterBuildTargetTests(unittest.TestCase):
                 targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='other'))
             run.assert_not_called()
 
+    def test_nonexecuting_recipes_do_not_prepare_or_build(self):
+        for target, message in [('fpgatool/blink', 'not implemented'),
+                                ('fpgatool/uart-text-capture', 'simulation target')]:
+            with self.subTest(target=target), mock.patch.object(fpgatool, 'run') as run:
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, message):
+                    targets.build_target(fpgatool, argparse.Namespace(target=target, board='basys3'))
+                run.assert_not_called()
+
+    def test_unreviewed_preparation_script_is_rejected(self):
+        from dataclasses import replace
+        registry = targets.discover_recipes()
+        recipe = registry.resolve('raster-engine')
+        changed = replace(recipe, preparation=replace(recipe.preparation, script=ROOT/'examples/blink.py'))
+        with mock.patch.object(targets, 'discover_recipes', return_value=replace(registry, recipes=(changed,))), mock.patch.object(fpgatool, 'run') as run:
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'not the reviewed entry point'):
+                targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
+            run.assert_not_called()
+
+    def test_symlinked_output_directory_is_rejected_before_preparation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build = root/'build'
+            build.mkdir()
+            (root/'outside').mkdir()
+            (build/'raster-engine-source').symlink_to(root/'outside', target_is_directory=True)
+            with mock.patch.object(fpgatool, 'BUILD_ROOT', build), mock.patch.object(fpgatool, 'run') as run:
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'unsafe or preexisting'):
+                    targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
+                run.assert_not_called()
+
     def test_target_owns_seed_buffering_and_unique_attempts(self):
         with tempfile.TemporaryDirectory() as temp:
             build_root = Path(temp)
@@ -70,7 +102,8 @@ class RasterBuildTargetTests(unittest.TestCase):
                 entry.write_text('# staged entry')
                 (build_root/'basys3'/name).mkdir(parents=True)
                 entries.append(entry)
-            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs):
+            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs, required_clocks):
+                self.assertEqual(required_clocks, {'clk_148p5': 148.5, 'clk_74p25': 74.25, 'jtag_drck': 12.0, 'jtag_update': 12.0})
                 self.assertEqual(seed, 4)
                 self.assertTrue(buffer_bram_inputs)
                 self.assertEqual(entry, entries[-1])

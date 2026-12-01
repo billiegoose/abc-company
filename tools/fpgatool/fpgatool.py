@@ -701,8 +701,16 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--project', choices=('fpgatool', 'font', 'anana-regular', 'raster-engine', 'asgard'),
                    default='fpgatool', help='test: select a workspace project (default: fpgatool)')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
-    from targets import TARGETS
-    p.add_argument("--target", choices=TARGETS, help="build: select a maintained hardware target and its qualified recipe")
+    from recipes import RecipeError, discover_recipes
+
+    def target_name(value):
+        try:
+            discover_recipes().resolve(value)
+        except RecipeError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from exc
+        return value
+
+    p.add_argument("--target", type=target_name, help="build: select a discovered target recipe by ID or alias")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
     p.add_argument("--live", action="store_true", help="program-data: use a resident JTAG flash bridge without FPGA reset")

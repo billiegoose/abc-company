@@ -1,0 +1,33 @@
+schema = 1
+id = "fpgatool/uart-echo"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/uart_echo.py"
+inputs = ["tools/fpgatool/examples/uart_echo.py", "tools/fpgatool/examples/hardware/uart.py", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "uart_echo"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+board = 100.0
+
+[qualification]
+checks = []
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "echo-bytes"
+kind = "automated"
+assertion = "uart-echo"
+instructions = "After authorized volatile configuration, send ANANA! over the board USB-UART bridge at 115200 baud, 8-N-1."
+expected = "Receive exactly the six transmitted bytes in order, with no missing or extra bytes."
+destructive = false

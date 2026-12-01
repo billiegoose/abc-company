@@ -690,6 +690,8 @@ profiles and programmers can be added without changing the one-command UX.
 
 ## Maintained hardware targets
 
+Target directories are discovered from the built-in and project-owned roots. See the [versioned target recipe contract](docs/target-recipes.md) for the schema, preparation trust boundary, acceptance gates and physical test requirements. Candidate recipes are not executable named builds until their adapters are implemented.
+
 From the workspace root, build the production 1080p60 raster-engine for Basys 3:
 
 ```sh
