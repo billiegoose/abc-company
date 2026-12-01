@@ -171,7 +171,7 @@ def stage_firmware(args, build, scene, font):
     from scripts.prepare_raster_engine import prepare_firmware
     directory, entry = prepare_firmware(
         args.output + ('-file-sim' if args.action == 'simulate-file' else ''),
-        build, font, rdc2=args.rdc2)
+        build, font, rdc2=args.rdc2, legacy=True)
     if args.cold_only:
         source = directory/'fpga/rounded_top.py'
         text = source.read_text()

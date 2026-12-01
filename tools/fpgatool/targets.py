@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import sys
 from uuid import uuid4
 
-TARGETS = ('raster-engine', 'raster-engine-runtime-font', 'raster-engine-hot-font')
+TARGETS = ('raster-engine',)
 
 
 def build_target(tool, args):
@@ -18,16 +18,11 @@ def build_target(tool, args):
     entry = tool.BUILD_ROOT / 'raster-engine-source' / name / 'raster_rounded.py'
     print(f'Preparing raster-engine target: {build}', flush=True)
     command = [sys.executable, str(project / 'scripts/prepare_raster_engine.py'), name]
-    if args.target == 'raster-engine-runtime-font':
-        command.append('--runtime-font')
-    elif args.target == 'raster-engine-hot-font':
-        command.append('--hot-font')
     tool.run(command)
     if not entry.is_file() or not build.is_dir():
         raise tool.FPGAToolError('raster-engine source preparation produced no build entry')
     bitstream = 'raster-rounded-1080p60-basys3'
-    seed = 1 if args.target == 'raster-engine-runtime-font' else 4
-    run_raster_openxc7(tool, build, entry, seed, bitstream, buffer_bram_inputs=True)
+    run_raster_openxc7(tool, build, entry, 4, bitstream, buffer_bram_inputs=True)
     result = build / (bitstream + '.bit')
     if not result.is_file():
         raise tool.FPGAToolError(f'qualified implementation produced no bitstream: {result}')

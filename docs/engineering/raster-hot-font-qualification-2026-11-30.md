@@ -28,3 +28,7 @@ The candidate RFV2 font is loaded, validated and packed in isolated staging BRAM
 ## Remaining scope
 
 Physical observation confirms both font changes, but does not independently measure every intervening frame; uninterrupted pixel-exact transitions are established by HDL simulation. Layout-changing hot replacement requires coordinated scene/font publication and is not qualified by this checkpoint.
+
+## Canonical target consolidation
+
+The maintained command is now `./fpga build --target raster-engine`. The intermediate named targets have been retired. The flattened production source reproduces the physically qualified mapped netlist, FASM, frames and configuration payload exactly.

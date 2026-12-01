@@ -25,6 +25,14 @@ class RasterBuildTargetTests(unittest.TestCase):
             self.assertEqual(build.call_count, 1)
             self.assertEqual(build.call_args.args[1].target, 'raster-engine')
 
+    def test_only_canonical_raster_target_remains(self):
+        self.assertEqual(targets.TARGETS, ('raster-engine',))
+        for obsolete in ('raster-engine-runtime-font', 'raster-engine-hot-font'):
+            with self.subTest(target=obsolete):
+                with self.assertRaises(SystemExit) as error:
+                    fpgatool.parser().parse_args(['build', '--target', obsolete])
+                self.assertEqual(error.exception.code, 2)
+
     def test_incompatible_cli_options_are_rejected(self):
         for args in (['build', 'examples/blink.py', '--target', 'raster-engine'],
                      ['build', '--target', 'raster-engine', '--comb'],
