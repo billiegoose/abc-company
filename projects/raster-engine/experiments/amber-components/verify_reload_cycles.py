@@ -147,6 +147,30 @@ def driver_source(verilog):
         'RGB_EXPRESSION':pack(f'VGA_{c}{i}' for c in 'BGR' for i in range(4)),
     }
     result=DRIVER
+    # The canonical scene-only regression exposes the hot-font controller.
+    # Historical embedded-font fixtures intentionally omit these outputs.
+    if any(name.endswith('test_font_ready') for name in ports['output']):
+        replacements['FONT_STATUS'] = pack(('test_font_write','test_font_ready','test_font_busy','test_font_error','test_font_publish','test_stage_write'))
+        def instrument(old, new):
+            nonlocal result
+            assert result.count(old) == 1, old
+            result = result.replace(old, new)
+        instrument('uint64_t reload_until=0,checked_pixels=0,total_writes=0;',
+                   'uint64_t reload_until=0,checked_pixels=0,total_writes=0;\n unsigned font_writes=0,font_publications=0,font_stage_writes=0;')
+        instrument('if((cpu&0x300)||(pixel&12)) return fail("production fault");', '''unsigned font=FONT_STATUS;
+   if((cpu&0x300)||(pixel&12)||(font&8)) return fail("production fault");
+   if(boot_seen && (font&49)) return fail("scene-only reload modified font storage or publication");
+   if((cycle & 1) == 0) {
+    if(font&32) ++font_stage_writes;
+    if(font&1) {
+     if(held||permit||live||ack) return fail("font write without exclusive ownership");
+     ++font_writes;
+    }
+    if(font&16) ++font_publications;
+   }
+   if(permit && (!(font&2)||font_writes!=1024||font_publications!=1||!font_stage_writes)) return fail("lease before complete cold font publication");''')
+        instrument('std::printf("PASS: unchanged digest control,',
+                   'if(font_writes!=1024||font_publications!=1) return fail("unexpected final font counts");\n     std::printf("PASS: unchanged font: 1024 cold writes, one publication, zero post-boot active/staging writes\\n");\n     std::printf("PASS: unchanged digest control,')
     for old,new in replacements.items():result=result.replace(old,new)
     return result
 
