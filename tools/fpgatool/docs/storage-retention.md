@@ -1,0 +1,65 @@
+# Shared FPGA storage and retention
+
+Effective 2026-12-01. Applies to every ABC Company worktree, agent, FPGA backend and shared build environment on the designated host. Extends commit `122923b` and the task 1 shared resource procedure. No deletion or hardware operation is authorized by this policy.
+
+[Storage configuration](../storage-policy.json) defines the limits and initial protected-path registry. [Host inventory](../../../docs/engineering/fpga-storage-inventory-2026-12-01.md) records measured allocations. `storage_policy.py` provides a pure admission decision. Until integrated into the supported build commands, enforcement remains the mandatory cooperative procedure in `docs/engineering/yardmaster-shared-resources.md`; the helper does not acquire locks, scan storage, supervise builds or delete files.
+
+## Limits and accounting
+
+- One combined **40,000,000,000-byte retained FPGA artifact and reusable cache budget**, across all worktrees, shared storage, backends and guests.
+- Independent **10,000,000,000-byte minimum actual host free-space reserve**, throughout every operation. Check each affected host backing filesystem and guest capacity. Do not sum guest and host free space or treat worktrees as independent capacity pools.
+
+Use allocated KiB from `du -sk`, available KiB from `df -k`, multiplied by 1024. Count proven shared underlying objects once; conservatively charge uncertain duplication, including APFS clones. Guest usage partitions the host VM allocation for classification; do not add the entire backing image again to its contents. Sparse virtual disk capacity is not physical free space. Do not credit predicted reclamation until actual measurements confirm it; guest deletion and APFS snapshots may prevent immediate physical reclamation.
+
+| Class | 40 GB budget | Disposition |
+| --- | --- | --- |
+| Definitive qualification and protected historical evidence | Included | No automatic eviction. |
+| Ordinary successful attempts and retained failure diagnostics | Included | Bounded retention after owner release. |
+| Reusable FPGA compiler, simulation, netlist, timing and dependency/build caches | Included | Evict only reproducible, unpinned, unleased entries. |
+| Active attempts and transient implementation scratch | Excluded while genuinely transient | Reserve peak growth; charge durable remainder before retention. |
+| Source worktrees, Git, source handoff archives, installed toolchains/images, VM OS and installed Vivado | Excluded except contained FPGA artifacts/caches | All allocations and growth still affect host reserve. |
+| Unknown or mixed historical output | Conservatively charge potentially eligible bytes | Hold from eviction until classified; deny admission if no safe bound. |
+
+Classification is by purpose, not file extension, age or Git ignore status. Identify actual installed Nix closures from roots and dependency closure; do not exempt the entire Nix store. Extra reusable derivations and downloaded source/build caches count. Installed container image layers are infrastructure; reusable orphaned build caches count. Inspect stopped writable layers before classification. Retained installers are caches; transient installer downloads require peak reservations. An exact model or cache needed by protected evidence is protected and counted only once.
+
+## Definitive qualification bundles
+
+Promotion is explicit. A checked-in qualification record references an immutable attempt and a local manifest containing relative paths, byte sizes and SHA-256 values. A new definitive bundle requires:
+
+1. Target/board/device/backend, resolved recipe and digest, source commit and dirty state, complete staged source/dependency/asset identity, constraints and preparation scripts. Preserve actual non-reconstructible inputs; include fixture and flash prerequisite identities.
+2. Compiler/backend revisions and patches, lockfiles, image digest/platform, actual tool identities, commands, effective flags and seeds, timing database fingerprint and audit. Retain exact locally generated timing models when not proven reproducible.
+3. Original and transformed mapped netlists and applicable transform audits, final routed netlist or backend-equivalent checkpoint, setup/hold/resource/structural/pin/CDC reports, route logs, FASM/configuration frames or equivalent payload, packed bitstream, full hash, device ID and defined payload identity.
+4. Native/HDL verification inputs and results, reference and observed outputs, simulation substitutions and exact comparison summaries. Physical qualification requires exact programmed file identity, device check, authorized scope, stimulus/asset identities, observed behavior and final/restored state with limitations. Separate simulation, physical observations and equivalent reproduction.
+5. Result status, qualification level, owner, date, references to protected dependencies and explicit omissions. Explain genuinely inapplicable backend-specific evidence; missing required evidence blocks new promotion at that level.
+
+Keep manifests, qualification records and retirement decisions in version control where practical, not bulky binaries. Existing raster checkpoints are grandfathered at their actual evidence levels: preserve entire registered attempt and staging trees, verification fixtures, reports and corrected timing model. The canonical rebuild is reproduction evidence, not a new physical test. Do not replace the originally programmed bitstream with a separately packaged equivalent.
+
+Registry paths are relative to the primary checkout discovered by `git worktree list --porcelain`, never relative to a disposable checkout. Protected roots cover descendants; review holds also prohibit eviction and can overlap protection without double counting. Register new protected paths in all worktrees/shared storage. Missing registered evidence or digest mismatch is an integrity incident, not freed capacity. Known missing historical checkpoints are explicitly recorded; do not rebuild them merely for retention. Unlisted paths are not automatically eligible for deletion.
+
+## Shared layout and concurrent agents
+
+Use the existing shared resource directory `$HOME/.yardmaster/resources/abc-company`. For future build infrastructure, use one host-local store, proposed at `$HOME/.local/share/abc-company/fpga/`, with immutable `cache/<kind>/<content-key>/`, `evidence/<target>/<attempt-id>/` and private `attempts/<worktree-id>/<attempt-id>/` namespaces. This is a layout convention, not a migration performed by this task. Register legacy/alternate roots in the same inventory. Do not copy main's entire build tree into each worktree.
+
+Cache identity includes all effective phase inputs: source or preceding-stage digest, board/device, backend/compiler pins and patches, timing database, constraints, options, relevant seed and platform/format version. Publish validated complete entries atomically; partial output stays private. Lease entries while consumed. A shared miss has a single publisher; other agents reuse the validated object or defer. Never share mutable netlists through hard links. Use immutable references to already protected objects rather than copies. Moving/deduplicating existing evidence requires explicit approval, verified hashes, complete dependency verification and durable updated locations before any original removal.
+
+## Admission
+
+Acquire the existing atomic `mkdir` capacity lease at `$HOME/.yardmaster/resources/abc-company/build-capacity.lock` before substantial builds, HDL suites, seed sweeps, worktree creation, toolchain downloads, cache regeneration, VM/Vivado installation, major copies or cleanup. Only one disk-intensive operation may hold the lease until a tested multi-reservation manager replaces it. Source work and bounded small tests may continue concurrently without consuming reserved capacity. No automatic stale-lock expiry; operator must verify owner and all descendants are stopped. Keep the physical board lease separate; acquire capacity first if both required.
+
+Record owner/thread, worktree, acquisition UTC, purpose, release condition, inventory time, protected bytes, aggregate retained/cache bytes R, current host available bytes F, estimated peak additional physical bytes P and additional durable bytes D. Inventory all worktrees and external roots; measure under the lease. P includes simultaneous staging, output, downloads, decompression, test output, guest backing growth, copy/atomic-publish overlap, unavoidable concurrent allocation and safety margin. Use comparable attempts, measured phase sizes or installation requirements; final bitstream size is not a peak estimate. Unknown/unbounded growth denies admission.
+
+Admit only with complete accounting and exclusive ownership, nonnegative consistent estimates, R + D <= 40,000,000,000 and F - P >= 10,000,000,000. Check all affected backing volumes and guest capacity. Protected evidence exceeding the budget is an explicit operator conflict, never automatic deletion. Existing over-budget or low-free states deny expensive work even if D is zero. Do not credit planned cleanup; obtain approval, execute eligible cleanup under its own lease and remeasure first. No silent retry, backend change or machine switch.
+
+Recheck allocation/free space at phase boundaries and more often near limits. Stop safely before exceeding the reservation or threatening the reserve; obtain fresh admission before increasing the bound. Record failure diagnostics. On completion record actual retained bytes, peak observed growth, free space and evidence disposition; release only after children stop. The pure helper assumes real ownership and fresh totals supplied by its caller, not asserted by an unverified agent. Multiple filesystem checks remain the caller's responsibility.
+
+## Eviction and retirement
+
+Eviction is a separate coordinated operation. Under the capacity lease produce an exact-path dry-run with owner release, class, references, age, measured bytes, reason and expected reclamation. Resolve paths; reject symlink traversal, protected/held overlaps, unknown entries and leased consumers. Require owner/operator approval, recheck immediately before deletion, and keep a dated audit of removals and actual reclaimed bytes. No broad `git clean`, Podman/Nix prune or removal of another agent's worktree.
+
+Candidate order: released disposable scratch; excess ordinary successful attempts (at most latest full unpromoted attempt per exact recipe/input identity, up to seven days); failed full attempts (compact after owner release within seven days, retain manifest, failure reason, relevant logs/reports, inputs and necessary reproducer for at least 30 days); then reproducible unleased cache entries by oldest recorded successful use, considering recomputation cost and shared consumers. These ages are retention targets, not automatic deletion permission. Earlier eviction of ordinary successes/caches requires exact approval; unresolved failures and necessary reproducers remain held. Unknown completion time/outcome/references require review. Active work cannot remain classified active indefinitely after its owner stops.
+
+Historical evidence deletion is distinct from cache eviction. Require explicit operator approval of the exact bundle and dependent records, document supersession, evidence loss and any verified archive, and update protection and qualification records before removal. Newer successes, equivalent payloads and target retirement never automatically release original physical evidence. Default is preserve and fail admission.
+
+Retire experiments by preserving source/unique findings and recording final outcome and owner release; only expire eligible attempts and caches. Retire backends by preserving exact pins, recipes and definitive results, including Asgard's independent backend, and checking all dependencies before reclaiming installed closures or VM images. Retire completed worktrees by verifying committed/archived source, transferring evidence custody with hash checks, updating registry references and releasing cache/active leases before authorized removal. Never remove the only copy of evidence or duplicate every cache for handoff.
+
+The initial conservative inventory exceeds the 40 GB limit and exact cache/install attribution remains incomplete. No expensive operation or cleanup is admitted by this task. Resolve accounting or obtain precise approved eviction before admission; retain all protected evidence.

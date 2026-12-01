@@ -10,6 +10,10 @@ Synthesis uses a pinned PipelineC/OpenXC7 environment under Podman + Nix;
 programming stays on the host so USB/JTAG passthrough is not part of the build
 contract. Existing toolchain pins and flash safety boundaries are unchanged.
 
+Before disk-intensive builds, setup or cleanup, follow the [shared FPGA storage
+and retention policy](docs/storage-retention.md). Its 40 GB combined artifact
+and cache budget and 10 GB host free-space reserve apply across all worktrees.
+
 ## Quick start
 
 From the `abc-company` repository root:
