@@ -1,6 +1,6 @@
 # Local Vivado environment — Task 18, 2026-12-01
 
-**Status: blocked at capacity admission; no Vivado installation or implementation qualification.** The proposed environment is local to the designated Intel MacBook. Native Linux execution is technically plausible; neither guest boot nor proprietary tool execution was demonstrated in this task. Do not use this record as qualification evidence for the subsequent backend comparison.
+**Current status: local x86-64 Ubuntu guest boot and SSH verified; blocked on obtaining the official AMD installer.** The original capacity assessment below is retained as historical evidence. The operator subsequently waived the storage limits for this task and authorized the installer attempt. No Vivado installation or implementation qualification has yet occurred. Do not use guest qualification as Vivado backend qualification.
 
 ## Host and virtualization inventory
 
@@ -41,7 +41,7 @@ Vendor references (accessed 2026-12-01):
 - [AMD 2024.2 official downloads and verification](https://www.amd.com/en/support/downloads/adaptive-socs-and-fpgas/development-tools/2024-2.html)
 - [UG973 installer options](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Installer-Download-Options), [batch client extraction](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Extract-Web-Installer-Batch-Mode-Client), [authentication](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Acquire-Authentication-Token), [configuration generation](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Generate-a-Configuration-File), [batch installation](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Running-the-Installer), [web installation](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/Web-Installer-Download-and-Install), [memory guidance](https://docs.amd.com/r/2024.2-English/ug973-vivado-release-notes-install-license/System-Memory-Recommendations).
 
-## Storage decision — no installation admitted
+## Original storage decision — before operator waiver
 
 The task's original 10 GB reserve and 40 GB total cap were superseded by operator-approved Task 6 policy (main commit `bba128d`, underlying `ff07a21` and `2f6c422`). This task's branch was forked before those files existed; policy was read from `main` without merging or modifying it. Use the more restrictive **20,000,000,000 bytes actual free** and fixed baseline 70,366,486,528 plus 40,000,000,000 = **110,366,486,528 bytes** combined retained/cache cap. Installed toolchains and VM OS are normally infrastructure, but they still consume host space; retained installers, reusable caches and retained build outputs count towards the cap. Respect the conservative baseline treatment of mixed existing infrastructure.
 
@@ -99,7 +99,7 @@ ssh -p 22218 vivado@127.0.0.1 "cd '$attempt' && /opt/Xilinx/Vivado/2024.2/bin/vi
 
 Run with bash/zsh for brace expansion. If Vivado's exit code is nonzero, keep the attempt as failure evidence. In a successful attempt require `VIVADO_SMOKE_VERSION 2024.2`, `VIVADO_SMOKE_PART xc7a35tcpg236-1`, both `VIVADO_SMOKE_SLACK` lines, `VIVADO_SMOKE_PASS xc7a35tcpg236-1`, reports and a nonempty bitstream; independently examine timing/DRC reports and hash the bitstream. Before copying results, account for simultaneous guest and host copies and retain only the admitted evidence. Use a fresh attempt directory for any separately authorized retry.
 
-## Acceptance state
+## Initial acceptance state (before resumed work)
 
 Host/virtualization survey and vendor requirements verified; selective installation and invocation documented. Peak planning and host reserve calculation complete as a conservative scenario, but exact selected-installer peak and full retention accounting are not available. Dedicated supported guest, installed device database, actual part recognition, synthesis, route and timing/bitstream qualification are **not run**. Neither a host-side RTL simulation nor a Tcl control-flow check can substitute for those gates. No OpenXC7/Asgard changes, credentials, installers, license secrets or hardware activity.
 
@@ -109,3 +109,33 @@ Host/virtualization survey and vendor requirements verified; selective installat
 - `verilator --lint-only -Wall --top-module blink blink.v`: PASS.
 - Host `tclsh` with stubbed Vivado commands: 11 scenarios passed (one success and rejection of wrong version, missing part, incomplete route, negative setup, negative hold, invalid slack, missing path, bitstream DRC failure, missing bitstream and pre-existing output). The stubs test script control flow, not AMD command implementation. The `ROUTED_FULLY` boolean is documented in the version-specific UG835 reference.
 - No Vivado process, FPGA implementation, VM provisioning, or physical board access occurred.
+
+## Resumed work — local guest qualification
+
+On December 1 the operator explicitly authorized downloading and running the installer despite the storage limits. This exception applies to Task 18, not the shared policy or other tasks. No evidence deletion was authorized or performed. Acquired the shared capacity lease at 17:23:02 UTC and retained it through guest shutdown.
+
+Successfully created and booted a dedicated VirtualBox 7.0.18 VM named `abc-vivado-2024.2` on the Intel MacBook. This uses hardware-assisted x86-64 virtualization, not instruction-set emulation. The existing Podman machine and pinned OpenXC7/Asgard environments were left unchanged.
+
+- Source: official Ubuntu Noble cloud image `https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.vmdk`, 590,749,696 bytes; SHA-256 `9a1e3959c9f4ad9d4752101fd4ff9a43191fb7d72e61fa20e033f9fd235ce794`, verified against the publisher checksum list. The current URL is mutable; use the recorded digest to distinguish this exact image.
+- Created a dynamic VDI, resized to 81,920 MiB nominal, attached via SATA, BIOS boot, four vCPUs, 8,192 MiB RAM, VMSVGA, USB and audio disabled, NAT with SSH forwarded only to `127.0.0.1:22218`. Cloud-init NoCloud `cidata` ISO creates the `vivado` user with SSH key authentication and password login disabled.
+- Initial SSH attempt timed out during boot. Console showed Linux initialization and a VMSVGA driver warning. Subsequent SSH and `cloud-init status --wait` succeeded without modifying the VM. The headless workload does not require working accelerated graphics.
+- Actual guest: Ubuntu 24.04.5 LTS, kernel `6.8.0-147-generic`, `x86_64`, Intel i7-9750H, four CPUs, 7.8 GiB usable RAM, 78,446,444 KiB root filesystem availability. `lscpu` identifies full virtualization (KVM paravirtualization interface presented by VirtualBox). This later Ubuntu point release is not independently certified against the 2024.2 support matrix; record the distinction.
+- Guest was shut down cleanly via SSH. `VBoxManage showvminfo` confirmed `VMState="poweroff"`; shared capacity lease released. Final VM directory allocation 2,551,316 KiB (2,612,547,584 bytes), host availability 54,791,088 KiB (56,106,074,112 bytes). No proprietary payload was downloaded.
+
+### Official installer access blocker
+
+AMD's official 2024.2 download page links to `https://account.amd.com/en/forms/downloads/xef.html?filename=FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin`. Repeated direct requests from macOS timed out, and a guest request returned an HTTP/2 stream error. The public vendor digest endpoint worked from both host and guest. Expected installer SHA-256: `780cca854ddb00d815722422ee6edbe07b7bdfca06bec8ed74fbef453760fa3b`. Opened the official download page in the host browser for interactive authentication; the installer was not present in Downloads when checked. No alternate unverified installer source was used. The download endpoint failures do not independently establish an authentication rejection. Account authentication and EULA review are required for the official workflow; do not share credentials in chat or Git.
+
+### Resume the existing guest
+
+Use the existing local VM rather than creating a duplicate. Obtain the shared capacity lease before installer work; record the operator exception and current actual free space. The external directory is `$HOME/.local/share/abc-company/vivado/2024.2`. Its `guest_ed25519` private key and `known_hosts` file are deliberately outside the repository.
+
+```sh
+root="$HOME/.local/share/abc-company/vivado/2024.2"
+VBoxManage startvm abc-vivado-2024.2 --type headless
+ssh -i "$root/guest_ed25519" -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$root/known_hosts" \
+  -p 22218 vivado@127.0.0.1 'cloud-init status --wait; uname -m; df -k /'
+```
+
+Once the official installer is available in host Downloads, verify the recorded SHA-256, transfer it into the guest using `scp -i "$root/guest_ed25519" -o UserKnownHostsFile="$root/known_hosts" -o StrictHostKeyChecking=yes -P 22218`, and use the official batch extraction, authentication, configuration and installation procedure above. Install only required Artix-7 components; observe actual host backing growth and physical free space even with the operator's exception (a full physical disk remains a hard limit). The smoke invocation above also needs the same SSH identity and host-key options. Shut down the guest and release the lease after all related processes stop. Actual Vivado part recognition, synthesis, routing and bitstream generation remain unrun.
