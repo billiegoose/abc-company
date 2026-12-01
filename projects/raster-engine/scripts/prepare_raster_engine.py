@@ -16,7 +16,7 @@ sys.path.insert(0, str(PROJECT))
 from fpga.tool import stage
 
 
-def prepare_firmware(name, build, font, *, rdc2, legacy=False):
+def prepare_firmware(name, build, font, *, rdc2, legacy=False, reserved=False):
     _, directory = stage(name)
     for path in sorted((HARDWARE/'fpga').glob('*.py')):
         shutil.copy2(path, directory/'fpga'/path.name)
@@ -33,7 +33,8 @@ def prepare_firmware(name, build, font, *, rdc2, legacy=False):
         source.write_text(text)
     elif font is not None or not rdc2:
         raise ValueError('Canonical firmware requires runtime assets and RDC2')
-    build.mkdir(parents=True, exist_ok=False)
+    if not reserved:
+        build.mkdir(parents=True, exist_ok=False)
     (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if rdc2 else 1))+'\n')
     entry = directory/'raster_rounded.py'
     entry.write_text('import sys\nfrom pathlib import Path\n'
@@ -42,16 +43,22 @@ def prepare_firmware(name, build, font, *, rdc2, legacy=False):
     return directory, entry
 
 
-def prepare_target(name):
+def prepare_target(name, *, reserved=False):
     if not name.isidentifier():
         raise ValueError('Build name must be a Python identifier')
     from fpga.workspace import resolve_tool_root
     tool = resolve_tool_root()
     build = tool / 'build/basys3' / name
     staged = tool / 'build/raster-engine-source' / name
-    if build.exists() or staged.exists():
+    if staged.exists() or staged.is_symlink() or (build.exists() and not reserved):
         raise FileExistsError(f'Build attempt already exists: {name}')
-    directory, entry = prepare_firmware(name, build, None, rdc2=True)
+    if reserved:
+        manifest = json.loads((build/'build-manifest.json').read_text())
+        if (build.resolve() != build.absolute() or manifest.get('attempt_id') != name
+                or manifest.get('target') != 'raster-engine/runtime' or manifest.get('status') != 'running'
+                or {p.name for p in build.iterdir()} - {'build-manifest.json', 'prepare.log'}):
+            raise ValueError('Not a fresh reserved raster attempt')
+    directory, entry = prepare_firmware(name, build, None, rdc2=True, reserved=reserved)
     (build / 'staged-vbi.json').write_text('{}\n')
     (build / 'runtime-font.json').write_text('{"mode":"hot"}\n')
     return entry
@@ -60,5 +67,6 @@ def prepare_target(name):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name')
+    parser.add_argument('--reserved-attempt', action='store_true')
     args = parser.parse_args()
-    print(prepare_target(args.name))
+    print(prepare_target(args.name, reserved=args.reserved_attempt))

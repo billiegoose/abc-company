@@ -1,5 +1,6 @@
 """Named target dispatch preserves the qualified raster implementation recipe."""
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -60,8 +61,7 @@ class RasterBuildTargetTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_nonexecuting_recipes_do_not_prepare_or_build(self):
-        for target, message in [('fpgatool/blink', 'not implemented'),
-                                ('fpgatool/uart-text-capture', 'simulation target')]:
+        for target, message in [('fpgatool/uart-text-capture', 'simulation target')]:
             with self.subTest(target=target), mock.patch.object(fpgatool, 'run') as run:
                 with self.assertRaisesRegex(fpgatool.FPGAToolError, message):
                     targets.build_target(fpgatool, argparse.Namespace(target=target, board='basys3'))
@@ -91,18 +91,20 @@ class RasterBuildTargetTests(unittest.TestCase):
 
     def test_target_owns_seed_buffering_and_unique_attempts(self):
         with tempfile.TemporaryDirectory() as temp:
-            build_root = Path(temp)
+            build_root = Path(temp).resolve()
             entries = []
-            def prepare(command):
+            def prepare(command, *, log_path):
                 self.assertTrue(command[1].endswith('/scripts/prepare_raster_engine.py'))
-                name = command[-1]
+                name = command[-2]
+                self.assertEqual(command[-1], '--reserved-attempt')
                 self.assertTrue(name.isidentifier())
                 entry = build_root/'raster-engine-source'/name/'raster_rounded.py'
                 entry.parent.mkdir(parents=True)
                 entry.write_text('# staged entry')
-                (build_root/'basys3'/name).mkdir(parents=True)
+                self.assertTrue((build_root/'basys3'/name/'build-manifest.json').is_file())
+                log_path.write_text('prepared')
                 entries.append(entry)
-            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs, required_clocks):
+            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs, required_clocks, attempt):
                 self.assertEqual(required_clocks, {'clk_148p5': 148.5, 'clk_74p25': 74.25, 'jtag_drck': 12.0, 'jtag_update': 12.0})
                 self.assertEqual(seed, 4)
                 self.assertTrue(buffer_bram_inputs)
@@ -111,7 +113,7 @@ class RasterBuildTargetTests(unittest.TestCase):
                 (build/(bitstream+'.bit')).write_bytes(b'fake bitstream')
             # Relative output presentation uses ROOT; keep the temporary tree
             # beneath an artificial tool root for this orchestration-only test.
-            with mock.patch.object(fpgatool, 'ROOT', build_root), mock.patch.object(fpgatool, 'BUILD_ROOT', build_root/'build'):
+            with mock.patch.object(fpgatool, 'BUILD_ROOT', build_root/'build'), mock.patch.object(targets, 'source_identity', return_value={'dirty': False, 'commit': 'test'}):
                 # Keep the fake preparation rooted at the configured BUILD_ROOT.
                 build_root = fpgatool.BUILD_ROOT
                 with mock.patch.object(fpgatool, 'run', side_effect=prepare) as run, mock.patch.object(implementation, 'run_raster_openxc7', side_effect=implement) as impl:
@@ -122,6 +124,12 @@ class RasterBuildTargetTests(unittest.TestCase):
                     self.assertTrue(first.is_file() and second.is_file())
                     self.assertEqual(run.call_count, 2)
                     self.assertEqual(impl.call_count, 2)
+                    for bit in (first, second):
+                        data = json.loads((bit.parent/'build-manifest.json').read_text())
+                        self.assertEqual(data['status'], 'succeeded')
+                        self.assertEqual(data['options']['seed'], 4)
+                        self.assertEqual(data['bitstream']['bytes'], len(b'fake bitstream'))
+                        self.assertEqual(data['qualification']['physical'], 'not-run')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,127 @@
+"""Named build attempt evidence and isolation, with no hardware or synthesis."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import build_manifest as manifest
+import fpgatool
+import implementation
+import targets
+
+
+class ManifestTests(unittest.TestCase):
+    def test_source_identity_clean_dirty_ignored_and_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.STDOUT)
+            git('init', '-q')
+            (root/'source').mkdir()
+            (root/'source/main.py').write_text('x = 1\n')
+            (root/'source/link.py').symlink_to('main.py')
+            (root/'.gitignore').write_text('ignored.py\n__pycache__/\n')
+            git('add', '.')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'baseline')
+            before = manifest.source_identity(root, [root/'source'])
+            self.assertFalse(before['dirty'])
+            self.assertEqual(len(before['files']), 2)
+            (root/'source/__pycache__').mkdir()
+            (root/'source/__pycache__/main.pyc').write_bytes(b'cache')
+            self.assertEqual(before, manifest.source_identity(root, [root/'source']))
+            (root/'source/ignored.py').write_text('different\n')
+            dirty = manifest.source_identity(root, [root/'source'])
+            self.assertTrue(dirty['dirty'])
+            self.assertEqual(dirty['untracked_inputs'], ['source/ignored.py'])
+            self.assertNotEqual(dirty['input_sha256'], before['input_sha256'])
+            (root/'source/main.py').write_text('x = 2\n')
+            self.assertNotEqual(dirty['input_sha256'], manifest.source_identity(root, [root/'source'])['input_sha256'])
+            (root/'source/escape').symlink_to('/etc/passwd')
+            with self.assertRaisesRegex(manifest.ManifestError, 'unsafe source input'):
+                manifest.source_files(root, [root/'source'])
+
+    def test_reservation_concurrent_and_collision_never_adopted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                attempts = list(pool.map(lambda _: manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink'), range(32)))
+            self.assertEqual(len(set(attempts)), 32)
+            with mock.patch.object(manifest, 'uuid4', return_value=mock.Mock(hex='fixed')), mock.patch.object(manifest, 'datetime') as clock:
+                clock.now.return_value.strftime.return_value = 'same_'
+                first = manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink')
+                (first/'old.bit').write_bytes(b'old')
+                with self.assertRaises(FileExistsError):
+                    manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink')
+                self.assertEqual((first/'old.bit').read_bytes(), b'old')
+
+    def test_failure_record_and_finalization(self):
+        recipe = targets.discover_recipes().resolve('fpgatool/blink')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            attempt = manifest.Attempt(root, targets.WORKSPACE, recipe, recipe.id, {})
+            log = root/'tool.log'
+            log.write_text('failed\n')
+            tool = mock.Mock()
+            tool.run.return_value = subprocess.CompletedProcess(['tool'], 7)
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                attempt.command(tool, 'compile', ['tool', str(targets.WORKSPACE/'input')], log_path=log)
+            attempt.finish(raised.exception)
+            saved = attempt.path.read_bytes()
+            data = json.loads(saved)
+            self.assertEqual(data['status'], 'failed')
+            self.assertEqual(data['failure']['returncode'], 7)
+            self.assertEqual(data['stages'][0]['argv'], ['tool', '${WORKSPACE}/input'])
+            self.assertEqual(data['stages'][0]['status'], 'failed')
+            self.assertEqual(data['artifacts'], [{'path': 'tool.log', 'bytes': 7, 'sha256': hashlib.sha256(b'failed\n').hexdigest()}])
+            with self.assertRaises(manifest.ManifestError):
+                attempt.finish()
+            with self.assertRaises(manifest.ManifestError):
+                manifest.Attempt(root, targets.WORKSPACE, recipe, recipe.id, {})
+            self.assertEqual(saved, attempt.path.read_bytes())
+
+    def test_generic_dispatch_and_failed_attempt_preserves_previous(self):
+        args = argparse.Namespace(target='fpgatool/blink', board='basys3')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            def implement(tool, build, recipe, attempt):
+                self.assertEqual(recipe.id, args.target)
+                self.assertEqual(attempt.data['options']['comb'], False)
+                (build/'blink.bit').write_bytes(b'bit')
+            with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': False}), mock.patch.object(implementation, 'run_generic_named', side_effect=implement):
+                first = targets.build_target(fpgatool, args)
+            before = (first.parent/'build-manifest.json').read_bytes()
+            with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': True}), mock.patch.object(implementation, 'run_generic_named', side_effect=ValueError('test rejection')):
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'test rejection'):
+                    targets.build_target(fpgatool, args)
+            records = [json.loads(p.read_text()) for p in root.glob('basys3/*/build-manifest.json')]
+            self.assertEqual({r['status'] for r in records}, {'failed', 'succeeded'})
+            self.assertEqual(before, (first.parent/'build-manifest.json').read_bytes())
+            self.assertEqual(first.read_bytes(), b'bit')
+            failure = next(r for r in records if r['status'] == 'failed')
+            self.assertTrue(failure['source']['dirty'])
+            self.assertEqual(failure['failure']['message'], 'test rejection')
+
+    def test_list_and_describe_cli_are_data_only(self):
+        cli = [sys.executable, str(ROOT/'fpgatool.py')]
+        text = subprocess.check_output(cli + ['targets'], text=True)
+        self.assertIn('fpgatool/blink', text)
+        self.assertIn('raster-engine/runtime', text)
+        only = subprocess.check_output(cli + ['targets', '--project', 'raster-engine'], text=True)
+        self.assertNotIn('fpgatool/blink', only)
+        desc = json.loads(subprocess.check_output(cli + ['describe', 'raster-engine'], text=True))
+        self.assertEqual(desc['recipe']['id'], 'raster-engine/runtime')
+        self.assertEqual(desc['options']['seed'], 4)
+        self.assertEqual(desc['options']['timing_model'], 'rfv2-corrected')
+        self.assertEqual(desc['options']['transforms'], ['buffer-bram-inputs'])
+
+
+if __name__ == '__main__':
+    unittest.main()

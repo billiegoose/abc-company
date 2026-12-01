@@ -699,3 +699,10 @@ From the workspace root, build the production 1080p60 raster-engine for Basys 3:
 ```
 
 The target owns its implementation recipe, including seed 4, the corrected timing database and audited BRAM input buffering. Each invocation creates a fresh attempt directory and retains its staged sources, implementation logs, netlists, timing reports and bitstream. Building does not program the board. Ordinary source-file builds remain supported.
+
+### Named builds
+
+Use `./fpga targets`, `./fpga describe raster-engine`, and
+`./fpga build --target raster-engine` from the repository root. Named builds
+write unique attempt directories and [machine-readable manifests](docs/build-attempts.md).
+Existing direct-source commands retain their development output convention.

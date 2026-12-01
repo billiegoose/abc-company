@@ -657,7 +657,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
 
 def cmd_test(args: argparse.Namespace) -> None:
     """Run the selected workspace project's complete regression suites."""
-    project = getattr(args, 'project', 'fpgatool')
+    project = getattr(args, 'project', None) or 'fpgatool'
     if project == 'asgard':
         root = ROOT.parent.parent / 'projects/asgard'
         run([require_tool('uv'), 'run', '--frozen', '--project', str(root),
@@ -697,9 +697,8 @@ def parser() -> argparse.ArgumentParser:
         prog="fpga",
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
-    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell"))
-    p.add_argument('--project', choices=('fpgatool', 'font', 'anana-regular', 'raster-engine', 'asgard'),
-                   default='fpgatool', help='test: select a workspace project (default: fpgatool)')
+    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe"))
+    p.add_argument('--project', help='test or targets: select a workspace project')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     from recipes import RecipeError, discover_recipes
 
@@ -741,8 +740,16 @@ def main() -> int:
     args = p.parse_args()
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):
         p.error('--target requires build without a source or --comb; the target owns its implementation recipe')
-    if args.project != 'fpgatool' and args.command != 'test':
-        p.error('--project applies only to test')
+    if args.project is not None and args.command not in ('test', 'targets'):
+        p.error('--project applies only to test or targets')
+    if args.command == 'test':
+        args.project = args.project or 'fpgatool'
+        if args.project not in ('fpgatool', 'font', 'anana-regular', 'raster-engine', 'asgard'):
+            p.error('unknown test project')
+    if args.command == 'targets' and args.source is not None:
+        p.error('targets accepts no positional source')
+    if args.command == 'describe' and args.source is None:
+        p.error('describe requires a target ID or alias')
     if args.live and args.command != "program-data":
         p.error('--live applies only to program-data')
     if args.reload and (args.command != 'program-data' or not args.live):
@@ -765,10 +772,14 @@ def main() -> int:
         if args.command == "program-file":
             p.error("program-file requires a file")
         p.error(f"{args.command} requires a design source, e.g. examples/blink.py")
-    if args.source is None and args.target is None:
+    if args.source is None and args.target is None and args.command != "targets":
         args.source = str(DEFAULT_SOURCE)
     try:
+        from recipes import RecipeError
+        from targets import list_targets, describe_target
         {
+            "targets": lambda a: list_targets(a.project),
+            "describe": lambda a: describe_target(sys.modules[__name__], a.source),
             "test": cmd_test,
             "build": cmd_build,
             "load": cmd_load,
@@ -781,7 +792,7 @@ def main() -> int:
             "shell": cmd_shell,
         }[args.command](args)
         return 0
-    except (FPGAToolError, subprocess.CalledProcessError) as exc:
+    except (FPGAToolError, subprocess.CalledProcessError, RecipeError) as exc:
         print(f"fpgatool: error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
