@@ -8,9 +8,10 @@ import SYN
 
 
 class FlashDemoCompilerTests(unittest.TestCase):
-    def test_qspi_and_filename_reader_consumers_elaborate(self):
+    def test_flash_demos_and_filename_reader_consumers_elaborate(self):
         examples = Path(__file__).resolve().parents[1] / 'examples'
-        for name in ('flash_qspi_read', 'flash_qspi_write',
+        for name in ('flash_spi_read', 'flash_dspi_read', 'flash_qspi_read',
+                     'fault_reporter_demo', 'flash_qspi_write',
                      'font_v2_file_reader_probe'):
             with self.subTest(example=name), tempfile.TemporaryDirectory() as tmp:
                 SYN.SYN_OUTPUT_DIRECTORY = tmp
