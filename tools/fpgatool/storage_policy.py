@@ -13,7 +13,16 @@ CONFIG = Path(__file__).with_name("storage-policy.json")
 
 
 def load_policy():
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+    policy = json.loads(CONFIG.read_text(encoding="utf-8"))
+    basis = policy["budget_basis"]
+    values = (basis["baseline_bytes"], basis["additional_allowance_bytes"],
+              policy["retained_artifact_and_cache_budget_bytes"],
+              policy["minimum_host_free_bytes"])
+    if any(type(value) is not int or value < 0 for value in values):
+        raise ValueError("invalid configured storage budget")
+    if values[0] + values[1] != values[2]:
+        raise ValueError("configured cap does not match fixed baseline plus allowance")
+    return policy
 
 
 @dataclass(frozen=True)

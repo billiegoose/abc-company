@@ -17,7 +17,7 @@ Primary checkout `/Users/billie/code/billiegoose/abc-company`: 26,041,384 KiB (~
 | `71e281e101ad31dd` | 22,560 | Task 6, before policy additions. |
 | `e9078d0fdf3a5f5c` | 22,692 | Task 1, mostly source. |
 
-Total additional worktrees 197,432 KiB. Source/Git/environment allocations affect host free space; retained FPGA outputs and caches also count toward the shared 40 GB cap. No capacity lease was acquired for this read-only inventory.
+Total additional worktrees 197,432 KiB. Source/Git/environment allocations affect host free space; retained FPGA outputs and caches also counted toward the original shared 40 GB cap. No capacity lease was acquired for this read-only inventory.
 
 ## Primary checkout
 
@@ -79,8 +79,23 @@ Ordinary successes total 3,956,984 KiB; full failed attempts total 6,716,552 KiB
 
 Podman, Docker (Rancher Desktop) and Nix executables found. No Vivado executable or standard `/opt/Xilinx` installation observed. UTM container and Parallels directory exist, but follow-up sizing and guest Nix breakdown timed out. Other VM/installer roots were not exhaustively surveyed. No confirmed Vivado environment; any future evaluation must inventory actual installation, decompression and guest backing growth against both limits. Podman was running during initial guest measurements but stopped at resume; no restart requested or performed for this inventory.
 
-## Admission conclusion
+## Original admission conclusion (superseded budget)
 
 Conservative charge for primary `build`, `.fpgatool`, `out`, `.migration-backups`, `.cache`, `projects/asgard/build` and task 4 `.fpgatool`: 25,603,308 KiB (~26.22 GB). Including the last measured guest Nix volume adds 24,141,928 KiB, yielding 49,745,236 KiB (~50.94 GB), already above the 40 GB cap. This is a conservative accounting scenario, not a measured evictable-cache total; installed toolchains and source custody may be excluded once identified. Additional potentially attributable caches remain unresolved. Protected evidence is already included and not charged again. VM backing images and guest contents are not added together for physical storage accounting.
 
-**New expensive operations are not admitted on these measurements.** Host free space exceeds the reserve, but retained/cache attribution remains incomplete and conservative charging exceeds the budget. Resolve the Nix closure/cache split, stopped layers, external paths and other FPGA roots; remeasure under the shared capacity lease. If needed, propose a precise approved eviction plan for released ordinary attempts and reproducible caches. Never delete protected or unidentified evidence to make admission succeed. No new hardware qualification or historical evidence recovery is claimed.
+**Under the original limits, new expensive operations were not admitted on these measurements.** Host free space exceeds the reserve, but retained/cache attribution remains incomplete and conservative charging exceeds the budget. Resolve the Nix closure/cache split, stopped layers, external paths and other FPGA roots; remeasure under the shared capacity lease. If needed, propose a precise approved eviction plan for released ordinary attempts and reproducible caches. Never delete protected or unidentified evidence to make admission succeed. No new hardware qualification or historical evidence recovery is claimed.
+
+## Operator revision — December 1, 2026, 10:38 EST
+
+The operator clarified that the intended retained/cache budget is current usage plus 40 GB, with a 20 GB actual free-space reserve. Task 2 supplied a conservative fixed baseline of **70,366,486,528 bytes**, comprising repository generated outputs/caches across worktrees, the full allocated Podman backing store counted once (not guest contents again), and host Nix store/cache. The reported total is adopted as the operator-approved provisional baseline, rather than reconstructed from this earlier, narrower non-atomic inventory. The exact per-root components of Task 2's total have not been independently reconciled in this task. No fresh VM scan or new build was performed during the revision.
+
+| Parameter | Decimal bytes |
+| --- | ---: |
+| Fixed baseline | 70,366,486,528 |
+| Additional retained/cache allowance | 40,000,000,000 |
+| Provisional total cap | 110,366,486,528 |
+| Independent host free-space reserve | 20,000,000,000 |
+
+Task 2's live `build-capacity.lock/owner.txt` at inspection recorded acquisition at `2026-12-01T15:38:15Z`, one canonical scene-only HDL regression, operator-approved limits as above, host availability 62,273,171,456 bytes, peak allowance 5,000,000,000 bytes and expected retained growth below 1,000,000,000 bytes. This is Task 2's reported reservation, not an independent build or qualification result. At its reported preflight, 57,273,171,456 bytes would remain after the bounded peak allocation, above the 20 GB reserve. No other expensive operation is admitted by this record; Task 2 owns monitoring and reconciliation until all descendants finish and its lease is released.
+
+Keep the fixed baseline and accounting scope consistent across future preflights. Include all new worktree output and additional shared FPGA roots; do not double count Podman guest contents, or reset the baseline from later usage. After the active operation, reconcile the per-root baseline measurements with Task 2 and the operator under the shared lease, identify safely excludable infrastructure and any omitted allocations, and record any explicitly approved change. No deletion is authorized. A refined current measurement alone cannot change the fixed cap. Earlier inventory tables remain historical evidence.

@@ -1,8 +1,17 @@
 {
   "schema_version": 1,
   "scope": "abc-company-host-all-worktrees-and-shared-storage",
-  "retained_artifact_and_cache_budget_bytes": 40000000000,
-  "minimum_host_free_bytes": 10000000000,
+  "retained_artifact_and_cache_budget_bytes": 110366486528,
+  "minimum_host_free_bytes": 20000000000,
+  "budget_basis": {
+    "status": "operator-approved-provisional-fixed-baseline",
+    "effective_date": "2026-12-01",
+    "baseline_bytes": 70366486528,
+    "additional_allowance_bytes": 40000000000,
+    "measurement_source": "Task 2 host capacity inventory and operator direction, 2026-12-01; confirmed in capacity lease acquired 2026-12-01T15:38:15Z",
+    "baseline_accounting": "Repository generated outputs and caches across worktrees, full Podman backing allocation counted once, host Nix store/cache; conservative charging includes unidentified installation/cache mixtures.",
+    "rebaseline_requires_explicit_operator_approval": true
+  },
   "capacity_lease": "$HOME/.yardmaster/resources/abc-company/build-capacity.lock",
   "max_concurrent_disk_intensive_operations": 1,
   "ordinary_success_max_age_days": 7,
