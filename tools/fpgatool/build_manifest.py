@@ -101,7 +101,13 @@ def source_identity(workspace, paths):
     status = git_bytes(workspace, 'status', '--porcelain=v1', '-z', '--untracked-files=all')
     tracked = set(os.fsdecode(name) for name in git_bytes(workspace, 'ls-files', '-z').split(b'\0') if name)
     files = source_files(workspace, paths)
-    untracked = [row['path'] for row in files if row['path'] not in tracked and row.get('resolved_path') not in tracked]
+    # An actual symlink is an input in its own right: its lexical path must
+    # be tracked, irrespective of whether its destination is tracked. A regular
+    # file reached through a directory symlink is different: Git tracks the
+    # destination file, and source_files records the ancestor symlinks separately.
+    untracked = [row['path'] for row in files
+                 if row['path'] not in tracked
+                 and ('symlink' in row or row.get('resolved_path') not in tracked)]
     # Even an ignored file in a declared input scope must not masquerade as a
     # reconstructible clean input. Generated/private state is excluded above.
     return {'commit': revision, 'dirty': bool(status or untracked),

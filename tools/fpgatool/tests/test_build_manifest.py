@@ -48,6 +48,32 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(manifest.ManifestError, 'unsafe source input'):
                 manifest.source_files(root, [root/'source'])
 
+    def test_ignored_untracked_symlink_to_tracked_file_is_dirty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(root), *args])
+            git('init', '-q')
+            (root/'source').mkdir()
+            (root/'source/main.py').write_text('x = 1\n')
+            (root/'alias').symlink_to('source', target_is_directory=True)
+            (root/'.gitignore').write_text('ignored-link.py\n')
+            git('add', '.')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'baseline')
+            paths = [root/'source', root/'alias/main.py']
+            clean = manifest.source_identity(root, paths)
+            self.assertFalse(clean['dirty'])
+            self.assertEqual(clean['untracked_inputs'], [])
+            (root/'source/ignored-link.py').symlink_to('main.py')
+            self.assertEqual(git('status', '--porcelain'), b'')
+            dirty = manifest.source_identity(root, paths)
+            self.assertTrue(dirty['dirty'])
+            self.assertEqual(dirty['untracked_inputs'], ['source/ignored-link.py'])
+            self.assertNotEqual(dirty['input_sha256'], clean['input_sha256'])
+            link = next(row for row in dirty['files'] if row['path'] == 'source/ignored-link.py')
+            self.assertEqual(link['resolved_path'], 'source/main.py')
+            self.assertEqual(link['symlink'], 'main.py')
+
     def test_reservation_concurrent_and_collision_never_adopted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
