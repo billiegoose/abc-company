@@ -622,16 +622,20 @@ The three read demos consume the same raw text directly from the reserved flash 
 
 ### Flash persistent-number demo
 
-Build and persistently program the demo once:
+Build either persistent-number demo without accessing the physical board:
 
 ```sh
+./fpgatool.sh build examples/flash_spi_write.py --comb
 ./fpgatool.sh build examples/flash_qspi_write.py --comb
-./fpgatool.sh program build/basys3/qspi_flash_rw/qspi_flash_rw.bit
 ```
+
+Building and software testing do not program physical flash. Both demos use the shared seven-segment glyph decoder, digit scanner, and Basys 3 display driver; the digits remain disabled until the initial record read completes.
+
+Physical qualification is a separate, explicitly authorized operation. Persistent programming replaces the configuration image, and pressing BTNC erases the entire final 64 KiB sector (`0x3f0000`–`0x3fffff`) before writing the four-byte record. Preserve any existing data there first and do not exercise either write-capable firmware without authorization covering its effects. QSPI initialization may also update the flash configuration register to enable quad access.
 
 After the board boots, BTNU increments the four-digit decimal value, BTND decrements it, and BTNC saves it to the reserved final 64 KiB flash block. The buttons use the shared synchronized/debounced `examples/hardware/buttons.py` input block. LD15 means QUAD mode is enabled, LD12 proves a four-lane read payload has occurred, LD10 proves a four-lane page-program payload has occurred, LD14 means a valid checked record is present, LD13 reports a save/readback error, and LD11 is flash busy.
 
-Persistence is hardware-verified on Basys 3: choose a recognizable number, press BTNC, wait for LD11 to turn off, and then power-cycle the board without running `fpgatool program` again. The same number is restored at boot. Cold-boot recovery and QSPI transactions are centralized in `examples/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
+Persistence was previously hardware-verified on Basys 3. For a separately authorized physical qualification of the refactored demos, choose a recognizable number, press BTNC, wait for LD11 to turn off, check that LD13 is off and LD14 is on, and then power-cycle the board without running `fpgatool program` again. The same number should be restored at boot. Cold-boot recovery and QSPI transactions are centralized in `examples/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
 
 ### Flash read demos
 

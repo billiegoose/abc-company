@@ -572,10 +572,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("board_leds.LD15 = page.quad_enabled", reader)
         self.assertIn("board_leds.LD12 = page.quad_activity", reader)
         self.assertIn("board_leds.LD11 = page.busy", reader)
-        self.assertIn("board_seven_segment.CA = seg[0]", reader)
-        self.assertIn("board_seven_segment.CG = seg[6]", reader)
-        self.assertIn("if ch >= 97 and ch <= 122:", reader)
-        self.assertIn("ch == 9 or ch == 10 or ch == 13", reader)
+        self.assertIn("board_seven_segment.drive(ascii_to_segments(character), uint1_t(0), digit)", reader)
 
     def test_basys3_flash_layout_reserves_configuration_image(self):
         board = fpgatool.board_config("basys3")
