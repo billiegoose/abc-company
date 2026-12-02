@@ -1,0 +1,12 @@
+Vitis
+Vitis_HLS
+Vivado/2024.2/gnu
+Vivado/2024.2/xsct-trim
+Vivado/2024.2/ids_lite
+Vivado/2024.2/data/xsim
+Vivado/2024.2/data/simmodels
+Vivado/2024.2/data/embeddedsw
+Vivado/2024.2/data/deca
+Vivado/2024.2/data/versal
+Vivado/2024.2/tps/lnx64/clangd-8.0.0
+Vivado/2024.2/tps/lnx64/git-2.45.0
