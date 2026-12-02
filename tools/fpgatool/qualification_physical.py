@@ -25,6 +25,36 @@ VOLATILE_TARGETS = {
 }
 
 
+REVIEW_EFFECTS = {
+    'fpgatool/blink': 'volatile-only; no flash writes or erases',
+    'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
+    'fpgatool/vga-1080p-bars': 'volatile-only; no flash writes or erases',
+    'raster-engine/runtime': 'volatile-only except separately authorized conditional quad-enable register write; no asset writes or erases',
+}
+
+
+def validate_firmware_review(recipe, data, qualification_sha256, review):
+    """Require explicit approval of actual firmware, not just a source path."""
+    from datetime import datetime, timezone
+    expected = {'target': recipe.id, 'qualification_sha256': qualification_sha256,
+                'build_manifest_sha256': data['build']['manifest']['sha256'],
+                'build_input_sha256': data['build']['source']['input_sha256'],
+                'recipe_sha256': data['recipe_sha256'],
+                'bitstream_sha256': data['build']['artifact']['sha256'],
+                'permitted_effects': REVIEW_EFFECTS.get(recipe.id)}
+    if (not expected['permitted_effects'] or not isinstance(review,dict) or set(review) != set(expected)|{'reviewer','reviewed_at','observation'} or
+            any(review[k] != v for k,v in expected.items()) or
+            any(not isinstance(review[k],str) or not review[k].strip() for k in ('reviewer','observation'))):
+        raise QualificationError('missing or stale explicit firmware safety review for exact source and artifact identity')
+    try:
+        when = datetime.fromisoformat(review['reviewed_at'].replace('Z','+00:00'))
+        if when.utcoffset() is None or when > datetime.now(timezone.utc):
+            raise ValueError('timezone required')
+    except (TypeError,ValueError,AttributeError):
+        raise QualificationError('invalid firmware safety review timestamp') from None
+    return review
+
+
 @contextmanager
 def board_lease(workspace, scope, *, root=None):
     root = root if root is not None else Path.home()/'.yardmaster/resources/abc-company'

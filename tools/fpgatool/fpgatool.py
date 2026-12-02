@@ -697,7 +697,7 @@ def parser() -> argparse.ArgumentParser:
         prog="fpga",
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
-    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-promote"))
+    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-promote", "qualify-record-external"))
     p.add_argument('--project', help='test or targets: select a workspace project')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     from recipes import RecipeError, discover_recipes
@@ -738,7 +738,7 @@ def main() -> int:
     global VERBOSE
     # Qualification has its own strict option surface: hardware flags cannot
     # accidentally be interpreted by ordinary build or simulation commands.
-    if len(sys.argv) > 1 and sys.argv[1] in ('qualify', 'qualify-physical', 'qualify-promote'):
+    if len(sys.argv) > 1 and sys.argv[1] in ('qualify', 'qualify-physical', 'qualify-promote', 'qualify-record-external'):
         from qualification import cli, QualificationError
         from recipes import RecipeError
         try:

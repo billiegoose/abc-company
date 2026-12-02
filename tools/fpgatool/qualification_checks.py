@@ -31,11 +31,83 @@ def execute(argv, cwd, log):
     return log.read_text(errors='replace')
 
 
+def require(condition, message):
+    if not condition:
+        raise QualificationError(message)
+
+
+def successful_transcript(text):
+    require(not re.search(r'(?im)^\s*(?:FAILED\b|FAIL:|ERROR:|FATAL:|Traceback \(most recent call last\))', text),
+            'failure transcript cannot qualify')
+
+
 def unittest_evidence(text):
+    successful_transcript(text)
     counts = re.findall(r'^Ran (\d+) tests? in ', text, re.M)
     if len(counts) != 1 or int(counts[0]) == 0 or not re.search(r'^OK\s*$', text, re.M) or re.search(r'\.\.\. (?:skipped|expected failure|unexpected success)\b', text):
         raise QualificationError('missing successful, non-skipped unittest evidence')
     return {'tests': int(counts[0])}
+
+
+def scene_metrics(text):
+    successful_transcript(text)
+    matches = re.findall(r'^PASS: unchanged digest control, four actual replacements, (\d+) verified ordered asset writes including boot, (\d+) exact admitted frames, (\d+) black frames, (\d+) verified active pixels, no faults$', text, re.M)
+    font = 'PASS: unchanged font: 1024 cold writes, one publication, zero post-boot active/staging writes'
+    require(len(matches) == 1 and text.splitlines().count(font) == 1, 'missing exact scene/font HDL assertions')
+    writes, frames, black, pixels = map(int, matches[0])
+    require(writes > 0 and frames >= 21 and black <= 2 and pixels == (frames+black)*1920*1080, 'incomplete exact HDL metrics')
+    return dict(writes=writes, frames=frames, black_frames=black, pixels=pixels)
+
+
+def capture_metrics(directory):
+    from PIL import Image, ImageChops
+    with Image.open(directory/'frame.png') as stimulated, Image.open(directory/'control/frame.png') as blank:
+        frame, control = stimulated.convert('RGB'), blank.convert('RGB')
+        require(frame.size == control.size == (1920,1080), 'incorrect HDL frame dimensions')
+        difference = ImageChops.difference(frame, control)
+        changed = sum(n for n, color in difference.getcolors(maxcolors=1920*1080) if color != (0,0,0))
+        return {'size': list(frame.size), 'colors': len(frame.getcolors(maxcolors=1920*1080) or []), 'blank_colors': len(control.getcolors(maxcolors=1920*1080) or []), 'changed_pixels': changed}
+
+
+def validate_evidence(tool, recipe, check, directory, row, verify_file):
+    """Validate the same mandatory evidence at execution and every reuse."""
+    import math
+    from recipes import relative_path
+    require(isinstance(row, dict) and {'kind', 'log', 'argv'} <= row.keys(), 'incomplete behavioral adapter evidence')
+    require(isinstance(row['argv'], list) and bool(row['argv']) and all(isinstance(x,str) and x for x in row['argv']), 'missing behavioral invocation')
+    log = verify_file(directory, row['log'])
+    require(log == directory/(check+'.log'), 'wrong behavioral log identity')
+    text = log.read_text(errors='replace')
+    successful_transcript(text)
+    common = {'kind','log','argv','status'}
+    if check in NATIVE and NATIVE[check][0] == recipe.id:
+        require(row['kind'] == 'native' and set(row) - common == {'tests'}, 'incomplete native evidence schema')
+        require(type(row['tests']) is int and row['tests'] == unittest_evidence(text)['tests'], 'native test count differs from transcript')
+    elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
+        keys = {'writes','frames','black_frames','pixels'}
+        require(row['kind'] == 'hdl' and set(row)-common == keys|{'evidence_root','verifier_log'}, 'incomplete exact HDL evidence schema')
+        metrics = scene_metrics(text)
+        require(all(type(row[k]) is int and row[k] == metrics[k] for k in keys), 'exact HDL metrics differ from transcript')
+        root = tool.BUILD_ROOT/relative_path(row['evidence_root'])
+        require(root == tool.BUILD_ROOT/'basys3'/(directory.name+'_hdl'), 'wrong HDL evidence root')
+        verifier = verify_file(root,row['verifier_log'])
+        require(verifier == root/'reload-cycle.log' and scene_metrics(verifier.read_text(errors='replace')) == metrics, 'HDL verifier transcript differs')
+    elif check == 'uart-text-hdl-capture' and recipe.id == 'fpgatool/uart-text-capture' and recipe.backend == 'fpgatool-hdl':
+        require(row['kind'] == 'hdl' and set(row)-common == {'assertion','capture','evidence'}, 'incomplete capture HDL evidence schema')
+        require(row['assertion'] == 'four complete frames, final frame differs from no-UART control; not exact text comparison', 'incorrect HDL capture assertion')
+        require(isinstance(row['evidence'],list) and len(row['evidence']) == 5, 'missing HDL capture artifacts')
+        paths = {verify_file(directory, artifact).relative_to(directory).as_posix() for artifact in row['evidence']}
+        require(paths == {'capture.json','frame.png','pixel-check.json','control/frame.png','control/capture.json'}, 'incorrect HDL capture artifacts')
+        capture = json.loads((directory/'capture.json').read_text())
+        control = json.loads((directory/'control/capture.json').read_text())
+        for c in (capture,control):
+            require(c.get('backend') == 'hdl' and all(type(c.get(k)) is int and c[k] == v for k,v in {'frames':4,'width':1920,'height':1080}.items()) and type(c.get('elapsed_seconds')) in (int,float) and math.isfinite(c['elapsed_seconds']) and c['elapsed_seconds'] > 0, 'incomplete HDL capture metrics')
+        require(capture == row['capture'] and len(re.findall(r'^Captured 4 frame\(s\): ',text,re.M)) == 2, 'capture metrics or execution transcript differ')
+        pixels = json.loads((directory/'pixel-check.json').read_text())
+        actual = capture_metrics(directory)
+        require(pixels == actual and actual['colors'] >= 2 and actual['blank_colors'] == 1 and 0 < actual['changed_pixels'] <= 1920*1080, 'capture pixel evidence differs or lacks visible stimulus')
+    else:
+        raise QualificationError(f'unsupported behavioral check: {recipe.id}/{check}')
 
 
 def run_check(tool, recipe, check, directory):
@@ -58,17 +130,12 @@ def run_check(tool, recipe, check, directory):
         name = directory.name + '_hdl'
         argv = [sys.executable, str(raster/'scripts/verify_runtime_scene_reload.py'), name]
         text = execute(argv, raster, log)
-        match = re.search(r'PASS: unchanged digest control, four actual replacements, (\d+) verified ordered asset writes including boot, (\d+) exact admitted frames, (\d+) black frames, (\d+) verified active pixels, no faults', text)
-        if not match or 'PASS: unchanged font: 1024 cold writes, one publication, zero post-boot active/staging writes' not in text:
-            raise QualificationError('missing exact scene/font HDL assertions')
-        writes, frames, black, pixels = map(int, match.groups())
-        if not writes or frames < 21 or pixels != (frames+black)*1920*1080:
-            raise QualificationError('incomplete exact HDL metrics')
+        metrics = scene_metrics(text)
         evidence = tool.BUILD_ROOT/'basys3'/name
         if not evidence.is_dir() or not (evidence/'reload-cycle.log').is_file():
             raise QualificationError('missing retained HDL verifier output')
-        result = {'kind': 'hdl', 'writes': writes, 'frames': frames, 'black_frames': black, 'pixels': pixels,
-                  'evidence_root': evidence.relative_to(root).as_posix(), 'verifier_log': file_identity(evidence/'reload-cycle.log', evidence)}
+        result = {'kind': 'hdl', **metrics,
+                  'evidence_root': evidence.relative_to(tool.BUILD_ROOT).as_posix(), 'verifier_log': file_identity(evidence/'reload-cycle.log', evidence)}
     elif check == 'uart-text-hdl-capture' and recipe.id == 'fpgatool/uart-text-capture' and recipe.backend == 'fpgatool-hdl':
         argv = [str(root/'.venv/bin/python'), str(Path(__file__).resolve()), '--uart-capture', str(directory)]
         execute(argv, root, log)
@@ -107,10 +174,5 @@ if __name__ == '__main__':
     control.uart_file = None
     compiled.launch(binary, control, Path(sys.argv[2])/'control')
 
-    from PIL import Image, ImageChops
     directory = Path(sys.argv[2])
-    with Image.open(directory/'frame.png') as stimulated, Image.open(directory/'control/frame.png') as blank:
-        frame, control = stimulated.convert('RGB'), blank.convert('RGB')
-        difference = ImageChops.difference(frame, control)
-        changed = sum(n for n, color in difference.getcolors(maxcolors=1920*1080) if color != (0,0,0))
-        (directory/'pixel-check.json').write_text(json.dumps({'size': list(frame.size), 'colors': len(frame.getcolors(maxcolors=1920*1080) or []), 'blank_colors': len(control.getcolors(maxcolors=1920*1080) or []), 'changed_pixels': changed}))
+    (directory/'pixel-check.json').write_text(json.dumps(capture_metrics(directory)))

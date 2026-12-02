@@ -35,11 +35,35 @@ class QualificationTests(unittest.TestCase):
         patch.object(tool, 'BUILD_ROOT', self.root/'build').start()
         self.no_hardware = patch.object(p, 'load', side_effect=AssertionError('unexpected physical load')).start()
         self.no_uart = patch.object(p, 'uart_echo', side_effect=AssertionError('unexpected UART')).start()
+        patch.object(checks,'capture_metrics',return_value=dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=10)).start()
 
     def check(self, tool, recipe, name, directory):
         log = directory/(name+'.log')
+        if name == 'uart-text-hdl-capture':
+            log.write_text('Captured 4 frame(s): frame.png\nCaptured 4 frame(s): control/frame.png\n')
+            (directory/'control').mkdir()
+            capture = dict(backend='hdl',frames=4,width=1920,height=1080,elapsed_seconds=1.0)
+            for relative in ('capture.json','control/capture.json'):
+                (directory/relative).write_text(json.dumps(capture))
+            for relative in ('frame.png','control/frame.png'):
+                (directory/relative).write_bytes(b'mock png')
+            pixels = dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=10)
+            (directory/'pixel-check.json').write_text(json.dumps(pixels))
+            return dict(kind='hdl',argv=['mock'],log=file_identity(log,directory),assertion='four complete frames, final frame differs from no-UART control; not exact text comparison',capture=capture,evidence=[file_identity(directory/name,directory) for name in ('capture.json','frame.png','pixel-check.json','control/frame.png','control/capture.json')])
+        if name == 'raster-runtime-exact-hdl':
+            text = ('PASS: unchanged font: 1024 cold writes, one publication, zero post-boot active/staging writes\n'
+                    'PASS: unchanged digest control, four actual replacements, 24414 verified ordered asset writes including boot, 21 exact admitted frames, 2 black frames, 47692800 verified active pixels, no faults\n')
+            log.write_text(text)
+            root=tool.BUILD_ROOT/'basys3'/(directory.name+'_hdl'); root.mkdir(parents=True)
+            verifier=root/'reload-cycle.log'; verifier.write_text(text)
+            return dict(kind='hdl',argv=['mock'],log=file_identity(log,directory),**checks.scene_metrics(text),evidence_root=root.relative_to(tool.BUILD_ROOT).as_posix(),verifier_log=file_identity(verifier,root))
         log.write_text('Ran 3 tests in 0.01s\nOK\n')
-        return {'kind': 'native', 'tests': 3, 'log': file_identity(log, directory)}
+        return {'kind': 'native', 'tests': 3, 'argv':['mock'], 'log': file_identity(log, directory)}
+
+    def review(self, recipe, record, bit):
+        data={'source':{'dirty':False},'recipe_sha256':sha256(recipe.path),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
+        review=dict(target=recipe.id,qualification_sha256=sha256(record),build_manifest_sha256='b'*64,build_input_sha256='a'*64,recipe_sha256=data['recipe_sha256'],bitstream_sha256=sha256(bit),permitted_effects=p.REVIEW_EFFECTS[recipe.id],reviewer='fixture reviewer',reviewed_at='2026-12-01T00:00:00Z',observation='mock review only')
+        return data,review
 
     def test_independent_failures_no_physical(self):
         with patch.object(q.targets, 'build_target', side_effect=ValueError('failed build')), patch.object(q, 'run_check', side_effect=self.check) as runner:
@@ -141,9 +165,11 @@ class QualificationTests(unittest.TestCase):
         bit = self.root/'mock.bit';bit.write_bytes(b'mock')
         record = self.root/'record.json';record.write_text('{}')
         item = {'qualification_sha256':sha256(record),'bitstream_sha256':sha256(bit),'tests':['blink-visible'],'uart_port':None}
-        prepared = [(item,self.blink,record,{},bit,self.blink.physical_tests)]
+        data, review = self.review(self.blink,record,bit)
+        item['firmware_review']=review
+        prepared = [(item,self.blink,record,data,bit,self.blink.physical_tests)]
         plan_data = {'operator':'test','serial':'ABC','seconds':30,'items':[item]}
-        with patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=({},bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'):
+        with patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'):
             self.assertEqual(q.physical_batch(tool,plan,authorized=True),2)
         self.no_hardware.assert_not_called()
         physical_record=next((self.root/'build'/'physical-qualification').rglob('physical.json'))
@@ -179,10 +205,12 @@ class QualificationTests(unittest.TestCase):
         record = self.root/'record.json'; record.write_text('{}')
         item = {'qualification_sha256':sha256(record), 'bitstream_sha256':sha256(bit),
                 'tests':['echo-bytes'], 'uart_port':'/dev/cu.mock'}
-        prepared = [(item,self.uart,record,{},bit,self.uart.physical_tests)]
+        data, review = self.review(self.uart,record,bit)
+        item['firmware_review']=review
+        prepared = [(item,self.uart,record,data,bit,self.uart.physical_tests)]
         plan_data = {'operator':'test','serial':'ABC','seconds':30,'items':[item]}
         for ok in (True,False):
-            with self.subTest(ok=ok), patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=({},bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'), patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load, patch.object(p,'uart_echo',return_value=(ok,{'sent_hex':'414e414e4121','received_hex':'414e414e4121' if ok else '00'})) as uart:
+            with self.subTest(ok=ok), patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'), patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load, patch.object(p,'uart_echo',return_value=(ok,{'sent_hex':'414e414e4121','received_hex':'414e414e4121' if ok else '00'})) as uart:
                 self.assertEqual(q.physical_batch(tool,plan,authorized=True),0 if ok else 1)
                 load.assert_called_once(); uart.assert_called_once()
                 self.assertEqual(load.call_args.args[2].read_bytes(), b'mock')
@@ -193,7 +221,7 @@ class QualificationTests(unittest.TestCase):
         record = self.root/'record.json'; record.write_text(json.dumps({'target':self.blink.id}))
         plan = self.root/'plan.json'
         plan.write_text(json.dumps({'schema':1,'operator':'test','serial':'ABC','seconds':30,'leave_volatile_running':True,
-            'items':[{'qualification':str(record),'qualification_sha256':'0'*64,'bitstream_sha256':'1'*64,'tests':['blink-visible'],'uart_port':None}]}))
+            'items':[{'qualification':str(record),'qualification_sha256':'0'*64,'bitstream_sha256':'1'*64,'tests':['blink-visible'],'uart_port':None,'firmware_review':{}}]}))
         with patch.object(p,'board_lease') as lease, self.assertRaisesRegex(q.QualificationError, 'qualification digest mismatch'):
             q.physical_batch(tool,plan,authorized=True)
         lease.assert_not_called()
@@ -253,6 +281,174 @@ class QualificationTests(unittest.TestCase):
                         q.promote(tool,path)
                     with patch.object(q,'identity',return_value=dict(source,dirty=True)), self.assertRaisesRegex(q.QualificationError,'clean'):
                         q.promote(tool,path)
+
+    def test_incomplete_hdl_rejected_at_execution_and_reuse(self):
+        def incomplete(t,r,name,directory):
+            log=directory/(name+'.log'); log.write_text('FAILED: no HDL execution\n')
+            return {'kind':'hdl','log':file_identity(log,directory),'argv':['mock']}
+        with patch.object(q,'run_check',side_effect=incomplete):
+            path,data=q.qualify_one(tool,self.sim)
+        self.assertFalse(q.software_passed(data))
+        name=self.sim.qualification.checks[0]
+        data['behavioral']['status']='passed'
+        data['behavioral']['checks'][name]={'status':'passed',**incomplete(tool,self.sim,name,path.parent)}
+        q.atomic_json(path,data)
+        with self.assertRaisesRegex(q.QualificationError,'failure transcript'):
+            q.verify_qualification(tool,self.sim,path)
+
+    def test_capture_missing_kind_metrics_and_artifacts(self):
+        with patch.object(q,'run_check',side_effect=self.check):
+            path,data=q.qualify_one(tool,self.sim)
+        self.assertTrue(q.software_passed(data))
+        name=self.sim.qualification.checks[0]
+        row=data['behavioral']['checks'][name]
+        for changes in ({'kind':'native'},{'capture':{}},{'evidence':row['evidence'][:-1]},{'evidence':[row['evidence'][0]]*5}):
+            with self.subTest(changes=changes),self.assertRaises(q.QualificationError):
+                checks.validate_evidence(tool,self.sim,name,path.parent,dict(row,**changes),q.verify_file)
+        for missing in ('capture','evidence','argv'):
+            broken=dict(row); broken.pop(missing)
+            with self.subTest(missing=missing),self.assertRaises(q.QualificationError):
+                checks.validate_evidence(tool,self.sim,name,path.parent,broken,q.verify_file)
+        with patch.object(checks,'capture_metrics',return_value=dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=11)), self.assertRaisesRegex(q.QualificationError,'pixel evidence'):
+            q.verify_qualification(tool,self.sim,path)
+
+    def test_native_and_exact_hdl_require_consistent_metrics(self):
+        native='vga-test-bars-native'; row=self.check(tool,self.bars,native,self.root)
+        for broken in (dict(row,tests=4),dict(row,kind='hdl'),{k:v for k,v in row.items() if k!='tests'}):
+            with self.assertRaises(q.QualificationError):
+                checks.validate_evidence(tool,self.bars,native,self.root,broken,q.verify_file)
+        scene='raster-runtime-exact-hdl'; row=self.check(tool,self.raster,scene,self.root)
+        checks.validate_evidence(tool,self.raster,scene,self.root,row,q.verify_file)
+        for broken in (dict(row,pixels=1),dict(row,frames=22),{k:v for k,v in row.items() if k!='verifier_log'}):
+            with self.assertRaises(q.QualificationError):
+                checks.validate_evidence(tool,self.raster,scene,self.root,broken,q.verify_file)
+        root=tool.BUILD_ROOT/row['evidence_root']; log=root/'reload-cycle.log'; log.write_text('FAILED: no execution\n')
+        with self.assertRaisesRegex(q.QualificationError,'failure transcript'):
+            checks.validate_evidence(tool,self.raster,scene,self.root,dict(row,verifier_log=file_identity(log,root)),q.verify_file)
+
+    def test_exact_firmware_review_required_before_board_lease(self):
+        record=self.root/'record.json'; record.write_text(json.dumps({'target':self.blink.id}))
+        bit=self.root/'mock.bit'; bit.write_bytes(b'mock')
+        data,review=self.review(self.blink,record,bit)
+        item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['blink-visible'],uart_port=None,firmware_review=review)
+        plan=self.root/'plan.json'; plan_data=dict(schema=1,operator='test',serial='ABC',seconds=30,leave_volatile_running=True,items=[item])
+        def write(): plan.write_text(json.dumps(plan_data))
+        write()
+        with patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease') as lease:
+            with self.assertRaisesRegex(q.QualificationError,'confirmation'):
+                q.physical_batch(tool,plan,authorized=True)
+            for field in ('build_input_sha256','build_manifest_sha256','bitstream_sha256','recipe_sha256','qualification_sha256'):
+                item['firmware_review']=dict(review,**{field:'f'*64}); write()
+                with self.subTest(field=field),self.assertRaisesRegex(q.QualificationError,'stale'):
+                    q.physical_batch(tool,plan,authorized=True,confirm_firmware_review=True)
+            lease.assert_not_called()
+        item['firmware_review']=review; write()
+        with patch.object(q,'verify_qualification',return_value=(data,bit)):
+            _,prepared=q.load_plan(tool,plan,interactive=False,confirm_firmware_review=True)
+        self.assertEqual(prepared[0][0]['firmware_review'],review)
+        self.no_hardware.assert_not_called()
+
+    def external_fixture(self):
+        from copy import deepcopy
+        root=self.root/'supervised';root.mkdir()
+        record=self.root/'qualification.json';record.write_text(json.dumps({'target':self.raster.id}))
+        bit=self.root/'mock.bit';bit.write_bytes(b'mock bitstream')
+        data,review=self.review(self.raster,record,bit)
+        device=dict(idcode='0x0362d093',part='xc7a35tcpg236-1',ftdi_serial='ABC',mode='volatile-sram')
+        payload=root/'payload.bin';payload.write_bytes(b'0123456789abcdef')
+        operations=[dict(sequence=i+1,kind='flash-write',start=0x240000+i*16,length=16,payload_sha256=sha256(payload),effect=phase) for i,phase in enumerate(('scene-replaced','scene-restored','font-replaced','font-restored'))]
+        authorization=dict(schema=1,target=self.raster.id,test='live-asset-replacement',qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),device=device,operator='test operator',authorized_at='2026-12-01T00:01:00Z',expires_at='2026-12-01T00:11:00Z',lease_id='mock lease',operations=operations,initial_state='original assets',expected_final_state='original assets restored; authorized journal appended',firmware_review=review)
+        def write(name,value):
+            path=root/(name+'.json');path.write_text(json.dumps(value));return file_identity(path,root)
+        evidence={'authorization':write('authorization',authorization)}
+        executed=[]
+        for op in operations:
+            log=root/('operation-'+str(op['sequence'])+'.log');log.write_text('mock operation completed')
+            result=dict(operation=op,status='passed',log=file_identity(log,root),payload=file_identity(payload,root))
+            executed.append(dict(op,status='passed',evidence=write('operation-'+str(op['sequence']),result)))
+        attestations=[dict(phase=op['effect'],operator=authorization['operator'],observed_at=f'2026-12-01T00:0{i+3}:00Z',observation='mock observed transition',verdict='passed') for i,op in enumerate(operations)]
+        report=dict(schema=1,authorization_sha256=evidence['authorization']['sha256'],qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),device=device,operator=authorization['operator'],lease_id=authorization['lease_id'],started_at='2026-12-01T00:02:00Z',finished_at='2026-12-01T00:07:00Z',operations=executed,initial_state=authorization['initial_state'],final_state=authorization['expected_final_state'],restored=True,attestations=attestations,evidence=evidence,verdict='passed')
+        evidence['lease']=write('lease',dict(lease_id=report['lease_id'],operator=report['operator'],device=device,acquired_at='2026-12-01T00:01:30Z',released_at='2026-12-01T00:07:30Z'))
+        evidence['device']=write('device',dict(device=device,bitstream_sha256=sha256(bit),configuration_done=True))
+        evidence['execution']=write('execution',{k:report[k] for k in ('operations','verdict','initial_state','final_state','restored')})
+        evidence['operator-observations']=write('observations',attestations)
+        for phase,index in (('initial',b'\xff'*65536),('final',payload.read_bytes()*4+b'\xff'*(65536-64))):
+            def raw(name,content):
+                path=root/(phase+'-'+name+'.bin');path.write_bytes(content);return file_identity(path,root)
+            assets=dict(scene=raw('scene',b'scene data'),font=raw('font',b'font data'))
+            evidence[phase+'-readback']=write(phase,dict(assets=assets,index=raw('index',index),expected_index=raw('expected-index',index)))
+        report_path=root/'report.json';report_path.write_text(json.dumps(report))
+        return root,record,bit,data,authorization,report,report_path,write
+
+    def test_supervised_destructive_record_and_complete_promotion(self):
+        import qualification_external as ext
+        root,record,bit,data,authorization,report,report_path,_=self.external_fixture()
+        with patch.object(q,'verify_qualification',return_value=(data,bit)),patch.object(p,'board_lease') as lease:
+            with self.assertRaisesRegex(q.QualificationError,'explicit confirmation'):
+                ext.record_external(tool,record,report_path,confirmed=False)
+            self.assertEqual(ext.record_external(tool,record,report_path,confirmed=True),0)
+            lease.assert_not_called()
+        external=next((tool.BUILD_ROOT/'external-physical-qualification').rglob('external.json'))
+        test,evidence=ext.verify_external(tool,self.raster,data,record,external)
+        self.assertEqual(test.id,'live-asset-replacement');self.assertEqual(evidence['status'],'passed')
+        # Construct an independent nondestructive session with the same artifact.
+        physical_root=self.root/'physical';physical_root.mkdir();target_dir=physical_root/self.raster.id.replace('/','__');target_dir.mkdir()
+        for name in ('detect','load'):(target_dir/(name+'.log')).write_text('mock evidence')
+        tests=json.loads(json.dumps(q.physical_tests(self.raster)))
+        tests['cold-boot-display'].update(status='passed',attestation=dict(operator='test operator',observed_at='2026-12-01T00:00:00Z',observation='mock cold boot',verdict='passed'))
+        item=dict(qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['cold-boot-display'],firmware_review=authorization['firmware_review'],flash_register_authorization=p.QUAD_ENABLE_SCOPE)
+        device=dict(authorization['device'],detect_log=file_identity(target_dir/'detect.log',target_dir),load_log=file_identity(target_dir/'load.log',target_dir))
+        session=dict(schema=1,attempt_id='mock-session',finished_at='2026-12-01T00:01:00Z',status='pending',operator='test operator',authorization=dict(items=[item],serial='ABC'),firmware_review_confirmed=True,flash_register_authorized=True,targets=[dict(target=self.raster.id,qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),status='pending',tests=tests,device=device)])
+        physical_record=physical_root/'physical.json';physical_record.write_text(json.dumps(session))
+        source=dict(commit='a'*40,dirty=False,input_sha256='b'*64)
+        data.update(source=source,attempt_id='mock-qualification',behavioral={'status':'passed','checks':{}},physical=q.physical_tests(self.raster))
+        data['build']['source']['commit']='a'*40
+        workspace=tool.ROOT.parent.parent
+        with tempfile.TemporaryDirectory(dir=workspace) as tmp:
+            fixture=Path(tmp)/'target.toml';fixture.write_bytes(self.raster.path.read_bytes());recipe=replace(self.raster,path=fixture)
+            registry=Mock();registry.resolve.return_value=recipe
+            with patch.object(q,'verify_qualification',return_value=(data,bit)),patch.object(q,'identity',return_value=source),patch.object(q,'discover_recipes',return_value=registry),patch('build_manifest.git_bytes',return_value=b'commit'):
+                self.assertEqual(q.promote(tool,record,physical_record,[external]),0)
+                baseline=json.loads(next((fixture.parent/'baselines').glob('*.json')).read_text())
+                self.assertEqual(baseline['physical']['status'],'passed')
+                self.assertEqual(baseline['physical']['tests']['live-asset-replacement']['status'],'passed')
+        self.no_hardware.assert_not_called();self.no_uart.assert_not_called()
+        # Reuse revalidates the copied evidence, not the original report alone.
+        (external.parent/'final.json').write_text('{}')
+        with self.assertRaisesRegex(q.QualificationError,'identity mismatch'):
+            ext.verify_external(tool,self.raster,data,record,external)
+
+    def test_supervised_destructive_rejects_incomplete_or_unauthorized_evidence(self):
+        from copy import deepcopy
+        import qualification_external as ext
+        root,record,bit,data,authorization,report,_,write=self.external_fixture()
+        def verify(a,r):return ext.validate(tool,self.raster,data,record,a,r,root,q.verify_file)
+        verify(authorization,report)
+        for change in ('out-of-scope','different-operation','missing-attestation','wrong-device','not-restored','failed-transition','wrong-lease','missing-readback','outside-window'):
+            a,r=deepcopy(authorization),deepcopy(report)
+            if change=='out-of-scope':a['operations'][0]['start']=0
+            elif change=='different-operation':r['operations'][0]['payload_sha256']='f'*64
+            elif change=='missing-attestation':r['attestations'].pop()
+            elif change=='wrong-device':r['device']['ftdi_serial']='DIFFERENT'
+            elif change=='not-restored':r['restored']=False
+            elif change=='failed-transition':r['attestations'][0]['verdict']='failed'
+            elif change=='wrong-lease':r['lease_id']='wrong'
+            elif change=='missing-readback':r['evidence'].pop('final-readback')
+            elif change=='outside-window':r['finished_at']='2026-12-01T00:12:00Z'
+            with self.subTest(change=change),self.assertRaises(q.QualificationError):verify(a,r)
+        r=deepcopy(report)
+        final=json.loads((root/'final.json').read_text());bad=root/'bad-scene.bin';bad.write_bytes(b'wrong scene')
+        final['assets']['scene']=file_identity(bad,root)
+        r['evidence']['final-readback']=write('bad-final',final)
+        with self.assertRaisesRegex(q.QualificationError,'original assets'):verify(authorization,r)
+        r=deepcopy(report)
+        final=json.loads((root/'final.json').read_text());wrong=root/'wrong-index.bin';wrong.write_bytes(b'X'*65536);expected=root/'wrong-expected.bin';expected.write_bytes(wrong.read_bytes())
+        final.update(index=file_identity(wrong,root),expected_index=file_identity(expected,root))
+        r['evidence']['final-readback']=write('bad-journal',final)
+        with self.assertRaisesRegex(q.QualificationError,'journal differs'):verify(authorization,r)
+        (root/'payload.bin').write_bytes(b'corrupt payload')
+        with self.assertRaisesRegex(q.QualificationError,'identity mismatch'):verify(authorization,report)
+
 
     def test_legacy_cli_cannot_authorize_physical(self):
         result=subprocess.run([sys.executable,str(ROOT/'fpgatool.py'),'qualify-physical','--plan','missing.json'],capture_output=True,text=True)
