@@ -57,8 +57,10 @@ class QualificationTests(unittest.TestCase):
             root=tool.BUILD_ROOT/'basys3'/(directory.name+'_hdl'); root.mkdir(parents=True)
             verifier=root/'reload-cycle.log'; verifier.write_text(text)
             return dict(kind='hdl',argv=['mock'],log=file_identity(log,directory),**checks.scene_metrics(text),evidence_root=root.relative_to(tool.BUILD_ROOT).as_posix(),verifier_log=file_identity(verifier,root))
-        log.write_text('Ran 3 tests in 0.01s\nOK\n')
-        return {'kind': 'native', 'tests': 3, 'argv':['mock'], 'log': file_identity(log, directory)}
+        identities=sorted(checks.native_ids(name))
+        log.write_text(''.join(f'{identity.rsplit(".",1)[-1]} ({identity}) ... ok\n' for identity in identities)+f'Ran {len(identities)} tests in 0.01s\nOK\n')
+        argv,_=checks.native_invocation(tool,recipe,name)
+        return {'kind': 'native', 'tests': len(identities), 'argv':checks.normalized_argv(tool,argv), 'log': file_identity(log, directory)}
 
     def review(self, recipe, record, bit):
         data={'source':{'dirty':False},'recipe_sha256':sha256(recipe.path),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
@@ -125,8 +127,8 @@ class QualificationTests(unittest.TestCase):
             checks.run_check(tool, self.sim, 'unknown', self.root)
         for output in ['Ran 0 tests in 0s\nOK', 'Ran 2 tests in 0s\nOK (skipped=1)', 'Ran 1 test in 0s\nFAILED', 'OK']:
             with self.subTest(output=output), self.assertRaises(q.QualificationError):
-                checks.unittest_evidence(output)
-        self.assertEqual(checks.unittest_evidence('Ran 1 test in 0s\nOK'), {'tests':1})
+                checks.unittest_evidence(output,{'sample.Example.test_one'})
+        self.assertEqual(checks.unittest_evidence('test_one (sample.Example.test_one) ... ok\nRan 1 test in 0s\nOK',{'sample.Example.test_one'}), {'tests':1})
 
     def test_physical_authorization_is_explicit(self):
         with patch.object(q, 'load_plan') as load:
@@ -312,6 +314,61 @@ class QualificationTests(unittest.TestCase):
         with patch.object(checks,'capture_metrics',return_value=dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=11)), self.assertRaisesRegex(q.QualificationError,'pixel evidence'):
             q.verify_qualification(tool,self.sim,path)
 
+    def test_native_registry_matches_source_and_real_unittest_output(self):
+        import ast, io
+        for check, classes in checks.NATIVE_METHODS.items():
+            for identity, methods in classes.items():
+                module, name = identity.rsplit('.', 1)
+                root = ROOT/'tests' if check == 'vga-test-bars-native' else ROOT.parent.parent/'projects/raster-engine'
+                source = root/(module.replace('.', '/')+'.py')
+                tree = ast.parse(source.read_text())
+                cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == name)
+                declared = {node.name for node in cls.body if isinstance(node, ast.FunctionDef) and node.name.startswith('test_')}
+                self.assertEqual(declared, set(methods), identity)
+        class Example(unittest.TestCase):
+            def test_one(self):
+                self.assertTrue(True)
+            def test_two(self):
+                self.assertTrue(True)
+        # Registered suites use module-level classes, not local <locals> IDs.
+        Example.__qualname__ = "Example"
+        suite=unittest.defaultTestLoader.loadTestsFromTestCase(Example)
+        expected={test.id() for test in suite}
+        stream=io.StringIO()
+        result=unittest.TextTestRunner(stream=stream,verbosity=2).run(suite)
+        self.assertTrue(result.wasSuccessful())
+        self.assertEqual(checks.unittest_evidence(stream.getvalue(),expected),{'tests':2})
+
+    def test_unrelated_native_transcript_fails_initial_qualification(self):
+        def unrelated(t,r,name,directory):
+            log=directory/(name+'.log')
+            log.write_text('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n')
+            argv,_=checks.native_invocation(t,r,name)
+            return dict(kind='native',tests=1,argv=checks.normalized_argv(t,argv),log=file_identity(log,directory))
+        with patch.object(q.targets,'build_target',side_effect=ValueError('not built')),patch.object(q,'run_check',side_effect=unrelated):
+            _,data=q.qualify_one(tool,self.bars)
+        self.assertEqual(data['behavioral']['status'],'failed')
+        self.assertFalse(q.software_passed(data))
+
+    def test_native_identity_and_invocation_are_mandatory(self):
+        for name,(target,_) in checks.NATIVE.items():
+            recipe=self.registry.resolve(target)
+            row=self.check(tool,recipe,name,self.root)
+            log=self.root/(name+'.log'); original=log.read_text()
+            lines=original.splitlines(); expected=checks.native_ids(name)
+            checks.validate_evidence(tool,recipe,name,self.root,row,q.verify_file)
+            for argv in (['unrelated','test'],row['argv'][:-1],row['argv']+['--unexpected']):
+                with self.subTest(check=name,argv=argv),self.assertRaisesRegex(q.QualificationError,'native invocation'):
+                    checks.validate_evidence(tool,recipe,name,self.root,dict(row,argv=argv),q.verify_file)
+            for output in ('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n', '\n'.join(lines[1:]), '\n'.join([lines[0],*lines]), original.replace(' ... ok',' ...',1), original.replace(' ... ok',' ... skipped',1), original.replace(' ... ok',' ... FAIL',1), original.replace('Ran 6 tests','Ran 5 tests'), original+'OK\n'):
+                log.write_text(output)
+                with self.subTest(check=name,output=output),self.assertRaises(q.QualificationError):
+                    checks.validate_evidence(tool,recipe,name,self.root,dict(row,log=file_identity(log,self.root)),q.verify_file)
+            diagnostic=original.replace(' ... ok',' ... diagnostic output\nok',1)
+            log.write_text(diagnostic)
+            checks.validate_evidence(tool,recipe,name,self.root,dict(row,log=file_identity(log,self.root)),q.verify_file)
+            log.write_text(original)
+
     def test_native_and_exact_hdl_require_consistent_metrics(self):
         native='vga-test-bars-native'; row=self.check(tool,self.bars,native,self.root)
         for broken in (dict(row,tests=4),dict(row,kind='hdl'),{k:v for k,v in row.items() if k!='tests'}):
@@ -352,7 +409,7 @@ class QualificationTests(unittest.TestCase):
         from copy import deepcopy
         root=self.root/'supervised';root.mkdir()
         record=self.root/'qualification.json';record.write_text(json.dumps({'target':self.raster.id}))
-        bit=self.root/'mock.bit';bit.write_bytes(b'mock bitstream')
+        bit=self.root/'mock.bit';bit.write_bytes(b'xc7a35tcpg236-1'+bytes.fromhex('aa995566300180010362d093'))
         data,review=self.review(self.raster,record,bit)
         device=dict(idcode='0x0362d093',part='xc7a35tcpg236-1',ftdi_serial='ABC',mode='volatile-sram')
         payload=root/'payload.bin';payload.write_bytes(b'0123456789abcdef')
@@ -393,12 +450,14 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(test.id,'live-asset-replacement');self.assertEqual(evidence['status'],'passed')
         # Construct an independent nondestructive session with the same artifact.
         physical_root=self.root/'physical';physical_root.mkdir();target_dir=physical_root/self.raster.id.replace('/','__');target_dir.mkdir()
-        for name in ('detect','load'):(target_dir/(name+'.log')).write_text('mock evidence')
+        (target_dir/'detect.log').write_text('index 0:\n idcode 0x362d093\n')
+        (target_dir/'volatile-load.log').write_text('Load SRAM: 100.00%\nDone\nir: 1 isc_done 1 isc_ena 0 init 1 done 1\n')
+        snapshot=target_dir/bit.name;snapshot.write_bytes(bit.read_bytes())
         tests=json.loads(json.dumps(q.physical_tests(self.raster)))
         tests['cold-boot-display'].update(status='passed',attestation=dict(operator='test operator',observed_at='2026-12-01T00:00:00Z',observation='mock cold boot',verdict='passed'))
         item=dict(qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['cold-boot-display'],firmware_review=authorization['firmware_review'],flash_register_authorization=p.QUAD_ENABLE_SCOPE)
-        device=dict(authorization['device'],detect_log=file_identity(target_dir/'detect.log',target_dir),load_log=file_identity(target_dir/'load.log',target_dir))
-        session=dict(schema=1,attempt_id='mock-session',finished_at='2026-12-01T00:01:00Z',status='pending',operator='test operator',authorization=dict(items=[item],serial='ABC'),firmware_review_confirmed=True,flash_register_authorized=True,targets=[dict(target=self.raster.id,qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),status='pending',tests=tests,device=device)])
+        device=dict(authorization['device'],detect_log=file_identity(target_dir/'detect.log',target_dir),load_log=file_identity(target_dir/'volatile-load.log',target_dir))
+        session=dict(schema=1,attempt_id='mock-session',finished_at='2026-12-01T00:01:00Z',status='pending',operator='test operator',authorization=dict(items=[item],serial='ABC'),firmware_review_confirmed=True,flash_register_authorized=True,targets=[dict(target=self.raster.id,qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),status='pending',tests=tests,device=device,programmed_bitstream=file_identity(snapshot,target_dir))])
         physical_record=physical_root/'physical.json';physical_record.write_text(json.dumps(session))
         source=dict(commit='a'*40,dirty=False,input_sha256='b'*64)
         data.update(source=source,attempt_id='mock-qualification',behavioral={'status':'passed','checks':{}},physical=q.physical_tests(self.raster))
@@ -408,10 +467,34 @@ class QualificationTests(unittest.TestCase):
             fixture=Path(tmp)/'target.toml';fixture.write_bytes(self.raster.path.read_bytes());recipe=replace(self.raster,path=fixture)
             registry=Mock();registry.resolve.return_value=recipe
             with patch.object(q,'verify_qualification',return_value=(data,bit)),patch.object(q,'identity',return_value=source),patch.object(q,'discover_recipes',return_value=registry),patch('build_manifest.git_bytes',return_value=b'commit'):
+                from copy import deepcopy
+                for name,contents in (('detect.log','mock evidence'),('detect.log','index 0:\n idcode 0x12345678\n'),('detect.log','index 0:\n idcode 0x362d093\nindex 1:\n idcode 0x362d093\n'),('volatile-load.log','mock evidence'),('volatile-load.log','isc_done 1 done 1\nisc_done 0 done 0\n'),('volatile-load.log','isc_done 1 done 1\nERROR: failed\n')):
+                    path=target_dir/name; original=path.read_bytes();path.write_text(contents)
+                    bad=deepcopy(session);bad['targets'][0]['device']['detect_log' if name=='detect.log' else 'load_log']=file_identity(path,target_dir)
+                    physical_record.write_text(json.dumps(bad))
+                    with self.subTest(contents=contents),self.assertRaises(q.QualificationError):
+                        q.promote(tool,record,physical_record,[external])
+                    path.write_bytes(original)
+                for change in ('missing-snapshot','wrong-snapshot','wrong-part','different-device','missing-transcript'):
+                    bad=deepcopy(session);row=bad['targets'][0]
+                    if change=='missing-snapshot':row.pop('programmed_bitstream')
+                    elif change=='wrong-snapshot':
+                        snapshot.write_bytes(b'different bitstream');row['programmed_bitstream']=file_identity(snapshot,target_dir)
+                    elif change=='wrong-part':row['device']['part']='wrong'
+                    elif change=='missing-transcript':row['device'].pop('load_log')
+                    elif change=='different-device':
+                        row['device']['ftdi_serial']='OTHER';bad['authorization']['serial']='OTHER'
+                    physical_record.write_text(json.dumps(bad))
+                    with self.subTest(change=change),self.assertRaises(q.QualificationError):
+                        q.promote(tool,record,physical_record,[external])
+                    snapshot.write_bytes(bit.read_bytes())
+                physical_record.write_text(json.dumps(session))
                 self.assertEqual(q.promote(tool,record,physical_record,[external]),0)
                 baseline=json.loads(next((fixture.parent/'baselines').glob('*.json')).read_text())
                 self.assertEqual(baseline['physical']['status'],'passed')
                 self.assertEqual(baseline['physical']['tests']['live-asset-replacement']['status'],'passed')
+                self.assertEqual(baseline['physical']['device']['ftdi_serial'],'ABC')
+                self.assertEqual(baseline['physical']['programmed_bitstream']['sha256'],sha256(bit))
         self.no_hardware.assert_not_called();self.no_uart.assert_not_called()
         # Reuse revalidates the copied evidence, not the original report alone.
         (external.parent/'final.json').write_text('{}')

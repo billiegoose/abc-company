@@ -105,6 +105,32 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
         raise QualificationError('invalid FTDI serial')
 
 
+def programmer_text(text):
+    text = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', text)
+    if re.search(r'(?i)\b(error|failed|failure)\b', text):
+        raise QualificationError('programmer reported failure')
+    return text
+
+
+def validate_detection(text):
+    text = programmer_text(text)
+    ids = re.findall(r'(?im)^\s*(?:index\s+\d+\s*:\s*)?idcode\s*[:=]?\s*(?:0x)?([0-9a-f]+)\b', text)
+    if len(ids) != 1 or int(ids[0], 16) != 0x0362D093:
+        raise QualificationError('JTAG did not identify exactly one expected XC7A35T device')
+    return '0x0362d093'
+
+
+def validate_configuration(text):
+    text = programmer_text(text)
+    # Require one unambiguous configuration status report. A successful line
+    # cannot conceal a later contradictory report or an unset DONE flag.
+    status = [line for line in text.splitlines() if re.search(r'(?i)\bisc_done\b',line)]
+    if (len(status) != 1 or re.findall(r'(?i)\bisc_done\s+([01])\b',status[0]) != ['1'] or
+            re.findall(r'(?i)\bdone\s+([01])\b',status[0]) != ['1'] or
+            re.search(r'(?im)\bdone\s+0\b',text)):
+        raise QualificationError('volatile configuration lacks unambiguous FPGA DONE evidence')
+
+
 def transcript(argv, directory, name, deadline):
     log = directory/(name+'.log')
     remaining = deadline-time.monotonic()
@@ -112,10 +138,7 @@ def transcript(argv, directory, name, deadline):
         raise QualificationError('physical authorization deadline expired')
     with log.open('x') as stream:
         subprocess.run(argv, stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=remaining)
-    text = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', log.read_text(errors='replace'))
-    if re.search(r'(?i)\b(error|failed|failure)\b', text):
-        raise QualificationError(f'programmer reported failure; see {log}')
-    return text, file_identity(log, directory)
+    return programmer_text(log.read_text(errors='replace')), file_identity(log, directory)
 
 
 def load(tool, recipe, bitstream, directory, serial, deadline):
@@ -125,15 +148,42 @@ def load(tool, recipe, bitstream, directory, serial, deadline):
     if serial:
         prefix += ['--ftdi-serial', serial]
     detected, detect_log = transcript(prefix+['--detect'], directory, 'detect', deadline)
-    # Match a single device report, not arbitrary mentions of a supported part.
-    ids = re.findall(r'(?im)^\s*(?:index\s+\d+\s*:\s*)?idcode\s*[:=]?\s*(?:0x)?([0-9a-f]+)\b', detected)
-    if len(ids) != 1 or int(ids[0], 16) != 0x0362D093:
-        raise QualificationError('JTAG did not identify exactly one expected XC7A35T device')
+    idcode = validate_detection(detected)
     loaded, load_log = transcript(prefix+command[3:], directory, 'volatile-load', deadline)
-    if not re.search(r'(?im)\bisc_done\s+1\b[^\n]*\bdone\s+1\b', loaded):
-        raise QualificationError('volatile configuration lacks FPGA DONE evidence')
-    return {'idcode': '0x0362d093', 'part': board['fpga']['part'], 'mode': 'volatile-sram',
+    validate_configuration(loaded)
+    return {'idcode': idcode, 'part': board['fpga']['part'], 'mode': 'volatile-sram',
             'detect_log': detect_log, 'load_log': load_log}
+
+
+def device_identity(device):
+    fields = ('idcode','part','mode','ftdi_serial')
+    if not isinstance(device,dict) or not all(k in device for k in fields):
+        raise QualificationError('missing verified device identity')
+    return {k:device[k] for k in fields}
+
+
+def verify_loaded_device(tool, recipe, directory, device, snapshot, serial, artifact, verify_file):
+    from implementation import acceptance
+    expected = {'idcode':'0x0362d093','part':tool.board_config(recipe.board)['fpga']['part'],
+                'mode':'volatile-sram','ftdi_serial':serial}
+    if (not isinstance(serial,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',serial) or device_identity(device) != expected):
+        raise QualificationError('missing verified device identity')
+    if not isinstance(snapshot,dict) or not {'path','sha256','bytes'} <= snapshot.keys():
+        raise QualificationError('missing retained programmed bitstream snapshot')
+    bit = verify_file(directory,snapshot)
+    if snapshot['sha256'] != artifact['sha256'] or bit.suffix != '.bit' or bit.parent != directory:
+        raise QualificationError('programmed bitstream snapshot differs from authorized artifact')
+    if 'bytes' in artifact and snapshot['bytes'] != artifact['bytes']:
+        raise QualificationError('programmed bitstream snapshot size differs')
+    acceptance.check_device(bit,expected['part'])
+    for key,name,validator in (('detect_log','detect.log',validate_detection),('load_log','volatile-load.log',validate_configuration)):
+        if not isinstance(device.get(key),dict):
+            raise QualificationError('missing physical programmer transcript')
+        log = verify_file(directory,device[key])
+        if log != directory/name:
+            raise QualificationError('wrong physical programmer transcript identity')
+        validator(log.read_text(errors='replace'))
+    return expected
 
 
 def uart_echo(serial, port, deadline):

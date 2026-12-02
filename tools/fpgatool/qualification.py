@@ -395,6 +395,8 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     atomic_json(path, result)
                     row['device'] = physical.load(tool, recipe, snapshot, target_dir, plan['serial'], deadline)
                     row['device']['ftdi_serial'] = plan['serial']
+                    row['programmed_bitstream'] = file_identity(snapshot, target_dir)
+                    require(row['programmed_bitstream']['sha256'] == item['bitstream_sha256'], 'programmed bitstream snapshot changed during load')
                     result['final_state'] = {'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'mode': 'volatile-sram; left running', 'flash_state': 'quad-enable configuration may have been set; asset writes not authorized' if recipe.id == 'raster-engine/runtime' else 'no flash operation requested'}
                     for test in active:
                         test_row = row['tests'][test.id]
@@ -467,13 +469,12 @@ def promote(tool, record, physical_record=None, external_records=()):
                     a = test.get('assertion', {})
                     require(a.get('assertion') == 'uart-echo' and a.get('sent_hex') == a.get('received_hex') == b'ANANA!'.hex(), 'missing physical assertion evidence')
         require(row['status'] == aggregate(row['tests'].values()), 'physical aggregate mismatch')
-        if any(test['status'] == 'passed' for test in row['tests'].values()):
-            device = row['device']
-            require(device['idcode'] == '0x0362d093' and device['mode'] == 'volatile-sram' and device['ftdi_serial'] == session['authorization']['serial'], 'missing verified device identity')
+        if row.get('device') is not None or any(test['status'] == 'passed' for test in row['tests'].values()):
             target_dir = physical_record.parent/recipe.id.replace('/', '__')
-            for name in ('detect_log', 'load_log'):
-                verify_file(target_dir, device[name])
+            physical.verify_loaded_device(tool, recipe, target_dir, row.get('device'), row.get('programmed_bitstream'),
+                                          session['authorization']['serial'], data['build']['artifact'], verify_file)
         physical_status = {'status': row['status'], 'tests': row['tests'], 'device': row.get('device'),
+                           'programmed_bitstream': row.get('programmed_bitstream'),
                            'session': file_identity(physical_record, physical_record.parent), 'session_id': session['attempt_id']}
     if external_records:
         from qualification_external import verify_external
@@ -482,6 +483,11 @@ def promote(tool, record, physical_record=None, external_records=()):
         for external_record in external_records:
             test, evidence = verify_external(tool, recipe, data, record, external_record)
             require(test.id not in seen and physical_status['tests'][test.id]['status'] == 'pending', 'duplicate destructive test evidence')
+            device = physical.device_identity(evidence['execution']['device'])
+            previous = physical_status.get('device')
+            require(previous is None or physical.device_identity(previous) == device, 'combined physical evidence refers to different devices')
+            if previous is None:
+                physical_status['device'] = device
             seen.add(test.id)
             physical_status['tests'][test.id].update(evidence)
         physical_status['status'] = aggregate(physical_status['tests'].values())

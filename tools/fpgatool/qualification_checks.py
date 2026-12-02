@@ -20,6 +20,56 @@ NATIVE = {
 }
 
 
+# Reviewed explicit method identities: changes to the selected suites require
+# a corresponding review of this contract. Do not import hardware test modules
+# in the host verifier (their native dependencies live in the pinned container).
+NATIVE_METHODS = {
+    'vga-test-bars-native': {
+        'test_vga_test_bars.VgaTestBarsTests': (
+            'test_seven_even_bars_in_color_order', 'test_640_bar_boundaries_are_unchanged',
+            'test_blanking_and_sync_passthrough', 'test_marker_edges_and_center_x',
+            'test_factories_do_not_share_dimensions', 'test_invalid_geometry_rejected'),
+    },
+    'raster-runtime-font-native': {
+        'fpga.test_runtime_font.RuntimeFontTests': (
+            'test_boot_and_relocated_font', 'test_invalid_candidate_does_not_overwrite_active_font'),
+        'fpga.test_font_ram_commit.FontRamCommitTests': (
+            'test_cold_boot_and_compatible_hot_replacement', 'test_incompatible_candidate_never_retires',
+            'test_wrong_response_address_fails_closed', 'test_missing_response_fails_closed'),
+    },
+    'raster-runtime-scene-native': {
+        'fpga.test_scene_reload.ReloadAcknowledgementTests': (
+            'test_mailbox_waits_for_both_clients_and_counts_one_activation',),
+        'fpga.test_scene_reload.SceneReloadTests': (
+            'test_scene_length_mismatch_rejected_before_any_scene_writes', 'test_boot_selective_reload_and_preflight_failure'),
+        'fpga.test_staged_rounded_assets.StagedRoundedAssetTests': (
+            'test_single_flash_pass_and_maximum_length_vbi_commit', 'test_noop_and_bad_candidate_keep_old_scene',
+            'test_ram_consumer_rejects_wrong_response_address_before_copy'),
+    },
+}
+
+
+def native_ids(check):
+    return {cls+'.'+method for cls, methods in NATIVE_METHODS[check].items() for method in methods}
+
+
+def native_invocation(tool, recipe, check):
+    target, names = NATIVE[check]
+    require(recipe.id == target, f'{check} is not registered for {recipe.id}')
+    root = tool.ROOT
+    if recipe.owner == 'fpgatool':
+        return [str(root/'test.sh'), *names], root
+    raster = root.parent.parent/'projects/raster-engine'
+    argv = [sys.executable, str(raster/'scripts/test.py'), '--hardware']
+    for name in names:
+        argv.extend(['--native-test', name])
+    return argv, raster
+
+
+def normalized_argv(tool, argv):
+    return [str(arg).replace(str(tool.ROOT.parent.parent), '${WORKSPACE}') for arg in argv]
+
+
 def execute(argv, cwd, log):
     env = dict(os.environ)
     env.pop('FPGATOOL_FONT_RELOAD_CAPTURE', None)
@@ -41,12 +91,45 @@ def successful_transcript(text):
             'failure transcript cannot qualify')
 
 
-def unittest_evidence(text):
+def unittest_evidence(text, expected):
+    """Require every registered test to finish exactly once in verbose output.
+
+    unittest writes the header before calling a test; diagnostics may therefore
+    intervene between the ellipsis and the standalone completion marker.
+    """
     successful_transcript(text)
-    counts = re.findall(r'^Ran (\d+) tests? in ', text, re.M)
-    if len(counts) != 1 or int(counts[0]) == 0 or not re.search(r'^OK\s*$', text, re.M) or re.search(r'\.\.\. (?:skipped|expected failure|unexpected success)\b', text):
-        raise QualificationError('missing successful, non-skipped unittest evidence')
-    return {'tests': int(counts[0])}
+    completed = set()
+    pending = None
+    summary = False
+    final = False
+    for line in text.splitlines():
+        header = re.match(r'^(test_\w+) \(([\w.]+)\) \.\.\.(.*)$', line)
+        if header:
+            method, identity, tail = header.groups()
+            require(not summary and pending is None and identity.rsplit('.',1)[-1] == method and identity in expected and identity not in completed,
+                    'unexpected, duplicate or incomplete native test identity')
+            pending = identity
+            if tail.strip() == 'ok':
+                completed.add(pending); pending = None
+            elif re.match(r'^\s*(?:FAIL|ERROR|skipped|expected failure|unexpected success)\b', tail):
+                raise QualificationError('native test did not pass')
+            continue
+        if line.strip() == 'ok':
+            require(not summary and pending is not None, 'unmatched native completion marker')
+            completed.add(pending); pending = None
+            continue
+        count = re.match(r'^Ran (\d+) tests? in ', line)
+        if count:
+            require(not summary and pending is None and completed == expected and int(count[1]) == len(expected), 'incomplete native suite or inconsistent test count')
+            summary = True
+            continue
+        if re.match(r'^OK(?:\s|$)', line):
+            require(summary and not final and line.strip() == 'OK', 'invalid native test verdict')
+            final = True
+        elif re.match(r'^test_\w+ \(', line) or re.match(r'^\s*\.\.\. (?:FAIL|ERROR|skipped|expected failure|unexpected success)', line):
+            raise QualificationError('incomplete or unsuccessful native result')
+    require(bool(expected) and summary and final and completed == expected and pending is None, 'missing successful complete native suite evidence')
+    return {'tests': len(completed)}
 
 
 def scene_metrics(text):
@@ -82,7 +165,9 @@ def validate_evidence(tool, recipe, check, directory, row, verify_file):
     common = {'kind','log','argv','status'}
     if check in NATIVE and NATIVE[check][0] == recipe.id:
         require(row['kind'] == 'native' and set(row) - common == {'tests'}, 'incomplete native evidence schema')
-        require(type(row['tests']) is int and row['tests'] == unittest_evidence(text)['tests'], 'native test count differs from transcript')
+        argv, _ = native_invocation(tool, recipe, check)
+        require(row['argv'] == normalized_argv(tool, argv), 'native invocation differs from registered suite')
+        require(type(row['tests']) is int and row['tests'] == unittest_evidence(text, native_ids(check))['tests'], 'native test count differs from transcript')
     elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
         keys = {'writes','frames','black_frames','pixels'}
         require(row['kind'] == 'hdl' and set(row)-common == keys|{'evidence_root','verifier_log'}, 'incomplete exact HDL evidence schema')
@@ -116,16 +201,8 @@ def run_check(tool, recipe, check, directory):
     raster = workspace/'projects/raster-engine'
     log = directory/(check+'.log')
     if check in NATIVE:
-        target, names = NATIVE[check]
-        if recipe.id != target:
-            raise QualificationError(f'{check} is not registered for {recipe.id}')
-        if recipe.owner == 'fpgatool':
-            argv, cwd = [str(root/'test.sh'), *names], root
-        else:
-            argv, cwd = [sys.executable, str(raster/'scripts/test.py'), '--hardware'], raster
-            for name in names:
-                argv.extend(['--native-test', name])
-        result = {'kind': 'native', **unittest_evidence(execute(argv, cwd, log))}
+        argv, cwd = native_invocation(tool, recipe, check)
+        result = {'kind': 'native', **unittest_evidence(execute(argv, cwd, log), native_ids(check))}
     elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
         name = directory.name + '_hdl'
         argv = [sys.executable, str(raster/'scripts/verify_runtime_scene_reload.py'), name]
@@ -153,7 +230,7 @@ def run_check(tool, recipe, check, directory):
                   'capture': capture, 'evidence': [file_identity(p, directory) for p in (directory/'capture.json', image, directory/'pixel-check.json', directory/'control/frame.png', directory/'control/capture.json')]}
     else:
         raise QualificationError(f'unsupported behavioral check: {recipe.id}/{check}')
-    result['argv'] = [str(arg).replace(str(workspace), '${WORKSPACE}') for arg in argv]
+    result['argv'] = normalized_argv(tool, argv)
     result['log'] = file_identity(log, directory)
     return result
 
