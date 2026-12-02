@@ -137,8 +137,7 @@ resource checks before packing. A route report is not a physical test.
 
 `[qualification]` requires a `checks` array of stable software/HDL adapter IDs
 (which may be empty) and permits `fixtures` and `references` arrays of existing
-repository-relative files. These IDs are declarative references to the future
-qualification runner, not shell commands. The runner must reject unimplemented
+repository-relative files. These IDs are declarative references to the qualification runner, not shell commands. The runner must reject unimplemented
 checks, not count them as successful. Fixtures are separate from build inputs;
 references are historical evidence pointers, never a declaration that the new
 build passed. No ignored artifact or old bitstream is required for discovery.
@@ -157,7 +156,7 @@ unique local `id`, `kind`, `instructions`, `expected`, and explicit boolean
   human visual confirmation.
 
 The schema exposes `PhysicalTest.required_evidence`: `physical-automated` or
-`physical-human`. Neither accepts simulation evidence. The future qualification
+`physical-human`. Neither accepts simulation evidence. The qualification
 runner must record the physical observation separately against the exact
 programmed bitstream and test ID; it cannot satisfy these requirements by running
 software/HDL checks or merely following a historical reference.
@@ -167,7 +166,7 @@ a nondestructive test may not declare any. Each operation has `kind`
 (`flash-write` or `flash-erase`), `start` (byte address), `length` (byte count),
 and `effect` (plain-language description). The half-open address range must fit
 inside the board's user flash region; explicit erase permissions must cover whole
-erase blocks. A future runner must treat any implicit erase by a programmer as
+erase blocks. The runner must treat any implicit erase by a programmer as
 an erase operation too, and require a corresponding authorized scope.
 
 These declarations are **maximum requested scopes, never permission to act**.
@@ -176,7 +175,7 @@ destructive operations require separate approval of actual addresses, erase
 extent, content, effects and restoration. No discovery, build or software
 qualification action may program hardware or write flash. The raster recipe
 marks live asset replacement as destructive and cold boot from already-present
-assets as nondestructive. No physical test runner is introduced by this task.
+assets as nondestructive. See [named target qualification](qualification.md) for the supported software and bounded volatile physical commands. Destructive tests remain separately authorized supervised operations.
 
 ## Fast host validation
 
