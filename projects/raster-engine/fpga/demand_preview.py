@@ -1,11 +1,11 @@
 """Editor preview/inspector for the demand-driven contract, not a cycle model."""
 from fpga.demand import GLYPH_HEIGHT, Program, TextRenderer, execute, snapshot, visual_lines
-from fpga.font_v2 import load_font
+from fpga.font_v2 import load_scene_font
 from fpga.image import rgb444
 
 
 def rasterize(scene):
-    font = load_font()
+    font = load_scene_font(scene)
     texts, buffers = [], {}
     for text in scene.get('texts', []):
         pointer = str(text.get('buffer_ptr', ''))

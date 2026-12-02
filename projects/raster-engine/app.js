@@ -1,5 +1,6 @@
 /* Workspace controller: native local scene files and an independent simulator. */
 import {blankScene,canvasSize} from './scene.js';
+import {sceneFontId,setSceneFont} from './scene-fonts.js';
 import {prepareObjectEditorScene,setCanvasSize} from './scene-model.js';
 import {createSceneEditor} from './scene-editor.js';
 import {createSceneHistory} from './scene-history.js';
@@ -21,7 +22,9 @@ const saveAsButton=$('scene-save-as');
 const saveAsDialog=$('scene-save-as-dialog'),saveAsName=$('scene-save-as-name');
 const saveAsConfirm=$('scene-save-as-confirm');
 const resolutionPicker=$('scene-resolution');
+const fontPicker=$('scene-font');
 function syncResolutionUI(){
+  fontPicker.value=sceneFontId(scene);
   const {width,height}=canvasSize(scene);
   const value=`${width}x${height}`;
   for(const item of [...resolutionPicker.options])if(item.dataset.custom==='true')item.remove();
@@ -184,6 +187,10 @@ editor.setOnTextInput(sceneChanged);
 resolutionPicker.addEventListener('change',()=>{
   const [width,height]=resolutionPicker.value.split('x').map(Number);
   if(history.transaction(()=>setCanvasSize(scene,width,height)))editor.render();
+  syncResolutionUI();
+});
+fontPicker.addEventListener('change',()=>{
+  if(history.transaction(()=>setSceneFont(scene,fontPicker.value)))editor.render();
   syncResolutionUI();
 });
 newButton.addEventListener('click',newScene);

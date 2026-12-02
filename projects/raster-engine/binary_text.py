@@ -247,3 +247,28 @@ class TextSource:
                 bits |= (glyph_row(code, glyph_y) & ((1 << visible_width) - 1)) << origin
             history = (history + [(code, origin, meta)])[-2:]
         return bits, len(data)
+
+
+class RFV2TextSource:
+    """RFV2 visual-line wrapping and scanline ink for the reference compositor."""
+    def __init__(self, spec, buffers, font):
+        from fpga.demand import visual_lines, line_glyphs
+        source = TextSource.create(spec, buffers)
+        self.spec = spec
+        self.font = font
+        points = tuple(map(ord, source.data.decode('utf-8', errors='ignore')))
+        self.lines = [line_glyphs(points[first:end], width, font)
+                      for first, end, width in visual_lines(points, spec['w'], font)]
+
+    def scanline_bits(self, y, screen_width):
+        local_y = y - self.spec['y']
+        line, row = divmod(local_y, GLYPH_HEIGHT)
+        if not 0 <= local_y < self.spec['h'] or line >= len(self.lines):
+            return 0
+        bits = 0
+        for gid, x, width in self.lines[line]:
+            bits |= (self.font.rows[gid][row] & ((1 << width) - 1)) << x
+        bits &= (1 << self.spec['w']) - 1
+        left = self.spec['x']
+        bits = bits << left if left >= 0 else bits >> -left
+        return bits & ((1 << screen_width) - 1)

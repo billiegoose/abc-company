@@ -6,10 +6,10 @@ const output=new URL('./build/',import.meta.url).pathname;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}
 });
-async function python(action,scene){
+async function python(action,scene,allowColdRestart=false){
   const child=Bun.spawn([process.env.RASTER_PYTHON||'python3','fpga/backend.py',action],{
     cwd:new URL('../',import.meta.url).pathname,
-    stdin:Buffer.from(JSON.stringify({scene})),stdout:'pipe',stderr:'pipe'
+    stdin:Buffer.from(JSON.stringify({scene,allowColdRestart})),stdout:'pipe',stderr:'pipe'
   });
   const [stdout,stderr,code]=await Promise.all([
     new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited
@@ -45,7 +45,8 @@ export function createFpgaApi({runPython=python}={}){
       if(Number(request.headers.get('content-length'))>1024*1024)return json({error:'Scene too large'},413);
       const body=await request.text();
       if(Buffer.byteLength(body)>1024*1024)return json({error:'Scene too large'},413);
-      const {scene,engine='rounded'}=JSON.parse(body);
+      const {scene,engine='rounded',allowColdRestart=false}=JSON.parse(body);
+      if(typeof allowColdRestart!=='boolean')return json({error:'Invalid cold restart authorization'},400);
       if(engine!=='rounded')return json({error:'Only RDC2 rounded scenes are supported'},400);
       if(!scene||!Array.isArray(scene.shapes)||(!Array.isArray(scene.layers)&&!Array.isArray(scene.palette)))
         return json({error:'Expected a scene with shapes and palette/layers'},400);
@@ -57,7 +58,7 @@ export function createFpgaApi({runPython=python}={}){
         if(programming)return json({error:'An FPGA upload is already running'},409);
         programming=true;locked=true;
       }
-      const result=await runPython(action,compiled);
+      const result=await runPython(action,compiled,allowColdRestart);
       if(result.filename)result.downloadUrl='/api/fpga/files/'+encodeURIComponent(result.filename);
       return json(result,result.ok?200:(result.path?502:400));
     }catch(error){return json({error:error.message},400);}

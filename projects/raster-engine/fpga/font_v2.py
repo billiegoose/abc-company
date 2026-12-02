@@ -12,6 +12,16 @@ SCENE_FLASH_BASE = 0x230000
 FONT_FILENAME = 'Anana-Regular-v2.bin'
 SCENE_FILENAME = 'scene.bin'
 DEFAULT_FONT = Path(__file__).resolve().parents[1]/'fonts/Anana-Regular-v2.bin'
+SCENE_FONTS = (DEFAULT_FONT.name, 'ChiKareGo2-RFV2-v2.bin')
+
+def scene_font_name(scene):
+    name = scene.get('font', DEFAULT_FONT.name)
+    if not isinstance(name, str) or name not in SCENE_FONTS:
+        raise ValueError('Unknown scene font')
+    return name
+
+def load_scene_font(scene):
+    return load_font(DEFAULT_FONT.parent / scene_font_name(scene))
 
 
 def validate_image(data):

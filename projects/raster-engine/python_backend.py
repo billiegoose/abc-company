@@ -10,11 +10,13 @@ No third-party Python packages required.
 import json
 import sys
 from engine import canvas_size, rasterize
+from fpga.font_v2 import scene_font_name
 
 
 def run(payload: dict) -> dict:
     width, height = canvas_size(payload['scene'])
     backend = payload.get('backend', 'python')
+    scene_font_name(payload['scene'])
     if backend == 'demand':
         from fpga.demand_preview import rasterize as render_demand
         result = render_demand(dict(payload['scene'], width=width, height=height))
