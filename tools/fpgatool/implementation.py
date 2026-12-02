@@ -7,8 +7,47 @@ settings for arbitrary FPGA designs.
 from pathlib import Path
 import json
 import shutil
+import sys
 
 PROFILE = Path(__file__).resolve().parent / 'toolchain/raster-engine'
+GENERIC = PROFILE.parent / 'openxc7'
+# The acceptance module lives with its toolchain inputs, which are already
+# covered by the attempt source manifest.
+sys.path.insert(0, str(GENERIC))
+import acceptance
+
+
+def nix_prefix(tool, compiler, *, corrected=False):
+    prefix = tool.podman_base(pipelinec_dir=compiler)
+    if corrected:
+        prefix[-1:-1] = ['--env', 'FPGA_TOOL_CHIPDB_DIR=/workspace/build/font-v2-timingdb']
+    return prefix + ['nix', '--extra-experimental-features', 'nix-command flakes',
+                     'develop', 'path:/workspace/toolchain', '--command']
+
+
+def record_acceptance(attempt, evidence):
+    attempt.data['implementation_acceptance'] = evidence
+    attempt.write()
+
+
+def raster_route_acceptance(build, required):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('raster_check_timing', PROFILE/'check_timing.py')
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    top = build/'pipelinec/top'
+    report = acceptance.read_json(top/'fixed-60-timing.json')
+    log = (top/'fixed-60-route.log').read_text()
+    matched = checker.check_timing(report, log, required)
+    evidence = acceptance.check_route(report, log)
+    evidence['matched_clocks'] = matched
+    evidence['timing_model'] = 'rfv2-corrected'
+    evidence['mapped_device_resources'] = acceptance.check_basys3_resources(acceptance.top_module(acceptance.read_json(top/'fixed-route-input.json')))
+    audit = acceptance.read_json(top/'fixed-pin-audit.json')
+    if audit['resources']['dsp'] != 0:
+        raise acceptance.TimingError('RFV2 timing model does not qualify DSP usage')
+    return evidence
+
 
 def run_raster_openxc7(tool, build, entry, seed, bitstream, *, buffer_bram_inputs=False, required_clocks=None, attempt=None):
     if buffer_bram_inputs:
@@ -29,10 +68,7 @@ def run_raster_openxc7(tool, build, entry, seed, bitstream, *, buffer_bram_input
     timing = tool.BUILD_ROOT/'font-v2-timingdb'
     for name in ('elaborate.sh', 'map.sh', 'route.sh', 'pack.sh', 'prepare_mapping.py', 'check_timing.py'):
         shutil.copy2(PROFILE/name, build/name)
-    prefix = tool.podman_base(pipelinec_dir=compiler)
-    prefix[-1:-1] = ['--env', 'FPGA_TOOL_CHIPDB_DIR=/workspace/build/font-v2-timingdb']
-    prefix += ['nix', '--extra-experimental-features', 'nix-command flakes',
-               'develop', 'path:/workspace/toolchain', '--command']
+    prefix = nix_prefix(tool, compiler, corrected=True)
     container = tool.container_design_path
     if not all((timing/name).is_file() for name in ('xc7a35tcpg236.bin','timing-audit.json')):
         if timing.exists():
@@ -51,10 +87,14 @@ def run_raster_openxc7(tool, build, entry, seed, bitstream, *, buffer_bram_input
     commands = (
         ('elaborate.sh', '/opt/PipelineC', container(entry), container(build),
          'boards/basys3/pins.xdc', 'xc7a35tcpg236-1', 'xc7a35tcpg236.bin', '--comb'),
-        ('map.sh', container(build), str(seed)),
+        ('map.sh', container(build), str(seed), '--map-only'),
+        ('route.sh', container(build), str(seed)),
         ('pack.sh', *pack_args),
     )
     for script, *args in commands:
+        if script == 'pack.sh' and attempt is not None:
+            evidence = phase('acceptance', lambda: raster_route_acceptance(build, required_clocks))
+            record_acceptance(attempt, evidence)
         log = build/(Path(script).stem+'.log')
         print(f'{script} → {log}', flush=True)
         try:
@@ -62,6 +102,10 @@ def run_raster_openxc7(tool, build, entry, seed, bitstream, *, buffer_bram_input
         finally:
             if log.is_file():
                 print(log.read_text(errors="replace")[-3000:], flush=True)
+
+
+    if attempt is not None:
+        attempt.stage('device-identity', lambda: acceptance.check_device(build/(bitstream+'.bit'), 'xc7a35tcpg236-1'))
 
 
 def record_compiler(attempt, compiler):
@@ -78,30 +122,45 @@ def record_compiler(attempt, compiler):
 
 
 def run_generic_named(tool, build, recipe, attempt):
-    """Run the existing generic compiler flow with private output and explicit gates.
-
-    The pinned generic backend does not establish full hold-analysis coverage.
-    Do not publish a named success on the basis of its legacy setup-only gate.
-    Task 9 owns the expanded implementation/timing profile.
-    """
+    """Elaborate/sweep, map, route, accept, pack and publish a generic target."""
     options = attempt.data['options']
     board = tool.board_config(recipe.board)
     attempt.stage('podman', tool.ensure_podman)
     attempt.stage('nix-volume', tool.ensure_nix_volume)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
-    argv = tool.podman_base(pipelinec_dir=compiler) + [
-        'nix', '--extra-experimental-features', 'nix-command flakes', 'develop',
-        'path:/workspace/toolchain', '--command', 'bash', '/workspace/toolchain/build-pipelinec.sh',
-        '/opt/PipelineC', tool.container_design_path(recipe.entry), tool.container_design_path(build),
-        options['constraints'], board['fpga']['part'], board['fpga']['chipdb']]
+    prefix = nix_prefix(tool, compiler)
+    container = tool.container_design_path
+    out = container(build)
+    part, chipdb = board['fpga']['part'], board['fpga']['chipdb']
+    constraints = options['constraints']
+    def command(stage, *args):
+        attempt.command(tool, stage, prefix + ['bash', container(GENERIC/(stage+'.sh')), *args],
+                        log_path=build/(stage+'.log'))
+    elaborate = ['/opt/PipelineC', container(recipe.entry), out, constraints, part, chipdb]
     if options['comb']:
-        argv.append('--comb')
-    attempt.command(tool, 'implement', argv, log_path=build/'build.log')
-    def acceptance():
-        report = build/'pipelinec/top/open_tools_final.log'
-        tool.validate_final_timing(report)
-        # This flow cannot yet prove the recipe's complete zero-hold contract.
-        # Leave intermediate evidence intact, but never publish a named bitstream.
-        raise ValueError('generic OpenXC7 acceptance requires the explicit hold-coverage profile (task 9)')
-    attempt.stage('acceptance', acceptance)
+        elaborate.append('--comb')
+    command('elaborate', *elaborate)
+    command('map', out)
+    command('route', out, constraints, chipdb, str(options['seed']))
+    top = build/'pipelinec/top'
+    def accept():
+        mapped = acceptance.top_module(acceptance.read_json(top/'top.json'))
+        report = acceptance.read_json(top/'timing.json')
+        required = dict(recipe.acceptance.clocks)
+        clock_free = recipe.acceptance.clock_free
+        if clock_free:
+            acceptance.check_clock_free(mapped)
+        matched = acceptance.check_setup(report, required, acceptance.generic_clock_resolver(mapped))
+        evidence = acceptance.check_route(report, (build/'route.log').read_text(), clock_free=clock_free)
+        evidence['matched_clocks'] = matched
+        evidence['timing_model'] = options['timing_model']
+        evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
+        return evidence
+    record_acceptance(attempt, attempt.stage('acceptance', accept))
+    command('pack', out, constraints, part)
+    def publish():
+        bit = top/'top.bit'
+        acceptance.check_device(bit, part)
+        shutil.copy2(bit, build/(options['bitstream']+'.bit'))
+    attempt.stage('device-identity-and-publish', publish)

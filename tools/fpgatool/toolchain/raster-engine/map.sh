@@ -27,4 +27,6 @@ audit['hold_repair'] = repair
 p.write_text(json.dumps(audit, indent=2) + '\n')
 PY_AUDIT
 fi
-bash "$build/route.sh" "$build" "$2"
+if [ "${3:-}" != "--map-only" ]; then
+    bash "$build/route.sh" "$build" "$2"
+fi

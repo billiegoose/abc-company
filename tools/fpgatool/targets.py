@@ -25,9 +25,10 @@ def effective_options(recipe, tool):
         impl = recipe.implementation
         options.update(synthesis=impl.synthesis, comb=impl.synthesis == 'explicit-registers',
                        seed=impl.seed if impl.seed is not None else 1,
-                       seed_source='recipe' if impl.seed is not None else 'pinned PipelineC default',
+                       seed_source='recipe' if impl.seed is not None else 'profile default',
                        transforms=list(impl.transforms), bitstream=impl.bitstream,
-                       timing_model='rfv2-corrected' if recipe.backend == 'raster-openxc7' else 'pinned default chipdb')
+                       timing_model=impl.timing_model, clock_free=recipe.acceptance.clock_free,
+                       profile='raster-split' if recipe.backend == 'raster-openxc7' else 'generic-split')
     return options
 
 

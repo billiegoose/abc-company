@@ -2,8 +2,8 @@
 
 A target recipe describes checked-in **intent**, not an execution result or a
 qualification attestation. It is deliberately data-only TOML parsed by Python's
-standard library. It is not a build language. Named dispatch and attempt manifests are implemented separately;
-additional implementation profiles and qualification remain separate tasks. The tracked
+standard library. It is not a build language. Named dispatch, attempt manifests and implementation profiles are supported;
+software/HDL and physical qualification remain separate from implementation. The tracked
 [staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
 records the maintained raster implementation evidence and timing requirements.
 
@@ -36,9 +36,8 @@ The initial examples are `fpgatool/blink`, `fpgatool/vga-1080p-bars`,
 `fpgatool/uart-echo`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
 one. Named build dispatch now selects the adapter from the resolved recipe. The raster
-adapter can publish a successful build after its existing pack gate. Generic
-board candidates use the generic implementation adapter but fail closed at
-acceptance until the explicit hold-coverage profile is implemented; simulation
+adapter preserves its existing mapping and pack gates. Generic board targets
+use an independent split implementation with final-route acceptance; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
 for the command and evidence contract. No candidate is represented as newly
 qualified.
@@ -102,8 +101,8 @@ The v1 vocabulary reflects the current code, not hypothetical backend switches:
 
 | Backend | Kind | Implementation options |
 | --- | --- | --- |
-| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. No seed or transform override yet. |
-| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), optional `transforms = ["buffer-bram-inputs"]`. |
+| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1), `timing_model = "pinned-default"` (default); no transforms. |
+| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), explicit `timing_model = "rfv2-corrected"`, optional `transforms = ["buffer-bram-inputs"]`. |
 | `fpgatool-hdl` | simulation | Compiled HDL simulation; no board implementation table. |
 | `fpgatool-python` | simulation | Native Python simulation; no board implementation table. |
 
@@ -114,8 +113,11 @@ globally or substitute it for Asgard's dedicated backend. Additional typed route
 options and profiles need implementation and validation together in future work.
 
 `[acceptance]` requires `max_hold_violations = 0`, `require_device_id = true`,
-and a nonempty `[acceptance.clocks]` mapping from stable logical roles to positive
-finite MHz values. Optional `checks` are typed structural gate IDs. The raster
+and an `[acceptance.clocks]` mapping from stable logical roles to positive
+finite MHz values. Empty clocks require explicit `clock_free = true` and
+explicit-registers synthesis; the mapped netlist must contain only recognized
+stateless primitives. Such builds report setup/hold not applicable, not a
+zero-violation timing pass. Optional `checks` are typed structural gate IDs. The raster
 profile requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, `jtag_drck = 12.0`,
 `jtag_update = 12.0`, and `memory-pins` checks. The split implementation
 passes these four requirements into the independent pre-pack timing gate.
@@ -126,10 +128,12 @@ all additional reported clocks must also meet setup, with zero hold failures.
 Historical direct experiment builds without a named recipe retain their
 original two-clock contract. BRAM buffering requires both `bram-transform-projection`
 and `bram-transform-retention`; neither may be declared without buffering. The
-legacy generic flow cannot yet enforce these structural checks or the complete
-new acceptance contract, so its candidate recipes cannot publish a successful
-named result yet. All declared requirements must be enforced before any future
-adapter publishes a successful result. A route report is not a physical test.
+generic profile resolves `board` through the Basys 3 input clock and transparent
+clock buffers, `pixel` through the generated frequency-named pixel clock, and
+other roles through named mapped nets and transparent buffers. It rejects raster
+structural checks. Both named profiles require a completed final-route transcript,
+matching structured clock/critical-path evidence, modeled hold analysis and
+resource checks before packing. A route report is not a physical test.
 
 `[qualification]` requires a `checks` array of stable software/HDL adapter IDs
 (which may be empty) and permits `fixtures` and `references` arrays of existing

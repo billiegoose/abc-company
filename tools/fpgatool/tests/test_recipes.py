@@ -163,7 +163,10 @@ class RecipeTests(unittest.TestCase):
 
     def test_implementation_and_acceptance_reject_unsupported_options(self):
         cases = [('[implementation]', '[implementation]\ntransforms = ["buffer-bram-inputs"]', 'does not expose'),
-                 ('[acceptance]', '[implementation.route]\nseed = 4\n[acceptance]', 'does not expose'),
+                 ('[acceptance]', '[implementation.route]\nseed = 0\n[acceptance]', 'expected integer'),
+                 ('[acceptance]', '[implementation.route]\nseed = true\n[acceptance]', 'expected integer'),
+                 ('[acceptance]', '[implementation.route]\nseed = 1\nrouter = "unknown"\n[acceptance]', 'unknown fields'),
+                 ('[implementation]', '[implementation]\ntiming_model = "rfv2-corrected"', 'limited to raster'),
                  ('bitstream = "example"', 'bitstream = "../example"', 'filename stem'),
                  ('synthesis = "auto-pipelined"', 'synthesis = "whatever"', 'unsupported value'),
                  ('max_hold_violations = 0', 'max_hold_violations = 1', 'expected integer'),
@@ -176,6 +179,15 @@ class RecipeTests(unittest.TestCase):
         for old, new, match in cases:
             with self.subTest(new=new):
                 self.rejected(BOARD.replace(old, new), match)
+
+    def test_generic_seed_and_explicit_clock_free_contract(self):
+        self.write(self.target, BOARD.replace('[acceptance]', '[implementation.route]\nseed = 7\n[acceptance]'))
+        self.assertEqual(self.discover().resolve('fpgatool/example').implementation.seed, 7)
+        clock_free = BOARD.replace('auto-pipelined', 'explicit-registers').replace('board = 100.0', '').replace('[acceptance]', '[acceptance]\nclock_free = true')
+        self.write(self.target, clock_free)
+        self.assertTrue(self.discover().resolve('fpgatool/example').acceptance.clock_free)
+        self.rejected(clock_free.replace('explicit-registers', 'auto-pipelined'), 'clock_free requires')
+        self.rejected(clock_free.replace('[acceptance.clocks]', '[acceptance.clocks]\nboard = 100.0'), 'clock_free requires')
 
     def test_physical_evidence_types_and_destructive_scope(self):
         recipe = self.discover().resolve('fpgatool/example')
