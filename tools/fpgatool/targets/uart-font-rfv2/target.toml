@@ -1,0 +1,47 @@
+schema = 1
+id = "fpgatool/uart-font-rfv2"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/vga_uart_1920_1080_font_v2_demo.py"
+inputs = ["tools/fpgatool/examples/vga_uart_1920_1080_font_v2_demo.py", "tools/fpgatool/examples/hardware", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "explicit-registers"
+bitstream = "vga_uart_1920_1080_font_v2_demo"
+timing_model = "rfv2-corrected"
+
+[implementation.route]
+seed = 2
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+pixel = 148.5
+jtag_drck = 12.0
+jtag_update = 12.0
+
+[qualification]
+checks = ["uart-font-rfv2-native"]
+fixtures = ["tools/fpgatool/assets/uart-font-qualification.txt", "projects/font/exports/Anana-Regular-v2.bin"]
+references = ["tools/fpgatool/docs/font-v2-renderer.md", "docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "uart-stimulus"
+kind = "automated"
+assertion = "uart-font-stimulus"
+instructions = "Verify exact indexed RFV2 font bytes under a temporary read-only flash grant, release ownership without reload, then send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line."
+expected = "Exact RFV2 fixture read back and READY restored; all specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception."
+destructive = false
+
+[[physical.tests]]
+id = "monitor-text"
+kind = "vga"
+instructions = "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off)."
+expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains three .notdef glyphs, a space, ▲▼, and a final .notdef glyph. Binary RFV2 glyphs; unsupported lowercase rendered as .notdef; LD14 ready and LD15 clear. Seven-segment value 2D0A; decimal point off."
+destructive = false

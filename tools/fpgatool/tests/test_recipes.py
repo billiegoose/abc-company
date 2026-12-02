@@ -166,7 +166,7 @@ class RecipeTests(unittest.TestCase):
                  ('[acceptance]', '[implementation.route]\nseed = 0\n[acceptance]', 'expected integer'),
                  ('[acceptance]', '[implementation.route]\nseed = true\n[acceptance]', 'expected integer'),
                  ('[acceptance]', '[implementation.route]\nseed = 1\nrouter = "unknown"\n[acceptance]', 'unknown fields'),
-                 ('[implementation]', '[implementation]\ntiming_model = "rfv2-corrected"', 'limited to raster'),
+                 ('[implementation]', '[implementation]\ntiming_model = "rfv2-corrected"', 'requires explicit-registers'),
                  ('bitstream = "example"', 'bitstream = "../example"', 'filename stem'),
                  ('synthesis = "auto-pipelined"', 'synthesis = "whatever"', 'unsupported value'),
                  ('max_hold_violations = 0', 'max_hold_violations = 1', 'expected integer'),

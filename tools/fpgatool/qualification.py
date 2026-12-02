@@ -119,16 +119,18 @@ def build_evidence(tool, recipe, manifest_path):
         required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
         for name in required_files:
             verify_file(root, inventory[name])
-        mapped = acceptance.top_module(acceptance.read_json(root/required_files[0]))
-        report = acceptance.read_json(root/required_files[1])
-        log = (root/'route.log').read_text()
-        if clock_free:
-            acceptance.check_clock_free(mapped)
-        matched = acceptance.check_setup(report, dict(recipe.acceptance.clocks), acceptance.generic_clock_resolver(mapped))
-        recomputed = acceptance.check_route(report, log, acceptance.read_json(root/required_files[2]), clock_free=clock_free)
-        recomputed.update(matched_clocks=matched, timing_model=recipe.implementation.timing_model,
-                          sequential_clock_coverage=acceptance.check_sequential_coverage(mapped, report, log),
-                          mapped_device_resources=acceptance.check_basys3_resources(mapped))
+        from implementation import generic_route_acceptance
+        if recipe.implementation.timing_model == 'rfv2-corrected':
+            require('timing-database' in names, 'missing corrected timing generation stage')
+            paths = ['corrected-timingdb/chipdb-xc7a50t.bin','corrected-timingdb/timing-audit.json']
+            require(manifest['toolchain'].get('timing_database') == [inventory[name] for name in paths], 'corrected timing database identity differs')
+            for name in paths:
+                verify_file(root, inventory[name])
+            audit = read_json(root/paths[1])
+            require(audit['corrected']['invalid_arcs'] == 0 and audit['corrected']['arcs'] > 0, 'invalid corrected timing audit')
+            required_files += paths + ['timing-database.log']
+            verify_file(root, inventory['timing-database.log'])
+        recomputed = generic_route_acceptance(root, recipe)
     require(metrics == recomputed, 'implementation acceptance differs from retained evidence')
     bit = verify_file(root, manifest['bitstream'])
     require(bit.name == recipe.implementation.bitstream+'.bit' and manifest['bitstream'] in manifest['artifacts'],
@@ -395,6 +397,8 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     # Human-only tests require an interactive session to load;
                     # an unattended batch must not unnecessarily change hardware.
                     active = [test for test in selected if test.kind == 'automated' or interactive]
+                    if recipe.id in physical.FONT_TARGETS and not interactive:
+                        active = []
                     if not active:
                         row['reason'] = 'human observation requires interactive physical session'
                         continue
@@ -407,15 +411,17 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     row['device']['ftdi_serial'] = plan['serial']
                     row['programmed_bitstream'] = file_identity(snapshot, target_dir)
                     require(row['programmed_bitstream']['sha256'] == item['bitstream_sha256'], 'programmed bitstream snapshot changed during load')
-                    result['final_state'] = {'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'mode': 'volatile-sram; left running', 'flash_state': 'quad-enable configuration may have been set; asset writes not authorized' if recipe.id == 'raster-engine/runtime' else 'no flash operation requested'}
+                    result['final_state'] = {'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'mode': 'volatile-sram; left running', 'flash_state': 'quad-enable configuration may have been set; asset writes not authorized' if recipe.id in physical.QUAD_ENABLE_TARGETS else 'no flash operation requested'}
                     for test in active:
                         test_row = row['tests'][test.id]
                         try:
                             if time.monotonic() >= work_deadline:
                                 test_row.update(status='pending',reason='authorized work window exhausted; test not attempted')
+                            elif recipe.id in physical.FONT_TARGETS and test.kind != 'automated' and row['tests']['uart-stimulus']['status'] != 'passed':
+                                test_row.update(status='pending',reason='UART stimulus did not pass')
                             elif test.kind == 'automated':
-                                ok, evidence = physical.uart_echo(plan['serial'], item['uart_port'], work_deadline)
-                                require(type(ok) is bool and ok == physical.validate_uart_assertion(evidence), 'UART adapter verdict contradicts assertion evidence')
+                                ok, evidence = physical.run_test_assertion(recipe,test,plan['serial'], item['uart_port'], work_deadline)
+                                require(type(ok) is bool and ok == physical.validate_test_assertion(recipe,test,evidence), 'UART adapter verdict contradicts assertion evidence')
                                 test_row.update(status='passed' if ok else 'failed', assertion=evidence)
                             else:
                                 test_row.update(human_observation(test, work_deadline, plan['operator'], started, observation_until))
@@ -480,7 +486,9 @@ def promote(tool, record, physical_record=None, external_records=()):
                     physical.validate_attestation(a,session['operator'],started,finished,verdict='passed')
                 else:
                     a = test.get('assertion', {})
-                    require(physical.validate_uart_assertion(a), 'UART echo assertion did not pass')
+                    require(physical.validate_test_assertion(recipe,next(t for t in recipe.physical_tests if t.id == key),a), 'UART assertion did not pass')
+        if recipe.id in physical.FONT_TARGETS and row['tests']['monitor-text']['status'] == 'passed':
+            require(row['tests']['uart-stimulus']['status'] == 'passed', 'font inspection requires passing UART stimulus')
         require(row['status'] == aggregate(row['tests'].values()), 'physical aggregate mismatch')
         if row.get('device') is not None or any(test['status'] == 'passed' for test in row['tests'].values()):
             target_dir = physical_record.parent/recipe.id.replace('/', '__')
