@@ -84,3 +84,18 @@ Retained merge regression logs:
 - `yardmaster-task3-merge-tooling.log`: SHA-256 `72f6d76976f23b4804883855fc2f88cb8811f98934be72b7b7fd0a09000d087a`.
 
 The original exhaustive 181-method native regression remains valid evidence for the pre-merge source commit `05f890a`, not a fresh native run on the merged tree. Task 18 held the shared capacity lease throughout merge verification; no competing native simulation, synthesis, routing, or physical operation was launched. A fresh native regression requires independent capacity admission after lease release.
+
+## Final integration qualification — 2026-12-02 UTC
+
+The previously outstanding native regression gate is CLOSED. After Task 18 released its capacity lease, integrated main `a3f4255` at `91b7dc2` and ran the complete 181-method native regression at that source commit using the pinned PipelineC revision `b5a81c92f22ae613ffb1bfcad30db7410922f2c7`. All twelve bounded batches passed. The interrupted harness delivery after the first four batches was recovered from successful complete logs; no native test failure occurred. Independent enumeration of all 33 registered classes and log method identifiers found 181 expected and 181 completed methods, with zero missing, extra, duplicate or skipped tests. The coverage audit resolves the overlay test module through the same fallback ordering as the native runner.
+
+Integrated subsequent main `7b4e27d` (Task 10 qualification tooling) at `2797dd7` without conflicts. Verified byte-identical Raster scripts, FPGA source, production firmware, scene fixtures, shared examples and toolchain files relative to `91b7dc2`; the fpgatool.py delta only adds qualification CLI dispatch and parser choices, leaving the native execution helpers unchanged. Final integrated host regression passed 143 Bun, 103 Raster Python, 17 OpenXC7 acceptance, 13 recipe, nine Raster build-target and 29 qualification tests (314 total). Together with the freshly executed 181 native methods, this closes all 495 regression checks without failures or skips. All four definitive bitstreams retain their registered hashes. The earlier exact RDC2 and 4,147,200-pixel reference comparisons remain valid because subsequent main increments do not change their inputs. No new physical qualification or bitstream synthesis was performed.
+
+Final retained evidence:
+
+- `yardmaster-task3-postmerge-native-coverage.json`: SHA-256 `578fdbadf9c2d2070f63705430b6a9628c00dd54477b8efd9d2e9643427c7628`.
+- `yardmaster-task3-postmerge-capacity-record.txt`: SHA-256 `08179b0c2074a54ae912ba47da39371100376d3c7999d3aae09ecf1d6955cecb`.
+- `yardmaster-task3-postmerge-final-host.log`: SHA-256 `de44beb756f0756ba51ff5b5bc92ded4bfea3473d51f1076959a3f12f8ce8ede`.
+- `yardmaster-task3-postmerge-final-tooling.log`: SHA-256 `36c105d459470ee95e5da434d9faef36702ad85d552b6d81d9252fa8da1c369b`.
+
+The coverage manifest records the SHA-256 and method count of each of the twelve native batch logs. Capacity admission began at 92,120,432,640 allocated bytes and 34,955,886,592 host free bytes. Final allocation was 92,307,943,424 bytes and host free space was 31,471,132,672 bytes, within the 110,366,486,528-byte cap and 20,000,000,000-byte reserve. All native processes and containers exited, and Task 3 released its exclusive lease at 2026-12-02T17:21:23Z. The earlier capacity blocker is resolved.
