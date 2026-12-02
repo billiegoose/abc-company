@@ -1,6 +1,7 @@
 /* Scene-editing operations. No DOM, rasterizer, or server dependencies.
    The editor and simulator operate on the same serialized scene data. */
 import {WIDTH,HEIGHT,LAYERS,canvasSize} from './scene.js';
+import {sceneFontId} from './scene-fonts.js';
 
 const integer=value=>Math.round(Number(value)||0);
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -234,6 +235,7 @@ export function setCanvasSize(scene,width,height){
 }
 
 export function compileScene(source){
+  sceneFontId(source);
   if(!Array.isArray(source.layers))return structuredClone(source);
   const leaves=source.layers.filter(node=>!isFolder(node));
   if(!leaves.length||leaves.length>LAYERS||leaves[0].id!=='background')
@@ -249,6 +251,7 @@ export function compileScene(source){
   const palette=Array.from({length:LAYERS},(_,i)=>leaves[i]?.color??'#ffffff');
   return {
     ...canvasSize(source),
+    ...(source.font===undefined?{}:{font:source.font}),
     ...(source.precomputedCurves===undefined?{}:{precomputedCurves:structuredClone(source.precomputedCurves)}),
     palette,
     shapes:(source.shapes??[]).map(({layerId,parentId,group_id,...object})=>({...object,layer:physical(layerId)})),
@@ -360,6 +363,7 @@ export function moveObjectFolderContents(scene,id,dx,dy){
 // One-time, lossless import from the former paint-layer folder structure and
 // old Group action. Keep legacy helpers for loading older undo/test fixtures.
 export function prepareObjectEditorScene(scene){
+  sceneFontId(scene);
   editableScene(scene);
   const paintNodes=scene.layers.filter(node=>node.kind!=='group');
   if(paintNodes.length!==scene.layers.length||paintNodes.some(node=>node.parentId!=null)){

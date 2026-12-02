@@ -17,38 +17,15 @@ import fpgatool_board.basys3.part35t
 import fpgatool_board.basys3.qspi as board_qspi
 import fpgatool_board.basys3.buttons as board_buttons
 import fpgatool_board.basys3.leds as board_leds
-import fpgatool_board.basys3.seven_segment as board_seven_segment
+import fpgatool_board.basys3.seven_segment_display as board_seven_segment
 import hardware.QSPI as qspi_flash
 import hardware.buttons as button_hw
+from hardware.seven_segment_glyphs import bcd_to_segments
+from hardware.seven_segment_scan import make_digit_scanner
 
 _button = button_hw.make_button()
-
-
-def _hex_segments(value: uint4_t) -> uint7_t:
-    segments: uint7_t = 127
-    if value == 0:
-        segments = 64
-    elif value == 1:
-        segments = 121
-    elif value == 2:
-        segments = 36
-    elif value == 3:
-        segments = 48
-    elif value == 4:
-        segments = 25
-    elif value == 5:
-        segments = 18
-    elif value == 6:
-        segments = 2
-    elif value == 7:
-        segments = 120
-    elif value == 8:
-        segments = 0
-    elif value == 9:
-        segments = 16
-    else:
-        segments = 127
-    return segments
+# Match the original increment-before-selection scan phase.
+_scan_digit = make_digit_scanner(dwell_bits=14, initial_count=1)
 
 
 def _bcd_increment(value: uint16_t) -> uint16_t:
@@ -364,10 +341,7 @@ def flash_qspi_write():
     board_leds.LD14 = flash.valid
     board_leds.LD15 = flash.quad_enabled
 
-    scan_counter: Reg[uint16_t] = 0
-    scan_counter = scan_counter + 1
-    digit: uint2_t = scan_counter[15:14]
-
+    digit = _scan_digit()
     nibble: uint4_t = display_value[3:0]
     if digit == 1:
         nibble = display_value[7:4]
@@ -376,26 +350,8 @@ def flash_qspi_write():
     elif digit == 3:
         nibble = display_value[15:12]
 
-    segments: uint7_t = _hex_segments(nibble)
-    board_seven_segment.AN0 = 1
-    board_seven_segment.AN1 = 1
-    board_seven_segment.AN2 = 1
-    board_seven_segment.AN3 = 1
+    # Keep all digits disabled until the initial flash read completes.
+    digit_enables: uint4_t = 0
     if boot_loaded:
-        if digit == 0:
-            board_seven_segment.AN0 = 0
-        elif digit == 1:
-            board_seven_segment.AN1 = 0
-        elif digit == 2:
-            board_seven_segment.AN2 = 0
-        else:
-            board_seven_segment.AN3 = 0
-
-    board_seven_segment.CA = segments[0]
-    board_seven_segment.CB = segments[1]
-    board_seven_segment.CC = segments[2]
-    board_seven_segment.CD = segments[3]
-    board_seven_segment.CE = segments[4]
-    board_seven_segment.CF = segments[5]
-    board_seven_segment.CG = segments[6]
-    board_seven_segment.DP = 1
+        digit_enables = uint4_t(1) << digit
+    board_seven_segment.drive_mask(bcd_to_segments(nibble), uint1_t(0), digit_enables)

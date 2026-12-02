@@ -3,7 +3,7 @@ import struct
 from dataclasses import dataclass
 
 from fpga.demand_compile import EDGES_OFFSET, HEIGHT, PALETTE_OFFSET, TEXTS_OFFSET, WIDTH
-from fpga.font_v2 import load_font
+from fpga.font_v2 import load_scene_font
 from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 
 MAGIC = int.from_bytes(b'RDC1', 'little')
@@ -66,7 +66,7 @@ def compile_rounded_scene(scene, font=None, *, version=1):
     if scene.get('paletteEvents'):
         raise ValueError(f'RDC{version} requires a constant palette')
     from fpga.demand_curve_compile import compile_curve_scene
-    font = load_font() if font is None else font
+    font = load_scene_font(scene) if font is None else font
     compiled = compile_curve_scene(scene, font, left_step=layout.max_left_step, layout=layout)
     verify_composition_budget(scene, font)
     image = compiled.image

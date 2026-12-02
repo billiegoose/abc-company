@@ -47,13 +47,16 @@ unittest.main(module=None)
     fpgatool.ensure_podman()
     fpgatool.ensure_nix_volume()
     cmd = fpgatool.podman_base(pipelinec_dir=pipelinec)
+    # Project-owned recipes and their checked-in inputs must be visible in
+    # the test container. Keep the normal /workspace tool mount unchanged.
+    cmd[-1:-1] = ['-v', f'{ROOT.parent.parent}:/repository']
     for name in ('PYPELINE_SIM_SOFT_OPS', 'FPGATOOL_CAPTURE_JTAG_VCD'):
         if name in os.environ:
             cmd[-1:-1] = ['--env', name + '=' + os.environ[name]]
     cmd += [
         'nix', '--extra-experimental-features', 'nix-command flakes',
         'develop', 'path:/workspace/toolchain#simulation', '--command',
-        'python3', 'scripts/run-tests.py', '--in-container', *args,
+        'python3', '/repository/tools/fpgatool/scripts/run-tests.py', '--in-container', *args,
     ]
     return subprocess.call(cmd)
 

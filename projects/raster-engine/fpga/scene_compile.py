@@ -9,7 +9,7 @@ import heapq
 import struct
 from fpga.format import WIDTH, HEIGHT
 from fpga.image import rgb444
-from fpga.font_v2 import load_font
+from fpga.font_v2 import load_font, load_scene_font
 
 MAGIC = 0x34305952  # RY04
 PALETTE_OFFSET = 0x100
@@ -108,7 +108,7 @@ class SceneProgram:
 
 def compile_scene(scene, font=None):
     from binary_text import normalize_text
-    font = load_font() if font is None else font
+    font = load_scene_font(scene) if font is None else font
     from engine import canvas_size, normalize_rect
     if canvas_size(scene) != (WIDTH, HEIGHT):
         raise ValueError('Dynamic engine requires 1920 × 1080')

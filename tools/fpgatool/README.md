@@ -10,6 +10,11 @@ Synthesis uses a pinned PipelineC/OpenXC7 environment under Podman + Nix;
 programming stays on the host so USB/JTAG passthrough is not part of the build
 contract. Existing toolchain pins and flash safety boundaries are unchanged.
 
+Before disk-intensive builds, setup or cleanup, follow the [shared FPGA storage
+and retention policy](docs/storage-retention.md). Its fixed measured baseline
+plus 40 GB combined artifact/cache allowance and 20 GB host free-space reserve
+apply across all worktrees.
+
 ## Quick start
 
 From the `abc-company` repository root:
@@ -618,16 +623,20 @@ The three read demos consume the same raw text directly from the reserved flash 
 
 ### Flash persistent-number demo
 
-Build and persistently program the demo once:
+Build either persistent-number demo without accessing the physical board:
 
 ```sh
+./fpgatool.sh build examples/flash_spi_write.py --comb
 ./fpgatool.sh build examples/flash_qspi_write.py --comb
-./fpgatool.sh program build/basys3/qspi_flash_rw/qspi_flash_rw.bit
 ```
+
+Building and software testing do not program physical flash. Both demos use the shared seven-segment glyph decoder, digit scanner, and Basys 3 display driver; the digits remain disabled until the initial record read completes.
+
+Physical qualification is a separate, explicitly authorized operation. Persistent programming replaces the configuration image, and pressing BTNC erases the entire final 64 KiB sector (`0x3f0000`–`0x3fffff`) before writing the four-byte record. Preserve any existing data there first and do not exercise either write-capable firmware without authorization covering its effects. QSPI initialization may also update the flash configuration register to enable quad access.
 
 After the board boots, BTNU increments the four-digit decimal value, BTND decrements it, and BTNC saves it to the reserved final 64 KiB flash block. The buttons use the shared synchronized/debounced `examples/hardware/buttons.py` input block. LD15 means QUAD mode is enabled, LD12 proves a four-lane read payload has occurred, LD10 proves a four-lane page-program payload has occurred, LD14 means a valid checked record is present, LD13 reports a save/readback error, and LD11 is flash busy.
 
-Persistence is hardware-verified on Basys 3: choose a recognizable number, press BTNC, wait for LD11 to turn off, and then power-cycle the board without running `fpgatool program` again. The same number is restored at boot. Cold-boot recovery and QSPI transactions are centralized in `examples/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
+Persistence was previously hardware-verified on Basys 3. For a separately authorized physical qualification of the refactored demos, choose a recognizable number, press BTNC, wait for LD11 to turn off, check that LD13 is off and LD14 is on, and then power-cycle the board without running `fpgatool program` again. The same number should be restored at boot. Cold-boot recovery and QSPI transactions are centralized in `examples/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
 
 ### Flash read demos
 
@@ -681,6 +690,8 @@ profiles and programmers can be added without changing the one-command UX.
 
 ## Maintained hardware targets
 
+Target directories are discovered from the built-in and project-owned roots. See the [versioned target recipe contract](docs/target-recipes.md) for the schema, preparation trust boundary, acceptance gates and physical test requirements. Candidate recipes are not executable named builds until their adapters are implemented.
+
 From the workspace root, build the production 1080p60 raster-engine for Basys 3:
 
 ```sh
@@ -688,3 +699,10 @@ From the workspace root, build the production 1080p60 raster-engine for Basys 3:
 ```
 
 The target owns its implementation recipe, including seed 4, the corrected timing database and audited BRAM input buffering. Each invocation creates a fresh attempt directory and retains its staged sources, implementation logs, netlists, timing reports and bitstream. Building does not program the board. Ordinary source-file builds remain supported.
+
+### Named builds
+
+Use `./fpga targets`, `./fpga describe raster-engine`, and
+`./fpga build --target raster-engine` from the repository root. Named builds
+write unique attempt directories and [machine-readable manifests](docs/build-attempts.md).
+Existing direct-source commands retain their development output convention.

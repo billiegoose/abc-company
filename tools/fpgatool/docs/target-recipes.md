@@ -1,0 +1,189 @@
+# FPGA target recipe schema v1
+
+A target recipe describes checked-in **intent**, not an execution result or a
+qualification attestation. It is deliberately data-only TOML parsed by Python's
+standard library. It is not a build language. Named dispatch and attempt manifests are implemented separately;
+additional implementation profiles and qualification remain separate tasks. The tracked
+[staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
+records the maintained raster implementation evidence and timing requirements.
+
+## Discovery
+
+Place `target.toml` in either:
+
+- `tools/fpgatool/targets/<target>/` (owner `fpgatool`), or
+- `projects/<project>/fpga-targets/<target>/` (owner `<project>`).
+
+Discovery scans only those explicit roots and their immediate non-hidden target
+directories. It neither recursively searches the repository nor imports Python.
+Each target directory must contain its own regular `target.toml`. Symlinked
+discovery roots, target directories and recipe files are rejected. A canonical
+ID is `<owner>/<target>`; both components are lowercase letters/digits with
+optional hyphens, beginning with a letter. IDs must match their directory and
+owner, not their implementation filename. Renaming a directory changes its ID
+and must be treated as an intentional compatibility change. Optional unqualified
+aliases follow the same component syntax. IDs and aliases are globally unique;
+collisions, malformed TOML, unknown fields and unsupported schema versions fail
+rather than silently dropping a target.
+
+The `recipes.discover_recipes()` API returns an immutable, deterministically
+ordered `Registry` with `recipes`, `names` and `resolve(id_or_alias)`. The
+optional workspace argument supports isolated test fixtures. The existing CLI
+resolves `--target` through this registry only when a target is selected; direct
+source commands do not depend on recipe discovery.
+
+The initial examples are `fpgatool/blink`, `fpgatool/vga-1080p-bars`,
+`fpgatool/uart-echo`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+`./fpga build --target raster-engine` remains a compatibility alias for the last
+one. Named build dispatch now selects the adapter from the resolved recipe. The raster
+adapter can publish a successful build after its existing pack gate. Generic
+board candidates use the generic implementation adapter but fail closed at
+acceptance until the explicit hold-coverage profile is implemented; simulation
+recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
+for the command and evidence contract. No candidate is represented as newly
+qualified.
+
+## Schema
+
+Every recipe declares:
+
+| Field | Values or meaning |
+| --- | --- |
+| `schema` | Integer `1`. |
+| `id` | Canonical project-qualified ID. |
+| `aliases` | Optional array of unique unqualified compatibility names. |
+| `kind` | `board` or `simulation`. |
+| `class` | `maintained`, `candidate` or `experimental`; not a pass/fail status. |
+| `board` | Existing board profile ID (currently `basys3`). Simulation uses its interface/timing context, not a physical test claim. |
+| `backend` | A supported typed backend/profile ID, compatible with `kind` and board. |
+| `[design]` | Direct source or preparation script, plus source inputs. |
+| `[qualification]` | Required software/HDL check IDs and optional fixture/reference paths. |
+
+Board recipes additionally require `[implementation]`, `[acceptance]`, and at
+least one `[[physical.tests]]`. Simulation recipes cannot declare those tables.
+
+### Design and preparation
+
+`design.inputs` is a nonempty array of repository-relative source file/directory
+paths. Paths must exist, remain inside the repository after symlink resolution,
+and must not refer to generated/private build, Git, virtual environment,
+Python bytecode, workspace cache, output, local agent state or dependency
+directories. Both lexical and symlink-resolved components
+are checked. Absolute paths, empty components, `.`/`..`, backslashes
+and drive prefixes are invalid. Directory inputs describe a source scope; a
+future manifest producer must resolve and hash the actual dependency closure,
+excluding generated state and rejecting escaping descendants. Merely naming a
+directory is not a source hash or a clean-checkout proof. The recipe must declare
+exactly one of:
+
+- `design.entry`: existing `.py` source covered by `design.inputs`.
+- `[design.prepare]`: `script` and `generated_entry`. The script must be an
+  existing, non-symlink `.py` source inside the owning project and covered by
+  `design.inputs`. The generated entry is a relative `.py` path pattern rooted
+  in build storage. The existing raster adapter inserts its unique attempt name
+  between this path's parent and filename; no interpolation or shell expression
+  is supported.
+
+Preparation scripts are ordinary trusted host Python programs, **not sandboxed**.
+There is no recipe field that confers trust. Discovery, validation, listing and
+bulk enumeration must never execute them. `preparation_command(registry,
+selected, trusted=..., attempt=...)` returns argv only for an explicitly selected
+recipe and affirmative caller trust. It does not execute anything. The current
+legacy dispatcher grants trust only to the already reviewed canonical raster
+recipe and exact existing preparation script/output contract. An alias resolves
+to that same recipe; another target cannot acquire trust by declaring the same
+backend. Future runners must establish their own explicit trust policy before
+executing preparation. Recipe validation is not a sandbox or an authorization
+mechanism for untrusted checkouts.
+
+### Implementation profiles and gates
+
+The v1 vocabulary reflects the current code, not hypothetical backend switches:
+
+| Backend | Kind | Implementation options |
+| --- | --- | --- |
+| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. No seed or transform override yet. |
+| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), optional `transforms = ["buffer-bram-inputs"]`. |
+| `fpgatool-hdl` | simulation | Compiled HDL simulation; no board implementation table. |
+| `fpgatool-python` | simulation | Native Python simulation; no board implementation table. |
+
+The raster profile retains its existing split implementation, corrected RFV2
+timing database, mapping/audit and pack scripts. These remain in the implementation
+adapter, not executable shell fragments in TOML. Do not apply that timing model
+globally or substitute it for Asgard's dedicated backend. Additional typed route
+options and profiles need implementation and validation together in future work.
+
+`[acceptance]` requires `max_hold_violations = 0`, `require_device_id = true`,
+and a nonempty `[acceptance.clocks]` mapping from stable logical roles to positive
+finite MHz values. Optional `checks` are typed structural gate IDs. The raster
+profile requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, `jtag_drck = 12.0`,
+`jtag_update = 12.0`, and `memory-pins` checks. The split implementation
+passes these four requirements into the independent pre-pack timing gate.
+JTAG roles match the stable `.drck` and `.update` report suffixes, each
+uniquely and with a common bridge prefix, rather than generated hierarchy
+names or frequency alone. Missing, ambiguous or incorrect constraints fail;
+all additional reported clocks must also meet setup, with zero hold failures.
+Historical direct experiment builds without a named recipe retain their
+original two-clock contract. BRAM buffering requires both `bram-transform-projection`
+and `bram-transform-retention`; neither may be declared without buffering. The
+legacy generic flow cannot yet enforce these structural checks or the complete
+new acceptance contract, so its candidate recipes cannot publish a successful
+named result yet. All declared requirements must be enforced before any future
+adapter publishes a successful result. A route report is not a physical test.
+
+`[qualification]` requires a `checks` array of stable software/HDL adapter IDs
+(which may be empty) and permits `fixtures` and `references` arrays of existing
+repository-relative files. These IDs are declarative references to the future
+qualification runner, not shell commands. The runner must reject unimplemented
+checks, not count them as successful. Fixtures are separate from build inputs;
+references are historical evidence pointers, never a declaration that the new
+build passed. No ignored artifact or old bitstream is required for discovery.
+
+### Physical requirements
+
+Each board recipe must describe one or more required `[[physical.tests]]` with a
+unique local `id`, `kind`, `instructions`, `expected`, and explicit boolean
+`destructive`. Kinds are:
+
+- `automated`: a required `assertion` ID identifies a board-observable assertion
+  adapter (for example, a UART byte-for-byte echo). It is not a command string.
+- `manual`: human interaction or observation on the physical board.
+- `vga`: required human inspection of the actual physical monitor, even when
+  a matching HDL frame exists. APPLEPIE photographs may supplement, not replace,
+  human visual confirmation.
+
+The schema exposes `PhysicalTest.required_evidence`: `physical-automated` or
+`physical-human`. Neither accepts simulation evidence. The future qualification
+runner must record the physical observation separately against the exact
+programmed bitstream and test ID; it cannot satisfy these requirements by running
+software/HDL checks or merely following a historical reference.
+
+A destructive test requires one or more `[[physical.tests.operations]]` tables;
+a nondestructive test may not declare any. Each operation has `kind`
+(`flash-write` or `flash-erase`), `start` (byte address), `length` (byte count),
+and `effect` (plain-language description). The half-open address range must fit
+inside the board's user flash region; explicit erase permissions must cover whole
+erase blocks. A future runner must treat any implicit erase by a programmer as
+an erase operation too, and require a corresponding authorized scope.
+
+These declarations are **maximum requested scopes, never permission to act**.
+Physical access requires the shared board lock and explicit authorization;
+destructive operations require separate approval of actual addresses, erase
+extent, content, effects and restoration. No discovery, build or software
+qualification action may program hardware or write flash. The raster recipe
+marks live asset replacement as destructive and cold boot from already-present
+assets as nondestructive. No physical test runner is introduced by this task.
+
+## Fast host validation
+
+From `tools/fpgatool/`, run:
+
+```sh
+python3 -m unittest discover -s tests -p 'test_recipes.py' -v
+python3 -m unittest discover -s tests -p 'test_raster_build_target.py' -v
+```
+
+These tests exercise schema and orchestration using temporary paths and mocks.
+They do not require a compiler, container startup, FPGA, camera, or flash access.
+The normal pinned test runner also mounts the repository for project-owned
+recipe validation while retaining its usual FPGA toolchain mount.

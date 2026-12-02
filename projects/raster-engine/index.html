@@ -12,6 +12,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raster Engine — Scene Editor & Simulator</title>
   <link rel="stylesheet" href="fonts/anana-regular.css?v=cb5c89a49e01">
+  <link rel="stylesheet" href="fonts/chikarego2-rfv2.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,6 +42,12 @@
           <select id="scene-resolution" aria-label="Canvas resolution" title="Change the canvas size without scaling artwork">
             <option value="1280x720">720p · 1280 × 720</option>
             <option value="1920x1080">1080p · 1920 × 1080</option>
+          </select>
+        </label>
+        <label class="scene-resolution-select">Font
+          <select id="scene-font" aria-label="Scene font" title="Font used by all text in this scene">
+            <option value="Anana-Regular-v2.bin">Anana Regular</option>
+            <option value="ChiKareGo2-RFV2-v2.bin">ChiKareGo2</option>
           </select>
         </label>
         <button id="scene-new" type="button">New</button>

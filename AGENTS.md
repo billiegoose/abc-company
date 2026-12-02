@@ -8,3 +8,14 @@
 - Builds and tests are safe software operations. Do not load or program physical FPGA hardware, flash, or files without an explicit user request; keep those commands distinct.
 - Preserve the original projects' Git histories, uncommitted work, and existing qualified build artifacts. Do not change compiler pins or timing databases as a side effect of moving files.
 - Keep the repository README in the voice of the Anana Banana Computing Company; low-level environment and toolchain details can live in engineering documentation.
+
+
+## Interactive human validation
+
+When a task requires human observation or judgment, conduct the validation interactively in the active T3 conversation with the operator. Do not treat a pending human observation as an engineering failure or rely exclusively on a final Kanban review handoff. Complete available automated checks first, then explain the remaining human acceptance criteria and ask the operator to participate.
+
+- Obtain fresh authorization for hardware access, state-changing operations, and camera use as applicable. Respect shared resource leases and keep destructive or persistent changes separately authorized.
+- Establish the initial state and restoration plan. Announce each test action before executing it so the operator knows what to observe. Execute one observable transition at a time, report the machine result, and request the relevant human observation before proceeding.
+- Record the actual operator response, the exact tested artifact and stimulus identities, machine acknowledgements, and any discrepancies. Distinguish human visual confirmation from instrumented measurement. A still screenshot or successful command acknowledgement cannot establish seamless temporal behavior.
+- If human input is unavailable, preserve the evidence and identify the specific pending observation in the T3 conversation; use the workflow's input/review state rather than reporting an engineering failure. Resume from the verified state when the operator responds.
+- After validation, restore the agreed state, verify restoration, release owned resource leases, and commit the qualification record. Do not silently retry or infer an observation the operator did not provide.

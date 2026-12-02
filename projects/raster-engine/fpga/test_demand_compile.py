@@ -1,3 +1,4 @@
+from pathlib import Path
 import struct
 import unittest
 
@@ -113,11 +114,12 @@ class DemandCompileTests(unittest.TestCase):
         from unittest.mock import patch
         from fpga.backend import program
         with TemporaryDirectory() as directory, patch('fpga.backend.run_programmer',
-                return_value=SimpleNamespace(returncode=0, stdout='', stderr='')) as upload:
+                return_value=SimpleNamespace(returncode=0, stdout='{"ok":true}', stderr='')) as upload:
             result = program(scene(), directory=directory)
             self.assertTrue(result['ok'])
             self.assertEqual(result['fileName'], 'rounded-scene.bin')
             command = upload.call_args.args[0]
-            self.assertEqual(command[1], 'program-file')
-            self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
-            self.assertEqual(command[command.index('--type')+1], 'scene')
+            self.assertEqual(Path(command[1]).name, 'program_assets.py')
+            self.assertEqual(command[2], result['path'])
+            self.assertEqual(Path(command[3]).name, 'Anana-Regular-v2.bin')
+            self.assertEqual(len(command), 4)

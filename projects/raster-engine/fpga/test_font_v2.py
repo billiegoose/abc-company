@@ -55,6 +55,50 @@ class FontV2Tests(unittest.TestCase):
                          (other.mapping, other.metadata, other.rows, other.kerning))
         self.assertGreater(len(font.metadata), 80)
 
+    def test_chikarego2_production_profile_and_scene_binding(self):
+        from fpga.demand_font36_image import pack_font
+        from fpga.demand_layout import font_layout_signature
+        from fpga.rounded_format import compile_rounded_scene
+        font = load_font(font_root() / 'exports/ChiKareGo2-RFV2-v2.bin')
+        signature = font_layout_signature(font)
+        self.assertEqual(signature, 0x5afe51b5)
+        self.assertNotEqual(signature, font_layout_signature(load_font()))
+        self.assertEqual(len(pack_font(font).words), 968)
+        scene = dict(width=1920, height=1080, palette=['#000000']+['#ffffff']*63,
+            texts=[dict(id=1, x=10, y=10, w=500, h=32, layer=1, buffer_ptr=0)],
+            textBuffers={'0': 'ChiKareGo2 café □ €'})
+        image = compile_rounded_scene(scene, font, version=2)
+        self.assertTrue(image.texts)
+        self.assertEqual(image.font_layout, signature)
+        self.assertEqual(image.to_bytes()[:4], b'RDC2')
+        self.assertIn(ord('é'), font.mapping)
+        self.assertNotIn(ord('€'), font.mapping)
+
+    def test_alternate_font_cli_export_is_offline_only(self):
+        import io
+        import json
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from fpga import backend
+        path = font_root() / 'exports/ChiKareGo2-RFV2-v2.bin'
+        scene = dict(width=1920, height=1080, palette=['#000000']+['#ffffff']*63,
+            texts=[dict(id=1, x=10, y=10, w=500, h=32, layer=1, buffer_ptr=0)],
+            textBuffers={'0': 'ChiKareGo2'})
+        original_export = backend.export
+        with TemporaryDirectory() as directory, patch('sys.argv', ['backend.py', 'export', '--font', str(path)]), \
+                patch('sys.stdin', io.StringIO(json.dumps({'scene': scene}))), \
+                patch('sys.stdout', new_callable=io.StringIO) as output, \
+                patch('fpga.backend.export', wraps=lambda scene, **kwargs: original_export(scene, directory, **kwargs)):
+            self.assertEqual(backend.main(), 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(struct.unpack_from('<I', Path(result['path']).read_bytes(), 32)[0], 0x5afe51b5)
+        with patch('sys.argv', ['backend.py', 'program', '--font', str(path)]), \
+                patch('sys.stderr', new_callable=io.StringIO), patch('fpga.backend.program') as program:
+            with self.assertRaises(SystemExit) as error:
+                backend.main()
+            self.assertEqual(error.exception.code, 2)
+            program.assert_not_called()
+
     def test_scene_layout_uses_selected_asset_spacing(self):
         from fpga.scene_compile import compile_scene
         scene = dict(width=1920,height=1080,palette=['#000000']+['#ffffff']*63,
@@ -76,9 +120,10 @@ class FontV2Tests(unittest.TestCase):
                 return_value=SimpleNamespace(returncode=1,stdout='',stderr='no board')) as run:
             result = program(scene, directory)
             command = run.call_args.args[0]
-            self.assertEqual(command[1], 'program-file')
-            self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
-            self.assertEqual(command[command.index('--type')+1], 'scene')
+            self.assertEqual(Path(command[1]).name, 'program_assets.py')
+            self.assertEqual(command[2], result['path'])
+            self.assertEqual(Path(command[3]).name, 'Anana-Regular-v2.bin')
+            self.assertEqual(len(command), 4)
             self.assertNotIn('fontFileName', result)
             self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC2')
             self.assertFalse(result['ok'])

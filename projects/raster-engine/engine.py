@@ -19,7 +19,7 @@ from pathlib import Path
 import re
 from typing import Iterator
 
-from binary_text import TextSource, normalize_text
+from binary_text import TextSource, RFV2TextSource, normalize_text
 
 WIDTH = 1280
 HEIGHT = 720
@@ -179,15 +179,18 @@ class Machine:
     height: int = HEIGHT
     pc: int = 0
     y: int = 0
+    font: object = None
     halted: bool = False
 
 
 def make_machine(scene: dict, program: list[dict]) -> Machine:
+    from fpga.font_v2 import DEFAULT_FONT, scene_font_name, load_scene_font
     width, height = canvas_size(scene)
+    font = None if scene_font_name(scene) == DEFAULT_FONT.name else load_scene_font(scene)
     return Machine(head=XNode('HEAD'), nodes={}, active_rects={},
                    active_texts={}, text_buffers=scene.get('textBuffers', {}),
                    text_masks={}, palette=list(scene['palette']), program=program,
-                   width=width, height=height)
+                   width=width, height=height, font=font)
 
 
 def list_edges(head: XNode) -> list[dict]:
@@ -428,7 +431,8 @@ def _execute(machine: Machine, ins: dict) -> None:
         spec = normalize_text(ins['text'])
         if spec['id'] in machine.active_texts:
             raise ValueError(f"Duplicate text object {spec['id']}")
-        machine.active_texts[spec['id']] = TextSource.create(spec, machine.text_buffers)
+        machine.active_texts[spec['id']] = (TextSource.create(spec, machine.text_buffers) if machine.font is None
+                                            else RFV2TextSource(spec, machine.text_buffers, machine.font))
     elif op == 'SET_PALETTE':
         layer = ins['layer']
         if not isinstance(layer, int) or not 0 <= layer < LAYERS:
