@@ -8,7 +8,7 @@ test('exact configured Tailscale origin is allowed; foreign origin is denied',as
   const calls=[];
   const handle=createFpgaApi({runPython:async(action,scene)=>{
     calls.push({action});
-    return {ok:true,engine:'rounded',nodes:0,textObjects:0,bytes:5400};
+    return {ok:true,engine:'rounded',version:2,nodes:0,textObjects:0,bytes:9472};
   }});
   const source={...blankScene(),width:1920,height:1080};
   const send=origin=>handle(new Request('http://127.0.0.1:31873/api/fpga/export',{

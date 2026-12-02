@@ -10,7 +10,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent.parent
 TOOL = WORKSPACE / 'tools/fpgatool'
 SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
-            'test_x_program_analysis', 'test_demand_curve_compile', 'test_rounded_format_v2', 'test_workspace', 'fpga.test_image',
+            'test_x_program_analysis', 'test_demand_curve_compile', 'test_rounded_format_v2', 'test_rounded_pixel_reference', 'test_workspace', 'fpga.test_image',
             'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile', 'fpga.test_program_assets']
 HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTests',
             'fpga.test_scene_hardware.SceneHardwareTests',
@@ -40,7 +40,15 @@ HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTest
             'fpga.test_demand_entrant_boot.EntrantBootHardwareTests',
             'fpga.test_demand_entrant_boot.EntrantAssetHardwareTests',
             'fpga.test_geometry_memory.DescriptorFlashHardwareTests',
-            'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests']
+            'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests',
+            'fpga.test_rounded_faults.RoundedFaultHardwareTests']
+# These tests exercise the maintained overlay, not the common legacy package.
+OVERLAY_HARDWARE = ['fpga.test_moving_scanout.MovingScanoutHardwareTests']
+
+
+def selected_tests(requested, registered):
+    return [name for name in requested if any(name == test or name.startswith(test+'.')
+                                               for test in registered)] if requested else registered
 
 
 def run_suite(names):
@@ -58,18 +66,39 @@ def main():
     modes.add_argument('--software', action='store_true')
     modes.add_argument('--hardware', action='store_true')
     modes.add_argument('--native-child', action='store_true', help=argparse.SUPPRESS)
+    modes.add_argument('--native-overlay-child', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--native-test', action='append', metavar='NAME')
     args = parser.parse_args()
-    if args.native_test and not (args.hardware or args.native_child):
+    if args.native_test and not (args.hardware or args.native_child or args.native_overlay_child):
         parser.error('--native-test requires --hardware')
-    if args.native_test and any(not any(name == test or name.startswith(test+'.') for test in HARDWARE) for name in args.native_test):
+    if args.native_test and any(not any(name == test or name.startswith(test+'.') for test in HARDWARE + OVERLAY_HARDWARE) for name in args.native_test):
         parser.error('--native-test must name a registered native test class or method')
-    if args.native_child:
+    if args.native_overlay_child:
+        sys.path.insert(0, str(PROJECT))
+        import fpga
+        fpga.__path__.insert(0, str(PROJECT / 'firmware/fpga'))
+    if args.native_child or args.native_overlay_child:
         from functools import lru_cache
         import pypeline as p
         p.make_uint_t = lru_cache(maxsize=None)(p.make_uint_t)
         p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
-        return run_suite(args.native_test or HARDWARE)
+        if args.native_overlay_child:
+            names = selected_tests(args.native_test, OVERLAY_HARDWARE)
+            if not names or (args.native_test and len(names) != len(args.native_test)):
+                parser.error('overlay child requires registered overlay tests')
+            return run_suite(names)
+        common = selected_tests(args.native_test, HARDWARE)
+        overlay = selected_tests(args.native_test, OVERLAY_HARDWARE)
+        if common and run_suite(common):
+            return 1
+        if overlay:
+            # Fresh interpreter: do not reuse imported common FPGA modules or
+            # native simulator state when switching to the production overlay.
+            cmd = [sys.executable, str(Path(__file__).resolve()), '--native-overlay-child']
+            for name in overlay:
+                cmd.extend(['--native-test', name])
+            return subprocess.call(cmd)
+        return 0
     if not args.hardware:
         subprocess.run(['bun', 'test'], cwd=PROJECT, check=True)
         # The native suite below runs in another process/environment.
