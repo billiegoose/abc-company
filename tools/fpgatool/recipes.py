@@ -119,6 +119,7 @@ class Implementation:
     bitstream: str
     seed: int | None
     transforms: tuple[str, ...]
+    timing_model: str
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,7 @@ class Acceptance:
     require_device_id: bool
     clocks: tuple[tuple[str, float], ...]
     checks: tuple[str, ...]
+    clock_free: bool
 
 
 @dataclass(frozen=True)
@@ -181,31 +183,43 @@ class Recipe:
 
 
 def parse_implementation(raw, backend):
-    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms'))
+    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms', 'timing_model'))
     synthesis = choice(data['synthesis'], {'auto-pipelined', 'explicit-registers'})
     bitstream = string(data['bitstream'])
     if not OUTPUT.fullmatch(bitstream):
         fail('bitstream must be a filename stem, not a path')
     transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'buffer-bram-inputs'})))
+    timing_model = choice(data.get('timing_model', 'pinned-default'), {'pinned-default', 'rfv2-corrected'})
     seed = None
     if backend == 'raster-openxc7':
+        if timing_model != 'rfv2-corrected':
+            fail('raster-openxc7 requires explicit rfv2-corrected timing_model')
         if synthesis != 'explicit-registers':
             fail('raster-openxc7 requires explicit-registers synthesis')
         route = table(data.get('route'), ('seed',))
         seed = integer(route['seed'], 1, 2**31 - 1)
-    elif 'route' in data or 'transforms' in data:
-        fail('fpgatool-openxc7 does not expose route or transform options yet')
-    return Implementation(synthesis, bitstream, seed, transforms)
+    else:
+        if timing_model != 'pinned-default':
+            fail('rfv2-corrected timing_model is limited to raster-openxc7')
+        if 'transforms' in data:
+            fail('fpgatool-openxc7 does not expose transform options')
+        if 'route' in data:
+            route = table(data['route'], ('seed',))
+            seed = integer(route['seed'], 1, 2**31 - 1)
+    return Implementation(synthesis, bitstream, seed, transforms, timing_model)
 
 
 def parse_acceptance(raw, implementation):
-    data = table(raw, ('max_hold_violations', 'require_device_id', 'clocks'), ('checks',))
+    data = table(raw, ('max_hold_violations', 'require_device_id', 'clocks'), ('checks', 'clock_free'))
     integer(data['max_hold_violations'], 0, 0)
     if not boolean(data['require_device_id']):
         fail('board acceptance requires device identity')
     clocks = data['clocks']
-    if not isinstance(clocks, dict) or not clocks:
-        fail('board acceptance requires at least one clock role')
+    clock_free = boolean(data.get('clock_free', False))
+    if not isinstance(clocks, dict) or (not clocks and not clock_free):
+        fail('board acceptance requires at least one clock role or explicit clock_free classification')
+    if clock_free and (clocks or implementation.synthesis != 'explicit-registers'):
+        fail('clock_free requires explicit-registers synthesis and empty clocks')
     for name, mhz in clocks.items():
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', name):
             fail(f'invalid clock role: {name!r}')
@@ -217,7 +231,7 @@ def parse_acceptance(raw, implementation):
         fail('BRAM buffering requires both projection and retention checks')
     if not implementation.transforms and transform_checks.intersection(checks):
         fail('BRAM transform checks require a BRAM transform')
-    return Acceptance(0, True, tuple(sorted(clocks.items())), checks)
+    return Acceptance(0, True, tuple(sorted(clocks.items())), checks, clock_free)
 
 
 def parse_physical(raw, board_config):

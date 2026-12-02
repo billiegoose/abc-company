@@ -60,21 +60,26 @@ nested subprocess argv, actual container platform or Nix store tool identities
 as independent structured fields. Do not treat an attempt manifest as a full
 promotion bundle or a physical attestation.
 
-Generic candidate board recipes dispatch through the existing generic compiler
-adapter, but its legacy final setup report cannot establish the complete declared
-hold-analysis contract. Their named attempts therefore fail closed and preserve
-diagnostics rather than publishing a successful bitstream. Task 9 must provide
-the explicit timing/implementation profile and actual acceptance coverage. The
-legacy direct-source flow is unchanged. Cache content-key validation and shared
-capacity admission automation are separate follow-up infrastructure; all costly
-builds still require the mandatory cooperative capacity lease and storage checks
-in [storage retention](storage-retention.md). No automatic eviction or promotion
-is performed here.
+Generic board recipes use an independent split profile: elaborate (including the
+normal PipelineC throughput sweep when selected), map, route, acceptance, pack,
+and device-identity/publication. Raster uses its existing special mapping and
+BRAM transformation, separate route, shared timing acceptance, and existing
+structural pack gate. A named attempt records implementation acceptance separately
+from software/HDL and physical qualification. Legacy direct-source builds do not
+acquire this stronger acceptance contract.
 
-Fast host regression (no compiler, container, or board access):
+See [OpenXC7 profiles](openxc7-profiles.md) for timing scope and limitations.
+
+Cache content-key validation and automated shared capacity admission remain
+separate follow-up infrastructure. Costly builds still require the cooperative
+capacity lease and checks in [storage retention](storage-retention.md). No
+automatic eviction or promotion is performed here.
+
+Fast host regressions (no compiler, container, or board access):
 
 ```sh
 cd tools/fpgatool
 python3 -m unittest discover -s tests -p 'test_build_manifest.py' -v
 python3 -m unittest discover -s tests -p 'test_raster_build_target.py' -v
+python3 -m unittest discover -s tests -p 'test_openxc7_acceptance.py' -v
 ```
