@@ -26,15 +26,32 @@ violations for modeled register endpoints on same/related clocks.
 does not serialize their count into the JSON report. Accordingly the named
 acceptance gate requires a completed final-route transcript, matching final
 clock frequencies and structured register-to-register critical-path evidence,
-valid detailed timing data, and no hold diagnostics. An absent violation string
+nonempty detailed endpoint evidence for every reported clock domain, and no
+hold diagnostics. Cross-domain detail records between reported clocks are valid
+coverage evidence, but asynchronous-only and unrelated-only records are not. An absent violation string
 alone is not sufficient evidence. Detailed per-net arrival delays are not hold
 slack and cannot independently prove hold coverage.
 
 This is acceptance against the pinned timing model, not Vivado timing signoff,
 complete CDC analysis, or proof that every primitive has a valid timing arc.
 Unrelated-clock crossings and externally constrained I/O require separate
-engineering review. Missing clock paths fail unless explicitly classified as
-clock-free and verified against a conservative mapped combinational allowlist.
+engineering review. The gate inventories all nonconstant mapped sequential clock inputs using
+primitive-specific port contracts, including both BRAM/FIFO ports, distributed
+RAM writes, SRLs, DSPs, and I/O registers. Reported clocks must resolve to actual
+consumers by mapped aliases and transparent buffers. Unclassified primitives or
+uncovered active domains fail closed. Clock-generating primitives are not
+fabric register consumers; their dynamic configuration clock inputs are audited.
+
+The sole profile-specific exception is raster's existing USER1 SPI CDC capture
+bridge: a BSCANE2 USER1 DRCK drives a BUFG and exactly two FDCE consumers, one
+capturing BSCAN TDI and one capturing a constant one, with common enable/clear
+and no combinational feedback from either capture Q. The final transcript must
+explicitly report no interior paths, and the report must show crossings in both
+directions to modeled domains. This is not an interior hold pass. The manifest
+records the two consumer identities and exception separately; generic builds
+receive no such exception. Additional unreported domains fail.
+
+Clock-free classification requires a conservative mapped combinational allowlist.
 Clock-free designs report hold/setup not applicable rather than zero violations.
 
 ## Validation
@@ -59,8 +76,24 @@ physical qualification. Full new raster and remaining generic target builds
 are deferred to subsequent qualification work.
 
 Both profiles also audit mapped LUT, register, BRAM and DSP counts against
-XC7A35T limits, independently of the larger underlying routing database's
+XC7A35T limits. Distributed RAM and SRL instances consume both general LUT
+capacity (20,800) and memory-capable LUT capacity (6,400), using conservative
+physical LUT costs per primitive (AMD UG474, distributed RAM configurations;
+XC7A35T has 1,600 SLICEM slices). No sharing between independently mapped
+instances is assumed. Unknown primitives fail rather than receiving zero cost.
+The checks operate independently of the larger underlying routing database's
 reported capacity. These are primitive-count gates, not a complete physical
 packing or resource-mode equivalence proof. The final resource-count gate was
 checked against the retained blink and raster netlists after the fresh blink
 attempt; the immutable original attempt was not rewritten.
+
+## Review round 1
+
+The tightened clock-domain reconciliation and detailed endpoint checks pass the
+retained blink and raster reports. Raster has four modeled domains and one
+explicit USER1 capture exception, not a fifth hold-qualified clock. The revised
+raster LUT count includes 116 memory-capable LUTs from 25 RAM64M and four RAM32M
+instances, for 9,243 total conservatively counted LUTs. Regression tests reject
+additional unreported sequential clocks, incomplete and unrelated-only endpoint
+records, broadened USER1 exceptions, and distributed memory/SRL resource
+exhaustion. No original attempt manifest or bitstream was changed.

@@ -191,3 +191,7 @@ These tests exercise schema and orchestration using temporary paths and mocks.
 They do not require a compiler, container startup, FPGA, camera, or flash access.
 The normal pinned test runner also mounts the repository for project-owned
 recipe validation while retaining its usual FPGA toolchain mount.
+
+Named OpenXC7 acceptance also reconciles mapped sequential clock inputs with the
+reported domains and charges distributed RAM/SRLs against both total LUT and
+SLICEM LUT capacity. See [profile scope and exceptions](openxc7-profiles.md).

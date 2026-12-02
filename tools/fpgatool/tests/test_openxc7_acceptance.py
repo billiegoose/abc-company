@@ -20,7 +20,7 @@ class AcceptanceTests(unittest.TestCase):
             'critical_paths': [{'from': self.event, 'to': self.event, 'path': [
                 {'type': 'clk-to-q', 'delay': 0.35}, {'type': 'setup', 'delay': 0.1}]}],
             'detailed_net_timings': [{'net': 'data', 'event': self.event, 'endpoints': [
-                {'event': self.event, 'delay': [1.0, 2.0]}]}],
+                {'cell': 'ff', 'port': 'D', 'event': self.event, 'delay': [1.0, 2.0]}]}],
             'utilization': {'SLICE_FFX': {'used': 12, 'available': 41600}},
         }
         self.log = ("Info: Routing complete.\n"
@@ -30,11 +30,14 @@ class AcceptanceTests(unittest.TestCase):
         self.top = {'netnames': {'clk_100p0': {'bits': [2]}, 'intermediate': {'bits': [3]},
                                 self.name: {'bits': [4]}, 'unrelated': {'bits': [5]}},
                     'cells': {'input': {'type': 'IBUF', 'connections': {'I': [2], 'O': [3]}},
-                              'buffer': {'type': 'BUFG', 'connections': {'I': [3], 'O': [4]}}}}
+                              'buffer': {'type': 'BUFG', 'connections': {'I': [3], 'O': [4]}},
+                              'ff': {'type': 'FDRE', 'connections': {'C': [4]}}}}
 
     def check(self):
         a.check_setup(self.report, {'board': 100.0}, a.generic_clock_resolver(self.top))
-        return a.check_route(self.report, self.log)
+        result = a.check_route(self.report, self.log)
+        result['sequential_clock_coverage'] = a.check_sequential_coverage(self.top, self.report, self.log)
+        return result
 
     def test_pass_and_clock_alias(self):
         self.assertEqual(self.check()['hold'], 'passed-modeled-paths')
@@ -113,6 +116,132 @@ class AcceptanceTests(unittest.TestCase):
         top['cells']['extra'] = top.pop('extra')
         with self.assertRaisesRegex(a.TimingError, 'XC7A35T mapped resource capacity'):
             a.check_basys3_resources(top)
+
+    def test_additional_uncovered_sequential_domain(self):
+        for typ, port in [('FDRE', 'C'), ('RAM64X1S', 'WCLK'), ('SRLC32E', 'CLK'),
+                          ('DSP48E1', 'CLK'), ('LDCE', 'G')]:
+            with self.subTest(primitive=typ):
+                self.top['cells']['hidden'] = {'type': typ, 'connections': {port: [5]}}
+                with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous sequential clock domain'):
+                    self.check()
+        self.top['cells']['hidden'] = {'type': 'FDRE', 'connections': {'C': [4]}}
+        self.assertEqual(self.check()['sequential_clock_coverage']['covered'], {self.name: 2})
+        self.top['cells']['hidden']['connections']['C'] = ['0']
+        self.assertEqual(self.check()['sequential_clock_coverage']['covered'], {self.name: 1})
+        self.top['cells']['hidden']['connections']['C'] = ['x']
+        with self.assertRaisesRegex(a.TimingError, 'Invalid sequential clock connection'):
+            self.check()
+
+    def test_unclassified_and_unconnected_clock_primitives_fail(self):
+        self.top['cells']['unknown'] = {'type': 'unreviewed_primitive', 'connections': {}}
+        with self.assertRaisesRegex(a.TimingError, 'Unclassified mapped primitives'):
+            self.check()
+        self.top['cells']['unknown'] = {'type': 'FDRE', 'connections': {}}
+        with self.assertRaisesRegex(a.TimingError, 'Invalid sequential clock connection'):
+            self.check()
+        self.top['cells']['unknown'] = {'type': 'RAMB36E1', 'connections': {'CLKARDCLK': [4], 'CLKBWRCLK': [5]}}
+        with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous sequential clock domain'):
+            self.check()
+
+    def test_empty_unrelated_and_asynchronous_detail_records_fail(self):
+        original = copy.deepcopy(self.report['detailed_net_timings'])
+        for launch, capture in [('async', 'async'), ('posedge unrelated', 'posedge unrelated'),
+                                (self.event, 'async'), ('async', self.event)]:
+            with self.subTest(launch=launch, capture=capture):
+                self.report['detailed_net_timings'] = copy.deepcopy(original)
+                row = self.report['detailed_net_timings'][0]
+                row['event'] = launch
+                row['endpoints'][0]['event'] = capture
+                with self.assertRaisesRegex(a.TimingError, 'Missing detailed endpoint evidence'):
+                    self.check()
+        self.report['detailed_net_timings'] = copy.deepcopy(original)
+        self.report['detailed_net_timings'][0]['endpoints'] = []
+        with self.assertRaisesRegex(a.TimingError, 'Malformed detailed net timing'):
+            self.check()
+
+    def test_detail_evidence_must_cover_each_clock_cross_domain_is_allowed(self):
+        other = 'second.clock'
+        event = 'posedge ' + other
+        self.report['fmax'][other] = {'achieved': 125.0, 'constraint': 100.0}
+        path = copy.deepcopy(self.report['critical_paths'][0])
+        path.update({'from': event, 'to': event})
+        self.report['critical_paths'].append(path)
+        self.log = self.log.replace('Info: Program finished normally.',
+            f"Info: Critical path report for clock '{other}' (posedge -> posedge):\n"
+            f"Info: Max frequency for clock '{other}': 125.00 MHz (PASS at 100.00 MHz)\n"
+            'Info: Program finished normally.')
+        self.top['netnames'][other] = {'bits': [5]}
+        self.top['cells']['second_ff'] = {'type': 'FDRE', 'connections': {'C': [5]}}
+        with self.assertRaisesRegex(a.TimingError, 'Missing detailed endpoint evidence for clock second.clock'):
+            self.check()
+        # The pinned writer can retain only a cross-domain arrival for a
+        # net even if a separate same-domain critical path exists (UPDATE).
+        self.report['detailed_net_timings'][0]['endpoints'][0].update(event=event, cell='second_ff')
+        self.assertEqual(self.check()['hold'], 'passed-modeled-paths')
+
+    def test_lut_ram_srl_and_mixed_capacity(self):
+        def top(counts):
+            return {'cells': {f'{t}_{i}': {'type': t} for t,n in counts.items() for i in range(n)}}
+        for typ, cost in [('RAM64X1S', 1), ('RAM32M', 4), ('RAM64M', 4),
+                          ('SRL16E', 1), ('SRLC32E', 1), ('RAM128X1S', 2),
+                          ('RAM256X1S', 4)]:
+            with self.subTest(primitive=typ):
+                self.assertEqual(a.check_basys3_resources(top({typ: 6400//cost}))['slicem_luts']['used'], 6400)
+                with self.assertRaisesRegex(a.TimingError, 'slicem_luts'):
+                    a.check_basys3_resources(top({typ: 6400//cost+1}))
+        mixed = {'LUT6': 14400, 'RAM32M': 1500, 'SRLC32E': 400}
+        result = a.check_basys3_resources(top(mixed))
+        self.assertEqual(result['luts']['used'], 20800)
+        self.assertEqual(result['slicem_luts']['used'], 6400)
+        mixed['LUT6'] += 1
+        with self.assertRaisesRegex(a.TimingError, 'capacity exceeded: luts'):
+            a.check_basys3_resources(top(mixed))
+        with self.assertRaisesRegex(a.TimingError, 'Unclassified mapped primitives'):
+            a.check_basys3_resources(top({'RAM_UNKNOWN': 1}))
+
+    def test_raster_user1_exception_is_topology_and_evidence_limited(self):
+        clock = 'scope.fpgatool_board_basys3_jtag_flash_spi_bridge_test.drck'
+        def cell(typ, con, outputs=(), parameters=None):
+            return {'type': typ, 'connections': con,
+                    'port_directions': {p: 'output' if p in outputs else 'input' for p in con},
+                    'parameters': parameters or {}}
+        self.top['netnames'][clock] = {'bits': [9]}
+        self.top['cells'].update({
+            'bscan': cell('BSCANE2', {'DRCK': [8], 'TDI': [10]}, ('DRCK','TDI'), {'JTAG_CHAIN': '01'}),
+            'bscan_buf': cell('BUFG', {'I': [8], 'O': [9]}, ('O',)),
+            'capture': cell('FDCE', {'C': [9], 'D': [10], 'CE': [11], 'CLR': [12], 'Q': [13]}, ('Q',)),
+            'capture_flag': cell('FDCE', {'C': [9], 'D': ['1'], 'CE': [11], 'CLR': [12], 'Q': [14]}, ('Q',)),
+        })
+        # Fill the two transparent buffers' explicit direction metadata.
+        for name in ('input','buffer'):
+            self.top['cells'][name]['port_directions'] = {'I': 'input', 'O': 'output'}
+        event = 'posedge ' + clock
+        self.report['critical_paths'] += [{'from': event, 'to': self.event}, {'from': self.event, 'to': event}]
+        self.log += f"Info: Clock '{clock}' has no interior paths\n"
+        def cover():
+            return a.check_sequential_coverage(self.top, self.report, self.log, raster=True)
+        self.assertEqual(cover()['exceptions'][0]['hold'], 'not-analyzed-interior')
+        with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous'):
+            a.check_sequential_coverage(self.top, self.report, self.log)
+        original = copy.deepcopy(self.top)
+        for mutation in ('third-register', 'wrong-chain', 'wrong-data', 'feedback'):
+            with self.subTest(mutation=mutation):
+                self.top = copy.deepcopy(original)
+                cells = self.top['cells']
+                if mutation == 'third-register':
+                    cells['extra'] = cell('FDRE', {'C': [9]})
+                elif mutation == 'wrong-chain':
+                    cells['bscan']['parameters']['JTAG_CHAIN'] = '10'
+                elif mutation == 'wrong-data':
+                    cells['capture']['connections']['D'] = [15]
+                else:
+                    cells['feedback'] = cell('LUT1', {'I0': [13], 'O': [11]}, ('O',))
+                with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous'):
+                    cover()
+        self.top = original
+        self.log = self.log.replace('has no interior paths', 'no verdict')
+        with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous'):
+            cover()
 
     def test_duplicate_and_device_identity(self):
         with self.assertRaisesRegex(a.TimingError, 'Duplicate JSON'):

@@ -42,7 +42,9 @@ def raster_route_acceptance(build, required):
     evidence = acceptance.check_route(report, log)
     evidence['matched_clocks'] = matched
     evidence['timing_model'] = 'rfv2-corrected'
-    evidence['mapped_device_resources'] = acceptance.check_basys3_resources(acceptance.top_module(acceptance.read_json(top/'fixed-route-input.json')))
+    mapped = acceptance.top_module(acceptance.read_json(top/'fixed-route-input.json'))
+    evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log, raster=True)
+    evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
     audit = acceptance.read_json(top/'fixed-pin-audit.json')
     if audit['resources']['dsp'] != 0:
         raise acceptance.TimingError('RFV2 timing model does not qualify DSP usage')
@@ -152,7 +154,9 @@ def run_generic_named(tool, build, recipe, attempt):
         if clock_free:
             acceptance.check_clock_free(mapped)
         matched = acceptance.check_setup(report, required, acceptance.generic_clock_resolver(mapped))
-        evidence = acceptance.check_route(report, (build/'route.log').read_text(), clock_free=clock_free)
+        log = (build/'route.log').read_text()
+        evidence = acceptance.check_route(report, log, clock_free=clock_free)
+        evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log)
         evidence['matched_clocks'] = matched
         evidence['timing_model'] = options['timing_model']
         evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
