@@ -46,6 +46,10 @@ an earlier attempt. The manifest contains:
   paths, sizes and hashes, and a separate successful bitstream identity;
 - software/HDL and physical qualification explicitly marked not run.
 
+Chained source symlinks are explicitly rejected, including chains through
+ancestor directories and cyclic links. Single-hop internal file links and
+explicit file inputs through a single internal directory alias remain supported.
+
 Dirty development attempts are allowed, not promoted to a clean baseline. Source
 scopes conservatively include shared examples and scripts; the current scheme is
 not an isolated source snapshot or a proof of a complete dynamic import graph.

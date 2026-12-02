@@ -42,12 +42,47 @@ def excluded(path):
             or path.name == '.DS_Store' or path.suffix in ('.pyc', '.pyo'))
 
 
+def reject_chained_symlinks(workspace, path):
+    """Inspect every component, including components introduced by a link target.
+
+    A single link is supported; resolving a second link is deliberately rejected
+    rather than losing its identity in Path.resolve(). This also rejects cycles.
+    """
+    pending = list(path.relative_to(workspace).parts)
+    current = workspace
+    first_link = None
+    while pending:
+        part = pending.pop(0)
+        if part == '..':
+            current = current.parent
+            if not current.is_relative_to(workspace):
+                raise ManifestError(f'unsafe source input: {path.relative_to(workspace)}')
+            continue
+        candidate = current / part
+        if not candidate.is_symlink():
+            current = candidate
+            continue
+        if first_link is not None:
+            raise ManifestError(f'chained source symlinks are unsupported: '
+                                f'{first_link.relative_to(workspace)} -> '
+                                f'{candidate.relative_to(workspace)}')
+        first_link = candidate
+        target = Path(os.readlink(candidate))
+        if target.is_absolute():
+            if not target.is_relative_to(workspace):
+                raise ManifestError(f'unsafe source input: {path.relative_to(workspace)}')
+            current = workspace
+            target = target.relative_to(workspace)
+        pending = list(target.parts) + pending
+
+
 def source_files(workspace, paths):
     """Hash actual files, including non-generated untracked inputs; never escape.
 
     Directory inputs are conservative scopes, not an assertion of an import graph.
     Internal file symlinks record both their spelling and actual target identity.
     Directory symlinks are rejected rather than recursively following aliases.
+    Chained symlinks are unsupported, including links in ancestor components.
     """
     workspace = workspace.resolve()
     entries = {}
@@ -56,6 +91,7 @@ def source_files(workspace, paths):
         rel = path.relative_to(workspace)
         if excluded(rel):
             return
+        reject_chained_symlinks(workspace, path)
         resolved = path.resolve(strict=True)
         if not resolved.is_relative_to(workspace) or excluded(resolved.relative_to(workspace)):
             raise ManifestError(f'unsafe source input: {rel}')

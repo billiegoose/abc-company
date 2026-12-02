@@ -74,6 +74,26 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(link['resolved_path'], 'source/main.py')
             self.assertEqual(link['symlink'], 'main.py')
 
+    def test_chained_source_symlinks_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root/'source'
+            source.mkdir()
+            (source/'main.py').write_text('x = 1\n')
+            (source/'direct.py').symlink_to('main.py')
+            (root/'alias').symlink_to('source', target_is_directory=True)
+            # Preserve support for one file link and one directory alias.
+            manifest.source_files(root, [source/'direct.py', root/'alias/main.py'])
+            (source/'chain.py').symlink_to('direct.py')
+            (root/'via-directory.py').symlink_to('alias/main.py')
+            (root/'absolute-chain.py').symlink_to(source/'direct.py')
+            (root/'cycle.py').symlink_to('cycle.py')
+            for path in (source/'chain.py', root/'alias/direct.py',
+                         root/'via-directory.py', root/'absolute-chain.py', root/'cycle.py'):
+                with self.subTest(path=path.name):
+                    with self.assertRaisesRegex(manifest.ManifestError, 'chained source symlinks'):
+                        manifest.source_files(root, [path])
+
     def test_reservation_concurrent_and_collision_never_adopted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
