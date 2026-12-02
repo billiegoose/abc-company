@@ -60,3 +60,11 @@ The first standard RFV2 attempt stopped before UART transmission because the sel
 The agreed production raster-engine bitstream was restored by volatile configuration (SHA-256 `e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687`). The programmer confirmed configuration and device identity, and the board lease was released. No independent post-restoration READY or VGA attestation was collected. The restoration record and logs are retained under `tools/fpgatool/build/task13-supervision/raster-restoration/`.
 
 The operator intends to revisit permanent bitstream retention in a separate issue; this task follows the current retention policy and deletes nothing.
+
+## Final recipe requalification (review follow-up)
+
+The original RFV2 baselines identify the clean recipe revisions actually built and exercised. The subsequent correction to the fixture-specific visual expectations changed both recipe hashes; the tightened mapping acceptance also changes the shared implementation source identity. These historical records demonstrate successful physical operation but must not be represented as promotions of the final corrected recipes. Exact recipe, source and test-requirement verification remains unchanged. Packed RFV2 still lacks an in-session attestation and separate board diagnostic confirmation.
+
+Review follow-up verified the exact retained standard mapping (29 data + 3 parity write lanes) and packed mapping (32 data + 4 parity write lanes). Both expose 36 connected read lanes per port. The stricter gate accepts their correct widths and rejects the opposite width. Four new host-only mapping regression tests passed.
+
+Fresh clean-source builds, software qualification, authorized physical sessions with the corrected expectations and complete diagnostics, and normal promotion are required to close the final RFV2 recipe qualification finding. At review time the host had 20,094,000 KiB available (20,576,256,000 bytes), only 576,256,000 bytes above the required reserve. A new RFV2 build campaign cannot be safely admitted on that margin. No fresh build, board operation, evidence rewrite, or verification bypass was attempted. Capacity must be reconciled before proceeding.
