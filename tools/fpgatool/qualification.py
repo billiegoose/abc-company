@@ -327,6 +327,8 @@ def human_observation(test, deadline, operator, started, authorized_until):
     line = sys.stdin.readline()
     if not line:
         return {'status': 'pending', 'reason': 'operator observation not supplied'}
+    if time.monotonic() >= deadline or physical.now() > authorized_until:
+        return {'status':'pending','reason':'operator observation not supplied before deadline'}
     row = json.loads(line)
     require(isinstance(row,dict) and set(row) == {'verdict','observation'}, 'invalid human attestation')
     observed = physical.now()
@@ -334,6 +336,12 @@ def human_observation(test, deadline, operator, started, authorized_until):
     attestation = {'operator':operator,'observed_at':observed.isoformat(),'observation':row['observation'],'verdict':row['verdict']}
     physical.validate_attestation(attestation,operator,started,min(authorized_until,observed),verdict=row['verdict'])
     return {'status':row['verdict'],'attestation':attestation}
+
+
+# Leave a portion of the original authorization for durable bookkeeping.
+# No hardware or observation deadline is extended; small plans retain a
+# proportional allowance. Reserve at most two seconds for normal cleanup.
+PHYSICAL_FINALIZATION_SECONDS = 2.0
 
 
 def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_flash_register=False, confirm_firmware_review=False):
@@ -358,6 +366,9 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
             started = physical.now()
             deadline = time.monotonic()+plan['seconds']
             authorized_until = started+timedelta(seconds=plan['seconds'])
+            cleanup_reserve = min(PHYSICAL_FINALIZATION_SECONDS,plan['seconds']/4)
+            work_deadline = deadline-cleanup_reserve
+            observation_until = authorized_until-timedelta(seconds=cleanup_reserve)
             result['started_at'] = started.isoformat()
             atomic_json(path,result)
             for item, recipe, record, data, bit, selected in prepared:
@@ -367,7 +378,9 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                        'bitstream_sha256': item['bitstream_sha256'], 'tests': physical_tests(recipe), 'status': 'pending'}
                 result['targets'].append(row)
                 try:
-                    require(time.monotonic() < deadline, 'physical batch deadline expired')
+                    if time.monotonic() >= work_deadline:
+                        row['reason'] = 'authorized work window exhausted; test not attempted'
+                        continue
                     require(sha256(record) == item['qualification_sha256'], 'qualification changed since authorization')
                     verified_data, verified = verify_qualification(tool, recipe, record)
                     physical.validate_firmware_review(recipe, verified_data, item['qualification_sha256'], item['firmware_review'])
@@ -385,9 +398,12 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     if not active:
                         row['reason'] = 'human observation requires interactive physical session'
                         continue
+                    if time.monotonic() >= work_deadline:
+                        row['reason'] = 'authorized work window exhausted before load'
+                        continue
                     result['final_state'] = 'unknown after attempted volatile configuration'
                     atomic_json(path, result)
-                    row['device'] = physical.load(tool, recipe, snapshot, target_dir, plan['serial'], deadline)
+                    row['device'] = physical.load(tool, recipe, snapshot, target_dir, plan['serial'], work_deadline)
                     row['device']['ftdi_serial'] = plan['serial']
                     row['programmed_bitstream'] = file_identity(snapshot, target_dir)
                     require(row['programmed_bitstream']['sha256'] == item['bitstream_sha256'], 'programmed bitstream snapshot changed during load')
@@ -395,12 +411,14 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     for test in active:
                         test_row = row['tests'][test.id]
                         try:
-                            require(time.monotonic() < deadline, 'physical batch deadline expired')
-                            if test.kind == 'automated':
-                                ok, evidence = physical.uart_echo(plan['serial'], item['uart_port'], deadline)
+                            if time.monotonic() >= work_deadline:
+                                test_row.update(status='pending',reason='authorized work window exhausted; test not attempted')
+                            elif test.kind == 'automated':
+                                ok, evidence = physical.uart_echo(plan['serial'], item['uart_port'], work_deadline)
+                                require(type(ok) is bool and ok == physical.validate_uart_assertion(evidence), 'UART adapter verdict contradicts assertion evidence')
                                 test_row.update(status='passed' if ok else 'failed', assertion=evidence)
                             else:
-                                test_row.update(human_observation(test, deadline, plan['operator'], started, authorized_until))
+                                test_row.update(human_observation(test, work_deadline, plan['operator'], started, observation_until))
                         except Exception as exc:
                             test_row.update(status='failed', error=str(exc))
                         atomic_json(path, result)
@@ -462,7 +480,7 @@ def promote(tool, record, physical_record=None, external_records=()):
                     physical.validate_attestation(a,session['operator'],started,finished,verdict='passed')
                 else:
                     a = test.get('assertion', {})
-                    require(a.get('assertion') == 'uart-echo' and a.get('sent_hex') == a.get('received_hex') == b'ANANA!'.hex(), 'missing physical assertion evidence')
+                    require(physical.validate_uart_assertion(a), 'UART echo assertion did not pass')
         require(row['status'] == aggregate(row['tests'].values()), 'physical aggregate mismatch')
         if row.get('device') is not None or any(test['status'] == 'passed' for test in row['tests'].values()):
             target_dir = physical_record.parent/recipe.id.replace('/', '__')

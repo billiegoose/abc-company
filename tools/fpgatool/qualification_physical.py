@@ -279,6 +279,21 @@ def verify_loaded_device(tool, recipe, directory, device, snapshot, serial, arti
     return expected
 
 
+UART_PAYLOAD = b'ANANA!'
+UART_BAUD = 115200
+UART_FORMAT = '8-N-1'
+
+
+def validate_uart_assertion(evidence):
+    """Validate complete UART evidence and return the exact echo verdict."""
+    require(isinstance(evidence,dict) and set(evidence) == {'assertion','sent_hex','received_hex','baud','format'} and
+            evidence['assertion'] == 'uart-echo' and type(evidence['baud']) is int and evidence['baud'] == UART_BAUD and
+            evidence['format'] == UART_FORMAT and evidence['sent_hex'] == UART_PAYLOAD.hex() and
+            isinstance(evidence['received_hex'],str) and re.fullmatch(r'(?:[0-9a-f]{2}){0,7}',evidence['received_hex']) is not None,
+            'invalid UART assertion evidence: expected 115200 baud, 8-N-1 and exact stimulus')
+    return evidence['received_hex'] == UART_PAYLOAD.hex()
+
+
 def uart_echo(serial, port, deadline):
     # Associate the selected UART with the same FTDI serial as JTAG. No guessing
     # based on /dev glob order; do not open a different serial device.
@@ -288,17 +303,17 @@ def uart_echo(serial, port, deadline):
                and p.vid == 0x0403 and p.pid == 0x6010]
     if len(matches) != 1:
         raise QualificationError('UART device does not match authorized FTDI adapter')
-    payload = b'ANANA!'
+    payload = UART_PAYLOAD
     remaining = deadline-time.monotonic()
     if remaining < 2:
         raise QualificationError('insufficient authorized time for UART assertion')
-    with Serial(port, 115200, timeout=min(1, remaining/2), write_timeout=min(1, remaining/2)) as connection:
+    with Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1, timeout=min(1, remaining/2), write_timeout=min(1, remaining/2)) as connection:
         connection.reset_input_buffer()
         if connection.write(payload) != len(payload):
             raise QualificationError('incomplete UART stimulus')
         received = connection.read(len(payload)+1)
     evidence = {'assertion': 'uart-echo', 'sent_hex': payload.hex(), 'received_hex': received.hex(),
-                'baud': 115200, 'format': '8-N-1'}
+                'baud': UART_BAUD, 'format': UART_FORMAT}
     if time.monotonic() > deadline:
         raise QualificationError('UART assertion exceeded authorization deadline')
-    return received == payload, evidence
+    return validate_uart_assertion(evidence), evidence

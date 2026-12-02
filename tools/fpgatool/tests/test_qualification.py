@@ -225,7 +225,7 @@ class QualificationTests(unittest.TestCase):
         plan_data = {'schema':1,'operator':'test','serial':'ABC','seconds':30,'leave_volatile_running':True,'items':[item]}
         plan.write_text(json.dumps(plan_data))
         for ok in (True,False):
-            with self.subTest(ok=ok), patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'), patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load, patch.object(p,'uart_echo',return_value=(ok,{'sent_hex':'414e414e4121','received_hex':'414e414e4121' if ok else '00'})) as uart:
+            with self.subTest(ok=ok), patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'), patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load, patch.object(p,'uart_echo',return_value=(ok,{'assertion':'uart-echo','sent_hex':'414e414e4121','received_hex':'414e414e4121' if ok else '00','baud':115200,'format':'8-N-1'})) as uart:
                 self.assertEqual(q.physical_batch(tool,plan,authorized=True,confirm_firmware_review=True),0 if ok else 1)
                 load.assert_called_once(); uart.assert_called_once()
                 self.assertEqual(load.call_args.args[2].read_bytes(), b'mock')
@@ -233,6 +233,90 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual({json.loads(f.read_text())['status'] for f in records},{'passed','failed'})
         for path in records:
             p.validate_session(json.loads(path.read_text()),path,q.verify_file,q.read_json)
+
+    def test_elapsed_human_timeout_preserves_pending_batch(self):
+        import time
+        from datetime import timedelta
+        plan_path=self.root/'plan.json'
+        prepared=[]; items=[]
+        for recipe in (self.blink,self.uart):
+            record=self.root/(recipe.id.split('/')[-1]+'.json'); record.write_text(json.dumps({'target':recipe.id}))
+            bit=record.with_suffix('.bit');bit.write_bytes(b'mock')
+            data,review=self.review(recipe,record,bit)
+            item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=[t.id for t in recipe.physical_tests],uart_port='/dev/cu.mock' if recipe==self.uart else None,firmware_review=review)
+            items.append(item);prepared.append((item,recipe,record,data,bit,recipe.physical_tests))
+        plan=dict(schema=1,operator='operator',serial='ABC',seconds=2,leave_volatile_running=True,items=items)
+        plan_path.write_text(json.dumps(plan))
+        verified={entry[2]:(entry[3],entry[4]) for entry in prepared}
+        # Advance a deterministic clock through the actual select timeout.
+        # Both wall and monotonic time advance; finalization takes additional
+        # time, and the next target must not start a hardware operation.
+        clock=[100.0]; epoch=p.now()
+        def monotonic(): return clock[0]
+        def wall(): return epoch+timedelta(seconds=clock[0]-100)
+        def wait(read,write,errors,timeout):
+            self.assertGreater(timeout,0)
+            clock[0]+=timeout+0.05
+            return [],[],[]
+        with patch.object(q,'load_plan',return_value=(plan,prepared)),patch.object(q,'verify_qualification',side_effect=lambda t,r,path:verified[path]),patch.object(p,'board_lease',return_value=nullcontext()),patch('implementation.acceptance.check_device'),patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load,patch.object(q.time,'monotonic',side_effect=monotonic),patch.object(p,'now',side_effect=wall),patch.object(q.io_select,'select',side_effect=wait) as select:
+            self.assertEqual(q.physical_batch(tool,plan_path,authorized=True,interactive=True,confirm_firmware_review=True),2)
+            select.assert_called_once();load.assert_called_once()
+            self.assertEqual(load.call_args.args[-1],101.5)
+            path=next((tool.BUILD_ROOT/'physical-qualification').rglob('physical.json'))
+            session=json.loads(path.read_text());p.validate_session(session,path,q.verify_file,q.read_json)
+        self.assertEqual(session['status'],'pending')
+        self.assertEqual(session['targets'][0]['tests']['blink-visible']['status'],'pending')
+        self.assertIn('deadline',session['targets'][0]['tests']['blink-visible']['reason'])
+        self.assertEqual(session['targets'][1]['status'],'pending')
+        self.assertNotIn('device',session['targets'][1])
+        self.assertGreater(clock[0],101.5);self.assertLess(clock[0],102)
+        self.no_uart.assert_not_called()
+
+    def test_uart_evidence_strict_execution_and_promotion(self):
+        from copy import deepcopy
+        recipe=self.uart
+        record=self.root/'qualification.json';record.write_text(json.dumps({'target':recipe.id}))
+        bit=self.root/'echo.bit';bit.write_bytes(b'xc7a35tcpg236-1'+bytes.fromhex('aa995566300180010362d093'))
+        data,review=self.review(recipe,record,bit)
+        source=dict(commit='a'*40,dirty=False,input_sha256='b'*64)
+        data.update(source=source,attempt_id='mock-uart-qualification',behavioral={'status':'not-applicable','checks':{}},physical=q.physical_tests(recipe))
+        data['build']['source']['commit']='a'*40
+        item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['echo-bytes'],uart_port='/dev/cu.mock',firmware_review=review)
+        plan=dict(schema=1,operator='operator',serial='ABC',seconds=30,leave_volatile_running=True,items=[item]);plan_path=self.root/'plan.json';plan_path.write_text(json.dumps(plan))
+        prepared=[(item,recipe,record,data,bit,recipe.physical_tests)]
+        valid=dict(assertion='uart-echo',sent_hex='414e414e4121',received_hex='414e414e4121',baud=115200,format='8-N-1')
+        invalid=[{k:v for k,v in valid.items() if k!=field} for field in valid]
+        invalid.extend(dict(valid,**change) for change in ({'baud':9600,'format':'7-E-2'},{'baud':115200.0},{'format':'8-E-1'},{'assertion':'other'},{'sent_hex':'00'},{'received_hex':'xyz'},{'received_hex':'00'*8},{'extra':True}))
+        for evidence in invalid:
+            with self.subTest(evidence=evidence),self.assertRaises(q.QualificationError):p.validate_uart_assertion(evidence)
+        self.assertFalse(p.validate_uart_assertion(dict(valid,received_hex='')))
+        self.assertFalse(p.validate_uart_assertion(dict(valid,received_hex=valid['sent_hex']+'00')))
+        self.assertTrue(p.validate_uart_assertion(valid))
+        def load(t,r,snapshot,directory,serial,deadline):
+            (directory/'detect.log').write_text('index 0:\n idcode 0x362d093\n')
+            (directory/'volatile-load.log').write_text('ir: 1 isc_done 1 isc_ena 0 init 1 done 1\n')
+            return dict(idcode='0x0362d093',part='xc7a35tcpg236-1',mode='volatile-sram',detect_log=file_identity(directory/'detect.log',directory),load_log=file_identity(directory/'volatile-load.log',directory))
+        with patch.object(q,'load_plan',return_value=(plan,prepared)),patch.object(q,'verify_qualification',return_value=(data,bit)),patch.object(p,'board_lease',return_value=nullcontext()),patch.object(p,'load',side_effect=load):
+            for evidence in (dict(valid,baud=9600,format='7-E-2'),dict(valid,received_hex='00'),{k:v for k,v in valid.items() if k!='format'}):
+                with patch.object(p,'uart_echo',return_value=(True,evidence)):
+                    self.assertEqual(q.physical_batch(tool,plan_path,authorized=True,confirm_firmware_review=True),1)
+            with patch.object(p,'uart_echo',return_value=(True,valid)):
+                self.assertEqual(q.physical_batch(tool,plan_path,authorized=True,confirm_firmware_review=True),0)
+        path=next(path for path in (tool.BUILD_ROOT/'physical-qualification').rglob('physical.json') if json.loads(path.read_text())['status']=='passed')
+        session=json.loads(path.read_text())
+        with tempfile.TemporaryDirectory(dir=tool.ROOT.parent.parent) as tmp:
+            fixture=Path(tmp)/'target.toml';fixture.write_bytes(recipe.path.read_bytes());registered=replace(recipe,path=fixture)
+            registry=Mock();registry.resolve.return_value=registered
+            with patch.object(q,'verify_qualification',return_value=(data,bit)),patch.object(q,'identity',return_value=source),patch.object(q,'discover_recipes',return_value=registry),patch('build_manifest.git_bytes',return_value=b'commit'):
+                for evidence in [*invalid,dict(valid,received_hex='00'),dict(valid,received_hex=valid['sent_hex']+'00')]:
+                    bad=deepcopy(session);bad['targets'][0]['tests']['echo-bytes']['assertion']=evidence;path.write_text(json.dumps(bad))
+                    with self.subTest(promotion=evidence),self.assertRaises(q.QualificationError):q.promote(tool,record,path)
+                    self.assertFalse((fixture.parent/'baselines').exists())
+                path.write_text(json.dumps(session))
+                self.assertEqual(q.promote(tool,record,path),0)
+                baseline=json.loads(next((fixture.parent/'baselines').glob('*.json')).read_text())
+                self.assertEqual(baseline['physical']['status'],'passed')
+                self.assertEqual(baseline['physical']['tests']['echo-bytes']['assertion'],valid)
 
     def test_wrong_authorized_hash_rejected_before_lease(self):
         record = self.root/'record.json'; record.write_text(json.dumps({'target':self.blink.id}))
