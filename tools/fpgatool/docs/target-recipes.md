@@ -2,8 +2,8 @@
 
 A target recipe describes checked-in **intent**, not an execution result or a
 qualification attestation. It is deliberately data-only TOML parsed by Python's
-standard library. It is not a build language. Subsequent tasks cover dispatch,
-implementation profiles, manifests and qualification. The tracked
+standard library. It is not a build language. Named dispatch and attempt manifests are implemented separately;
+additional implementation profiles and qualification remain separate tasks. The tracked
 [staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
 records the maintained raster implementation evidence and timing requirements.
 
@@ -35,11 +35,13 @@ source commands do not depend on recipe discovery.
 The initial examples are `fpgatool/blink`, `fpgatool/vga-1080p-bars`,
 `fpgatool/uart-echo`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
-one. At this stage only the legacy raster adapter can execute a named build.
-Other targets are discoverable candidates; selection fails before execution
-until the general named dispatcher is implemented. No candidate is represented
-as newly qualified. Listing/description commands, general dispatch, resolved
-attempt manifests and the remaining example matrix are subsequent tasks.
+one. Named build dispatch now selects the adapter from the resolved recipe. The raster
+adapter can publish a successful build after its existing pack gate. Generic
+board candidates use the generic implementation adapter but fail closed at
+acceptance until the explicit hold-coverage profile is implemented; simulation
+recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
+for the command and evidence contract. No candidate is represented as newly
+qualified.
 
 ## Schema
 
@@ -125,8 +127,8 @@ Historical direct experiment builds without a named recipe retain their
 original two-clock contract. BRAM buffering requires both `bram-transform-projection`
 and `bram-transform-retention`; neither may be declared without buffering. The
 legacy generic flow cannot yet enforce these structural checks or the complete
-new acceptance contract, so its candidate recipes cannot dispatch through the
-named runner yet. All declared requirements must be enforced before any future
+new acceptance contract, so its candidate recipes cannot publish a successful
+named result yet. All declared requirements must be enforced before any future
 adapter publishes a successful result. A route report is not a physical test.
 
 `[qualification]` requires a `checks` array of stable software/HDL adapter IDs
