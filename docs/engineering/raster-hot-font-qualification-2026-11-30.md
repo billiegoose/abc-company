@@ -4,9 +4,10 @@ Physically qualified on Basys 3 at 1920×1080, 60 Hz, November 30, 2026.
 
 ## Build and recovery
 
-- Build: `./fpga build --target raster-engine-hot-font` (seed 4).
-- Bitstream: `tools/fpgatool/build/basys3/runtime_font_hot_seed4_1796077707/raster-rounded-1080p60-basys3.bit`.
-- SHA-256: `fe7ffd97a150e25850027291e5ac90970ae3ea44c2d4757274da50c413225a4f`.
+- Build at revision `6190ab6`: `./fpga build --target raster-engine-hot-font` (seed 4).
+- Original qualified bitstream: `tools/fpgatool/build/basys3/runtime_font_hot_seed4_1796077707/raster-rounded-1080p60-basys3.bit`.
+- Original file SHA-256: `fe7ffd97a150e25850027291e5ac90970ae3ea44c2d4757274da50c413225a4f`.
+- Qualified configuration payload SHA-256: `3ebe78d464d2bee92c7a658eb55d7eafdef1f7455efbe4187265898476657dec`.
 - Route input SHA-256: `e0213f3c36422e3677907bbc0decbe47f2d17dd9c737630522c6513fa79f1e8d`.
 - Seed 1 failed pixel setup. Seed 4 on the identical netlist passed at 183.722 MHz pixel and 84.581 MHz renderer, zero hold violations. Final packing and XC7A35T IDCODE checks passed.
 - Resources: 9127 LUTs, 8931 FFs, 21 RAMB36, 2 RAMB18, zero DSPs.
@@ -33,4 +34,6 @@ Physical observation confirms both font changes, but does not independently meas
 
 The maintained command is now `./fpga build --target raster-engine`. The intermediate named targets have been retired. The flattened production source reproduces the physically qualified mapped netlist, FASM, frames and configuration payload exactly.
 
-See the [December 1 qualification closeout](raster-runtime-assets-closeout-2026-12-01.md) for independently verified artifact identities, retained evidence, and the remaining combined-architecture qualification gates.
+For the original image, verify the original file SHA-256. For a rebuilt image, verify the qualified configuration payload SHA-256 using the [payload hash procedure](raster-runtime-font-qualification-2026-11-30.md#build-and-recovery). The production consolidation at revision `0d9643c` recorded an exact payload match. The original generated outputs are eligible for coordinated retirement under the [FPGA artifact retention policy](fpga-artifact-retention.md).
+
+See the [December 1 qualification closeout](raster-runtime-assets-closeout-2026-12-01.md) for the independent artifact identity checks, retained evidence, and subsequent combined-architecture qualification.

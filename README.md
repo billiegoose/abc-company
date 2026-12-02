@@ -22,7 +22,7 @@ From the repository root:
 ./fpga sim examples/vga_test_bars.py --no-open
 ```
 
-`./setup` prepares the approved engineering environment. The first setup or build may acquire additional software; the engineering manual lists host prerequisites and the exact toolchain recipes.
+`./setup` prepares the approved engineering environment. The first setup or build may acquire additional software; the engineering manual lists host prerequisites and the exact toolchain recipes. See our [FPGA artifact retention policy](docs/engineering/fpga-artifact-retention.md) for what we keep to reproduce qualified builds.
 
 Tests and builds do **not** program a board. To load an existing bitstream into volatile FPGA configuration RAM, use `./fpga load PATH_TO_BITSTREAM`. To write a configuration persistently, use the separate, explicit `./fpga program PATH_TO_BITSTREAM` command.
 

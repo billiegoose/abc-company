@@ -40,7 +40,7 @@ python3 -u experiments/amber-components/build.py simulate-file --rdc2 --staged-v
 python3 -u experiments/amber-components/build.py firmware --rdc2 --staged-vbi --buffer-bram-inputs --seed 4 --output rounded_rdc2_staged_vbi_rebuild
 ```
 
-Use unique output directories. The recommended qualified bitstream is `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit`, SHA-256 `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2`. Its local qualification manifest and physical reports are preserved. The historical `rounded_rdc2_live_v1` bitstream is superseded and its build artifacts are disposable; its recorded SHA-256 was `053682b9d876d045c761af0c9f0c26b335a0be99be6516c3bfbbabae1b2b89d1`. Omit `--staged-vbi` to select the old architecture. RDC2 file format and editor upload API remain unchanged. From the repository root, use `./fpga load <bitstream> --board basys3` for volatile programming.
+Use unique output directories. The bitstream used in physical qualification was `tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit`, SHA-256 `de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2`. The original run recorded a local qualification manifest and physical reports. The historical `rounded_rdc2_live_v1` bitstream is superseded and its build artifacts are disposable; its recorded SHA-256 was `053682b9d876d045c761af0c9f0c26b335a0be99be6516c3bfbbabae1b2b89d1`. Omit `--staged-vbi` to select the old architecture. RDC2 file format and editor upload API remain unchanged. From the repository root, use `./fpga load <bitstream> --board basys3` for volatile programming.
 
 ## Deferred work
 
@@ -50,7 +50,7 @@ Local compiled HDL evidence directories: `rounded_rdc2_staged_vbi_v1_sim_sim`, `
 
 ## Exact qualified implementation recipe
 
-This section records the actual November 30 implementation, not a proposed replacement flow. Preserve its semantics when consolidating FPGA entry points and build infrastructure. No fresh rebuild from a clean Git checkout has been qualified against this bitstream; the retained staged source and intermediate artifacts are the authoritative inputs for this particular run.
+This section records the actual November 30 implementation, not a proposed replacement flow. Preserve its semantics when consolidating FPGA entry points and build infrastructure. At initial qualification, the staged source and intermediates documented the exact run. See the reproduction result below for the later maintained build.
 
 ### Entry points and source specialization
 
@@ -76,7 +76,7 @@ The qualified invocation from `projects/raster-engine` was:
 python3 -u experiments/amber-components/build.py firmware --rdc2 --staged-vbi --buffer-bram-inputs --seed 4 --output rounded_rdc2_staged_vbi_v1
 ```
 
-Use a different output name for reproduction; never overwrite the retained qualified build. The build directory contains `live-rounded.json`, `staged-vbi.json` and `buffer-bram-inputs.json` mode markers. These are synthesis-flow inputs, not merely decorative metadata.
+Use a separate output directory when comparing with an existing build. The build directory contains `live-rounded.json`, `staged-vbi.json` and `buffer-bram-inputs.json` mode markers. These are synthesis-flow inputs, not merely decorative metadata.
 
 ### Pinned toolchain and elaboration
 
@@ -183,6 +183,6 @@ These SHA-256 fingerprints are from the retained artifacts of the physically qua
 
 ## Primary build-tool reproduction and next milestone
 
-The primary command `./fpga build --target raster-engine` reproduced the qualified design on 2026-11-30, using seed 4 and the audited BRAM input buffering profile. The unbuffered and buffered mapped netlists, routed netlist, FASM and configuration frames are byte-identical to the physically qualified checkpoint. The configuration payload SHA-256 is `7f1857070728f568a3d62c5223124c07410855f88ac28df5db1324094e89a258`; only the bitstream packaging timestamp differs. The original physical checkpoint remains preserved.
+The primary command `./fpga build --target raster-engine` at revision `7a4633d` reproduced the qualified design on 2026-11-30, using seed 4 and the audited BRAM input buffering profile. The unbuffered and buffered mapped netlists, routed netlist, FASM and configuration frames are byte-identical to the physically qualified checkpoint. The configuration payload SHA-256 is `7f1857070728f568a3d62c5223124c07410855f88ac28df5db1324094e89a258`; only the bitstream packaging timestamp differs. The original build path above is a historical reference. The reproduced configuration payload and recorded physical results satisfy the [FPGA artifact retention policy](fpga-artifact-retention.md), so the original generated outputs can be removed.
 
 The current design loads and hot-replaces RDC2 scenes, but still embeds its RFV2 font at elaboration. After build-tool and source-layout consolidation, restore runtime RFV2 font loading and qualify replacement with the shared file arbiter and scene admission protocol. The target architecture treats both font and scene as independent replaceable data. Do not assume earlier standalone font-loader qualification proves combined raster-engine hot replacement.
