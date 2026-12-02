@@ -74,6 +74,53 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(link['resolved_path'], 'source/main.py')
             self.assertEqual(link['symlink'], 'main.py')
 
+    def test_direct_entry_alias_outside_input_scope_is_inventoried(self):
+        from dataclasses import replace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(root), *args])
+            git('init', '-q')
+            tool = root/'tools/fpgatool'
+            for name in ('boards', 'toolchain', 'scripts', 'examples', 'entrypoints'):
+                (tool/name).mkdir(parents=True, exist_ok=True)
+            for name in ('toolchain.lock.toml', 'fpgatool.py', 'targets.py',
+                         'recipes.py', 'implementation.py', 'build_manifest.py'):
+                (tool/name).write_text('fixture\n')
+            source = tool/'examples/main.py'
+            source.write_text('x = 1\n')
+            recipe_path = tool/'target.toml'
+            recipe_path.write_text('fixture\n')
+            (root/'.gitignore').write_text('tools/fpgatool/entrypoints/\n')
+            git('add', '.')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                'commit', '-qm', 'baseline')
+            template = targets.discover_recipes().resolve('fpgatool/blink')
+            recipe = replace(template, path=recipe_path, entry=source, inputs=(source,),
+                             qualification=replace(template.qualification, fixtures=()))
+            with mock.patch.object(targets, 'WORKSPACE', root):
+                baseline = manifest.source_identity(root, targets.source_scope(recipe))
+                self.assertFalse(baseline['dirty'])
+                entry = tool/'entrypoints/start.py'
+                entry.symlink_to('../examples/main.py')
+                self.assertEqual(git('status', '--porcelain'), b'')
+                aliased = replace(recipe, entry=entry)
+                scope = targets.source_scope(aliased)
+                self.assertIn(entry, scope)
+                identity = manifest.source_identity(root, scope)
+                self.assertTrue(identity['dirty'])
+                self.assertEqual(identity['untracked_inputs'],
+                                 ['tools/fpgatool/entrypoints/start.py'])
+                self.assertNotEqual(identity['input_sha256'], baseline['input_sha256'])
+                row = next(row for row in identity['files']
+                           if row['path'] == 'tools/fpgatool/entrypoints/start.py')
+                self.assertEqual(row['symlink'], '../examples/main.py')
+                self.assertEqual(row['resolved_path'], 'tools/fpgatool/examples/main.py')
+                chain = tool/'entrypoints/chain.py'
+                chain.symlink_to('start.py')
+                with self.assertRaisesRegex(manifest.ManifestError, 'chained source symlinks'):
+                    manifest.source_identity(root, targets.source_scope(replace(recipe, entry=chain)))
+
     def test_chained_source_symlinks_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

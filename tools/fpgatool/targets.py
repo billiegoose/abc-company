@@ -47,6 +47,10 @@ def source_scope(recipe):
         # the production import subset. Record that actual input scope.
         paths.extend(sorted((WORKSPACE/'projects/raster-engine').glob('*.py')))
         paths.append(WORKSPACE/'projects/raster-engine/fonts/Anana-Regular-v2.bin')
+    # Resolved input coverage does not establish the identity of the lexical
+    # entry itself. It may be an alias outside the declared input scopes.
+    if recipe.entry is not None:
+        paths.append(recipe.entry)
     return [*paths, *recipe.qualification.fixtures]
 
 
