@@ -70,3 +70,17 @@ All resumed test batches exited successfully; released UTC: 2026-12-02T03:46:50Z
 ```
 
 All acceptance checks for this source retirement are now satisfied. Existing qualified HDL results and physical qualification remain preserved; no new HDL or physical run was necessary for the source-equivalence verification. No push or merge performed.
+
+## Main integration — 2026-12-02 UTC
+
+Merged main `7fae5cc` in `e9b8b92`, resolving the origin-security test and regression registry conflicts. Preserved the RDC2 mock response, Task 32 asset publication/recovery tests and Task 3 independent oracle, first-fault and isolated production overlay tests. The registry is the exact union of both parents (14 software registrations, 32 common native classes and one overlay class). Merged subsequent main `0494e6b` (Task 9 OpenXC7 profiles) without conflicts.
+
+Final merged host regression: 143 Bun tests, 103 Python Raster software tests, 17 OpenXC7 acceptance tests, 13 recipe tests and nine Raster build-target tests passed. No reported failures or skips. Both original qualified RDC2 binaries and all 4,147,200 reference pixels reproduced exactly. The merged firmware preparation succeeded; its 51-module local FPGA closure contains 47 byte-identical modules relative to the previous qualification and four host compiler/font modules (`demand_compile`, `font_v2`, `rounded_format`, `scene_compile`) changed exactly as integrated main specifies. The production top hash remains `f2fdd570e9e931c31d54e9025ddc93e525557e8b48b60e1466f321dc22205260`. The initial overly strict all-module identity assertion was corrected by comparing changed modules against main. The alternate-font check initially compared separate FontImage objects by identity; actual byte comparison passed against the canonical RFV2 export, and explicit/default scene-selected compilation produced the identical 11,220-byte RDC2 asset, SHA-256 `771eccde9cfb163b3867a54f67f6c9c65a055c148afacdc8c4943ae2f10f197b`. No additional production code changes were necessary.
+
+Retained merge regression logs:
+
+- `yardmaster-task3-merge-software.log`: SHA-256 `70e24cf3744026eb1952ee468e4930d38c155fef05f16716daec1dd36265e0ee`.
+- `yardmaster-task3-merge-final-software.log`: SHA-256 `3b3f21a2e91ad26a12fdb1cd8c70bf8159e9290943e1cc6053b1874c04190ccb`.
+- `yardmaster-task3-merge-tooling.log`: SHA-256 `72f6d76976f23b4804883855fc2f88cb8811f98934be72b7b7fd0a09000d087a`.
+
+The original exhaustive 181-method native regression remains valid evidence for the pre-merge source commit `05f890a`, not a fresh native run on the merged tree. Task 18 held the shared capacity lease throughout merge verification; no competing native simulation, synthesis, routing, or physical operation was launched. A fresh native regression requires independent capacity admission after lease release.

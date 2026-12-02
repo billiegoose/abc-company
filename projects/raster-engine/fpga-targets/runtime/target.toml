@@ -25,6 +25,7 @@ script = "projects/raster-engine/scripts/prepare_raster_engine.py"
 generated_entry = "raster-engine-source/raster_rounded.py"
 
 [implementation]
+timing_model = "rfv2-corrected"
 synthesis = "explicit-registers"
 bitstream = "raster-rounded-1080p60-basys3"
 transforms = ["buffer-bram-inputs"]
