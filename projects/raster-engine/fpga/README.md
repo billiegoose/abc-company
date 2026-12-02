@@ -33,6 +33,13 @@ unavailable, the confirmed recovery upload first verifies the configured runtime
 bitstream and restores it to volatile SRAM after checking the device ID. This
 initial boot may report an asset error if the staged pair is incomplete; the
 restored bridge permits inspection and publication of the selected valid pair.
+If the interrupted process instead left USER2 in GRANTED/BUSY, an explicitly
+confirmed pending recovery under the exclusive board lease verifies the runtime
+bitstream, waits for the SPI flash chip to finish any outstanding page program,
+and sends RELEASE (never RELOAD) before obtaining a fresh grant. Ordinary
+uploads refuse existing grants, even if cold restart was otherwise authorized.
+A flash-ready or release timeout stops recovery without further writes or
+reconfiguration and retains the marker for operator reconciliation.
 The marker remains through that preliminary load and is removed only after
 readback of both selected files and a subsequent successful cold boot (READY,
 no BUSY/GRANTED/ERROR, initial generation 1). Without the marker and explicit

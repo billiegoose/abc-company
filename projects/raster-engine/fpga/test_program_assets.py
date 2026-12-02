@@ -17,6 +17,13 @@ class MemoryFlash:
     def __init__(self):
         self.data = bytearray(b'\xff' * 0x400000)
         self.writes = []
+        self.ready_checks = []
+        self.ready_error = None
+
+    def _wait_ready(self, timeout):
+        self.ready_checks.append(timeout)
+        if self.ready_error is not None:
+            raise self.ready_error
 
     def read(self, address, length):
         return bytes(self.data[address:address+length])
@@ -208,6 +215,72 @@ class PublicationTests(unittest.TestCase):
                         loader=self.loader,flash_factory=lambda _:self.flash,recovery=self.marker)
         self.assertNotIn(['volatile-load'],self.loads)
         self.assertEqual(self.flash.writes,[])
+        self.assertTrue(self.marker.exists())
+
+    def interrupt_after_font_publication(self):
+        # Reproduce process death after BEGIN and the first named-file update,
+        # with a durable marker but no opportunity to run the finally block.
+        self.marker.write_text('{}')
+        self.mailbox.send(BEGIN)
+        self.fs.add(self.new[1], FONT_FILENAME, TYPE_NAMES['font'])
+        self.flash.writes.clear()
+        self.assertEqual(self.mailbox.status, 0x10007)
+        self.assertEqual(latest(self.fs, FILENAME, 'scene'), self.old[0])
+        self.assertEqual(latest(self.fs, FONT_FILENAME, 'font'), self.new[1])
+        return self.mailbox
+
+    def test_interrupted_publication_recovers_stranded_grant(self):
+        stranded = self.interrupt_after_font_publication()
+        self.assertTrue(self.publish(self.new)['requiresColdRestart'])
+        self.assertEqual(stranded.commands, [BEGIN])
+        self.assertEqual(self.flash.writes, [])
+        self.assertEqual(self.loads, [])
+        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.publish(self.new, allow_cold=True)['ok'])
+        self.assertEqual(self.flash.ready_checks, [3])
+        self.assertEqual(stranded.commands, [BEGIN, RELEASE, BEGIN, RELEASE])
+        self.assertEqual(self.loads.count(['volatile-load']), 1)
+        self.assertEqual(latest(self.fs, FILENAME, 'scene'), self.new[0])
+        self.assertEqual(latest(self.fs, FONT_FILENAME, 'font'), self.new[1])
+        self.assertFalse(self.marker.exists())
+
+    def test_grant_arriving_while_waiting_is_recovered(self):
+        stranded = self.interrupt_after_font_publication()
+        stranded.boot, stranded.status = stranded.status, BUSY | READY
+        self.assertTrue(self.publish(self.new, allow_cold=True)['ok'])
+        self.assertEqual(stranded.commands, [BEGIN, RELEASE, BEGIN, RELEASE])
+        self.assertFalse(self.marker.exists())
+
+    def test_granted_mailbox_without_recovery_marker_is_never_reclaimed(self):
+        for authorized in (False, True):
+            self.mailbox = FakeMailbox()
+            self.mailbox.send(BEGIN)
+            with self.assertRaisesRegex(FPGAToolError, 'already granted'):
+                self.publish(self.new, allow_cold=authorized)
+            self.assertEqual(self.mailbox.commands, [BEGIN])
+        self.assertEqual(self.flash.ready_checks, [])
+        self.assertEqual(self.flash.writes, [])
+        self.assertNotIn(['volatile-load'], self.loads)
+
+    def test_stranded_grant_waits_for_physical_flash_or_fails_closed(self):
+        stranded = self.interrupt_after_font_publication()
+        self.flash.ready_error = FPGAToolError('QSPI flash did not become ready')
+        with self.assertRaisesRegex(FPGAToolError, 'QSPI flash did not become ready'):
+            self.publish(self.new, allow_cold=True)
+        self.assertEqual(stranded.commands, [BEGIN])
+        self.assertEqual(self.flash.writes, [])
+        self.assertNotIn(['volatile-load'], self.loads)
+        self.assertTrue(self.marker.exists())
+
+    def test_stranded_grant_requires_verified_bitstream_before_release(self):
+        stranded = self.interrupt_after_font_publication()
+        with patch('fpga.program_assets.verified_bitstream', side_effect=FPGAToolError('bad hash')):
+            with self.assertRaisesRegex(FPGAToolError, 'bad hash'):
+                publish(*self.new, allow_cold=True, mailbox_factory=lambda: self.mailbox,
+                        loader=self.loader, flash_factory=lambda _: self.flash, recovery=self.marker)
+        self.assertEqual(stranded.commands, [BEGIN])
+        self.assertEqual(self.flash.ready_checks, [])
+        self.assertEqual(self.flash.writes, [])
         self.assertTrue(self.marker.exists())
 
     def test_insufficient_journal_capacity_fails_without_writes(self):

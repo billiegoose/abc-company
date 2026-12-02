@@ -166,9 +166,27 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
         raise FPGAToolError('JTAG did not identify the expected XC7A35T device')
     with recovery_mailbox(mailbox_factory, pending=pending, allow_cold=allow_cold,
                           board=board, loader=loader) as (mailbox, initial):
+        # A previous process can disappear after BEGIN, including while the
+        # flash chip is completing its last page program. Observe a grant that
+        # arrives while waiting as well as one already present on entry.
+        if not initial & GRANTED:
+            initial = mailbox.wait(lambda s: not s & BUSY or bool(s & GRANTED),
+                                   'Device is busy')
         if initial & GRANTED:
-            raise FPGAToolError('Flash already granted to another uploader')
-        initial = mailbox.wait(lambda s: not s & BUSY, 'Device is busy')
+            if not (pending and allow_cold):
+                raise FPGAToolError('Flash already granted to another uploader')
+            # The caller holds the exclusive host board lease. Only an explicit
+            # pending recovery can reclaim abandoned device ownership. Verify
+            # the runtime before changing that state, and wait for the actual
+            # SPI chip (not just the mailbox) to finish any interrupted program.
+            verified_bitstream()
+            flash_factory(mailbox.engine)._wait_ready(3)
+            mailbox.send(RELEASE)
+            initial = mailbox.wait(lambda s: not s & (GRANTED | BUSY),
+                                   'Stranded flash ownership did not release')
+            # RELEASE deliberately does not activate the potentially mismatched
+            # flash assets. The normal pending-recovery path below must inspect
+            # both files, publish the complete pair and cold-start successfully.
         if (not initial & READY or initial & ERROR) and not allow_cold:
             raise FPGAToolError('Resident runtime is not ready; recover the board before uploading')
         mailbox.send(BEGIN)
