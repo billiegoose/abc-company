@@ -28,8 +28,17 @@ Interrupted publication is not an atomic two-file transaction. A shared
 `~/.yardmaster/resources/abc-company/raster-font-recovery.json` marker prevents
 subsequent hot uploads after interrupted cold publication. Recover by inspecting
 the active named assets and explicitly authorizing publication of a complete
-compatible pair followed by a cold restart. Do not erase the filesystem or clear
-the marker to bypass recovery. If a stale board lease remains after process
+compatible pair followed by a cold restart. If the failed restart left USER2
+unavailable, the confirmed recovery upload first verifies the configured runtime
+bitstream and restores it to volatile SRAM after checking the device ID. This
+initial boot may report an asset error if the staged pair is incomplete; the
+restored bridge permits inspection and publication of the selected valid pair.
+The marker remains through that preliminary load and is removed only after
+readback of both selected files and a subsequent successful cold boot (READY,
+no BUSY/GRANTED/ERROR, initial generation 1). Without the marker and explicit
+cold-restart authorization, an absent bridge is an error rather than permission
+to load firmware. Do not erase the filesystem or clear the marker to bypass
+recovery. If a stale board lease remains after process
 termination, inspect its owner and confirm exclusive access before removing it.
 The service never formats or erases flash. Journal slots and allocation space
 are finite. Use `./setup` to install the host fpgatool Python environment.
@@ -38,7 +47,7 @@ For a CLI upload of a compiled scene, use `python3 fpga/backend.py program --sce
 <scene.json>` (add `--allow-cold-restart` only after authorizing a cold restart and
 configuring the verified bitstream).
 
-The editor requires matching RDC2 firmware. Build the qualified architecture with `python3 experiments/amber-components/build.py firmware --rdc2 --seed 4 --buffer-bram-inputs`. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Uploading does not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
+The editor requires matching RDC2 firmware. Build the qualified architecture with `python3 experiments/amber-components/build.py firmware --rdc2 --seed 4 --buffer-bram-inputs`. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Compatible-layout uploads do not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
 
 ## Historical engineering targets
 

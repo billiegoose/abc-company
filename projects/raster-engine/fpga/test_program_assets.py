@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from fpga.program_assets import (publish, validate_pair, latest, planned_pair,
     MiniFileSystem, FPGAToolError, FONT_FILENAME, FILENAME, TYPE_NAMES,
-    BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY)
+    BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY, ERROR)
 from fpga.font_v2 import load_scene_font, DEFAULT_FONT
 from fpga.rounded_format import compile_rounded_scene
 
@@ -35,23 +35,37 @@ class MemoryFlash:
 
 
 class FakeMailbox:
-    def __init__(self):
+    def __init__(self, *, boot=None, absent=False):
         self.commands = []
-        self.status = (1 << 16) | READY
+        self.status = (1 << 16) | READY if boot is None else BUSY
         self.engine = None
+        self.boot = boot
+        self.absent = absent
+        self.observed = []
 
-    def __enter__(self): return self
+    def __enter__(self):
+        if self.absent:
+            raise FPGAToolError('no compatible live-flash bridge')
+        return self
     def __exit__(self,*args): pass
-    def read(self): return self.status
+    def read(self):
+        self.observed.append(self.status)
+        return self.status
     def send(self, command):
         self.commands.append(command)
-        if command == BEGIN: self.status |= GRANTED | BUSY
+        if command == BEGIN: self.status = (self.status & ~ERROR) | GRANTED | BUSY
         elif command == RELEASE: self.status &= ~(GRANTED | BUSY)
         elif command == RELOAD: self.status = (((self.status >> 16)+1) << 16) | READY
         else: raise AssertionError(command)
     def wait(self, predicate, message, **kwargs):
-        if not predicate(self.status): raise FPGAToolError(message)
-        return self.status
+        for _ in range(3):
+            status = self.read()
+            if kwargs.get('fail_on_error') and status & ERROR:
+                raise FPGAToolError('device rejected the data or failed to reload')
+            if predicate(status): return status
+            if self.boot is not None:
+                self.status, self.boot = self.boot, None
+        raise FPGAToolError(message)
 
 
 def pair(name=DEFAULT_FONT.name, text='Hello!'):
@@ -72,12 +86,18 @@ class PublicationTests(unittest.TestCase):
         self.flash.writes.clear()
         self.mailbox = FakeMailbox()
         self.loads = []
+        self.restarts = []
+        self.boot_results = []
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.marker = Path(self.directory.name)/'recovery.json'
 
     def loader(self, command, **kwargs):
         self.loads.append(command)
+        if command == ['volatile-load']:
+            assert self.marker.exists(), 'recovery marker must survive every volatile load'
+            self.mailbox = FakeMailbox(boot=self.boot_results.pop(0) if self.boot_results else (1 << 16) | READY)
+            self.restarts.append(self.mailbox)
         return SimpleNamespace(stdout='IDCODE 0x0362D093', stderr='')
 
     def publish(self, pair, **kwargs):
@@ -94,10 +114,13 @@ class PublicationTests(unittest.TestCase):
 
     def test_cold_switch_and_restore_publish_both_assets_without_hot_reload(self):
         for target in (self.new,self.old):
-            self.mailbox.commands.clear()
+            previous = self.mailbox
+            previous.commands.clear()
             result=self.publish(target,allow_cold=True)
             self.assertEqual(result,dict(ok=True,coldRestart=True))
-            self.assertEqual(self.mailbox.commands,[BEGIN,RELEASE])
+            self.assertEqual(previous.commands,[BEGIN,RELEASE])
+            self.assertIsNot(self.mailbox, previous)
+            self.assertEqual(self.mailbox.observed, [BUSY, (1 << 16) | READY])
             self.assertEqual(latest(self.fs,FILENAME,'scene'),target[0])
             self.assertEqual(latest(self.fs,FONT_FILENAME,'font'),target[1])
             self.assertFalse(self.marker.exists())
@@ -121,15 +144,71 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.loads,[])
         self.assertEqual(self.flash.writes,[])
 
-    def test_failed_restart_retains_recovery_marker(self):
+    def test_failed_restart_retains_recovery_marker_and_recovers_absent_bridge(self):
+        original_loader = self.loader
         def fail(command,**kwargs):
-            if command==['volatile-load']: raise OSError('load failed')
-            return SimpleNamespace(stdout='0x0362d093',stderr='')
+            if command==['volatile-load']:
+                self.mailbox = FakeMailbox(absent=True)
+                raise OSError('load failed')
+            return original_loader(command, **kwargs)
         self.loader=fail
         with self.assertRaisesRegex(OSError,'load failed'):
             self.publish(self.new,allow_cold=True)
         self.assertTrue(self.marker.exists())
+        self.assertTrue(self.mailbox.absent)
+        self.flash.writes.clear()
+        loads = list(self.loads)
         self.assertTrue(self.publish(self.new)['requiresColdRestart'])
+        self.assertEqual(self.loads, loads)
+        self.assertEqual(self.flash.writes, [])
+        self.loader = original_loader
+        self.assertEqual(self.publish(self.new,allow_cold=True),dict(ok=True,coldRestart=True))
+        self.assertEqual(self.loads.count(['volatile-load']),2)
+        self.assertEqual(len(self.restarts),2)
+        self.assertEqual(self.restarts[0].commands,[BEGIN,RELEASE])
+        self.assertEqual(self.restarts[1].observed,[BUSY,(1 << 16) | READY])
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(latest(self.fs,FILENAME,'scene'),self.new[0])
+        self.assertEqual(latest(self.fs,FONT_FILENAME,'font'),self.new[1])
+        self.assertEqual(self.flash.writes,[])
+
+    def test_recovery_can_repair_incompatible_staged_pair_after_error_boot(self):
+        self.marker.write_text('{}')
+        self.fs.add(self.new[1],FONT_FILENAME,TYPE_NAMES['font'])
+        self.mailbox=FakeMailbox(absent=True)
+        self.boot_results=[ERROR,(1 << 16) | READY]
+        self.assertTrue(self.publish(self.new,allow_cold=True)['ok'])
+        self.assertIn(ERROR,self.restarts[0].observed)
+        self.assertEqual(self.restarts[0].commands,[BEGIN,RELEASE])
+        self.assertEqual(latest(self.fs,FILENAME,'scene'),self.new[0])
+        self.assertFalse(self.marker.exists())
+
+    def test_boot_error_or_stale_generation_retains_marker(self):
+        for boot in (ERROR,(2 << 16) | READY):
+            self.boot_results=[boot]
+            with self.assertRaises(FPGAToolError):
+                self.publish(self.new,allow_cold=True)
+            self.assertTrue(self.marker.exists())
+            self.assertTrue(self.publish(self.new)['requiresColdRestart'])
+
+    def test_absent_bridge_without_pending_recovery_never_loads(self):
+        self.mailbox=FakeMailbox(absent=True)
+        with self.assertRaisesRegex(FPGAToolError,'no compatible'):
+            self.publish(self.new,allow_cold=True)
+        self.assertNotIn(['volatile-load'],self.loads)
+        self.assertEqual(self.flash.writes,[])
+        self.assertFalse(self.marker.exists())
+
+    def test_pending_recovery_requires_verified_bitstream_before_loading(self):
+        self.marker.write_text('{}')
+        self.mailbox=FakeMailbox(absent=True)
+        with patch('fpga.program_assets.verified_bitstream',side_effect=FPGAToolError('bad hash')):
+            with self.assertRaisesRegex(FPGAToolError,'bad hash'):
+                publish(*self.new,allow_cold=True,mailbox_factory=lambda:self.mailbox,
+                        loader=self.loader,flash_factory=lambda _:self.flash,recovery=self.marker)
+        self.assertNotIn(['volatile-load'],self.loads)
+        self.assertEqual(self.flash.writes,[])
+        self.assertTrue(self.marker.exists())
 
     def test_insufficient_journal_capacity_fails_without_writes(self):
         # Occupy all but one journal slot using valid, deduplicated records.

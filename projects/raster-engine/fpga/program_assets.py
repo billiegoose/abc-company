@@ -4,7 +4,7 @@ Run under fpgatool's host Python environment. Cross-layout changes must never
 request a hot reload: publish both named files, RELEASE, then load a verified
 runtime bitstream into volatile SRAM. No sector erase or configuration write.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -124,6 +124,31 @@ def validate_pair(scene, font):
     return layout
 
 
+@contextmanager
+def recovery_mailbox(mailbox_factory, *, pending, allow_cold, board, loader):
+    """Restore the bridge only after explicit authorization of pending recovery.
+
+    A failed SRAM load can leave USER2 absent. Recover the transport, not the
+    transaction: the existing flash pair might be incomplete and boot with ERROR.
+    The caller must still inspect, publish, read back and cold-activate the pair.
+    Never catch failures from the body as reasons to reconfigure the device.
+    """
+    with ExitStack() as stack:
+        try:
+            mailbox = stack.enter_context(mailbox_factory())
+            initial = mailbox.read()
+        except FPGAToolError:
+            if not (pending and allow_cold):
+                raise
+            stack.close()
+            bitstream = verified_bitstream()
+            command = openfpgaloader_command(board, bitstream, persistent=False)
+            loader(command, capture_output=True, text=True, check=True)
+            mailbox = stack.enter_context(mailbox_factory())
+            initial = mailbox.read()
+        yield mailbox, initial
+
+
 def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=subprocess.run,
             flash_factory=JtagSpiFlash, recovery=None):
     layout = validate_pair(scene, font)
@@ -139,8 +164,8 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
                       capture_output=True, text=True, check=True)
     if not re.search(r'\b(?:0x)?0362d093\b', detected.stdout + detected.stderr, re.I):
         raise FPGAToolError('JTAG did not identify the expected XC7A35T device')
-    with mailbox_factory() as mailbox:
-        initial = mailbox.read()
+    with recovery_mailbox(mailbox_factory, pending=pending, allow_cold=allow_cold,
+                          board=board, loader=loader) as (mailbox, initial):
         if initial & GRANTED:
             raise FPGAToolError('Flash already granted to another uploader')
         initial = mailbox.wait(lambda s: not s & BUSY, 'Device is busy')
@@ -202,7 +227,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
     # The proxy connection must be closed before opening the native programmer.
     loader(command, capture_output=True, text=True, check=True)
     with mailbox_factory() as mailbox:
-        mailbox.wait(lambda s: bool(s & READY) and not s & (GRANTED | BUSY) and s >> 16 != 0,
+        mailbox.wait(lambda s: bool(s & READY) and not s & (GRANTED | BUSY) and s >> 16 == 1,
                      'Cold-started runtime did not become ready', fail_on_error=True, timeout=15)
     if recovery is not None:
         recovery.unlink(missing_ok=True)
