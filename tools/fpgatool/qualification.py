@@ -300,41 +300,25 @@ def matrix(tool, args):
 def load_plan(tool, path, *, interactive, authorize_flash_register=False, confirm_firmware_review=False):
     """Preflight every explicitly authorized item before acquiring the board."""
     plan = read_json(path)
-    require(set(plan) == {'schema', 'operator', 'serial', 'seconds', 'leave_volatile_running', 'items'} and
-            plan['schema'] == 1 and isinstance(plan['operator'], str) and bool(plan['operator'].strip()) and
-            isinstance(plan['serial'], str) and bool(plan['serial']) and
-            type(plan['seconds']) is int and 1 <= plan['seconds'] <= 600 and plan['leave_volatile_running'] is True and
-            isinstance(plan['items'], list) and 1 <= len(plan['items']) <= 16, 'invalid bounded physical authorization plan')
+    physical.validate_authorization(plan)
     if interactive:
         require(sys.stdin.isatty(), 'interactive physical qualification requires an operator terminal')
     registry = discover_recipes()
     prepared = []
     seen = set()
     for item in plan['items']:
-        fields = {'qualification', 'qualification_sha256', 'bitstream_sha256', 'tests', 'uart_port', 'firmware_review'}
-        require(fields <= set(item) <= fields | {'flash_register_authorization'}, 'invalid physical plan item')
         record = Path(item['qualification']).expanduser().absolute()
         require(sha256(record) == item['qualification_sha256'], 'authorization qualification digest mismatch')
         recipe = registry.resolve(read_json(record)['target'])
         require(recipe.kind == 'board' and recipe.id not in seen, 'physical batch requires unique board targets')
         seen.add(recipe.id)
         data, bit = verify_qualification(tool, recipe, record)
-        require(not data['source']['dirty'] and not data['build']['source']['dirty'], 'physical activation requires clean recorded source')
-        require(data['build']['artifact']['sha256'] == item['bitstream_sha256'], 'authorization bitstream digest mismatch')
-        require(confirm_firmware_review is True, 'explicit firmware safety review confirmation required')
-        physical.validate_firmware_review(recipe, data, item['qualification_sha256'], item['firmware_review'])
-        ids = item['tests']
-        require(isinstance(ids, list) and all(isinstance(i, str) for i in ids) and len(ids) == len(set(ids)) and ids, 'invalid authorized test list')
-        selected = [test for test in recipe.physical_tests if test.id in ids]
-        require(len(selected) == len(ids), 'unknown physical test ID')
-        physical.validate_plan(tool, recipe, selected, plan['serial'], item['uart_port'],
-                               flash_register_authorization=item.get('flash_register_authorization'),
-                               authorize_flash_register=authorize_flash_register)
+        selected = physical.validate_authorized_target(tool,recipe,data,item,plan,authorize_flash_register=authorize_flash_register,confirm_firmware_review=confirm_firmware_review)
         prepared.append((item, recipe, record, data, bit, selected))
     return plan, prepared
 
 
-def human_observation(test, deadline, operator):
+def human_observation(test, deadline, operator, started, authorized_until):
     print(f'Observe {test.id}: {test.instructions}\nExpected: {test.expected}\n'
           'Enter one JSON line with verdict (passed or failed) and observation (actual observed behavior).', flush=True)
     remaining = deadline-time.monotonic()
@@ -344,10 +328,12 @@ def human_observation(test, deadline, operator):
     if not line:
         return {'status': 'pending', 'reason': 'operator observation not supplied'}
     row = json.loads(line)
-    require(set(row) == {'verdict', 'observation'} and row['verdict'] in ('passed', 'failed') and
-            isinstance(row['observation'], str) and bool(row['observation'].strip()), 'invalid human attestation')
-    return {'status': row['verdict'], 'attestation': {'operator': operator, 'observed_at': timestamp(),
-            'observation': row['observation'], 'verdict': row['verdict']}}
+    require(isinstance(row,dict) and set(row) == {'verdict','observation'}, 'invalid human attestation')
+    observed = physical.now()
+    require(time.monotonic() <= deadline, 'human observation outside authorized session window')
+    attestation = {'operator':operator,'observed_at':observed.isoformat(),'observation':row['observation'],'verdict':row['verdict']}
+    physical.validate_attestation(attestation,operator,started,min(authorized_until,observed),verdict=row['verdict'])
+    return {'status':row['verdict'],'attestation':attestation}
 
 
 def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_flash_register=False, confirm_firmware_review=False):
@@ -357,15 +343,23 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
     require(sha256(plan_path) == authorization_digest, 'authorization plan changed during preflight')
     directory = reserve_attempt(tool.BUILD_ROOT/'physical-qualification', 'basys3', 'batch')
     path = directory/'physical.json'
-    result = {'schema': 1, 'attempt_id': directory.name, 'started_at': timestamp(), 'status': 'running',
-              'authorization_sha256': authorization_digest, 'authorization': plan, 'flash_register_authorized': authorize_flash_register, 'firmware_review_confirmed': confirm_firmware_review, 'operator': plan['operator'], 'seconds': plan['seconds'],
+    authorization_file = directory/'authorization.json'
+    shutil.copyfile(plan_path, authorization_file)
+    require(sha256(authorization_file) == authorization_digest and read_json(authorization_file) == plan, 'authorization plan changed during snapshot')
+    result = {'schema': 1, 'attempt_id': directory.name, 'started_at': None, 'status': 'running',
+              'authorization_sha256': authorization_digest, 'authorization': plan, 'authorization_file': file_identity(authorization_file,directory), 'flash_register_authorized': authorize_flash_register, 'firmware_review_confirmed': confirm_firmware_review, 'operator': plan['operator'], 'seconds': plan['seconds'],
               'initial_state': 'unknown', 'final_state': 'unchanged by runner', 'targets': []}
     atomic_json(path, result)
     try:
         scope = {'operator': plan['operator'], 'plan_sha256': result['authorization_sha256'], 'seconds': plan['seconds'],
                  'targets': [{'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'tests': item['tests'], 'flash_register_authorization': item.get('flash_register_authorization')} for item, recipe, *_ in prepared]}
         with physical.board_lease(tool.ROOT.parent.parent, scope):
+            from datetime import timedelta
+            started = physical.now()
             deadline = time.monotonic()+plan['seconds']
+            authorized_until = started+timedelta(seconds=plan['seconds'])
+            result['started_at'] = started.isoformat()
+            atomic_json(path,result)
             for item, recipe, record, data, bit, selected in prepared:
                 target_dir = directory/recipe.id.replace('/', '__')
                 target_dir.mkdir()
@@ -406,7 +400,7 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                                 ok, evidence = physical.uart_echo(plan['serial'], item['uart_port'], deadline)
                                 test_row.update(status='passed' if ok else 'failed', assertion=evidence)
                             else:
-                                test_row.update(human_observation(test, deadline, plan['operator']))
+                                test_row.update(human_observation(test, deadline, plan['operator'], started, authorized_until))
                         except Exception as exc:
                             test_row.update(status='failed', error=str(exc))
                         atomic_json(path, result)
@@ -416,7 +410,10 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                 finally:
                     atomic_json(path, result)
             result['status'] = aggregate(result['targets'])
-            result['finished_at'] = timestamp()
+            finished = physical.now()
+            result['finished_at'] = finished.isoformat()
+            if finished > authorized_until or time.monotonic() > deadline:
+                result.update(status='failed', error='physical session exceeded authorized duration')
             atomic_json(path, result)
     except Exception as exc:
         result.update(status='failed', error=str(exc), finished_at=timestamp())
@@ -444,17 +441,15 @@ def promote(tool, record, physical_record=None, external_records=()):
     if physical_record is not None:
         require(recipe.kind == 'board', 'simulation targets cannot have physical evidence')
         session = read_json(physical_record)
-        require(session.get('schema') == 1 and session.get('finished_at') and session.get('status') in ('passed', 'pending', 'failed'), 'incomplete physical session')
+        plan, started, finished = physical.validate_session(session,physical_record,verify_file,read_json)
         matches = [row for row in session['targets'] if row['target'] == recipe.id and row['qualification_sha256'] == sha256(record) and row['bitstream_sha256'] == data['build']['artifact']['sha256']]
         require(len(matches) == 1, 'physical evidence does not bind this qualification and bitstream')
         row = matches[0]
         require(row['status'] != 'failed', 'cannot promote failed physical evidence')
         authorized_items = [i for i in session['authorization']['items'] if i['qualification_sha256'] == sha256(record) and i['bitstream_sha256'] == row['bitstream_sha256']]
         require(len(authorized_items) == 1, 'missing matching physical authorization')
-        require(session.get('firmware_review_confirmed') is True, 'physical firmware review not confirmed')
-        physical.validate_firmware_review(recipe, data, sha256(record), authorized_items[0].get('firmware_review'))
-        if recipe.id == 'raster-engine/runtime' and row.get('device'):
-            require(session.get('flash_register_authorized') is True and authorized_items[0].get('flash_register_authorization') == physical.QUAD_ENABLE_SCOPE, 'missing separate raster startup register authorization')
+        physical.validate_authorized_target(tool,recipe,data,authorized_items[0],plan,authorize_flash_register=session['flash_register_authorized'],confirm_firmware_review=session['firmware_review_confirmed'])
+        require(physical.instant(authorized_items[0]['firmware_review']['reviewed_at']) <= started, 'firmware review must precede physical session')
         expected = physical_tests(recipe)
         require(set(row['tests']) == set(expected), 'incomplete physical test set')
         for key, test in row['tests'].items():
@@ -464,7 +459,7 @@ def promote(tool, record, physical_record=None, external_records=()):
                 require(key in authorized_items[0]['tests'] and not expected[key]['requirement']['destructive'], 'physical test was not authorized by volatile session')
                 if test['evidence_kind'] == 'physical-human':
                     a = test.get('attestation', {})
-                    require(a.get('verdict') == 'passed' and a.get('operator') == session['operator'] and a.get('observed_at') and a.get('observation'), 'missing human attestation')
+                    physical.validate_attestation(a,session['operator'],started,finished,verdict='passed')
                 else:
                     a = test.get('assertion', {})
                     require(a.get('assertion') == 'uart-echo' and a.get('sent_hex') == a.get('received_hex') == b'ANANA!'.hex(), 'missing physical assertion evidence')
@@ -475,7 +470,9 @@ def promote(tool, record, physical_record=None, external_records=()):
                                           session['authorization']['serial'], data['build']['artifact'], verify_file)
         physical_status = {'status': row['status'], 'tests': row['tests'], 'device': row.get('device'),
                            'programmed_bitstream': row.get('programmed_bitstream'),
-                           'session': file_identity(physical_record, physical_record.parent), 'session_id': session['attempt_id']}
+                           'session': file_identity(physical_record, physical_record.parent), 'session_id': session['attempt_id'],
+                           'authorization_file': session['authorization_file'], 'authorization_sha256': session['authorization_sha256'],
+                           'operator': session['operator'], 'seconds': session['seconds'], 'started_at': session['started_at'], 'finished_at': session['finished_at']}
     if external_records:
         from qualification_external import verify_external
         require(recipe.kind == 'board', 'simulation targets cannot have destructive evidence')

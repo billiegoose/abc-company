@@ -170,23 +170,34 @@ class QualificationTests(unittest.TestCase):
         data, review = self.review(self.blink,record,bit)
         item['firmware_review']=review
         prepared = [(item,self.blink,record,data,bit,self.blink.physical_tests)]
-        plan_data = {'operator':'test','serial':'ABC','seconds':30,'items':[item]}
+        item['qualification']=str(record)
+        plan_data = {'schema':1,'operator':'test','serial':'ABC','seconds':30,'leave_volatile_running':True,'items':[item]}
+        plan.write_text(json.dumps(plan_data))
         with patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'):
-            self.assertEqual(q.physical_batch(tool,plan,authorized=True),2)
+            self.assertEqual(q.physical_batch(tool,plan,authorized=True,confirm_firmware_review=True),2)
         self.no_hardware.assert_not_called()
         physical_record=next((self.root/'build'/'physical-qualification').rglob('physical.json'))
         data=json.loads(physical_record.read_text())
         self.assertEqual(data['targets'][0]['tests']['blink-visible']['status'],'pending')
         self.assertEqual(data['final_state'],'unchanged by runner')
+        retained,started,finished=p.validate_session(data,physical_record,q.verify_file,q.read_json)
+        self.assertEqual(retained,plan_data)
+        self.assertLessEqual(started,finished)
+        self.assertEqual(data['authorization_sha256'],sha256(plan))
 
     def test_human_attestation_explicit(self):
         import io,time
+        from datetime import timedelta
+        started=p.now(); until=started+timedelta(seconds=2)
         with patch.object(q.io_select,'select',return_value=([True],[],[])), patch.object(q.sys,'stdin',io.StringIO('{"verdict":"passed","observation":"LD0 blinked 5 times in 5 seconds"}\n')):
-            result=q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator')
+            result=q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)
         self.assertEqual(result['attestation']['operator'],'operator')
         self.assertEqual(result['status'],'passed')
+        for operator,observation in (('operator',' \t'),(' ','actual observation')):
+            with patch.object(q.io_select,'select',return_value=([True],[],[])), patch.object(q.sys,'stdin',io.StringIO(json.dumps({'verdict':'passed','observation':observation})+'\n')),self.assertRaisesRegex(q.QualificationError,'invalid human attestation'):
+                q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,operator,started,until)
         with patch.object(q.io_select,'select',return_value=([],[],[])):
-            self.assertEqual(q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator')['status'],'pending')
+            self.assertEqual(q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)['status'],'pending')
 
     def test_raster_quad_register_requires_separate_exact_permission(self):
         tests = [t for t in self.raster.physical_tests if not t.destructive]
@@ -210,14 +221,18 @@ class QualificationTests(unittest.TestCase):
         data, review = self.review(self.uart,record,bit)
         item['firmware_review']=review
         prepared = [(item,self.uart,record,data,bit,self.uart.physical_tests)]
-        plan_data = {'operator':'test','serial':'ABC','seconds':30,'items':[item]}
+        item['qualification']=str(record)
+        plan_data = {'schema':1,'operator':'test','serial':'ABC','seconds':30,'leave_volatile_running':True,'items':[item]}
+        plan.write_text(json.dumps(plan_data))
         for ok in (True,False):
             with self.subTest(ok=ok), patch.object(q,'load_plan',return_value=(plan_data,prepared)), patch.object(q,'verify_qualification',return_value=(data,bit)), patch.object(p,'board_lease',return_value=nullcontext()), patch('implementation.acceptance.check_device'), patch.object(p,'load',return_value={'idcode':'0x0362d093','mode':'volatile-sram'}) as load, patch.object(p,'uart_echo',return_value=(ok,{'sent_hex':'414e414e4121','received_hex':'414e414e4121' if ok else '00'})) as uart:
-                self.assertEqual(q.physical_batch(tool,plan,authorized=True),0 if ok else 1)
+                self.assertEqual(q.physical_batch(tool,plan,authorized=True,confirm_firmware_review=True),0 if ok else 1)
                 load.assert_called_once(); uart.assert_called_once()
                 self.assertEqual(load.call_args.args[2].read_bytes(), b'mock')
         records = list((self.root/'build'/'physical-qualification').rglob('physical.json'))
         self.assertEqual({json.loads(f.read_text())['status'] for f in records},{'passed','failed'})
+        for path in records:
+            p.validate_session(json.loads(path.read_text()),path,q.verify_file,q.read_json)
 
     def test_wrong_authorized_hash_rejected_before_lease(self):
         record = self.root/'record.json'; record.write_text(json.dumps({'target':self.blink.id}))
@@ -454,10 +469,12 @@ class QualificationTests(unittest.TestCase):
         (target_dir/'volatile-load.log').write_text('Load SRAM: 100.00%\nDone\nir: 1 isc_done 1 isc_ena 0 init 1 done 1\n')
         snapshot=target_dir/bit.name;snapshot.write_bytes(bit.read_bytes())
         tests=json.loads(json.dumps(q.physical_tests(self.raster)))
-        tests['cold-boot-display'].update(status='passed',attestation=dict(operator='test operator',observed_at='2026-12-01T00:00:00Z',observation='mock cold boot',verdict='passed'))
-        item=dict(qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['cold-boot-display'],firmware_review=authorization['firmware_review'],flash_register_authorization=p.QUAD_ENABLE_SCOPE)
+        tests['cold-boot-display'].update(status='passed',attestation=dict(operator='test operator',observed_at='2026-12-01T00:00:30Z',observation='mock cold boot',verdict='passed'))
+        item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=['cold-boot-display'],uart_port=None,firmware_review=authorization['firmware_review'],flash_register_authorization=p.QUAD_ENABLE_SCOPE)
         device=dict(authorization['device'],detect_log=file_identity(target_dir/'detect.log',target_dir),load_log=file_identity(target_dir/'volatile-load.log',target_dir))
-        session=dict(schema=1,attempt_id='mock-session',finished_at='2026-12-01T00:01:00Z',status='pending',operator='test operator',authorization=dict(items=[item],serial='ABC'),firmware_review_confirmed=True,flash_register_authorized=True,targets=[dict(target=self.raster.id,qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),status='pending',tests=tests,device=device,programmed_bitstream=file_identity(snapshot,target_dir))])
+        plan=dict(schema=1,operator='test operator',serial='ABC',seconds=60,leave_volatile_running=True,items=[item])
+        plan_path=physical_root/'authorization.json';plan_path.write_text(json.dumps(plan))
+        session=dict(schema=1,attempt_id=physical_root.name,started_at='2026-12-01T00:00:00Z',finished_at='2026-12-01T00:01:00Z',status='pending',operator='test operator',seconds=60,authorization=plan,authorization_sha256=sha256(plan_path),authorization_file=file_identity(plan_path,physical_root),initial_state='unknown',final_state='volatile-sram; left running',firmware_review_confirmed=True,flash_register_authorized=True,targets=[dict(target=self.raster.id,qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),status='pending',tests=tests,device=device,programmed_bitstream=file_identity(snapshot,target_dir))])
         physical_record=physical_root/'physical.json';physical_record.write_text(json.dumps(session))
         source=dict(commit='a'*40,dirty=False,input_sha256='b'*64)
         data.update(source=source,attempt_id='mock-qualification',behavioral={'status':'passed','checks':{}},physical=q.physical_tests(self.raster))
@@ -484,10 +501,58 @@ class QualificationTests(unittest.TestCase):
                     elif change=='missing-transcript':row['device'].pop('load_log')
                     elif change=='different-device':
                         row['device']['ftdi_serial']='OTHER';bad['authorization']['serial']='OTHER'
+                        plan_path.write_text(json.dumps(bad['authorization']));bad['authorization_file']=file_identity(plan_path,physical_root);bad['authorization_sha256']=sha256(plan_path)
                     physical_record.write_text(json.dumps(bad))
                     with self.subTest(change=change),self.assertRaises(q.QualificationError):
                         q.promote(tool,record,physical_record,[external])
                     snapshot.write_bytes(bit.read_bytes())
+                    plan_path.write_text(json.dumps(plan))
+                physical_record.write_text(json.dumps(session))
+                # Rehash edited authorization files where appropriate so a
+                # semantic failure, rather than stale bytes, is exercised.
+                for change in ('blank-observation','invalid-observed-at','naive-observed-at','early-observation','late-observation','blank-attestation-operator','wrong-attestation-operator','extra-attestation-field','missing-start','invalid-start','naive-start','missing-finish','reversed-session','future-session','overlong-session','missing-duration','zero-duration','excess-duration','bool-duration','blank-plan-operator','blank-session-operator','different-session-operator','different-session-duration','missing-leave-permission','missing-item-field','duplicate-plan-item','unknown-test','destructive-test','wrong-attempt','duplicate-target','wrong-aggregate','missing-authorization-file','wrong-authorization-digest','altered-plan'):
+                    bad=deepcopy(session);a=bad['targets'][0]['tests']['cold-boot-display']['attestation'];auth=bad['authorization']
+                    if change=='blank-observation':a['observation']=' \t\n'
+                    elif change=='invalid-observed-at':a['observed_at']='not a timestamp'
+                    elif change=='naive-observed-at':a['observed_at']='2026-12-01T00:00:30'
+                    elif change=='early-observation':a['observed_at']='2026-11-30T23:59:59Z'
+                    elif change=='late-observation':a['observed_at']='2026-12-01T00:01:01Z'
+                    elif change=='blank-attestation-operator':a['operator']=' '
+                    elif change=='wrong-attestation-operator':a['operator']='other'
+                    elif change=='extra-attestation-field':a['extra']=True
+                    elif change=='missing-start':bad.pop('started_at')
+                    elif change=='invalid-start':bad['started_at']='invalid'
+                    elif change=='naive-start':bad['started_at']='2026-12-01T00:00:00'
+                    elif change=='missing-finish':bad.pop('finished_at')
+                    elif change=='reversed-session':bad['finished_at']='2026-11-30T23:59:59Z'
+                    elif change=='future-session':bad.update(started_at='2099-01-01T00:00:00Z',finished_at='2099-01-01T00:01:00Z')
+                    elif change=='overlong-session':bad['finished_at']='2026-12-01T00:01:01Z'
+                    elif change=='missing-duration':auth.pop('seconds')
+                    elif change=='zero-duration':auth['seconds']=bad['seconds']=0
+                    elif change=='excess-duration':auth['seconds']=bad['seconds']=601
+                    elif change=='bool-duration':auth['seconds']=bad['seconds']=True
+                    elif change=='blank-plan-operator':auth['operator']=bad['operator']=a['operator']=' '
+                    elif change=='blank-session-operator':bad['operator']=' '
+                    elif change=='different-session-operator':bad['operator']='other'
+                    elif change=='different-session-duration':bad['seconds']=30
+                    elif change=='missing-leave-permission':auth.pop('leave_volatile_running')
+                    elif change=='missing-item-field':auth['items'][0].pop('uart_port')
+                    elif change=='duplicate-plan-item':auth['items'].append(deepcopy(auth['items'][0]))
+                    elif change=='unknown-test':auth['items'][0]['tests']=['unknown']
+                    elif change=='destructive-test':auth['items'][0]['tests'].append('live-asset-replacement')
+                    elif change=='wrong-attempt':bad['attempt_id']='other'
+                    elif change=='duplicate-target':bad['targets'].append(deepcopy(bad['targets'][0]))
+                    elif change=='wrong-aggregate':bad['status']='passed'
+                    elif change=='missing-authorization-file':bad.pop('authorization_file')
+                    elif change=='wrong-authorization-digest':bad['authorization_sha256']='0'*64
+                    elif change=='altered-plan':auth['seconds']=bad['seconds']=120
+                    if auth != plan and change!='altered-plan':
+                        plan_path.write_text(json.dumps(auth));bad['authorization_file']=file_identity(plan_path,physical_root);bad['authorization_sha256']=sha256(plan_path)
+                    physical_record.write_text(json.dumps(bad))
+                    with self.subTest(change=change),self.assertRaises(q.QualificationError):
+                        q.promote(tool,record,physical_record,[external])
+                    self.assertFalse((fixture.parent/'baselines').exists())
+                    plan_path.write_text(json.dumps(plan))
                 physical_record.write_text(json.dumps(session))
                 self.assertEqual(q.promote(tool,record,physical_record,[external]),0)
                 baseline=json.loads(next((fixture.parent/'baselines').glob('*.json')).read_text())

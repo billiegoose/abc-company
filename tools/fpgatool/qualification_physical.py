@@ -1,5 +1,6 @@
 """Bounded host-only physical qualification; no flash programming adapters."""
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -53,6 +54,98 @@ def validate_firmware_review(recipe, data, qualification_sha256, review):
     except (TypeError,ValueError,AttributeError):
         raise QualificationError('invalid firmware safety review timestamp') from None
     return review
+
+
+def require(condition, message):
+    if not condition:
+        raise QualificationError(message)
+
+
+def nonblank(value):
+    return isinstance(value,str) and bool(value.strip())
+
+
+def instant(value):
+    require(nonblank(value), 'missing physical timestamp')
+    try:
+        result = datetime.fromisoformat(value.replace('Z','+00:00'))
+        require(result.utcoffset() is not None, 'physical timestamp must include timezone')
+        return result
+    except (ValueError, OverflowError) as exc:
+        raise QualificationError('invalid physical timestamp') from exc
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def validate_authorization(plan):
+    fields = {'schema','operator','serial','seconds','leave_volatile_running','items'}
+    require(isinstance(plan,dict) and set(plan) == fields and type(plan['schema']) is int and plan['schema'] == 1 and
+            nonblank(plan['operator']) and isinstance(plan['serial'],str) and re.fullmatch(r'[A-Za-z0-9_-]+',plan['serial']) and
+            type(plan['seconds']) is int and 1 <= plan['seconds'] <= 600 and plan['leave_volatile_running'] is True and
+            isinstance(plan['items'],list) and 1 <= len(plan['items']) <= 16, 'invalid bounded physical authorization plan')
+    seen = set()
+    for item in plan['items']:
+        required = {'qualification','qualification_sha256','bitstream_sha256','tests','uart_port','firmware_review'}
+        require(isinstance(item,dict) and required <= set(item) <= required|{'flash_register_authorization'} and
+                nonblank(item['qualification']) and all(isinstance(item[k],str) and re.fullmatch(r'[0-9a-f]{64}',item[k]) for k in ('qualification_sha256','bitstream_sha256')) and
+                isinstance(item['tests'],list) and bool(item['tests']) and all(nonblank(k) for k in item['tests']) and len(set(item['tests'])) == len(item['tests']) and
+                (item['uart_port'] is None or nonblank(item['uart_port'])) and isinstance(item['firmware_review'],dict), 'invalid physical plan item')
+        require(item['qualification_sha256'] not in seen, 'duplicate authorized qualification')
+        seen.add(item['qualification_sha256'])
+    return plan
+
+
+def validate_authorized_target(tool, recipe, data, item, plan, *, authorize_flash_register, confirm_firmware_review):
+    require(recipe.kind == 'board' and not data['source']['dirty'] and not data['build']['source']['dirty'], 'physical activation requires clean recorded source')
+    require(data['build']['artifact']['sha256'] == item['bitstream_sha256'], 'authorization bitstream digest mismatch')
+    require(confirm_firmware_review is True, 'explicit firmware safety review confirmation required')
+    validate_firmware_review(recipe,data,item['qualification_sha256'],item['firmware_review'])
+    selected = [test for test in recipe.physical_tests if test.id in item['tests']]
+    require(len(selected) == len(item['tests']), 'unknown physical test ID')
+    validate_plan(tool,recipe,selected,plan['serial'],item['uart_port'],flash_register_authorization=item.get('flash_register_authorization'),authorize_flash_register=authorize_flash_register)
+    return selected
+
+
+def validate_attestation(attestation, operator, started, ended, *, verdict):
+    require(isinstance(attestation,dict) and set(attestation) == {'operator','observed_at','observation','verdict'} and
+            nonblank(operator) and nonblank(attestation['operator']) and attestation['operator'] == operator and
+            nonblank(attestation['observation']) and verdict in ('passed','failed') and attestation['verdict'] == verdict,
+            'invalid human attestation')
+    observed = instant(attestation['observed_at'])
+    require(started <= observed <= ended, 'human observation outside authorized session window')
+    return attestation
+
+
+def validate_session(session, path, verify_file, read_json):
+    fields = {'schema','attempt_id','started_at','finished_at','status','authorization_sha256','authorization','authorization_file','flash_register_authorized','firmware_review_confirmed','operator','seconds','initial_state','final_state','targets'}
+    require(isinstance(session,dict) and fields <= session.keys() and type(session['schema']) is int and session['schema'] == 1 and
+            session['attempt_id'] == path.parent.name and path.name == 'physical.json' and session['status'] in ('passed','pending','failed'), 'incomplete or inconsistent physical session identity')
+    plan = validate_authorization(session['authorization'])
+    require(session['operator'] == plan['operator'] and type(session['seconds']) is int and session['seconds'] == plan['seconds'] and
+            session['firmware_review_confirmed'] is True and type(session['flash_register_authorized']) is bool, 'physical session authorization differs from plan')
+    require(isinstance(session['authorization_file'],dict), 'missing retained physical authorization')
+    retained = verify_file(path.parent,session['authorization_file'])
+    require(retained == path.parent/'authorization.json' and session['authorization_sha256'] == session['authorization_file']['sha256'] and read_json(retained) == plan, 'retained physical authorization identity differs')
+    started, finished = instant(session['started_at']), instant(session['finished_at'])
+    require(started <= finished <= now() and finished <= started+timedelta(seconds=plan['seconds']), 'physical session outside authorized duration')
+    require(isinstance(session['targets'],list) and 1 <= len(session['targets']) <= len(plan['items']), 'incomplete physical session targets')
+    planned = {item['qualification_sha256']:item for item in plan['items']}
+    seen, targets = set(), set()
+    for row in session['targets']:
+        require(isinstance(row,dict) and {'target','qualification_sha256','bitstream_sha256','tests','status'} <= row.keys() and
+                nonblank(row['target']) and isinstance(row['qualification_sha256'],str) and row['qualification_sha256'] in planned and
+                row['qualification_sha256'] not in seen and row['target'] not in targets and row['status'] in ('passed','pending','failed') and isinstance(row['tests'],dict), 'inconsistent physical session target identity')
+        item = planned[row['qualification_sha256']]
+        require(item['bitstream_sha256'] == row['bitstream_sha256'] and item['firmware_review'].get('target') == row['target'], 'physical session target differs from authorization')
+        seen.add(row['qualification_sha256']); targets.add(row['target'])
+    if session['status'] != 'failed':
+        require(seen == set(planned) and all(row['status'] in ('passed','pending') for row in session['targets']) and
+                session['status'] == ('passed' if all(row['status']=='passed' for row in session['targets']) else 'pending'), 'inconsistent physical session aggregate')
+    else:
+        require(any(row['status']=='failed' for row in session['targets']) or nonblank(session.get('error')), 'failed physical session lacks failure evidence')
+    return plan, started, finished
 
 
 @contextmanager
