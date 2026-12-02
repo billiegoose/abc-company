@@ -1,0 +1,338 @@
+{
+  "behavioral": {
+    "checks": {
+      "uart-font-legacy-binary-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_qualify_uart_legacy_binary.py",
+          "-v"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 4332,
+          "path": "uart-font-legacy-binary-native.log",
+          "sha256": "b44568679f9bc66897b06b4871e91a16bd0a563c8f90521a565e0114cdff9eea"
+        },
+        "status": "passed",
+        "tests": 29
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "vga_uart_1920_1080_demo.bit",
+      "sha256": "c7024bc7b55ba5b0cfc2f01aa149b038cc536a11b8bc95707f15e7e3ac9c0cfa"
+    },
+    "attempt_id": "fpgatool_uart_font_binary_20261202_184228_0a9ee64866fe47919e7789ee20e1cbc6",
+    "implementation_reports": [
+      {
+        "bytes": 37181389,
+        "path": "pipelinec/top/top.json",
+        "sha256": "3e4df9addac5c6d31a71ab05c24e8040e4c1cd8b8d9a76e4e738467af08fc9f1"
+      },
+      {
+        "bytes": 525151,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "2d16520cdb414871f3919fffca81ecdf08bf3b9069e0be4f7da7e6a1ecec1aec"
+      },
+      {
+        "bytes": 6646258,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "99f92df1d1ef581eb5cb35a7e09bff75ce39dcf34467107d3ba98fb6c45721ff"
+      },
+      {
+        "bytes": 178804,
+        "path": "route.log",
+        "sha256": "8758c5da1e11ac1b249ba23531b1d2cd952b7ef6e4acad0a672d9e9b8a02089f"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      }
+    ],
+    "manifest": {
+      "bytes": 109120,
+      "path": "build-manifest.json",
+      "sha256": "82e3a1d5dc955162f68ac9e35e8e18190cafdeb271d115ee95c5051c8994e039"
+    },
+    "metrics": {
+      "clocks": {
+        "clk_148p5": {
+          "achieved": 158.67977905273438,
+          "constraint": 148.50013732910156
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 1735,
+        "nets": 735
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 6
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 746
+        },
+        "luts": {
+          "available": 20800,
+          "used": 1064
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 24
+        }
+      },
+      "matched_clocks": {
+        "pixel": "clk_148p5"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "clk_148p5": 758
+        },
+        "exceptions": []
+      },
+      "setup": "passed",
+      "timing_model": "pinned-default",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 4
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 82
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 2
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 43
+        },
+        "MMCME2_ADV": {
+          "available": 5,
+          "used": 2
+        },
+        "PAD": {
+          "available": 512,
+          "used": 45
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "RAMB36E1": {
+          "available": 75,
+          "used": 3
+        },
+        "SELMUX2_1": {
+          "available": 25450,
+          "used": 4
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 746
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 1681
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "vga_uart_1920_1080_demo",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": true,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 1,
+      "seed_source": "recipe",
+      "synthesis": "explicit-registers",
+      "timing_model": "pinned-default",
+      "transforms": []
+    },
+    "source": {
+      "commit": "2f78d8007e3268d514faa36f2d0f16fda74b22cf",
+      "dirty": false,
+      "input_sha256": "0a1c12c7aa054cc9d047c9d18545554626c4e7b13c16a4ccc9185ff91fa5c2bd"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+    }
+  },
+  "physical": {
+    "authorization_file": {
+      "bytes": 1757,
+      "path": "authorization.json",
+      "sha256": "8d515ecca2a6443359bb606c6b06ab28244f09c3c90f236a1a95da49ae1dbf80"
+    },
+    "authorization_sha256": "8d515ecca2a6443359bb606c6b06ab28244f09c3c90f236a1a95da49ae1dbf80",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 455,
+        "path": "volatile-load.log",
+        "sha256": "7ac0d26b728d731d887caa3bf65ac10bfc6fb42295d1693bde0bf13a1c4586ce"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-02T21:22:43.112479+00:00",
+    "operator": "T3 chat operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "vga_uart_1920_1080_demo.bit",
+      "sha256": "c7024bc7b55ba5b0cfc2f01aa149b038cc536a11b8bc95707f15e7e3ac9c0cfa"
+    },
+    "seconds": 600,
+    "session": {
+      "bytes": 6047,
+      "path": "physical.json",
+      "sha256": "811d8da3f20f36734d5fcc994eac2f800ff037be3e960b169db70a8f019c88cb"
+    },
+    "session_id": "batch_20261202_212139_a0447ab5718847328a8db494537ce1f8",
+    "started_at": "2026-12-02T21:21:39.945301+00:00",
+    "status": "passed",
+    "tests": {
+      "monitor-text": {
+        "attestation": {
+          "observation": "Operator replied in active T3 chat: yes it looks correct. Affirmative response to the legacy binary checklist covering stable 1080p output, binary white glyphs, correct text and edits, triangles, and seven-segment 2D0A with decimal point off.",
+          "observed_at": "2026-12-02T21:22:43.107804+00:00",
+          "operator": "T3 chat operator",
+          "verdict": "passed"
+        },
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains a leading space followed by \u25b2\u25bc (lowercase and U+25A1 omitted). Binary white glyphs; unsupported lowercase ignored. Seven-segment value 2D0A; decimal point off.",
+          "id": "monitor-text",
+          "instructions": "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off).",
+          "kind": "vga",
+          "operations": []
+        },
+        "status": "passed"
+      },
+      "uart-stimulus": {
+        "assertion": {
+          "assertion": "uart-font-stimulus",
+          "baud": 115200,
+          "bytes_written": 45,
+          "expected_diagnostics": "2D0A",
+          "format": "8-N-1",
+          "received_hex": "",
+          "sent_hex": "414e414e412041424320303132333435363738390a454449542058084f4b0a61626320e296b2e296bce296a10a"
+        },
+        "evidence_kind": "physical-automated",
+        "requirement": {
+          "assertion": "uart-font-stimulus",
+          "destructive": false,
+          "expected": "All specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception.",
+          "id": "uart-stimulus",
+          "instructions": "Send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line.",
+          "kind": "automated",
+          "operations": []
+        },
+        "status": "passed"
+      }
+    }
+  },
+  "promoted_at": "2026-12-02T21:54:31.022800+00:00",
+  "qualification_attempt": "fpgatool_uart_font_binary_20261202_184228_6618a1b3f42b4c67bac600c4e27f7e5c",
+  "qualification_record": {
+    "bytes": 55549,
+    "path": "qualification.json",
+    "sha256": "f9108bcd2b3dc0940d47d71545d0b8ce89276c013632d50fc4a4c809bb376402"
+  },
+  "recipe_path": "tools/fpgatool/targets/uart-font-binary/target.toml",
+  "recipe_sha256": "44657d28570f08cc1c5bcef8c0a5c00037a64f1a46445240232f8c56e51150c9",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "2f78d8007e3268d514faa36f2d0f16fda74b22cf",
+    "dirty": false,
+    "input_sha256": "4e57d632fe72b2aab57a252218496b7375c7d9559f6f421bd0228e984527bea8"
+  },
+  "target": "fpgatool/uart-font-binary"
+}

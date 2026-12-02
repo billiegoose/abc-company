@@ -43,5 +43,5 @@ destructive = false
 id = "monitor-text"
 kind = "vga"
 instructions = "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off)."
-expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains three .notdef glyphs, a space, ▲▼, and a final .notdef glyph. Binary packed RFV2 glyphs; unsupported lowercase rendered as .notdef; LD14 ready and LD15 clear. Seven-segment value 2D0A; decimal point off."
+expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains lowercase abc, a space, ▲▼, and a final .notdef glyph with the exact Anana-Regular-v2.bin fixture (SHA-256 5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446). Binary packed RFV2 glyphs; glyph coverage follows the loaded font asset; LD14 ready and LD15 clear. Seven-segment value 2D0A; decimal point off."
 destructive = false
