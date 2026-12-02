@@ -97,3 +97,19 @@ instances, for 9,243 total conservatively counted LUTs. Regression tests reject
 additional unreported sequential clocks, incomplete and unrelated-only endpoint
 records, broadened USER1 exceptions, and distributed memory/SRL resource
 exhaustion. No original attempt manifest or bitstream was changed.
+
+## Review round 2
+
+Detailed timing evidence must resolve against the actual packed/routed netlist,
+not the pre-packing mapped netlist. Every reported scalar net, driver cell and
+output port, and endpoint cell and input port must exist and share the same
+routed signal bit. The gate records the verified net-record and endpoint counts
+in `implementation_acceptance.detailed_timing_connectivity`. Clock-free
+classification rejects any clocked detail event even when `fmax` is empty.
+
+Read-only validation passed for all 7,967 detailed raster net records (20,660
+endpoints) and all 34 blink records (65 endpoints). Regressions cover nonexistent
+identities, disconnected ports, incorrect port direction, and contradictory
+clock-free reports. The pinned final timing transcript remains the hold-verdict
+authority; connectivity validation does not turn arrival delays into hold slack.
+No fresh implementation or physical qualification was performed in this round.

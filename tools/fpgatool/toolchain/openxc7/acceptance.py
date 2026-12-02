@@ -64,7 +64,30 @@ def event_clock(event):
     return clock if edge in ('posedge', 'negedge') and clock else None
 
 
-def check_route(report, log, *, clock_free=False):
+def routed_net_bit(routed, name):
+    """Detailed nextpnr reports refer to scalar nets in the packed design."""
+    net = routed['netnames'].get(name)
+    bits = net.get('bits') if isinstance(net, dict) else None
+    if not isinstance(bits, list) or len(bits) != 1 or type(bits[0]) is not int:
+        raise TimingError(f'Invalid detailed timing routed net: {name!r}')
+    return bits[0]
+
+
+def check_routed_port(routed, cell_name, port, bit, *, driver):
+    role = 'driver' if driver else 'endpoint'
+    cell = routed['cells'].get(cell_name) if isinstance(cell_name, str) else None
+    if not isinstance(cell, dict) or not isinstance(port, str) or not port:
+        raise TimingError(f'Invalid detailed timing routed {role}: {cell_name!r}.{port!r}')
+    connections = cell.get('connections')
+    directions = cell.get('port_directions')
+    bits = connections.get(port) if isinstance(connections, dict) else None
+    direction = directions.get(port) if isinstance(directions, dict) else None
+    allowed = ('output', 'inout') if driver else ('input', 'inout')
+    if (not isinstance(bits, list) or bits != [bit] or direction not in allowed):
+        raise TimingError(f'Detailed timing routed {role} port is missing, disconnected or has wrong direction: {cell_name}.{port}')
+
+
+def check_route(report, log, routed, *, clock_free=False):
     """Require the completed pinned final analysis, not a placement estimate."""
     if not isinstance(report, dict) or not isinstance(report.get('fmax'), dict):
         raise TimingError('Missing routed fmax clock report')
@@ -77,6 +100,7 @@ def check_route(report, log, *, clock_free=False):
         raise TimingError('Routing errors reported')
     if 'Hold/min time violation' in log:
         raise TimingError('Routed hold timing failed')
+    routed = top_module(routed)
     clocks = report['fmax']
     paths = report.get('critical_paths')
     details = report.get('detailed_net_timings')
@@ -92,28 +116,38 @@ def check_route(report, log, *, clock_free=False):
                     type(segment.get('delay')) not in (int, float) or not math.isfinite(segment['delay'])):
                 raise TimingError('Malformed routed critical path segment')
     detailed_domains = set()
+    detailed_clock_events = set()
+    endpoint_count = 0
     for net in details:
         if (not isinstance(net, dict) or not isinstance(net.get('net'), str) or not net['net'] or
                 not isinstance(net.get('event'), str) or not isinstance(net.get('endpoints'), list) or
                 not net['endpoints']):
             raise TimingError('Malformed detailed net timing')
+        bit = routed_net_bit(routed, net['net'])
+        check_routed_port(routed, net.get('driver'), net.get('port'), bit, driver=True)
+        launch = event_clock(net['event'])
+        if launch is not None:
+            detailed_clock_events.add(launch)
         for ep in net['endpoints']:
             if (not isinstance(ep, dict) or not isinstance(ep.get('event'), str) or
                     not isinstance(ep.get('cell'), str) or not ep['cell'] or
                     not isinstance(ep.get('port'), str) or not ep['port']):
                 raise TimingError('Malformed detailed timing endpoint')
+            check_routed_port(routed, ep['cell'], ep['port'], bit, driver=False)
+            endpoint_count += 1
             delay = ep.get('delay')
             if (not isinstance(delay, list) or len(delay) != 2 or
                     any(type(v) not in (int, float) or not math.isfinite(v) for v in delay) or delay[0] > delay[1]):
                 raise TimingError('Malformed minimum/maximum endpoint delay')
             # Both sides must be actual clock events. Cross-domain evidence
             # is legitimate (e.g. JTAG UPDATE), but async-only data is not.
-            launch = event_clock(net['event'])
             capture = event_clock(ep['event'])
+            if capture is not None:
+                detailed_clock_events.add(capture)
             if launch in clocks and capture in clocks:
                 detailed_domains.update((launch, capture))
     if clock_free:
-        if clocks or detailed_domains or any(isinstance(p, dict) and (str(p.get('from', '')).startswith(('posedge ', 'negedge ')) or str(p.get('to', '')).startswith(('posedge ', 'negedge '))) for p in paths):
+        if clocks or detailed_clock_events or any(isinstance(p, dict) and (str(p.get('from', '')).startswith(('posedge ', 'negedge ')) or str(p.get('to', '')).startswith(('posedge ', 'negedge '))) for p in paths):
             raise TimingError('Clock-free classification contradicts routed timing')
         hold = 'not-applicable'
     else:
@@ -164,7 +198,8 @@ def check_route(report, log, *, clock_free=False):
     return {'routing': 'passed', 'setup': 'not-applicable' if clock_free else 'passed',
             'hold': hold, 'hold_violations': None if clock_free else 0,
             'timing_scope': 'pinned nextpnr modeled same/related-clock paths; not vendor signoff',
-            'clocks': clocks, 'utilization': resources}
+            'clocks': clocks, 'utilization': resources,
+            'detailed_timing_connectivity': {'nets': len(details), 'endpoints': endpoint_count}}
 
 
 def top_module(netlist):
@@ -174,7 +209,7 @@ def top_module(netlist):
             raise TypeError
         return top
     except (KeyError, TypeError) as exc:
-        raise TimingError('Malformed mapped top netlist') from exc
+        raise TimingError('Malformed top netlist') from exc
 
 
 def clock_aliases(top, root):

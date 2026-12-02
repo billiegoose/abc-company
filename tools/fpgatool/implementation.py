@@ -39,7 +39,7 @@ def raster_route_acceptance(build, required):
     report = acceptance.read_json(top/'fixed-60-timing.json')
     log = (top/'fixed-60-route.log').read_text()
     matched = checker.check_timing(report, log, required)
-    evidence = acceptance.check_route(report, log)
+    evidence = acceptance.check_route(report, log, acceptance.read_json(top/'fixed-60-routed.json'))
     evidence['matched_clocks'] = matched
     evidence['timing_model'] = 'rfv2-corrected'
     mapped = acceptance.top_module(acceptance.read_json(top/'fixed-route-input.json'))
@@ -155,7 +155,7 @@ def run_generic_named(tool, build, recipe, attempt):
             acceptance.check_clock_free(mapped)
         matched = acceptance.check_setup(report, required, acceptance.generic_clock_resolver(mapped))
         log = (build/'route.log').read_text()
-        evidence = acceptance.check_route(report, log, clock_free=clock_free)
+        evidence = acceptance.check_route(report, log, acceptance.read_json(top/'routed.json'), clock_free=clock_free)
         evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log)
         evidence['matched_clocks'] = matched
         evidence['timing_model'] = options['timing_model']

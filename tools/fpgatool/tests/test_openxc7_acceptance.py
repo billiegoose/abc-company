@@ -19,8 +19,8 @@ class AcceptanceTests(unittest.TestCase):
             'fmax': {self.name: {'achieved': 125.0, 'constraint': 100.0}},
             'critical_paths': [{'from': self.event, 'to': self.event, 'path': [
                 {'type': 'clk-to-q', 'delay': 0.35}, {'type': 'setup', 'delay': 0.1}]}],
-            'detailed_net_timings': [{'net': 'data', 'event': self.event, 'endpoints': [
-                {'cell': 'ff', 'port': 'D', 'event': self.event, 'delay': [1.0, 2.0]}]}],
+            'detailed_net_timings': [{'net': 'data', 'driver': 'packed_driver', 'port': 'O6', 'event': self.event, 'endpoints': [
+                {'cell': 'packed_ff', 'port': 'D', 'event': self.event, 'delay': [1.0, 2.0]}]}],
             'utilization': {'SLICE_FFX': {'used': 12, 'available': 41600}},
         }
         self.log = ("Info: Routing complete.\n"
@@ -33,9 +33,20 @@ class AcceptanceTests(unittest.TestCase):
                               'buffer': {'type': 'BUFG', 'connections': {'I': [3], 'O': [4]}},
                               'ff': {'type': 'FDRE', 'connections': {'C': [4]}}}}
 
+        # Packed names and port names deliberately differ from mapped names.
+        self.routed = {'modules': {'top': {
+            'netnames': {'data': {'bits': [20]}, 'other_data': {'bits': [21]}},
+            'cells': {
+                'packed_driver': {'connections': {'O6': [20], 'O5': [21]},
+                                  'port_directions': {'O6': 'output', 'O5': 'output'}},
+                'packed_ff': {'connections': {'D': [20], 'CE': [21], 'Q': [22]},
+                              'port_directions': {'D': 'input', 'CE': 'input', 'Q': 'output'}},
+                'second_ff': {'connections': {'D': [20]}, 'port_directions': {'D': 'input'}},
+            }}}}
+
     def check(self):
         a.check_setup(self.report, {'board': 100.0}, a.generic_clock_resolver(self.top))
-        result = a.check_route(self.report, self.log)
+        result = a.check_route(self.report, self.log, self.routed)
         result['sequential_clock_coverage'] = a.check_sequential_coverage(self.top, self.report, self.log)
         return result
 
@@ -88,8 +99,8 @@ class AcceptanceTests(unittest.TestCase):
         self.report.update(fmax={}, critical_paths=[], detailed_net_timings=[])
         self.log = 'Info: Routing complete.\nInfo: Program finished normally.\n'
         with self.assertRaisesRegex(a.TimingError, 'not analyzed'):
-            a.check_route(self.report, self.log)
-        verdict = a.check_route(self.report, self.log, clock_free=True)
+            a.check_route(self.report, self.log, self.routed)
+        verdict = a.check_route(self.report, self.log, self.routed, clock_free=True)
         self.assertEqual(verdict['hold'], 'not-applicable')
         self.assertIsNone(verdict['hold_violations'])
         a.check_clock_free({'cells': {'lut': {'type': 'LUT2'}}})
@@ -242,6 +253,44 @@ class AcceptanceTests(unittest.TestCase):
         self.log = self.log.replace('has no interior paths', 'no verdict')
         with self.assertRaisesRegex(a.TimingError, 'Uncovered or ambiguous'):
             cover()
+
+    def test_routed_connectivity_rejects_invalid_references(self):
+        original = copy.deepcopy(self.report)
+        for field, value in [('net', 'nonexistent'), ('net', 'other_data'),
+                             ('driver', 'nonexistent'), ('driver', 'packed_ff'),
+                             ('port', 'nonexistent'), ('port', 'O5')]:
+            with self.subTest(field=field, value=value):
+                self.report = copy.deepcopy(original)
+                self.report['detailed_net_timings'][0][field] = value
+                with self.assertRaisesRegex(a.TimingError, 'routed (net|driver)'):
+                    self.check()
+        for field, value in [('cell', 'nonexistent'), ('cell', 'packed_driver'),
+                             ('port', 'nonexistent'), ('port', 'CE'), ('port', 'Q')]:
+            with self.subTest(field=field, value=value):
+                self.report = copy.deepcopy(original)
+                self.report['detailed_net_timings'][0]['endpoints'][0][field] = value
+                with self.assertRaisesRegex(a.TimingError, 'routed endpoint'):
+                    self.check()
+        self.report = original
+        self.assertEqual(self.check()['detailed_timing_connectivity'], {'nets': 1, 'endpoints': 1})
+        # A physically connected port with the wrong direction is not evidence.
+        top = self.routed['modules']['top']
+        top['cells']['packed_ff']['port_directions']['D'] = 'output'
+        with self.assertRaisesRegex(a.TimingError, 'wrong direction'):
+            self.check()
+
+    def test_clock_free_rejects_clocked_details_without_fmax(self):
+        self.report.update(fmax={}, critical_paths=[])
+        self.log = 'Info: Routing complete.\nInfo: Program finished normally.\n'
+        row = self.report['detailed_net_timings'][0]
+        for launch, capture in [(self.event, self.event), (self.event, 'async'), ('async', 'negedge missing_clock')]:
+            with self.subTest(launch=launch, capture=capture):
+                row['event'] = launch
+                row['endpoints'][0]['event'] = capture
+                with self.assertRaisesRegex(a.TimingError, 'Clock-free classification contradicts'):
+                    a.check_route(self.report, self.log, self.routed, clock_free=True)
+        row['event'] = row['endpoints'][0]['event'] = 'async'
+        self.assertEqual(a.check_route(self.report, self.log, self.routed, clock_free=True)['hold'], 'not-applicable')
 
     def test_duplicate_and_device_identity(self):
         with self.assertRaisesRegex(a.TimingError, 'Duplicate JSON'):
