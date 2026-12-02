@@ -282,7 +282,14 @@ class RecipeTests(unittest.TestCase):
         self.assertTrue(all(test.required_evidence == 'physical-human' for test in raster.physical_tests))
         self.assertEqual(registry.resolve('fpgatool/uart-echo').physical_tests[0].required_evidence, 'physical-automated')
         self.assertEqual(registry.resolve('fpgatool/uart-text-capture').kind, 'simulation')
-        self.assertEqual(registry.resolve('fpgatool/vga-1080p-bars').classification, 'candidate')
+        for name, clock in (('480p', ('board', 100.0)), ('600p', ('pixel', 40.0)),
+                            ('720p', ('pixel', 74.25)), ('1080p', ('pixel', 148.5))):
+            recipe = registry.resolve(f'fpgatool/vga-{name}-bars')
+            self.assertEqual(recipe.classification, 'maintained')
+            self.assertEqual(dict(recipe.acceptance.clocks), dict([clock]))
+            self.assertEqual(recipe.physical_tests[0].required_evidence, 'physical-human')
+            self.assertFalse(recipe.physical_tests[0].destructive)
+            self.assertEqual(set(recipe.qualification.checks), {'vga-test-bars-native', 'vga-compiler-elaboration', 'vga-pixel-clock-native'})
 
 
 if __name__ == '__main__':

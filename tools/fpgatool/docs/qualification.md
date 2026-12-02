@@ -20,7 +20,9 @@ Every check executes afresh; a failed build does not suppress independent behavi
 
 | Check | Scope |
 |---|---|
-| `vga-test-bars-native` | Native pattern geometry, color and sync tests |
+| `vga-test-bars-native` | Native pattern geometry, color and sync tests across all four VGA patterns |
+| `vga-compiler-elaboration` | Compiler elaboration of every VGA pattern consumer |
+| `vga-pixel-clock-native` | Integer MMCM ratio and clock limit checks |
 | `raster-runtime-font-native` | Runtime font and RAM publication controller tests |
 | `raster-runtime-scene-native` | Reload acknowledgment and staged scene loading tests |
 | `raster-runtime-exact-hdl` | Exact scene replacement/ownership/pixel regression with cold font publication and unchanged font storage |

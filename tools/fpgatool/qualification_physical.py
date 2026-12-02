@@ -19,6 +19,9 @@ QUAD_ENABLE_SCOPE = {'kind': 'conditional-flash-register-write', 'register': 'co
                      'final_state': 'quad enable may remain set; no asset or configuration-image writes or erases'}
 
 VOLATILE_TARGETS = {
+    'fpgatool/vga-480p-bars': 'tools/fpgatool/examples/vga_test_bars.py',
+    'fpgatool/vga-600p-bars': 'tools/fpgatool/examples/vga_800_600_test_bars.py',
+    'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
     'fpgatool/vga-1080p-bars': 'tools/fpgatool/examples/vga_1920_1080_test_bars.py',
@@ -27,6 +30,9 @@ VOLATILE_TARGETS = {
 
 
 REVIEW_EFFECTS = {
+    'fpgatool/vga-480p-bars': 'volatile-only; no flash writes or erases',
+    'fpgatool/vga-600p-bars': 'volatile-only; no flash writes or erases',
+    'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',
     'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
     'fpgatool/vga-1080p-bars': 'volatile-only; no flash writes or erases',
