@@ -20,6 +20,12 @@ Every check executes afresh; a failed build does not suppress independent behavi
 
 | Check | Scope |
 |---|---|
+| `blink-native` | Blink counter and repeated half-period transitions |
+| `led-chaser-native` | LED mapping, direction wrap, speed, pause and display scan |
+| `uart-echo-native` | Actual echo transport, repeated bytes and serial framing |
+| `mouse-demo-native` | PS/2 timing, coordinate clamping and cursor rendering |
+| `kitchen-sink-native` | Chaser, echo, mouse, test pattern and pixel-clock component suites |
+| `fault-reporter-native` | First-write retention and hexadecimal display scanning |
 | `vga-test-bars-native` | Native pattern geometry, color and sync tests across all four VGA patterns |
 | `vga-compiler-elaboration` | Compiler elaboration of every VGA pattern consumer |
 | `vga-pixel-clock-native` | Integer MMCM ratio and clock limit checks |
@@ -28,7 +34,7 @@ Every check executes afresh; a failed build does not suppress independent behavi
 | `raster-runtime-exact-hdl` | Exact scene replacement/ownership/pixel regression with cold font publication and unchanged font storage |
 | `uart-text-hdl-capture` | Stimulated and no-UART 1080p HDL captures with frame count, dimensions and changed pixels; not a pixel-exact text comparison |
 
-Neither blink nor UART echo currently declares a native check; the UART text receiver is a different hardware implementation and must not be presented as proof of the echo demo. Do not confuse exact scene replacement HDL with exact hot font replacement HDL. The earlier separately qualified hot font evidence is historical, not a new result.
+The six peripheral recipes declare target-specific native checks. Blink and LED chaser exercise production counter boundaries using seeded simulation state; UART echo exercises the actual echo block with serial framing at its production divisor. Mouse, fault reporter and kitchen sink reuse their registered component suites. Kitchen sink component tests are not a full integrated HDL simulation. Physical qualification remains separately required. Do not confuse exact scene replacement HDL with exact hot font replacement HDL. The earlier separately qualified hot font evidence is historical, not a new result.
 
 ## Physical qualification
 
@@ -65,7 +71,7 @@ Only after successful software qualification from clean recorded sources, obtain
 }
 ```
 
-The plan must contain all authorization fields shown above, including a nonblank operator, a valid FTDI serial, an integer duration of 1–600 seconds, explicit permission to leave the volatile image running, and 1–16 distinct board targets. Execution and promotion use the same plan and target authorization validators. The exact submitted JSON bytes are retained as `authorization.json` in the physical attempt directory, with a file identity and SHA-256 bound to the session. For UART echo supply the actual UART device path and matching FTDI serial. The UART assertion requires a uniquely matching FTDI USB adapter and sends exactly `ANANA!` at 115200 8-N-1, then compares the received bytes, including rejection of extra bytes during the bounded read. If adapter enumeration cannot identify that exact device, stop; do not guess another port.
+The plan must contain all authorization fields shown above, including a nonblank operator, a valid FTDI serial, an integer duration of 1–600 seconds, explicit permission to leave the volatile image running, and 1–16 distinct board targets. Execution and promotion use the same plan and target authorization validators. The exact submitted JSON bytes are retained as `authorization.json` in the physical attempt directory, with a file identity and SHA-256 bound to the session. For UART echo and kitchen sink supply the actual UART device path and matching FTDI serial. The UART assertion requires a uniquely matching FTDI USB adapter and sends exactly `ANANA!` at 115200 8-N-1, then compares the received bytes, including rejection of extra bytes during the bounded read. If adapter enumeration cannot identify that exact device, stop; do not guess another port.
 
 ```sh
 ./fpga qualify-physical --plan /absolute/path/to/authorized-plan.json --authorize-physical --confirm-firmware-review --interactive

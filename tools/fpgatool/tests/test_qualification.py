@@ -110,8 +110,9 @@ class QualificationTests(unittest.TestCase):
 
     def test_empty_board_check_is_not_applicable(self):
         owner = 'a'*64
+        recipe = replace(self.blink, qualification=replace(self.blink.qualification, checks=()))
         with patch.object(q.targets, 'build_target', side_effect=ValueError('fail')) as builder:
-            _, data = q.qualify_one(tool, self.blink, capacity_owner_sha256=owner)
+            _, data = q.qualify_one(tool, recipe, capacity_owner_sha256=owner)
         self.assertEqual(builder.call_args.args[1].capacity_owner_sha256, owner)
         self.assertEqual(data['behavioral']['status'], 'not-applicable')
         self.assertEqual(data['physical']['tests']['blink-visible']['status'], 'pending')
@@ -150,6 +151,36 @@ class QualificationTests(unittest.TestCase):
             p.validate_plan(tool, self.uart, self.uart.physical_tests, 'ABC123', None)
         with self.assertRaisesRegex(q.QualificationError, 'reviewed'):
             p.validate_plan(tool, self.sim, [], 'ABC123', None)
+
+    def test_six_peripheral_targets_have_reviewed_bounded_adapters(self):
+        names = ('blink', 'led-chaser', 'uart-echo', 'mouse-demo', 'kitchen-sink-demo', 'fault-reporter-demo')
+        for name in names:
+            with self.subTest(target=name):
+                recipe = self.registry.resolve('fpgatool/'+name)
+                automated = name in ('uart-echo', 'kitchen-sink-demo')
+                port = '/dev/cu.mock' if automated else None
+                self.assertTrue(recipe.qualification.checks)
+                for check in recipe.qualification.checks:
+                    self.assertEqual(checks.NATIVE[check][0], recipe.id)
+                    self.assertTrue(checks.native_ids(check))
+                self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-demo' else dict(board=100.0))
+                self.assertEqual(recipe.implementation.seed, 1)
+                self.assertEqual(recipe.implementation.timing_model, 'pinned-default')
+                self.assertEqual(sum(t.kind == 'automated' for t in recipe.physical_tests), int(automated))
+                self.assertTrue(all(not t.destructive and not t.operations for t in recipe.physical_tests))
+                p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port)
+                with self.assertRaisesRegex(q.QualificationError, 'physical entry'):
+                    p.validate_plan(tool, replace(recipe, entry=ROOT/'examples/flash_spi_write.py'), recipe.physical_tests, 'ABC123', port)
+                with self.assertRaisesRegex(q.QualificationError, 'flash register'):
+                    p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, flash_register_authorization=p.QUAD_ENABLE_SCOPE, authorize_flash_register=True)
+                if automated:
+                    with self.assertRaisesRegex(q.QualificationError, 'UART'):
+                        p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', None)
+                wrong = replace(recipe.physical_tests[0], kind='automated', assertion='unknown')
+                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+                    p.validate_plan(tool, recipe, [wrong], 'ABC123', port)
+        self.no_hardware.assert_not_called()
+        self.no_uart.assert_not_called()
 
     def test_unattended_vga_is_pending_and_not_loaded(self):
         plan = self.root/'plan.json';plan.write_text('{}')
@@ -426,7 +457,7 @@ class QualificationTests(unittest.TestCase):
             p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
 
     def test_software_record_cannot_claim_physical_pass(self):
-        with patch.object(q.targets,'build_target',side_effect=ValueError('failed')):
+        with patch.object(q.targets,'build_target',side_effect=ValueError('failed')), patch.object(q,'run_check',side_effect=self.check):
             path,data=q.qualify_one(tool,self.blink)
         data['build']['status']='passed'
         data['physical']['status']='passed'

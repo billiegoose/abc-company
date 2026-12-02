@@ -32,6 +32,10 @@ VOLATILE_TARGETS = {
     'fpgatool/vga-480p-bars': 'tools/fpgatool/examples/vga_test_bars.py',
     'fpgatool/vga-600p-bars': 'tools/fpgatool/examples/vga_800_600_test_bars.py',
     'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
+    'fpgatool/led-chaser': 'tools/fpgatool/examples/led_chaser.py',
+    'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
+    'fpgatool/kitchen-sink-demo': 'tools/fpgatool/examples/kitchen_sink_demo.py',
+    'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
     'fpgatool/blink-vivado': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
@@ -44,6 +48,10 @@ REVIEW_EFFECTS = {
     'fpgatool/vga-480p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/vga-600p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
+    'fpgatool/led-chaser': 'volatile-only; no flash writes or erases',
+    'fpgatool/mouse-demo': 'volatile-only; PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/kitchen-sink-demo': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/fault-reporter-demo': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',
     'fpgatool/blink-vivado': 'volatile-only; no flash writes or erases',
     'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
@@ -200,7 +208,9 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     # Do not silently authorize an unknown automated assertion or arbitrary UART.
     for test in tests:
         if test.kind == 'automated':
-            if (recipe.id, test.assertion) != ('fpgatool/uart-echo', 'uart-echo') and not (recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'):
+            echo = recipe.id in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo') and test.assertion == 'uart-echo'
+            font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
+            if not (echo or font):
                 raise QualificationError(f'unsupported physical assertion: {test.assertion}')
             if not serial or not uart_port:
                 raise QualificationError('UART test requires explicit FTDI serial and UART port')

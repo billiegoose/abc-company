@@ -7,11 +7,15 @@ backend = "fpgatool-openxc7"
 
 [design]
 entry = "tools/fpgatool/examples/blink.py"
-inputs = ["tools/fpgatool/examples/blink.py", "tools/fpgatool/examples/hardware/blink.py", "tools/fpgatool/examples/fpgatool_board"]
+inputs = ["tools/fpgatool/examples/blink.py", "tools/fpgatool/examples/hardware/blink.py", "tools/fpgatool/examples/fpgatool_board", "tools/fpgatool/examples/hardware/__init__.py"]
 
 [implementation]
+timing_model = "pinned-default"
 synthesis = "auto-pipelined"
 bitstream = "blink"
+
+[implementation.route]
+seed = 1
 
 [acceptance]
 max_hold_violations = 0
@@ -21,7 +25,7 @@ require_device_id = true
 board = 100.0
 
 [qualification]
-checks = []
+checks = ["blink-native"]
 references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
 
 [[physical.tests]]
