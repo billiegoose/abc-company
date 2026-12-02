@@ -6,12 +6,33 @@
 
 - Build at revision `5174e17`: `./fpga build --target raster-engine-runtime-font` (seed 1). The existing embedded-font `raster-engine` target retains seed 4.
 - Original qualified bitstream: `tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit`.
-- SHA-256: `87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40`.
+- Original file SHA-256: `87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40`.
+- Qualified configuration payload SHA-256: `d988385989e71c3b38d0a9748fd2faefc71217cab3c5f2c0407def04b1352a8b`.
 - Device: XC7A35T, IDCODE 0x0362D093; 2,192,118 bytes.
 - Mapped route input SHA-256: `fb8b27ecd7b5bb5a66be486479c974b65f81b53b68e75a45a8fd3f925400056b`.
-- Recovery: verify the hash, then use `./fpga load <bitstream> --board basys3` for volatile configuration. Do not overwrite persistent configuration or filesystem merely to restore this checkpoint.
+For the original file, verify the original file SHA-256. The cold-only target
+was retired in the production consolidation. For a rebuild, use the command
+at the revision above and compare its configuration payload SHA-256 with the
+qualified payload digest. Hash from the configuration sync word
+(`AA 99 55 66`, inclusive) through the end of the file to exclude the
+packaging timestamp.
 
-The cold-only target was retired in the production consolidation. Use the historical revision for recovery of this checkpoint, following the [FPGA artifact retention policy](fpga-artifact-retention.md).
+```sh
+python3 - PATH_TO_BITSTREAM <<'PYTHON'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+data = Path(sys.argv[1]).read_bytes()
+payload = data[data.index(bytes.fromhex("aa995566")):]
+print(sha256(payload).hexdigest())
+PYTHON
+```
+
+Keep the original image until a fresh rebuild matches and the result is
+recorded under the [FPGA artifact retention policy](fpga-artifact-retention.md).
+After the applicable hash check, use `./fpga load <bitstream> --board basys3`
+for volatile configuration.
 
 ## Implementation and verification
 
