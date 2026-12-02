@@ -15,7 +15,7 @@ bitstream = "vga_uart_1920_1080_font_v2_demo"
 timing_model = "rfv2-corrected"
 
 [implementation.route]
-seed = 2
+seed = 1
 
 [acceptance]
 max_hold_violations = 0
