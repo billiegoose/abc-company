@@ -9,11 +9,26 @@ Acquire the shared build-capacity lease first, check actual host headroom, and k
 ```bash
 set -euo pipefail
 root="$HOME/.local/share/abc-company/vivado/2024.2"
-ssh_opts=(-i "$root/guest_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$root/known_hosts")
-# Start only if powered off; wait for SSH before proceeding.
-VBoxManage startvm abc-vivado-2024.2 --type headless
+ssh_opts=(-i "$root/guest_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$root/known_hosts" -o ConnectTimeout=5 -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2)
 remote() { ssh "${ssh_opts[@]}" -p 22218 vivado@127.0.0.1 "$@"; }
-remote 'findmnt -R /opt/Xilinx; test "$(findmnt -n -o UUID -T /opt/Xilinx)" = 1334032c-987a-4d68-9fd4-36086244cd8a; /opt/Xilinx/Vivado/2024.2/bin/vivado -version'
+vm=abc-vivado-2024.2
+state=$(VBoxManage showvminfo "$vm" --machinereadable | sed -n 's/^VMState="\([^"]*\)"$/\1/p')
+case "$state" in
+    poweroff) VBoxManage startvm "$vm" --type headless ;;
+    running) ;;
+    *) printf 'Unexpected VM state: %s\n' "$state" >&2; exit 1 ;;
+esac
+# Bounded readiness probe; retain strict host-key verification.
+ready=0
+for ((i=0; i<30; i++)); do
+    if remote true; then ready=1; break; fi
+    if ((i<29)); then sleep 2; fi
+done
+if [[ "$ready" != 1 ]]; then
+    echo 'Vivado guest did not become SSH-ready; inspect the VM before proceeding.' >&2
+    exit 1
+fi
+remote 'findmnt -R /opt/Xilinx && test "$(findmnt -n -o UUID -T /opt/Xilinx)" = 1334032c-987a-4d68-9fd4-36086244cd8a && /opt/Xilinx/Vivado/2024.2/bin/vivado -version'
 attempt=$(remote 'mkdir -p "$HOME/abc-vivado-attempts" && mktemp -d "$HOME/abc-vivado-attempts/smoke.XXXXXXXX"')
 scp "${ssh_opts[@]}" -P 22218 tools/fpgatool/toolchain/vivado/smoke/{blink.v,blink.xdc,smoke.tcl} "vivado@127.0.0.1:$attempt/"
 remote "cd '$attempt' && /opt/Xilinx/Vivado/2024.2/bin/vivado -mode batch -source smoke.tcl -log vivado.log -journal vivado.jou"
