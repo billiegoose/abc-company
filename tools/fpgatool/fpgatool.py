@@ -697,7 +697,7 @@ def parser() -> argparse.ArgumentParser:
         prog="fpga",
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
     )
-    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe"))
+    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-promote", "qualify-record-external"))
     p.add_argument('--project', help='test or targets: select a workspace project')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
     from recipes import RecipeError, discover_recipes
@@ -736,6 +736,18 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     global VERBOSE
+    # Qualification has its own strict option surface: hardware flags cannot
+    # accidentally be interpreted by ordinary build or simulation commands.
+    if len(sys.argv) > 1 and sys.argv[1] in ('qualify', 'qualify-physical', 'qualify-promote', 'qualify-record-external'):
+        from qualification import cli, QualificationError
+        from recipes import RecipeError
+        try:
+            return cli(sys.modules[__name__], sys.argv[1], sys.argv[2:])
+        except (QualificationError, RecipeError, FPGAToolError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            print(f'fpgatool: qualification error: {exc}', file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
     p = parser()
     args = p.parse_args()
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):

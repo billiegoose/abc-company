@@ -1,0 +1,79 @@
+{
+  "behavioral": {
+    "hdl": {
+      "cold_font_writes": 1024,
+      "exact_admitted_frames": 21,
+      "execution_log_sha256": "aa80dad5484041e1071b870934f5395c5285f82b1e375cad262cf1d04a9eb03e",
+      "ordered_scene_asset_writes": 24414,
+      "post_boot_font_writes": 0,
+      "scene_replacements": 4,
+      "scope": "scene replacement with unchanged font; separate hot font HDL described in reference",
+      "startup_black_frames": 2,
+      "verified_pixels": 47692800
+    },
+    "native": {
+      "scope": "isolated runtime font and scene loader/controller checks; see source-scoped matrix in reference"
+    },
+    "status": "historical-pass"
+  },
+  "build": {
+    "artifact": {
+      "attempt": "raster_engine_20261130_234213_8a5aff77",
+      "bytes": 2192118,
+      "path": "raster-rounded-1080p60-basys3.bit",
+      "sha256": "e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687"
+    },
+    "device": "xc7a35tcpg236-1",
+    "metrics": {
+      "dsp": 0,
+      "flip_flops": 8931,
+      "hold_violations": 0,
+      "luts": 9127,
+      "pixel_mhz": 183.722214,
+      "ramb18": 2,
+      "ramb36": 21,
+      "renderer_mhz": 84.580902
+    },
+    "status": "historical-pass",
+    "timing_report_sha256": "2de3270ce0b9091d330f2b6c296b1567e9a275d2ba3ba53dca44b7bf8992eb3d"
+  },
+  "current_qualification": "not-run",
+  "legacy_recipe": {
+    "current_recipe_equivalence": "not established",
+    "path": "tools/fpgatool/targets.py",
+    "seed": 4,
+    "sha256": "62cc89a6999363b4da33432431b48af329192a055914b1a607b3b6dabce622c2",
+    "transforms": [
+      "buffer-bram-inputs"
+    ]
+  },
+  "physical": {
+    "attestation_source": "docs/engineering/raster-runtime-assets-closeout-2026-12-01.md",
+    "bitstream_sha256": "e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687",
+    "final_state_at_observation": "canonical firmware running, original assets restored; current state unknown",
+    "flash_scope": "Separately authorized named-file journal slots 53\u201356; original scene and font restored; journal history appended; no sector erase or persistent configuration programming",
+    "human_observations": [
+      "Baseline scene and normal text confirmed",
+      "none that I noticed",
+      "seamless switch back",
+      "perfect",
+      "seamless"
+    ],
+    "idcode": "0x0362d093",
+    "mode": "volatile-sram",
+    "observed_date": "2026-12-01",
+    "status": "historical-pass"
+  },
+  "record_kind": "historical",
+  "recorded_at": "2026-12-01",
+  "reference": {
+    "path": "docs/engineering/raster-runtime-assets-closeout-2026-12-01.md",
+    "sha256": "3fc6a2fb0671a9056173160c1fddbda2c8d032fe331a6ed5dc07b5f458e97483"
+  },
+  "schema": 1,
+  "source": {
+    "identity_limit": "Reviewed source closure matched retained staging; original named-build manifest and clean source inventory were not recorded. This is not an exact reconstructibility claim.",
+    "reviewed_commit": "0d9643c9c13eccadf5b86f5b7f268a724fb7df24"
+  },
+  "target": "raster-engine/runtime"
+}

@@ -706,3 +706,7 @@ Use `./fpga targets`, `./fpga describe raster-engine`, and
 `./fpga build --target raster-engine` from the repository root. Named builds
 write unique attempt directories and [machine-readable manifests](docs/build-attempts.md).
 Existing direct-source commands retain their development output convention.
+
+### Named qualification
+
+See [named target qualification](docs/qualification.md) for software/HDL matrices, explicit volatile physical test plans, capacity requirements, and compact baseline promotion.
