@@ -4,6 +4,7 @@ import {mkdir, readdir, lstat, readFile, writeFile, rename, unlink} from 'node:f
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {canvasSize} from './scene.js';
+import {sceneFontId} from './scene-fonts.js';
 import {validatePrecomputedCurves,withPrecomputedCurves} from './scene-curves.js';
 
 export const MAX_SCENE_BYTES = 1024 * 1024;
@@ -33,7 +34,7 @@ export function validateScene(scene) {
     throw new SceneStoreError('Scene requires shapes, paletteEvents and optional texts/textBuffers');
   }
   let dimensions;
-  try { dimensions=canvasSize(scene); }
+  try { dimensions=canvasSize(scene); sceneFontId(scene); }
   catch(error){ throw new SceneStoreError(error.message); }
   const ordered=scene.layers!==undefined;
   let ids,drawableIds;

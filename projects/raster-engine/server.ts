@@ -39,7 +39,7 @@ export function createServer(port=Number(process.env.PORT||3000)){
     }
     const apiResponse = await handleApiRequest(request, pathname);
     if (apiResponse) return apiResponse;
-    if (!['/index.html', '/app.js', '/scene-url.js', '/scene.js', '/scene-model.js', '/scene-curves.js', '/engine.js', '/scene-editor.js', '/scene-history.js', '/raster-simulator.js', '/fpga/controls.js', '/palette-view.js', '/style.css', '/fonts/anana-regular.css', '/fonts/Anana-Regular.woff2', '/fonts/Anana-Regular.ttf', '/fonts/supported-characters.txt', '/fonts/chikarego2-rfv2.css', '/fonts/ChiKareGo2-RFV2.woff2', '/fonts/ChiKareGo2-RFV2.ttf', '/fonts/chikarego2-supported-characters.txt', '/anana-text.js', '/anana-supported-characters.js'].includes(pathname)) return new Response('Not found', { status: 404 });
+    if (!['/index.html', '/app.js', '/scene-url.js', '/scene.js', '/scene-model.js', '/scene-curves.js', '/engine.js', '/scene-editor.js', '/scene-history.js', '/raster-simulator.js', '/fpga/controls.js', '/palette-view.js', '/style.css', '/fonts/anana-regular.css', '/fonts/Anana-Regular.woff2', '/fonts/Anana-Regular.ttf', '/fonts/supported-characters.txt', '/fonts/chikarego2-rfv2.css', '/fonts/ChiKareGo2-RFV2.woff2', '/fonts/ChiKareGo2-RFV2.ttf', '/fonts/chikarego2-supported-characters.txt', '/scene-fonts.js', '/anana-text.js', '/anana-supported-characters.js'].includes(pathname)) return new Response('Not found', { status: 404 });
     const file = Bun.file(root + pathname);
     if (!(await file.exists())) return new Response('Not found', { status: 404 });
     return new Response(file, { headers: { 'Content-Type': types[pathname.slice(pathname.lastIndexOf('.'))] || 'application/octet-stream' } });

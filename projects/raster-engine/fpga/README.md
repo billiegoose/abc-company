@@ -6,7 +6,37 @@ The production editor uses Rounded Demand-driven Composition, version 2 (RDC2). 
 
 Open a 1920 × 1080 scene and click **Export .bin & upload FPGA** from Edit or Simulate. No engine selection or simulation is required. The current unsaved scene is snapshotted, its curve tables regenerated, and the result validated before hardware access. Unsupported canvas sizes and palette events disable the button and are rejected by the HTTP API and compiler. Additional geometry, text, memory and timing limits are enforced during compilation. In particular, RDC2 has a 127-pixel radius address limit, 16 top/bottom profile pairs including (0, 0), and four-bit curve deltas (at most eight pixels of horizontal movement per row) and a 12-entry pending frontier. These are independent constraints. The compiler must admit the complete scene; satisfying the radius address limit alone is insufficient.
 
-The editor writes a unique downloadable RDC2 binary, then invokes `fpgatool program-file <binary> --board basys3 --name rounded-scene.bin --type scene --reload-timeout 15`. It never raw-programs scene data or reconfigures the FPGA. Uploads are serialized, the host timeout is 180 seconds, and failed uploads retain their exported binary when available.
+The editor writes a unique downloadable RDC2 binary and uses the host-side
+`program_assets.py` service to inspect, validate and publish the selected RFV2
+font and scene. The firmware still looks up the font under its historical
+`Anana-Regular-v2.bin` storage name, irrespective of the selected font's source
+filename. Scene uploads use `rounded-scene.bin`. Both names are verified by
+readback. The host holds the shared Basys 3 lease throughout the operation.
+Uploads use a 180-second timeout; failed uploads retain the exported scene.
+
+A compatible font layout uses the resident reload mailbox. A different layout
+requires an explicit confirmation in the editor before any asset writes. Configure
+the server with `RASTER_RUNTIME_BITSTREAM` (absolute path to a qualified RDC2
+runtime `.bit`) and `RASTER_RUNTIME_BITSTREAM_SHA256` (its recorded full-file
+SHA-256). No automatic bitstream discovery or persistent configuration programming
+is performed. The host checks the device ID, validates the pair and preflights both
+append-only filesystem updates before programming. It then releases flash
+ownership without requesting a hot reload and loads the verified bitstream into
+volatile SRAM. VGA will briefly blank.
+
+Interrupted publication is not an atomic two-file transaction. A shared
+`~/.yardmaster/resources/abc-company/raster-font-recovery.json` marker prevents
+subsequent hot uploads after interrupted cold publication. Recover by inspecting
+the active named assets and explicitly authorizing publication of a complete
+compatible pair followed by a cold restart. Do not erase the filesystem or clear
+the marker to bypass recovery. If a stale board lease remains after process
+termination, inspect its owner and confirm exclusive access before removing it.
+The service never formats or erases flash. Journal slots and allocation space
+are finite. Use `./setup` to install the host fpgatool Python environment.
+
+For a CLI upload of a compiled scene, use `python3 fpga/backend.py program --scene
+<scene.json>` (add `--allow-cold-restart` only after authorizing a cold restart and
+configuring the verified bitstream).
 
 The editor requires matching RDC2 firmware. Build the qualified architecture with `python3 experiments/amber-components/build.py firmware --rdc2 --seed 4 --buffer-bram-inputs`. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Uploading does not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
 

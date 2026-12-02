@@ -11,7 +11,7 @@ WORKSPACE = PROJECT.parent.parent
 TOOL = WORKSPACE / 'tools/fpgatool'
 SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
             'test_x_program_analysis', 'test_demand_curve_compile', 'test_rounded_format_v2', 'test_workspace', 'fpga.test_image',
-            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile']
+            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile', 'fpga.test_program_assets']
 HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTests',
             'fpga.test_scene_hardware.SceneHardwareTests',
             'fpga.test_font_v2.FontV2HardwareTests',

@@ -214,3 +214,28 @@ test('FPGA upload follows the open scene resolution and resolution edits',async(
     expect(button.disabled).toBe(false);
   }finally{h.cleanup();}
 });
+
+test('scene font selection participates in history, save and upload snapshots',async()=>{
+  const h=await appHarness('http://localhost/?scene=first.json');
+  try{
+    await h.waitFor(()=>h.$('saved-scenes').value==='first');
+    const resolution=h.$('scene-resolution');
+    resolution.value='1920x1080';
+    resolution.dispatchEvent(new h.dom.window.Event('change'));
+    const picker=h.$('scene-font');
+    expect(picker.value).toBe('Anana-Regular-v2.bin');
+    picker.value='ChiKareGo2-RFV2-v2.bin';
+    picker.dispatchEvent(new h.dom.window.Event('change'));
+    expect(picker.value).toBe('ChiKareGo2-RFV2-v2.bin');
+    h.$('undo-edit').click();
+    expect(picker.value).toBe('Anana-Regular-v2.bin');
+    h.$('redo-edit').click();
+    expect(picker.value).toBe('ChiKareGo2-RFV2-v2.bin');
+    h.$('scene-save').click();
+    await h.waitFor(()=>h.$('scene-file-status').textContent.includes('Saved first.json'));
+    expect(h.store.get('first').font).toBe('ChiKareGo2-RFV2-v2.bin');
+    h.$('fpga-program').click();
+    await h.waitFor(()=>h.$('fpga-status').textContent.includes('Uploaded'));
+    expect(h.uploads[0].scene.font).toBe('ChiKareGo2-RFV2-v2.bin');
+  }finally{h.cleanup();}
+});

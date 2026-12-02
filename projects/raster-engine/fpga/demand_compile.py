@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import struct
 
 from fpga.demand import GLYPH_HEIGHT, Program, snapshot, visual_lines
-from fpga.font_v2 import load_font
+from fpga.font_v2 import load_scene_font
 from fpga.demand_layout import font_layout_signature
 from fpga.image import rgb444
 
@@ -117,7 +117,7 @@ def prepare_visual_text(program, font):
 def compile_scene(scene, font=None):
     if (scene['width'], scene['height']) != (WIDTH, HEIGHT):
         raise ValueError('RD03 target requires 1920 x 1080')
-    font = load_font() if font is None else font
+    font = load_scene_font(scene) if font is None else font
     program = Program(scene)
     nodes = [n for events in program.events.values() for op, n in events
              if op == 'ENTER' and n.left < WIDTH and n.left+n.width > 0

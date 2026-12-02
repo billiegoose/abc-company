@@ -294,3 +294,18 @@ test('group members display highest paint layers first without object ID labels'
     expect(h.$('add-folder').textContent).toContain('Group');
   }finally{h.cleanup();}
 });
+
+test('ChiKareGo2 selection changes stage and thumbnail coverage without altering source text',()=>{
+  const h=harness();try{
+    const scene=h.getScene(),ptr=String(h.label.buffer_ptr),raw='Abc é ★';
+    scene.font='ChiKareGo2-RFV2-v2.bin';
+    scene.textBuffers[ptr]=raw;
+    h.editor.render();
+    const element=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"] .text-content`);
+    const tile=h.$('object-list').querySelector(`[data-select-type="text"][data-select-id="${h.label.id}"] .object-thumbnail-text`);
+    expect(element.classList.contains('chikarego2-rfv2')).toBe(true);
+    expect(tile.classList.contains('chikarego2-rfv2')).toBe(true);
+    expect(element.textContent).toBe('Abc é \uE000');
+    expect(scene.textBuffers[ptr]).toBe(raw);
+  }finally{h.cleanup();}
+});

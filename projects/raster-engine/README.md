@@ -115,14 +115,14 @@ supported. Glyphs and contextual kerning match Anana, including Unicode
 box-drawing characters (`─│┌┐└┘├┤┬┴┼`). Browser anti-aliasing
 and CSS text wrapping can still differ from the pixel-accurate renderer.
 
-The scene editor and Objects-list previews render only Anana glyphs: unsupported
+The scene editor and Objects-list previews use the scene-selected font: unsupported
 codepoints are shown as the source pixel-art missing-glyph box, **not** by
 letting the browser substitute a system font. The editor tooltip lists missing
 Unicode codepoints; the original scene text remains unchanged. The text buffer
 may contain UTF-8 strings or byte arrays. Font coverage comes from the
 generated manifest so updating the font also updates preview validation.
 
-The simulator renders authoritative palette pixels and exact 1-bit Anana glyphs,
+The simulator renders palette pixels and selected-font 1-bit glyphs,
 with differing corner-pixel details where CSS and the rasterizer's integer
 circles diverge. **No background raster rendering happens while dragging.**
 Scenes can be saved and reopened as JSON files in the local `scenes/` folder
@@ -330,3 +330,18 @@ pixel per clock without a full-frame color buffer.
 ## Next milestone
 
 Build a cycle-stepped model with separate X and Y program counters, an explicit old-list read frontier, safe linked-list mutation, a bounded FIFO, horizontal blanking, and stall/underrun instrumentation. Compare its pixel output against the reference renderer and test adversarial scenes with dense edges and simultaneous inserts/deletes.
+
+## Scene fonts
+
+Select **Anana Regular** or **ChiKareGo2** in the Font toolbar. The selection is
+part of the saved scene JSON (`font`, the RFV2 filename), participates in undo/redo,
+and applies to all text in that scene. Older scenes without the field use Anana
+Regular. Unknown font identifiers are rejected rather than interpreted as paths.
+The ChiKareGo2 web font and firmware RFV2 asset come from `projects/font/exports`.
+Open `chikarego2-specimen.json` for a 1080p specimen. The editor preserves unsupported
+source characters and displays the selected font's missing-glyph box. CSS wrapping
+and software composition can differ from the production RDC2 compositor.
+
+FPGA uploads compile against the selected RFV2 asset. Compatible layouts can
+reload live; a different layout requires confirmed coordinated publication and
+a volatile FPGA restart. See [FPGA upload instructions](fpga/README.md).

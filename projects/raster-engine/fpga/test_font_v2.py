@@ -120,9 +120,10 @@ class FontV2Tests(unittest.TestCase):
                 return_value=SimpleNamespace(returncode=1,stdout='',stderr='no board')) as run:
             result = program(scene, directory)
             command = run.call_args.args[0]
-            self.assertEqual(command[1], 'program-file')
-            self.assertEqual(command[command.index('--name')+1], 'rounded-scene.bin')
-            self.assertEqual(command[command.index('--type')+1], 'scene')
+            self.assertEqual(Path(command[1]).name, 'program_assets.py')
+            self.assertEqual(command[2], result['path'])
+            self.assertEqual(Path(command[3]).name, 'Anana-Regular-v2.bin')
+            self.assertEqual(len(command), 4)
             self.assertNotIn('fontFileName', result)
             self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC2')
             self.assertFalse(result['ok'])

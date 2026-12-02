@@ -2,6 +2,7 @@
    paint layers; only the raster simulator generates pixels. */
 import {LAYERS,canvasSize} from './scene.js';
 import {ananaText,ananaPreviewText,unsupportedAnanaCharacters} from './anana-text.js';
+import {sceneFont} from './scene-fonts.js';
 import {prepareObjectEditorScene,sceneObjects,getObject,getLayerName,setLayerName,getLayer,drawingLayers,layerIndex,addLayer,reorderLayer,setLayerColor,addRectangle,addText,updateObject,
   moveObject,resizeObject,radiusCss,paletteColor,rectangleThumbnail,
   resolveSelection,selectionUnits,objectsFullyInsideRect,moveSelectionToLayer,alignSelection,distributeSelection,
@@ -48,9 +49,11 @@ export function createSceneEditor({getScene,history,onSimulate}){
       const raw=data.textBuffers[String(obj.buffer_ptr)];
       const content=element.querySelector('.text-content');
       if(content){
-        content.textContent=ananaPreviewText(raw);
-        const unsupported=unsupportedAnanaCharacters(raw);
-        content.title=unsupported.length ? `Unsupported Anana glyphs: ${unsupported.map(char=>`U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')}`).join(', ')}` : '';
+        const font=sceneFont(data);
+        content.className=`text-content ${font.cssClass}`;
+        content.textContent=ananaPreviewText(raw,font.coverage);
+        const unsupported=unsupportedAnanaCharacters(raw,font.coverage);
+        content.title=unsupported.length ? `Unsupported ${font.label==='Anana Regular'?'Anana':font.label} glyphs: ${unsupported.map(char=>`U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')}`).join(', ')}` : '';
       }
     }
   }
@@ -83,7 +86,7 @@ export function createSceneEditor({getScene,history,onSimulate}){
       el.setAttribute('aria-pressed',String(chosen));
       if(type==='text'){
         const span=document.createElement('span');
-        span.className='text-content anana-regular';
+        span.className='text-content';
         el.append(span);
       }
       paintObject(el,type,object,data);
@@ -124,7 +127,7 @@ export function createSceneEditor({getScene,history,onSimulate}){
       const thumb=type==='rect'?(()=>{
         const t=rectangleThumbnail(object,40,26);
         return `<span class="object-thumbnail-shape" style="width:${t.width}px;height:${t.height}px;border-radius:${t.borderRadius};background:${color}"></span>`;
-      })():`<span class="object-thumbnail-text anana-regular" style="color:${color}">${html(ananaPreviewText(data.textBuffers[String(object.buffer_ptr)]).split('\n')[0].slice(0,32)||'TEXT')}</span>`;
+      })():`<span class="object-thumbnail-text ${sceneFont(data).cssClass}" style="color:${color}">${html(ananaPreviewText(data.textBuffers[String(object.buffer_ptr)],sceneFont(data).coverage).split('\n')[0].slice(0,32)||'TEXT')}</span>`;
       return `<button type="button" draggable="true" role="treeitem" class="object-row${chosen?' is-selected':''}" data-select-type="${type}" data-select-id="${object.id}" aria-pressed="${chosen}" title="${html(name)} · ${html(paint)}">
         <span class="object-tile-preview">${thumb}</span><span class="object-paint-swatch" style="background:${color}"></span><span class="object-paint-name">${html(paint)}</span></button>`;
     };
