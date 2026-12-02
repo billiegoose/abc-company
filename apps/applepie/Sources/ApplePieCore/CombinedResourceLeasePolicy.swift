@@ -50,7 +50,7 @@ public final class CombinedResourceLeasePolicy {
     }
 
     private let now: () -> Duration
-    private let epoch: UUID
+    private let epoch = UUID()
     private var serial: UInt64 = 0
     private var authorized = false
     private var idleSince: Duration?
@@ -59,9 +59,8 @@ public final class CombinedResourceLeasePolicy {
     private var operation: Operation?
     private var releasing = false
 
-    /// Supply elapsed monotonic time, and use a fresh epoch for each broker lifetime.
-    public init(epoch: UUID = UUID(), now: @escaping () -> Duration) {
-        self.epoch = epoch
+    /// Supply elapsed monotonic time. Each policy instance generates its own epoch.
+    public init(now: @escaping () -> Duration) {
         self.now = now
     }
 

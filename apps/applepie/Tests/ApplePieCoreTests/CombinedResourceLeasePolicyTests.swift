@@ -142,7 +142,7 @@ private func queue(_ policy: CombinedResourceLeasePolicy, _ client: String) thro
     #expect(try checkout(policy, "C").client == "C")
 }
 
-@Test func revokeDrainsAndRestartInvalidatesHandles() throws {
+@Test func revokeDrainsBeforeReauthorizingTheSameClient() throws {
     let clock = LeaseClock()
     let policy = clock.policy()
     policy.authorize()
@@ -163,13 +163,33 @@ private func queue(_ policy: CombinedResourceLeasePolicy, _ client: String) thro
     #expect(policy.finishOperation(operation))
     let replacement = try checkout(policy, "A")
     #expect(replacement != a)
+}
+
+@Test func restartRejectsHandlesWithMatchingClientsTimesAndIssuanceOrder() throws {
+    let clock = LeaseClock()
+    let original = clock.policy()
+    original.authorize()
+    let lease = try checkout(original, "A")
+    let operation = try original.beginOperation(using: lease, budget: .seconds(1))
+    let ticket = try queue(original, "B")
 
     let restarted = clock.policy()
     #expect(!restarted.status().authorized)
     restarted.authorize()
-    _ = try checkout(restarted, "A")
-    #expect(!restarted.checkIn(a))
+    let newLease = try checkout(restarted, "A")
+    let newOperation = try restarted.beginOperation(using: newLease, budget: .seconds(1))
+    let newTicket = try queue(restarted, "B")
+
+    #expect(!restarted.checkIn(lease))
+    #expect(throws: CombinedResourceLeasePolicy.Denial.staleLease) {
+        try restarted.beginOperation(using: lease, budget: .seconds(1))
+    }
+    #expect(!restarted.cancel(ticket))
     #expect(!restarted.finishOperation(operation))
+    #expect(restarted.status().owner == newLease)
+    #expect(restarted.status().activeOperation == newOperation)
+    #expect(restarted.cancel(newTicket))
+    #expect(restarted.finishOperation(newOperation))
 }
 
 @Test func checkInDrainsAndCancellationStartsAFreshIdleInterval() throws {
