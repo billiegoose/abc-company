@@ -1,6 +1,6 @@
 # Local Vivado 2024.2
 
-Qualified on the Intel MacBook using a dedicated Ubuntu 24.04.5 amd64 VirtualBox VM, `abc-vivado-2024.2`. The official Vivado ML Standard installation selects Artix-7; it resides on a persistent Btrfs volume with Zstandard compression. See [the engineering record](../../../../docs/engineering/vivado-local-environment-2026-12-01.md) for provisioning, admission, evidence and limitations.
+Qualified on the Intel MacBook using a dedicated Ubuntu 24.04.5 amd64 VirtualBox VM, `abc-vivado-2024.2`. The official Vivado ML Standard installation selects Artix-7; it resides on a persistent Btrfs volume with Zstandard compression. The operator-authorized reduced RTL-only profile is now permanently installed. See [the engineering record](../../../../docs/engineering/vivado-local-environment-2026-12-01.md) for provisioning, admission, evidence and limitations.
 
 ## Invoke from the host
 
@@ -36,6 +36,10 @@ remote "cd '$attempt' && /opt/Xilinx/Vivado/2024.2/bin/vivado -mode batch -sourc
 
 For the primitive fixture, transfer `primitives.v`, `primitives.tcl` and `blink.xdc` into another fresh attempt and use `-source primitives.tcl`. Each script checks the exact part/release, fully routed status, nonnegative setup and hold slack, and bitstream generation. The primitive script also asserts BRAM, DSP and MMCM presence. No board access is performed. Preserve reports and source hashes, inspect warnings, shut down via `remote 'sudo shutdown -h now'`, verify powered-off state and reconcile host storage before releasing the lease.
 
-## Reduced RTL-only candidate
+## Maintained reduced RTL-only profile
 
-`minimal-2024.2-exclusions.txt` is the exact tested list of paths relative to `/opt/Xilinx`. This is **not** an uninstall script or a guarantee that all Vivado functionality works without these directories. To reproduce the experiment, hold the exclusive capacity lease, ensure no Vivado or installer processes are active, check that all listed paths exist, and move each into a dedicated same-filesystem quarantine preserving its relative path. Run both fixtures in fresh attempt directories. Restore every moved directory to its original path, verify restoration, and remove only the now-empty quarantine. Do not overwrite conflicts. If interrupted, restore the recorded quarantine before running any other task. The full installation is the maintained local baseline. No actual minimum compressed footprint has been established; the tested exclusions were reversible and did not reclaim physical disk space. Avoid applying third-party 2025.2 pruning recipes directly to 2024.2.
+`minimal-2024.2-exclusions.txt` lists the exact twelve paths permanently removed from `/opt/Xilinx` after reversible qualification and explicit operator authorization. Both native fixtures passed again after removal, with configuration payloads identical to the original full installation. The entire host environment now occupies approximately 21.18 GB, down from 26.63 GB. Restoring excluded functionality requires a vendor reinstall or equivalent authorized recovery. The list is not a general-purpose uninstall script. GUI, HLS, XSim, embedded development, arbitrary IP and programming workflows are not qualified. Do not apply additional third-party pruning recipes without separate testing and authorization.
+
+## Storage recovery precautions
+
+VirtualBox 7.0.18 experienced persistent SATA discard timeouts during post-pruning TRIM. The dedicated VM was recovered following a successful filesystem flush; the read-only Btrfs scrub and both native implementation tests passed. VirtualBox discard is now disabled on SATA port 2, and the Btrfs fstab entry uses `compress-force=zstd:6,nodiscard,noatime`. Do not run `fstrim` on `/opt/Xilinx`, enable discard on that disk, or attempt compaction during ordinary builds. Use measured host allocation and actual free space for admission; unallocated guest space is not recovered host capacity. Use orderly shutdown after builds. See the engineering record for measured recovery and qualification evidence.

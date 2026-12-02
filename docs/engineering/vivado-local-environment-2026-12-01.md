@@ -1,6 +1,6 @@
 # Local Vivado environment — Task 18, 2026-12-01
 
-**Current status: COMPLETE — Vivado ML Standard 2024.2 installed locally on the Intel MacBook in the dedicated Ubuntu x86-64 VM, with compressed Btrfs storage. Actual Basys 3 RTL synthesis, placement, routing, timing and bitstream generation passed. Reboot persistence verified. A reversible reduced-component profile also passed two implementation fixtures with identical configuration payloads. The full installation is retained.** Earlier failed attempts and capacity decisions below are historical evidence, not current blockers.
+**Current status: COMPLETE — Vivado ML Standard 2024.2 is installed locally on the Intel MacBook in the dedicated Ubuntu x86-64 VM, with compressed Btrfs storage and the operator-authorized reduced RTL-only profile permanently applied. Both native implementation fixtures passed after permanent pruning, producing configuration payloads identical to the original full installation. VirtualBox discard is disabled on the compressed tool disk following a discard failure; do not run TRIM on that volume.** Earlier installation and reversible-profile experiments below are historical evidence.
 
 ## Host and virtualization inventory
 
@@ -160,7 +160,7 @@ The 245 downloaded archives remain at `/opt/Xilinx/Downloads/Vivado_2024.2/paylo
 
 The official `arc.dat` ZIP contains `archiveContent.txt`, a JSON catalog of 1,268 archives. Matched 237 of the 245 retained archive names to this catalog. Summed their listed uncompressed file sizes: 45,535,225,136 bytes across 308,034 file entries; rounding each file entry to 4 KiB gives 46,317,244,416 bytes. Eight archives were absent from the catalog: rdi_0130, rdi_0181, rdi_0283, rdi_0386, rdi_0396, sdk_gnu_0003, sdk_gnu_0009 and vitis_cplus_0002 (all release suffix 2024.2_1113_1122). The sum is an expansion planning estimate, not a measurement of final installed footprint: duplicate paths, vendor post-install disk optimization, symlinks, filesystem metadata, and transient extraction may alter the realized peak. At the last catalog sample host free space was 29,341,360 KiB (30,045,552,640 bytes). The matched-archive allocation estimate plus the emergency floor alone exceeds that by about 21.64 GB; the unmatched archives and other overhead require further margin. The current official installer strategy cannot be responsibly retried with unchanged host headroom. No other physical disk was listed by the external physical disk query. Do not delete unrelated host or project data, or disable the emergency floor.
 
-Resume only after operator-provided additional capacity or a demonstrably bounded supported installation arrangement. Keep the existing downloaded payload, recheck token validity and actual host headroom, acquire the shared lease and use the official installer. Verify its actual cache reuse rather than assuming it. The required actual Vivado version, exact part recognition, synthesis, placement, route, setup and hold timing and bitstream checks remain unexecuted. No physical FPGA operations occurred.
+At the time of the failed installation, the decision was to resume only after operator-provided additional capacity or a demonstrably bounded installation arrangement. Keep the existing downloaded payload, recheck token validity and actual host headroom, acquire the shared lease and use the official installer. Verify its actual cache reuse rather than assuming it. The required actual Vivado version, exact part recognition, synthesis, placement, route, setup and hold timing and bitstream checks remain unexecuted. No physical FPGA operations occurred.
 
 ## Minimal installation research and successful compressed installation
 
@@ -170,7 +170,7 @@ Under the existing operator-approved storage exception and an exclusive capacity
 
 The official installer ran with the existing Artix-7-only configuration and authentication token. A supervised systemd user service plus host free-space monitoring retained the emergency 5 GiB floor. Cache verification reused the existing payload; the official installer completed successfully and removed its downloaded archives itself. At 97% installation, observed host free space was 8,055,046,144 bytes; subsequent final output was truncated, so no exact minimum or peak is claimed. The installed executable independently reported Vivado 2024.2, SW build 5239630, IP build 5239520, SharedData build 5239561. No paid license file was supplied. The successful native tests obtained synthesis and implementation licenses. Full installed Btrfs usage after qualification was 19,206,995,968 physical bytes, including duplicated metadata (data used 18,401,067,008 bytes). Following TRIM, the tool VDI occupied 21,350,400 KiB and system VDI 4,064,256 KiB at the measured sample. The host had 25,046,868 KiB available at that sample. Guest filesystem usage, VDI host allocation, and apparent file sizes are different metrics; do not add them together.
 
-Persistent `/etc/fstab` entries (original backed up to `/etc/fstab.before-abc-vivado`):
+Historical initial `/etc/fstab` entries (original backed up to `/etc/fstab.before-abc-vivado`; the compressed volume now uses `nodiscard`, as documented below):
 
 ```fstab
 UUID=1334032c-987a-4d68-9fd4-36086244cd8a /opt/Xilinx btrfs compress-force=zstd:6,discard=async,noatime 0 0
@@ -196,6 +196,45 @@ Full bitstream SHA-256 values: blink `6cf53f2febb48b64136ec702beae8b8a5e85833ad4
 
 Evidence retained outside Git at `$HOME/.local/share/abc-company/vivado/2024.2/evidence/`: `smoke.UKubY4i4`, `minimal.n2Qn6gMs`, `primitives.4YOWXumL` (full and minimal subdirectories). Each contains source, logs, reports, checkpoints, bitstreams and a verified SHA256SUMS manifest. The guest also retains original attempts. No proprietary installer or credential is committed.
 
-## Tested reduced profile and limitations
+## Initial reversible reduced-profile experiment and limitations
 
-The exact twelve release-specific paths excluded during qualification are in `tools/fpgatool/toolchain/vivado/minimal-2024.2-exclusions.txt`. They were temporarily moved into a same-filesystem quarantine, with no copy of the installation, then restored after each test. The quarantine measured 18,165,212 KiB using `du -sk`; remaining Vivado directory measured 17,279,444 KiB, excluding installer metadata and xic. These are filesystem-reported file allocations, not compressed physical extent savings. No permanent pruning was performed, so an actual reduced physical footprint was not measured. A true global minimum has not been established. Do not delete device databases, Tcl/Python libraries, IP catalog, secure IP or simulation models beyond the specific tested list based on this evidence. In particular secure IP was **retained**. The profile is suitable only as a candidate for the exercised RTL workflows; GUI, HLS, XSim, embedded development, debug/programming and arbitrary IP workflows are not qualified. Preserve the working full installation unless the operator explicitly chooses permanent pruning and accepts the reduced functionality. See the adjacent README for invocation and profile experiment procedure.
+The exact twelve release-specific paths excluded during qualification are in `tools/fpgatool/toolchain/vivado/minimal-2024.2-exclusions.txt`. They were temporarily moved into a same-filesystem quarantine, with no copy of the installation, then restored after each test. The quarantine measured 18,165,212 KiB using `du -sk`; remaining Vivado directory measured 17,279,444 KiB, excluding installer metadata and xic. These are filesystem-reported file allocations, not compressed physical extent savings. At this experimental stage, no permanent pruning was performed. Subsequent authorized permanent-pruning measurements are recorded below. A true global minimum has not been established. Do not delete device databases, Tcl/Python libraries, IP catalog, secure IP or simulation models beyond the specific tested list based on this evidence. In particular secure IP was **retained**. The profile is suitable only as a candidate for the exercised RTL workflows; GUI, HLS, XSim, embedded development, debug/programming and arbitrary IP workflows are not qualified. The full installation was preserved at that stage; the operator subsequently authorized permanent pruning. See the closeout below and the adjacent README for the current baseline.
+
+## Permanent pruning and post-recovery qualification (2026-12-02 UTC)
+
+The operator explicitly authorized permanent removal of the twelve previously qualified paths to reclaim storage for FPGA builds. Acquired the shared capacity lease after Task 3 released it. Matched the exclusion manifest against both earlier qualification bundles, checked the expected mounted filesystem UUID and directory identities, and confirmed no nested mounts, snapshots or active Vivado/installer processes. Removed exactly the twelve listed directories, retaining the device database, timing and implementation libraries, IP catalog, secure IP and required Python/Tcl runtimes. All twelve exclusions were verified absent after reboot and before shutdown. No unrelated project or host data was deleted.
+
+### Discard failure and recovery
+
+Deletion succeeded, but `fstrim -v /opt/Xilinx` stalled in uninterruptible discard I/O. Guest ATA DATA SET MANAGEMENT commands repeatedly timed out; VirtualBox 7.0.18 logged canceled DISCARD requests and an AHCI assertion involving more than 32 active requests. Btrfs device error counters remained zero. Disabling the guest discard limit and canceling the owned TRIM process did not resolve outstanding requests. Both filesystems successfully completed `sync -f` before an orderly shutdown was attempted. Guest shutdown and VirtualBox poweroff stalled. After verifying the exact dedicated VM UUID, process identity and exclusive open handles to both VDIs, terminated only its hung VBoxHeadless process (SIGTERM followed by SIGKILL). This was an unclean shutdown despite the successful preceding flush; Ubuntu subsequently replaced unclean journal files.
+
+Changed only SATA port 2 (compressed tool VDI UUID `ce72cfa9-3251-46b3-9424-bfee760f9052`) to VirtualBox `--discard off --nonrotational on`. Changed its persistent guest mount entry, preserving `/etc/fstab.before-vivado-discard-workaround`:
+
+```fstab
+UUID=1334032c-987a-4d68-9fd4-36086244cd8a /opt/Xilinx btrfs compress-force=zstd:6,nodiscard,noatime 0 0
+```
+
+The Downloads bind mount remains unchanged. On reboot, verified filesystem UUID, VirtualBox discard-off configuration, zero device discard limit and absence of active discard mount options. Btrfs may omit `nodiscard` from displayed options when discard is unavailable. A read-only `btrfs scrub start -B -r /opt/Xilinx` completed over 9.59 GiB in 3 minutes 46 seconds with no errors found. All five Btrfs device error counters were zero before and after requalification. **Do not run TRIM on the compressed Vivado disk or re-enable discard without separately qualifying a recovery/reclamation procedure.** Offline compaction and migration were not attempted.
+
+### Measured storage recovery
+
+Host allocations use `du -k` or `du -sk`, multiplied by 1024. Btrfs usage is measured separately inside the guest and must not be added to VDI host allocation.
+
+| Metric | Before (bytes) | After (bytes) | Reduction (bytes) |
+| --- | ---: | ---: | ---: |
+| Entire host environment | 26,628,096,000 | 21,182,255,104 | 5,445,840,896 |
+| Compressed tool VDI | 21,862,809,600 | 16,377,708,544 | 5,485,101,056 |
+| Btrfs used space | 19,206,995,968 | 10,293,907,456 | 8,913,088,512 |
+
+The environment decreased from 26.63 GB to 21.18 GB, reclaiming 5.45 GB of host allocation (20.5%). Guest Btrfs usage decreased by 46.4%. The difference is not guaranteed to be recoverable from the VDI, particularly with discard disabled. At final shutdown, host free space was 27,488,522,240 bytes (27.49 GB); this is a point-in-time observation, not attribution of all host changes to this task. The shared retention cap and reserve remain unchanged.
+
+### Permanent-profile native qualification
+
+| Fixture | Setup WNS (ns) | Hold WHS (ns) | Routed nets | Bitgen |
+| --- | ---: | ---: | ---: | --- |
+| Blink | 7.319 | 0.324 | 33/33 | PASS |
+| BRAM/DSP/MMCM | 5.864 | 0.160 | 85/85 | PASS |
+
+Both runs used native Vivado 2024.2 build 5239630 and exact part `xc7a35tcpg236-1`, returned zero, had zero routing errors and zero failing timing endpoints, and generated bitstreams with default DRC enabled. The expected missing-HLS warning remained. The primitives run found one BRAM, one DSP and one MMCM. Both 2,192,012-byte configuration payloads matched the original full-installation reference byte for byte. Pruned bitstream SHA-256: blink `b239f73023bdb1ca1b59c0ade41ff9886da33732f01690d7b65db336dd284ea6`; primitives `5aceda6822c6b17f226c33703bfd34bfced22142335dd89e87c87c50ac56f3f5`. Evidence resides at `$HOME/.local/share/abc-company/vivado/2024.2/evidence/pruned.3uCh556L`, including removed-path manifest, scrub/device reports, sources, logs, reports, checkpoints, bitstreams, configuration comparison and SHA256SUMS. All four evidence bundles passed checksum verification after shutdown.
+
+The reduced RTL profile is now the maintained installation. Removed components are not retained in quarantine; restoring them requires a vendor reinstall or equivalent authorized recovery. Qualification covers the two exercised software-only RTL workflows, not GUI, HLS, XSim, arbitrary IP, embedded development, hardware debugging or programming. No global minimum is claimed. Final filesystem flush and orderly shutdown succeeded with discard disabled, and the capacity lease was released. OpenXC7 and Asgard were unchanged.
