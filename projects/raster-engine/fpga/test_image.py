@@ -77,8 +77,11 @@ class ImageTests(unittest.TestCase):
             data = Path(result['path']).read_bytes()
             self.assertEqual(data[:4], b'RDC2')
             self.assertEqual(struct.unpack_from('<I', data, 4)[0], WIDTH | HEIGHT << 16)
-            self.assertEqual(run.call_args.args[0], [fpgatool_command(), 'program-file', result['path'],
-                '--board', 'basys3', '--name', 'rounded-scene.bin', '--type', 'scene', '--reload-timeout', '15'])
+            command = run.call_args.args[0]
+            self.assertEqual(Path(command[1]).name, 'program_assets.py')
+            self.assertEqual(command[2], result['path'])
+            self.assertEqual(Path(command[3]).name, 'Anana-Regular-v2.bin')
+            self.assertEqual(len(command), 4)
 
     def test_final_timing_checks_padded_clock_names_and_last_routed_result(self):
         with tempfile.TemporaryDirectory() as directory:

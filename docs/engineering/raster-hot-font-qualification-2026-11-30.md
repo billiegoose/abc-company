@@ -34,4 +34,6 @@ Physical observation confirms both font changes, but does not independently meas
 
 The maintained command is now `./fpga build --target raster-engine`. The intermediate named targets have been retired. The flattened production source reproduces the physically qualified mapped netlist, FASM, frames and configuration payload exactly.
 
-For the original image, verify the original file SHA-256. For a rebuilt image, verify the qualified configuration payload SHA-256 using the [payload hash procedure](raster-runtime-font-qualification-2026-11-30.md#build-and-recovery). The production consolidation at revision `0d9643c` recorded an exact payload match, so the original generated outputs are disposable under the [FPGA artifact retention policy](fpga-artifact-retention.md).
+For the original image, verify the original file SHA-256. For a rebuilt image, verify the qualified configuration payload SHA-256 using the [payload hash procedure](raster-runtime-font-qualification-2026-11-30.md#build-and-recovery). The production consolidation at revision `0d9643c` recorded an exact payload match. The original generated outputs are eligible for coordinated retirement under the [FPGA artifact retention policy](fpga-artifact-retention.md).
+
+See the [December 1 qualification closeout](raster-runtime-assets-closeout-2026-12-01.md) for the independent artifact identity checks, retained evidence, and subsequent combined-architecture qualification.

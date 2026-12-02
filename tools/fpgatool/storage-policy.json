@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "scope": "abc-company-host-all-worktrees-and-shared-storage",
+  "retained_artifact_and_cache_budget_bytes": 110366486528,
+  "minimum_host_free_bytes": 20000000000,
+  "budget_basis": {
+    "status": "operator-approved-provisional-fixed-baseline",
+    "effective_date": "2026-12-01",
+    "baseline_bytes": 70366486528,
+    "additional_allowance_bytes": 40000000000,
+    "measurement_source": "Task 2 host capacity inventory and operator direction, 2026-12-01; confirmed in capacity lease acquired 2026-12-01T15:38:15Z",
+    "baseline_accounting": "Repository generated outputs and caches across worktrees, full Podman backing allocation counted once, host Nix store/cache; conservative charging includes unidentified installation/cache mixtures.",
+    "rebaseline_requires_explicit_operator_approval": true
+  },
+  "capacity_lease": "$HOME/.yardmaster/resources/abc-company/build-capacity.lock",
+  "max_concurrent_disk_intensive_operations": 1,
+  "ordinary_success_max_age_days": 7,
+  "ordinary_success_max_full_attempts_per_recipe": 1,
+  "failed_attempt_max_full_age_days": 7,
+  "failed_attempt_diagnostic_min_age_days": 30,
+  "protected_registry": {
+    "path_base": "primary checkout, as resolved from git worktree list; never a new agent's checkout",
+    "definitive_bitstreams": {
+      "tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit": "de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2",
+      "tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit": "87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40",
+      "tools/fpgatool/build/basys3/runtime_font_hot_seed4_1796077707/raster-rounded-1080p60-basys3.bit": "fe7ffd97a150e25850027291e5ac90970ae3ea44c2d4757274da50c413225a4f",
+      "tools/fpgatool/build/basys3/raster_engine_20261130_234213_8a5aff77/raster-rounded-1080p60-basys3.bit": "e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687"
+    },
+    "protected_roots": [
+      "tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1",
+      "tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141",
+      "tools/fpgatool/build/basys3/runtime_font_hot_seed4_1796077707",
+      "tools/fpgatool/build/basys3/raster_engine_20261130_234213_8a5aff77",
+      "tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1_sim_sim",
+      "tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_max_v2_sim",
+      "tools/fpgatool/build/basys3/runtime_font_cold_hdl_1796068104",
+      "tools/fpgatool/build/basys3/runtime_font_hot_cold_hdl_1796073474",
+      "tools/fpgatool/build/basys3/runtime_font_hot_reload_hdl_1796074432",
+      "tools/fpgatool/build/raster-engine-source/rounded_rdc2_staged_vbi_v1",
+      "tools/fpgatool/build/raster-engine-source/rounded_rdc2_staged_vbi_v1_sim-file-sim",
+      "tools/fpgatool/build/raster-engine-source/rounded_rdc2_staged_vbi_max_v2-file-sim",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_cold_source_1796068046",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_hot_source_1796073451",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_cold_hdl_1796068104",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_hot_cold_hdl_1796073474",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_hot_reload_hdl_1796074432",
+      "tools/fpgatool/build/raster-engine-source/raster_engine_20261130_234213_8a5aff77",
+      "tools/fpgatool/build/font-v2-timingdb",
+      "tools/fpgatool/build/seven-segment-refactor",
+      "tools/fpgatool/build/seven-segment-wrapper",
+      "tools/fpgatool/build/basys3/fault_reporter_demo",
+      "tools/fpgatool/build/basys3/fault-reporter-decoder-comparison",
+      "tools/fpgatool/build/manual-cleanup-20261130-014340.json",
+      "out/validation/raster-timing-2026-11-19"
+    ],
+    "review_hold_roots": [
+      "tools/fpgatool/build/basys3/runtime_font_hot_reload_hdl_1796074273",
+      "tools/fpgatool/build/raster-engine-source/runtime_font_hot_reload_hdl_1796074273",
+      "tools/fpgatool/build/raster-engine-source/raster_engine_consolidated_1796082098",
+      "tools/fpgatool/build/migration-investigation",
+      "out/validation",
+      "out/migration",
+      ".migration-backups",
+      "projects/asgard/build"
+    ],
+    "missing_historical_checkpoints": [
+      "amber_components_original_corners_1080p60",
+      "amber_curve_boot_v3_seed1",
+      "amber_flash_curves_v2",
+      "amber_descriptor_boot_v5",
+      "amber_flash_entrants_split_v1_seed4_ripup",
+      "amber_flash_all_split_v1_hold_all",
+      "rounded_production_split_cold_v1_seed4",
+      "rounded_production_lease_probe_v2",
+      "rounded_production_live_v1",
+      "rounded_production_switch_probe_v1",
+      "rounded_rdc2_live_v1"
+    ]
+  }
+}

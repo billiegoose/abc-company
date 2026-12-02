@@ -53,3 +53,42 @@ If the app is closed, Camera permission is denied, the chosen webcam disconnects
 ## Known software-vs-physical boundary
 
 The Swift app and the mock socket/PGC integration compile and have automated tests. The operator's two physical webcams and TCC approval are needed to prove on-device previews, actual supported resolution selection, macOS AVFoundation still-photo delivery, and real ChatGPT image upload. A green software test is not a claim that physical capture has been qualified.
+
+## Combined resource lease policy
+
+`CombinedResourceLeasePolicy` is the in-memory ApplePieCore policy for a
+single broker of the Basys 3 and the mapped cameras. The broker serializes calls
+and uses elapsed monotonic time. Each cooperative client supplies a stable key
+across retries. The app and socket still use the existing camera policy.
+The broker keeps lease and operation handles private when projecting status
+for other clients.
+Persistent changes require separate operator authorization.
+
+- **AUTHORIZE** enables checkout in advance. A repeated AUTHORIZE during the
+  same grant leaves the idle timer as it was. Authorization expires at one
+  continuous hour with no owner, active operation, or live ticket. Becoming
+  empty starts a fresh interval. Status polls observe deadlines without
+  extending them, including when the last ticket expired between calls.
+- **Request** checks out a free resource for the head of the FIFO or returns a
+  ticket. The head has exclusive checkout priority once the resource is free
+  and claims it on its next request. This keeps an unclaimed handoff subject to
+  ticket expiry. A queued retry refreshes the same ticket in place for 30
+  seconds. At the exact deadline the ticket expires, and a new request joins
+  the tail. Cancel removes only the matching live ticket. An owner's retry
+  returns its existing lease generation and preserves its checkout time.
+- **Begin operation** requires the current lease and a positive budget of up
+  to one hour. The broker must choose the budget for the specific operation
+  and enforce the returned deadline using the same injected clock origin. Only
+  one operation may be active. At ten
+  minutes from checkout, a live waiter stops further admissions for the owner.
+  A waiter arriving later triggers the same rule immediately. If the queue
+  clears before the operation completes, the tenure rule allows the owner to
+  continue. Check-in stops admissions immediately and waits for any active
+  operation to finish before releasing the resource. Finishing requires the
+  matching operation handle and confirmation that physical work has stopped.
+  Even after a missed deadline, the policy holds exclusivity until completion.
+- **Revoke** disables admissions and clears the queue immediately. Any active
+  operation drains before the old lease is released, even if the operator
+  authorizes again in the meantime. A restart starts unauthorized with a fresh
+  generation namespace and an empty queue. The broker must confirm any work
+  from the old process has stopped before serving new checkouts.

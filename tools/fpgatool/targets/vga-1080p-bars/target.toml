@@ -1,0 +1,34 @@
+# 1920x1080, 148.5 MHz pixels, 60 Hz nominal frame rate.
+# 2200x1125 total; H front/sync/back 88/44/148, V 4/5/36; pinned polarity flags 1/1; MMCM (27,4,5) then (11,2,5).
+schema = 1
+id = "fpgatool/vga-1080p-bars"
+kind = "board"
+class = "maintained"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/vga_1920_1080_test_bars.py"
+inputs = ["tools/fpgatool/examples/vga_1920_1080_test_bars.py", "tools/fpgatool/examples/hardware/vga_test_bars.py", "tools/fpgatool/examples/fpgatool_board", "tools/fpgatool/examples/hardware/xilinx7_clock.py"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "vga_1920_1080_test_bars"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+pixel = 148.5
+
+[qualification]
+checks = ["vga-test-bars-native", "vga-compiler-elaboration", "vga-pixel-clock-native"]
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "monitor-pattern"
+kind = "vga"
+instructions = "After authorized volatile configuration, inspect the actual monitor and its reported input resolution/refresh; observe several seconds of stable output, every color bar, four corners, edge-center ticks and center X. Report any cropping, distortion, flicker or loss of sync."
+expected = "Stable 1920x1080 at approximately 60 Hz, seven near-equal vertical bars (white, yellow, cyan, green, magenta, red, blue), black geometry markers at all corners and edge centers, and a centered X without distortion."
+destructive = false

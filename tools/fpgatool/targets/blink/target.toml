@@ -1,0 +1,32 @@
+schema = 1
+id = "fpgatool/blink"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/blink.py"
+inputs = ["tools/fpgatool/examples/blink.py", "tools/fpgatool/examples/hardware/blink.py", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "blink"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+board = 100.0
+
+[qualification]
+checks = []
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "blink-visible"
+kind = "manual"
+instructions = "Observe LD0 over several complete cycles after authorized volatile FPGA configuration."
+expected = "LD0 alternates on and off at approximately 1 Hz; other LEDs and the seven-segment display remain dark."
+destructive = false

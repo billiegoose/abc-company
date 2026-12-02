@@ -1,0 +1,34 @@
+# 800x600, 40 MHz pixels, 60.32 Hz nominal frame rate.
+# 1056x628 total; H front/sync/back 40/128/88, V 1/4/23; pinned polarity flags 1/1; MMCM (8,1,20).
+schema = 1
+id = "fpgatool/vga-600p-bars"
+kind = "board"
+class = "maintained"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/vga_800_600_test_bars.py"
+inputs = ["tools/fpgatool/examples/vga_800_600_test_bars.py", "tools/fpgatool/examples/hardware/vga_test_bars.py", "tools/fpgatool/examples/fpgatool_board", "tools/fpgatool/examples/hardware/xilinx7_clock.py"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "vga_800_600_test_bars"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+pixel = 40.0
+
+[qualification]
+checks = ["vga-test-bars-native", "vga-compiler-elaboration", "vga-pixel-clock-native"]
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "monitor-pattern"
+kind = "vga"
+instructions = "After authorized volatile configuration, inspect the actual monitor and its reported input resolution/refresh; observe several seconds of stable output, every color bar, four corners, edge-center ticks and center X. Report any cropping, distortion, flicker or loss of sync."
+expected = "Stable 800x600 at approximately 60.32 Hz, seven near-equal vertical bars (white, yellow, cyan, green, magenta, red, blue), black geometry markers at all corners and edge centers, and a centered X without distortion."
+destructive = false

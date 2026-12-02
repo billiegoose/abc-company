@@ -9,14 +9,14 @@ from dataclasses import replace
 from engine import canvas_size
 from fpga.demand import Instruction, Node, TextRenderer, execute
 from fpga.demand_compile import unpack_text
-from fpga.font_v2 import load_font
+from fpga.font_v2 import load_scene_font
 from scripts.analyze_endpoint_banks import solid_specs, visual_text, reference_endpoints
 
 
 class RoundedPixelReference:
     def __init__(self, scene, font=None):
         self.width, self.height = canvas_size(scene)
-        self.font = load_font() if font is None else font
+        self.font = load_scene_font(scene) if font is None else font
         self.rects = tuple(solid_specs(scene))
         self.texts, self.codepoints, self.text_edges = visual_text(scene, self.font)
         self.descriptors = tuple(map(unpack_text, self.texts))

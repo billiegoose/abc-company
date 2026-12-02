@@ -25,6 +25,7 @@ Remove inactive generated outputs after the inputs and reproduction result are
 recorded. This includes old bitstreams, generated HDL, netlists, routing and
 packing intermediates, and bulk logs once their relevant results are captured.
 Local copies can be kept as temporary caches and regenerated as needed.
+For registered evidence, follow the [shared storage retirement procedure](../../tools/fpgatool/docs/storage-retention.md#eviction-and-retirement) before removing files.
 
 If a historical build still depends on unique inputs or its reproduction is
 unverified, preserve the material needed to recover and verify it before

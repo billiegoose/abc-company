@@ -1,0 +1,44 @@
+{
+  "base_commit": "0d9643c9c13eccadf5b86f5b7f268a724fb7df24",
+  "original_stash": "8fa21de1fdca4b9bf198c8fa372fdb6976dba23b",
+  "supplemental_stash": "5be7b4db541fa7566b66117ded4a02078e298f63",
+  "supplemental_archive": "/Users/billie/.yardmaster/handoffs/be602cbd-c89f-4026-821b-46a39c80bf84/task-1-0n97zmdt/additional-generated-rows.zip",
+  "supplemental_archive_sha256": "05b1265e3d19b53398bfe7e44679b84a4882d315e48cac33d2c209fd49d2d7dd",
+  "entries": [
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/amber-components-rows.json",
+      "bytes": 525216,
+      "sha256": "4a2a04027d2c96b614d997d86885ba695818d9a17eabb434ea5dc7df36b76f85"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/amber-os-rows.json",
+      "bytes": 347711,
+      "sha256": "beb004bdc8ca73296ec1a26bf5039cda9ace3f66d9dafe2935baac4ca21f72f6"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/clipped-reappearance-rows.json",
+      "bytes": 19192,
+      "sha256": "d2983d8024a531ccb504210ec14cf2913ebf8a96e931dd781f1a99427429739a"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/dense-crossing-rows.json",
+      "bytes": 541417,
+      "sha256": "84aba23b2f18632389f9db35f47570e1fcdc7819b1578f2ef5d65fc2175cf7be"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/moving-rounded-edges-rows.json",
+      "bytes": 524080,
+      "sha256": "5d1091c9b1707d523af1bb48285c6328915484f797f6ac8c57679ec3997f23ff"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/paint-rows.json",
+      "bytes": 349144,
+      "sha256": "14953bd15e061927881ff99ac0f9a3b40a712302d4fc97b70e607b63cc09a7d6"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/row-replacement-rows.json",
+      "bytes": 517346,
+      "sha256": "ff09da1f631eff23903fb1bd7c27414019401dbf6c9296782cf7bbc83c3cddfe"
+    }
+  ]
+}

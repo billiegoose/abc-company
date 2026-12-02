@@ -1,0 +1,1482 @@
+{
+  "schema": 1,
+  "captured_utc": "2026-12-01T05:15:51.607355+00:00",
+  "source_checkout": "/Users/billie/code/billiegoose/abc-company",
+  "base_commit": "0d9643c9c13eccadf5b86f5b7f268a724fb7df24",
+  "staged_changes": false,
+  "entries": [
+    {
+      "path": "AGENTS.md",
+      "status": "modified",
+      "group": "engineering-guidance",
+      "bytes": 2709,
+      "sha256": "d9f66f6e3da98585d7e1c8e0a363081cfb39f9dacb065a5f51242fdc0932a36f"
+    },
+    {
+      "path": "docs/engineering/raster-filesystem-handoff-2026-11-28.md",
+      "status": "untracked",
+      "group": "historical-raster-records",
+      "bytes": 38800,
+      "sha256": "10b50bead3cb43355d142312c1b97f99ef4e69b750c66d421c2ab2c0c4efbf14"
+    },
+    {
+      "path": "docs/engineering/raster-timing-2026-11-19.md",
+      "status": "untracked",
+      "group": "historical-raster-records",
+      "bytes": 6531,
+      "sha256": "44a861508ce315205b571620363ca0cbdca0d72bac96207a54694efa7e7a7623"
+    },
+    {
+      "path": "docs/plans/2026-11-29-reproducible-fpga-builds.md",
+      "status": "untracked",
+      "group": "task-1-planning",
+      "bytes": 23732,
+      "sha256": "34da074f4edb9b40cabbbec1ce4e743ac51d84517df85a25ee0a6e22199e2ca5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/.gitignore",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 83,
+      "sha256": "c9d6344bcb2e45299f7bd591fc6128ff30f27a039861d5cb1620651356186bd4"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/README.md",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 16380,
+      "sha256": "7f729ada5f69cfad33a366ce7ebc08601d4069cc8ddb024ee8b3a7eabeb33a79"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/aligned-authorization-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9180,
+      "sha256": "8be317cc975907531e60ee9a31dc00a905350de63407f53d75e8f60b0c46395d"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/autonomous-hdl-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21408,
+      "sha256": "d3e710a6833189c2baedb79426b22cf12c7d2bf777deb26782b9f6c8787f1c34"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/autonomous-scheduler-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2022,
+      "sha256": "a3cdb45b8963fdb9479bb6ee7098df383bca5578c54bc3473f04e1d56c66802f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/banked-compositor-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1014,
+      "sha256": "6f0175e7d14ff1f33c62634d24a7cb90af71c6e98c0c4dfca40ac14c1e31a1cb"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/candidate-bitmap-experiment.patch",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2634,
+      "sha256": "89132f76f1fe35073ca8fb1ec04b69f7d712db0ed941f77e230283756e596dde"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/candidate-bitmap-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9647,
+      "sha256": "839dd6dd7eff684b17b5d7d8e4bf0a7a251c50fcca3880c115f5d9bb58de4460"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/candidate-bitmap-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3215,
+      "sha256": "e7d25eb258036817e5d62b0889f4cfdd4ac9d90362fc3c0c42d4c1ef7b4d7252"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/classifier-reset-cone.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 532242,
+      "sha256": "05d8924c6b62ac4969414bb024f50fd738f263bedec2c12373a6c8e7ede79f18"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/combined-service-candidate.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4283,
+      "sha256": "b945773ae7933183463e06e9d29275f5b62249b410caa664a29f6cd7a2a2c3b7"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/compiled-composition-assessment.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2326,
+      "sha256": "582d5c7b98f4c5bccc9b1c6dcb80690b803b365d837687151d491c659dd51631"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/completed-placement-comparison.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2444,
+      "sha256": "89a9dfe1364ddf63d0f068e18f628fda43f67f28fa57fd35c2fb05bd93ae3595"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/composition-cost-candidate.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3114,
+      "sha256": "23736153b5dcb2649ae0d484951be6d84c5e231edf351aa0366c2d4335867f05"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/composition-cost-proof.md",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 18846,
+      "sha256": "0a609bfe30ed355ecb4ae89d1e8e3abebfe543a5697239ca4643d41fc9db9064"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/composition-work-inventory.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4347,
+      "sha256": "03684c9fa204ed982e222f5c86d2b9e7c09384f1f3e187b07a1dbacc5f4a1a97"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/decoupled-sweep-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 933,
+      "sha256": "030ee76537f6a92698e9f5d7031b5c976ef14ad192b6f38d97a158207df8397e"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/decoupled-visitation-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9549,
+      "sha256": "8e6e07613357261696348d3435a5ad3cb852cc924d657840eaebff6858a74776"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/decoupled-visitation-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3214,
+      "sha256": "888252f6c3478c3b7a861fe90626f2f55652eb4aaf9e75709e709d2ed0b5a68f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/descriptor-prefetch-control-cone.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 77927,
+      "sha256": "884841602491baaf3f64fc6156f75b21174395c8df0eec964dd7f7ee93dbfc3e"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/descriptor-prefetch-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 493,
+      "sha256": "dbfd4d5cd4170a8f3d4f6814d66d5b3243056dfeab60a565cae082c6a4aa44e7"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/descriptor-prefetch-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 474299,
+      "sha256": "f6b1a7bcb1bdf6eae84dc0387e2581740254866ece8e6451615bbdc87a925484"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/descriptor-prefetch-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4856,
+      "sha256": "f0c7a6aaa1e6a68cc5a375f69c328e164aa2f7cf65bc6257a9f0c5ba549e75b5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/dual-clock-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 14873,
+      "sha256": "27a81ad52c76215dcbab14aecca067bbd149e5711b848cb587c3a17b5d2329d4"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/entrant-prefetch-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9535,
+      "sha256": "6a9ae60aaf8a12b6aeaffb6b287f97316bad56dee5823e746300bd22998a34a9"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/entrant-prefetch-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3214,
+      "sha256": "518bb5bbd47a96b6e4ae059d7022a6ac5269f1475fb6f6d0b6a3c47aefa25ff8"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/existing-raster-resource-inventory.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2784,
+      "sha256": "94ba5c9f38ed8fbb9bc23cfb68848a75cfb0025070c3aac4c61f7a401771de01"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/final-prefill-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 42625,
+      "sha256": "ba0a492b02827b37761f6f14609ed1a324a4879034068fe0052f5aaf13dd0ed5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/font-layout-evidence.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3411,
+      "sha256": "0f9d30f5debaf25e20f19f007f8d444af1f3afe2b17f3290fc65ec09c247627e"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/full-capacity-span-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1521,
+      "sha256": "aa2e1a7b34c7da1b73a8ea74a2dc827f772320c4479befadd328b551ca7c0a98"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/geometry-admission-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1662476,
+      "sha256": "78d34a3207c1e757a434a237429f9e30130fcc8ff81c1c1651d80b6f16a5764b"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/geometry-cost-proof.md",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 11247,
+      "sha256": "20b5d1c5f9de18aac5af6aaa4c3951b3ffae85e0f234f72dbc069b2890df2da0"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/group-heads-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 40428,
+      "sha256": "ebb8df0db6a1c4fbaa4efba64be0554be2635ea0abcbab07f9f96d9556c497f8"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/group-heads-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4762,
+      "sha256": "b3503eed3bd431ea8550db1498e980131366f382631fc19e0f64e3bb8ffae98e"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/hardware-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21159,
+      "sha256": "df1d8c5be4a81ad46fd19797edbacd7b0a75d4f8717595082a01bdc0b84fd10b"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/head-control-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 158,
+      "sha256": "1955b518cfa1b896ce6934ec1f099f3f6d82b2d94b3bac83b2599ee6259a1366"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/head-control-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 732546,
+      "sha256": "bbf785deb9031da18c65595d82cc73e899a4f21f2649afce3807c2c8c02d401c"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/head-control-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4358,
+      "sha256": "885cca6ebe2c9ba2c4a2c54e56b475fdf6eeec488945fd1f1646da680c615ea3"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/implementation-plan.md",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 33019,
+      "sha256": "b4d000f0e2c2d395bee6af4945e11a61cb586c7bcbb276cf0ec85a0f5d346637"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-hdl-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 27160,
+      "sha256": "3f8ab4420256d476da92c5cf113bb905fe1b00d2aa30816fe2d9277c7c282fe1"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-local-cancellation-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 14489297,
+      "sha256": "3dc8385fe14ddc51468ef7e43e044f9f691485d86e26c5949ede1a19a985bc9c"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-mapped-resources.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 26920,
+      "sha256": "838bb255974bbfe67feada7c6d24345662fe6c056345c4d8d03be4bf46d70d91"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-natural-completion-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 15104105,
+      "sha256": "0786043c127e9b747f9ef3b2c91658eb5f24862ff05e997f84a8631606d710d5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-physical-baseline.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 56410,
+      "sha256": "818815f4e7040f1fc8cd45f6ad5b1647656befa2d8a45c65c37fbd4254b98ea3"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-physical-retained-baseline.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 65046,
+      "sha256": "d328260a963a25194f5414c59d042dc7ebe468109a1760b805aace5bff0cea0f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/integrated-registered-controls-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 44791,
+      "sha256": "bd329e5f3a3af6da4512848e65596fc63ea6247a3d96ee1b246f34252767bae9"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/internal-mode-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8758,
+      "sha256": "cf6025b182ff2ccb538d090d13885b8f4ad3dfbebcdd0b52e1a4bfe1fd184cee"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/internal-mode-hdl-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6988,
+      "sha256": "d2b641e806116121712774c6dadb0453839a26a00d91f8759cb62153ce856fc8"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/lifetime-pipeline-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 39080,
+      "sha256": "75961a897723de5b3ef0ab4f12e1cd265c3e7b155b374863596f15955f8a8f93"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/lifetime-pipeline-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4795,
+      "sha256": "9703d0e986b1a70f371542e77eb1c0b0f3cca05906c753beeeb867440cdd7dc1"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/local-side-experiment.patch",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4703,
+      "sha256": "3c9cdf4ff067a2c006e665eb9d6a9fac94e253a33c9ad65d48645655249d0a62"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/local-side-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 37002,
+      "sha256": "c9ffd5475428aa34049c2156ea481af972231d7804b8933a3bc435841bbb361f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/local-side-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4202,
+      "sha256": "5978989daad56f4046af96a229653ff2eaa86eaabe33a3078554ad66160c07fa"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 75790,
+      "sha256": "19efe6c1abc1bd64f1faad6cb683165dab054ee60a003ba1f4ac42ea634d2139"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/natural-completion-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7478,
+      "sha256": "cd8fbed0c0f78d1ad4d2340fa7214f102979ce04765c9bdfab9e602557108512"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/nextpnr-null-data-diagnosis.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 510,
+      "sha256": "e86c1cc889bace24d597d419de5c96139e22e2e423325ff7dd2f57172ca64448"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/nextpnr-regression/ff-defined.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3878,
+      "sha256": "f04ae232e799967285f7254f8118cdfff261db0762524f504f079eab8e6afc5b"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/nextpnr-regression/ff-undefined.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3878,
+      "sha256": "748eb5b05da1b019913aab5f660d968bdfcee339080da0ea031f65b68bc813fe"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/nextpnr-regression/pack-lutffs-null-data.patch",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 477,
+      "sha256": "904f1c59702d25677a4493817a64599fddf77bdadd90fbd3b1c58b4ceb4e9731"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/onchip-renderer-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 36971,
+      "sha256": "98ab7d24f110fda08a8f3e0f6ec07012725f03291528845b98c82ecb637508f2"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/onehot-classifier-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9308,
+      "sha256": "793835422ff9eb23bd75503a128b3333470ebcd0649cc7f15b1a587991be604a"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/onehot-classifier-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3215,
+      "sha256": "672cc4d508d7412f6c7063fad883b220e58d207053ae3b82ba17e3d1a1ecdf58"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/physical-closure-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 10179,
+      "sha256": "6d147fd00b93a7461f6d107e4285b3d858cb99b831272e6416bbd89d3d2eaaeb"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/physical-height-assessment.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6410,
+      "sha256": "04896f5e0235e7e51154f0c58bf9106ee1c996c18e46d86d9516afe4fe996837"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/physical-placement-weight30.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 19423,
+      "sha256": "148869d183212d2da8d03ae07e9e9e372a84b97d6d3c7de9bda92cf434aace12"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/physical-routing-trends.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8313,
+      "sha256": "7a7198669fc58df8980543b1b028be1a476b977b0b77e00b45fbaedab5cb50e4"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/pipeline-5a-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21322,
+      "sha256": "f86b896b6164207cb3929b17310a9ad5f54505d76fe601c7743b0a96fe304a77"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/pipeline-5b-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21426,
+      "sha256": "212bca1a22cff9c814c4f0603a139c9804fdb511cd50254a62014e696f0579b5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/pipeline-5c-direct-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21579,
+      "sha256": "e53610536edd57e23b6461989b666d3364f788fbf1efa12ee38dfe91d30eb556"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/pipeline-5c-merge-metrics.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 21589,
+      "sha256": "362eefc0a84c0698ecb5371bc9f4bf78919cb36ab0e6881d291c4455ee8b47a7"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/pipelined-span-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1165,
+      "sha256": "73a3bd4cf6dba7549c225f9a4ff0386acec986dfb154f07fe187268915fcd404"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/prefetch-service-candidate.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3850,
+      "sha256": "99a411d89ef208a578ae4fff3d4b539d858af62f3a66587d91d7e38ddf3bcb34"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-metadata-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 771,
+      "sha256": "5bf0008a9ca7c8c7a4aae41ab1fc6182ecfc40e755cbaaab6efe94b04b2cbeef"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-metadata-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3187070,
+      "sha256": "eaf6518448492f777627091d80ffa4e15e300f9e7ceafcc6a8914b2b3d2e3c30"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-metadata-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4488,
+      "sha256": "db62dc34d7d1b649b2a13f7762b7216238809757c74bde670ecd946c732b5daa"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-visibility-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 899,
+      "sha256": "21fbb71be8ccd2396ea9b68e954f268ddda10d071d652c0d8a04dbd96977e1db"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-visibility-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 29682,
+      "sha256": "944517a99357180a166a8156a1be12d20ae9b7f5d41f62f9599b4f7a873dbfb6"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/provisional-visibility-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4488,
+      "sha256": "5580ccc6ce08e5cf9d38292b50035c5f6892443232eea929dacea50f03bbd211"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/raw-packet-classifier-functional-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4690,
+      "sha256": "26cea2bc722bca70b38c27a20c7ee5872e77df11bd2f592df02b62247a56239d"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-publication-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 10474,
+      "sha256": "d76f41d0456f65997195d906b9d175c6d96289e2fecb68881e0753bc4f5b39a1"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-publication-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 996,
+      "sha256": "4eeb33f5f7663fd4deac0a1cf4719ffd6ff72ab41245cc9206d19a6a330acf85"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-publication-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 38285,
+      "sha256": "53ee68148a15607bf97c018b482b206fb3c728744087155a984aceb2604fe84f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-publication-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4971,
+      "sha256": "7816575932aa7a316d8706c5e17e5c8613c20ddf8e2aae5a3b03138fde2c982b"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-scene-authorization-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 59056,
+      "sha256": "6cf3964e19e3709d90e5d254a00297857dcea8c70e07fec331ec2887fb4c4e0c"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-wrapper-multiseed-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1135239,
+      "sha256": "763b3b55544af356ea7d6fd7937b79bfbcc49dd7ba3c544c13ebb4dfbf377e97"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-writer-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 725,
+      "sha256": "4862db8975b4b5594ab9e6cb7a0727dd1a22aab0b8df09e5acf204d2a7ec717a"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-writer-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 512308,
+      "sha256": "c4eeca87abe48042fc4c9c3a1bae8564a72efe37be73be7be63055b3c834c3c4"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/registered-writer-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4486,
+      "sha256": "7edd0fae1305e1bb97fad8c5bf9c650f26d9d1fb0132e166379528ff0b342a3c"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/runtime-padded-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 19417,
+      "sha256": "bcf72f8e1f3f2bee26aa87c59d74e8e322a169027f8279ecb8e84bee579e9b91"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/runtime-physical-attempt-1.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 24676,
+      "sha256": "177a816bcccae58f148e1b0b3a92b3b4495607960c1a1ceddfb440437eb0f03f"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/runtime-physical-attempt-2.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 39568,
+      "sha256": "93d65772342566f0cc4378641af6405580f0c135b0887c0ebcb540a156f595fd"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/runtime-physical-routed-baseline.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 48916,
+      "sha256": "d9f5be9a52a85a4f3809f5e75c5a24409140e620f40ab9e2548c7b2105f538aa"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/scene-isolation-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 343,
+      "sha256": "33b6975a650f61bde49d0d6fed04af22c176ad43eaf8c6a8ec300ed831e59bf0"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/scene-isolation-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 633269,
+      "sha256": "491c4989291c13450953ac43081ed0295dff78c613e2d649bb0bf22f72f2c392"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/scene-isolation-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4493,
+      "sha256": "a9a5fab4cc3089af58044cf128f5299a46a3890eab513df0fb024f1d1a52863a"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/serial-moving-raster-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1205,
+      "sha256": "6975a1a8db070f432c7c98c3a827c2484ead02fb6af91c50894101f1fcf9e186"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/simple-complexity-candidate.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1016,
+      "sha256": "ace0c5c938a64120eea481dcc45084a5de19235c038f295b8ab041d9e8869037"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/sorted-window-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9295,
+      "sha256": "908092b1a2d407a176f379b9707a393717a594db38c36c74d4928985bc19f367"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/sorted-window-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3296,
+      "sha256": "6254c80b46c16f95806a708e9f47632e079df69ccc88b92407639733d49a44fc"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/startup-prefetch-budget.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 845,
+      "sha256": "944a36b22e9b2e761bf466acbafcae8c6ff7bd0986494d953cf9f3a9a373c1c0"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/streaming-overlap-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 703,
+      "sha256": "3e56a4c2366e55045abc75a84d9bff7db4ce4c9ca97ca42896494ca9516bf0be"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/streaming-prefetch-checkpoint.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1320,
+      "sha256": "9c5f375a9d9286ee350c1bcca0dca6355beff18baaab806ae96bbdf8e8b17932"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/three-stage-scheduler-contract.md",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 10581,
+      "sha256": "d4bf193e5bfddb623a976290bce89c3b3342e1b6f4d392159ef79358d8e1d715"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/visitation-local-reset-native.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 601,
+      "sha256": "7dedd50487f8ed162d0682082e1dc4703fbb8367f5e8768aa3271e025beaf87d"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/visitation-local-reset-physical.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 419144,
+      "sha256": "dd02014b0b4b1bbfbb8eff6d2e1f1d4e63c480150d28d99ef28254062d4aacf5"
+    },
+    {
+      "path": "projects/raster-engine/analysis/endpoint-banks/visitation-local-reset-qualification.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4533,
+      "sha256": "506bc6f92db44d19e6eaa44b51aff568526910d592a10147da8a62b9a0fdc9a1"
+    },
+    {
+      "path": "projects/raster-engine/experiments/amber-components/README.md",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 25988,
+      "sha256": "4414b2be969ec9da5aa242abc13a6865603bc8dae002c0445242d401b198ef02"
+    },
+    {
+      "path": "projects/raster-engine/fpga/active_geometry.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6858,
+      "sha256": "9c6d894fe4f8b51436b476bbdeb3d37eec388a67d0aa4ec516c0588c401b91aa"
+    },
+    {
+      "path": "projects/raster-engine/fpga/composition_admission.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8657,
+      "sha256": "fbc732ae3460a6b0bcd64690ec0d1b88db4b89cda8be83d61bc4d2e0d6667891"
+    },
+    {
+      "path": "projects/raster-engine/fpga/curve_cache.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7600,
+      "sha256": "6f0c1f97afbf0b7c7a98d423249faa2af7e292f51a0267170dab0567da97ddae"
+    },
+    {
+      "path": "projects/raster-engine/fpga/curve_profiles.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3632,
+      "sha256": "7f4314151c82117a7f11eb8118cf3a0c49bafe1c1d3511b948a1be32cf56dbf4"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_capture.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4075,
+      "sha256": "e5b840d1e75be090bced021ecb029144deb31bff6c5b38d138cd5e238a8ca4e8"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_engine.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5259,
+      "sha256": "eec577509d0b7676a9969a485a0a0c75bfa70797fb80533148e9ee31d725a890"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_fixed_banks.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8768,
+      "sha256": "9bc0d57f72127ae16c31124886095919d5f1d2f34bd12cffa61b9370ba1c08c6"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_pixels.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8793,
+      "sha256": "5532f4a7a0fa6cc10ffb7554953f02793d2fd4750ea6a7bc9aa67dc76377dcbf"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_tool.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6169,
+      "sha256": "89cc00dd17a4fef3e064381f53d60fc45b26dd4ca64686ab631af132a0a8d4b6"
+    },
+    {
+      "path": "projects/raster-engine/fpga/demand_verify.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1319,
+      "sha256": "df5d91191cfac20a1fb1168c45d9ad2c7cdd084185d7c3b3454216e92b36b985"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_banks.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8658,
+      "sha256": "d3bb5af746fc2dcb0c9c5207bc9ee911ffb51c95da56c9b88a427ce66a03ec5e"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_classify.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5981,
+      "sha256": "ccedf8b3f1c63307e1c48ae57901fa2bed07a91267440f0115804f6f4790dc54"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_frontier.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2980,
+      "sha256": "fafc007ca51ebad85ac8931b51d27735171a5bba5230e04b013a62175dab3f0c"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_merge_sort.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7550,
+      "sha256": "6bcc82dc98d132513b2c9dbd7e4d1a433b1305aaccbbe0e332c287a67cb9749b"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_pair_classifier.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 15821,
+      "sha256": "147984a39c860f17c85093763feb7cac9754ed7f39cb034383205781de077661"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_sparse.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5319,
+      "sha256": "2a4801e8205f871f28b2f4859f0f37ed641f49f6682eb14f034f5269acb1981f"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_stream_sort.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9334,
+      "sha256": "7cdb44c1cc7aebfde1418cf5755eab5a9adaa0c5ee6a0bfaf848648d2fa3c590"
+    },
+    {
+      "path": "projects/raster-engine/fpga/endpoint_successor.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 12950,
+      "sha256": "18dbb45f9c118e9fa508937cf0fc43a192b87fdddc4e2af4daae06fe3fe2dfcd"
+    },
+    {
+      "path": "projects/raster-engine/fpga/geometry_admission.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7739,
+      "sha256": "8e7789c4e1501d28b3e35c544308d1c4c83bd5f47eac811f723a3f4cf44ef2b0"
+    },
+    {
+      "path": "projects/raster-engine/fpga/geometry_cost.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3132,
+      "sha256": "a1141afd29bf7cf0f413b317f9ff3a04a145afebf53487dcdd24eeff1adf224b"
+    },
+    {
+      "path": "projects/raster-engine/fpga/geometry_lifetimes.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 606,
+      "sha256": "45e21be6fb7da2f06e0205998615fbcaf6d06b97ed66c3e0f127e309ca4d4e26"
+    },
+    {
+      "path": "projects/raster-engine/fpga/geometry_pipeline.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5849,
+      "sha256": "77c0d97ff3e94671732bd7aede7347e9a064fb6f671e121fc87cac950964e324"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_assessment.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1770,
+      "sha256": "30afc60c3d4f515e0c1c37586889a304025dab56a4fe763ff5de1ed043658916"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_endpoint_banks.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 27554,
+      "sha256": "f8e72db3d1cfa7fdb336764ae74a55870ded1daac2c7159b51ad0d59f5c2525e"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_geometry.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6073,
+      "sha256": "fd77189df7870e9723f474201d2a420adf6afa68b72a675ae5874d28b1d2aaca"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_mode_table.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2900,
+      "sha256": "ddb746a23b4c2c770d54d5bd6336156bb252d660b00c1865cd260f0954565b20"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_packet_writer.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3370,
+      "sha256": "ffeb392cf79de76aedcd60d4b244f97fd329fe087cfdf5875a435c74c0ad4a5a"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_raster.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3256,
+      "sha256": "66fbee9bf61ea39f026692763ce899f8294ea3c421b34017371f99202d03e8b7"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_row_engine.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2545,
+      "sha256": "03ce3887564cff886d1a3f1492b8e61819f4e9559169304e65aa6ba632ad8dbb"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_scanout.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6331,
+      "sha256": "ed1fc09335587c357e868295d65639c4782165e95f11f512783689400bdee0ba"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_scene.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3022,
+      "sha256": "19542f38f3d5a8c65bc09c32384e1b4f9b36ca65b5778584fc09ab628c8c56c4"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_scene_engine.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5012,
+      "sha256": "4219482dd1a9c4499c359cb0d83428f60b95c6b2757ebf66305f696ef8a4f256"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_schedule.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7790,
+      "sha256": "2da17bd1d34ab719bff3e4984b194f03edb20e17cd933d9483783f5e70d38cb4"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_text_memory.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3151,
+      "sha256": "d3854e774e6b9bb47bddc1a609c7c3ba59fdc57f39078229883a604e9862e7fb"
+    },
+    {
+      "path": "projects/raster-engine/fpga/moving_text_validation.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2648,
+      "sha256": "3b7e9ca1fc66e81bca7b5f7ad41b20bfabcd65de40b94042a5a681cf64036e72"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_active_geometry.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3000,
+      "sha256": "f183764a98e31d328031ced61a878a71ac7c2976d25a8417568f41a4536421a7"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_curve_cache.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 10190,
+      "sha256": "4699284c925e6db89de11b7ce950f6fdfc22210187d206322fc6c6441ff1e6e2"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_curve_profiles.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3934,
+      "sha256": "1b07608a478289dab76112f9437d56c6264a64b44c7e2e3546c1dbe26317eeb4"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_demand_engine.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8648,
+      "sha256": "d098d3b8fddca92e3519bde132fb799b4b57323519d3620be85d5a25dcafc3e4"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_classify.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4333,
+      "sha256": "4341eb97af640b37c3127a33118a3cf6153c7766a73baff896589a7d1cea3a87"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_frontier.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4178,
+      "sha256": "3544c5f9b678bc64a4b4001a45618e67713bda493f0d00540f53a923800d6a23"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_merge_sort.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2885,
+      "sha256": "2d5af292f4e4e6d8aa9de6eb3036d4e7f9d3b43a97a5aaaf5b23d1b23a8d86bf"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_pair_classifier.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 14892,
+      "sha256": "31693bb5e4386173e30889ac1c4b36a3292a1e6c2236dbe17c9279514cfe418f"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_sort.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3788,
+      "sha256": "391b3d3e8dcc97a2fff791857a41aa1c3bd2dae53285a6e0a452e4f9bbd8b948"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_sparse.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3758,
+      "sha256": "e37dfd216706153ccf729fc8423487309367a6e26a001cf35ee68cffb42b658e"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_stream_sort.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2467,
+      "sha256": "c3b238816fe3f10af7ac3c281cb03871fec5d13172c10fba3cf3a5b94a5bde0b"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_endpoint_successor.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8409,
+      "sha256": "51600579d4050133fcf58145454ffd2b8955ecf2c4c3a08a282f002e6e6f9692"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_geometry_pipeline.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5634,
+      "sha256": "10dab44d738efcce365a4b0b8ceeaacfeb26e10351b68a4902256614418d824f"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_endpoint_banks.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 26715,
+      "sha256": "5dccbdd16ef3e53b5463fa111b804b34c63119b56ac0693a9633ebdc2b568c3c"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_geometry.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4707,
+      "sha256": "623a5d0df87846686fc9570fe3391ba2b4601a3a1c6cc0afcdf7657e6e8f4f32"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_mode_table.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3300,
+      "sha256": "e127aca5e81edcea93ec10511f092e7b05b6527ad6082a1506e1c31fbb455248"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_packet_writer.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4296,
+      "sha256": "0f325b82aa1c0173762d643b9aff6bb59b786476637bd8175a5802d75b752f27"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_raster.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9281,
+      "sha256": "35ab6e70bc8f10d2fdc2f5a0ced5ba26ab22a4799408c851d2deff065cf3b7dd"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_row_engine.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 15738,
+      "sha256": "3e24f3e4aef7695c5ebbc5e6b3aca9c1daa8bac4fa9fde5bc03e04b2737ba2f6"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_schedule.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9914,
+      "sha256": "36073e10723a831998b0393eb988943fed2eac9895eabe7bba6f972b72a206b6"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_moving_text_memory.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3877,
+      "sha256": "2a61baaad0675c61e6fbfd5762c69efca24c153c30e77243e9f230e8449520fb"
+    },
+    {
+      "path": "projects/raster-engine/fpga/test_stationary_endpoints.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8883,
+      "sha256": "c6fcc911eb718e052f8c52baf4e7aa21cb11ae1534c223305b105cc1edf3048b"
+    },
+    {
+      "path": "projects/raster-engine/fpga/tool.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 22063,
+      "sha256": "e9a5a6ee5ec7fe4f0b75cb0fd71120018b55c4b78a23063ba7e80b6748fc07fc"
+    },
+    {
+      "path": "projects/raster-engine/scripts/analyze_composition_work.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4118,
+      "sha256": "31f645d4c272f46baf1d0a088a461a747f64b60eee31fd9e0af975bd8dac793b"
+    },
+    {
+      "path": "projects/raster-engine/scripts/audit_moving_physical.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3565,
+      "sha256": "8cfbe09a4ea1588b3ebe95e60f68e9f486109c3e0f7d5e3b5250a05c30ac75bd"
+    },
+    {
+      "path": "projects/raster-engine/scripts/audit_synchronizers.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3431,
+      "sha256": "bbc9cc113315967ce2c8d8eb5c8ef9a66f09bf2649d29cfd36f940de1b9d1191"
+    },
+    {
+      "path": "projects/raster-engine/scripts/moving_hdl_driver.cpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9693,
+      "sha256": "7640d1d5850183389d051b85cf6b3ef1e7c64e35e708b25f5b62e7e713a5a7fb"
+    },
+    {
+      "path": "projects/raster-engine/scripts/moving_raster_hdl_driver.cpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9339,
+      "sha256": "ca4211dd391a1087c67ddae7d18b1830b43c33a342ce51dc0dbc9085a8d4cab6"
+    },
+    {
+      "path": "projects/raster-engine/scripts/moving_row_engine_hdl_driver.cpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 13713,
+      "sha256": "402ec241338d725dc5c8e5f1d3a9d9389955ba36dae5154f01766b9c6bccc6cc"
+    },
+    {
+      "path": "projects/raster-engine/scripts/moving_scanout_clocks.hpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 961,
+      "sha256": "51f278587237bbc13dc0f4e74b3f0d5acb9910dbca8150be57ffa95306be857c"
+    },
+    {
+      "path": "projects/raster-engine/scripts/moving_scanout_hdl_driver.cpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 22431,
+      "sha256": "3d0936bf7fd812281b26475c17b331d3bdf7098c0286407725c9f65f194f1742"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_geometry_physical.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5996,
+      "sha256": "8a64816717af5af54fc8bea0bf6a5e3fe1043968c8740f54b8fd20d27cbbf0d3"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 12548,
+      "sha256": "6972b54ce689088736aeddad8c63f1ec87f7a2d58767b99f164757232da36786"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_onchip_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2645,
+      "sha256": "a5a01a7199af20250f2598f4021db94ce4be2f342b09d52c7102f1cdf28c2b6d"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_physical.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7210,
+      "sha256": "810324cd52404ee90d70e509e0a63dd9585bf77cf446905b717fdf79e2dc5573"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_raster_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 10299,
+      "sha256": "7ca583251f2f39ffa658a746a9e270c7deb3ff53c4ddcd8dde8cb15470bb6a39"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_row_engine_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6707,
+      "sha256": "3d7a3a77f44b5274cb67850568565c4c9f85163a0bab046cc6f9cfc7220ad323"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_scanout_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4929,
+      "sha256": "6df33d263226dc1c89ae574d2fb2e9e7dac394ce91a1f53ce871d823616897a4"
+    },
+    {
+      "path": "projects/raster-engine/scripts/qualify_moving_scene_engine_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 4072,
+      "sha256": "ada918bc9e8f4f19a89f097dd59fce0c858e53ef98808dc154e349159f395400"
+    },
+    {
+      "path": "projects/raster-engine/scripts/route_geometry_probe.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8338,
+      "sha256": "31d63d29c86825cf54488875103533c30a829d52fd1e6570f85f32ef4a8bc8a9"
+    },
+    {
+      "path": "projects/raster-engine/scripts/run_moving_onchip_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 6113,
+      "sha256": "0f40a84dff5ae223f3babe533bccd2a32af48e351e5b99677ee176071b08f6e1"
+    },
+    {
+      "path": "projects/raster-engine/scripts/run_moving_scanout_hdl.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 5949,
+      "sha256": "1a6d4f3c23dfb4a08676569ad011180b4ee4d1266a722f26059c250c6ac2c813"
+    },
+    {
+      "path": "projects/raster-engine/scripts/test.py",
+      "status": "modified",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 8526,
+      "sha256": "62dd9cd1147179d362392aee11ebff8c58f84b3da76d143fb11bcb8ed363cba3"
+    },
+    {
+      "path": "projects/raster-engine/scripts/test_moving_scanout_clocks.cpp",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1598,
+      "sha256": "9700ee5ff96f2f00db7e150bba7d446cddc94e27db7cd157a82eaa1611a5ff2c"
+    },
+    {
+      "path": "projects/raster-engine/test_composition_admission.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3832,
+      "sha256": "ac46e35838d1cbaba8e2c13966db486dbe273a8d40e29fa88f895afcfed442c8"
+    },
+    {
+      "path": "projects/raster-engine/test_composition_cost.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 1527,
+      "sha256": "cb1c3660f8fe1f6102afa8dd29f9078f2e58634a60413c8bdaf0f68e1b23e557"
+    },
+    {
+      "path": "projects/raster-engine/test_endpoint_banks.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 9267,
+      "sha256": "2efd9b45b91afc9e2c1757a6c78e9175c1cd6f1553d12cbe3180f10b9679b351"
+    },
+    {
+      "path": "projects/raster-engine/test_geometry_admission.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 7099,
+      "sha256": "1b1eedf494c26c5a1e72f75b20f9731b3021ad04a8bd3c7f12151445610edf1a"
+    },
+    {
+      "path": "projects/raster-engine/test_moving_assessment.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 3505,
+      "sha256": "62f9fe16192f6ece86a945489f669a0abfe52254190798358033802170d70e69"
+    },
+    {
+      "path": "projects/raster-engine/test_moving_text_validation.py",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2100,
+      "sha256": "e653a79a4355fb8af97fc894f8c8069492b54255d5f07e9649591f1d2b2a0763"
+    },
+    {
+      "path": "projects/raster-engine/testdata/amber-os-radius-8.json",
+      "status": "untracked",
+      "group": "moving-endpoint-removal-review",
+      "bytes": 2385,
+      "sha256": "086e4ef75692eb7b9703d1c60fa4816530276379fa1508e7d3a571267f32185a"
+    },
+    {
+      "path": "tools/fpgatool/AGENTS.md",
+      "status": "modified",
+      "group": "engineering-guidance",
+      "bytes": 7959,
+      "sha256": "3a4623109c0059b48e63a8ee6d1b03c7a8769922013bb06fd98536b40a19b6b8"
+    },
+    {
+      "path": "tools/fpgatool/docs/build-entrypoints.md",
+      "status": "untracked",
+      "group": "task-1-planning",
+      "bytes": 4968,
+      "sha256": "1e42131d064381221889046b89c353733bf2b4bc43d37355e57df50016becb6e"
+    },
+    {
+      "path": "tools/fpgatool/examples/fault_reporter_demo.py",
+      "status": "untracked",
+      "group": "seven-segment-refactor",
+      "bytes": 1527,
+      "sha256": "9899e16cece1c08d4f4ca312ceed473e2a5c58c3c85d53b290298bb467e78ed3"
+    },
+    {
+      "path": "tools/fpgatool/examples/flash_dspi_read.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 6651,
+      "sha256": "025afdf5ca3942ed6f2fcdf4929703c882ba187b27c5ef69776c6681cb2cbe70"
+    },
+    {
+      "path": "tools/fpgatool/examples/flash_qspi_read.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 7065,
+      "sha256": "478cab172d58716934ae89057188f3a0188608edcc7270ea6842c2a262285627"
+    },
+    {
+      "path": "tools/fpgatool/examples/flash_qspi_write.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 10961,
+      "sha256": "48a6cf2f06bb2233377019ed6dc40ca2793c07669db7e49ee0c8aeb331c90950"
+    },
+    {
+      "path": "tools/fpgatool/examples/flash_spi_read.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 6384,
+      "sha256": "7b03a8713ed7fd70802470e6a49d67025f741abc9f63ce8171bfd785d086e047"
+    },
+    {
+      "path": "tools/fpgatool/examples/flash_spi_write.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 10131,
+      "sha256": "8d087e18e8fa0ebf3f0253bd5731dbc03c901236e03ee317adda7ce974f332ff"
+    },
+    {
+      "path": "tools/fpgatool/examples/hardware/uart_diagnostics.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 1875,
+      "sha256": "c80dc7b40c8aa9208237c69f789d8cc4309c337f2642c81b22ff73fea474ea4c"
+    },
+    {
+      "path": "tools/fpgatool/simulation/build-hdl.sh",
+      "status": "modified",
+      "group": "experimental-simulation-review",
+      "bytes": 787,
+      "sha256": "81851da253561885ce62638c3397c87a0e1bd9e28251a45abffc36149a752f68"
+    },
+    {
+      "path": "tools/fpgatool/simulation/elaborate.py",
+      "status": "modified",
+      "group": "experimental-simulation-review",
+      "bytes": 2374,
+      "sha256": "5f0cf4a23b97e40a9b81ff052fea29441a20758e647e32772aa4c24453090f33"
+    },
+    {
+      "path": "tools/fpgatool/tests/test_flash_demo_compiler.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 904,
+      "sha256": "6f84a2e9b249784cb202e7fe7a924080cca41ccd9bf33bf61e0eb46da357461b"
+    },
+    {
+      "path": "tools/fpgatool/tests/test_fpgatool.py",
+      "status": "modified",
+      "group": "seven-segment-refactor",
+      "bytes": 33620,
+      "sha256": "678885eb097021fc9f2f8dcbb2a6fb29c95ca513cbb40a1c8e54968d821697bd"
+    }
+  ],
+  "tracked_patch_sha256": "8ae5657825e2054a8920b4c3b40d3052856c05c13ada0ccdf5bbdadbeab0a303",
+  "archive": "/Users/billie/.yardmaster/handoffs/be602cbd-c89f-4026-821b-46a39c80bf84/task-1-0n97zmdt/outstanding-source.zip",
+  "archive_sha256": "b872a2194ec30e5e16b13479837c0cb852bf6572eb3a2d4c2ab1859df7e82ceb"
+}

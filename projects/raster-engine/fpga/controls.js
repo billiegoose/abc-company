@@ -1,5 +1,6 @@
 /* Export/upload always snapshots the current editor scene, including unsaved edits. */
 import {appPath} from '../scene-url.js';
+import {sceneFont} from '../scene-fonts.js';
 export function createFpgaControls({getScene}){
   const button=document.getElementById('fpga-program');
   const status=document.getElementById('fpga-status');
@@ -14,7 +15,7 @@ export function createFpgaControls({getScene}){
       ? 'FPGA upload requires a 1920 × 1080 canvas'
       : !paletteSupported
         ? 'FPGA upload requires a constant palette'
-        : 'Compile rounded geometry and text to RDC2 and live-upload the scene to the Basys 3';
+        : `Compile RDC2 and upload the scene with ${sceneFont(scene).label}; changing font layout requires a cold restart`;
   }
   button.addEventListener('click',async()=>{
     if(busy||button.disabled)return;
@@ -25,17 +26,22 @@ export function createFpgaControls({getScene}){
     status.textContent='Compiling rounded geometry and text and uploading the scene…';
     download.hidden=true;
     try{
-      const response=await fetch(appPath('/api/fpga/program'),{
-        method:'POST',headers:{'Content-Type':'application/json'},body:snapshot
+      const send=body=>fetch(appPath('/api/fpga/program'),{
+        method:'POST',headers:{'Content-Type':'application/json'},body
       });
-      const data=await response.json();
+      let response=await send(snapshot);
+      let data=await response.json();
+      if(data.requiresColdRestart&&window.confirm('Changing fonts requires writing both named assets to flash and restarting the FPGA from the configured runtime bitstream. VGA will briefly blank. Continue?')){
+        response=await send(JSON.stringify({...JSON.parse(snapshot),allowColdRestart:true}));
+        data=await response.json();
+      }
       if(data.downloadUrl){download.href=appPath(data.downloadUrl);download.hidden=false;}
       const changed=snapshotRevision!==revision?' · Scene changed; upload again to include new edits.':'';
       if(!response.ok||!data.ok){
         status.textContent=`Upload failed: ${data.error||`HTTP ${response.status}`}`+
           (data.filename?' · The .bin file was saved.':'')+changed;
       }else{
-        status.textContent=`Uploaded ${data.nodes.toLocaleString()} scene nodes · ${data.textObjects.toLocaleString()} text objects · ${data.bytes.toLocaleString()} bytes`+changed;
+        status.textContent=`Uploaded ${data.nodes.toLocaleString()} scene nodes · ${data.textObjects.toLocaleString()} text objects · ${data.bytes.toLocaleString()} bytes${data.coldRestart?' · FPGA restarted':''}`+changed;
       }
       status.title=data.log||'';
     }catch(error){status.textContent='Upload failed: '+error.message;status.title='';}
