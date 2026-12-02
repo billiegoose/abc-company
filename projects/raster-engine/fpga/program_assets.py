@@ -162,7 +162,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
                     error='A previous cold publication requires recovery by an authorized cold restart')
     detected = loader(['openFPGALoader', '--board', 'basys3', '--detect'],
                       capture_output=True, text=True, check=True)
-    if not re.search(r'\b(?:0x)?0362d093\b', detected.stdout + detected.stderr, re.I):
+    if not re.search(r'\b(?:0x)?0?362d093\b', detected.stdout + detected.stderr, re.I):
         raise FPGAToolError('JTAG did not identify the expected XC7A35T device')
     with recovery_mailbox(mailbox_factory, pending=pending, allow_cold=allow_cold,
                           board=board, loader=loader) as (mailbox, initial):

@@ -98,7 +98,7 @@ class PublicationTests(unittest.TestCase):
             assert self.marker.exists(), 'recovery marker must survive every volatile load'
             self.mailbox = FakeMailbox(boot=self.boot_results.pop(0) if self.boot_results else (1 << 16) | READY)
             self.restarts.append(self.mailbox)
-        return SimpleNamespace(stdout='IDCODE 0x0362D093', stderr='')
+        return SimpleNamespace(stdout='IDCODE 0x362d093', stderr='')
 
     def publish(self, pair, **kwargs):
         with patch('fpga.program_assets.verified_bitstream',return_value=Path('/qualified.bit')), patch('fpga.program_assets.openfpgaloader_command',return_value=['volatile-load']):
