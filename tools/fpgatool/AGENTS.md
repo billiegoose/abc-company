@@ -8,6 +8,58 @@
   `.venv/bin/python scripts/setup-dev.py`. Repeat after recreating `.venv` or
   changing the toolchain pin or patches; no manual `PYTHONPATH` is required.
 
+# Human FPGA qualification
+
+When a physical FPGA qualification step needs the operator's attention (for
+example, permission to configure the board, inspection of VGA output or LEDs,
+mouse movement, or other physical interaction), notify the operator through ntfy
+and wait for their response in the current T3 thread. Do not fail or abandon a
+task merely because the operator has not responded yet.
+
+1. Post a clear request in the current T3 thread, identifying the target, the
+   requested action or authorization, and the expected observations. Obtain the
+   actual link to that thread using `t3 thread list --json` (from the project or
+   worktree; use `--project` if necessary). Identify your own thread by its task
+   and title; do not guess a thread ID or select an unrelated thread. If needed,
+   use `t3 thread show --json <thread-id>` to confirm the link. The CLI may return
+   the link in Markdown form; extract the raw HTTPS URL for the notification.
+2. Publish a concise notification to the operator's ntfy topic using the tested
+   HTTP procedure below. Replace the example URL and message with the actual
+   thread link and requested action. The `Click` header makes the notification
+   open the T3 thread. No installed `ntfy` CLI is required.
+
+   ```sh
+   thread_url='https://app.t3.codes/threads/ENVIRONMENT/THREAD'
+   curl --fail-with-body --silent --show-error --max-time 20 \
+     -H 'Title: ANANA FPGA qualification needs attention' \
+     -H "Click: $thread_url" \
+     --data-binary 'Task #N: Please inspect the VGA output and reply in this T3 thread.' \
+     'https://ntfy.sh/poor_girls_codex_billiegoose'
+   ```
+
+   Check that the request succeeds and returns a message ID. This confirms
+   publication, not receipt or authorization. If publication fails, report the
+   error in the T3 thread and retry cautiously; avoid repeated notifications for
+   an unchanged request. Keep notification contents minimal and never include
+   credentials, private logs, or other sensitive material.
+3. Wait for the operator's reply using the agent harness's human-response wait
+   mechanism, or bounded `sleep` calls when no such mechanism is available.
+   Remain responsive to incoming messages and keep the qualification pending.
+   Do not busy-poll, repeatedly notify, fabricate an observation, or treat
+   silence as a failed physical test. Resume only after receiving the required
+   explicit response.
+4. Preserve the existing physical authorization, exclusive board ownership,
+   and qualification evidence requirements. A notification is not authorization
+   to configure the board, write flash, or access a camera. Keep any authorized
+   live test and its resource lease within their permitted duration. If that
+   duration expires, safely end the physical session, release resources as
+   required, preserve the pending evidence, and obtain fresh authorization
+   before resuming. Do not extend authorization implicitly or mark a pending
+   observation as passed.
+
+The ntfy HTTP publication and clickable T3 thread notification were tested with
+and confirmed by the operator on 2026-12-02 (task #34).
+
 # FPGA design guidance
 
 Apply these guidelines when creating or modifying FPGA designs, including RTL
