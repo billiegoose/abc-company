@@ -4,12 +4,14 @@
 
 ## Build and recovery
 
-- Maintained build: `./fpga build --target raster-engine-runtime-font` (seed 1). The existing embedded-font `raster-engine` target retains seed 4.
-- Qualified bitstream: `tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit`.
+- Build at revision `5174e17`: `./fpga build --target raster-engine-runtime-font` (seed 1). The existing embedded-font `raster-engine` target retains seed 4.
+- Original qualified bitstream: `tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit`.
 - SHA-256: `87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40`.
 - Device: XC7A35T, IDCODE 0x0362D093; 2,192,118 bytes.
 - Mapped route input SHA-256: `fb8b27ecd7b5bb5a66be486479c974b65f81b53b68e75a45a8fd3f925400056b`.
 - Recovery: verify the hash, then use `./fpga load <bitstream> --board basys3` for volatile configuration. Do not overwrite persistent configuration or filesystem merely to restore this checkpoint.
+
+The cold-only target was retired in the production consolidation. Use the historical revision for recovery of this checkpoint, following the [FPGA artifact retention policy](fpga-artifact-retention.md).
 
 ## Implementation and verification
 

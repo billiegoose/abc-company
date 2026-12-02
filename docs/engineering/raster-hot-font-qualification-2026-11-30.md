@@ -4,7 +4,7 @@ Physically qualified on Basys 3 at 1920×1080, 60 Hz, November 30, 2026.
 
 ## Build and recovery
 
-- Build: `./fpga build --target raster-engine-hot-font` (seed 4).
+- Build at revision `6190ab6`: `./fpga build --target raster-engine-hot-font` (seed 4).
 - Bitstream: `tools/fpgatool/build/basys3/runtime_font_hot_seed4_1796077707/raster-rounded-1080p60-basys3.bit`.
 - SHA-256: `fe7ffd97a150e25850027291e5ac90970ae3ea44c2d4757274da50c413225a4f`.
 - Route input SHA-256: `e0213f3c36422e3677907bbc0decbe47f2d17dd9c737630522c6513fa79f1e8d`.
@@ -32,3 +32,5 @@ Physical observation confirms both font changes, but does not independently meas
 ## Canonical target consolidation
 
 The maintained command is now `./fpga build --target raster-engine`. The intermediate named targets have been retired. The flattened production source reproduces the physically qualified mapped netlist, FASM, frames and configuration payload exactly.
+
+The bitstream path above identifies the original run. Rebuild from the qualified revision when needed under the [FPGA artifact retention policy](fpga-artifact-retention.md).
