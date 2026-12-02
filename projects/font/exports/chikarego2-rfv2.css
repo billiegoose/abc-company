@@ -1,0 +1,18 @@
+/* ChiKareGo2 by Giles Booth; Creative Commons Attribution. RFV2 adaptation. */
+@font-face {
+  font-family: "ChiKareGo2 RFV2";
+  src: url("./ChiKareGo2-RFV2.woff2") format("woff2"),
+       url("./ChiKareGo2-RFV2.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+.chikarego2-rfv2 {
+  font-family: "ChiKareGo2 RFV2";
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+}

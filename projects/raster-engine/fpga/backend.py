@@ -71,16 +71,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('export', 'program'))
     parser.add_argument('--scene', type=Path, help='Compiled scene JSON; stdin if omitted')
+    parser.add_argument('--font', type=Path, help='Alternate RFV2 font for offline export only')
     # Former explicit rounded requests remain safe during a server upgrade.
     parser.add_argument('--engine', choices=('rounded',), default='rounded', help=argparse.SUPPRESS)
     parser.add_argument('--version', type=int, choices=(1, 2), default=PRODUCTION_VERSION,
                         help='Scene format version; must match the resident firmware (default: RDC2)')
     args = parser.parse_args()
+    if args.font and args.action != 'export':
+        parser.error('--font is offline export only; changing the resident font layout requires a coordinated cold start')
     try:
+        from fpga.font_v2 import load_font
+        font = load_font(args.font) if args.font else None
         scene = json.loads(args.scene.read_text()) if args.scene else json.load(sys.stdin)['scene']
-        result = program(scene, version=args.version) if args.action == 'program' else dict(**export(scene, version=args.version), ok=True)
+        result = program(scene, version=args.version) if args.action == 'program' else dict(**export(scene, font=font, version=args.version), ok=True)
         print(json.dumps(result))
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError, TypeError, OSError) as error:
         print(json.dumps(dict(ok=False, error=str(error))))
         return 1
     return 0
