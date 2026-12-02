@@ -21,10 +21,10 @@ All target the Basys 3. Each is a top-level Python source containing one or more
 
 | Source | Purpose |
 | --- | --- |
-| `examples/vga_test_bars.py` | 640 x 480 test pattern |
-| `examples/vga_800_600_test_bars.py` | 800 x 600 test pattern |
-| `examples/vga_1280_720_test_bars.py` | 1280 x 720 test pattern |
-| `examples/vga_1920_1080_test_bars.py` | 1920 x 1080 test pattern |
+| `examples/vga_test_bars.py` | 640 x 480 test pattern; `fpgatool/vga-480p-bars` |
+| `examples/vga_800_600_test_bars.py` | 800 x 600 test pattern; `fpgatool/vga-600p-bars` |
+| `examples/vga_1280_720_test_bars.py` | 1280 x 720 test pattern; `fpgatool/vga-720p-bars` |
+| `examples/vga_1920_1080_test_bars.py` | 1920 x 1080 test pattern; `fpgatool/vga-1080p-bars` |
 
 ### UART text rendering (4)
 
