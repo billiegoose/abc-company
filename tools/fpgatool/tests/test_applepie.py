@@ -8,6 +8,7 @@ import signal
 import socket
 import subprocess
 import stat
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -177,7 +178,7 @@ class BrokerTests(unittest.TestCase):
         status = READY
         commands = []
         mailbox = Mailbox()
-        mailbox.engine = Mock()
+        engine = Mock()
         mailbox.bits = lambda value, length: value
 
         def send(word):
@@ -189,11 +190,11 @@ class BrokerTests(unittest.TestCase):
         def broker(session, command, **fields):
             if command == 'finish_operation':
                 self.assertEqual(status, READY)
-                mailbox.engine.close.assert_called_once_with(freeze=True)
+                engine.close.assert_called_once_with(freeze=True)
             return self.reply(session, command, **fields)
 
-        mailbox.engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
-        mailbox.engine.write_dr.side_effect = send
+        engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
+        engine.write_dr.side_effect = send
         self.request.side_effect = broker
 
         def program(port):
@@ -201,7 +202,7 @@ class BrokerTests(unittest.TestCase):
             clock[0] = 165  # Work cutoff for the 180-second admission.
 
         self.bitstream.write_bytes(b'content')
-        with patch.object(mailbox, '_open'), patch('applepie.time.monotonic', side_effect=lambda: clock[0]):
+        with patch.object(mailbox, '_open', side_effect=lambda: setattr(mailbox, 'engine', engine)), patch('applepie.time.monotonic', side_effect=lambda: clock[0]):
             with self.assertRaisesRegex(applepie.LeaseError, 'deadline exhausted'):
                 program_live_data(self.bitstream, program, reload=True,
                                   mailbox_factory=lambda _: mailbox,
@@ -218,7 +219,7 @@ class BrokerTests(unittest.TestCase):
         polls = []
         relay_closed = not xvc
         mailbox = Mailbox()
-        mailbox.engine = Mock()
+        engine = Mock()
         mailbox.bits = lambda value, length: value
 
         def mailbox_send(word):
@@ -260,10 +261,10 @@ class BrokerTests(unittest.TestCase):
             raise subprocess.TimeoutExpired('loader', 1)
 
         self.bitstream.write_bytes(b'data')
-        mailbox.engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
-        mailbox.engine.write_dr.side_effect = mailbox_send
-        mailbox.engine.shift_and_update_register.side_effect = spi_exchange
-        with (patch.object(mailbox, '_open'),
+        engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
+        engine.write_dr.side_effect = mailbox_send
+        engine.shift_and_update_register.side_effect = spi_exchange
+        with (patch.object(mailbox, '_open', side_effect=lambda: setattr(mailbox, 'engine', engine)),
               patch('applepie.time.monotonic', side_effect=lambda: clock[0]),
               patch('programming.mini_filesystem.time.sleep'),
               redirect_stderr(io.StringIO())):
@@ -368,6 +369,54 @@ class BrokerTests(unittest.TestCase):
         close.assert_called_once()
         self.assertIsNone(mailbox._connection)
         self.assertFalse(self.lock.exists())
+
+    def test_mailbox_interruption_immediately_after_open_still_closes(self):
+        self.checkout()
+        mailbox = Mailbox()
+        engine = Mock()
+        connecting = Mailbox._connected.__wrapped__.__code__
+
+        def interrupt_after_open(frame, event, value):
+            if (event == 'line' and frame.f_code is connecting and
+                    getattr(mailbox, 'engine', None) is engine):
+                raise KeyboardInterrupt
+            return interrupt_after_open
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                engine.close.assert_called_once_with(freeze=True)
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        previous_trace = sys.gettrace()
+        with patch.object(mailbox, '_open', side_effect=lambda: setattr(mailbox, 'engine', engine)):
+            try:
+                sys.settrace(interrupt_after_open)
+                with self.assertRaises(KeyboardInterrupt):
+                    with mailbox:
+                        self.fail('interrupted entry must not reach the body')
+            finally:
+                sys.settrace(previous_trace)
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
+
+    def test_interrupted_mailbox_entry_holds_admission_if_close_fails(self):
+        self.checkout()
+        mailbox = Mailbox()
+        engine = Mock()
+        engine.close.side_effect = OSError('unconfirmed USB close')
+
+        def open_engine():
+            mailbox.engine = engine
+            raise KeyboardInterrupt
+
+        with patch.object(mailbox, '_open', side_effect=open_engine), redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(OSError, 'unconfirmed USB close'):
+                with mailbox:
+                    self.fail('interrupted entry must not reach the body')
+        engine.close.assert_called_once_with(freeze=True)
+        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertTrue(self.lock.exists())
 
     def test_unconfirmed_mailbox_close_does_not_finish_admission(self):
         self.checkout()

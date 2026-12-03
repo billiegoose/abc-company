@@ -267,6 +267,18 @@ def close_hardware(handle):
             handle.close()
 
 
+def reserve_usb():
+    """Count USB acquisition until the caller confirms that the handle closed."""
+    remaining(required=True)
+    active = _ACTIVE.get()
+    active.usb_handles += 1
+
+    def closed():
+        active.usb_handles -= 1
+
+    return closed
+
+
 def open_uart(port):
     """Reserve UART ownership before entering the OS open call."""
     remaining(required=True)
@@ -354,6 +366,7 @@ def operation(budget=180, *, root=None, owner=None):
             uncertain = False
             flash_write_pending = False
             uart_handles = 0
+            usb_handles = 0
 
         active = Active()
         context = _ACTIVE.set(active)
@@ -366,7 +379,8 @@ def operation(budget=180, *, root=None, owner=None):
                 body_failed = True
                 raise
             finally:
-                if active.uncertain or active.flash_write_pending or active.uart_handles:
+                if (active.uncertain or active.flash_write_pending or
+                        active.uart_handles or active.usb_handles):
                     if not body_failed:
                         raise LeaseError('FPGA cleanup could not be confirmed')
                 else:

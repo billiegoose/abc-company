@@ -9,7 +9,7 @@ from threading import Lock
 import time
 
 from applepie import (confirm_cleanup, mark_uncertain, operation, remaining,
-                      require_flash_idle, set_flash_write_pending)
+                      require_flash_idle, reserve_usb, set_flash_write_pending)
 from programming.mini_filesystem import JtagSpiFlash
 
 from fpgatool import FPGAToolError
@@ -30,12 +30,25 @@ class Mailbox:
     @contextmanager
     def _connected(self):
         with operation():
-            self._open()
+            self.engine = None
+            opened = False
+            closed = reserve_usb()
             try:
+                self._open()
+                opened = True
                 yield self
+            except BaseException as exc:
+                if not opened and self.engine is None and not isinstance(exc, Exception):
+                    mark_uncertain()
+                raise
             finally:
                 with confirm_cleanup():
-                    self._close()
+                    if opened:
+                        self._close()
+                    elif self.engine is not None:
+                        # Configuration may have opened USB before it failed.
+                        self.engine.close(freeze=True)
+                    closed()
                 if self._flash_command is not None:
                     mark_uncertain()
 
@@ -90,11 +103,7 @@ class Mailbox:
                                                Ftdi.SET_BITS_HIGH, 0x00, 0x60)))
             self.engine.reset()  # TAP reset only; never JPROGRAM/FPGA reset.
             self.read()  # Refuse an absent/incompatible bridge before any write.
-        except BaseException as exc:
-            with confirm_cleanup():
-                self.engine.close(freeze=True)
-            if not isinstance(exc, Exception):
-                raise
+        except Exception as exc:
             raise FPGAToolError(f'cannot access resident live-flash bridge: {exc}') from exc
 
     def _close(self):
