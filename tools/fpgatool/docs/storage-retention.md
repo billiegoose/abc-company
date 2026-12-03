@@ -89,3 +89,32 @@ application attributes and access and modification timestamps. The build prints
 the allocated bytes before and after each replacement. A failed compression
 leaves the original artifact available, and failed builds retain their
 intermediates for diagnosis.
+
+### macOS verification, 2026-12-03 UTC
+
+On macOS 26.7.3 with APFS and Applesauce 0.5.30, `./fpga build --target
+fpgatool/vga-480p-bars` at `805f8a2` passed its implementation checks with
+zero hold violations. Attempt
+`fpgatool_vga_480p_bars_20261203_035534_e853a1e298104f94bfda31f7c7d36d7e`
+used 128,000,000 bytes of scratch allowance within its shared capacity
+reservation. Allocations are measured as `st_blocks * 512`.
+
+| Artifact | Allocated bytes before | Allocated bytes after |
+| --- | ---: | ---: |
+| `pipelinec/top/top.json` | 29,364,224 | 2,101,248 |
+| `pipelinec/top/routed.json` | 548,864 | 57,344 |
+| `pipelinec/top/top_38041768.json` | 29,736,960 | 2,101,248 |
+| `pipelinec/vga_test_bars/vga_test_bars_0CLK_b740d57f_top.json` | 29,405,184 | 2,101,248 |
+| **Build JSON total** | **89,055,232** | **6,361,088** |
+| `vga-480p.il` (separate Yosys verification output) | 32,792,576 | 2,101,248 |
+
+The compressed mapped and routed JSON matched the original manifest byte
+counts and SHA-256 digests. Pinned nextpnr rerouted the compressed
+`top.json` in place with seed 1 and the same constraints and chip database,
+writing its results to a separate directory. It reproduced FASM SHA-256
+`02fec3ff95b0758164dca19d588228b9ea86b278cfe9f7d5d6c2e99a5378453a`.
+Pinned Yosys exported RTLIL from the same JSON, then read the compressed
+RTLIL directly at its original path. Its SHA-256 matched the pre-compression
+RTLIL. All seven focused compression tests passed on the macOS host. The
+pinned Linux test runner passed its two portable tests and skipped the five
+Darwin-specific tests.
