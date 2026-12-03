@@ -254,9 +254,44 @@ remained unchanged. [Investigation thread](t3-thread://v2/a04b34df-91f8-4044-8cc
 Vivado 2024.2 build 5239630 recognized `xc7a35tcpg236-1`, acquired synthesis
 and implementation licenses, and completed Blink routing with zero unrouted
 nets. It then aborted in libudev device enumeration during WebTalk host
-discovery through `libXil_lmgr11`. Timing signoff and bitstream generation
-remain unverified in Podman. A separate follow-up is testing a process-local
-preload of Ubuntu's `libudev.so.1`. [Related hls4ml report](https://github.com/fastmachinelearning/hls4ml-tutorial/issues/81) · [Related Lakeroad report](https://github.com/gussmith23/lakeroad-evaluation/issues/44)
+discovery through `libXil_lmgr11`. The follow-up resolved the crash by
+preloading Ubuntu's `libudev.so.1` only for the Vivado process.
+[Related hls4ml report](https://github.com/fastmachinelearning/hls4ml-tutorial/issues/81) · [Related Lakeroad report](https://github.com/gussmith23/lakeroad-evaluation/issues/44)
+
+```sh
+runuser -u ubuntu -- env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1 \
+  /opt/Xilinx/Vivado/2024.2/bin/vivado ...
+```
+
+The Ubuntu 24.04.5 image used `libudev1` 255.4-1ubuntu8.19,
+`libc6` 2.39-0ubuntu8.12, `en_US.UTF-8`, and UID 1000. Vivado build
+5239630 ran with networking disabled and the original VDI mounted
+read-only. The VirtualBox VM stayed powered off. Both unmodified fixtures
+passed default bitstream DRC with zero errors.
+
+| Fixture | Fully routed nets | Routing errors | Setup WNS (ns) | Hold WHS (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| Blink | 33 | 0 | +7.319 | +0.324 |
+| Primitives | 85 | 0 | +5.864 | +0.160 |
+
+Primitives used one BRAM, one DSP, and one MMCM. Both 2,192,012-byte
+configuration payloads matched the qualified VirtualBox references byte
+for byte with identical source fixtures. The Blink payload SHA-256 was
+`3032a7c39d02f7d14cbc1667d1edf885764064e2da89197445f9c3e17b528856`.
+The Primitives payload SHA-256 was
+`dee88fd93d458ae1de154a93a9ecbe3f5e42e064bb89a99db7b37dfcea01f472`.
+Probe runtimes were 80.751 s and 77.011 s respectively under uncontrolled
+host conditions. The probe removed its container, image, and temporary
+NBD module, rechecked VDI metadata, and released the capacity lease.
+[Console log](/private/tmp/abc-vivado-podman.Cxk5hfzj/console.log) · [Payload comparison](/private/tmp/abc-vivado-podman.Cxk5hfzj/payload-comparison.txt)
+
+OpenXC7 and the Vivado recipe's PipelineC elaboration already use
+Podman/Nix. Rancher Desktop appears only in the tracked host inventories.
+The fixture results establish Podman compatibility for the two headless RTL
+flows. Production cutover still needs a provisioned runtime and private
+compressed installation, a complete maintained PipelineC VHDL build through
+artifact publication and replay, and measured peak storage and RAM.
+Physical board qualification remains outside the scope of this probe.
 
 Treat Podman as a candidate execution transport for the existing Vivado
 adapter. Reuse the staged HDL, checked-in constraints, exact pin and timing
