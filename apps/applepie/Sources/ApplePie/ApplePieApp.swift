@@ -8,7 +8,7 @@ struct APPLEPIEApp: App {
     @StateObject private var lab = LabModel(preview: CommandLine.arguments.contains("--ui-preview"))
 
     var body: some Scene {
-        WindowGroup(AppIdentity.name) {
+        WindowGroup(AppIdentity.fullName) {
             Workbench(lab: lab)
                 .frame(minWidth: 760, minHeight: 640)
         }
@@ -42,17 +42,41 @@ private struct CameraCommands: Commands {
 struct Workbench: View {
     @ObservedObject var lab: LabModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showConnection = false
 
     var body: some View {
+        windowGlass
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { lab.refreshDevices() }
+            }
+    }
+
+    @ViewBuilder private var windowGlass: some View {
+        if #available(macOS 15, *) {
+            content.containerBackground(for: .window) { glass }
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            content.background { glass.ignoresSafeArea() }
+                .toolbarBackground(.regularMaterial, for: .windowToolbar)
+        }
+    }
+
+    private var glass: some View {
+        Rectangle().fill(.regularMaterial)
+            .overlay(Color(white: colorScheme == .dark ? 0.12 : 0.96).opacity(0.35))
+            .accessibilityHidden(true)
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             if lab.cameraAuthorization != .authorized { PermissionBanner(lab: lab) }
             LeaseBar(lab: lab)
             Divider()
             HSplitView {
                 VStack(spacing: 12) {
-                    InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel)
-                    InstrumentPanel(role: .monitor, lab: lab, channel: lab.monitorChannel)
+                    InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel, otherChannel: lab.monitorChannel)
+                    InstrumentPanel(role: .monitor, lab: lab, channel: lab.monitorChannel, otherChannel: lab.boardChannel)
                 }
                 .padding(12)
                 .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
@@ -63,6 +87,8 @@ struct Workbench: View {
             HStack {
                 Text(lab.notice).lineLimit(2).help(lab.notice).textSelection(.enabled)
                 Spacer(minLength: 8)
+                Button("Refresh devices", systemImage: "arrow.clockwise") { lab.refreshDevices() }
+                    .labelStyle(.iconOnly).help("Refresh cameras and macOS permission")
                 Button("Connection details", systemImage: "network") { showConnection.toggle() }
                     .labelStyle(.iconOnly).help("Local socket details")
                     .popover(isPresented: $showConnection) {
@@ -71,16 +97,7 @@ struct Workbench: View {
             }
             .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .toolbar {
-            ToolbarItem {
-                Button("Refresh devices", systemImage: "arrow.clockwise") { lab.refreshDevices() }
-                    .help("Refresh cameras and macOS permission")
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { lab.refreshDevices() }
-        }
+        .controlSize(.large)
     }
 }
 
@@ -106,7 +123,7 @@ private struct PermissionBanner: View {
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.15))
+        .background(Color.primary.opacity(0.07))
         .accessibilityElement(children: .contain)
     }
 }
@@ -115,7 +132,7 @@ private struct InstrumentPanel: View {
     let role: CameraRole
     @ObservedObject var lab: LabModel
     @ObservedObject var channel: CameraChannel
-    @State private var showSettings = false
+    @ObservedObject var otherChannel: CameraChannel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -128,21 +145,19 @@ private struct InstrumentPanel: View {
                 } else if channel.isBusy {
                     ProgressView().controlSize(.small).accessibilityLabel("Camera busy")
                 }
-                if let capture = lab.lastCaptures[role] {
+                if !channel.isBusy, let capture = lab.lastCaptures[role] {
                     Button("Reveal latest JPEG", systemImage: "folder") { lab.reveal(role) }
                         .labelStyle(.iconOnly).help("Latest: \(capture.dimensions.label) · \(capture.byteCount) bytes")
                 }
-                Button("Camera settings", systemImage: "slider.horizontal.3") { showSettings.toggle() }
-                    .labelStyle(.iconOnly).help("Camera, resolution and lease access")
-                    .popover(isPresented: $showSettings) { settings.padding(18).frame(width: 370) }
+                cameraPicker
             }
-            .controlSize(.small).padding(10)
+            .padding(.horizontal, 10).padding(.vertical, 8)
             ZStack(alignment: .topTrailing) {
                 CameraPreview(session: channel.session).allowsHitTesting(false)
                 if channel.isPreviewing {
                     Button("Stop local preview", systemImage: "pause.fill") { lab.stopPreview(role) }
                         .labelStyle(.iconOnly).buttonStyle(.plain)
-                        .padding(8).background(.black.opacity(0.7), in: Circle())
+                        .frame(width: 36, height: 36).background(.black.opacity(0.7), in: Circle())
                         .foregroundStyle(.white)
                         .padding(10).help("Stop local preview")
                         .disabled(channel.isBusy)
@@ -158,14 +173,13 @@ private struct InstrumentPanel: View {
                     .help("Start local preview")
                     .disabled(channel.isBusy)
                 } else {
-                    previewOverlay(lab.cameraAuthorization == .authorized ? "Camera unavailable" : "Camera access needed",
-                                   icon: "video.slash")
+                    previewOverlay(unavailableMessage, icon: "video.slash")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
         }
-        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
     }
@@ -183,44 +197,37 @@ private struct InstrumentPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var settings: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("\(role == .board ? "Board" : "Monitor") camera").font(.headline)
-            Picker("Camera", selection: Binding<String?>(
-                get: { lab.configuration.mapping(for: role).deviceID },
-                set: { lab.assignDevice($0, to: role) }
-            )) {
-                Text("Not assigned").tag(Optional<String>.none)
-                ForEach(lab.devices, id: \.uniqueID) { device in
-                    Text(device.localizedName + " [" + String(device.uniqueID.suffix(8)) + "]")
-                        .tag(Optional(device.uniqueID))
-                }
-                if let id = lab.configuration.mapping(for: role).deviceID,
-                   !lab.devices.contains(where: { $0.uniqueID == id }) {
-                    Text("Disconnected [" + String(id.suffix(8)) + "]")
-                        .tag(Optional(id))
-                }
-            }
-            .pickerStyle(.menu)
-            .disabled(channel.isBusy)
-            Picker("Resolution", selection: Binding<PixelDimensions?>(
-                get: { lab.configuration.mapping(for: role).resolution },
-                set: { lab.chooseResolution($0, for: role) }
-            )) {
-                Text("Highest supported").tag(Optional<PixelDimensions>.none)
-                ForEach(lab.resolutions(for: role)) { dimensions in
-                    Text(dimensions.label).tag(Optional(dimensions))
-                }
-            }
-            .pickerStyle(.menu)
-            .disabled(!lab.isConnected(role) || channel.isBusy)
-            Toggle("Allow lease holder to take photos", isOn: Binding(
-                get: { lab.configuration.mapping(for: role).automationAllowed },
-                set: { lab.allowAutomation($0, for: role) }
-            ))
-            .disabled(lab.configuration.mapping(for: role).deviceID == nil)
-        }
+    private var unavailableMessage: String {
+        if lab.cameraAuthorization != .authorized { return "Camera access needed" }
+        return lab.configuration.mapping(for: role).deviceID == nil ? "No camera selected" : "Camera disconnected"
     }
+
+    private var cameraPicker: some View {
+        let devices = lab.devices
+        let selectedID = lab.configuration.mapping(for: role).deviceID
+        let otherRole: CameraRole = role == .board ? .monitor : .board
+        let otherID = lab.configuration.mapping(for: otherRole).deviceID
+        return Picker("Camera for \(role.title)", selection: Binding<String?>(
+            get: { lab.configuration.mapping(for: role).deviceID },
+            set: { lab.assignDevice($0, to: role) }
+        )) {
+            Text("None").tag(Optional<String>.none)
+            ForEach(devices, id: \.uniqueID) { device in
+                let duplicate = devices.contains { $0.uniqueID != device.uniqueID && $0.localizedName == device.localizedName }
+                Text(duplicate ? "\(device.localizedName) [\(device.uniqueID.suffix(8))]" : device.localizedName)
+                    .tag(Optional(device.uniqueID))
+                    .disabled(device.uniqueID == otherID || channel.isBusy || otherChannel.isBusy)
+            }
+            if let selectedID, !devices.contains(where: { $0.uniqueID == selectedID }) {
+                Text("Disconnected [\(selectedID.suffix(8))]").tag(Optional(selectedID)).disabled(true)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(width: 169)
+        .help("Select a camera to let the lease holder take photos. Select None to disable.")
+    }
+
 }
 
 private struct LeaseBar: View {

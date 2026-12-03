@@ -8,6 +8,23 @@ public enum CaptureFileError: Error, Equatable {
     case imageTooLarge
 }
 
+public enum HistoryJPEG: Sendable {
+    case expired
+    case available(thumbnail: CGImage?)
+
+    public static func load(at url: URL) -> Self {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .expired }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 224,
+        ] as CFDictionary
+        let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        let thumbnail = source.flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options) }
+        return .available(thumbnail: thumbnail)
+    }
+}
+
 public struct CaptureArtifact: Sendable {
     public let role: CameraRole
     public let filename: String

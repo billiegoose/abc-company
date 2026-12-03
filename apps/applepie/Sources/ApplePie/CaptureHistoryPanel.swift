@@ -56,7 +56,6 @@ struct CaptureHistoryPanel: View {
                 }
             }
         }
-        .background(.background)
     }
 
     private func historyWarning(_ message: String) -> some View {
@@ -81,10 +80,7 @@ struct CaptureHistoryPanel: View {
 
     private func photo(_ record: CaptureHistoryEntry) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: record.role == .board ? "cpu" : "display")
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
-                .accessibilityHidden(true)
+            HistoryThumbnail(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
             VStack(alignment: .leading, spacing: 5) {
                 entryHeading(record.role == .board ? "Board photo" : "Monitor photo", date: record.capturedAt)
                 if let thread = record.thread {
@@ -95,12 +91,8 @@ struct CaptureHistoryPanel: View {
                 } else if record.origin == .manual {
                     Text("Manual").font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
-                    Text("\(record.dimensions.label) · \(ByteCountFormatter.string(fromByteCount: Int64(record.byteCount), countStyle: .file))")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    HistoryReveal(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
-                }
+                Text("\(record.dimensions.label) · \(ByteCountFormatter.string(fromByteCount: Int64(record.byteCount), countStyle: .file))")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(14)
@@ -108,11 +100,19 @@ struct CaptureHistoryPanel: View {
 
     private func entryHeading(_ title: String, date: Date) -> some View {
         HStack {
-            Text(title).font(.caption).bold()
-            Spacer()
-            Text(date.formatted(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated, time: .standard))
+            Text(title).font(.caption).bold().lineLimit(1)
+            Spacer(minLength: 4)
+            Text(dateLabel(date)).lineLimit(1)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .help(date.formatted(date: .abbreviated, time: .standard))
         }
+    }
+
+    private func dateLabel(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) {
+            return date.formatted(date: .omitted, time: .standard)
+        }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
     private func threadLink(_ thread: LeaseDisplay) -> some View {
@@ -134,34 +134,57 @@ struct CaptureHistoryPanel: View {
     }
 }
 
-private struct HistoryReveal: View {
+private struct HistoryThumbnail: View {
     let lab: LabModel
     let path: String
     let latestCapture: UUID?
-    @State private var available: Bool?
+    @State private var jpeg: HistoryJPEG?
     @State private var revealing = false
 
     var body: some View {
         Group {
-            switch available {
-            case .some(true):
-                Button("Reveal JPEG", systemImage: "folder") {
+            switch jpeg {
+            case .available(let thumbnail):
+                Button {
                     revealing = true
                     Task {
-                        available = await lab.revealJPEG(at: path)
+                        if !(await lab.revealJPEG(at: path)) { jpeg = .expired }
                         revealing = false
                     }
+                } label: {
+                    if let thumbnail {
+                        Image(decorative: thumbnail, scale: 1)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 74, height: 54)
+                    } else {
+                        placeholder("folder")
+                    }
                 }
-                .labelStyle(.iconOnly).help("Reveal JPEG in Finder").disabled(revealing)
-            case .some(false):
-                Text("JPEG expired").foregroundStyle(.tertiary).font(.caption)
-            case .none:
-                ProgressView().controlSize(.mini).accessibilityLabel("Checking JPEG")
+                .buttonStyle(.plain).help("Reveal JPEG in Finder")
+                .accessibilityLabel("Reveal JPEG in Finder").disabled(revealing)
+            case .expired:
+                VStack(spacing: 3) {
+                    Image(systemName: "clock")
+                    Text("Expired").font(.caption2)
+                }
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("JPEG expired").help("JPEG expired")
+            case nil:
+                ProgressView().controlSize(.small).accessibilityLabel("Loading thumbnail")
             }
         }
+        .frame(width: 74, height: 54)
+        .background(Color.primary.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
         .task(id: latestCapture) {
-            let result = await lab.isJPEGAvailable(at: path)
-            if !Task.isCancelled { available = result }
+            let result = await lab.historyJPEG(at: path)
+            if !Task.isCancelled { jpeg = result }
         }
+    }
+
+    private func placeholder(_ symbol: String) -> some View {
+        Image(systemName: symbol).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

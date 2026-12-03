@@ -45,19 +45,13 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         let session: AVCaptureSession
         let output: AVCaptureVideoDataOutput
         let deviceID: String
-        let resolution: PixelDimensions?
         let startedAt = ContinuousClock.now
 
         init(session: AVCaptureSession, output: AVCaptureVideoDataOutput,
-             deviceID: String, resolution: PixelDimensions?) {
+             deviceID: String) {
             self.session = session
             self.output = output
             self.deviceID = deviceID
-            self.resolution = resolution
-        }
-
-        func matches(_ deviceID: String, _ resolution: PixelDimensions?) -> Bool {
-            self.deviceID == deviceID && self.resolution == resolution
         }
     }
 
@@ -87,22 +81,22 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    func startPreview(deviceID: String, resolution: PixelDimensions?) async throws {
+    func startPreview(deviceID: String) async throws {
         try checkAvailable()
         isTransitioning = true
         defer {
             isTransitioning = false
             stopRequested = false
         }
-        try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
+        try await prepareOperatorPreview(deviceID: deviceID)
     }
 
-    private func openStream(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline? = nil) async throws -> Stream {
+    private func openStream(deviceID: String, budget: CaptureDeadline? = nil) async throws -> Stream {
         status = "Starting camera…"
         do {
             return try await worker.run { [self] in
                 try budget?.check()
-                return try makeStream(deviceID: deviceID, resolution: resolution, budget: budget)
+                return try makeStream(deviceID: deviceID, budget: budget)
             }
         } catch {
             if error is CameraQuiescenceError { unresolved = true }
@@ -111,22 +105,22 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    private nonisolated func makeStream(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline?) throws -> Stream {
+    private nonisolated func makeStream(deviceID: String, budget: CaptureDeadline?) throws -> Stream {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
             throw CameraCaptureError(message: "macOS Camera access has not been granted to A.P.P.L.E.P.I.E.")
         }
         guard let device = Self.connectedDevices().first(where: { $0.uniqueID == deviceID }) else {
             throw CameraCaptureError(message: "Assigned camera is disconnected")
         }
-        let chosenResolution = resolution ?? Self.resolutions(for: device).last
-        guard let chosenResolution, chosenResolution.isReasonable else {
+        let chosenResolution = Self.resolutions(for: device).last
+        guard let chosenResolution else {
             throw CameraCaptureError(message: "No supported video-preview resolution")
         }
         guard let format = device.formats.first(where: { format in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             return Int(size.width) == chosenResolution.width && Int(size.height) == chosenResolution.height
         }) else {
-            throw CameraCaptureError(message: "Selected resolution is no longer supported by this camera")
+            throw CameraCaptureError(message: "Highest resolution is no longer supported by this camera")
         }
 
         do { try device.lockForConfiguration() }
@@ -161,12 +155,12 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
 
         // Start only after an explicit UI or admitted capture action.
         captureSession.startRunning()
-        let stream = Stream(session: captureSession, output: frames, deviceID: deviceID, resolution: resolution)
+        let stream = Stream(session: captureSession, output: frames, deviceID: deviceID)
         let actual = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
         guard captureSession.isRunning,
               Int(actual.width) == chosenResolution.width, Int(actual.height) == chosenResolution.height else {
             let message = captureSession.isRunning
-                ? "macOS changed the webcam format; selected preview resolution is unavailable"
+                ? "macOS changed the webcam format; the highest preview resolution is unavailable"
                 : "Camera did not start"
             try stopAndDrain(stream)
             throw CameraCaptureError(message: message)
@@ -200,11 +194,11 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         try await closeStream(preview)
     }
 
-    private func prepareOperatorPreview(deviceID: String, resolution: PixelDimensions?) async throws {
-        if preview?.matches(deviceID, resolution) == true { return }
+    private func prepareOperatorPreview(deviceID: String) async throws {
+        if preview?.deviceID == deviceID { return }
         try await closePreview()
         guard !stopRequested else { throw CameraCaptureError(message: "Preview cancelled") }
-        let stream = try await openStream(deviceID: deviceID, resolution: resolution)
+        let stream = try await openStream(deviceID: deviceID)
         if stopRequested {
             try await closeStream(stream)
             throw CameraCaptureError(message: "Preview cancelled")
@@ -245,7 +239,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         guard !isBusy else { throw CameraCaptureError(message: "The camera is busy") }
     }
 
-    func capture(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline? = nil) async throws -> Data {
+    func capture(deviceID: String, budget: CaptureDeadline? = nil) async throws -> Data {
         try checkAvailable()
         isCapturing = true
         defer {
@@ -260,14 +254,14 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             try budget?.check()
             if let budget {
                 if let preview {
-                    guard preview.matches(deviceID, resolution) else {
+                    guard preview.deviceID == deviceID else {
                         throw CameraCaptureError(message: "The operator preview uses a different camera configuration")
                     }
                 } else {
-                    ownedStream = try await openStream(deviceID: deviceID, resolution: resolution, budget: budget)
+                    ownedStream = try await openStream(deviceID: deviceID, budget: budget)
                 }
             } else {
-                try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
+                try await prepareOperatorPreview(deviceID: deviceID)
             }
             guard !captureCancelled, let stream = ownedStream ?? preview else {
                 throw CameraCaptureError(message: "Capture cancelled")

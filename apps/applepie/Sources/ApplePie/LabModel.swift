@@ -34,7 +34,6 @@ final class LabModel: ObservableObject {
     private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
-    private var automatedCaptureRole: CameraRole?
     private var deviceObservers: [NSObjectProtocol] = []
 
     private let preview: Bool
@@ -57,7 +56,7 @@ final class LabModel: ObservableObject {
         fileStore = try? CaptureFileStore.defaultStore()
         historyStore = try? CaptureHistoryStore.defaultStore()
         do {
-            configuration = try settingsStore?.load() ?? AppConfiguration()
+            configuration = try settingsStore?.load().usingCameraSelections() ?? AppConfiguration()
         } catch {
             configuration = AppConfiguration() // Corrupt settings must never grant automation.
             notice = "Could not load settings: \(error.localizedDescription). Automation is disabled."
@@ -115,12 +114,6 @@ final class LabModel: ObservableObject {
             .status(for: role, configuration: configuration) == .available
     }
 
-    func resolutions(for role: CameraRole) -> [PixelDimensions] {
-        guard let id = configuration.mapping(for: role).deviceID,
-              let device = devices.first(where: { $0.uniqueID == id }) else { return [] }
-        return CameraChannel.resolutions(for: device)
-    }
-
     func askForCameraPermission() {
         guard !preview else { return }
         Task {
@@ -132,42 +125,23 @@ final class LabModel: ObservableObject {
     }
 
     func assignDevice(_ deviceID: String?, to role: CameraRole) {
-        guard !boardChannel.isBusy, !monitorChannel.isBusy else { return }
+        guard configuration.mapping(for: role).deviceID != deviceID else { return }
+        if let deviceID {
+            guard !boardChannel.isBusy, !monitorChannel.isBusy,
+                  devices.contains(where: { $0.uniqueID == deviceID }) else { return }
+        }
         do {
             let inventory = DeviceInventory(deviceIDs: Set(devices.map(\.uniqueID)))
             let updated = try inventory.assigning(deviceID, to: role, in: configuration)
             guard let settingsStore else { throw CameraCaptureError(message: "Settings storage is unavailable") }
             try settingsStore.save(updated)
-            channel(for: role).stop()
             configuration = updated
-            notice = "Camera assignment saved for \(role.title). Automation approval was reset if the camera changed."
+            channel(for: role).stop()
+            notice = deviceID == nil
+                ? "\(role.title) camera cleared"
+                : "Lease holder can take photos of the \(role.title)"
         } catch {
             notice = "Cannot assign camera: \(error.localizedDescription)"
-        }
-    }
-
-    func chooseResolution(_ resolution: PixelDimensions?, for role: CameraRole) {
-        guard !channel(for: role).isBusy else { return }
-        var updated = configuration
-        updated.update(role) { $0.resolution = resolution }
-        save(updated)
-        channel(for: role).stop()
-    }
-
-    func allowAutomation(_ allowed: Bool, for role: CameraRole) {
-        if !allowed && automatedCaptureRole == role { channel(for: role).cancelCapture() }
-        var updated = configuration
-        updated.update(role) { $0.automationAllowed = allowed && $0.deviceID != nil }
-        save(updated)
-    }
-
-    private func save(_ updated: AppConfiguration) {
-        do {
-            guard let settingsStore else { throw CameraCaptureError(message: "Settings storage is unavailable") }
-            try settingsStore.save(updated)
-            configuration = updated
-        } catch {
-            notice = "Settings could not be saved: \(error.localizedDescription)"
         }
     }
 
@@ -178,9 +152,7 @@ final class LabModel: ObservableObject {
                 return
             }
             do {
-                try await channel(for: role).startPreview(
-                    deviceID: id, resolution: configuration.mapping(for: role).resolution
-                )
+                try await channel(for: role).startPreview(deviceID: id)
                 notice = "Live preview started for \(role.title) (local display only)"
             } catch {
                 notice = error.localizedDescription
@@ -243,8 +215,6 @@ final class LabModel: ObservableObject {
             return .failure("capture_busy", "Another still capture is already underway", camera: request.camera)
         }
         notice = "● AUTOMATED CAPTURE REQUESTED: \(request.camera.rawValue)"
-        automatedCaptureRole = request.camera
-        defer { automatedCaptureRole = nil }
         do {
             let artifact = try await performCapture(
                 request.camera, origin: .pgc, session: request.session, thread: request.thread, budget: budget
@@ -279,8 +249,7 @@ final class LabModel: ObservableObject {
         notice = "● CAPTURING \(role.rawValue.uppercased())"
         defer { activeCapture = nil }
         let channel = channel(for: role)
-        let resolution = configuration.mapping(for: role).resolution
-        let bytes = try await channel.capture(deviceID: mappingID, resolution: resolution, budget: budget)
+        let bytes = try await channel.capture(deviceID: mappingID, budget: budget)
         notice = "Saving \(role.rawValue) photo…"
         let (artifact, record, warning) = try await storageWorker.run { [historyStore] in
             try budget?.check()
@@ -310,6 +279,10 @@ final class LabModel: ObservableObject {
 
     func isJPEGAvailable(at path: String) async -> Bool {
         (try? await metadataWorker.run { FileManager.default.fileExists(atPath: path) }) ?? false
+    }
+
+    func historyJPEG(at path: String) async -> HistoryJPEG {
+        (try? await metadataWorker.run { HistoryJPEG.load(at: URL(fileURLWithPath: path)) }) ?? .expired
     }
 
     @discardableResult

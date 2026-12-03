@@ -18,12 +18,9 @@ public struct DeviceInventory: Sendable {
 
     public func assigning(_ deviceID: String?, to role: CameraRole, in config: AppConfiguration) throws -> AppConfiguration {
         var updated = config
-        updated.update(role) { mapping in
-            if mapping.deviceID != deviceID {
-                mapping.deviceID = deviceID
-                mapping.resolution = nil
-                mapping.automationAllowed = false // A new device must be explicitly approved again.
-            }
+        updated.update(role) {
+            // Selection is the explicit opt-in for the current lease holder.
+            $0 = CameraMapping(deviceID: deviceID, automationAllowed: deviceID != nil)
         }
         try updated.validate()
         return updated
