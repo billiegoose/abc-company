@@ -22,7 +22,7 @@ public enum LocalSocketError: Error, LocalizedError {
 /// A local, one-request-per-connection JSON-line socket. Never opens cameras itself.
 public final class LocalCaptureSocket: @unchecked Sendable {
     /// Return after capture work has drained. Throw if quiescence cannot be confirmed.
-    public typealias Handler = @Sendable (CaptureRequest) async throws -> CaptureResponse
+    public typealias Handler = @Sendable (CaptureRequest, CaptureDeadline) async throws -> CaptureResponse
 
     public let socketURL: URL
     public let leases: LocalLeaseCoordinator

@@ -48,8 +48,12 @@ when polling for checkout. Give every new checkout a fresh random ID.
 Retired IDs are rejected for the lifetime of the current broker process.
 After a restart, read status and use the new checkout epoch and a fresh ID.
 Refresh a waiting ticket before its 30-second expiry. Start a fresh checkout
-if the ticket expires. The per-camera allowlist and macOS permission also apply to `capture`. Automated capture stops and
-drains any stream it opens before releasing the interlock. An existing
+if the ticket expires. The per-camera allowlist and macOS permission also
+apply to `capture`. The broker's 20-second budget starts at admission and
+covers startup, warm-up, frame acquisition, and saving. A startup that
+exhausts the budget skips frame acquisition. The broker keeps the interlock
+while camera cleanup or an already-started save finishes. Automated capture
+stops and drains any stream it opens before releasing the interlock. An existing
 matching operator preview can supply the frame and stays active. If cleanup
 cannot be confirmed, the operation remains unresolved. Version 1 and 2
 capture callers receive `lease_required` and must upgrade before they can capture.

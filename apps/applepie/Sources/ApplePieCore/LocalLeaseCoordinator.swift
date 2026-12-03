@@ -157,7 +157,10 @@ public actor LocalLeaseCoordinator {
                     let result: CaptureResponse
                     let overdue: Bool
                     do {
-                        result = try await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
+                        let deadline = CaptureDeadline(end: admitted.handle.deadline, now: now)
+                        result = try await capture(
+                            .init(version: LeaseRequest.version, camera: camera, session: request.session), deadline
+                        )
                         overdue = isOverdue(admitted)
                         try finish(admitted)
                     } catch {

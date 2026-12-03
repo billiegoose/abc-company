@@ -23,6 +23,7 @@ final class LabModel: ObservableObject {
     private let settingsStore: ConfigurationStore?
     private let fileStore: CaptureFileStore?
     private let historyStore: CaptureHistoryStore?
+    private let storageWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-storage")
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
     private var automatedCaptureRole: CameraRole?
@@ -188,7 +189,7 @@ final class LabModel: ObservableObject {
         }
     }
 
-    private func performAutomatedRequest(_ request: CaptureRequest) async throws -> CaptureResponse {
+    private func performAutomatedRequest(_ request: CaptureRequest, budget: CaptureDeadline) async throws -> CaptureResponse {
         notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
         if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
@@ -208,7 +209,7 @@ final class LabModel: ObservableObject {
         automatedCaptureRole = request.camera
         defer { automatedCaptureRole = nil }
         do {
-            let artifact = try await performCapture(request.camera, origin: .pgc, session: request.session)
+            let artifact = try await performCapture(request.camera, origin: .pgc, session: request.session, budget: budget)
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"
             return artifact.response
@@ -221,7 +222,9 @@ final class LabModel: ObservableObject {
         }
     }
 
-    private func performCapture(_ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil) async throws -> CaptureArtifact {
+    private func performCapture(
+        _ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil, budget: CaptureDeadline? = nil
+    ) async throws -> CaptureArtifact {
         guard activeCapture == nil else { throw CameraCaptureError(message: "Another capture is already in progress") }
         guard cameraAuthorization == .authorized,
               AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
@@ -237,19 +240,26 @@ final class LabModel: ObservableObject {
         defer { activeCapture = nil }
         let channel = channel(for: role)
         let resolution = configuration.mapping(for: role).resolution
-        let bytes = try await channel.capture(deviceID: mappingID, resolution: resolution, automated: origin == .pgc)
-        let artifact = try fileStore.saveJPEG(bytes, role: role)
-        let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
-        captureHistory.insert(record, at: 0)
-        do {
-            guard let historyStore else { throw CameraCaptureError(message: "Capture history storage is unavailable") }
-            try historyStore.append(record)
-            historyWarning = nil
-        } catch {
-            historyWarning = "Photo saved but history could not be persisted: \(error.localizedDescription)"
+        let bytes = try await channel.capture(deviceID: mappingID, resolution: resolution, budget: budget)
+        notice = "Saving \(role.rawValue) photo…"
+        let (artifact, record, warning) = try await storageWorker.run { [historyStore] in
+            try budget?.check()
+            let artifact = try fileStore.saveJPEG(bytes, role: role)
+            let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
+            let warning: String?
+            do {
+                guard let historyStore else { throw CameraCaptureError(message: "Capture history storage is unavailable") }
+                try historyStore.append(record)
+                warning = nil
+            } catch {
+                warning = "Photo saved but history could not be persisted: \(error.localizedDescription)"
+            }
+            // Retire old JPEGs after recording the newly saved capture.
+            try? fileStore.purgeOlderThan(Date().addingTimeInterval(-10 * 60))
+            return (artifact, record, warning)
         }
-        // Old images are short-lived; newly saved images remain available for the handoff.
-        try? fileStore.purgeOlderThan(Date().addingTimeInterval(-10 * 60))
+        captureHistory.insert(record, at: 0)
+        historyWarning = warning
         return artifact
     }
 
@@ -270,9 +280,9 @@ final class LabModel: ObservableObject {
     private func startSocket() {
         do {
             let url = try LocalCaptureSocket.defaultSocketURL()
-            let server = LocalCaptureSocket(socketURL: url) { [weak self] request in
+            let server = LocalCaptureSocket(socketURL: url) { [weak self] request, budget in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
-                return try await self.performAutomatedRequest(request)
+                return try await self.performAutomatedRequest(request, budget: budget)
             }
             try server.start()
             socket = server

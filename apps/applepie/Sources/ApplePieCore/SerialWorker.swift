@@ -1,10 +1,12 @@
 import Dispatch
 
-/// Serializes synchronous camera configuration, startup and teardown away from the UI.
-public final class CameraWorker: Sendable {
-    private let queue = DispatchQueue(label: "com.ananabanana.APPLEPIE.camera")
+/// Runs synchronous work serially without blocking the caller's actor.
+public final class SerialWorker: Sendable {
+    private let queue: DispatchQueue
 
-    public init() {}
+    public init(label: String) {
+        queue = DispatchQueue(label: label)
+    }
 
     public func run<Value: Sendable>(_ work: @Sendable @escaping () throws -> Value) async throws -> Value {
         try await withCheckedThrowingContinuation { continuation in

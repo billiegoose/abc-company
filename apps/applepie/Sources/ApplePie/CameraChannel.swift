@@ -25,7 +25,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     var isPreviewing: Bool { session != nil }
     var isBusy: Bool { isCapturing || isTransitioning }
 
-    private nonisolated let worker = CameraWorker()
+    private nonisolated let worker = SerialWorker(label: "com.ananabanana.APPLEPIE.camera")
     private nonisolated let frameQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames")
     private var preview: Stream?
     private var unresolved = false
@@ -96,11 +96,12 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
     }
 
-    private func openStream(deviceID: String, resolution: PixelDimensions?) async throws -> Stream {
+    private func openStream(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline? = nil) async throws -> Stream {
         status = "Starting camera…"
         do {
             return try await worker.run { [self] in
-                try makeStream(deviceID: deviceID, resolution: resolution)
+                try budget?.check()
+                return try makeStream(deviceID: deviceID, resolution: resolution, budget: budget)
             }
         } catch {
             if error is CameraQuiescenceError { unresolved = true }
@@ -109,7 +110,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    private nonisolated func makeStream(deviceID: String, resolution: PixelDimensions?) throws -> Stream {
+    private nonisolated func makeStream(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline?) throws -> Stream {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
             throw CameraCaptureError(message: "macOS Camera access has not been granted to A.P.P.L.E.P.I.E.")
         }
@@ -153,8 +154,9 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             throw CameraCaptureError(message: "Cannot create webcam frame output")
         }
         captureSession.addOutput(frames)
-        frames.setSampleBufferDelegate(self, queue: frameQueue)
         captureSession.commitConfiguration()
+        try budget?.check()
+        frames.setSampleBufferDelegate(self, queue: frameQueue)
 
         // Start only after an explicit UI or admitted capture action.
         captureSession.startRunning()
@@ -242,7 +244,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         guard !isBusy else { throw CameraCaptureError(message: "The camera is busy") }
     }
 
-    func capture(deviceID: String, resolution: PixelDimensions?, automated: Bool = false) async throws -> Data {
+    func capture(deviceID: String, resolution: PixelDimensions?, budget: CaptureDeadline? = nil) async throws -> Data {
         try checkAvailable()
         isCapturing = true
         defer {
@@ -254,13 +256,14 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         var ownedStream: Stream?
         let result: Result<Data, Error>
         do {
-            if automated {
+            try budget?.check()
+            if let budget {
                 if let preview {
                     guard preview.matches(deviceID, resolution) else {
                         throw CameraCaptureError(message: "The operator preview uses a different camera configuration")
                     }
                 } else {
-                    ownedStream = try await openStream(deviceID: deviceID, resolution: resolution)
+                    ownedStream = try await openStream(deviceID: deviceID, resolution: resolution, budget: budget)
                 }
             } else {
                 try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
@@ -268,7 +271,8 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             guard !captureCancelled, let stream = ownedStream ?? preview else {
                 throw CameraCaptureError(message: "Capture cancelled")
             }
-            result = .success(try await captureFrame(startedAt: stream.startedAt))
+            let frameBudget = budget ?? CaptureDeadline(timeout: .seconds(CaptureProtocol.captureTimeout))
+            result = .success(try await captureFrame(startedAt: stream.startedAt, budget: frameBudget))
         } catch {
             result = .failure(error)
         }
@@ -282,13 +286,17 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         if stopRequested { try await closePreview() }
         let bytes = try result.get()
         guard !captureCancelled else { throw CameraCaptureError(message: "Capture cancelled") }
+        try budget?.check()
         return bytes
     }
 
-    private func captureFrame(startedAt: ContinuousClock.Instant) async throws -> Data {
+    private func captureFrame(startedAt: ContinuousClock.Instant, budget: CaptureDeadline) async throws -> Data {
         // A newly started webcam needs a moment for auto-exposure.
         let age = startedAt.duration(to: .now)
-        let remaining = Duration.milliseconds(1500) - age
+        let warmup = max(.zero, .milliseconds(1500) - age)
+        let timeLeft = budget.remaining
+        guard timeLeft > warmup else { throw CaptureDeadline.Expired() }
+        let frameDeadline = ContinuousClock.now.advanced(by: timeLeft)
         status = "● CAPTURING PREVIEW FRAME"
         captureSequence &+= 1
         let sequence = captureSequence
@@ -296,19 +304,19 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         return try await withCheckedThrowingContinuation { continuation in
             pending = continuation
             deadline = Task { @MainActor [weak self] in
-                do { try await Task.sleep(for: .seconds(CaptureProtocol.captureTimeout)) }
+                do { try await Task.sleep(until: frameDeadline, clock: .continuous) }
                 catch { return }
-                self?.finish(.failure(CameraCaptureError(message: "Preview frame capture timed out")))
+                self?.finish(.failure(CaptureDeadline.Expired()))
             }
-            if remaining > .zero {
+            if warmup > .zero {
                 warmupTimer = Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: remaining) }
+                    do { try await Task.sleep(until: startedAt.advanced(by: .milliseconds(1500)), clock: .continuous) }
                     catch { return }
                     guard let self, self.pending != nil, self.activeSequence == sequence else { return }
-                    self.frameLatch.arm(request: sequence)
+                    self.frameLatch.arm(request: sequence, deadline: budget)
                 }
             } else {
-                frameLatch.arm(request: sequence)
+                frameLatch.arm(request: sequence, deadline: budget)
             }
         }
     }
