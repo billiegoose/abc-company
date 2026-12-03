@@ -194,8 +194,14 @@ final class LabModel: ObservableObject {
         channel.stop()
     }
 
+    func canTakeManualPhoto(_ role: CameraRole) -> Bool {
+        cameraAuthorization == .authorized && isConnected(role) && activeCapture == nil
+    }
+
     func takeManualPhoto(_ role: CameraRole) {
         Task {
+            let channel = channel(for: role)
+            guard canTakeManualPhoto(role), !channel.isBusy, !channel.needsRecovery else { return }
             do {
                 let artifact = try await performCapture(role)
                 lastCaptures[role] = artifact

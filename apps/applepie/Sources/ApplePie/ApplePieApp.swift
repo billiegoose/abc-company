@@ -13,6 +13,29 @@ struct APPLEPIEApp: App {
                 .frame(minWidth: 760, minHeight: 640)
         }
         .defaultSize(width: 860, height: 740)
+        .commands {
+            CameraCommands(lab: lab, board: lab.boardChannel, monitor: lab.monitorChannel)
+        }
+    }
+}
+
+private struct CameraCommands: Commands {
+    @ObservedObject var lab: LabModel
+    @ObservedObject var board: CameraChannel
+    @ObservedObject var monitor: CameraChannel
+
+    var body: some Commands {
+        CommandMenu("Camera") {
+            capture(.board, channel: board)
+            capture(.monitor, channel: monitor)
+        }
+    }
+
+    private func capture(_ role: CameraRole, channel: CameraChannel) -> some View {
+        Button(role == .board ? "Save Board JPEG" : "Save Monitor JPEG") {
+            lab.takeManualPhoto(role)
+        }
+        .disabled(!lab.canTakeManualPhoto(role) || channel.isBusy || channel.needsRecovery)
     }
 }
 
