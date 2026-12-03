@@ -5,6 +5,7 @@ PyFtdi owns USB throughout programming; openFPGALoader uses a protected local
 XVC relay. This module has no asset-format, flash-address or video knowledge.
 """
 from contextlib import contextmanager
+from threading import Lock
 import time
 
 from applepie import (confirm_cleanup, mark_uncertain, operation, remaining,
@@ -23,6 +24,8 @@ class Mailbox:
     def __init__(self, serial=None):
         self.serial = serial
         self._flash_command = None
+        self._connection = None
+        self._entry_lock = Lock()
 
     @contextmanager
     def _connected(self):
@@ -37,11 +40,22 @@ class Mailbox:
                     mark_uncertain()
 
     def __enter__(self):
-        self._connection = self._connected()
-        return self._connection.__enter__()
+        if not self._entry_lock.acquire(blocking=False):
+            raise FPGAToolError('live-flash mailbox is already open')
+        try:
+            self._connection = self._connected()
+            return self._connection.__enter__()
+        except BaseException:
+            self._connection = None
+            self._entry_lock.release()
+            raise
 
     def __exit__(self, *args):
-        return self._connection.__exit__(*args)
+        try:
+            return self._connection.__exit__(*args)
+        finally:
+            self._connection = None
+            self._entry_lock.release()
 
     def _open(self):
         try:

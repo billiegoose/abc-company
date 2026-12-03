@@ -205,14 +205,18 @@ After a successful build:
   --expected ".............................." --observe-seconds 900 --persistent
 ```
 
-Deployment uses the sibling fpgatool's `program-data` command to program and
-verify the reserved data area. It first loads the new hardware into volatile
+Deployment requires [APPLEPIE checkout](../../../../../tools/fpgatool/docs/applepie-lease.md)
+and separate permission for persistent writes. A single admission covers all
+stages and includes the requested UART observation windows plus ten minutes for
+programming and cleanup. The observation windows may total up to 3000 seconds.
+Deployment uses fpgatool to program and verify the reserved data area. It first loads the new hardware into volatile
 SRAM and waits for the requested raw output without sending UART commands. After that
 check does `--persistent` program and verify the FPGA configuration flash and test
 startup and a separate reset from flash. Power removal/reconnection is a further
 physical check; a JTAG-triggered configuration reset is not a power-cycle test.
-On failure the script restores the qualified debug image in SRAM; the receipt
-records which flash operations had already completed.
+After an admitted failure, the script can restore the qualified debug image in
+SRAM while the operation still permits hardware work. The receipt records the
+completed flash stages and any restoration error.
 
 A serial terminal is optional for observing program output; the program does not
 need one attached. Default board serial is `210183735787`, with UART device

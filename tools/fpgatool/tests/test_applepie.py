@@ -327,6 +327,47 @@ class BrokerTests(unittest.TestCase):
                     pass
         self.assertTrue(self.lock.exists())
 
+    def test_mailbox_reentry_preserves_original_handle_until_finish(self):
+        self.checkout()
+        mailbox = Mailbox()
+        engine = Mock()
+
+        def open_engine():
+            mailbox.engine = engine
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                engine.close.assert_called_once_with(freeze=True)
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        with patch.object(mailbox, '_open', side_effect=open_engine) as opened:
+            with mailbox:
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'already open'):
+                    with mailbox:
+                        self.fail('opened the same mailbox twice')
+                self.assertIs(mailbox.engine, engine)
+                engine.close.assert_not_called()
+            opened.assert_called_once()
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertIsNone(mailbox._connection)
+        self.assertFalse(self.lock.exists())
+
+    def test_mailbox_can_be_reused_after_failed_entry(self):
+        self.checkout()
+        mailbox = Mailbox()
+        with (patch.object(mailbox, '_open', side_effect=[OSError('open failed'), None]),
+              patch.object(mailbox, '_close') as close):
+            with self.assertRaisesRegex(OSError, 'open failed'):
+                with mailbox:
+                    pass
+            self.assertIsNone(mailbox._connection)
+            with mailbox:
+                pass
+        close.assert_called_once()
+        self.assertIsNone(mailbox._connection)
+        self.assertFalse(self.lock.exists())
+
     def test_unconfirmed_mailbox_close_does_not_finish_admission(self):
         self.checkout()
         with (patch.object(Mailbox, '_open'),
