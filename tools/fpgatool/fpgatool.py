@@ -8,6 +8,7 @@ stays on the host so USB/JTAG passthrough is not part of the build environment.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import os
 import re
@@ -287,13 +288,27 @@ def cmd_build(args: argparse.Namespace) -> Path:
     if board["backend"]["type"] != "pipelinec-openxc7":
         raise FPGAToolError(f"unsupported backend type: {board['backend']['type']}")
 
+    out_dir = build_dir(args.board, source)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Keep the lock inode in place. Removing it could split concurrent openers
+    # across two inodes and let both mutate the same legacy build directory.
+    with (out_dir / ".build.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise FPGAToolError(f"another build owns {out_dir}") from exc
+        return build_legacy_locked(args, source, board, out_dir)
+
+
+def build_legacy_locked(args, source, board, out_dir):
+    from netlist_compression import capture_reservation, compress_retained_netlists
+
+    reservation = capture_reservation(ROOT.parent.parent)
     print("Preparing toolchain...")
     ensure_podman()
     ensure_nix_volume()
     pipelinec_dir = ensure_pipelinec()
 
-    out_dir = build_dir(args.board, source)
-    out_dir.mkdir(parents=True, exist_ok=True)
     final_bit = bitstream_path(args.board, source)
     if final_bit.exists():
         final_bit.unlink()
@@ -325,6 +340,7 @@ def cmd_build(args: argparse.Namespace) -> Path:
         raise FPGAToolError(f"PipelineC completed without producing expected bitstream: {generated}")
     validate_final_timing(out_dir / "pipelinec" / "top" / "open_tools_final.log")
     shutil.copy2(generated, final_bit)
+    compress_retained_netlists(out_dir, reservation)
     print(f"✓ Built {final_bit.relative_to(ROOT)}")
     return final_bit
 

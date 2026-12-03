@@ -109,16 +109,20 @@ class QualificationTests(unittest.TestCase):
             q.verify_qualification(tool, self.sim, one)
 
     def test_empty_board_check_is_not_applicable(self):
-        with patch.object(q.targets, 'build_target', side_effect=ValueError('fail')):
-            _, data = q.qualify_one(tool, self.blink)
+        owner = 'a'*64
+        with patch.object(q.targets, 'build_target', side_effect=ValueError('fail')) as builder:
+            _, data = q.qualify_one(tool, self.blink, capacity_owner_sha256=owner)
+        self.assertEqual(builder.call_args.args[1].capacity_owner_sha256, owner)
         self.assertEqual(data['behavioral']['status'], 'not-applicable')
         self.assertEqual(data['physical']['tests']['blink-visible']['status'], 'pending')
 
     def test_matrix_continues_after_failure(self):
         rows = [self.root/'one', {'build':{'status':'failed'},'behavioral':{'status':'not-applicable'},'physical':{'status':'pending'},'finished_at':'now'}]
         with patch.object(q, 'capacity_guard'), patch.object(q, 'select', return_value=[self.blink,self.sim]), patch.object(q, 'qualify_one', side_effect=[ValueError('first'), tuple(rows)]) as runner:
-            self.assertEqual(q.matrix(tool, Namespace(target=None, project='fpgatool', all_targets=False, build_manifest=None)), 1)
+            self.assertEqual(q.matrix(tool, Namespace(target=None, project='fpgatool', all_targets=False,
+                                                      build_manifest=None, capacity_owner_sha256='a'*64)), 1)
         self.assertEqual(runner.call_count, 2)
+        self.assertEqual([call.kwargs['capacity_owner_sha256'] for call in runner.call_args_list], ['a'*64]*2)
         matrix = next((self.root/'build'/'qualification-matrices').rglob('matrix.json'))
         self.assertEqual(len(json.loads(matrix.read_text())['targets']), 2)
 

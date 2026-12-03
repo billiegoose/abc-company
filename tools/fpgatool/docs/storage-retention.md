@@ -65,3 +65,67 @@ Historical evidence deletion is distinct from cache eviction. Require explicit o
 Retire experiments by preserving source/unique findings and recording final outcome and owner release; only expire eligible attempts and caches. Retire backends by preserving exact pins, recipes and definitive results, including Asgard's independent backend, and checking all dependencies before reclaiming installed closures or VM images. Retire completed worktrees by verifying committed/archived source, transferring evidence custody with hash checks, updating registry references and releasing cache/active leases before authorized removal. Never remove the only copy of evidence or duplicate every cache for handoff.
 
 The original inventory exceeded the superseded 40 GB total cap. Task 2 subsequently established the operator-approved provisional fixed baseline; see the inventory addendum. The revised cap is not a rolling allowance and does not waive admission. Task 2 has a separately authorized single bounded HDL regression under the shared lease; this policy revision does not acquire that lease, admit another operation, authorize cleanup or alter the active reservation. Exact cache/install attribution remains incomplete, but conservative inclusive accounting can support bounded admissions when its coverage is established.
+
+## Transparent netlist compression
+
+On macOS APFS, successful `./fpga build` runs compress retained implementation
+netlists with [Applesauce](https://github.com/dr-emann/applesauce). Install it with
+`brew install Dr-Emann/homebrew-tap/applesauce`. Include temporary copies in the
+build's existing peak capacity reservation. In the admitted `owner.txt` JSON
+record, use `"decision": "admitted"`, the resolved absolute worktree path in
+`workspace`, and the measured host availability and admitted peak in
+`host_available_bytes` and `peak_bytes`. Keep the rest of the admission
+record described above. Builds use the matching reservation automatically.
+`./fpga qualify` passes its existing verified lease identity to its build.
+
+Each copy must fit within the unspent peak on the measured host volume and
+above its free-space floor. The required space is twice the larger of the
+logical and allocated size of the netlist, plus 1 MiB. The compressor holds a
+host-wide lock from before measuring scratch space until staged copies have
+been cleaned up. If a competing build already holds the scratch lock,
+compression skips with a diagnostic. Keep the `build-capacity.scratch.lock`
+file beside the lease so future builds lock the same inode.
+
+A successful replacement preserves the file's path, bytes, owner, mode, ACL,
+application attributes and access and modification timestamps. The build prints
+the allocated bytes before and after each replacement. A failed compression
+leaves the original artifact available, and failed builds retain their
+intermediates for diagnosis.
+
+### macOS verification, 2026-12-03 UTC
+
+On macOS 26.7.3 with APFS and Applesauce 0.5.30, `./fpga build --target
+fpgatool/vga-480p-bars` at `805f8a2` passed its implementation checks with
+zero hold violations. Attempt
+`fpgatool_vga_480p_bars_20261203_035534_e853a1e298104f94bfda31f7c7d36d7e`
+used 128,000,000 bytes of scratch allowance within its shared capacity
+reservation. Allocations are measured as `st_blocks * 512`.
+
+| Artifact | Allocated bytes before | Allocated bytes after |
+| --- | ---: | ---: |
+| `pipelinec/top/top.json` | 29,364,224 | 2,101,248 |
+| `pipelinec/top/routed.json` | 548,864 | 57,344 |
+| `pipelinec/top/top_38041768.json` | 29,736,960 | 2,101,248 |
+| `pipelinec/vga_test_bars/vga_test_bars_0CLK_b740d57f_top.json` | 29,405,184 | 2,101,248 |
+| **Build JSON total** | **89,055,232** | **6,361,088** |
+| `vga-480p.il` (separate Yosys verification output) | 32,792,576 | 2,101,248 |
+
+The compressed mapped and routed JSON matched the original manifest byte
+counts and SHA-256 digests. Pinned nextpnr rerouted the compressed
+`top.json` in place with seed 1 and the same constraints and chip database,
+writing its results to a separate directory. It reproduced FASM SHA-256
+`02fec3ff95b0758164dca19d588228b9ea86b278cfe9f7d5d6c2e99a5378453a`.
+Pinned Yosys exported RTLIL from the same JSON, then read the compressed
+RTLIL directly at its original path. Its SHA-256 matched the pre-compression
+RTLIL. All seven focused compression tests passed on the macOS host. The
+pinned Linux test runner passed its two portable tests and skipped the five
+Darwin-specific tests.
+
+The review recheck at `a62d639` ran `./fpga qualify --target
+fpgatool/blink --capacity-owner-sha256 "$lease_digest"` using the admitted
+lease record and no compression-specific environment variables. The nested
+build passed and transparently compressed four JSON netlists. They occupied
+2,990,080 allocated bytes in total and all four matched the manifest byte
+counts and SHA-256 digests. The contention test also confirmed that a second
+direct-source build cannot enter the occupied output directory during
+compression.

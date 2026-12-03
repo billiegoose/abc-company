@@ -1,13 +1,18 @@
-"""Pure host-wide FPGA capacity decision; callers own measurement and lease.
+"""Host-wide FPGA capacity checks; callers own measurement and admission.
 
 No filesystem scanning, cleanup, or process management is implicit here.
 Use fresh, conservative byte totals under the shared capacity lease. This is
 an integration contract, not a replacement for the operating procedure.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass
+import fcntl
+import hashlib
 import json
 from pathlib import Path
+import re
+import shutil
 
 CONFIG = Path(__file__).with_name("storage-policy.json")
 
@@ -68,3 +73,69 @@ def admission_failure(capacity: Capacity) -> str | None:
     if capacity.host_available_bytes - capacity.peak_additional_bytes < reserve:
         return "host free-space reserve would be breached"
     return None
+
+
+def capacity_lease_path():
+    return Path.home()/'.yardmaster/resources/abc-company/build-capacity.lock'
+
+
+def read_capacity_owner(expected_sha256=None):
+    """Read the cooperative lease snapshot and optionally check its identity."""
+    if expected_sha256 is not None and (
+            not isinstance(expected_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', expected_sha256)):
+        raise ValueError('supply the SHA-256 of the operator-held, capacity-admitted owner.txt')
+    root = capacity_lease_path()
+    owner = root/'owner.txt'
+    if not root.is_dir() or root.is_symlink() or not owner.is_file() or owner.is_symlink():
+        raise ValueError('shared build-capacity lease missing or changed')
+    content = owner.read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError('shared build-capacity lease missing or changed')
+    return content, digest
+
+
+@dataclass(frozen=True)
+class BuildReservation:
+    owner_sha256: str
+    host_available_bytes: int
+    peak_bytes: int
+    minimum_free_bytes: int
+
+    @contextmanager
+    def lock_scratch(self):
+        """Hold the shared scratch lock and hand its descriptor to writers."""
+        # Keep a stable inode beside the lease so releasing or recreating the
+        # lease directory cannot give a second compressor a different lock.
+        path = capacity_lease_path().with_suffix('.scratch.lock')
+        with path.open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError('another build is using the shared compression scratch') from exc
+            read_capacity_owner(self.owner_sha256)
+            yield lock.fileno()
+
+    def check_scratch(self, directory, required):
+        read_capacity_owner(self.owner_sha256)
+        home = Path.home()
+        if directory.stat().st_dev != home.stat().st_dev:
+            raise ValueError('no admitted scratch budget for the build volume')
+        available = shutil.disk_usage(home).free
+        growth = max(0, self.host_available_bytes - available)
+        if growth + required > self.peak_bytes or available - required < self.minimum_free_bytes:
+            raise ValueError(f'needs {required} bytes of reserved scratch space')
+
+
+def build_reservation(workspace, expected_sha256=None):
+    """Capture the admitted worktree's peak allocation before starting a build."""
+    content, digest = read_capacity_owner(expected_sha256)
+    record = json.loads(content)
+    if (not isinstance(record, dict) or record.get('decision') != 'admitted'
+            or record.get('workspace') != str(workspace.resolve())):
+        raise ValueError('no admitted build-capacity lease for this worktree')
+    available, peak = record.get('host_available_bytes'), record.get('peak_bytes')
+    floor = load_policy()['minimum_host_free_bytes']
+    if any(type(value) is not int or value < 0 for value in (available, peak)) or available - peak < floor:
+        raise ValueError('invalid peak budget in the admitted build-capacity lease')
+    return BuildReservation(digest, available, peak, floor)

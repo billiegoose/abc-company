@@ -4,6 +4,7 @@ import json
 
 from build_manifest import (Attempt, ManifestError, digest, file_identity, reserve_attempt,
                             resolved_recipe, source_files, source_identity)
+from netlist_compression import capture_reservation, compress_retained_netlists
 from recipes import WORKSPACE, RecipeError, discover_recipes, preparation_command
 
 
@@ -42,7 +43,8 @@ def source_scope(recipe):
     root = WORKSPACE / 'tools/fpgatool'
     paths = [*recipe.inputs, recipe.path, root/'boards', root/'toolchain', root/'toolchain.lock.toml',
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
-             root/'implementation.py', root/'build_manifest.py', root/'examples']
+             root/'implementation.py', root/'build_manifest.py', root/'netlist_compression.py',
+             root/'storage_policy.py', root/'storage-policy.json', root/'examples']
     if recipe.backend == 'raster-openxc7':
         # The existing preparation stages all top-level Python modules, not just
         # the production import subset. Record that actual input scope.
@@ -80,6 +82,7 @@ def build_target(tool, args):
         elif not recipe.entry.resolve().is_relative_to(tool.ROOT.resolve()):
             raise RecipeError(f'{recipe.id}: direct source must be visible to fpgatool container')
         options = effective_options(recipe, tool)
+        reservation = capture_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
         directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
         attempt = Attempt(directory, WORKSPACE, recipe, args.target, options)
     except (RecipeError, ManifestError, OSError) as exc:
@@ -125,6 +128,7 @@ def build_target(tool, args):
             raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
         raise
     attempt.finish()
+    compress_retained_netlists(directory, reservation)
     print(f'✓ Built {result}', flush=True)
     return result
 

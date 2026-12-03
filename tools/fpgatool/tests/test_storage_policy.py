@@ -1,10 +1,14 @@
 from dataclasses import replace
+import json
 from pathlib import Path
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from storage_policy import Capacity, admission_failure, load_policy
+from storage_policy import Capacity, admission_failure, build_reservation, load_policy
 
 
 class StoragePolicyTests(unittest.TestCase):
@@ -84,6 +88,27 @@ class StoragePolicyTests(unittest.TestCase):
         for path, digest in registry['definitive_bitstreams'].items():
             self.assertIn(str(Path(path).parent), registry['protected_roots'])
             self.assertRegex(digest, r'^[a-f0-9]{64}$')
+
+    def test_reservation_checks_worktree_lease_identity_and_unspent_peak(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
+            root = Path(tmp).resolve()
+            owner = root/'.yardmaster/resources/abc-company/build-capacity.lock/owner.txt'
+            owner.parent.mkdir(parents=True)
+            record = {'workspace': str(root), 'decision': 'admitted',
+                      'host_available_bytes': 23_000_000_000, 'peak_bytes': 2_000_000_000}
+            owner.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, 'this worktree'):
+                build_reservation(root/'another')
+            with self.assertRaisesRegex(ValueError, 'lease missing or changed'):
+                build_reservation(root, 'a'*64)
+            reservation = build_reservation(root)
+            with patch('storage_policy.shutil.disk_usage', return_value=SimpleNamespace(free=22_000_000_000)):
+                reservation.check_scratch(root, 1_000_000_000)
+                with self.assertRaisesRegex(ValueError, 'reserved scratch'):
+                    reservation.check_scratch(root, 1_000_000_001)
+            owner.write_text(json.dumps(dict(record, peak_bytes=1_000_000_000)))
+            with self.assertRaisesRegex(ValueError, 'lease missing or changed'):
+                reservation.check_scratch(root, 1)
 
 
 if __name__ == '__main__':
