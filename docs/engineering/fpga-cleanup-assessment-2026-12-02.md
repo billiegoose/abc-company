@@ -87,3 +87,35 @@ The stopped layers include historical FPGA experiments and failures.
 Further reclamation requires reviewing their contents and identifying
 Nix store objects that can be regenerated from preserved inputs. No
 containers, images or Nix store objects were deleted.
+
+## Transparent compression of generated artifacts
+
+The next inventory found 54 JSON files larger than 100 MiB, using 14.05 GB
+of allocated storage. These files include Yosys stage checkpoints and
+nextpnr routing inputs and outputs. They aid failure reproduction, timing
+comparisons and rerouting. Programming a retained bitstream does not read
+them.
+
+Under the shared capacity lease, selected idle generated files were copied
+into a temporary sibling directory and compressed using macOS transparent
+file compression. The original paths and file bytes were preserved. Each
+replacement had to use fewer allocated blocks, read back byte-for-byte
+equal, preserve ownership, permissions, modification time, ACL and
+application metadata, and pass the open-file check. macOS may assign a new
+system-managed provenance attribute to the replacement inode. No tracked
+files, files with open handles or multiply linked files were replaced.
+Apple's `ditto --hfsCompression` did the bulk of the work. Some large
+RTLIL files returned uncompressed copies, so a temporary checksum-verified
+Homebrew bottle of `afsctool` was used on staging copies for those files.
+The build workflow itself was not modified.
+
+The operator requested Applesauce via `brew install
+Dr-Emann/homebrew-tap/applesauce`. Version 0.5.30 was installed and run
+with `compress --verify -c lzfse` on staged copies. It reduced 14
+additional generated files by 500,846,592 allocated bytes. All 311
+compressed files across the cleanup passes were independently read back
+and matched their recorded SHA-256 digests. The four registered
+qualification bitstreams also matched their recorded SHA-256 values.
+File allocation fell by 19,108,687,872 bytes across the compression
+passes. The host had 39,666,284 KiB available (40.62 GB), above the
+40 GB target.
