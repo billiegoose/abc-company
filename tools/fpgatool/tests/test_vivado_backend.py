@@ -9,8 +9,8 @@ import fpgatool
 import targets
 from implementation import acceptance
 from vivado_backend import (
-    BLINK_PORTS, COVERAGE, PHASES, Guest, phase_records, pin_evidence, run_vivado,
-    stage_rtl, timing_evidence, transfer_bytes,
+    BLINK_PORTS, COVERAGE, PHASES, VivadoContainer, phase_records, pin_evidence, run_vivado,
+    stage_rtl, timing_evidence,
 )
 
 
@@ -77,18 +77,45 @@ class VivadoBackendTests(unittest.TestCase):
             self.assertEqual([path.read_text() for path in sorted(staged.glob('hdl-*.vhd'))],
                              ['pack.pkg.vhd', 'child.vhd', 'top/top.vhd'])
 
-    def test_guest_command_uses_fixed_local_endpoint_and_bounded_batch(self):
-        guest = Guest(None, Path('/host workspace/attempt'))
-        with (patch.object(guest, 'run') as run, patch.object(guest, 'check_storage'),
-              patch.object(guest, 'check_guest_space')):
-            guest.batch('implement')
+    def test_batch_is_offline_and_mounts_installation_and_checkpoint_read_only(self):
+        backend = VivadoContainer(Mock(), Path('/host workspace/attempt'), ())
+        backend.image = 'sha256:test-image'
+        with patch.object(backend, 'run') as run:
+            backend.batch('bitstream')
         argv, log = run.call_args.args
-        self.assertIn('-oStrictHostKeyChecking=yes', argv)
-        self.assertEqual(argv[-2], 'vivado@127.0.0.1')
-        self.assertIn('cd /dev/shm/abc-attempt', argv[-1])
-        self.assertIn('timeout -k 10 600', argv[-1])
-        self.assertNotIn('/host workspace', argv[-1])
-        self.assertEqual(log.name, 'implement-ssh.log')
+        self.assertEqual(argv[:2], ['podman', 'run'])
+        self.assertIn('--network=none', argv)
+        self.assertIn('--pull=never', argv)
+        self.assertIn(f'{backend.mount}:/opt/Xilinx:ro', argv)
+        self.assertIn('/host workspace/attempt/routed.dcp:/accepted.dcp:ro', argv)
+        self.assertIn('/host workspace/attempt/vivado-inputs:/work:rw', argv)
+        self.assertTrue(any('timeout -k 10 600' in arg for arg in argv))
+        self.assertTrue(any('LD_PRELOAD=' in arg for arg in argv))
+        self.assertEqual(argv[-2:], ['-tclargs', '/accepted.dcp'])
+        self.assertEqual(log.name, 'bitstream-podman.log')
+
+    def test_interrupted_batch_removes_the_container_before_unmount(self):
+        backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
+        backend.image = 'sha256:test-image'
+        with (patch.object(backend, 'run', side_effect=KeyboardInterrupt),
+              patch('vivado_backend.subprocess.run') as run):
+            with self.assertRaises(KeyboardInterrupt):
+                backend.batch('implement')
+        run.assert_called_once_with(
+            ['podman', 'rm', '--force', '--ignore', 'abc-vivado-attempt-implement'],
+            check=True, timeout=20)
+
+    def test_session_unmounts_after_batch_failure(self):
+        backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
+        with (patch('vivado_backend.subprocess.check_output', return_value='sha256:test-image'),
+              patch.object(backend, 'machine') as machine):
+            with self.assertRaisesRegex(ValueError, 'batch failed'):
+                with backend.session():
+                    raise ValueError('batch failed')
+        mount, cleanup = [call.args for call in machine.call_args_list[-2:]]
+        self.assertEqual(mount[:5], ('sudo', '-n', 'mount', '-t', 'squashfs'))
+        self.assertIn('loop,ro,nodev,nosuid', mount)
+        self.assertIn('umount', cleanup[2])
 
     def test_native_bitstream_requires_part_field_and_device_id(self):
         header = b'b\x00\x0c7a35tcpg236\x00'
@@ -115,16 +142,17 @@ class VivadoBackendTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'LD0, LD1'):
             pin_evidence(swapped, board)
 
-    def test_collection_checks_actual_transfer_size_before_scp(self):
-        guest = Guest(Mock(), Path('/tmp'))
-        guest.reservation.check_scratch.side_effect = ValueError('capacity exhausted')
-        listing = subprocess.CompletedProcess([], 0, stdout='routed.dcp 5000000\ntiming.rpt 1000\n')
-        with patch.object(guest, 'remote', return_value=listing), patch.object(guest, 'transfer') as transfer:
-            with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
-                guest.collect(('routed.dcp', 'timing.rpt'))
-        transfer.assert_not_called()
-        guest.reservation.check_scratch.assert_called_once_with(
-            Path('/tmp').resolve(), transfer_bytes([5000000, 1000]))
+    def test_collection_moves_only_known_regular_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backend = VivadoContainer(Mock(), Path(directory), ())
+            backend.staged.mkdir()
+            (backend.staged/'routed.dcp').write_bytes(b'checkpoint')
+            (backend.staged/'timing.rpt').symlink_to('routed.dcp')
+            (backend.staged/'unlisted').touch()
+            backend.collect(('routed.dcp', 'timing.rpt'))
+            self.assertEqual((backend.build/'routed.dcp').read_bytes(), b'checkpoint')
+            self.assertFalse((backend.build/'timing.rpt').exists())
+            self.assertTrue((backend.staged/'unlisted').exists())
 
     def test_setup_and_elaboration_are_preflighted(self):
         recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
@@ -139,7 +167,7 @@ class VivadoBackendTests(unittest.TestCase):
                       patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_profile'),
                       patch('vivado_backend.require_nix_closure', return_value='/nix/store/shell-env'),
                       patch('vivado_backend.check_storage') as check,
-                      patch.object(Guest, 'run') as run):
+                      patch.object(VivadoContainer, 'run') as run):
                     index = ('ensure_podman', 'ensure_pipelinec', 'elaborate').index(stage)
                     check.side_effect = [None] * index + [ValueError('capacity exhausted')]
                     with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
@@ -160,7 +188,7 @@ class VivadoBackendTests(unittest.TestCase):
                       patch.object(fpgatool, 'ensure_podman'),
                       patch.object(fpgatool, 'ensure_pipelinec') as compiler,
                       patch('vivado_backend.subprocess.run') as run,
-                      patch.object(Guest, 'run') as elaborate):
+                      patch.object(VivadoContainer, 'run') as elaborate):
                     run.side_effect = [subprocess.CompletedProcess([], int(not exists)),
                                        subprocess.CompletedProcess([], 1, stdout='', stderr='')]
                     with self.assertRaisesRegex(ValueError, 'provision|Provision'):
