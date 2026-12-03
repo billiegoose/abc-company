@@ -210,6 +210,8 @@ def remaining(deadline=None, *, cleanup=False, required=False):
     if required and active is None:
         raise LeaseError('FPGA transport requires an admitted operation')
     if active is not None:
+        if active.uncertain and not cleanup:
+            raise LeaseError('FPGA cleanup could not be confirmed')
         limit = active.deadline if cleanup else active.deadline - 15
         deadline = limit if deadline is None else min(deadline, limit)
     if deadline is None:

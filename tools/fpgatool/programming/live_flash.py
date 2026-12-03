@@ -7,7 +7,9 @@ XVC relay. This module has no asset-format, flash-address or video knowledge.
 from contextlib import contextmanager
 import time
 
-from applepie import confirm_cleanup, mark_uncertain, operation, remaining, require_flash_idle
+from applepie import (confirm_cleanup, mark_uncertain, operation, remaining,
+                      require_flash_idle, set_flash_write_pending)
+from programming.mini_filesystem import JtagSpiFlash
 
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay
@@ -173,8 +175,18 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
         with flash_grant(mailbox):
+            failure = None
             with relay_factory(mailbox.engine) as relay:
-                program(relay.port)
+                set_flash_write_pending(True)
+                try:
+                    program(relay.port)
+                except BaseException as exc:
+                    failure = exc
+            # The relay must be fully closed before sending USER1 status reads.
+            if failure is not None:
+                JtagSpiFlash(mailbox.engine).drain_interrupted_write(30)
+                raise failure
+            set_flash_write_pending(False)
             if reload:
                 mailbox.send(RELOAD)
                 expected = (generation + 1) & 0xffff

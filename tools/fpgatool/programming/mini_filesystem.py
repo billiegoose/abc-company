@@ -166,6 +166,18 @@ class JtagSpiFlash:
                 raise FPGAToolError('QSPI flash did not become ready')
             time.sleep(0.001)
 
+    def drain_interrupted_write(self, timeout: float) -> None:
+        """Try to confirm idle in the cleanup reserve, retaining pending state on failure."""
+        try:
+            with confirm_cleanup():
+                remaining(required=True, cleanup=True)
+                # Re-establish TAP state if a transfer failed mid-command.
+                self.engine.reset()
+                self._wait_ready(timeout, cleanup=True)
+                set_flash_write_pending(False)
+        except Exception:
+            pass
+
     def _mutate(self, command: bytes, timeout: float) -> None:
         require_flash_idle()
         self._write_enable()
@@ -176,15 +188,7 @@ class JtagSpiFlash:
             self.exchange(command)
             self._wait_ready(timeout)
         except BaseException:
-            try:
-                with confirm_cleanup():
-                    remaining(required=True, cleanup=True)
-                    # Re-establish TAP state if a transfer failed mid-command.
-                    self.engine.reset()
-                    self._wait_ready(timeout, cleanup=True)
-                    set_flash_write_pending(False)
-            except Exception:
-                pass
+            self.drain_interrupted_write(timeout)
             raise
         else:
             set_flash_write_pending(False)

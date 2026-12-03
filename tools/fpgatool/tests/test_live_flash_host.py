@@ -53,6 +53,7 @@ class GeneralLiveTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         patch('applepie.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
         patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
+        patch('programming.live_flash.JtagSpiFlash').start()
         patch.object(fpgatool, 'operation', side_effect=contextlib.nullcontext).start()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

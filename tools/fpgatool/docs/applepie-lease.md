@@ -67,8 +67,9 @@ reservation, even if it looks stale. Once admitted, a handoff drains the
 current operation. Additional operations need new admission. Programmer
 timeouts kill and reap the programmer group before releasing any admission.
 The local work cutoff leaves a cleanup allowance inside the broker budget.
-After an interrupted USER1 write or erase, the client uses that allowance to
-check the QSPI chip's write-in-progress bit before releasing the flash grant.
+After an interrupted USER1 write, erase, or XVC upload, the client uses that
+allowance to check the QSPI chip's write-in-progress bit before releasing the
+flash grant. Uncertain cleanup blocks further hardware work in the admission.
 A command error can still release admission after verified cleanup. In-flight
 device work or an unconfirmed cleanup leaves ownership unresolved.
 

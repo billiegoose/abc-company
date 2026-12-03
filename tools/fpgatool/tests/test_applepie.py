@@ -209,12 +209,13 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(self.request.call_args.args[1], 'finish_operation')
         self.assertFalse(self.lock.exists())
 
-    def check_erase_at_cutoff(self, *, confirms_idle):
+    def check_flash_cleanup(self, *, confirms_idle, xvc=False):
         self.checkout()
         clock = [0.0]
         status = READY
         commands = []
         polls = []
+        relay_closed = not xvc
         mailbox = Mailbox()
         mailbox.engine = Mock()
         mailbox.bits = lambda value, length: value
@@ -228,11 +229,13 @@ class BrokerTests(unittest.TestCase):
             status = GRANTED | BUSY if command == BEGIN else READY
 
         def spi_exchange(bits):
-            opcode = bits.tobytes(msb=True, msby=False)[0]
+            tx = bits.tobytes(msb=True, msby=False)
+            opcode = tx[0]
             reply = bytes(12)
             if opcode == 0xd8:
                 clock[0] = 165.0  # The erase reached the chip at the work cutoff.
-            elif opcode == 0x05 and clock[0] >= 165.0:
+            elif opcode == 0x05 and len(tx) == 3 and clock[0] >= 165.0:
+                self.assertTrue(relay_closed)
                 if polls and confirms_idle:
                     polls.append('idle')
                 else:
@@ -241,6 +244,21 @@ class BrokerTests(unittest.TestCase):
                     reply = b'\0\0\x80'
             return Mock(**{'tobytes.return_value': reply})
 
+        relay = Mock()
+        relay.__enter__ = Mock(return_value=Mock(port=10000))
+
+        def close_relay(*args):
+            nonlocal relay_closed
+            relay_closed = True
+
+        relay.__exit__ = Mock(side_effect=close_relay)
+
+        def program(port):
+            applepie.mark_uncertain()
+            clock[0] = 165.0
+            raise subprocess.TimeoutExpired('loader', 1)
+
+        self.bitstream.write_bytes(b'data')
         mailbox.engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
         mailbox.engine.write_dr.side_effect = mailbox_send
         mailbox.engine.shift_and_update_register.side_effect = spi_exchange
@@ -248,21 +266,49 @@ class BrokerTests(unittest.TestCase):
               patch('applepie.time.monotonic', side_effect=lambda: clock[0]),
               patch('programming.mini_filesystem.time.sleep'),
               redirect_stderr(io.StringIO())):
-            with self.assertRaisesRegex(applepie.LeaseError, 'deadline exhausted'):
-                with mailbox, flash_grant(mailbox):
-                    JtagSpiFlash(mailbox.engine).erase_sector(0, 0x10000)
+            if xvc:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    program_live_data(self.bitstream, program, mailbox_factory=lambda _: mailbox,
+                                      relay_factory=lambda _: relay)
+            else:
+                with self.assertRaisesRegex(applepie.LeaseError, 'deadline exhausted'):
+                    with mailbox, flash_grant(mailbox):
+                        JtagSpiFlash(mailbox.engine).erase_sector(0, 0x10000)
 
         self.assertEqual(polls, ['busy', 'idle'] if confirms_idle else ['busy', 'busy'])
         self.assertEqual(commands, [BEGIN, RELEASE] if confirms_idle else [BEGIN])
+        finished = confirms_idle and not xvc
         self.assertEqual(self.request.call_args.args[1],
-                         'finish_operation' if confirms_idle else 'begin_operation')
-        self.assertEqual(self.lock.exists(), not confirms_idle)
+                         'finish_operation' if finished else 'begin_operation')
+        self.assertEqual(self.lock.exists(), not finished)
 
     def test_erase_at_cutoff_drains_chip_before_releasing_mailbox(self):
-        self.check_erase_at_cutoff(confirms_idle=True)
+        self.check_flash_cleanup(confirms_idle=True)
 
     def test_erase_at_cutoff_with_unknown_chip_state_retains_grant(self):
-        self.check_erase_at_cutoff(confirms_idle=False)
+        self.check_flash_cleanup(confirms_idle=False)
+
+    def test_interrupted_xvc_drains_chip_after_relay_closes(self):
+        self.check_flash_cleanup(confirms_idle=True, xvc=True)
+
+    def test_interrupted_xvc_retains_grant_if_chip_idle_is_unknown(self):
+        self.check_flash_cleanup(confirms_idle=False, xvc=True)
+
+    def test_caught_cleanup_failure_blocks_next_programmer(self):
+        self.checkout()
+        with (patch.object(Mailbox, '_open'),
+              patch.object(Mailbox, '_close', side_effect=OSError('USB close failed')),
+              redirect_stderr(io.StringIO())):
+            with self.assertRaisesRegex(applepie.LeaseError, 'cleanup could not be confirmed'):
+                with applepie.operation():
+                    with self.assertRaisesRegex(OSError, 'USB close failed'):
+                        with Mailbox():
+                            pass
+                    with self.assertRaisesRegex(applepie.LeaseError, 'cleanup could not be confirmed'):
+                        self.load()
+        self.process.assert_not_called()
+        self.assertTrue(self.lock.exists())
+        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
 
     def test_lost_completion_is_reported_inside_unrelated_exception_handler(self):
         self.checkout()
