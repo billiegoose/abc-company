@@ -15,7 +15,7 @@ public final class CombinedResourceLeasePolicy {
     public struct Lease: Equatable, Sendable {
         public let client: String
         fileprivate let ticket: Ticket
-        fileprivate let checkedOutAt: Duration
+        let checkedOutAt: Duration
     }
 
     public struct Operation: Equatable, Sendable {
@@ -42,6 +42,8 @@ public final class CombinedResourceLeasePolicy {
         public let owner: Lease?
         public let waitingClients: [String]
         public let activeOperation: Operation?
+        public let draining: Bool
+        public let idleRemaining: Duration?
     }
 
     private struct Waiter {
@@ -87,9 +89,12 @@ public final class CombinedResourceLeasePolicy {
     }
 
     public func status() -> Status {
-        reconcile(at: now())
+        let time = now()
+        reconcile(at: time)
         return Status(authorized: authorized, owner: owner,
-                      waitingClients: waiters.map(\.client), activeOperation: operation)
+                      waitingClients: waiters.map(\.client), activeOperation: operation,
+                      draining: releasing || owner.map { mustYield($0, at: time) } == true,
+                      idleRemaining: idleSince.map { $0 + Self.idleTimeout - time })
     }
 
     public func request(client: String, claiming expected: Ticket? = nil) throws -> Request {

@@ -36,26 +36,13 @@ import Testing
     #expect(permissions == 0o600)
 }
 
-@Test func explicitUnattendedGrantExpiresAndIsBounded() {
+@Test func automationRequiresMappedAndAllowedCamera() {
     var configuration = AppConfiguration()
-    configuration.update(.board) {
-        $0.deviceID = "webcam-1"
-        $0.automationAllowed = true
-    }
-    var policy = AutomationPolicy()
-    let now = Date(timeIntervalSince1970: 1_000_000)
-    let owner = "83a276118d7867c4"
-    let other = "another-pgc-session"
-    #expect(policy.authorize(.board, session: owner, configuration: configuration, now: now) == .sessionNotGranted)
-    #expect(policy.authorize(.monitor, session: owner, configuration: configuration, now: now) == .cameraNotMapped)
-    policy.grant(to: owner, for: 12 * 60 * 60, now: now)
-    #expect(policy.unattendedUntil == now.addingTimeInterval(6 * 60 * 60))
-    #expect(policy.grantedSession == owner)
-    #expect(policy.authorize(.board, session: owner, configuration: configuration, now: now) == nil)
-    #expect(policy.authorize(.board, session: other, configuration: configuration, now: now) == .sessionNotGranted)
-    #expect(policy.authorize(.board, session: owner, configuration: configuration, now: now.addingTimeInterval(6 * 60 * 60)) == .unattendedAccessInactive)
-    policy.revoke()
-    #expect(policy.authorize(.board, session: owner, configuration: configuration, now: now) == .sessionNotGranted)
+    #expect(AutomationDenial.forMapping(configuration.mapping(for: .board)) == .cameraNotMapped)
+    configuration.update(.board) { $0.deviceID = "webcam-1" }
+    #expect(AutomationDenial.forMapping(configuration.mapping(for: .board)) == .cameraNotAllowed)
+    configuration.update(.board) { $0.automationAllowed = true }
+    #expect(AutomationDenial.forMapping(configuration.mapping(for: .board)) == nil)
 }
 
 @Test func sessionIdentifiersHaveStrictBounds() {

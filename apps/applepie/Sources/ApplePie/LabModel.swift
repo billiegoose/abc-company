@@ -13,10 +13,8 @@ final class LabModel: ObservableObject {
     @Published private(set) var captureHistory: [CaptureHistoryEntry] = []
     @Published private(set) var historyWarning: String?
     @Published private(set) var activeCapture: CameraRole?
-    @Published private(set) var unattendedUntil: Date?
-    @Published private(set) var grantedSession: String?
-    @Published private(set) var knownSessions: [String] = []
-    @Published var selectedSession: String?
+    @Published private(set) var leaseStatus: OperatorLeaseStatus?
+    @Published private(set) var changingAuthorization = false
     @Published private(set) var socketStatus = "Socket server not started"
 
     let boardChannel = CameraChannel()
@@ -25,8 +23,8 @@ final class LabModel: ObservableObject {
     private let settingsStore: ConfigurationStore?
     private let fileStore: CaptureFileStore?
     private let historyStore: CaptureHistoryStore?
-    private var policy = AutomationPolicy()
     private var socket: LocalCaptureSocket?
+    private var leaseUpdates: Task<Void, Never>?
     private var automatedCaptureRole: CameraRole?
     private var deviceObservers: [NSObjectProtocol] = []
 
@@ -63,6 +61,8 @@ final class LabModel: ObservableObject {
             })
         }
     }
+
+    deinit { leaseUpdates?.cancel() }
 
     func channel(for role: CameraRole) -> CameraChannel {
         role == .board ? boardChannel : monitorChannel
@@ -169,56 +169,25 @@ final class LabModel: ObservableObject {
         }
     }
 
-    func beginUnattendedAccess(minutes: Int) {
-        guard CameraRole.allCases.contains(where: { configuration.mapping(for: $0).automationAllowed }) else {
-            notice = "Allow at least one camera for automation first"
-            return
-        }
-        guard let selectedSession, PGCSessionID.isValid(selectedSession),
-              knownSessions.contains(selectedSession) else {
-            notice = "First request checkout from PGC, then select that session for camera authorization"
-            return
-        }
-        policy.grant(to: selectedSession, for: TimeInterval(minutes * 60))
-        grantedSession = policy.grantedSession
-        unattendedUntil = policy.unattendedUntil
-        notice = "PGC session \(selectedSession) authorized for up to \(min(minutes, 360)) minutes. Revoke at any time."
-    }
-
-    func authorizeCheckout() {
-        guard let socket else { return }
+    func setCheckoutAuthorization(_ authorized: Bool) {
+        guard let socket, !changingAuthorization else { return }
+        changingAuthorization = true
         Task {
-            await socket.leases.authorize()
-            notice = "Hardware checkout authorized. Authorization expires after one hour of inactivity."
+            if authorized {
+                await socket.leases.authorize()
+            } else {
+                await socket.leases.revoke()
+            }
+            leaseStatus = await socket.leases.operatorStatus()
+            changingAuthorization = false
         }
     }
 
-    func revokeUnattendedAccess() {
-        if let socket { Task { await socket.leases.revoke() } }
-        policy.revoke()
-        unattendedUntil = nil
-        grantedSession = nil
-        if let role = automatedCaptureRole { channel(for: role).cancelCapture() }
-        notice = "Checkout and camera authorization revoked"
-    }
-
-    func isUnattendedActive(at date: Date = Date()) -> Bool {
-        guard let grantedSession else { return false }
-        return policy.isActive(for: grantedSession, at: date)
-    }
-
-    private func rememberSession(_ session: String) {
-        guard !knownSessions.contains(session) else { return }
-        knownSessions.insert(session, at: 0)
-        if knownSessions.count > 12 { knownSessions.removeLast() }
-        if selectedSession == nil { selectedSession = session }
-    }
-
-    func performAutomatedRequest(_ request: CaptureRequest) async throws -> CaptureResponse {
+    private func performAutomatedRequest(_ request: CaptureRequest) async throws -> CaptureResponse {
         notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
-        if let denied = policy.authorize(request.camera, session: request.session, configuration: configuration) {
+        if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
-            return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not authorized unattended capture of \(request.camera.rawValue)", camera: request.camera)
+            return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not enabled automated capture of \(request.camera.rawValue)", camera: request.camera)
         }
         guard cameraAuthorization == .authorized,
               AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
@@ -298,15 +267,22 @@ final class LabModel: ObservableObject {
     private func startSocket() {
         do {
             let url = try LocalCaptureSocket.defaultSocketURL()
-            let server = LocalCaptureSocket(socketURL: url, observeCheckout: { [weak self] session in
-                await self?.rememberSession(session)
-            }) { [weak self] request in
+            let server = LocalCaptureSocket(socketURL: url) { [weak self] request in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
                 return try await self.performAutomatedRequest(request)
             }
             try server.start()
             socket = server
-            socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only · automation locked by default"
+            leaseUpdates = Task { [weak self, leases = server.leases] in
+                while !Task.isCancelled {
+                    let status = await leases.operatorStatus()
+                    guard self != nil else { return }
+                    if self?.changingAuthorization == false { self?.leaseStatus = status }
+                    do { try await Task.sleep(for: .seconds(1)) }
+                    catch { return }
+                }
+            }
+            socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only"
         } catch {
             socketStatus = "LOCAL SOCKET UNAVAILABLE: \(error.localizedDescription)"
         }

@@ -1,9 +1,21 @@
 import Darwin
 import Foundation
 
+public struct OperatorLeaseStatus: Sendable {
+    public let authorized: Bool
+    public let owner: LeaseDisplay?
+    public let leaseAge: Duration?
+    public let waiters: [LeaseDisplay]
+    public let idleRemaining: Duration?
+    public let operationActive: Bool
+    public let draining: Bool
+    public let reconciliationRequired: Bool
+}
+
 /// Socket credentials never leave this actor except in replies to their holder.
 public actor LocalLeaseCoordinator {
     private struct Waiter {
+        let display: LeaseDisplay
         let token = UUID()
         let checkoutID: UUID
         let handle: CombinedResourceLeasePolicy.Ticket
@@ -38,6 +50,7 @@ public actor LocalLeaseCoordinator {
     private var retiredCheckouts: Set<CheckoutKey> = []
     private var work: Work?
     private var completed: Work?
+    private var captureCleanupFailed = false
 
     public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil) {
         marker = socketURL.deletingLastPathComponent().appendingPathComponent("operation-unresolved")
@@ -51,7 +64,20 @@ public actor LocalLeaseCoordinator {
     public func authorize() { policy.authorize() }
     public func revoke() { policy.revoke() }
 
-    func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+    public func operatorStatus() -> OperatorLeaseStatus {
+        let status = synchronizedStatus()
+        let reconciliation = captureCleanupFailed || work.map(isOverdue) == true || (work == nil && markerExists)
+        return OperatorLeaseStatus(
+            authorized: status.authorized, owner: owner?.display,
+            leaseAge: status.owner.map { now() - $0.checkedOutAt },
+            waiters: status.waitingClients.compactMap { waiters[$0]?.display },
+            idleRemaining: reconciliation ? nil : status.idleRemaining,
+            operationActive: status.activeOperation != nil, draining: status.draining,
+            reconciliationRequired: reconciliation
+        )
+    }
+
+    private func synchronizedStatus() -> CombinedResourceLeasePolicy.Status {
         let status = policy.status()
         if let owner, owner.handle != status.owner {
             retireCheckout(owner.checkoutID, session: owner.handle.client)
@@ -63,6 +89,11 @@ public actor LocalLeaseCoordinator {
             retireCheckout(entry.checkoutID, session: session)
             waiters.removeValue(forKey: session)
         }
+        return status
+    }
+
+    func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+        let status = synchronizedStatus()
         do {
             switch request.command {
             case .status:
@@ -123,9 +154,16 @@ public actor LocalLeaseCoordinator {
                 case .capture:
                     guard let camera = request.camera else { return failure("invalid_request", "Supply a camera") }
                     let admitted = try begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
-                    let result = try await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
-                    let overdue = isOverdue(admitted)
-                    try finish(admitted)
+                    let result: CaptureResponse
+                    let overdue: Bool
+                    do {
+                        result = try await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
+                        overdue = isOverdue(admitted)
+                        try finish(admitted)
+                    } catch {
+                        captureCleanupFailed = true
+                        throw error
+                    }
                     if overdue { return failure("operation_overdue", "Capture exceeded its admitted budget") }
                     return result.withVersion(LeaseRequest.version)
                 default:
@@ -184,13 +222,13 @@ public actor LocalLeaseCoordinator {
         switch try policy.request(client: request.session, claiming: waiter?.handle) {
         case .checkedOut(let handle):
             if owner?.handle != handle {
-                owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: display)
+                owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: waiter?.display ?? display)
                 completed = nil
             }
             waiters.removeValue(forKey: request.session)
             reply.leaseToken = owner?.token
         case .queued(let handle):
-            let entry = waiter.flatMap { $0.handle == handle ? $0 : nil } ?? Waiter(checkoutID: checkoutID, handle: handle)
+            let entry = waiter.flatMap { $0.handle == handle ? $0 : nil } ?? Waiter(display: display, checkoutID: checkoutID, handle: handle)
             waiters[request.session] = entry
             reply.ticket = entry.token
         }

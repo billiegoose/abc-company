@@ -24,12 +24,12 @@ struct APPLEPIEApp: App {
                             .font(.headline.monospaced())
                             .foregroundStyle(lab.activeCapture == nil ? Color.secondary : Color.red)
                     }
+                    AutomationPanel(lab: lab)
                     PermissionBar(lab: lab)
                     HStack(alignment: .top, spacing: 16) {
                         InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel)
                         InstrumentPanel(role: .monitor, lab: lab, channel: lab.monitorChannel)
                     }
-                    AutomationPanel(lab: lab)
                     CaptureHistoryPanel(lab: lab)
                     Text(lab.notice)
                         .font(.callout.monospaced())
@@ -140,10 +140,10 @@ private struct InstrumentPanel: View {
                 }
             }
             HStack {
-                Button(channel.isPreviewing ? "Stop preview" : "Start preview") {
+                Button(channel.isPreviewing ? "Stop local preview" : "Start local preview") {
                     if channel.isPreviewing { lab.stopPreview(role) } else { lab.startPreview(role) }
                 }
-                Button("Capture JPEG") { lab.takeManualPhoto(role) }
+                Button("Capture local JPEG") { lab.takeManualPhoto(role) }
                     .buttonStyle(.borderedProminent)
                     .disabled(lab.activeCapture != nil)
             }
@@ -166,61 +166,85 @@ private struct InstrumentPanel: View {
 
 private struct AutomationPanel: View {
     @ObservedObject var lab: LabModel
-    @State private var grantMinutes = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("LOCAL AUTOMATION AUTHORIZATION", systemImage: "lock.shield")
-                .font(.headline.monospaced())
-            Text("Denied by default. Enable each camera separately, then grant one identified PGC session access for up to six hours. Session grants are never stored across app launches.")
-                .font(.callout).foregroundStyle(.secondary)
             HStack {
-                Picker("Requesting PGC session", selection: $lab.selectedSession) {
-                    Text("Awaiting a PGC checkout request").tag(Optional<String>.none)
-                    ForEach(lab.knownSessions, id: \.self) { session in
-                        Text(session).tag(Optional(session))
-                    }
-                }
-                .frame(maxWidth: 540)
-                Text("Camera access applies to the selected session")
-                    .font(.caption).foregroundStyle(.secondary)
+                Label("SHARED LAB LEASE", systemImage: "lock.shield")
+                    .font(.headline.monospaced())
+                Spacer()
+                Button("AUTHORIZE") { lab.setCheckoutAuthorization(true) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(lab.leaseStatus?.authorized != false || lab.changingAuthorization
+                              || lab.leaseStatus?.reconciliationRequired == true)
+                Button("Revoke") { lab.setCheckoutAuthorization(false) }
+                    .disabled(lab.leaseStatus?.authorized != true || lab.changingAuthorization)
+            }
+            if let status = lab.leaseStatus {
+                leaseDetails(status)
+            } else {
+                Text("UNAUTHORIZED · Broker status unavailable").font(.headline.monospaced())
             }
             HStack(spacing: 24) {
                 ForEach(CameraRole.allCases) { role in
-                    Toggle("Permit \(role.rawValue) still photos", isOn: Binding(
+                    Toggle("Allow lease holder to capture \(role.rawValue)", isOn: Binding(
                         get: { lab.configuration.mapping(for: role).automationAllowed },
                         set: { lab.allowAutomation($0, for: role) }
                     ))
                     .disabled(lab.configuration.mapping(for: role).deviceID == nil)
                 }
             }
-            HStack {
-                Picker("Grant duration", selection: $grantMinutes) {
-                    Text("5 minutes").tag(5)
-                    Text("15 minutes").tag(15)
-                    Text("1 hour").tag(60)
-                    Text("3 hours").tag(180)
-                    Text("6 hours (maximum)").tag(360)
-                }
-                .frame(maxWidth: 260)
-                Button("Authorize Unattended Capture") { lab.beginUnattendedAccess(minutes: grantMinutes) }
-                    .disabled(lab.selectedSession == nil || !CameraRole.allCases.contains(where: { lab.configuration.mapping(for: $0).automationAllowed }))
-                Button("Authorize Hardware Checkout") { lab.authorizeCheckout() }
-                Button("Revoke Now") { lab.revokeUnattendedAccess() }
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    if let expiry = lab.unattendedUntil, lab.isUnattendedActive(at: timeline.date) {
-                        Text("● \(lab.grantedSession ?? "?") GRANTED until \(expiry.formatted(date: .omitted, time: .standard))")
-                            .foregroundStyle(.red).font(.headline.monospaced())
-                    } else {
-                        Text("CAMERA AUTOMATION LOCKED")
-                            .foregroundStyle(.secondary).font(.headline.monospaced())
-                    }
-                }
-            }
             Text(lab.socketStatus).font(.caption.monospaced()).foregroundStyle(.secondary)
         }
         .padding(14)
         .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func stateLabel(_ status: OperatorLeaseStatus) -> String {
+        if status.reconciliationRequired { return "RECONCILIATION REQUIRED" }
+        if status.draining { return "DRAINING · Waiting for the current operation to finish" }
+        if !status.authorized { return "UNAUTHORIZED · Press AUTHORIZE to enable checkout" }
+        return status.owner == nil ? "AUTHORIZED · UNLEASED" : "AUTHORIZED · LEASED"
+    }
+
+    private func leaseDetails(_ status: OperatorLeaseStatus) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(stateLabel(status))
+                .font(.headline.monospaced())
+                .foregroundStyle(status.reconciliationRequired || status.draining ? Color.orange : Color.primary)
+            if let owner = status.owner, let age = status.leaseAge {
+                identity(owner)
+                Text("Lease age \(age.formatted(.time(pattern: .hourMinuteSecond)))"
+                     + (status.operationActive ? " · Operation active" : ""))
+                    .font(.callout.monospacedDigit())
+            }
+            if let remaining = status.idleRemaining {
+                let pattern = Duration.TimeFormatStyle.Pattern.hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: .up)
+                Text("Idle authorization expires in \(remaining.formatted(.time(pattern: pattern)))")
+                    .font(.callout.monospacedDigit())
+            }
+            if status.waiters.isEmpty {
+                Text("FIFO queue is empty").foregroundStyle(.secondary)
+            } else {
+                DisclosureGroup("FIFO queue · \(status.waiters.count) waiting", isExpanded: $showQueue) {
+                    ForEach(Array(status.waiters.enumerated()), id: \.offset) { index, waiter in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(index + 1).").monospacedDigit()
+                            identity(waiter)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @State private var showQueue = true
+
+    private func identity(_ display: LeaseDisplay) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(display.displayName).bold()
+            Text(display.threadID).font(.callout.monospaced()).foregroundStyle(.secondary)
+        }
+        .textSelection(.enabled)
     }
 }

@@ -13,8 +13,8 @@
 
 1. App launch may list camera *names* but does not start sessions or ask for Camera permission.
 2. A press on **Grant macOS Camera Access** invokes the ordinary macOS TCC prompt. A denied prompt must be changed in System Settings → Privacy & Security → Camera.
-3. A press on **Start preview** or **Capture JPEG** is the app-level manual permission to activate that selected camera. Live previews are confined to the native window.
-4. Automation starts denied. A persistent per-role `automationAllowed` switch is **not** sufficient. A PGC `camera` request identifies the routing session, but does not authorize capture. The operator then selects that session and explicitly grants it a 5-minute to 6-hour window. Only that exact routing session is allowed; a different session is denied. One session at a time may hold a grant. The grant lives in memory, expires automatically, and is never loaded from disk. Revoking stops an ongoing automated capture. Reassigning a physical camera revokes its automation allowlist entry. This is an app-level routing scope within a same-user trust boundary, not cryptographic protection against malicious same-UID processes.
+3. A press on **Start local preview** or **Capture local JPEG** is the app-level manual permission to activate that selected camera. Live previews are confined to the native window.
+4. Automation starts denied. Press **AUTHORIZE** before or after clients connect to enable checkout of the shared FPGA and camera lease. AUTHORIZE alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills, and the selected camera must be mapped, connected, allowlisted, and permitted by macOS. Changing a camera assignment resets its allowlist entry. Manual preview and capture are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
 5. Local agent requests and capture activity appear in the app status line; a red **CAPTURING** banner appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at its selected preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
 6. A.P.P.L.E.P.I.E. creates no TCP or HTTP listener and never streams video or uploads images. PGC may send one explicitly authorized JPEG as a ChatGPT image attachment using the normal conversation channel; that is the only intended external image transmission.
 
@@ -42,14 +42,13 @@ characters. T3 metadata is for display and is supplied by cooperative clients.
 | `finish_operation` | `lease_token`, `operation_token` | Matching operation retired |
 | `capture` | `lease_token`, `camera` (`board` or `monitor`) | JPEG reference and capture metadata |
 
-Use **Authorize Hardware Checkout** to open the queue before a client arrives.
+Use **AUTHORIZE** to open the queue before a client arrives.
 Keep the same private `checkout_id` across retries and send the issued ticket
 when polling for checkout. Give every new checkout a fresh random ID.
 Retired IDs are rejected for the lifetime of the current broker process.
 After a restart, read status and use the new checkout epoch and a fresh ID.
 Refresh a waiting ticket before its 30-second expiry. Start a fresh checkout
-if the ticket expires. The existing per-session camera grant, per-camera allowlist
-and macOS permission also apply to `capture`. Automated capture stops and
+if the ticket expires. The per-camera allowlist and macOS permission also apply to `capture`. Automated capture stops and
 drains any stream it opens before releasing the interlock. An existing
 matching operator preview can supply the frame and stays active. If cleanup
 cannot be confirmed, the operation remains unresolved. Version 1 and 2
@@ -87,7 +86,7 @@ PGC syntax once the PGC client implements protocol v3:
 {"session":"<current-PGC-routing-id>","id":"inspect-board","tool":"camera","camera":"board"}
 ```
 
-If the app is closed, Camera permission is denied, the chosen webcam disconnects, the camera isn't allowlisted, or the unattended window expires, the request fails without attaching an image. Batch calls can request both roles; PGC's 40 MiB total image limit still applies. The `chatgpt-web` backend supports attachments; the `terminal-browser` backend returns an unsupported-tool error.
+If the app is closed, Camera permission is denied, the chosen webcam disconnects, the camera isn't allowlisted, or the client has no valid lease, the request fails without attaching an image. Batch calls can request both roles; PGC's 40 MiB total image limit still applies. The `chatgpt-web` backend supports attachments; the `terminal-browser` backend returns an unsupported-tool error.
 
 ## Physical qualification checklist (requires Billie)
 
@@ -95,8 +94,9 @@ If the app is closed, Camera permission is denied, the chosen webcam disconnects
 - [ ] With both webcams connected, verify they appear separately, assign `board` and `monitor`, relaunch, and verify mappings persist.
 - [ ] Start each preview and confirm the physical instrument in each; manually capture both, inspect actual JPEG dimensions and content, and check the red capture indicator.
 - [ ] Unplug/replug one USB webcam: expect a disconnected state, unchanged mapping, and restoration on reappearance without accidental remapping.
-- [ ] With camera automation locked and a valid hardware lease, send a `camera` request and expect a camera authorization error with no image. Allow one role, select the requesting PGC session, and grant five minutes; expect one real JPEG attachment and a persistent history entry. Confirm a different routing session or disallowed camera is denied, and the six-hour option never exceeds six hours.
-- [ ] Revoke during a capture and verify it is cancelled. Confirm expiry and app relaunch re-lock automation.
+- [ ] Press **AUTHORIZE** before connecting a client. Verify the idle countdown appears. Check out with a synthetic client and verify its name, T3 thread ID and advancing lease age. Queue another client and verify FIFO order. Check in and cancel any remaining tickets to see a fresh idle countdown.
+- [ ] With a lease and an allowlisted camera, expect a JPEG attachment and a persistent history entry. Verify other clients and disallowed cameras are denied.
+- [ ] Revoke during a capture and verify admissions stop while the admitted capture drains. Confirm idle expiry and app relaunch require authorization again.
 - [ ] Confirm no Camera permission is requested by Terminal or PGC; no hardware bitstream or firmware is modified.
 
 ## Known software-vs-physical boundary
@@ -108,7 +108,9 @@ The Swift app and the mock socket/PGC integration compile and have automated tes
 `CombinedResourceLeasePolicy` is the in-memory ApplePieCore policy for a
 single broker of the Basys 3 and the mapped cameras. The broker serializes calls
 and uses elapsed monotonic time. Each cooperative client supplies a stable key
-across retries. The existing camera policy still applies to automated capture.
+across retries. The app shows the T3 display name and thread ID of the holder
+and FIFO waiters. Lease age, the idle countdown, draining and reconciliation
+status update without socket traffic.
 The broker keeps lease and operation handles private when projecting status
 for other clients.
 Persistent changes require separate operator authorization.

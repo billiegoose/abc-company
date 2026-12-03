@@ -250,8 +250,66 @@ private final class TestTime: @unchecked Sendable {
     let capture = try a.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
     #expect(capture.code == "operation_unresolved")
     #expect(capture.operationToken == nil)
+    #expect(await server.leases.operatorStatus().reconciliationRequired)
     #expect(try a.send("check_in", ["lease_token": lease.uuidString]).ok)
     #expect(try b.checkout().ticket != nil)
     #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("operation-unresolved").path))
+}
+
+@Test(.timeLimit(.minutes(1)))
+func operatorStatusTracksCaptureDrainAndIdleWithoutClientTraffic() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let (started, start) = AsyncStream<Void>.makeStream()
+    let (release, complete) = AsyncStream<Void>.makeStream()
+    defer { complete.finish() }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { request in
+        start.yield()
+        for await _ in release { break }
+        return .failure("mock_completed", "Synthetic capture finished", camera: request.camera)
+    }
+    try server.start()
+    defer { server.stop() }
+
+    #expect(await !server.leases.operatorStatus().authorized)
+    await server.leases.authorize()
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3600))
+    time.set(10)
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3590))
+
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let c = try TestClient(socketURL: url, session: "c")
+    let lease = try #require(a.checkout().leaseToken)
+    let fields = ["lease_token": lease.uuidString, "camera": "board"]
+    time.set(609)
+    let bTicket = try #require(b.checkout().ticket)
+    let cTicket = try #require(c.checkout().ticket)
+    #expect(try b.send("capture", fields).code == "stale_lease")
+    let pending = Task.detached { try a.send("capture", fields) }
+    var events = started.makeAsyncIterator()
+    await events.next()
+    time.set(610)
+    let draining = await server.leases.operatorStatus()
+    #expect(draining.owner?.displayName == "Thread a")
+    #expect(draining.owner?.threadID == "a")
+    #expect(draining.leaseAge == .seconds(600))
+    #expect(draining.waiters.map(\.threadID) == ["b", "c"])
+    #expect(draining.operationActive && draining.draining)
+    #expect(draining.idleRemaining == nil)
+    #expect(try a.send("capture", fields).code == "lease_yielding")
+    #expect(try b.checkout(ticket: bTicket).ticket == bTicket)
+    complete.finish()
+    #expect(try await pending.value.code == "mock_completed")
+    #expect(await server.leases.operatorStatus().idleRemaining == nil)
+    let next = try #require(b.checkout(ticket: bTicket).leaseToken)
+    #expect(try c.send("cancel", ["ticket": cTicket.uuidString]).ok)
+    #expect(try b.send("check_in", ["lease_token": next.uuidString]).ok)
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3600))
+    time.set(4210)
+    let expired = await server.leases.operatorStatus()
+    #expect(!expired.authorized && expired.idleRemaining == nil)
 }

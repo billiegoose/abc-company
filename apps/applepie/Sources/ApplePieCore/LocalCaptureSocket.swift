@@ -27,7 +27,6 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     public let socketURL: URL
     public let leases: LocalLeaseCoordinator
     private let handler: Handler
-    private let observeCheckout: @Sendable (String) async -> Void
     private let lock = NSLock()
     private var listeningFD: Int32 = -1
     private var lockFD: Int32 = -1
@@ -35,12 +34,10 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     private let clientQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.client", attributes: .concurrent)
 
     public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil,
-                observeCheckout: @escaping @Sendable (String) async -> Void = { _ in },
                 handler: @escaping Handler) {
         self.socketURL = socketURL
         self.leases = LocalLeaseCoordinator(socketURL: socketURL, now: now)
         self.handler = handler
-        self.observeCheckout = observeCheckout
     }
 
     public static func defaultSocketURL() throws -> URL {
@@ -205,9 +202,6 @@ public final class LocalCaptureSocket: @unchecked Sendable {
         }
         handedOff = true
         Task.detached { [self] in
-            if request.command == .checkout {
-                Task { await observeCheckout(request.session) }
-            }
             let response = await leases.handle(request, capture: handler)
             Darwin.close(guardFD)
             sendResponse(response, to: client)
