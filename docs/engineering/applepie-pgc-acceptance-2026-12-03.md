@@ -65,17 +65,18 @@ captured stills as a substitute for the operator's observations.
 
 ## Resumed acceptance
 
-The resumed T3 thread requested a fresh 25-minute window for read-only Basys 3
-access and authorized JPEG attachment from both cameras. ntfy published the
-request as `ybATXzMpfidZ` and the request to verify camera mappings and
-authorize checkout as `wAwTPeDIuvzm`.
+The [resumed T3 thread](https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/mcp%3A5cb29f48-5de2-4927-9b67-1f2832d2cd3e)
+requested a fresh 25-minute window for read-only Basys 3 access and authorized
+JPEG attachment from both cameras. ntfy published the request as
+`ybATXzMpfidZ` and the request to verify camera mappings and authorize checkout
+as `wAwTPeDIuvzm`.
 
-The current ABC integration revision is
+The ABC integration revision used in the live run was
 `a751f44f35e63ecfdd6f6249646e7b1ed007056d`. Its Git tree is identical to
-the earlier ABC software revision in the table. PGC remains at the revision
-in the table. The resumed run passed all 441 PGC tests and all 33 focused FPGA
-tests, the standalone socket clock probe, and the cross-repository CLI and
-broker exercise. The fresh APPLEPIE debug build passed signature verification.
+the earlier ABC software revision in the table. The live run used the PGC
+revision in the table. All 441 PGC tests, all 33 focused FPGA tests, the
+standalone socket clock probe, and the cross-repository CLI and broker
+exercise passed again. The fresh APPLEPIE debug build passed signature verification.
 `swift test` again stopped at the missing `Testing` module. The app opened for
 acceptance was the signature-verified earlier build from the identical source
 tree, with the executable hash above.
@@ -100,9 +101,43 @@ restoration prompt as `vucqXfHIVnt5`.
 | 15:22 | Session A checked out using `./fpga lease checkout` and the actual T3 thread ID. APPLEPIE reported and the operator saw “Task #39 PGC session a”. The operator did not see the red banner. |
 | 15:22:52 | PGC staged a verified board JPEG for A, 1920 × 1080, 424,027 bytes, SHA-256 `de114cd9c3868d92162fb99166b374ce3434af22323636ee279c6677832f789d`. |
 | 15:23:02 | Session B queued. PGC returned an actionable checkout error with zero attachments. The FPGA operation adapter denied B before USB access. |
-| 15:23:12 | A entered a 45-second broker operation and enumerated one USB FT2232H descriptor candidate (VID:PID `0403:6010`). No device claim, UART or JTAG command, or flash access was used. A checked in during the operation. B remained queued until A exited the operation and released admission. B then checked out and A's camera request was denied without an attachment. The operator saw B in the queue and “Task #39 PGC session b” as holder. |
+| 15:23:12–13 | B took ownership after A's admitted USB operation finished. The operator saw B in the queue and “Task #39 PGC session b” as holder. The individual acknowledgements are recorded below. |
 | 15:23:34 | PGC staged a verified board JPEG for B, 1920 × 1080, 407,619 bytes, SHA-256 `7afffcfb1308cbaa3394a139ad668fc89f1a989ff13239c162e7eeb5febe5db0`. The operator reported no visible capture activity. |
 | 15:25:15 | After revocation, B's camera and FPGA admission attempts returned `stale_lease` with no image or USB access. The CLI removed B's stale credential on check-in. The broker reported unauthorized, no queue and no unresolved operation. The compatibility lock and APPLEPIE interlock were absent. |
+
+### Bounded handoff stimulus and acknowledgements
+
+The temporary probe ran with A's `PGC_SESSION_ID` and the worktree's
+`tools/fpgatool` on `PYTHONPATH`. The read-only stimulus was this PyUSB
+descriptor enumeration inside the production admission context.
+
+```python
+with applepie.operation(45):
+    devices = list(usb.core.find(find_all=True, idVendor=0x0403, idProduct=0x6010))
+```
+
+The probe reported the count, required at least one candidate, dropped the
+device references and held admission until the harness touched a local
+completion marker or a 25-second monotonic wait expired. It issued no USB
+interface claim, UART or JTAG command, or flash access. Each CLI call used the
+respective routing session in `PGC_SESSION_ID`. B retried the same
+`./fpga lease checkout --thread-id '<T3 thread ID>' --display-name 'Task #39 PGC session b'`
+command, retaining its ticket in the CLI's session state.
+
+| Sequence | Local time (EST) | Stimulus and machine result |
+| --- | --- | --- |
+| 1 | 15:23:12, batch start | B retried checkout and received `Queued. Repeat checkout within 30 seconds.` |
+| 2 | 15:23:12–13 | A entered `applepie.operation(45)` and the probe printed `admitted; USB descriptor enumeration found 1 FT2232H candidate(s)`. The harness waited for this line before requesting check-in. |
+| 3 | 15:23:12–13 | A ran `./fpga lease check-in` and the CLI printed `Check-in requested`. The completion marker had yet to be created. |
+| 4 | 15:23:12–13 | B retried checkout and again received `Queued. Repeat checkout within 30 seconds.`. The harness required this reply before allowing A to leave its operation. |
+| 5 | 15:23:13 | The harness touched the completion marker and waited for the probe to exit successfully. The probe printed `finished and released admission` after the context returned from broker completion and compatibility lock cleanup. |
+| 6 | After probe exit, before 15:23:34 | B retried checkout and received `Checked out`. A status request reported B as owner, `waiting_count: 0` and `operation_unresolved: False`. A's subsequent PGC camera call returned `No active APPLEPIE lease for this session` with zero attachments. |
+
+The batch-start time comes from the T3 command output. The local probe log
+and completion marker provide the file timestamps that bracket the drain
+sequence. Individual CLI acknowledgements were ordered in the transcript
+without separate timestamps. Raw broker replies and credentials were left
+out of the evidence, and no timed USB trace was collected.
 
 The operator's final display observation was “monitor looks good.” No board
 reset, bitstream load, or flash write was performed. APPLEPIE was closed after
@@ -113,5 +148,15 @@ PGC's existing watcher staged and submitted each verified JPEG through
 `chatgpt-web`. Reopening the two dedicated conversations showed the matching
 SHA-256 in each submitted tool result and one loaded 1920 × 1080 user
 attachment in each conversation. The live checks verified board-camera
-delivery only. The red capture banner remains unconfirmed by operator
-observation, and the monitor camera was outside the agreed live scope.
+delivery only. **Operator verification of the red capture banner is pending
+in the resumed T3 workflow.** The operator confirmed both owner names and
+saw B in the queue, but reported missing A's banner and seeing no visible
+capture activity later. The monitor camera was outside the agreed live scope.
+
+## Software verification after review
+
+PGC revision `9441e20937fcfe19705857473cb97e8fb450ca43` adds recovery guidance
+for `stale_lease`. It asks the caller to check broker status and obtain
+operator authorization if needed before checking out again. The 17 focused
+camera bridge and web tests and the full 441-test PGC suite passed at this
+revision. The physical evidence above is from the original live run.
