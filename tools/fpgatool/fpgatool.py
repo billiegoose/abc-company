@@ -726,6 +726,7 @@ def parser() -> argparse.ArgumentParser:
         return value
 
     p.add_argument("--target", type=target_name, help="build: select a discovered target recipe by ID or alias")
+    p.add_argument("--backend", choices=("openxc7", "vivado"), help="build: select the backend for a maintained target")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
     p.add_argument("--live", action="store_true", help="program-data: use a resident JTAG flash bridge without FPGA reset")
@@ -766,6 +767,8 @@ def main() -> int:
             return 130
     p = parser()
     args = p.parse_args()
+    if args.backend is not None and (args.command != "build" or args.target is None):
+        p.error("--backend requires build --target")
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):
         p.error('--target requires build without a source or --comb; the target owns its implementation recipe')
     if args.project is not None and args.command not in ('test', 'targets'):

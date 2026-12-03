@@ -43,3 +43,27 @@ For the primitive fixture, transfer `primitives.v`, `primitives.tcl` and `blink.
 ## Storage recovery precautions
 
 VirtualBox 7.0.18 experienced persistent SATA discard timeouts during post-pruning TRIM. The dedicated VM was recovered following a successful filesystem flush; the read-only Btrfs scrub and both native implementation tests passed. VirtualBox discard is now disabled on SATA port 2, and the Btrfs fstab entry uses `compress-force=zstd:6,nodiscard,noatime`. Do not run `fstrim` on `/opt/Xilinx`, enable discard on that disk, or attempt compaction during ordinary builds. Use measured host allocation and actual free space for admission; unallocated guest space is not recovered host capacity. Use orderly shutdown after builds. See the engineering record for measured recovery and qualification evidence.
+
+## Build the maintained PipelineC target
+
+With the VM powered off and a matching admitted worktree capacity record
+(see [storage retention](../../docs/storage-retention.md)), run:
+
+```sh
+./fpga build --target fpgatool/blink --backend vivado
+```
+
+The same recipe is directly selectable as `fpgatool/blink-vivado`. The
+ordinary Blink recipe still defaults to OpenXC7. Vivado currently supports
+the reviewed Blink profile. PipelineC elaborates in the pinned Podman/Nix
+environment with explicit registers. The adapter reads the ordered RTL closure
+at the final implementation boundary and stages VHDL plus the checked-in
+Vivado XDC. Vivado performs native synthesis through bitstream generation.
+
+The adapter uses the T18 SSH identity and host key, validates the tool mount,
+and stages a private attempt on guest tmpfs. Batch invocations are bounded,
+and reports and checkpoints are collected by filename before orderly guest
+shutdown. Keep the shared lease until the VM is powered off and host usage
+has been reconciled. The host attempt records SHA-256 identities for the
+staged inputs and collected evidence. The routed design must pass separate
+routing, coverage, setup and hold checks before bitstream generation.

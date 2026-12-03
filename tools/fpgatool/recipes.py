@@ -11,7 +11,7 @@ import tomllib
 WORKSPACE = Path(__file__).resolve().parent.parent.parent
 TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
 OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
-BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'raster-openxc7'})
+BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'raster-openxc7', 'fpgatool-vivado'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
 CHECKS = frozenset({'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
 RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
@@ -191,7 +191,10 @@ def parse_implementation(raw, backend):
     transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'buffer-bram-inputs'})))
     timing_model = choice(data.get('timing_model', 'pinned-default'), {'pinned-default', 'rfv2-corrected'})
     seed = None
-    if backend == 'raster-openxc7':
+    if backend == 'fpgatool-vivado':
+        if synthesis != 'explicit-registers' or set(data) != {'synthesis', 'bitstream'}:
+            fail('Vivado requires explicit registers and uses its own implementation defaults')
+    elif backend == 'raster-openxc7':
         if timing_model != 'rfv2-corrected':
             fail('raster-openxc7 requires explicit rfv2-corrected timing_model')
         if synthesis != 'explicit-registers':

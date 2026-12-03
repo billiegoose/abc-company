@@ -72,24 +72,43 @@ def build_evidence(tool, recipe, manifest_path):
     require(source['input_sha256'] == digest(source['files']) == current['input_sha256'] and source['files'] == current['files'], 'build source inputs differ')
     stages = manifest.get('stages', [])
     names = {s['name'] for s in stages if s.get('status') == 'passed'}
-    needed = {'source-identity', 'elaborate', 'map', 'route', 'acceptance', 'pack', 'verify-result'}
+    vivado = recipe.backend == 'fpgatool-vivado'
+    needed = {'source-identity', 'elaborate', 'route', 'acceptance', 'pack', 'verify-result'}
+    if vivado:
+        from vivado_backend import PHASES, REPORTS, phase_records, timing_evidence
+        needed.update(PHASES)
+        needed.update(('stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
+    else:
+        needed.add('map')
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
     require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
     metrics = manifest['implementation_acceptance']
     clock_free = recipe.acceptance.clock_free
-    require(metrics.get('routing') == 'passed' and metrics.get('setup') == ('not-applicable' if clock_free else 'passed') and
-            metrics.get('hold') == ('not-applicable' if clock_free else 'passed-modeled-paths') and
-            metrics.get('hold_violations') == (None if clock_free else 0), 'incomplete timing acceptance')
-    require(set(metrics['matched_clocks']) == set(dict(recipe.acceptance.clocks)) and
-            metrics.get('mapped_device_resources') and metrics.get('utilization') and
-            'sequential_clock_coverage' in metrics and 'detailed_timing_connectivity' in metrics,
-            'incomplete implementation metrics')
+    if not vivado:
+        require(metrics.get('routing') == 'passed' and metrics.get('setup') == ('not-applicable' if clock_free else 'passed') and
+                metrics.get('hold') == ('not-applicable' if clock_free else 'passed-modeled-paths') and
+                metrics.get('hold_violations') == (None if clock_free else 0), 'incomplete timing acceptance')
+        require(set(metrics['matched_clocks']) == set(dict(recipe.acceptance.clocks)) and
+                metrics.get('mapped_device_resources') and metrics.get('utilization') and
+                'sequential_clock_coverage' in metrics and 'detailed_timing_connectivity' in metrics,
+                'incomplete implementation metrics')
     require(manifest.get('toolchain', {}).get('pins') == tool.lock_config(), 'toolchain pins differ')
     require(manifest['toolchain'].get('pipelinec_revision') == tool.lock_config()['pipelinec']['rev'] and
             manifest['toolchain'].get('pipelinec_inputs'), 'missing actual compiler identity')
     inventory = {row['path']: row for row in manifest['artifacts']}
     require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
-    if recipe.backend == 'raster-openxc7':
+    if vivado:
+        required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou']
+        for name in required_files:
+            verify_file(root, inventory[name])
+        require(phase_records((root/'phases.tsv').read_text()) ==
+                [stage for stage in stages if stage['name'] in PHASES],
+                'Vivado phase evidence differs')
+        version = (root/'version.txt').read_text().splitlines()[0]
+        require(version.startswith('Vivado v2024.2 ') and manifest['toolchain'].get('vivado') == version,
+                'Vivado version evidence differs')
+        recomputed = timing_evidence((root/'timing.tsv').read_text(), (root/'coverage.rpt').read_text())
+    elif recipe.backend == 'raster-openxc7':
         from implementation import raster_route_acceptance
         required_files = ['pipelinec/top/'+name for name in ('fixed-60-timing.json', 'fixed-60-route.log', 'fixed-60-routed.json', 'fixed-route-input.json', 'fixed-pin-audit.json')]
         require({'prepare', 'staged-source-identity'} <= names, 'missing raster preparation evidence')
