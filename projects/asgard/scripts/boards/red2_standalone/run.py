@@ -4,7 +4,6 @@ import argparse
 import datetime
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -13,12 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from scripts.boards.red2_standalone.deploy import verify  # noqa: E402
-from scripts.workspace import fpgatool_script  # noqa: E402
 from scripts.boards.red2_standalone.image import (  # noqa: E402
     DEFAULT_PREPARED,
     FLASH_OFFSET,
     compile_image,
 )
+from scripts.workspace import fpgatool_script  # noqa: E402
+
+sys.path.insert(0, str(fpgatool_script(ROOT).parent))
+from applepie import operation, run_hardware  # noqa: E402
+from fpgatool import cmd_program_data  # noqa: E402
 
 
 def quantum_for(source, override):
@@ -49,9 +52,7 @@ def main():
     fpgatool = fpgatool_script(ROOT)
     if not args.compile_only:
         if not fpgatool.is_file():
-            parser.error(
-                "initialize the workspace FPGA tool with root ./setup"
-            )
+            parser.error("initialize the workspace FPGA tool with root ./setup")
         if shutil.which("openFPGALoader") is None:
             parser.error("openFPGALoader must be installed and available on PATH")
 
@@ -85,24 +86,13 @@ def main():
         "stages": [],
     }
     try:
-        for name, command in (
-            (
-                "program-data",
-                [
-                    sys.executable,
-                    str(fpgatool),
-                    "program-data",
-                    str(image),
-                    "--board",
-                    "basys3",
-                    "--offset",
-                    hex(FLASH_OFFSET),
-                ],
-            ),
-            ("reset-from-flash", ["openFPGALoader", "--board", "basys3", "--reset"]),
-        ):
-            subprocess.run(command, check=True)
-            receipt["stages"].append({"stage": name, "passed": True})
+        with operation():
+            cmd_program_data(
+                argparse.Namespace(board="basys3", source=image, offset=FLASH_OFFSET)
+            )
+            receipt["stages"].append({"stage": "program-data", "passed": True})
+            run_hardware(["openFPGALoader", "--board", "basys3", "--reset"])
+            receipt["stages"].append({"stage": "reset-from-flash", "passed": True})
         receipt["passed"] = True
     except BaseException as error:
         receipt["error"] = str(error)

@@ -2,7 +2,9 @@ import hashlib
 import importlib.util
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from scripts.boards.red2_basys3.burst_monitor import clock_burst_command
@@ -78,6 +80,8 @@ def test_burst_replay_records_only_confirmed_endpoints(tmp_path, monkeypatch, mi
             pass
 
     monkeypatch.setattr(host, "SerialLink", Link)
+    monkeypatch.setattr(host, "operation", lambda budget: nullcontext())
+    monkeypatch.setattr(host, "remaining", lambda **kwargs: 600)
     if mismatch:
         with pytest.raises(ValueError, match="clock 2"):
             host.main()
@@ -116,3 +120,65 @@ def test_invalid_burst_configuration_fails_before_opening_serial(
     with pytest.raises(SystemExit if reason == "unsupported" else ValueError):
         host.main()
     assert not log.exists()
+
+
+@pytest.mark.parametrize("admitted", [False, True])
+def test_replay_admission_covers_load_and_uart_close(tmp_path, monkeypatch, admitted):
+    import applepie
+
+    log, _ = setup_run(tmp_path, monkeypatch, rows="7 1\n")
+    image = tmp_path / "replay.bit"
+    monkeypatch.setattr(
+        sys, "argv", [*sys.argv, "--bitstream", str(image), "--serial", "mock-serial"]
+    )
+    state = {"sequence": 0, "lease_token": str(uuid4())}
+    events = []
+    monkeypatch.setenv("PGC_SESSION_ID", "asgard-replay-test")
+    monkeypatch.setattr(applepie.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(
+        applepie, "credentials", lambda session: nullcontext((state, lambda: None))
+    )
+
+    def broker(session, name, **fields):
+        events.append(name)
+        if name == "begin_operation" and not admitted:
+            raise applepie.Denied("lease_yielding")
+        return {"operation_token": str(uuid4())}
+
+    def check_stage(name):
+        assert applepie.remaining(required=True) > 0
+        events.append(name)
+
+    def load(board, bitstream, *, serial):
+        assert (board, bitstream, serial) == ("basys3", image, "mock-serial")
+        check_stage("load")
+
+    class Link:
+        def __init__(self, *args):
+            check_stage("open-uart")
+
+        def exchange(self, *args):
+            check_stage("exchange")
+            return 1
+
+        def close(self):
+            check_stage("close-uart")
+
+    monkeypatch.setattr(applepie, "request", broker)
+    monkeypatch.setattr(host, "SerialLink", Link)
+    monkeypatch.setattr(host, "load_bitstream", load)
+    if admitted:
+        host.main()
+        assert events == [
+            "begin_operation",
+            "load",
+            "open-uart",
+            "exchange",
+            "close-uart",
+            "finish_operation",
+        ]
+    else:
+        with pytest.raises(applepie.Denied, match="lease_yielding"):
+            host.main()
+        assert events == ["begin_operation"]
+    assert json.loads(log.read_text())["completed_pass"] is admitted

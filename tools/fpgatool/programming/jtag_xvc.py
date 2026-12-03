@@ -5,17 +5,21 @@ even with --skip-reset. Its XVC client only closes a socket. Relay those JTAG
 vectors through our existing PyFtdi connection, preserving the physical pins.
 Protocol: https://github.com/Xilinx/XilinxVirtualCable#xvc-10-protocol
 """
+from contextvars import copy_context
 import socket
 import socketserver
 import struct
+import subprocess
 import threading
 
+from applepie import confirm_cleanup, remaining
 from fpgatool import FPGAToolError
 
 
 def receive(connection, size):
     data = bytearray()
     while len(data) < size:
+        connection.settimeout(min(10, remaining() or 10))
         part = connection.recv(size-len(data))
         if not part:
             raise EOFError('XVC connection closed')
@@ -29,9 +33,11 @@ def shift(ftdi, length, tms, tdi):
     Single-clock TMS commands handle arbitrary TMS/TDI changes. Small batches
     keep both MPSSE FIFOs flowing without blocking on unread TDO bytes.
     """
+    remaining(required=True)
     from pyftdi.ftdi import Ftdi
     result = bytearray((length+7)//8)
     for start in range(0, length, 256):
+        remaining(required=True)
         end = min(start+256, length)
         commands = bytearray()
         for bit in range(start, end):
@@ -103,6 +109,7 @@ class LiveTap:
         return count, bytes(modes), bytes(data), positions
 
     def shift(self, ftdi, length, tms, tdi):
+        remaining(required=True)
         count, modes, data, positions = self.vectors(length, tms, tdi)
         sampled = shift(ftdi, count, modes, data)
         result = bytearray((length+7)//8)
@@ -111,18 +118,49 @@ class LiveTap:
         return bytes(result)
 
 
+def owns_xvc_peer(process, connection):
+    """Ask the host kernel which process owns the client end of this TCP flow."""
+    if process.poll() is not None:
+        return False
+    client_ip, client_port = connection.getpeername()
+    relay_ip, relay_port = connection.getsockname()
+    endpoint = f'n{client_ip}:{client_port}->{relay_ip}:{relay_port}'
+    try:
+        result = subprocess.run(
+            ['/usr/sbin/lsof', '-nP', '-a', '-p', str(process.pid),
+             '-iTCP', '-sTCP:ESTABLISHED', '-Fn'],
+            capture_output=True, text=True, timeout=min(2, remaining(required=True)),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return (result.returncode == 0 and endpoint in result.stdout.splitlines()
+            and process.poll() is None)
+
+
 class JtagRelay:
     def __init__(self, engine):
         self.engine = engine
         self.error = None
         self.tap = LiveTap()
+        self.programmer_ready = threading.Event()
+        self.programmer = None
+
+    def expect_programmer(self, child):
+        self.programmer = child
+        self.programmer_ready.set()
 
     def __enter__(self):
+        remaining(required=True)
         owner = self
 
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
                 connection = self.request
+                # The child can connect before Popen returns to the caller.
+                if not owner.programmer_ready.wait(min(1, remaining(required=True))):
+                    return
+                if not owns_xvc_peer(owner.programmer, connection):
+                    return
                 connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 connection.settimeout(10)
                 try:
@@ -157,16 +195,18 @@ class JtagRelay:
         self.engine.sync()
         self.server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
         self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=lambda: self.server.serve_forever(0.05), daemon=True)
+        self.thread = threading.Thread(target=copy_context().run,
+                                       args=(self.server.serve_forever, 0.05), daemon=True)
         self.thread.start()
         return self
 
     def __exit__(self, *args):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join()
-        # The programmer changed TAP state outside JtagEngine's tracker.
-        # Reset only the TAP; the application and all GPIO levels stay intact.
-        self.engine.reset()
+        with confirm_cleanup():
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join()
+            # The programmer changed TAP state outside JtagEngine's tracker.
+            # Reset only the TAP; the application and all GPIO levels stay intact.
+            self.engine.reset()
         if self.error is not None and args[0] is None:
             raise FPGAToolError(f'live JTAG relay failed: {self.error}') from self.error

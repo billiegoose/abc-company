@@ -1,14 +1,18 @@
 """Software-only checks of coordinated font/scene flash publication."""
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 from fpga.program_assets import (publish, validate_pair, latest, planned_pair,
     MiniFileSystem, FPGAToolError, FONT_FILENAME, FILENAME, TYPE_NAMES,
-    BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY, ERROR)
+    RELEASE, RELOAD, READY, GRANTED, BUSY, ERROR)
+from examples.hardware.live_flash_protocol import BEGIN
+import applepie
 from fpga.font_v2 import load_scene_font, DEFAULT_FONT
 from fpga.rounded_format import compile_rounded_scene
 
@@ -84,6 +88,9 @@ def pair(name=DEFAULT_FONT.name, text='Hello!'):
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
+        self.fake_admission = patch('applepie.operation', return_value=nullcontext())
+        self.fake_admission.start()
+        self.addCleanup(self.fake_admission.stop)
         self.flash = MemoryFlash()
         self.fs = MiniFileSystem(self.flash,start=0x240000,end=0x400000,sector_size=0x10000,legacy_start=0x220000)
         self.old = pair()
@@ -107,9 +114,9 @@ class PublicationTests(unittest.TestCase):
             self.restarts.append(self.mailbox)
         return SimpleNamespace(stdout='IDCODE 0x362d093', stderr='')
 
-    def publish(self, pair, **kwargs):
+    def publish(self, pair, *, mailbox_factory=None, **kwargs):
         with patch('fpga.program_assets.verified_bitstream',return_value=Path('/qualified.bit')), patch('fpga.program_assets.openfpgaloader_command',return_value=['volatile-load']):
-            return publish(*pair,mailbox_factory=lambda:self.mailbox,loader=self.loader,
+            return publish(*pair,mailbox_factory=mailbox_factory or (lambda: self.mailbox), loader=self.loader,
                            flash_factory=lambda _:self.flash,recovery=self.marker,**kwargs)
 
     def test_cross_layout_requires_confirmation_without_any_write(self):
@@ -178,6 +185,33 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(latest(self.fs,FILENAME,'scene'),self.new[0])
         self.assertEqual(latest(self.fs,FONT_FILENAME,'font'),self.new[1])
         self.assertEqual(self.flash.writes,[])
+
+    def test_absent_bridge_recovery_finishes_real_admission(self):
+        self.fake_admission.stop()
+        self.marker.write_text('{}')
+        self.mailbox = FakeMailbox(absent=True)
+        events = []
+
+        @contextmanager
+        def connection():
+            with applepie.operation(), self.mailbox as mailbox:
+                yield mailbox
+            events.append('closed')
+
+        def broker(session, command, **fields):
+            events.append(command)
+            return {'operation_token': str(uuid4())}
+
+        with (patch('applepie.session_id', return_value='raster-test'),
+              patch('applepie.Path.home', return_value=Path(self.directory.name)),
+              patch('applepie.credentials', return_value=nullcontext(
+                  ({'lease_token': str(uuid4()), 'sequence': 0}, lambda: None))),
+              patch('applepie.request', side_effect=broker)):
+            self.assertEqual(self.publish(self.new, allow_cold=True, mailbox_factory=connection),
+                             dict(ok=True, coldRestart=True))
+        self.assertEqual(events, ['begin_operation', 'closed', 'closed', 'finish_operation'])
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(list(Path(self.directory.name).rglob('basys3.lock')))
 
     def test_recovery_can_repair_incompatible_staged_pair_after_error_boot(self):
         self.marker.write_text('{}')

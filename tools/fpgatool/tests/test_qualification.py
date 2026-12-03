@@ -151,21 +151,6 @@ class QualificationTests(unittest.TestCase):
         with self.assertRaisesRegex(q.QualificationError, 'reviewed'):
             p.validate_plan(tool, self.sim, [], 'ABC123', None)
 
-    def test_lease_exclusion_and_release(self):
-        root = self.root/'shared'
-        with p.board_lease(ROOT, {'operator':'test'}, root=root):
-            lock = root/'basys3.lock'
-            self.assertTrue((lock/'owner.txt').exists())
-            with self.assertRaisesRegex(q.QualificationError, 'reserved'):
-                with p.board_lease(ROOT, {}, root=root):
-                    self.fail('second lease acquired')
-            self.assertTrue(lock.exists())
-        self.assertFalse(lock.exists())
-        with self.assertRaises(RuntimeError):
-            with p.board_lease(ROOT, {}, root=root):
-                raise RuntimeError('fault')
-        self.assertFalse(lock.exists())
-
     def test_unattended_vga_is_pending_and_not_loaded(self):
         plan = self.root/'plan.json';plan.write_text('{}')
         bit = self.root/'mock.bit';bit.write_bytes(b'mock')
@@ -190,18 +175,30 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(data['authorization_sha256'],sha256(plan))
 
     def test_human_attestation_explicit(self):
-        import io,time
+        import time
         from datetime import timedelta
         started=p.now(); until=started+timedelta(seconds=2)
-        with patch.object(q.io_select,'select',return_value=([True],[],[])), patch.object(q.sys,'stdin',io.StringIO('{"verdict":"passed","observation":"LD0 blinked 5 times in 5 seconds"}\n')):
+        with patch.object(q, 'read_observation', return_value='{"verdict":"passed","observation":"LD0 blinked 5 times in 5 seconds"}'):
             result=q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)
         self.assertEqual(result['attestation']['operator'],'operator')
         self.assertEqual(result['status'],'passed')
         for operator,observation in (('operator',' \t'),(' ','actual observation')):
-            with patch.object(q.io_select,'select',return_value=([True],[],[])), patch.object(q.sys,'stdin',io.StringIO(json.dumps({'verdict':'passed','observation':observation})+'\n')),self.assertRaisesRegex(q.QualificationError,'invalid human attestation'):
+            with patch.object(q, 'read_observation', return_value=json.dumps({'verdict':'passed','observation':observation})), self.assertRaisesRegex(q.QualificationError,'invalid human attestation'):
                 q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,operator,started,until)
         with patch.object(q.io_select,'select',return_value=([],[],[])):
             self.assertEqual(q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)['status'],'pending')
+
+    def test_partial_operator_line_respects_deadline(self):
+        import os
+        import time
+
+        reader, writer = os.pipe()
+        try:
+            os.write(writer, b'{"verdict":')
+            with os.fdopen(reader) as stream, patch.object(q.sys, 'stdin', stream):
+                self.assertIsNone(q.read_observation(time.monotonic() + 0.05))
+        finally:
+            os.close(writer)
 
     def test_raster_quad_register_requires_separate_exact_permission(self):
         tests = [t for t in self.raster.physical_tests if not t.destructive]
@@ -339,16 +336,16 @@ class QualificationTests(unittest.TestCase):
         bit = self.root/'blink.bit'; bit.write_bytes(b'mock')
         detect = 'empty\nindex 0:\n\tidcode 0x362d093\n'
         done = 'Load SRAM: 100.00%\nDone\nir: 1 isc_done 1 isc_ena 0 init 1 done 1\n'
-        with patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),(done,{})]) as transcript:
+        with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),(done,{})]) as transcript:
             result = p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
         self.assertEqual(result['idcode'],'0x0362d093')
         self.assertEqual(transcript.call_args_list[0].args[0],['openFPGALoader','--board','basys3','--ftdi-serial','ABC123','--detect'])
         self.assertNotIn('-f',transcript.call_args_list[1].args[0])
         for invalid in ('index 0:\n idcode 0x12345678\n', detect+'index 1:\n idcode 0x362d093\n'):
-            with patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',return_value=(invalid,{})) as transcript, self.assertRaisesRegex(q.QualificationError,'expected XC7A35T'):
+            with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',return_value=(invalid,{})) as transcript, self.assertRaisesRegex(q.QualificationError,'expected XC7A35T'):
                 p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
             transcript.assert_called_once()
-        with patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),('Done\n',{})]), self.assertRaisesRegex(q.QualificationError,'DONE evidence'):
+        with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),('Done\n',{})]), self.assertRaisesRegex(q.QualificationError,'DONE evidence'):
             p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
 
     def test_software_record_cannot_claim_physical_pass(self):
@@ -447,7 +444,7 @@ class QualificationTests(unittest.TestCase):
                 self.assertTrue(True)
         # Registered suites use module-level classes, not local <locals> IDs.
         Example.__qualname__ = "Example"
-        suite=unittest.defaultTestLoader.loadTestsFromTestCase(Example)
+        suite=unittest.TestLoader().loadTestsFromTestCase(Example)
         expected={test.id() for test in suite}
         stream=io.StringIO()
         result=unittest.TextTestRunner(stream=stream,verbosity=2).run(suite)

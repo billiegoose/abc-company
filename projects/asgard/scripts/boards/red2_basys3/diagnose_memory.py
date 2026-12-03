@@ -2,13 +2,15 @@
 
 import argparse
 import collections
-import contextlib
 import hashlib
 import json
 import sys
 from pathlib import Path
 
-from host import SerialLink
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from applepie import close_hardware, operation  # noqa: E402
+from scripts.boards.red2_basys3.host import SerialLink  # noqa: E402
 
 GRAPH_BITS = 128
 MEMORY_READ_OFFSET = 364
@@ -51,7 +53,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True)
     parser.add_argument("--prepared", type=Path, required=True)
@@ -59,7 +61,7 @@ def main():
     parser.add_argument("--load-result", type=Path, required=True)
     parser.add_argument("--baud", type=int, choices=(115200, 96000), default=115200)
     parser.add_argument("--log", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     preparation = json.loads((args.prepared / "provenance.json").read_text())
     loaded = json.loads(args.load_result.read_text())
     if not loaded["loaded_on_board"] or sha(args.image) != loaded["bitstream_sha256"]:
@@ -85,7 +87,7 @@ def main():
     }
     with args.log.open("x") as log:
         try:
-            with contextlib.closing(SerialLink(args.port)) as link:
+            with operation(), close_hardware(SerialLink(args.port)) as link:
                 if args.baud == 96000:
                     import fcntl
                     import struct

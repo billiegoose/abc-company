@@ -4,7 +4,13 @@ The device arbitrates flash ownership and implements its own reload callback.
 PyFtdi owns USB throughout programming; openFPGALoader uses a protected local
 XVC relay. This module has no asset-format, flash-address or video knowledge.
 """
+from contextlib import contextmanager
+from threading import Lock
 import time
+
+from applepie import (confirm_cleanup, mark_uncertain, operation, remaining,
+                      require_flash_idle, reserve_usb, set_flash_write_pending)
+from programming.mini_filesystem import JtagSpiFlash
 
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay
@@ -17,8 +23,55 @@ from examples.hardware.live_flash_protocol import (
 class Mailbox:
     def __init__(self, serial=None):
         self.serial = serial
+        self._flash_command = None
+        self._connection = None
+        self._entry_lock = Lock()
+
+    @contextmanager
+    def _connected(self):
+        with operation():
+            self.engine = None
+            opened = False
+            closed = reserve_usb()
+            try:
+                self._open()
+                opened = True
+                yield self
+            except BaseException as exc:
+                if not opened and self.engine is None and not isinstance(exc, Exception):
+                    mark_uncertain()
+                raise
+            finally:
+                with confirm_cleanup():
+                    if opened:
+                        self._close()
+                    elif self.engine is not None:
+                        # Configuration may have opened USB before it failed.
+                        self.engine.close(freeze=True)
+                    # A closed USB handle does not prove the FPGA released flash.
+                    if self._flash_command is not None:
+                        mark_uncertain()
+                    closed()
 
     def __enter__(self):
+        if not self._entry_lock.acquire(blocking=False):
+            raise FPGAToolError('live-flash mailbox is already open')
+        try:
+            self._connection = self._connected()
+            return self._connection.__enter__()
+        except BaseException:
+            self._connection = None
+            self._entry_lock.release()
+            raise
+
+    def __exit__(self, *args):
+        try:
+            return self._connection.__exit__(*args)
+        finally:
+            self._connection = None
+            self._entry_lock.release()
+
+    def _open(self):
         try:
             from pyftdi.jtag import JtagEngine
             from pyftdi.bits import BitSequence
@@ -44,6 +97,7 @@ class Mailbox:
             controller = self.engine._ctrl
             # Small JTAG reads otherwise wait for FTDI's default 16 ms USB
             # latency timer. Index scans perform hundreds of these transfers.
+            controller._ftdi.timeouts = (250, 250)
             controller._ftdi.set_latency_timer(1)
             controller.direction = 0xeb
             controller._ftdi.write_data(bytes((Ftdi.SET_BITS_LOW, 0xe8, 0xeb,
@@ -51,11 +105,9 @@ class Mailbox:
             self.engine.reset()  # TAP reset only; never JPROGRAM/FPGA reset.
             self.read()  # Refuse an absent/incompatible bridge before any write.
         except Exception as exc:
-            self.engine.close(freeze=True)
             raise FPGAToolError(f'cannot access resident live-flash bridge: {exc}') from exc
-        return self
 
-    def __exit__(self, *args):
+    def _close(self):
         # read/send already leave the TAP idle. PyFtdi 0.57.1 rejects the
         # empty TMS sequence produced by a second go_idle() in that state.
         try:
@@ -66,6 +118,7 @@ class Mailbox:
             self.engine.close(freeze=True)
 
     def read(self):
+        remaining(cleanup=True)
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))
         value = int(self.engine.read_dr(64))
         self.engine.go_idle()
@@ -74,9 +127,16 @@ class Mailbox:
             raise FPGAToolError('running design has no compatible live-flash bridge '
                 f'(USER2 signature 0x{value & 0xffffffff:08x}); '
                 'load a design implementing the live-flash mailbox first')
-        return value >> 32
+        status = value >> 32
+        if self._flash_command in (RELEASE, RELOAD) and not status & (GRANTED | BUSY):
+            self._flash_command = None
+        return status
 
     def send(self, command):
+        if command in (RELOAD, RELEASE):
+            require_flash_idle()
+        remaining(cleanup=command == RELEASE)
+        self._flash_command = command
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))
         self.engine.write_dr(self.bits((MAGIC << 32) | command, length=64))
         self.engine.go_idle()
@@ -95,6 +155,33 @@ class Mailbox:
             time.sleep(0.01)
 
 
+@contextmanager
+def flash_grant(mailbox):
+    """Keep cleanup available until release or activation is verified."""
+    granted = False
+    try:
+        mailbox.send(BEGIN)
+        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
+        granted = True
+        yield
+    except BaseException:
+        try:
+            # RELEASE cancels a pending grant and is ignored during an
+            # already-started reload. In either case verify quiescence.
+            with confirm_cleanup():
+                if not granted or mailbox.read() & (GRANTED | BUSY):
+                    release_flash(mailbox)
+        except Exception:
+            pass
+        raise
+
+
+def release_flash(mailbox):
+    mailbox.send(RELEASE)
+    mailbox.wait(lambda s: not s & (GRANTED | BUSY),
+                 'device did not release flash ownership')
+
+
 def program_live_data(binary, program, *, reload=False, reload_timeout=3,
                       serial=None, mailbox_factory=Mailbox, relay_factory=JtagRelay):
     """Run a verified programmer callback under exclusive flash ownership.
@@ -104,33 +191,32 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
     """
     if not binary.is_file() or binary.stat().st_size == 0:
         raise FPGAToolError('live upload requires a nonempty binary file')
-    with mailbox_factory(serial) as mailbox:
+    with operation(), mailbox_factory(serial) as mailbox:
         status = mailbox.read()
         if status & GRANTED:
             raise FPGAToolError('flash is already granted to an uploader; '
                                'finish or abort that upload first')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        mailbox.send(BEGIN)
-        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
-        try:
+        with flash_grant(mailbox):
+            failure = None
             with relay_factory(mailbox.engine) as relay:
-                program(relay.port)
-        except BaseException:
-            # Release without activating failed/unverified data.
-            try:
-                mailbox.send(RELEASE)
-            except Exception:
-                pass
-            raise
-        if reload:
-            mailbox.send(RELOAD)
-            expected = (generation + 1) & 0xffff
-            mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                         and s >> 16 == expected,
-                         'device did not acknowledge reload completion',
-                         fail_on_error=True, timeout=reload_timeout)
-        else:
-            mailbox.send(RELEASE)
-            mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                         'device did not release flash ownership')
+                set_flash_write_pending(True)
+                try:
+                    program(relay)
+                except BaseException as exc:
+                    failure = exc
+            # The relay must be fully closed before sending USER1 status reads.
+            if failure is not None:
+                JtagSpiFlash(mailbox.engine).drain_interrupted_write(30)
+                raise failure
+            set_flash_write_pending(False)
+            if reload:
+                mailbox.send(RELOAD)
+                expected = (generation + 1) & 0xffff
+                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                             and s >> 16 == expected,
+                             'device did not acknowledge reload completion',
+                             fail_on_error=True, timeout=reload_timeout)
+            else:
+                release_flash(mailbox)

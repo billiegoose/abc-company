@@ -5,7 +5,6 @@ not graph reduction correctness. Physical comparisons occur at packet endpoints.
 """
 
 import argparse
-import contextlib
 import hashlib
 import json
 import sys
@@ -14,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/experiments/red2_cfg_pilot"))
+from applepie import close_hardware, operation  # noqa: E402
 from scripts.boards.red2_basys3.burst_monitor import clock_burst_command  # noqa: E402
 from scripts.boards.red2_basys3.host import SerialLink  # noqa: E402
 from scripts.experiments.red2_cfg_pilot.rtl_interactive import RTLServer  # noqa: E402
@@ -108,14 +108,14 @@ def probe(exchange, patterns, state_offset, fields, clock_plan=None):
     }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepared", type=Path, required=True)
     parser.add_argument("--port")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--load-result", type=Path)
     parser.add_argument("--log", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.port and (args.image is None or args.load_result is None):
         parser.error("physical mode requires --image and --load-result")
     prepared = json.loads((args.prepared / "provenance.json").read_text())
@@ -167,15 +167,15 @@ def main():
                     load_result_sha256=sha(args.load_result),
                     comparison_scope="physical packet endpoints only",
                 )
-                with contextlib.closing(SerialLink(args.port)) as link:
-                    record["physical"] = probe(
+                with operation(600), close_hardware(SerialLink(args.port)) as link:
+                    physical = probe(
                         link.exchange,
                         patterns,
                         state_offset,
                         fields,
                         [row["settle_clocks"] for row in record["rtl"]["rows"]],
                     )
-                physical = record["physical"]
+                record["physical"] = physical
                 print(
                     "STATE_PHYSICAL_RESULT",
                     physical["patterns"],

@@ -5,47 +5,26 @@ request a hot reload: publish both named files, RELEASE, then load a verified
 runtime bitstream into volatile SRAM. No sector erase or configuration write.
 """
 from contextlib import contextmanager, ExitStack
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import struct
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fpga.workspace import resolve_tool_root
 sys.path.insert(0, str(resolve_tool_root()))
+from applepie import guarded, run_hardware
 from fpgatool import board_config, openfpgaloader_command, FPGAToolError
-from programming.live_flash import Mailbox
+from programming.live_flash import Mailbox, flash_grant, release_flash
 from programming.mini_filesystem import MiniFileSystem, JtagSpiFlash, TYPE_NAMES, content_id
-from examples.hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, BUSY, GRANTED, ERROR
+from examples.hardware.live_flash_protocol import RELEASE, RELOAD, READY, BUSY, GRANTED, ERROR
 from fpga.font_v2 import FONT_FILENAME, FontImage
 from fpga.demand_layout import font_layout_signature
 from fpga.rounded_format import FILENAME, RDC2_MAGIC
-
-
-@contextmanager
-def board_lease():
-    lock = Path.home()/'.yardmaster/resources/abc-company/basys3.lock'
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        raise FPGAToolError(f'Basys 3 is reserved by another operator: {lock}') from None
-    owner = lock/'owner.txt'
-    try:
-        owner.write_text(f'Raster editor upload PID {os.getpid()}\nWorkspace: {ROOT.parent.parent}\n'
-                         f'Acquired UTC: {datetime.now(timezone.utc).isoformat()}\n'
-                         'Scope: selected named scene/font assets; volatile load only if explicitly confirmed.\n'
-                         'Release after host programming and acknowledgement.\n')
-        yield
-    finally:
-        owner.unlink(missing_ok=True)
-        lock.rmdir()
 
 
 def latest(fs, name, kind):
@@ -149,7 +128,8 @@ def recovery_mailbox(mailbox_factory, *, pending, allow_cold, board, loader):
         yield mailbox, initial
 
 
-def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=subprocess.run,
+@guarded()
+def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=run_hardware,
             flash_factory=JtagSpiFlash, recovery=None):
     layout = validate_pair(scene, font)
     board = board_config('basys3')
@@ -189,10 +169,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
             # both files, publish the complete pair and cold-start successfully.
         if (not initial & READY or initial & ERROR) and not allow_cold:
             raise FPGAToolError('Resident runtime is not ready; recover the board before uploading')
-        mailbox.send(BEGIN)
-        reload_requested = False
-        try:
-            mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
+        with flash_grant(mailbox):
             fs = MiniFileSystem(flash_factory(mailbox.engine), start=flash['filesystem_index_offset'],
                                 end=flash['size_bytes'], sector_size=flash['erase_block_bytes'],
                                 legacy_start=flash['user_data_offset'])
@@ -207,6 +184,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
             cold = (not resident_valid or font_layout_signature(FontImage(resident)) != layout
                     or allow_cold or pending)
             if cold and not allow_cold:
+                release_flash(mailbox)
                 return dict(ok=False, requiresColdRestart=True,
                             error='Selected font layout differs from the resident font; a coordinated cold restart is required')
             bitstream = verified_bitstream() if cold else None
@@ -229,19 +207,12 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=su
                 # Request validation even for an unchanged journal: the running
                 # application, not the disk index, establishes activation.
                 mailbox.send(RELOAD)
-                reload_requested = True
                 expected = ((initial >> 16) + 1) & 65535
                 mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
                              and s >> 16 == expected, 'Device did not acknowledge reload',
                              fail_on_error=True, timeout=15)
                 return dict(ok=True, coldRestart=False)
-        finally:
-            # Never ask the old runtime to activate a cross-layout pair.
-            # A failed RELOAD may already have released ownership.
-            status = mailbox.read()
-            if status & GRANTED or (not reload_requested and status & BUSY):
-                mailbox.send(RELEASE)
-                mailbox.wait(lambda s: not s & (GRANTED | BUSY), 'Flash ownership did not release')
+            release_flash(mailbox)
     # The proxy connection must be closed before opening the native programmer.
     loader(command, capture_output=True, text=True, check=True)
     with mailbox_factory() as mailbox:
@@ -262,9 +233,8 @@ def main():
     try:
         scene, font = args.scene.read_bytes(), args.font.read_bytes()
         validate_pair(scene, font)
-        with board_lease():
-            result = publish(scene, font, allow_cold=args.allow_cold_restart,
-                             recovery=Path.home()/'.yardmaster/resources/abc-company/raster-font-recovery.json')
+        result = publish(scene, font, allow_cold=args.allow_cold_restart,
+                         recovery=Path.home()/'.yardmaster/resources/abc-company/raster-font-recovery.json')
     except Exception as exc:
         result = dict(ok=False, error=str(exc))
     print(json.dumps(result))

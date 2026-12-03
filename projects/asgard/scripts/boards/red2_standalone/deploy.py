@@ -5,6 +5,7 @@ import contextlib
 import datetime
 import hashlib
 import json
+import math
 import os
 import select
 import subprocess
@@ -18,12 +19,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.workspace import fpgatool_script  # noqa: E402
 from scripts.boards.red2_standalone.image import (  # noqa: E402
     FLASH_OFFSET,
     HEADER,
     MAGIC,
 )
+from scripts.workspace import fpgatool_script  # noqa: E402
+
+sys.path.insert(0, str(fpgatool_script(ROOT).parent))
+from applepie import (  # noqa: E402
+    confirm_cleanup,
+    operation,
+    remaining,
+    run_hardware,
+    uart_descriptor,
+)
+from fpgatool import cmd_program_data  # noqa: E402
 
 
 def sha(path):
@@ -69,21 +80,23 @@ def verify(prepared, image):
 
 @contextlib.contextmanager
 def receiver(port):
-    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    saved = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        attrs = termios.tcgetattr(fd)
-        attrs[4] = attrs[5] = termios.B115200
-        attrs[2] |= termios.CLOCAL | termios.CREAD
-        if hasattr(termios, "CRTSCTS"):
-            attrs[2] &= ~termios.CRTSCTS
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
-        termios.tcflush(fd, termios.TCIFLUSH)
-        yield fd
-    finally:
-        termios.tcsetattr(fd, termios.TCSANOW, saved)
-        os.close(fd)
+    with uart_descriptor(port) as fd:
+        saved = None
+        try:
+            saved = termios.tcgetattr(fd)
+            tty.setraw(fd)
+            attrs = termios.tcgetattr(fd)
+            attrs[4] = attrs[5] = termios.B115200
+            attrs[2] |= termios.CLOCAL | termios.CREAD
+            if hasattr(termios, "CRTSCTS"):
+                attrs[2] &= ~termios.CRTSCTS
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+            termios.tcflush(fd, termios.TCIFLUSH)
+            yield fd
+        finally:
+            if saved is not None:
+                with confirm_cleanup():
+                    termios.tcsetattr(fd, termios.TCSANOW, saved)
 
 
 def observe(fd, expected, seconds):
@@ -91,11 +104,14 @@ def observe(fd, expected, seconds):
     data = bytearray()
     times = []
     while not bytes(data).startswith(expected):
-        remaining = seconds - (time.monotonic() - start)
-        if remaining <= 0:
+        time_left = seconds - (time.monotonic() - start)
+        if time_left <= 0:
             raise RuntimeError(f"missing expected UART; received {bytes(data)!r}")
-        if not select.select([fd], [], [], min(remaining, 1))[0]:
+        if not select.select([fd], [], [], min(time_left, remaining(required=True), 1))[
+            0
+        ]:
             continue
+        remaining(required=True)
         part = os.read(fd, 4096)
         if not part:
             continue
@@ -114,7 +130,7 @@ def observe(fd, expected, seconds):
     }
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--prepared", type=Path, required=True)
     p.add_argument("--image", type=Path, required=True)
@@ -128,7 +144,14 @@ def main():
         action="store_true",
         help="After SRAM qualification, program configuration flash and test reboot",
     )
-    a = p.parse_args()
+    a = p.parse_args(argv)
+    observation_budget = a.observe_seconds * (3 if a.persistent else 1)
+    if not 0 < observation_budget <= 3000:
+        p.error(
+            "UART observation windows must total more than 0 and at most 3000 seconds"
+        )
+    # Allow ten minutes for verified programming, reset, restoration and cleanup.
+    budget = math.ceil(observation_budget) + 600
     verify(a.prepared, a.image)
     assert not a.log.exists()
     a.log.parent.mkdir(parents=True, exist_ok=True)
@@ -146,23 +169,35 @@ def main():
     def run(name, command):
         log = a.log.with_name(a.log.stem + "-" + name + ".log")
         with log.open("x") as f:
-            subprocess.run(command, stdout=f, stderr=subprocess.STDOUT, check=True)
+            run_hardware(command, stdout=f, stderr=subprocess.STDOUT)
         record["stages"].append(
             {"stage": name, "command": command, "log": str(log), "passed": True}
         )
 
-    try:
-        # Use fpgatool's reserved-area checks and verified binary programmer.
-        run(
-            "program-data",
-            [
-                sys.executable,
-                str(fpgatool_script(ROOT)),
-                "program-data",
-                str(a.image.resolve()),
-                "--offset",
-                hex(FLASH_OFFSET),
-            ],
+    def deploy_on_board():
+        log = a.log.with_name(a.log.stem + "-program-data.log")
+        with (
+            log.open("x") as stream,
+            contextlib.redirect_stdout(stream),
+            contextlib.redirect_stderr(stream),
+        ):
+            cmd_program_data(
+                argparse.Namespace(
+                    board="basys3",
+                    source=a.image,
+                    offset=FLASH_OFFSET,
+                    ftdi_serial=a.serial,
+                )
+            )
+        record["stages"].append(
+            {
+                "stage": "program-data",
+                "offset": FLASH_OFFSET,
+                "image": str(a.image.resolve()),
+                "ftdi_serial": a.serial,
+                "log": str(log),
+                "passed": True,
+            }
         )
         with receiver(a.port) as fd:
             # receiver() clears old input before loading. Preserve bytes emitted
@@ -201,16 +236,23 @@ def main():
                 record["reset_observation"] = observe(
                     fd, a.expected.encode(), a.observe_seconds
                 )
+
+    try:
+        with operation(budget):
+            try:
+                deploy_on_board()
+            except BaseException:
+                try:
+                    run(
+                        "restore-qualified-sram",
+                        [*base, "--write-sram", "--bitstream", str(fallback)],
+                    )
+                except BaseException as restore_error:
+                    record["restore_error"] = str(restore_error)
+                raise
         record["passed"] = True
     except BaseException as error:
         record["error"] = str(error)
-        try:
-            run(
-                "restore-qualified-sram",
-                [*base, "--write-sram", "--bitstream", str(fallback)],
-            )
-        except BaseException as restore_error:
-            record["restore_error"] = str(restore_error)
         raise
     finally:
         record["finished_at_utc"] = datetime.datetime.now(datetime.UTC).isoformat()

@@ -39,17 +39,23 @@ class GeneralLiveTests(unittest.TestCase):
     def test_mailbox_cleanup_does_not_repeat_idle_and_always_closes_usb(self):
         mailbox = Mailbox()
         mailbox.engine = Mock()
-        mailbox.__exit__(None, None, None)
+        mailbox._close()
         mailbox.engine.go_idle.assert_not_called()
         mailbox.engine.sync.assert_called_once_with()
         mailbox.engine.close.assert_called_once_with(freeze=True)
         mailbox.engine.reset_mock()
         mailbox.engine.sync.side_effect = RuntimeError('USB disconnected')
         with self.assertRaisesRegex(RuntimeError, 'USB disconnected'):
-            mailbox.__exit__(None, None, None)
+            mailbox._close()
         mailbox.engine.close.assert_called_once_with(freeze=True)
 
     def setUp(self):
+        self.addCleanup(patch.stopall)
+        patch('applepie.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
+        patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
+        patch('programming.live_flash.reserve_usb', return_value=lambda: None).start()
+        patch('programming.live_flash.JtagSpiFlash').start()
+        patch.object(fpgatool, 'operation', side_effect=contextlib.nullcontext).start()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.binary = Path(self.tmp.name) / 'arbitrary.bin'
@@ -85,9 +91,9 @@ class GeneralLiveTests(unittest.TestCase):
         self.relay.return_value.__exit__ = Mock(return_value=False)
 
     def upload(self, **kwargs):
-        def program(port):
+        def program(relay):
             self.assertTrue(self.open)
-            self.assertEqual(port, 12345)
+            self.assertEqual(relay.port, 12345)
             self.assertTrue(self.status & GRANTED)
             self.events.append('verified')
         program_live_data(self.binary, program, mailbox_factory=self.mailbox,
@@ -112,6 +118,30 @@ class GeneralLiveTests(unittest.TestCase):
         self.assertEqual(self.events, [BEGIN, 'verified', RELOAD])
         self.assertFalse(self.open)
 
+    def test_reload_transport_error_waits_for_device_quiescence(self):
+        original_send = self.mailbox.send
+
+        def send(mailbox, command):
+            if command == RELOAD:
+                self.events.append(command)
+                self.status = BUSY
+                raise OSError('lost reload acknowledgement')
+            if command == RELEASE and self.status == BUSY:
+                self.events.append(command)
+                return  # The FPGA ignores RELEASE during an active reload.
+            original_send(mailbox, command)
+
+        def read(mailbox):
+            if self.status == BUSY and self.events[-1] == RELEASE:
+                self.status = READY | (8 << 16)
+            return self.status
+
+        with patch.object(self.mailbox, 'send', send), patch.object(self.mailbox, 'read', read):
+            with self.assertRaisesRegex(OSError, 'lost reload acknowledgement'):
+                self.upload(reload=True)
+        self.assertEqual(self.events, [BEGIN, 'verified', RELOAD, RELEASE])
+        self.assertEqual(self.status, READY | (8 << 16))
+
     def test_failed_programming_releases_without_reload(self):
         with self.assertRaisesRegex(RuntimeError, 'verify failed'):
             program_live_data(self.binary, Mock(side_effect=RuntimeError('verify failed')),
@@ -128,7 +158,7 @@ class GeneralLiveTests(unittest.TestCase):
                 with patch.object(fpgatool, 'VERBOSE', verbose), contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaisesRegex(fpgatool.FPGAToolError, 'block protection'):
                         program_live_data(self.binary,
-                            lambda port: fpgatool.run_data_programmer(command, log_path=log),
+                            lambda relay: fpgatool.run_data_programmer(command, log_path=log),
                             reload=True, mailbox_factory=self.mailbox, relay_factory=self.relay)
                 self.assertEqual(self.events, [BEGIN, RELEASE])
                 self.assertEqual(self.status >> 16, 7)
@@ -173,11 +203,13 @@ class GeneralLiveTests(unittest.TestCase):
                 argv += ['--reload', '--reload-timeout', '12']
             args = fpgatool.parser().parse_args(argv)
             output = io.StringIO()
+            relay = Mock(port=12345)
+
             def upload(binary, program, **kwargs):
                 self.assertEqual(binary, self.binary.resolve())
                 self.assertEqual(kwargs['reload'], reload)
                 self.assertEqual(kwargs['reload_timeout'], 12 if reload else 3)
-                program(12345)
+                program(relay)
             with patch('programming.live_flash.program_live_data', side_effect=upload), \
                  patch.object(fpgatool, 'require_tool', return_value='loader'), \
                  patch.object(fpgatool, 'run_data_programmer') as run, contextlib.redirect_stdout(output):
@@ -185,6 +217,7 @@ class GeneralLiveTests(unittest.TestCase):
             cmd = run.call_args.args[0]
             self.assertEqual(cmd[cmd.index('--offset')+1], str(0x300000))
             self.assertIn('xvc-client', cmd)
+            self.assertIs(run.call_args.kwargs['on_start'], relay.expect_programmer)
             for flag in ('--skip-load-bridge', '--skip-reset', '--verify'):
                 self.assertIn(flag, cmd)
             self.assertNotIn('font', output.getvalue().lower())

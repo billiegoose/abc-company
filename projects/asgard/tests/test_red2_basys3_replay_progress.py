@@ -4,6 +4,7 @@ import json
 import select
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,8 @@ def test_mismatched_reply_is_not_counted_as_a_confirmed_clock(tmp_path, monkeypa
 
     log = tmp_path / "result.json"
     monkeypatch.setattr(host, "SerialLink", Link)
+    monkeypatch.setattr(host, "operation", lambda budget: nullcontext())
+    monkeypatch.setattr(host, "remaining", lambda **kwargs: 600)
     monkeypatch.setattr(
         sys,
         "argv",

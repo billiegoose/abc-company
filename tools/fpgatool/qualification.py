@@ -323,15 +323,28 @@ def load_plan(tool, path, *, interactive, authorize_flash_register=False, confir
     return plan, prepared
 
 
+def read_observation(deadline):
+    """Read exactly one operator line without blocking on a partial pipe write."""
+    line = bytearray()
+    while len(line) < 16384:
+        remaining = deadline-time.monotonic()
+        if remaining <= 0 or not io_select.select([sys.stdin], [], [], remaining)[0]:
+            return None
+        char = os.read(sys.stdin.fileno(), 1)
+        if char == b'\n':
+            return line
+        if not char:
+            return None
+        line.extend(char)
+    raise QualificationError('human observation exceeds 16 KiB')
+
+
 def human_observation(test, deadline, operator, started, authorized_until):
     print(f'Observe {test.id}: {test.instructions}\nExpected: {test.expected}\n'
           'Enter one JSON line with verdict (passed or failed) and observation (actual observed behavior).', flush=True)
-    remaining = deadline-time.monotonic()
-    if remaining <= 0 or not io_select.select([sys.stdin], [], [], remaining)[0]:
+    line = read_observation(deadline)
+    if line is None:
         return {'status': 'pending', 'reason': 'operator observation not supplied before deadline'}
-    line = sys.stdin.readline()
-    if not line:
-        return {'status': 'pending', 'reason': 'operator observation not supplied'}
     if time.monotonic() >= deadline or physical.now() > authorized_until:
         return {'status':'pending','reason':'operator observation not supplied before deadline'}
     row = json.loads(line)

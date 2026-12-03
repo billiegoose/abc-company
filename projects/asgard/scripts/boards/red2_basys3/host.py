@@ -2,17 +2,33 @@
 
 import argparse
 import binascii
-import contextlib
 import datetime
 import hashlib
 import json
+import math
 import os
 import select
+import sys
 import tempfile
 import termios
 import time
 import tty
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from scripts.workspace import fpgatool_script  # noqa: E402
+
+sys.path.insert(0, str(fpgatool_script(ROOT).parent))
+from applepie import (  # noqa: E402
+    close_hardware,
+    close_uart,
+    confirm_cleanup,
+    open_uart,
+    operation,
+    remaining,
+)
+from fpgatool import load_bitstream  # noqa: E402
 
 INPUT_BITS = 722
 OUTPUT_BITS = 626
@@ -84,10 +100,10 @@ class SerialLink:
     """POSIX serial, with no optional Python dependencies and no implicit retry."""
 
     def __init__(self, port: str, timeout: float = 3):
-        self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        self.original = termios.tcgetattr(self.fd)
+        self.fd = open_uart(port)
         self.timeout = timeout
         try:
+            self.original = termios.tcgetattr(self.fd)
             tty.setraw(self.fd)
             attrs = termios.tcgetattr(self.fd)
             attrs[4] = attrs[5] = termios.B115200
@@ -97,31 +113,37 @@ class SerialLink:
             termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
             termios.tcflush(self.fd, termios.TCIOFLUSH)
         except BaseException:
-            os.close(self.fd)
+            close_uart(self.fd)
             raise
 
     def close(self):
         try:
             termios.tcsetattr(self.fd, termios.TCSANOW, self.original)
         finally:
-            os.close(self.fd)
+            close_uart(self.fd)
 
     def exchange(self, command: int, sequence: int) -> int:
+        deadline = time.monotonic() + min(self.timeout, remaining(required=True))
         packet = memoryview(request_frame(command, sequence))
-        deadline = time.monotonic() + self.timeout
+        with confirm_cleanup():
+            return self._transfer(packet, sequence, deadline)
+
+    def _transfer(self, packet, sequence, deadline):
         while packet:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([], [self.fd], [], remaining)[1]:
+            time_left = deadline - time.monotonic()
+            if time_left <= 0 or not select.select([], [self.fd], [], time_left)[1]:
                 raise TimeoutError("UART write timed out; no command retry was sent")
+            remaining(deadline, required=True)
             try:
                 packet = packet[os.write(self.fd, packet) :]
             except BlockingIOError:
                 continue
         response = bytearray()
         while len(response) < RESPONSE_BYTES:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.fd], [], [], remaining)[0]:
+            time_left = deadline - time.monotonic()
+            if time_left <= 0 or not select.select([self.fd], [], [], time_left)[0]:
                 raise TimeoutError("UART response timed out; no command retry was sent")
+            remaining(deadline, required=True)
             try:
                 chunk = os.read(self.fd, RESPONSE_BYTES - len(response))
             except BlockingIOError:
@@ -190,6 +212,11 @@ def main():
     parser.add_argument("--port", required=True, help="USB-UART channel, usually *1")
     parser.add_argument("--prepared", type=Path, default=Path("build/red2-basys3"))
     parser.add_argument("--timeout", type=float, default=3)
+    parser.add_argument("--operation-seconds", type=int, default=1800)
+    parser.add_argument(
+        "--bitstream", type=Path, help="volatile image to load before replay"
+    )
+    parser.add_argument("--serial", help="FTDI serial for the volatile load")
     parser.add_argument("vectors", type=Path)
     parser.add_argument("--log", type=Path, required=True, help="new result JSON path")
     parser.add_argument(
@@ -223,8 +250,14 @@ def main():
             from burst_monitor import burst_trace
 
             packets = list(burst_trace(rows))
-    if args.timeout <= 0:
-        parser.error("timeout must be positive")
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("timeout must be finite and positive")
+    if not 16 <= args.operation_seconds <= 3600:
+        parser.error("operation duration must be between 16 and 3600 seconds")
+    if args.serial and args.bitstream is None:
+        parser.error("--serial requires --bitstream")
+    if args.bitstream is not None and args.bitstream.suffix.lower() != ".bit":
+        parser.error("--bitstream must be a .bit file")
     started = time.monotonic()
     record = {
         "port": args.port,
@@ -260,49 +293,54 @@ def main():
         progress = ReplayProgress(args.log.with_suffix(".progress.json"))
         progress.update(record, "running", time.monotonic() - started)
         try:
-            with contextlib.closing(SerialLink(args.port, args.timeout)) as link:
-                with args.vectors.open() as rows:
-                    one_edge_packets = (
-                        (*[int(token, 16) for token in row.split()], 1) for row in rows
-                    )
-                    executed = 0
-                    for index, (incoming, expected, edges) in enumerate(
-                        packets if packets is not None else one_edge_packets
-                    ):
-                        endpoint = executed + edges - 1
-                        actual = link.exchange(incoming, index % 256)
-                        if actual != expected:
-                            record.update(
-                                mismatch_clock=endpoint,
-                                actual=f"{actual:X}",
-                                expected=f"{expected:X}",
-                            )
-                            raise ValueError(
-                                f"FPGA output mismatch at clock {endpoint}"
-                            )
-                        executed += edges
-                        if args.burst_clock:
-                            record.update(
-                                executed_clocks=executed,
-                                compared_samples=index + 1,
-                                last_compared_clock=endpoint,
-                            )
-                        else:
-                            record["compared_clocks"] = index + 1
-                        if (index + 1) % 100 == 0:
-                            progress.update(
-                                record, "running", time.monotonic() - started
-                            )
-                            print(
-                                "BOARD_REPLAY_PROGRESS",
-                                "executed_engine_clocks",
-                                executed,
-                                "compared_endpoint_samples"
-                                if args.burst_clock
-                                else "compared_engine_clocks",
-                                index + 1,
-                                flush=True,
-                            )
+            with operation(args.operation_seconds):
+                if args.bitstream is not None:
+                    load_bitstream("basys3", args.bitstream, serial=args.serial)
+                remaining(required=True)
+                with close_hardware(SerialLink(args.port, args.timeout)) as link:
+                    with args.vectors.open() as rows:
+                        one_edge_packets = (
+                            (*[int(token, 16) for token in row.split()], 1)
+                            for row in rows
+                        )
+                        executed = 0
+                        for index, (incoming, expected, edges) in enumerate(
+                            packets if packets is not None else one_edge_packets
+                        ):
+                            endpoint = executed + edges - 1
+                            actual = link.exchange(incoming, index % 256)
+                            if actual != expected:
+                                record.update(
+                                    mismatch_clock=endpoint,
+                                    actual=f"{actual:X}",
+                                    expected=f"{expected:X}",
+                                )
+                                raise ValueError(
+                                    f"FPGA output mismatch at clock {endpoint}"
+                                )
+                            executed += edges
+                            if args.burst_clock:
+                                record.update(
+                                    executed_clocks=executed,
+                                    compared_samples=index + 1,
+                                    last_compared_clock=endpoint,
+                                )
+                            else:
+                                record["compared_clocks"] = index + 1
+                            if (index + 1) % 100 == 0:
+                                progress.update(
+                                    record, "running", time.monotonic() - started
+                                )
+                                print(
+                                    "BOARD_REPLAY_PROGRESS",
+                                    "executed_engine_clocks",
+                                    executed,
+                                    "compared_endpoint_samples"
+                                    if args.burst_clock
+                                    else "compared_engine_clocks",
+                                    index + 1,
+                                    flush=True,
+                                )
             record["completed_pass"] = True
             if args.burst_clock:
                 print(

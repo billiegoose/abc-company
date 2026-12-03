@@ -191,12 +191,9 @@ regenerate the original experiment if those temporary artifacts are lost.
 
 ## Load and check the hardware
 
-Load into volatile FPGA SRAM after a successful build:
-
-```sh
-openFPGALoader --board basys3 --ftdi-serial 210183735787 --write-sram \
-  --bitstream build/red2-basys3-datapath/serializer-byte-move/red2_basys3.bit
-```
+Check out an [APPLEPIE lease](../../../../../tools/fpgatool/docs/applepie-lease.md)
+before loading or replaying. Pass the built bitstream to the replay runner to
+load it into volatile FPGA SRAM under the same admission as the UART replay.
 
 The legacy `build/red2-basys3` image preserves an earlier wide-write error; new
 builds and the working image above use the corrected fpgatool backend. Preserve
@@ -207,11 +204,17 @@ development Mac the observed UART path is `/dev/cu.usbserial-2101837357871`.
 
 ```sh
 python3 scripts/boards/red2_basys3/host.py \
+  --bitstream build/red2-basys3-datapath/serializer-byte-move/red2_basys3.bit \
+  --serial 210183735787 \
   --port /dev/cu.usbserial-2101837357871 \
   --prepared build/red2-basys3-datapath \
   --log build/red2-basys3-datapath/serializer-byte-move/new-application-board-result.json \
   build/red2-datapath-sharing/dirty-writeback/rtl-application/vectors.txt
 ```
+
+Use `--operation-seconds` to adjust the 1800-second admission budget, including
+the load, UART replay and cleanup. Omit `--bitstream` to replay on an already
+loaded image.
 
 The new application trace has 10,683 clocks and took about four minutes over
 UART on this Mac. The host validates trace identity, hash, widths and row count
@@ -275,7 +278,8 @@ packet queue or automatic retry.
 
 ## Physical memory and serializer diagnosis
 
-After a fresh SRAM load into the initial idle state, run the walking-bit probe:
+With an active APPLEPIE lease and a fresh SRAM load into the initial idle
+state, run the walking-bit probe. The probe holds admission through UART closure:
 
 ```sh
 python3 scripts/boards/red2_basys3/diagnose_memory.py \
@@ -321,7 +325,8 @@ python3 scripts/boards/red2_basys3/diagnose_state.py \
   --log build/red2-basys3-snapshot-relocated/new-state-diagnostic.json
 ```
 
-Omit `--port`, `--image` and `--load-result` for RTL-only preflight. The script
+Physical mode holds APPLEPIE admission through UART closure. Omit `--port`,
+`--image` and `--load-result` for lease-free RTL-only preflight. The script
 does not program SRAM or start reductions. Physical mode requires a freshly
 loaded burst-capable image and matching build/load receipts. Reload SRAM after
 this diagnostic before independent program qualification. A nonzero result
@@ -442,12 +447,12 @@ That comparison changes the sampling scope; the RED2 kernel and its configured
 clock frequency are unchanged. See
 [the burst evidence](../../../docs/handoffs/red2-burst-clock-results.json).
 
-Load this specific image before using the burst host option:
+Select this specific image for the burst replay:
 
 ```sh
-openFPGALoader --board basys3 --ftdi-serial 210183735787 --write-sram \
-  --bitstream build/red2-basys3-burst-prepared/red2_basys3.bit
 python3 scripts/boards/red2_basys3/host.py --burst-clock \
+  --bitstream build/red2-basys3-burst-prepared/red2_basys3.bit \
+  --serial 210183735787 \
   --port /dev/cu.usbserial-2101837357871 \
   --prepared build/red2-basys3-burst-prepared \
   --log build/red2-basys3-burst-prepared/application-next-result.json \

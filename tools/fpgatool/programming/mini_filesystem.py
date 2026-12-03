@@ -13,6 +13,7 @@ from pathlib import Path
 import time
 import zlib
 
+from applepie import confirm_cleanup, remaining, require_flash_idle, set_flash_write_pending
 from fpgatool import FPGAToolError
 
 
@@ -113,7 +114,8 @@ class JtagSpiFlash:
         self.bits = BitSequence
         self._primed = False
 
-    def exchange(self, tx: bytes) -> bytes:
+    def exchange(self, tx: bytes, *, cleanup=False) -> bytes:
+        remaining(required=True, cleanup=cleanup)
         if not tx:
             return b''
         # STARTUPE2 consumes the first CCLK pulses after configuration.
@@ -122,7 +124,7 @@ class JtagSpiFlash:
         if not self._primed:
             self._primed = True
             try:
-                self.exchange(b'\x05' + bytes(11))
+                self.exchange(b'\x05' + bytes(11), cleanup=cleanup)
             except BaseException:
                 self._primed = False
                 raise
@@ -153,16 +155,43 @@ class JtagSpiFlash:
     def _write_enable(self) -> None:
         self.exchange(b'\x06')
 
-    def _wait_ready(self, timeout: float) -> None:
+    def _wait_ready(self, timeout: float, *, cleanup=False) -> None:
         deadline = time.monotonic() + timeout
         while True:
-            sampled = self.exchange(b'\x05\x00\x00')
+            sampled = self.exchange(b'\x05\x00\x00', cleanup=cleanup)
             status = ((sampled[1] << 1) & 0xff) | (sampled[2] >> 7)
             if not status & 1:
                 return
             if time.monotonic() >= deadline:
                 raise FPGAToolError('QSPI flash did not become ready')
             time.sleep(0.001)
+
+    def drain_interrupted_write(self, timeout: float) -> None:
+        """Try to confirm idle in the cleanup reserve, retaining pending state on failure."""
+        try:
+            with confirm_cleanup():
+                remaining(required=True, cleanup=True)
+                # Re-establish TAP state if a transfer failed mid-command.
+                self.engine.reset()
+                self._wait_ready(timeout, cleanup=True)
+                set_flash_write_pending(False)
+        except Exception:
+            pass
+
+    def _mutate(self, command: bytes, timeout: float) -> None:
+        require_flash_idle()
+        self._write_enable()
+        # A transport failure can happen after chip select has latched a write.
+        # Keep the mailbox grant until a status read confirms WIP is clear.
+        set_flash_write_pending(True)
+        try:
+            self.exchange(command)
+            self._wait_ready(timeout)
+        except BaseException:
+            self.drain_interrupted_write(timeout)
+            raise
+        else:
+            set_flash_write_pending(False)
 
     def program(self, address: int, data: bytes) -> None:
         """Program erased bytes only; never implicitly erase a sector."""
@@ -176,9 +205,7 @@ class JtagSpiFlash:
             if current != b'\xff' * len(part):
                 raise FPGAToolError(f'flash at 0x{pos:06x} is not erased; refusing overwrite')
             if part != b'\xff' * len(part):
-                self._write_enable()
-                self.exchange(b'\x02' + pos.to_bytes(3, 'big') + part)
-                self._wait_ready(3)
+                self._mutate(b'\x02' + pos.to_bytes(3, 'big') + part, 3)
             if self.read(pos, len(part)) != part:
                 raise FPGAToolError(f'flash verify failed at 0x{pos:06x}')
             start += count
@@ -190,18 +217,14 @@ class JtagSpiFlash:
         previous = self.read(address, len(data))
         if any(old & new != new for old, new in zip(previous, data)):
             raise FPGAToolError('status update would require an erase')
-        self._write_enable()
-        self.exchange(b'\x02' + address.to_bytes(3, 'big') + data)
-        self._wait_ready(3)
+        self._mutate(b'\x02' + address.to_bytes(3, 'big') + data, 3)
         if self.read(address, len(data)) != data:
             raise FPGAToolError('status update readback verification failed')
 
     def erase_sector(self, address: int, sector_size: int) -> None:
         if address % sector_size:
             raise ValueError('sector erase address must be aligned')
-        self._write_enable()
-        self.exchange(b'\xd8' + address.to_bytes(3, 'big'))
-        self._wait_ready(30)
+        self._mutate(b'\xd8' + address.to_bytes(3, 'big'), 30)
         if self.read(address, sector_size) != b'\xff' * sector_size:
             raise FPGAToolError(f'sector erase verification failed at 0x{address:06x}')
 
@@ -385,8 +408,8 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
                       format_filesystem: bool = False, serial: str | None = None,
                       reload_timeout: int = 3) -> tuple[Entry, bool]:
     """Upload through the resident proxy, then request cache invalidation."""
-    from programming.live_flash import Mailbox
-    from examples.hardware.live_flash_protocol import BEGIN, GRANTED, BUSY, READY, RELOAD, RELEASE
+    from programming.live_flash import Mailbox, flash_grant, release_flash
+    from examples.hardware.live_flash_protocol import GRANTED, BUSY, READY, RELOAD
 
     data = path.read_bytes()
     validate_name(name)
@@ -402,29 +425,19 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
             raise FPGAToolError('flash is already granted to another uploader')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        mailbox.send(BEGIN)
-        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
-        try:
+        with flash_grant(mailbox):
             fs = MiniFileSystem(JtagSpiFlash(mailbox.engine), start=start, end=size,
                                 sector_size=sector, legacy_start=legacy_start)
             if format_filesystem:
                 fs.format()
             entry, changed = fs.add(data, name, object_type)
-        except BaseException:
-            try:
-                mailbox.send(RELEASE)
-            except Exception:
-                pass
-            raise
-        if changed or format_filesystem:
-            mailbox.send(RELOAD)
-            expected = (generation + 1) & 65535
-            mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                         and s >> 16 == expected,
-                         'device did not acknowledge filesystem reload',
-                         fail_on_error=True, timeout=reload_timeout)
-        else:
-            mailbox.send(RELEASE)
-            mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                         'device did not release flash ownership')
+            if changed or format_filesystem:
+                mailbox.send(RELOAD)
+                expected = (generation + 1) & 65535
+                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                             and s >> 16 == expected,
+                             'device did not acknowledge filesystem reload',
+                             fail_on_error=True, timeout=reload_timeout)
+            else:
+                release_flash(mailbox)
         return entry, changed

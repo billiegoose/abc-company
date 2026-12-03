@@ -1,9 +1,11 @@
 """Live uploads must preserve GPIOs and filter programmer reset instructions."""
 import socket
 import struct
+from subprocess import CompletedProcess
 import unittest
 from unittest.mock import Mock, patch
 
+from applepie import LeaseError
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay, LiveTap, receive, shift
 
@@ -55,7 +57,8 @@ class LiveJtagTests(unittest.TestCase):
         split = 7  # First half of the IR was clocked in a previous request.
         a = tap.vectors(split, pack(modes[:split]), pack(data[:split]))
         tail_modes, tail_data = modes[split:], data[split:]
-        with patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d):
+        with (patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d),
+              patch('programming.jtag_xvc.remaining', return_value=60)):
             sampled = tap.shift(Mock(), len(tail_modes), pack(tail_modes), pack(tail_data))
         self.assertEqual(sampled, pack(tail_data))
         self.assertEqual(tap.suppressed, [0x0b])
@@ -65,6 +68,15 @@ class LiveJtagTests(unittest.TestCase):
         modes, data = ir_scan(0x05)  # CFG_IN must never reach a live design.
         with self.assertRaisesRegex(FPGAToolError, 'refuses instruction 0x05'):
             LiveTap().vectors(len(modes), pack(modes), pack(data))
+
+    def test_raw_shift_needs_admission_before_any_ftdi_io(self):
+        ftdi = Mock()
+        for send in (shift, LiveTap().shift):
+            with self.subTest(send=send):
+                with self.assertRaisesRegex(LeaseError, 'requires an admitted operation'):
+                    send(ftdi, 1, b'\0', b'\0')
+        ftdi.write_data.assert_not_called()
+        ftdi.read_data_bytes.assert_not_called()
 
     def test_mpsse_bit_order_and_fifo_batches(self):
         try:
@@ -87,16 +99,26 @@ class LiveJtagTests(unittest.TestCase):
         ftdi.read_data_bytes.side_effect = lambda count, attempt: samples.pop(0)
         modes = [i%3 == 0 for i in range(513)]
         data = [i%5 == 0 for i in range(513)]
-        self.assertEqual(shift(ftdi, 513, pack(modes), pack(data)),
-                         pack([a ^ b for a, b in zip(modes, data)]))
+        with patch('programming.jtag_xvc.remaining', return_value=60):
+            self.assertEqual(shift(ftdi, 513, pack(modes), pack(data)),
+                             pack([a ^ b for a, b in zip(modes, data)]))
         self.assertEqual(sizes, [256, 256, 1])
 
-    def test_loopback_protocol_and_tap_resync_without_usb_close(self):
+    def test_only_programmer_can_shift_and_tap_resyncs_without_usb_close(self):
         engine = Mock()
         engine.controller.ftdi.set_frequency.return_value = 3_000_000
-        with patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d):
+        with (patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d) as shift_io,
+              patch('programming.jtag_xvc.remaining', return_value=60),
+              patch('programming.jtag_xvc.subprocess.run') as lookup):
             with JtagRelay(engine) as relay:
-                with socket.create_connection(('127.0.0.1', relay.port), timeout=2) as client:
+                relay.expect_programmer(Mock(pid=12345, **{'poll.return_value': None}))
+                with socket.socket() as client, socket.socket() as other:
+                    client.bind(('127.0.0.1', 0))
+                    client.settimeout(2)
+                    other.settimeout(2)
+                    peer = f"n127.0.0.1:{client.getsockname()[1]}->127.0.0.1:{relay.port}"
+                    lookup.return_value = CompletedProcess([], 0, stdout=f"p12345\nf4\n{peer}\n")
+                    client.connect(('127.0.0.1', relay.port))
                     for part in (b'get', b'info:'):
                         client.sendall(part)
                     info = b'xvcServer_v1.0:2048\n'
@@ -105,6 +127,17 @@ class LiveJtagTests(unittest.TestCase):
                     self.assertEqual(struct.unpack('<I', receive(client, 4)), (333,))
                     client.sendall(b'shift:' + struct.pack('<I', 13) + b'\0\0' + b'\x59\x12')
                     self.assertEqual(receive(client, 2), b'\x59\x12')
+                    other.connect(('127.0.0.1', relay.port))
+                    other.sendall(b'shift:' + struct.pack('<I', 1) + b'\0\x01')
+                    client.close()
+                    try:
+                        denied = other.recv(1)
+                    except ConnectionResetError:
+                        denied = b''
+                    self.assertEqual(denied, b'')
+                self.assertEqual(lookup.call_count, 2)
+                self.assertIn('12345', lookup.call_args.args[0])
+                shift_io.assert_called_once()
         engine.controller.ftdi.set_frequency.assert_called_once_with(3_000_000)
         engine.reset.assert_called_once_with()
         engine.close.assert_not_called()

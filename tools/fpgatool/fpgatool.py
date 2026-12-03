@@ -20,6 +20,8 @@ import sys
 import tempfile
 import tomllib
 
+from applepie import LeaseError, guarded, lease_command, operation, run_hardware
+
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / ".fpgatool"
 CACHE_DIR = STATE_DIR / "cache"
@@ -70,13 +72,24 @@ def run(
         )
 
 
-def run_data_programmer(cmd: list[str], *, log_path: Path) -> None:
+def run_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
+    if VERBOSE:
+        print("+ " + shlex.join(cmd), flush=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with operation(), log_path.open("w") as log:
+        run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
+    if VERBOSE:
+        print(log_path.read_text(errors="replace"), end="", flush=True)
+
+
+@guarded()
+def run_data_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
     """Require completed readback verification, including on a zero exit code.
 
     openFPGALoader can print an SPI failure and still return success. Reject
     that before requesting application activation or reporting verified data.
     """
-    run(cmd, log_path=log_path)
+    run_programmer(cmd, log_path=log_path, on_start=on_start)
     transcript = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log_path.read_text(errors="replace"))
     error = re.search(r"(?im)^[^\n]*\b(?:error|fail|failed|failure)\b[^\n]*", transcript)
     if error:
@@ -453,14 +466,17 @@ def require_bitstream(path: str | Path) -> Path:
     return bitstream
 
 
-def load_bitstream(board_name: str, bitstream: Path) -> None:
+def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = None) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
         raise FPGAToolError(f"bitstream does not exist: {bitstream}")
     load_log = bitstream.parent / "load.log"
     print(f"Loading {board['name']} (volatile SRAM)...")
     try:
-        run(openfpgaloader_command(board, bitstream, persistent=False), log_path=load_log)
+        command = openfpgaloader_command(board, bitstream, persistent=False)
+        if serial:
+            command += ['--ftdi-serial', serial]
+        run_programmer(command, log_path=load_log)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"load failed; see {load_log}") from exc
     print(f"✓ Loaded {board['name']}")
@@ -473,7 +489,7 @@ def program_bitstream(board_name: str, bitstream: Path) -> None:
     program_log = bitstream.parent / "program.log"
     print(f"Programming {board['name']} flash (persistent)...")
     try:
-        run(openfpgaloader_command(board, bitstream, persistent=True), log_path=program_log)
+        run_programmer(openfpgaloader_command(board, bitstream, persistent=True), log_path=program_log)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"programming failed; see {program_log}") from exc
     print(f"✓ Programmed {board['name']} flash")
@@ -516,8 +532,9 @@ def cmd_program_data(args: argparse.Namespace) -> None:
         if live:
             from programming.live_flash import program_live_data
             serial = args.ftdi_serial
-            program_live_data(binary, lambda port: run_data_programmer(openfpgaloader_data_command(
-                board, binary, offset, live=True, xvc_port=port), log_path=log), serial=serial,
+            program_live_data(binary, lambda relay: run_data_programmer(openfpgaloader_data_command(
+                board, binary, offset, live=True, xvc_port=relay.port), log_path=log,
+                on_start=relay.expect_programmer), serial=serial,
                 reload=reload, reload_timeout=getattr(args, 'reload_timeout', 3))
         else:
             run_data_programmer(openfpgaloader_data_command(board, binary, offset,
@@ -712,6 +729,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="fpga",
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
+        epilog="Use fpga lease --help for APPLEPIE checkout and status.",
     )
     p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-promote", "qualify-record-external"))
     p.add_argument('--project', help='test or targets: select a workspace project')
@@ -752,6 +770,22 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     global VERBOSE
+    if sys.argv[1:2] == ['lease']:
+        p = argparse.ArgumentParser(prog='fpga lease')
+        actions = p.add_subparsers(dest='action', required=True)
+        checkout = actions.add_parser('checkout')
+        checkout.add_argument('--thread-id', required=True)
+        checkout.add_argument('--display-name', required=True)
+        for action in ('status', 'check-in', 'cancel'):
+            actions.add_parser(action)
+        try:
+            lease_command(p.parse_args(sys.argv[2:]))
+            return 0
+        except LeaseError as exc:
+            print(f'fpgatool: {exc}', file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
     # Qualification has its own strict option surface: hardware flags cannot
     # accidentally be interpreted by ordinary build or simulation commands.
     if len(sys.argv) > 1 and sys.argv[1] in ('qualify', 'qualify-physical', 'qualify-promote', 'qualify-record-external'):
@@ -820,7 +854,7 @@ def main() -> int:
             "shell": cmd_shell,
         }[args.command](args)
         return 0
-    except (FPGAToolError, subprocess.CalledProcessError, RecipeError) as exc:
+    except (FPGAToolError, LeaseError, OSError, subprocess.SubprocessError, RecipeError) as exc:
         print(f"fpgatool: error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

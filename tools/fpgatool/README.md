@@ -6,6 +6,8 @@ reproducible build/simulation environments, Basys 3 board support, examples,
 and regression tests. We retain useful reusable modules without promising
 unverified boards, backends, or public extension interfaces.
 
+For board access, see [APPLEPIE FPGA checkout](docs/applepie-lease.md).
+
 Synthesis uses a pinned PipelineC/OpenXC7 environment under Podman + Nix;
 programming stays on the host so USB/JTAG passthrough is not part of the build
 contract. Existing toolchain pins and flash safety boundaries are unchanged.
@@ -359,7 +361,8 @@ tio --map OCRNL,OLTU /dev/cu.usbserial-2101837357871
 uppercase. Exit with Ctrl-T followed by Q. Replace the port with the board's
 current UART device if needed.
 
-Send hardware test input with a single connection that configures 115200 baud,
+After [APPLEPIE checkout](docs/applepie-lease.md), send hardware test input with
+a single connection that configures 115200 baud,
 8-N-1 and no flow control before writing. This avoids relying on serial settings
 surviving a port close/reopen. The sender uses Python's standard library and encodes `--text` as UTF-8:
 
