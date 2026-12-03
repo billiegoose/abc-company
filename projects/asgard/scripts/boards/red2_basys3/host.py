@@ -93,6 +93,7 @@ class SerialLink:
     """POSIX serial, with no optional Python dependencies and no implicit retry."""
 
     def __init__(self, port: str, timeout: float = 3):
+        remaining(required=True)
         self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         self.timeout = timeout
         try:
@@ -106,7 +107,8 @@ class SerialLink:
             termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
             termios.tcflush(self.fd, termios.TCIOFLUSH)
         except BaseException:
-            os.close(self.fd)
+            with confirm_cleanup():
+                os.close(self.fd)
             raise
 
     def close(self):
@@ -116,21 +118,27 @@ class SerialLink:
             os.close(self.fd)
 
     def exchange(self, command: int, sequence: int) -> int:
+        deadline = time.monotonic() + min(self.timeout, remaining(required=True))
         packet = memoryview(request_frame(command, sequence))
-        deadline = time.monotonic() + self.timeout
+        with confirm_cleanup():
+            return self._transfer(packet, sequence, deadline)
+
+    def _transfer(self, packet, sequence, deadline):
         while packet:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([], [self.fd], [], remaining)[1]:
+            time_left = deadline - time.monotonic()
+            if time_left <= 0 or not select.select([], [self.fd], [], time_left)[1]:
                 raise TimeoutError("UART write timed out; no command retry was sent")
+            remaining(deadline, required=True)
             try:
                 packet = packet[os.write(self.fd, packet) :]
             except BlockingIOError:
                 continue
         response = bytearray()
         while len(response) < RESPONSE_BYTES:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.fd], [], [], remaining)[0]:
+            time_left = deadline - time.monotonic()
+            if time_left <= 0 or not select.select([self.fd], [], [], time_left)[0]:
                 raise TimeoutError("UART response timed out; no command retry was sent")
+            remaining(deadline, required=True)
             try:
                 chunk = os.read(self.fd, RESPONSE_BYTES - len(response))
             except BlockingIOError:
@@ -295,9 +303,7 @@ def main():
                             packets if packets is not None else one_edge_packets
                         ):
                             endpoint = executed + edges - 1
-                            link.timeout = min(args.timeout, remaining(required=True))
-                            with confirm_cleanup():
-                                actual = link.exchange(incoming, index % 256)
+                            actual = link.exchange(incoming, index % 256)
                             if actual != expected:
                                 record.update(
                                     mismatch_clock=endpoint,

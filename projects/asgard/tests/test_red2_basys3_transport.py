@@ -70,3 +70,22 @@ def test_replay_checks_identity_count_and_all_rows_before_hardware(tmp_path):
     vectors.write_text("1 3\n")
     with pytest.raises(ValueError, match="hash"):
         host.verify_vectors(vectors, "candidate")
+
+
+def test_uart_open_and_exchange_require_admission_before_io(monkeypatch):
+    import applepie
+
+    def unexpected(*args):
+        pytest.fail("UART I/O without admission")
+
+    for name in ("open", "write", "read"):
+        monkeypatch.setattr(host.os, name, unexpected)
+    monkeypatch.setattr(host.select, "select", unexpected)
+    with pytest.raises(applepie.LeaseError, match="requires an admitted operation"):
+        host.SerialLink("/dev/mock")
+    # Exercise a caller that already has an instance and attempts to send a packet.
+    link = host.SerialLink.__new__(host.SerialLink)
+    link.fd = 1234
+    link.timeout = 3
+    with pytest.raises(applepie.LeaseError, match="requires an admitted operation"):
+        link.exchange(7, 0)

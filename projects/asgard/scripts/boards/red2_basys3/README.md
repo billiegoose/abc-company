@@ -278,7 +278,8 @@ packet queue or automatic retry.
 
 ## Physical memory and serializer diagnosis
 
-After a fresh SRAM load into the initial idle state, run the walking-bit probe:
+With an active APPLEPIE lease and a fresh SRAM load into the initial idle
+state, run the walking-bit probe. The probe holds admission through UART closure:
 
 ```sh
 python3 scripts/boards/red2_basys3/diagnose_memory.py \
@@ -324,7 +325,8 @@ python3 scripts/boards/red2_basys3/diagnose_state.py \
   --log build/red2-basys3-snapshot-relocated/new-state-diagnostic.json
 ```
 
-Omit `--port`, `--image` and `--load-result` for RTL-only preflight. The script
+Physical mode holds APPLEPIE admission through UART closure. Omit `--port`,
+`--image` and `--load-result` for lease-free RTL-only preflight. The script
 does not program SRAM or start reductions. Physical mode requires a freshly
 loaded burst-capable image and matching build/load receipts. Reload SRAM after
 this diagnostic before independent program qualification. A nonzero result

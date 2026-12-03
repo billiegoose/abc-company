@@ -56,6 +56,7 @@ subprocess arguments, logs, model-visible results and screenshots.
 | Asgard `mise run fpga` | One admission covers the verified standalone data-flash write and FPGA reset. `--compile-only` stays lease-free. |
 | Asgard standalone commissioning (`deploy.py`) | One admission covers the verified data write, UART observations, SRAM load, explicitly requested configuration flash and reset, and any permitted SRAM restoration. |
 | Asgard Basys 3 UART replay | One bounded admission covers the optional volatile load, per-clock or burst replay, and UART closure. |
+| Asgard Basys 3 diagnostics | Each physical memory or scalar-state diagnostic takes one bounded admission through UART closure. Scalar-state RTL-only checks remain lease-free. |
 | Asgard live Basys 3 runner | One admission covers volatile loading and the UART session. The 600-second budget includes cleanup. |
 | Raster editor asset publication | A single admission surrounds device detection, mailbox access and any explicitly authorized cold restart. |
 | `qualify-physical` | `qualification_physical.board_lease` admits the authorized batch, including bounded UART, flash-read and human-observation steps. Shared physical adapters also guard direct use. |
@@ -69,7 +70,9 @@ The compatibility lock is `~/.yardmaster/resources/abc-company/basys3.lock`.
 Clients reserve it before asking the broker to begin and reject an existing
 reservation, even if it looks stale. Once admitted, a handoff drains the
 current operation. Additional operations need new admission. Programmer
-timeouts kill and reap the programmer group before releasing any admission.
+timeouts kill and reap the programmer group. An interrupted or
+signal-terminated programmer leaves ownership unresolved when chip activity
+cannot be confirmed.
 The local work cutoff leaves a cleanup allowance inside the broker budget.
 After an interrupted USER1 write, erase, or XVC upload, the client uses that
 allowance to check the QSPI chip's write-in-progress bit before releasing the

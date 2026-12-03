@@ -472,6 +472,24 @@ class BrokerTests(unittest.TestCase):
                 self.assertNotEqual(state['checkout_id'], json.loads(old)['checkout_id'])
                 path.unlink()
 
+    def test_signal_terminated_programmer_retains_admission(self):
+        self.child.returncode = -signal.SIGKILL
+        for check in (True, False):
+            with self.subTest(check=check), redirect_stderr(io.StringIO()):
+                self.checkout()
+                error = subprocess.CalledProcessError if check else applepie.LeaseError
+                with self.assertRaises(error) as exc:
+                    applepie.run_hardware(['loader'], check=check)
+                if check:
+                    self.assertEqual(exc.exception.returncode, -signal.SIGKILL)
+                else:
+                    self.assertIn('cleanup could not be confirmed', str(exc.exception))
+                self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+                self.assertTrue(self.lock.is_dir())
+                # This is a simulated incident in the test's temporary directory.
+                (self.lock / 'owner.txt').unlink()
+                self.lock.rmdir()
+
     def test_timeout_kills_and_reaps_before_returning_unresolved(self):
         self.checkout()
         self.child.pid = 4242

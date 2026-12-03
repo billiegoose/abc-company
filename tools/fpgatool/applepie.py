@@ -403,6 +403,9 @@ def run_hardware(argv, *, deadline=None, check=True, capture_output=False, on_st
                 os.killpg(child.pid, signal.SIGKILL)
                 raise LeaseError('programmer exited with a child still running')
         result = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
+        if result.returncode < 0:
+            # A signal can terminate the host while a flash command is still active.
+            mark_uncertain()
         if check:
             result.check_returncode()
         return result

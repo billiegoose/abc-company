@@ -25,7 +25,6 @@ from scripts.workspace import fpgatool_script  # noqa: E402
 sys.path.insert(0, str(fpgatool_script(ROOT).parent))
 from applepie import (  # noqa: E402
     close_hardware,
-    confirm_cleanup,
     operation,
     remaining,
     run_hardware,
@@ -377,14 +376,7 @@ def main(argv=None):
                 record["loaded_on_board"] = True
                 remaining(required=True)
                 with close_hardware(SerialLink(args.port)) as link:
-                    uart_timeout = link.timeout
-
-                    def exchange(bits, sequence):
-                        link.timeout = min(uart_timeout, remaining(required=True))
-                        with confirm_cleanup():
-                            return link.exchange(bits, sequence)
-
-                    device = Device(hw, layout, exchange, transcript)
+                    device = Device(hw, layout, link.exchange, transcript)
                     clock = (
                         hw.LatestFileClockSource(args.clock)
                         if args.clock
