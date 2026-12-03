@@ -119,14 +119,18 @@ class Guest:
         finally:
             if self.state() != 'poweroff':
                 try:
-                    self.remote('sudo -n shutdown -h now', capture_output=True)
-                finally:
-                    for _ in range(30):
-                        if self.state() == 'poweroff':
-                            break
-                        time.sleep(1)
-                    else:
-                        raise ValueError(f'{VM} is still active; retain the capacity lease until shut down')
+                    stopped = self.remote('sudo -n shutdown -h now', capture_output=True).returncode == 0
+                except subprocess.TimeoutExpired:
+                    stopped = False
+                if not stopped and self.state() != 'poweroff':
+                    subprocess.run(['VBoxManage', 'controlvm', VM, 'acpipowerbutton'],
+                                   check=True, timeout=15)
+                for _ in range(60):
+                    if self.state() == 'poweroff':
+                        break
+                    time.sleep(1)
+                else:
+                    raise ValueError(f'{VM} is still active; retain the capacity lease until shut down')
 
     def run(self, argv, log):
         with log.open('ab') as stream, subprocess.Popen(
