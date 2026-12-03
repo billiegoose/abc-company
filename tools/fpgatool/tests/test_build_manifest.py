@@ -85,7 +85,8 @@ class ManifestTests(unittest.TestCase):
             for name in ('boards', 'toolchain', 'scripts', 'examples', 'entrypoints'):
                 (tool/name).mkdir(parents=True, exist_ok=True)
             for name in ('toolchain.lock.toml', 'fpgatool.py', 'targets.py',
-                         'recipes.py', 'implementation.py', 'build_manifest.py'):
+                         'recipes.py', 'implementation.py', 'build_manifest.py',
+                         'netlist_compression.py', 'storage_policy.py', 'storage-policy.json'):
                 (tool/name).write_text('fixture\n')
             source = tool/'examples/main.py'
             source.write_text('x = 1\n')

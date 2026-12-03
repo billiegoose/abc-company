@@ -325,6 +325,9 @@ def cmd_build(args: argparse.Namespace) -> Path:
         raise FPGAToolError(f"PipelineC completed without producing expected bitstream: {generated}")
     validate_final_timing(out_dir / "pipelinec" / "top" / "open_tools_final.log")
     shutil.copy2(generated, final_bit)
+    # The legacy driver rebuilds pipelinec/ from scratch on each attempt.
+    from netlist_compression import compress_retained_netlists
+    compress_retained_netlists(out_dir)
     print(f"✓ Built {final_bit.relative_to(ROOT)}")
     return final_bit
 

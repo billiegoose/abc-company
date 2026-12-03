@@ -65,3 +65,27 @@ Historical evidence deletion is distinct from cache eviction. Require explicit o
 Retire experiments by preserving source/unique findings and recording final outcome and owner release; only expire eligible attempts and caches. Retire backends by preserving exact pins, recipes and definitive results, including Asgard's independent backend, and checking all dependencies before reclaiming installed closures or VM images. Retire completed worktrees by verifying committed/archived source, transferring evidence custody with hash checks, updating registry references and releasing cache/active leases before authorized removal. Never remove the only copy of evidence or duplicate every cache for handoff.
 
 The original inventory exceeded the superseded 40 GB total cap. Task 2 subsequently established the operator-approved provisional fixed baseline; see the inventory addendum. The revised cap is not a rolling allowance and does not waive admission. Task 2 has a separately authorized single bounded HDL regression under the shared lease; this policy revision does not acquire that lease, admit another operation, authorize cleanup or alter the active reservation. Exact cache/install attribution remains incomplete, but conservative inclusive accounting can support bounded admissions when its coverage is established.
+
+## Transparent netlist compression
+
+On macOS APFS, successful `./fpga build` runs compress retained implementation
+netlists with [Applesauce](https://github.com/dr-emann/applesauce). Install it with
+`brew install Dr-Emann/homebrew-tap/applesauce`. Include temporary copies in the
+build's existing peak capacity reservation and pass both values to the build:
+
+```bash
+owner="$HOME/.yardmaster/resources/abc-company/build-capacity.lock/owner.txt"
+export FPGATOOL_CAPACITY_OWNER_SHA256="$(shasum -a 256 "$owner" | cut -d ' ' -f 1)"
+# Example allowance in bytes. Use the scratch allowance admitted for this build.
+export FPGATOOL_COMPRESSION_SCRATCH_BYTES=1200000000
+./fpga build --target raster-engine
+```
+
+The scratch allowance must cover twice the larger of the logical and allocated
+size of the largest netlist, plus 1 MiB. Files are staged and verified one at a
+time after the build finishes. The host free-space floor still applies. A
+successful replacement preserves the file's path, bytes, owner, mode, ACL,
+application attributes and access and modification timestamps. The build prints
+the allocated bytes before and after each replacement. A failed compression
+leaves the original artifact available, and failed builds retain their
+intermediates for diagnosis.
