@@ -1,0 +1,365 @@
+{
+  "behavioral": {
+    "checks": {
+      "uart-font-rfv2-packed-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_qualify_uart_rfv2_packed.py",
+          "-v"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 8428,
+          "path": "uart-font-rfv2-packed-native.log",
+          "sha256": "0c103c6249398a7d85ea22cf2defd6df6ef5c4b44f87508f19a9679d0ff1ed7f"
+        },
+        "status": "passed",
+        "tests": 54
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "vga_uart_1920_1080_font_v2_packed.bit",
+      "sha256": "12f00b2c1fc2267ff0adeb6bed5de65e930595b7b194a689d4660899f262b3ee"
+    },
+    "attempt_id": "fpgatool_uart_font_rfv2_packed_20261203_031228_888dfbf24d90435bb7e6aff62dd253e6",
+    "implementation_reports": [
+      {
+        "bytes": 182385008,
+        "path": "pipelinec/top/top.json",
+        "sha256": "15fd66450eff6bce35539981b0f9e2a37b492b0620d945bbb76fbdf01ee9e7d7"
+      },
+      {
+        "bytes": 1943944,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "d7ee55a77ed7405a2f7ce0a56fc46d403240902ea9c71fda7bf8243658972999"
+      },
+      {
+        "bytes": 18689780,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "2a0a0ac6af209dfc1375a57b51592b9920b1e72b1334df6179f0e1ed43890573"
+      },
+      {
+        "bytes": 283814,
+        "path": "route.log",
+        "sha256": "83c76f862262e3bdda3205f4c3a4a9d0eea3cc694a2a07a0a89809c4a03f3e51"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      },
+      {
+        "bytes": 29665029,
+        "path": "corrected-timingdb/chipdb-xc7a50t.bin",
+        "sha256": "dd034a9146c3721b5db2c9487566bf3dba36337282f15491974c3b1a8d8be937"
+      },
+      {
+        "bytes": 15891,
+        "path": "corrected-timingdb/timing-audit.json",
+        "sha256": "411d66a3bbd5bf35816e43ea9dbe894fc72b2fa358996b45825398dd456364ec"
+      },
+      {
+        "bytes": 17131,
+        "path": "timing-database.log",
+        "sha256": "271eabcdc8a973958e607447d1ad97de52106c6fd084156e000e98e75eeaebfe"
+      }
+    ],
+    "manifest": {
+      "bytes": 194748,
+      "path": "build-manifest.json",
+      "sha256": "d1a8ce66773acc0fcba29aafa1092feeb3691d73a2e63184d1a386d3531d1e0f"
+    },
+    "metrics": {
+      "clocks": {
+        "clk_148p5": {
+          "achieved": 153.8698272705078,
+          "constraint": 148.50013732910156
+        },
+        "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.drck": {
+          "achieved": 437.2540588378906,
+          "constraint": 12
+        },
+        "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.update": {
+          "achieved": 1106.1947021484375,
+          "constraint": 12
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 5854,
+        "nets": 2383
+      },
+      "font_bram": {
+        "cell": "font_v2_memory_clock_1clk_ed32b836.v_font_vga_uart_1920_1080_font_v2_packed_py_l51_c13_el53_ec85.ram_mem.0.0",
+        "connected_lanes": {
+          "DIADI": 32,
+          "DIPADIP": 4,
+          "DOADO": 32,
+          "DOBDO": 32,
+          "DOPADOP": 4,
+          "DOPBDOP": 4
+        },
+        "logical_width": 36,
+        "physical_widths": {
+          "READ_WIDTH_A": 36,
+          "READ_WIDTH_B": 36,
+          "WRITE_WIDTH_A": 36,
+          "WRITE_WIDTH_B": 0
+        }
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 5
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 2624
+        },
+        "luts": {
+          "available": 20800,
+          "used": 2527
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 25
+        }
+      },
+      "matched_clocks": {
+        "jtag_drck": "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.drck",
+        "jtag_update": "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.update",
+        "pixel": "clk_148p5"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "clk_148p5": 2531,
+          "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.drck": 103,
+          "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_live_command_live_flash_py_l42_c14_ec39.update": 3
+        },
+        "exceptions": [
+          {
+            "classification": "USER1 SPI capture CDC; no interior paths",
+            "clock": "vga_uart_1920_1080_font_v2_packed_0clk_57d7f36a.fpgatool_board_basys3_live_flash_proxy_vga_uart_1920_1080_font_v2_packed_py_l104_c11_el106_ec54.fpgatool_board_basys3_jtag_flash_spi_bridge_live_flash_py_l51_c13_ec51.drck",
+            "consumers": [
+              "$auto$ff.cc:337:slice$38013",
+              "$auto$ff.cc:337:slice$38014"
+            ],
+            "hold": "not-analyzed-interior"
+          }
+        ]
+      },
+      "setup": "passed",
+      "timing_model": "rfv2-corrected",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BSCAN": {
+          "available": 4,
+          "used": 2
+        },
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 7
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 219
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 6
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 48
+        },
+        "MMCME2_ADV": {
+          "available": 5,
+          "used": 2
+        },
+        "PAD": {
+          "available": 512,
+          "used": 50
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "RAMB18E1": {
+          "available": 150,
+          "used": 3
+        },
+        "RAMB36E1": {
+          "available": 75,
+          "used": 1
+        },
+        "SELMUX2_1": {
+          "available": 25450,
+          "used": 6
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 2624
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 4010
+        },
+        "STARTUP": {
+          "available": 1,
+          "used": 1
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "vga_uart_1920_1080_font_v2_packed",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": true,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 2,
+      "seed_source": "recipe",
+      "synthesis": "explicit-registers",
+      "timing_model": "rfv2-corrected",
+      "transforms": []
+    },
+    "source": {
+      "commit": "fdce8f6858f944c168ed7f5b6756ac50e2972d3f",
+      "dirty": false,
+      "input_sha256": "ce3ed79d8dcb543bf7e0e791330bfa15f7b2944009afc020c39724a3fccaa66f"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+      "timing_database": [
+        {
+          "bytes": 29665029,
+          "path": "corrected-timingdb/chipdb-xc7a50t.bin",
+          "sha256": "dd034a9146c3721b5db2c9487566bf3dba36337282f15491974c3b1a8d8be937"
+        },
+        {
+          "bytes": 15891,
+          "path": "corrected-timingdb/timing-audit.json",
+          "sha256": "411d66a3bbd5bf35816e43ea9dbe894fc72b2fa358996b45825398dd456364ec"
+        }
+      ]
+    }
+  },
+  "physical": {
+    "status": "pending",
+    "tests": {
+      "monitor-text": {
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains lowercase abc, a space, \u25b2\u25bc, and a final .notdef glyph with the exact Anana-Regular-v2.bin fixture (SHA-256 5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446). Binary packed RFV2 glyphs; glyph coverage follows the loaded font asset; LD14 ready and LD15 clear. Seven-segment value 2D0A; decimal point off.",
+          "id": "monitor-text",
+          "instructions": "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off).",
+          "kind": "vga",
+          "operations": []
+        },
+        "status": "pending"
+      },
+      "uart-stimulus": {
+        "evidence_kind": "physical-automated",
+        "requirement": {
+          "assertion": "uart-font-stimulus",
+          "destructive": false,
+          "expected": "Exact RFV2 fixture read back and READY restored; all specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception.",
+          "id": "uart-stimulus",
+          "instructions": "Verify exact indexed RFV2 font bytes under a temporary read-only flash grant, release ownership without reload, then send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line.",
+          "kind": "automated",
+          "operations": []
+        },
+        "status": "pending"
+      }
+    }
+  },
+  "promoted_at": "2026-12-03T03:53:05.389847+00:00",
+  "qualification_attempt": "fpgatool_uart_font_rfv2_packed_20261203_031227_f52c88a7247b44f4bb8ec818b355b92a",
+  "qualification_record": {
+    "bytes": 60426,
+    "path": "qualification.json",
+    "sha256": "37ebe0d5d391f44427a403e780f89699f4ab1bd214baf8eec0699d1cdb6e2860"
+  },
+  "recipe_path": "tools/fpgatool/targets/uart-font-rfv2-packed/target.toml",
+  "recipe_sha256": "d55da4882651c5a88612a82a7bd27f4d68c5a4d02400e531736847bea6e9d4a9",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "fdce8f6858f944c168ed7f5b6756ac50e2972d3f",
+    "dirty": false,
+    "input_sha256": "77d582ae82c3c6dbe4c595fed64053e631bd62315422f99c6884a9b62ed9f669"
+  },
+  "target": "fpgatool/uart-font-rfv2-packed"
+}
