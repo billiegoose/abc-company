@@ -14,7 +14,7 @@
 1. App launch may list camera *names* but does not start sessions or ask for Camera permission.
 2. A press on **Allow Camera…** invokes the ordinary macOS TCC prompt. A denied prompt must be changed in System Settings → Privacy & Security → Camera.
 3. Click the camera image to start its local preview. Choose **Save Board JPEG** or **Save Monitor JPEG** from the **Camera** menu to save a local still without a lease. These commands require a connected, assigned camera, macOS Camera permission and no capture already in progress.
-4. Automation starts denied. Press **Authorize Checkout** before or after clients connect to enable checkout of the shared FPGA and camera lease. Authorizing checkout alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills. Selecting a camera opts that role in, and choosing **None** removes access. The camera must also be connected and permitted by macOS. Manual previews are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
+4. Automation starts denied. Press **Authorize Checkout** before or after clients connect to enable checkout of the shared FPGA and camera lease. Authorizing checkout alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills. Select **Lease photos** to allow the current holder to take photos. **Local only** keeps previews and manual photos available, and **None** clears the role. The camera must also be connected and permitted by macOS. Manual previews are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
 5. Local agent requests and capture activity appear in the app status line; a red **Capturing** indicator appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at the highest usable preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
 6. A.P.P.L.E.P.I.E. creates no TCP or HTTP listener and never streams video or uploads images. PGC may send one explicitly authorized JPEG as a ChatGPT image attachment using the normal conversation channel; that is the only intended external image transmission.
 
@@ -162,10 +162,10 @@ Persistent changes require separate operator authorization.
 ## Compact workbench
 
 Board and monitor previews stack on the left; the independently scrolling history
-pane stays visible on the right. Each camera dropdown selects the device and
-allows the lease holder to use it. **None** clears the role. Cameras already
-approved in older versions carry over, while unapproved mappings start at None.
-Older resolution preferences are ignored. Click a camera image to start its
+pane stays visible on the right. Each camera dropdown selects a device and offers **Local only** or **Lease
+photos**. The saved device and lease permission carry over, including local-only
+assignments. **None** clears the role. The highest usable resolution is selected
+for all previews and photos. Click a camera image to start its
 local preview, and use the pause overlay to stop it. The top banner appears whenever
 macOS Camera permission is missing. It does not block FPGA checkout.
 

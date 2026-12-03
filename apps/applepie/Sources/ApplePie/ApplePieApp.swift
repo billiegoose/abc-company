@@ -202,30 +202,49 @@ private struct InstrumentPanel: View {
         return lab.configuration.mapping(for: role).deviceID == nil ? "No camera selected" : "Camera disconnected"
     }
 
+    private struct CameraSelection: Hashable {
+        var deviceID: String? = nil
+        var allowsLeasePhotos = false
+    }
+
     private var cameraPicker: some View {
         let devices = lab.devices
-        let selectedID = lab.configuration.mapping(for: role).deviceID
+        let mapping = lab.configuration.mapping(for: role)
         let otherRole: CameraRole = role == .board ? .monitor : .board
         let otherID = lab.configuration.mapping(for: otherRole).deviceID
-        return Picker("Camera for \(role.title)", selection: Binding<String?>(
-            get: { lab.configuration.mapping(for: role).deviceID },
-            set: { lab.assignDevice($0, to: role) }
+        return Picker("Camera for \(role.title)", selection: Binding<CameraSelection>(
+            get: {
+                let current = lab.configuration.mapping(for: role)
+                return CameraSelection(deviceID: current.deviceID,
+                                       allowsLeasePhotos: current.deviceID != nil && current.automationAllowed)
+            },
+            set: { lab.assignDevice($0.deviceID, allowLeasePhotos: $0.allowsLeasePhotos, to: role) }
         )) {
-            Text("None").tag(Optional<String>.none)
+            Text("None").tag(CameraSelection())
             ForEach(devices, id: \.uniqueID) { device in
                 let duplicate = devices.contains { $0.uniqueID != device.uniqueID && $0.localizedName == device.localizedName }
-                Text(duplicate ? "\(device.localizedName) [\(device.uniqueID.suffix(8))]" : device.localizedName)
-                    .tag(Optional(device.uniqueID))
-                    .disabled(device.uniqueID == otherID || channel.isBusy || otherChannel.isBusy)
+                let name = duplicate ? "\(device.localizedName) [\(device.uniqueID.suffix(8))]" : device.localizedName
+                cameraChoices(deviceID: device.uniqueID, name: name, currentID: mapping.deviceID,
+                              available: device.uniqueID != otherID)
             }
-            if let selectedID, !devices.contains(where: { $0.uniqueID == selectedID }) {
-                Text("Disconnected [\(selectedID.suffix(8))]").tag(Optional(selectedID)).disabled(true)
+            if let id = mapping.deviceID, !devices.contains(where: { $0.uniqueID == id }) {
+                cameraChoices(deviceID: id, name: "Disconnected [\(id.suffix(8))]", currentID: id, available: false)
             }
         }
         .pickerStyle(.menu)
         .labelsHidden()
-        .frame(width: 169)
-        .help("Select a camera to let the lease holder take photos. Select None to disable.")
+        .frame(width: 185, alignment: .trailing)
+        .help("Local only permits previews and manual photos. Lease photos also permits the current lease holder to take photos.")
+    }
+
+    @ViewBuilder private func cameraChoices(deviceID: String, name: String, currentID: String?, available: Bool) -> some View {
+        let canAssign = available && !channel.isBusy && !otherChannel.isBusy
+        Text("Local only · \(name)")
+            .tag(CameraSelection(deviceID: deviceID))
+            .disabled(deviceID != currentID && !canAssign)
+        Text("Lease photos · \(name)")
+            .tag(CameraSelection(deviceID: deviceID, allowsLeasePhotos: true))
+            .disabled(!canAssign)
     }
 
 }

@@ -16,11 +16,14 @@ public struct DeviceInventory: Sendable {
         return deviceIDs.contains(id) ? .available : .disconnected
     }
 
-    public func assigning(_ deviceID: String?, to role: CameraRole, in config: AppConfiguration) throws -> AppConfiguration {
+    public func assigning(
+        _ deviceID: String?, allowLeasePhotos: Bool = false, to role: CameraRole, in config: AppConfiguration
+    ) throws -> AppConfiguration {
         var updated = config
-        updated.update(role) {
-            // Selection is the explicit opt-in for the current lease holder.
-            $0 = CameraMapping(deviceID: deviceID, automationAllowed: deviceID != nil)
+        updated.update(role) { mapping in
+            if mapping.deviceID != deviceID || deviceID == nil { mapping.resolution = nil }
+            mapping.deviceID = deviceID
+            mapping.automationAllowed = deviceID != nil && allowLeasePhotos
         }
         try updated.validate()
         return updated

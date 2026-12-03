@@ -57,22 +57,6 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         cameras[role] = mapping
     }
 
-    /// The old settings separated device assignment from permission to use it.
-    /// Carry over only devices the operator had already allowed.
-    public func usingCameraSelections() -> Self {
-        var updated = self
-        for role in CameraRole.allCases {
-            updated.update(role) { mapping in
-                if !mapping.automationAllowed || mapping.deviceID == nil {
-                    mapping = CameraMapping()
-                } else {
-                    mapping.resolution = nil
-                }
-            }
-        }
-        return updated
-    }
-
     public func validate() throws {
         guard version == Self.currentVersion else { throw ConfigurationError.unsupportedVersion }
         let ids = CameraRole.allCases.compactMap { mapping(for: $0).deviceID }

@@ -16,32 +16,37 @@ import Testing
     #expect(reconnected.status(for: .monitor, configuration: config) == .available)
 }
 
-@Test func selectingACameraEnablesLeasePhotosAndNoneDisablesThem() throws {
+@Test func cameraAssignmentRequiresAnExplicitLeasePhotoOptIn() throws {
     let inventory = DeviceInventory(deviceIDs: ["cam1", "cam2"])
     var config = try inventory.assigning("cam1", to: .board, in: AppConfiguration())
-    #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == nil)
-    config = try inventory.assigning("cam2", to: .board, in: config)
-    #expect(config.mapping(for: .board).deviceID == "cam2")
-    #expect(config.mapping(for: .board).resolution == nil)
+    #expect(inventory.status(for: .board, configuration: config) == .available)
+    #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotAllowed)
+
+    config = try inventory.assigning("cam1", allowLeasePhotos: true, to: .board, in: config)
     #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == nil)
     #expect(throws: ConfigurationError.duplicateDevice) {
-        try inventory.assigning("cam2", to: .monitor, in: config)
+        try inventory.assigning("cam1", to: .monitor, in: config)
     }
-    config = try inventory.assigning(nil, to: .board, in: config)
+
+    config = try inventory.assigning("cam2", to: .board, in: config)
+    #expect(config.mapping(for: .board).deviceID == "cam2")
+    #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotAllowed)
+    config = try inventory.assigning(nil, allowLeasePhotos: true, to: .board, in: config)
     #expect(config.mapping(for: .board) == CameraMapping())
     #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotMapped)
 }
 
-@Test func legacySelectionsPreserveOnlyPreviouslyAllowedCameras() {
+@Test func revokingLeasePhotosKeepsTheCameraAndItsSavedPreference() throws {
+    let inventory = DeviceInventory(deviceIDs: ["cam1"])
     var config = AppConfiguration()
-    let resolution = PixelDimensions(width: 640, height: 480)
-    config.update(.board) { $0 = CameraMapping(deviceID: "board", resolution: resolution, automationAllowed: true) }
-    config.update(.monitor) { $0 = CameraMapping(deviceID: "monitor", resolution: resolution) }
+    config.update(.board) {
+        $0 = CameraMapping(deviceID: "cam1", resolution: PixelDimensions(width: 640, height: 480), automationAllowed: true)
+    }
 
-    let migrated = config.usingCameraSelections()
-    #expect(migrated.mapping(for: .board) == CameraMapping(deviceID: "board", automationAllowed: true))
-    #expect(migrated.mapping(for: .monitor) == CameraMapping())
-    #expect(migrated.usingCameraSelections() == migrated)
+    let updated = try inventory.assigning("cam1", to: .board, in: config)
+    #expect(updated.mapping(for: .board).deviceID == "cam1")
+    #expect(updated.mapping(for: .board).resolution == config.mapping(for: .board).resolution)
+    #expect(AutomationDenial.forMapping(updated.mapping(for: .board)) == .cameraNotAllowed)
 }
 
 @Test func invalidAndOversizedImagesAreRejected() throws {
