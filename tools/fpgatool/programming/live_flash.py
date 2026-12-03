@@ -48,9 +48,10 @@ class Mailbox:
                     elif self.engine is not None:
                         # Configuration may have opened USB before it failed.
                         self.engine.close(freeze=True)
+                    # A closed USB handle does not prove the FPGA released flash.
+                    if self._flash_command is not None:
+                        mark_uncertain()
                     closed()
-                if self._flash_command is not None:
-                    mark_uncertain()
 
     def __enter__(self):
         if not self._entry_lock.acquire(blocking=False):

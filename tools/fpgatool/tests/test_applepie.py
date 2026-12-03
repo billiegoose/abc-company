@@ -418,6 +418,29 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(self.request.call_args.args[1], 'begin_operation')
         self.assertTrue(self.lock.exists())
 
+    def test_interrupted_pending_flash_check_retains_admission(self):
+        self.checkout()
+        engine = Mock()
+
+        class InterruptedMailbox(Mailbox):
+            def __getattribute__(self, name):
+                if name == '_flash_command' and engine.close.called:
+                    raise KeyboardInterrupt
+                return super().__getattribute__(name)
+
+        mailbox = InterruptedMailbox()
+        mailbox.bits = lambda value, length: value
+        with (patch.object(mailbox, '_open', side_effect=lambda: setattr(mailbox, 'engine', engine)),
+              redirect_stderr(io.StringIO())):
+            with self.assertRaises(KeyboardInterrupt):
+                with mailbox:
+                    mailbox.send(BEGIN)
+
+        engine.write_dr.assert_called_once_with((MAGIC << 32) | BEGIN)
+        engine.close.assert_called_once_with(freeze=True)
+        self.assertNotIn('finish_operation', [c.args[1] for c in self.request.call_args_list])
+        self.assertTrue(self.lock.is_dir())
+
     def test_unconfirmed_mailbox_close_does_not_finish_admission(self):
         self.checkout()
         with (patch.object(Mailbox, '_open'),
