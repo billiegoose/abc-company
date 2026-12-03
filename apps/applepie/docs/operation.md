@@ -33,8 +33,8 @@ characters. T3 metadata is for display and is supplied by cooperative clients.
 
 | Command | Additional fields | Successful reply |
 | --- | --- | --- |
-| `checkout` | `checkout_id` (client-generated random UUID), `thread_id`, `display_name`, optional `ticket` | `lease_token` or a FIFO `ticket` |
-| `status` | None | `lease_status` with authorization, owner display metadata, waiting count, unresolved-operation state and overdue state when the current deadline is known |
+| `checkout` | `checkout_id` (client-generated random UUID), `checkout_epoch` from status, `thread_id`, `display_name`, optional `ticket` | `lease_token` or a FIFO `ticket` |
+| `status` | None | `lease_status` with authorization, checkout epoch, owner display metadata, waiting count, unresolved-operation state and overdue state when the current deadline is known |
 | `refresh` | `ticket` | Same ticket, without claiming a lease or changing FIFO position |
 | `cancel` | `ticket` | Ticket cancelled |
 | `check_in` | `lease_token` | Lease releases after any active operation finishes |
@@ -45,12 +45,15 @@ characters. T3 metadata is for display and is supplied by cooperative clients.
 Use **Authorize Hardware Checkout** to open the queue before a client arrives.
 Keep the same private `checkout_id` across retries and send the issued ticket
 when polling for checkout. Give every new checkout a fresh random ID.
-Retired IDs are rejected for one hour after retirement in the current broker
-process. Refresh a waiting ticket before its 30-second
-expiry. A stale ticket cannot claim a lease. Start a fresh checkout if the
-ticket expires. The existing per-session camera grant, per-camera allowlist
-and macOS permission also apply to `capture`. Version 1 and 2 capture callers
-receive `lease_required` and must upgrade before they can capture.
+Retired IDs are rejected for the lifetime of the current broker process.
+After a restart, read status and use the new checkout epoch and a fresh ID.
+Refresh a waiting ticket before its 30-second expiry. Start a fresh checkout
+if the ticket expires. The existing per-session camera grant, per-camera allowlist
+and macOS permission also apply to `capture`. Automated capture stops and
+drains any stream it opens before releasing the interlock. An existing
+matching operator preview can supply the frame and stays active. If cleanup
+cannot be confirmed, the operation remains unresolved. Version 1 and 2
+capture callers receive `lease_required` and must upgrade before they can capture.
 
 Start hardware work only after admission and at most once per sequence. A
 retry of an active sequence must use the original budget and returns its

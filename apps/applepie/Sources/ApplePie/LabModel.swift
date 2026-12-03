@@ -121,7 +121,7 @@ final class LabModel: ObservableObject {
     }
 
     func allowAutomation(_ allowed: Bool, for role: CameraRole) {
-        if !allowed && automatedCaptureRole == role { channel(for: role).stop() }
+        if !allowed && automatedCaptureRole == role { channel(for: role).cancelCapture() }
         var updated = configuration
         updated.update(role) { $0.automationAllowed = allowed && $0.deviceID != nil }
         save(updated)
@@ -198,7 +198,7 @@ final class LabModel: ObservableObject {
         policy.revoke()
         unattendedUntil = nil
         grantedSession = nil
-        if let role = automatedCaptureRole { channel(for: role).stop() }
+        if let role = automatedCaptureRole { channel(for: role).cancelCapture() }
         notice = "Checkout and camera authorization revoked"
     }
 
@@ -214,7 +214,7 @@ final class LabModel: ObservableObject {
         if selectedSession == nil { selectedSession = session }
     }
 
-    func performAutomatedRequest(_ request: CaptureRequest) async -> CaptureResponse {
+    func performAutomatedRequest(_ request: CaptureRequest) async throws -> CaptureResponse {
         notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
         if let denied = policy.authorize(request.camera, session: request.session, configuration: configuration) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
@@ -238,6 +238,9 @@ final class LabModel: ObservableObject {
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"
             return artifact.response
+        } catch let error as CameraQuiescenceError {
+            notice = error.localizedDescription
+            throw error
         } catch {
             notice = "Automated capture failed: \(error.localizedDescription)"
             return .failure("capture_failed", error.localizedDescription, camera: request.camera)
@@ -258,9 +261,11 @@ final class LabModel: ObservableObject {
         activeCapture = role
         notice = "● CAPTURING \(role.rawValue.uppercased())"
         defer { activeCapture = nil }
-        let bytes = try await channel(for: role).capture(
-            deviceID: mappingID, resolution: configuration.mapping(for: role).resolution
-        )
+        let channel = channel(for: role)
+        let resolution = configuration.mapping(for: role).resolution
+        let bytes = origin == .pgc
+            ? try await channel.captureAutomated(deviceID: mappingID, resolution: resolution)
+            : try await channel.capture(deviceID: mappingID, resolution: resolution)
         let artifact = try fileStore.saveJPEG(bytes, role: role)
         let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
         captureHistory.insert(record, at: 0)
@@ -297,7 +302,7 @@ final class LabModel: ObservableObject {
                 await self?.rememberSession(session)
             }) { [weak self] request in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
-                return await self.performAutomatedRequest(request)
+                return try await self.performAutomatedRequest(request)
             }
             try server.start()
             socket = server

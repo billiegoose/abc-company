@@ -21,7 +21,8 @@ public enum LocalSocketError: Error, LocalizedError {
 
 /// A local, one-request-per-connection JSON-line socket. Never opens cameras itself.
 public final class LocalCaptureSocket: @unchecked Sendable {
-    public typealias Handler = @Sendable (CaptureRequest) async -> CaptureResponse
+    /// Return after capture work has drained. Throw if quiescence cannot be confirmed.
+    public typealias Handler = @Sendable (CaptureRequest) async throws -> CaptureResponse
 
     public let socketURL: URL
     public let leases: LocalLeaseCoordinator
@@ -118,11 +119,14 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     public func stop() {
         lock.lock()
         defer { lock.unlock() }
-        let fd = listeningFD
+        stopLocked(fd: listeningFD)
+    }
+
+    private func stopLocked(fd: Int32) {
+        guard fd >= 0, listeningFD == fd else { return }
         let oldLockFD = lockFD
         listeningFD = -1
         lockFD = -1
-        guard fd >= 0 else { return }
         Darwin.shutdown(fd, SHUT_RDWR)
         unlink(socketURL.path)
         if oldLockFD >= 0 {
@@ -133,6 +137,7 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     deinit { stop() }
 
     private func acceptLoop(fd: Int32) {
+        defer { lock.withLock { stopLocked(fd: fd) } }
         while true {
             let client = Darwin.accept(fd, nil, nil)
             if client < 0 {
@@ -140,9 +145,17 @@ public final class LocalCaptureSocket: @unchecked Sendable {
                 break
             }
             lock.lock()
-            let guardFD = listeningFD == fd ? fcntl(lockFD, F_DUPFD_CLOEXEC, 0) : -1
+            guard listeningFD == fd else {
+                lock.unlock()
+                Darwin.close(client)
+                return
+            }
+            let guardFD = fcntl(lockFD, F_DUPFD_CLOEXEC, 0)
             lock.unlock()
-            guard guardFD >= 0 else { Darwin.close(client); return }
+            guard guardFD >= 0 else {
+                Darwin.close(client)
+                continue
+            }
             clientQueue.async { [self] in handleClient(client, guardFD: guardFD) }
         }
     }

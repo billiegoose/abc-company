@@ -29,13 +29,13 @@ public actor LocalLeaseCoordinator {
         let id: UUID
     }
 
-    private static let checkoutRetryWindow: Duration = .seconds(3600)
     private let now: @Sendable () -> Duration
     private let policy: CombinedResourceLeasePolicy
     private let marker: URL
+    private let checkoutEpoch = UUID()
     private var waiters: [String: Waiter] = [:]
     private var owner: Owner?
-    private var retiredCheckouts: [CheckoutKey: Duration] = [:]
+    private var retiredCheckouts: Set<CheckoutKey> = []
     private var work: Work?
     private var completed: Work?
 
@@ -53,8 +53,6 @@ public actor LocalLeaseCoordinator {
 
     func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
         let status = policy.status()
-        let time = now()
-        retiredCheckouts = retiredCheckouts.filter { $0.value > time }
         if let owner, owner.handle != status.owner {
             retireCheckout(owner.checkoutID, session: owner.handle.client)
             self.owner = nil
@@ -69,7 +67,8 @@ public actor LocalLeaseCoordinator {
             switch request.command {
             case .status:
                 var reply = CaptureResponse.leaseReply()
-                reply.leaseStatus = LeaseStatus(authorized: status.authorized, owner: owner?.display,
+                reply.leaseStatus = LeaseStatus(authorized: status.authorized, checkoutEpoch: checkoutEpoch,
+                                               owner: owner?.display,
                                                waitingCount: status.waitingClients.count,
                                                operationUnresolved: work != nil || markerExists,
                                                operationOverdue: work.map(isOverdue))
@@ -124,7 +123,7 @@ public actor LocalLeaseCoordinator {
                 case .capture:
                     guard let camera = request.camera else { return failure("invalid_request", "Supply a camera") }
                     let admitted = try begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
-                    let result = await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
+                    let result = try await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
                     let overdue = isOverdue(admitted)
                     try finish(admitted)
                     if overdue { return failure("operation_overdue", "Capture exceeded its admitted budget") }
@@ -155,6 +154,9 @@ public actor LocalLeaseCoordinator {
         guard let checkoutID = request.checkoutID, let display = request.display else {
             return failure("invalid_request", "Supply checkout identity and display metadata")
         }
+        guard request.checkoutEpoch == checkoutEpoch else {
+            return failure("stale_checkout_epoch", "Read status and start a new checkout with its checkout_epoch")
+        }
         let key = CheckoutKey(session: request.session, id: checkoutID)
         var reply = CaptureResponse.leaseReply()
         let waiter = waiters[request.session]
@@ -163,13 +165,13 @@ public actor LocalLeaseCoordinator {
             if let ticket = request.ticket, owner.claimedTicket != ticket {
                 throw CombinedResourceLeasePolicy.Denial.staleTicket
             }
-            if retiredCheckouts[key] == nil && policy.retryCheckout(owner.handle) {
+            if !retiredCheckouts.contains(key) && policy.retryCheckout(owner.handle) {
                 reply.leaseToken = owner.token
                 return reply
             }
             retireCheckout(checkoutID, session: request.session)
         }
-        if retiredCheckouts[key] != nil {
+        if retiredCheckouts.contains(key) {
             if request.ticket != nil { throw CombinedResourceLeasePolicy.Denial.staleTicket }
             return failure("checkout_retired", "Start a new checkout with a fresh checkout_id")
         }
@@ -196,8 +198,7 @@ public actor LocalLeaseCoordinator {
     }
 
     private func retireCheckout(_ id: UUID, session: String) {
-        let key = CheckoutKey(session: session, id: id)
-        retiredCheckouts[key] = now() + Self.checkoutRetryWindow
+        retiredCheckouts.insert(CheckoutKey(session: session, id: id))
     }
 
     private func isOverdue(_ work: Work) -> Bool {

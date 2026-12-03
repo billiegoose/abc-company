@@ -22,7 +22,7 @@ import Testing
     let response = try LocalCaptureClient.request(.init(camera: .board, session: "root-session"), socketURL: socketURL)
     #expect(response.ok == false)
     #expect(response.code == "lease_required")
-    let client = TestClient(socketURL: socketURL, session: "root-session")
+    let client = try TestClient(socketURL: socketURL, session: "root-session")
     #expect(try client.checkout().code == "unauthorized")
     await server.leases.authorize()
     let lease = try #require(client.checkout().leaseToken)
@@ -65,8 +65,20 @@ private struct TestClient: Sendable {
     let socketURL: URL
     let session: String
     let checkoutID = UUID()
+    let checkoutEpoch: UUID
+
+    init(socketURL: URL, session: String) throws {
+        self.socketURL = socketURL
+        self.session = session
+        checkoutEpoch = try #require(Self.send("status", [:], socketURL: socketURL, session: session)
+            .leaseStatus?.checkoutEpoch)
+    }
 
     func send(_ command: String, _ fields: [String: Any] = [:]) throws -> CaptureResponse {
+        try Self.send(command, fields, socketURL: socketURL, session: session)
+    }
+
+    private static func send(_ command: String, _ fields: [String: Any], socketURL: URL, session: String) throws -> CaptureResponse {
         var request: [String: Any] = ["version": 3, "command": command, "session": session]
         request.merge(fields) { _, override in override }
         return try LocalCaptureClient.sendRaw(JSONSerialization.data(withJSONObject: request) + Data([10]),
@@ -74,7 +86,8 @@ private struct TestClient: Sendable {
     }
 
     func checkout(ticket: UUID? = nil) throws -> CaptureResponse {
-        var fields = ["checkout_id": checkoutID.uuidString, "thread_id": session, "display_name": "Thread \(session)"]
+        var fields = ["checkout_id": checkoutID.uuidString, "checkout_epoch": checkoutEpoch.uuidString,
+                      "thread_id": session, "display_name": "Thread \(session)"]
         fields["ticket"] = ticket?.uuidString
         return try send("checkout", fields)
     }
@@ -98,10 +111,10 @@ private final class TestTime: @unchecked Sendable {
     defer { server.stop() }
     await server.leases.authorize()
 
-    let a = TestClient(socketURL: url, session: "a")
-    let b = TestClient(socketURL: url, session: "b")
-    let c = TestClient(socketURL: url, session: "c")
-    let d = TestClient(socketURL: url, session: "d")
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let c = try TestClient(socketURL: url, session: "c")
+    let d = try TestClient(socketURL: url, session: "d")
     async let aReply = Task.detached { try a.checkout() }.value
     async let bReply = Task.detached { try b.checkout() }.value
     let (first, second) = try await (aReply, bReply)
@@ -136,9 +149,17 @@ private final class TestTime: @unchecked Sendable {
     #expect(try queued.send("check_in", ["lease_token": next.uuidString]).ok)
     #expect(try queued.checkout().code == "checkout_retired")
     #expect(try queued.send("status").leaseStatus?.owner == nil)
-    let fresh = TestClient(socketURL: url, session: queued.session)
+    let fresh = try TestClient(socketURL: url, session: queued.session)
     let freshLease = try #require(fresh.checkout().leaseToken)
     #expect(freshLease != next)
+
+    time.set(3631)
+    #expect(try holder.send("status").leaseStatus?.authorized == true)
+    #expect(try holder.checkout().code == "checkout_retired")
+    #expect(try holder.send("status").leaseStatus?.waitingCount == 0)
+    #expect(try fresh.send("check_in", ["lease_token": freshLease.uuidString]).ok)
+    #expect(try holder.checkout().code == "checkout_retired")
+    #expect(try holder.send("status").leaseStatus?.owner == nil)
 }
 
 @Test func unresolvedOperationBlocksHandoffAndSurvivesBrokerRestart() async throws {
@@ -152,8 +173,8 @@ private final class TestTime: @unchecked Sendable {
     defer { server.stop() }
     await server.leases.authorize()
 
-    let a = TestClient(socketURL: url, session: "a")
-    let b = TestClient(socketURL: url, session: "b")
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
     let lease = try #require(a.checkout().leaseToken)
     var begin: [String: Any] = ["lease_token": lease.uuidString, "sequence": 1, "budget_seconds": 1]
     let token = try #require(a.send("begin_operation", begin).operationToken)
@@ -205,7 +226,32 @@ private final class TestTime: @unchecked Sendable {
     let reconciled = LocalCaptureSocket(socketURL: url) { _ in .failure("unexpected", "Unexpected capture") }
     try reconciled.start()
     defer { reconciled.stop() }
-    #expect(try a.checkout().code == "unauthorized")
+    let fresh = try TestClient(socketURL: url, session: a.session)
+    #expect(try fresh.checkout().code == "unauthorized")
     await reconciled.leases.authorize()
-    #expect(try a.checkout().leaseToken != nil)
+    #expect(try a.checkout().code == "stale_checkout_epoch")
+    #expect(try fresh.checkout().leaseToken != nil)
+}
+
+
+@Test func captureWithUnconfirmedCleanupKeepsTheInterlock() async throws {
+    struct UnconfirmedCleanup: Error {}
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let server = LocalCaptureSocket(socketURL: url) { _ in throw UnconfirmedCleanup() }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let lease = try #require(a.checkout().leaseToken)
+    let capture = try a.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
+    #expect(capture.code == "operation_unresolved")
+    #expect(capture.operationToken == nil)
+    #expect(try a.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try b.checkout().ticket != nil)
+    #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("operation-unresolved").path))
 }

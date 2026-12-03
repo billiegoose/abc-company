@@ -12,6 +12,7 @@ public struct LeaseDisplay: Codable, Equatable, Sendable {
 
 public struct LeaseStatus: Codable, Equatable, Sendable {
     public let authorized: Bool
+    public let checkoutEpoch: UUID
     public let owner: LeaseDisplay?
     public let waitingCount: Int
     public let operationUnresolved: Bool
@@ -32,6 +33,7 @@ struct LeaseRequest: Sendable {
     let session: String
     var display: LeaseDisplay?
     var checkoutID: UUID?
+    var checkoutEpoch: UUID?
     var ticket: UUID?
     var lease: UUID?
     var operation: UUID?
@@ -82,6 +84,7 @@ struct LeaseRequest: Sendable {
             }
             request.display = LeaseDisplay(threadID: thread, displayName: name)
             request.checkoutID = try credential("checkout_id")
+            request.checkoutEpoch = try credential("checkout_epoch")
             if object["ticket"] != nil { request.ticket = try credential("ticket") }
         case .refresh, .cancel:
             request.ticket = try credential("ticket")
