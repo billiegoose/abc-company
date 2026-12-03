@@ -476,10 +476,10 @@ class BrokerTests(unittest.TestCase):
     def test_uart_stimulus_denied_before_port_open(self):
         self.checkout()
         self.request.side_effect = applepie.Denied('lease_yielding')
-        with patch.object(send_uart, 'os') as serial:
+        with patch.object(applepie, '_open_fd') as opened:
             with self.assertRaisesRegex(applepie.Denied, 'lease_yielding'):
                 send_uart.send('/dev/mock', b'ABC')
-        serial.open.assert_not_called()
+        opened.assert_not_called()
         self.process.assert_not_called()
         self.assertFalse(self.lock.exists())
 
@@ -490,19 +490,51 @@ class BrokerTests(unittest.TestCase):
         def broker(session, command, **fields):
             if command == 'finish_operation':
                 self.child.communicate.assert_called_once()
-                serial.close.assert_called_once_with(42)
+                closed.assert_called_once_with(42)
             return self.reply(session, command, **fields)
 
         self.request.side_effect = broker
         attributes = [0, 0, 0, 0, 0, 0, [0] * send_uart.termios.NCCS]
         with (patch.object(send_uart.termios, 'tcgetattr', return_value=attributes),
-              patch.object(send_uart.termios, 'tcsetattr'), patch.object(send_uart, 'os') as serial):
-            serial.open.return_value = 42
+              patch.object(send_uart.termios, 'tcsetattr'),
+              patch.object(applepie, '_open_fd', return_value=42),
+              patch.object(applepie, '_close_fd') as closed):
             send_uart.send('/dev/mock', b'ABC', delay_ms=10)
 
         self.assertEqual(self.process.call_args.kwargs['pass_fds'], (42,))
         self.assertEqual(self.child.communicate.call_args.kwargs['input'], b'ABC')
         self.assertGreater(self.child.communicate.call_args.kwargs['timeout'], 0)
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
+
+    def test_interrupted_uart_open_retains_admission(self):
+        self.checkout()
+        with (patch.object(applepie, '_open_fd', side_effect=KeyboardInterrupt) as opened,
+              patch.object(applepie, '_close_fd') as closed,
+              redirect_stderr(io.StringIO())):
+            with self.assertRaises(KeyboardInterrupt):
+                send_uart.send('/dev/mock', b'ABC')
+        opened.assert_called_once()
+        closed.assert_not_called()
+        self.process.assert_not_called()
+        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertTrue(self.lock.is_dir())
+
+    def test_uart_reservation_survives_interruption_before_caller_cleanup(self):
+        self.checkout()
+        with patch.object(applepie, '_open_fd', return_value=42), redirect_stderr(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                with applepie.operation():
+                    applepie.open_uart('/dev/mock')
+                    raise KeyboardInterrupt
+        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertTrue(self.lock.is_dir())
+
+    def test_definitive_uart_open_failure_releases_admission(self):
+        self.checkout()
+        with patch.object(applepie, '_open_fd', side_effect=FileNotFoundError('port absent')):
+            with self.assertRaisesRegex(FileNotFoundError, 'port absent'):
+                send_uart.send('/dev/mock', b'ABC')
         self.assertEqual(self.request.call_args.args[1], 'finish_operation')
         self.assertFalse(self.lock.exists())
 

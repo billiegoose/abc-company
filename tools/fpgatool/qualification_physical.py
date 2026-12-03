@@ -8,7 +8,7 @@ import re
 import subprocess
 import time
 
-from applepie import (LeaseError, close_hardware, guarded, operation,
+from applepie import (LeaseError, close_hardware, confirm_cleanup, guarded, operation,
                       remaining as broker_remaining, run_hardware)
 from build_manifest import file_identity
 from qualification_checks import QualificationError
@@ -309,12 +309,24 @@ def validate_uart_assertion(evidence):
     return evidence['received_hex'] == UART_PAYLOAD.hex()
 
 
+@contextmanager
+def _qualification_uart(port, **timeouts):
+    from serial import Serial
+
+    # Construct a closed handle and register cleanup before pySerial opens it.
+    with close_hardware(Serial(port=None, baudrate=UART_BAUD, bytesize=8,
+                               parity='N', stopbits=1, **timeouts)) as connection:
+        connection.port = port
+        with confirm_cleanup():
+            connection.open()
+        yield connection
+
+
 @guarded()
 def uart_echo(serial, port, deadline):
     deadline = min(deadline, time.monotonic() + broker_remaining())
     # Associate the selected UART with the same FTDI serial as JTAG. No guessing
     # based on /dev glob order; do not open a different serial device.
-    from serial import Serial
     from serial.tools.list_ports import comports
     matches = [p for p in comports() if p.device == port and p.serial_number == serial
                and p.vid == 0x0403 and p.pid == 0x6010]
@@ -324,8 +336,8 @@ def uart_echo(serial, port, deadline):
     remaining = deadline-time.monotonic()
     if remaining < 2:
         raise QualificationError('insufficient authorized time for UART assertion')
-    with close_hardware(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
-                              timeout=min(1, remaining/2), write_timeout=min(1, remaining/2))) as connection:
+    with _qualification_uart(port, timeout=min(1, remaining/2),
+                             write_timeout=min(1, remaining/2)) as connection:
         connection.reset_input_buffer()
         if connection.write(payload) != len(payload):
             raise QualificationError('incomplete UART stimulus')
@@ -455,7 +467,6 @@ def validate_font_stimulus(recipe, evidence):
 @guarded()
 def uart_font_stimulus(recipe, serial, port, deadline):
     deadline = min(deadline, time.monotonic() + broker_remaining())
-    from serial import Serial
     from serial.tools.list_ports import comports
     matches = [p for p in comports() if p.device == port and p.serial_number == serial and p.vid == 0x0403 and p.pid == 0x6010]
     if len(matches) != 1:
@@ -471,8 +482,7 @@ def uart_font_stimulus(recipe, serial, port, deadline):
         time.sleep(1)
     if deadline-time.monotonic() < 3:
         raise QualificationError('insufficient authorized time after readiness check')
-    with close_hardware(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
-                              timeout=1, write_timeout=1)) as connection:
+    with _qualification_uart(port, timeout=1, write_timeout=1) as connection:
         connection.reset_input_buffer()
         written = connection.write(payload)
         if written != len(payload):

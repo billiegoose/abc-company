@@ -7,6 +7,7 @@ from functools import wraps
 import hashlib
 import json
 import os
+from os import close as _close_fd, open as _open_fd
 from pathlib import Path
 import re
 import signal
@@ -266,6 +267,38 @@ def close_hardware(handle):
             handle.close()
 
 
+def open_uart(port):
+    """Reserve UART ownership before entering the OS open call."""
+    remaining(required=True)
+    active = _ACTIVE.get()
+    # Keep the reservation even if an interrupt arrives after open returns
+    # and before the caller has installed its descriptor cleanup.
+    active.uart_handles += 1
+    try:
+        return _open_fd(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    except BaseException as exc:
+        if isinstance(exc, OSError) and not isinstance(exc, InterruptedError):
+            active.uart_handles -= 1  # A definite syscall failure returned no descriptor.
+        else:
+            mark_uncertain()
+        raise
+
+
+def close_uart(fd):
+    with confirm_cleanup():
+        _close_fd(fd)
+        _ACTIVE.get().uart_handles -= 1
+
+
+@contextmanager
+def uart_descriptor(port):
+    fd = open_uart(port)
+    try:
+        yield fd
+    finally:
+        close_uart(fd)
+
+
 @contextmanager
 def operation(budget=180, *, root=None, owner=None):
     active = _ACTIVE.get()
@@ -320,6 +353,7 @@ def operation(budget=180, *, root=None, owner=None):
             deadline = start + budget
             uncertain = False
             flash_write_pending = False
+            uart_handles = 0
 
         active = Active()
         context = _ACTIVE.set(active)
@@ -332,7 +366,7 @@ def operation(budget=180, *, root=None, owner=None):
                 body_failed = True
                 raise
             finally:
-                if active.uncertain or active.flash_write_pending:
+                if active.uncertain or active.flash_write_pending or active.uart_handles:
                     if not body_failed:
                         raise LeaseError('FPGA cleanup could not be confirmed')
                 else:

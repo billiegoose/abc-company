@@ -74,6 +74,8 @@ current operation. Additional operations need new admission. Programmer
 timeouts kill and reap the programmer group. An interrupted or
 signal-terminated programmer leaves ownership unresolved when chip activity
 cannot be confirmed.
+The client tracks UART ownership from before open through confirmed closure.
+An interrupted open with uncertain descriptor ownership requires reconciliation.
 The local work cutoff leaves a cleanup allowance inside the broker budget.
 After an interrupted USER1 write, erase, or XVC upload, the client uses that
 allowance to check the QSPI chip's write-in-progress bit before releasing the

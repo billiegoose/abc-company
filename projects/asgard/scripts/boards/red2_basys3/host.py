@@ -20,7 +20,14 @@ sys.path.insert(0, str(ROOT))
 from scripts.workspace import fpgatool_script  # noqa: E402
 
 sys.path.insert(0, str(fpgatool_script(ROOT).parent))
-from applepie import close_hardware, confirm_cleanup, operation, remaining  # noqa: E402
+from applepie import (  # noqa: E402
+    close_hardware,
+    close_uart,
+    confirm_cleanup,
+    open_uart,
+    operation,
+    remaining,
+)
 from fpgatool import load_bitstream  # noqa: E402
 
 INPUT_BITS = 722
@@ -93,8 +100,7 @@ class SerialLink:
     """POSIX serial, with no optional Python dependencies and no implicit retry."""
 
     def __init__(self, port: str, timeout: float = 3):
-        remaining(required=True)
-        self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self.fd = open_uart(port)
         self.timeout = timeout
         try:
             self.original = termios.tcgetattr(self.fd)
@@ -107,15 +113,14 @@ class SerialLink:
             termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
             termios.tcflush(self.fd, termios.TCIOFLUSH)
         except BaseException:
-            with confirm_cleanup():
-                os.close(self.fd)
+            close_uart(self.fd)
             raise
 
     def close(self):
         try:
             termios.tcsetattr(self.fd, termios.TCSANOW, self.original)
         finally:
-            os.close(self.fd)
+            close_uart(self.fd)
 
     def exchange(self, command: int, sequence: int) -> int:
         deadline = time.monotonic() + min(self.timeout, remaining(required=True))

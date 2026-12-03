@@ -78,7 +78,8 @@ def test_uart_open_and_exchange_require_admission_before_io(monkeypatch):
     def unexpected(*args):
         pytest.fail("UART I/O without admission")
 
-    for name in ("open", "write", "read"):
+    monkeypatch.setattr(applepie, "_open_fd", unexpected)
+    for name in ("write", "read"):
         monkeypatch.setattr(host.os, name, unexpected)
     monkeypatch.setattr(host.select, "select", unexpected)
     with pytest.raises(applepie.LeaseError, match="requires an admitted operation"):

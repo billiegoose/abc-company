@@ -27,7 +27,13 @@ from scripts.boards.red2_standalone.image import (  # noqa: E402
 from scripts.workspace import fpgatool_script  # noqa: E402
 
 sys.path.insert(0, str(fpgatool_script(ROOT).parent))
-from applepie import confirm_cleanup, operation, remaining, run_hardware  # noqa: E402
+from applepie import (  # noqa: E402
+    confirm_cleanup,
+    operation,
+    remaining,
+    run_hardware,
+    uart_descriptor,
+)
 from fpgatool import cmd_program_data  # noqa: E402
 
 
@@ -74,27 +80,23 @@ def verify(prepared, image):
 
 @contextlib.contextmanager
 def receiver(port):
-    remaining(required=True)
-    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    saved = None
-    try:
-        saved = termios.tcgetattr(fd)
-        tty.setraw(fd)
-        attrs = termios.tcgetattr(fd)
-        attrs[4] = attrs[5] = termios.B115200
-        attrs[2] |= termios.CLOCAL | termios.CREAD
-        if hasattr(termios, "CRTSCTS"):
-            attrs[2] &= ~termios.CRTSCTS
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
-        termios.tcflush(fd, termios.TCIFLUSH)
-        yield fd
-    finally:
-        with confirm_cleanup():
-            try:
-                if saved is not None:
+    with uart_descriptor(port) as fd:
+        saved = None
+        try:
+            saved = termios.tcgetattr(fd)
+            tty.setraw(fd)
+            attrs = termios.tcgetattr(fd)
+            attrs[4] = attrs[5] = termios.B115200
+            attrs[2] |= termios.CLOCAL | termios.CREAD
+            if hasattr(termios, "CRTSCTS"):
+                attrs[2] &= ~termios.CRTSCTS
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+            termios.tcflush(fd, termios.TCIFLUSH)
+            yield fd
+        finally:
+            if saved is not None:
+                with confirm_cleanup():
                     termios.tcsetattr(fd, termios.TCSANOW, saved)
-            finally:
-                os.close(fd)
 
 
 def observe(fd, expected, seconds):

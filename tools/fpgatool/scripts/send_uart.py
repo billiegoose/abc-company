@@ -11,7 +11,7 @@ import time
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from applepie import LeaseError, confirm_cleanup, operation, run_hardware
+from applepie import LeaseError, confirm_cleanup, operation, run_hardware, uart_descriptor
 
 
 _TRANSMIT_WORKER = """
@@ -46,29 +46,24 @@ def _transmit(fd, payload, delay_ms):
 def send(port, payload, delay_ms=0):
     if not math.isfinite(delay_ms) or delay_ms < 0:
         raise ValueError('delay must be finite and nonnegative')
-    with operation():
-        fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        try:
-            attrs = termios.tcgetattr(fd)
-            attrs[0] = 0  # No input transformations or software flow control.
-            attrs[1] = 0  # Preserve LF; no terminal output transformations.
-            flow = getattr(termios, 'CRTSCTS', 0)
-            attrs[2] = ((attrs[2] & ~(termios.CSIZE | termios.PARENB | termios.CSTOPB | flow))
-                        | termios.CS8 | termios.CREAD | termios.CLOCAL)
-            attrs[3] = 0  # No echo or canonical terminal processing.
-            attrs[4] = attrs[5] = termios.B115200
-            attrs[6][termios.VMIN] = 0
-            attrs[6][termios.VTIME] = 0
-            termios.tcsetattr(fd, termios.TCSANOW, attrs)
-            with confirm_cleanup():
-                run_hardware(
-                    [sys.executable, '-I', '-c', _TRANSMIT_WORKER,
-                     str(Path(__file__).resolve()), str(fd), str(delay_ms)],
-                    input_data=payload, pass_fds=(fd,),
-                )
-        finally:
-            with confirm_cleanup():
-                os.close(fd)
+    with operation(), uart_descriptor(port) as fd:
+        attrs = termios.tcgetattr(fd)
+        attrs[0] = 0  # No input transformations or software flow control.
+        attrs[1] = 0  # Preserve LF; no terminal output transformations.
+        flow = getattr(termios, 'CRTSCTS', 0)
+        attrs[2] = ((attrs[2] & ~(termios.CSIZE | termios.PARENB | termios.CSTOPB | flow))
+                    | termios.CS8 | termios.CREAD | termios.CLOCAL)
+        attrs[3] = 0  # No echo or canonical terminal processing.
+        attrs[4] = attrs[5] = termios.B115200
+        attrs[6][termios.VMIN] = 0
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        with confirm_cleanup():
+            run_hardware(
+                [sys.executable, '-I', '-c', _TRANSMIT_WORKER,
+                 str(Path(__file__).resolve()), str(fd), str(delay_ms)],
+                input_data=payload, pass_fds=(fd,),
+            )
 
 
 def main():

@@ -27,26 +27,35 @@ class DiagnosticUartTests(unittest.TestCase):
             patch.object(applepie, 'credentials',
                          side_effect=lambda _: nullcontext((state, lambda: None))),
             patch.object(applepie, 'request', side_effect=self.reply),
-            patch.object(debug, 'os'),
+            patch.object(applepie, '_open_fd'),
+            patch.object(applepie, '_close_fd'),
         ):
             fixture.start()
             self.addCleanup(fixture.stop)
 
     def reply(self, session, command, **fields):
         if command == 'finish_operation':
-            debug.os.close.assert_called_once_with(42)
+            applepie._close_fd.assert_called_once_with(42)
         return {'operation_token': str(uuid4())}
 
     def test_denied_capture_never_opens_uart(self):
         applepie.request.side_effect = applepie.Denied('lease_yielding')
         with self.assertRaisesRegex(applepie.Denied, 'lease_yielding'):
             debug.read_serial('/dev/mock', 3)
-        debug.os.open.assert_not_called()
+        applepie._open_fd.assert_not_called()
 
     def test_uart_closes_before_finish_even_when_terminal_setup_fails(self):
-        debug.os.open.return_value = 42
+        applepie._open_fd.return_value = 42
         with patch.object(debug.termios, 'tcgetattr', side_effect=OSError('serial setup failed')):
             with self.assertRaisesRegex(OSError, 'serial setup failed'):
                 debug.read_serial('/dev/mock', 3)
         self.assertEqual(applepie.request.call_args.args[1], 'finish_operation')
         self.assertFalse(list(self.home.rglob('basys3.lock')))
+
+    def test_interrupted_capture_open_retains_admission(self):
+        applepie._open_fd.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            debug.read_serial('/dev/mock', 3)
+        self.assertEqual(applepie.request.call_args.args[1], 'begin_operation')
+        applepie._close_fd.assert_not_called()
+        self.assertTrue(list(self.home.rglob('basys3.lock')))

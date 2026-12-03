@@ -85,10 +85,9 @@ def read_serial(port, seconds):
     tool_root = str(resolve_tool_root())
     if tool_root not in sys.path:
         sys.path.insert(0, tool_root)
-    from applepie import confirm_cleanup, operation, remaining
+    from applepie import confirm_cleanup, operation, remaining, uart_descriptor
 
-    with operation(math.ceil(seconds) + 20):
-        descriptor = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    with operation(math.ceil(seconds) + 20), uart_descriptor(port) as descriptor:
         original = None
         try:
             original = termios.tcgetattr(descriptor)
@@ -114,12 +113,9 @@ def read_serial(port, seconds):
                 data.extend(chunk)
             return bytes(data)
         finally:
-            with confirm_cleanup():
-                try:
-                    if original is not None:
-                        termios.tcsetattr(descriptor, termios.TCSANOW, original)
-                finally:
-                    os.close(descriptor)
+            if original is not None:
+                with confirm_cleanup():
+                    termios.tcsetattr(descriptor, termios.TCSANOW, original)
 
 
 def main():
