@@ -80,9 +80,13 @@ record described above. Builds use the matching reservation automatically.
 
 Each copy must fit within the unspent peak on the measured host volume and
 above its free-space floor. The required space is twice the larger of the
-logical and allocated size of the netlist, plus 1 MiB. Files are staged and verified one at a
-time after the build finishes. A
-successful replacement preserves the file's path, bytes, owner, mode, ACL,
+logical and allocated size of the netlist, plus 1 MiB. The compressor holds a
+host-wide lock from before measuring scratch space until staged copies have
+been cleaned up. If a competing build already holds the scratch lock,
+compression skips with a diagnostic. Keep the `build-capacity.scratch.lock`
+file beside the lease so future builds lock the same inode.
+
+A successful replacement preserves the file's path, bytes, owner, mode, ACL,
 application attributes and access and modification timestamps. The build prints
 the allocated bytes before and after each replacement. A failed compression
 leaves the original artifact available, and failed builds retain their

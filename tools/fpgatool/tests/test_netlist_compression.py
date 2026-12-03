@@ -30,6 +30,8 @@ class NetlistCompressionTests(unittest.TestCase):
         self.contents = b'{"creator":"Yosys test","modules":{"top":{"data":"' + b'a' * 460000 + b'"}}}'
         self.netlist.write_bytes(self.contents)
         self.reservation = Mock(spec=storage_policy.BuildReservation)
+        lock = self.enterContext(tempfile.TemporaryFile(dir=self.directory))
+        self.reservation.lock_scratch.return_value = contextlib.nullcontext(lock.fileno())
 
     def test_unsupported_hosts_and_filesystems_do_not_find_compressor(self):
         with patch.object(compression.shutil, 'which') as which:
@@ -49,6 +51,47 @@ class NetlistCompressionTests(unittest.TestCase):
             compression.compress_retained_netlists(self.directory, self.reservation)
         self.assertIn('brew install Dr-Emann/homebrew-tap/applesauce', stderr.getvalue())
         self.assertEqual(self.netlist.read_bytes(), self.contents)
+
+    def test_distinct_attempts_cannot_stage_against_the_same_peak(self):
+        second = self.directory/'second-attempt'
+        second_netlist = second/'pipelinec/top/top.json'
+        second_netlist.parent.mkdir(parents=True)
+        second_netlist.write_bytes(self.contents)
+        owner = self.directory/'.yardmaster/resources/abc-company/build-capacity.lock/owner.txt'
+        owner.parent.mkdir(parents=True)
+        start_free = 30_000_000_000
+        required = 2 * compression.allocated(self.netlist.stat()) + 1024**2
+        owner.write_text(json.dumps({
+            'workspace': str(self.directory), 'decision': 'admitted',
+            'host_available_bytes': start_free, 'peak_bytes': required,
+        }))
+        copies = []
+
+        def stage(path, _applesauce, reservation, _lock_fd):
+            reservation.check_scratch(path.parent, required)
+            copies.append(path)
+            with tempfile.TemporaryDirectory(dir=path.parent, prefix='.compress-') as stage_dir:
+                if path == self.netlist:
+                    # Contend before the first allocation is reflected in free space.
+                    compression.compress_retained_netlists(second, second_reservation)
+                shutil.copyfile(path, Path(stage_dir)/path.name)
+
+        with (patch.object(storage_policy.Path, 'home', return_value=self.directory),
+              patch.object(storage_policy.shutil, 'disk_usage', return_value=SimpleNamespace(free=start_free)),
+              patch.object(compression.sys, 'platform', 'darwin'),
+              patch.object(compression, 'apfs', return_value=True),
+              patch.object(compression.shutil, 'which', return_value='applesauce'),
+              patch.object(compression, 'compress_one', side_effect=stage),
+              contextlib.redirect_stderr(io.StringIO()) as stderr):
+            first_reservation = storage_policy.build_reservation(self.directory)
+            second_reservation = storage_policy.build_reservation(self.directory)
+            compression.compress_retained_netlists(self.directory, first_reservation)
+            self.assertEqual(copies, [self.netlist])
+            self.assertIn('another build is using the shared compression scratch', stderr.getvalue())
+            self.assertEqual(list(self.top.iterdir()), [self.netlist])
+            compression.compress_retained_netlists(second, second_reservation)
+        self.assertEqual(copies, [self.netlist, second_netlist])
+        self.assertEqual(list(second_netlist.parent.iterdir()), [second_netlist])
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Darwin copy and allocation semantics required')
     def test_failed_compressor_keeps_original_and_removes_stage(self):
@@ -130,9 +173,10 @@ class NetlistCompressionTests(unittest.TestCase):
             return run(argv, **kwargs)
 
         before = self.netlist.stat()
-        with patch.object(compression.subprocess, 'run', side_effect=interrupt_at_compressor):
+        with (patch.object(compression.subprocess, 'run', side_effect=interrupt_at_compressor),
+              self.reservation.lock_scratch() as lock_fd):
             with self.assertRaises(KeyboardInterrupt):
-                compression.compress_one(self.netlist, 'applesauce', self.reservation)
+                compression.compress_one(self.netlist, 'applesauce', self.reservation, lock_fd)
         self.assertEqual(list(self.top.iterdir()), [self.netlist])
         self.assertEqual(self.netlist.stat().st_ino, before.st_ino)
         self.assertEqual(self.netlist.read_bytes(), self.contents)
@@ -145,7 +189,8 @@ class NetlistCompressionTests(unittest.TestCase):
         subprocess.run(['/bin/chmod', '+a', 'everyone allow read', self.netlist], check=True)
         before = self.netlist.stat()
         original_metadata = compression.metadata(self.netlist, before)
-        compression.compress_one(self.netlist, shutil.which('applesauce'), self.reservation)
+        with self.reservation.lock_scratch() as lock_fd:
+            compression.compress_one(self.netlist, shutil.which('applesauce'), self.reservation, lock_fd)
         after = self.netlist.stat()
         self.assertEqual(self.netlist.read_bytes(), self.contents)
         self.assertEqual(compression.metadata(self.netlist, after), original_metadata)

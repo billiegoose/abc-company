@@ -55,7 +55,7 @@ def capture_reservation(workspace, owner_sha256=None):
     return None
 
 
-def compress_one(path, applesauce, reservation):
+def compress_one(path, applesauce, reservation, lock_fd):
     original = path.lstat()
     if (not stat.S_ISREG(original.st_mode) or original.st_nlink != 1
             or original.st_flags & COMPRESSED or not original.st_size):
@@ -73,9 +73,10 @@ def compress_one(path, applesauce, reservation):
         raise ValueError('existing resource fork')
     with tempfile.TemporaryDirectory(dir=path.parent, prefix='.compress-') as temporary:
         copy = Path(temporary)/path.name
-        subprocess.run(['/bin/cp', '-p', path, copy], check=True)
+        # Writers retain the scratch lock if the parent is killed mid-copy.
+        subprocess.run(['/bin/cp', '-p', path, copy], check=True, pass_fds=(lock_fd,))
         subprocess.run([applesauce, 'compress', '--verify', copy], check=True,
-                       stdout=subprocess.PIPE)
+                       stdout=subprocess.PIPE, pass_fds=(lock_fd,))
         compressed = copy.lstat()
         if not compressed.st_flags & COMPRESSED or allocated(compressed) >= allocated(original):
             raise ValueError('applesauce did not reduce allocated storage')
@@ -107,16 +108,17 @@ def compress_attempt(directory, reservation):
         raise ValueError('install applesauce with brew install Dr-Emann/homebrew-tap/applesauce')
     if reservation is None:
         raise ValueError('no measurable admitted scratch space in this build capacity lease')
-    for root, dirs, names in os.walk(generated, followlinks=False):
-        dirs[:] = sorted(name for name in dirs if name != 'cache' and not name.startswith('.compress-'))
-        for name in sorted(names):
-            path = Path(root)/name
-            if path.suffix not in ('.json', '.il', '.rtlil'):
-                continue
-            try:
-                compress_one(path, applesauce, reservation)
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                print(f'fpgatool: could not compress {path}: {exc}', file=sys.stderr)
+    with reservation.lock_scratch() as lock_fd:
+        for root, dirs, names in os.walk(generated, followlinks=False):
+            dirs[:] = sorted(name for name in dirs if name != 'cache' and not name.startswith('.compress-'))
+            for name in sorted(names):
+                path = Path(root)/name
+                if path.suffix not in ('.json', '.il', '.rtlil'):
+                    continue
+                try:
+                    compress_one(path, applesauce, reservation, lock_fd)
+                except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                    print(f'fpgatool: could not compress {path}: {exc}', file=sys.stderr)
 
 
 def compress_retained_netlists(directory, reservation):
