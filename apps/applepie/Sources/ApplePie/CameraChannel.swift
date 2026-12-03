@@ -16,22 +16,49 @@ struct CameraCaptureError: LocalizedError {
 
 @MainActor
 final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    // Only operator streams are published to the local preview layer.
     @Published private(set) var session: AVCaptureSession?
-    @Published private(set) var isPreviewing = false
     @Published private(set) var isCapturing = false
+    @Published private(set) var isTransitioning = false
     @Published private(set) var status = "Preview is off"
 
-    private var currentDeviceID: String?
-    private var requestedResolution: PixelDimensions?
-    private let frameQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames")
-    private var videoOutput: AVCaptureVideoDataOutput?
+    var isPreviewing: Bool { session != nil }
+    var isBusy: Bool { isCapturing || isTransitioning }
+
+    private nonisolated let worker = CameraWorker()
+    private nonisolated let frameQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames")
+    private var preview: Stream?
+    private var unresolved = false
+    private var stopRequested = false
+    private var captureCancelled = false
     nonisolated let frameLatch = FrameCaptureLatch()
     private var pending: CheckedContinuation<Data, Error>?
     private var deadline: Task<Void, Never>?
     private var warmupTimer: Task<Void, Never>?
-    private var previewStartedAt: Date?
     private var captureSequence: UInt64 = 0
     private var activeSequence: UInt64?
+
+    // The worker mutates the AVFoundation graph. SwiftUI can attach the immutable
+    // session reference to its preview layer after startup has completed.
+    private final class Stream: @unchecked Sendable {
+        let session: AVCaptureSession
+        let output: AVCaptureVideoDataOutput
+        let deviceID: String
+        let resolution: PixelDimensions?
+        let startedAt = ContinuousClock.now
+
+        init(session: AVCaptureSession, output: AVCaptureVideoDataOutput,
+             deviceID: String, resolution: PixelDimensions?) {
+            self.session = session
+            self.output = output
+            self.deviceID = deviceID
+            self.resolution = resolution
+        }
+
+        func matches(_ deviceID: String, _ resolution: PixelDimensions?) -> Bool {
+            self.deviceID == deviceID && self.resolution == resolution
+        }
+    }
 
     nonisolated static func describe(_ error: Error) -> String {
         let ns = error as NSError
@@ -39,7 +66,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         return "\(ns.localizedDescription) [\(ns.domain):\(ns.code)]\(reason)"
     }
 
-    static func connectedDevices() -> [AVCaptureDevice] {
+    nonisolated static func connectedDevices() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
             mediaType: .video,
@@ -47,7 +74,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         ).devices.sorted { $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending }
     }
 
-    static func resolutions(for device: AVCaptureDevice) -> [PixelDimensions] {
+    nonisolated static func resolutions(for device: AVCaptureDevice) -> [PixelDimensions] {
         let dimensions = device.formats.map { format in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             return PixelDimensions(width: Int(size.width), height: Int(size.height))
@@ -59,19 +86,33 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    func startPreview(deviceID: String, resolution: PixelDimensions?) throws {
-        try startPreview(deviceID: deviceID, resolution: resolution, onCreated: { _, _ in })
+    func startPreview(deviceID: String, resolution: PixelDimensions?) async throws {
+        try checkAvailable()
+        isTransitioning = true
+        defer {
+            isTransitioning = false
+            stopRequested = false
+        }
+        try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
     }
 
-    private func startPreview(
-        deviceID: String, resolution: PixelDimensions?,
-        onCreated: (AVCaptureSession, AVCaptureVideoDataOutput) -> Void
-    ) throws {
+    private func openStream(deviceID: String, resolution: PixelDimensions?) async throws -> Stream {
+        status = "Starting camera…"
+        do {
+            return try await worker.run { [self] in
+                try makeStream(deviceID: deviceID, resolution: resolution)
+            }
+        } catch {
+            if error is CameraQuiescenceError { unresolved = true }
+            status = error.localizedDescription
+            throw error
+        }
+    }
+
+    private nonisolated func makeStream(deviceID: String, resolution: PixelDimensions?) throws -> Stream {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
             throw CameraCaptureError(message: "macOS Camera access has not been granted to A.P.P.L.E.P.I.E.")
         }
-        if isPreviewing && currentDeviceID == deviceID && requestedResolution == resolution { return }
-        stop()
         guard let device = Self.connectedDevices().first(where: { $0.uniqueID == deviceID }) else {
             throw CameraCaptureError(message: "Assigned camera is disconnected")
         }
@@ -115,93 +156,140 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         frames.setSampleBufferDelegate(self, queue: frameQueue)
         captureSession.commitConfiguration()
 
-        currentDeviceID = deviceID
-        requestedResolution = resolution
-        videoOutput = frames
-        session = captureSession
-        onCreated(captureSession, frames)
-        status = "Starting preview…"
-        // Start only after an explicit UI preview/capture action; never during app launch.
+        // Start only after an explicit UI or admitted capture action.
         captureSession.startRunning()
-        isPreviewing = captureSession.isRunning
-        previewStartedAt = isPreviewing ? Date() : nil
-        status = isPreviewing ? "Live preview" : "Camera did not start"
-        if !isPreviewing { throw CameraCaptureError(message: status) }
+        let stream = Stream(session: captureSession, output: frames, deviceID: deviceID, resolution: resolution)
         let actual = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
-        if Int(actual.width) != chosenResolution.width || Int(actual.height) != chosenResolution.height {
-            stop()
-            throw CameraCaptureError(message: "macOS changed the webcam format; selected preview resolution is unavailable")
+        guard captureSession.isRunning,
+              Int(actual.width) == chosenResolution.width, Int(actual.height) == chosenResolution.height else {
+            let message = captureSession.isRunning
+                ? "macOS changed the webcam format; selected preview resolution is unavailable"
+                : "Camera did not start"
+            try stopAndDrain(stream)
+            throw CameraCaptureError(message: message)
+        }
+        return stream
+    }
+
+    private nonisolated func stopAndDrain(_ stream: Stream) throws {
+        stream.output.setSampleBufferDelegate(nil, queue: nil)
+        stream.session.stopRunning()
+        frameQueue.sync {}
+        guard !stream.session.isRunning else { throw CameraQuiescenceError() }
+    }
+
+    private func closeStream(_ stream: Stream) async throws {
+        status = "Stopping camera…"
+        do {
+            try await worker.run { [self] in try stopAndDrain(stream) }
+            status = "Preview is off"
+        } catch {
+            unresolved = true
+            status = error.localizedDescription
+            throw error
         }
     }
 
+    private func closePreview() async throws {
+        guard let preview else { return }
+        self.preview = nil
+        session = nil
+        try await closeStream(preview)
+    }
+
+    private func prepareOperatorPreview(deviceID: String, resolution: PixelDimensions?) async throws {
+        if preview?.matches(deviceID, resolution) == true { return }
+        try await closePreview()
+        guard !stopRequested else { throw CameraCaptureError(message: "Preview cancelled") }
+        let stream = try await openStream(deviceID: deviceID, resolution: resolution)
+        if stopRequested {
+            try await closeStream(stream)
+            throw CameraCaptureError(message: "Preview cancelled")
+        }
+        preview = stream
+        session = stream.session
+        status = "Live preview"
+    }
+
     func cancelCapture() {
+        guard isCapturing else { return }
+        captureCancelled = true
         if pending != nil {
             finish(.failure(CameraCaptureError(message: "Capture cancelled")))
         }
     }
 
     func stop() {
-        cancelCapture()
-        frameLatch.reset()
-        session?.stopRunning()
-        session = nil
-        videoOutput = nil
-        currentDeviceID = nil
-        requestedResolution = nil
-        previewStartedAt = nil
-        isPreviewing = false
-        status = "Preview is off"
-    }
-
-    func capture(deviceID: String, resolution: PixelDimensions?) async throws -> Data {
-        guard !isCapturing else { throw CameraCaptureError(message: "A capture is already in progress") }
-        do { try startPreview(deviceID: deviceID, resolution: resolution) }
-        catch { throw CameraCaptureError(message: "Preview setup failed: \(Self.describe(error))") }
-        return try await captureFrame()
-    }
-
-    func captureAutomated(deviceID: String, resolution: PixelDimensions?) async throws -> Data {
-        guard !isCapturing else { throw CameraCaptureError(message: "A capture is already in progress") }
-        if isPreviewing {
-            guard currentDeviceID == deviceID, requestedResolution == resolution else {
-                throw CameraCaptureError(message: "The operator preview uses a different camera configuration")
-            }
+        if isBusy {
+            stopRequested = true
+            cancelCapture()
+            return
         }
-        var ownedStream: (session: AVCaptureSession, output: AVCaptureVideoDataOutput)?
+        guard preview != nil else { return }
+        isTransitioning = true
+        Task {
+            defer {
+                isTransitioning = false
+                stopRequested = false
+            }
+            // closeStream publishes any cleanup failure and quarantines the channel.
+            try? await closePreview()
+        }
+    }
+
+    private func checkAvailable() throws {
+        guard !unresolved else { throw CameraQuiescenceError() }
+        guard !isBusy else { throw CameraCaptureError(message: "The camera is busy") }
+    }
+
+    func capture(deviceID: String, resolution: PixelDimensions?, automated: Bool = false) async throws -> Data {
+        try checkAvailable()
+        isCapturing = true
+        defer {
+            isCapturing = false
+            stopRequested = false
+            captureCancelled = false
+        }
+
+        var ownedStream: Stream?
         let result: Result<Data, Error>
         do {
-            try startPreview(deviceID: deviceID, resolution: resolution) { session, output in
-                ownedStream = (session, output)
+            if automated {
+                if let preview {
+                    guard preview.matches(deviceID, resolution) else {
+                        throw CameraCaptureError(message: "The operator preview uses a different camera configuration")
+                    }
+                } else {
+                    ownedStream = try await openStream(deviceID: deviceID, resolution: resolution)
+                }
+            } else {
+                try await prepareOperatorPreview(deviceID: deviceID, resolution: resolution)
             }
-            result = .success(try await captureFrame())
+            guard !captureCancelled, let stream = ownedStream ?? preview else {
+                throw CameraCaptureError(message: "Capture cancelled")
+            }
+            result = .success(try await captureFrame(startedAt: stream.startedAt))
         } catch {
             result = .failure(error)
         }
+
         if let ownedStream {
-            // Stop the exact session opened for this request, even if the UI replaced it.
-            ownedStream.output.setSampleBufferDelegate(nil, queue: nil)
-            if session === ownedStream.session {
-                stop()
-            } else if ownedStream.session.isRunning {
-                ownedStream.session.stopRunning()
-            }
-            guard !ownedStream.session.isRunning else { throw CameraQuiescenceError() }
+            try await closeStream(ownedStream)
+        } else {
+            // A callback may already be encoding the frame when a request times out.
+            try await worker.run { [self] in frameQueue.sync {} }
         }
-        // Wait for a frame callback already encoding the capture, including on timeout.
-        frameQueue.sync {}
-        return try result.get()
+        if stopRequested { try await closePreview() }
+        let bytes = try result.get()
+        guard !captureCancelled else { throw CameraCaptureError(message: "Capture cancelled") }
+        return bytes
     }
 
-    private func captureFrame() async throws -> Data {
-        guard videoOutput != nil, isPreviewing else {
-            throw CameraCaptureError(message: "Camera preview frame output is unavailable")
-        }
-        // A webcam's auto-exposure may need a moment after the stream first starts.
-        // Existing previews are reused immediately, including automatic resolution selection.
-        let previewAge = Date().timeIntervalSince(previewStartedAt ?? .distantPast)
-        let warmupSeconds = max(0, 1.5 - previewAge)
+    private func captureFrame(startedAt: ContinuousClock.Instant) async throws -> Data {
+        // A newly started webcam needs a moment for auto-exposure.
+        let age = startedAt.duration(to: .now)
+        let remaining = Duration.milliseconds(1500) - age
         status = "● CAPTURING PREVIEW FRAME"
-        isCapturing = true
         captureSequence &+= 1
         let sequence = captureSequence
         activeSequence = sequence
@@ -212,9 +300,9 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
                 catch { return }
                 self?.finish(.failure(CameraCaptureError(message: "Preview frame capture timed out")))
             }
-            if warmupSeconds > 0 {
+            if remaining > .zero {
                 warmupTimer = Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: .seconds(warmupSeconds)) }
+                    do { try await Task.sleep(for: remaining) }
                     catch { return }
                     guard let self, self.pending != nil, self.activeSequence == sequence else { return }
                     self.frameLatch.arm(request: sequence)
@@ -253,7 +341,6 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         warmupTimer = nil
         deadline?.cancel()
         deadline = nil
-        isCapturing = false
         switch result {
         case .success:
             status = "Preview frame saved as JPEG"

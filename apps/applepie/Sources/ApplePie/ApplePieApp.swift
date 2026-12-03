@@ -103,6 +103,7 @@ private struct InstrumentPanel: View {
                 }
             }
             .pickerStyle(.menu)
+            .disabled(channel.isBusy)
             Picker("Preview / JPEG resolution", selection: Binding<PixelDimensions?>(
                 get: { lab.configuration.mapping(for: role).resolution },
                 set: { lab.chooseResolution($0, for: role) }
@@ -113,7 +114,7 @@ private struct InstrumentPanel: View {
                 }
             }
             .pickerStyle(.menu)
-            .disabled(!lab.isConnected(role))
+            .disabled(!lab.isConnected(role) || channel.isBusy)
             ZStack {
                 CameraPreview(session: channel.session)
                     .frame(height: 260)
@@ -147,7 +148,7 @@ private struct InstrumentPanel: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(lab.activeCapture != nil)
             }
-            .disabled(!lab.isConnected(role) || lab.cameraAuthorization != .authorized)
+            .disabled(!lab.isConnected(role) || lab.cameraAuthorization != .authorized || channel.isBusy)
             Text(channel.status).font(.caption).foregroundStyle(.secondary)
             if let capture = lab.lastCaptures[role] {
                 HStack {

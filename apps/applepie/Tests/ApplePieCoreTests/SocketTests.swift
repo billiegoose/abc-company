@@ -313,3 +313,60 @@ func operatorStatusTracksCaptureDrainAndIdleWithoutClientTraffic() async throws 
     let expired = await server.leases.operatorStatus()
     #expect(!expired.authorized && expired.idleRemaining == nil)
 }
+
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func operatorCanRevokeWhileCameraWorkerIsStalled() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let worker = CameraWorker()
+    let (enteredWorker, entered) = AsyncStream<Void>.makeStream()
+    let allowCleanup = DispatchSemaphore(value: 0)
+    defer { allowCleanup.signal() }
+
+    let backend: @MainActor @Sendable (CaptureRequest) async throws -> CaptureResponse = { request in
+        try await worker.run {
+            entered.yield()
+            guard allowCleanup.wait(timeout: .now() + .seconds(10)) == .success else {
+                return .failure("mock_timed_out", "Operator was unable to release the stalled camera")
+            }
+            return .failure("mock_completed", "Camera worker confirmed cleanup", camera: request.camera)
+        }
+    }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { request in
+        try await backend(request)
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let owner = try TestClient(socketURL: url, session: "owner")
+    let waiter = try TestClient(socketURL: url, session: "waiter")
+    let lease = try #require(owner.checkout().leaseToken)
+    let fields = ["lease_token": lease.uuidString, "camera": "board"]
+    let pending = Task.detached { try owner.send("capture", fields) }
+    var events = enteredWorker.makeAsyncIterator()
+    await events.next()
+
+    #expect(await server.leases.operatorStatus().leaseAge == .zero)
+    time.set(21)
+    let overdue = await server.leases.operatorStatus()
+    #expect(overdue.leaseAge == .seconds(21))
+    #expect(overdue.reconciliationRequired && overdue.operationActive)
+    #expect(try waiter.checkout().ticket != nil)
+
+    await server.leases.revoke()
+    let draining = await server.leases.operatorStatus()
+    #expect(!draining.authorized && draining.draining && draining.operationActive)
+    #expect(draining.owner?.threadID == "owner" && draining.waiters.isEmpty)
+    #expect(try owner.send("capture", fields).code == "unauthorized")
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("operation-unresolved").path))
+
+    allowCleanup.signal()
+    #expect(try await pending.value.code == "operation_overdue")
+    let finished = await server.leases.operatorStatus()
+    #expect(!finished.authorized && !finished.operationActive && finished.owner == nil)
+    #expect(!finished.reconciliationRequired)
+}

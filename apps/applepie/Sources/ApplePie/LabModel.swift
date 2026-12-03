@@ -100,6 +100,7 @@ final class LabModel: ObservableObject {
     }
 
     func assignDevice(_ deviceID: String?, to role: CameraRole) {
+        guard !boardChannel.isBusy, !monitorChannel.isBusy else { return }
         do {
             let inventory = DeviceInventory(deviceIDs: Set(devices.map(\.uniqueID)))
             let updated = try inventory.assigning(deviceID, to: role, in: configuration)
@@ -114,6 +115,7 @@ final class LabModel: ObservableObject {
     }
 
     func chooseResolution(_ resolution: PixelDimensions?, for role: CameraRole) {
+        guard !channel(for: role).isBusy else { return }
         var updated = configuration
         updated.update(role) { $0.resolution = resolution }
         save(updated)
@@ -138,23 +140,26 @@ final class LabModel: ObservableObject {
     }
 
     func startPreview(_ role: CameraRole) {
-        guard let id = configuration.mapping(for: role).deviceID else {
-            notice = "Assign a camera first"
-            return
-        }
-        do {
-            try channel(for: role).startPreview(
-                deviceID: id, resolution: configuration.mapping(for: role).resolution
-            )
-            notice = "Live preview started for \(role.title) (local display only)"
-        } catch {
-            notice = error.localizedDescription
+        Task {
+            guard let id = configuration.mapping(for: role).deviceID else {
+                notice = "Assign a camera first"
+                return
+            }
+            do {
+                try await channel(for: role).startPreview(
+                    deviceID: id, resolution: configuration.mapping(for: role).resolution
+                )
+                notice = "Live preview started for \(role.title) (local display only)"
+            } catch {
+                notice = error.localizedDescription
+            }
         }
     }
 
     func stopPreview(_ role: CameraRole) {
-        channel(for: role).stop()
-        notice = "Preview stopped for \(role.title)"
+        let channel = channel(for: role)
+        guard channel.isPreviewing, !channel.isBusy else { return }
+        channel.stop()
     }
 
     func takeManualPhoto(_ role: CameraRole) {
@@ -232,9 +237,7 @@ final class LabModel: ObservableObject {
         defer { activeCapture = nil }
         let channel = channel(for: role)
         let resolution = configuration.mapping(for: role).resolution
-        let bytes = origin == .pgc
-            ? try await channel.captureAutomated(deviceID: mappingID, resolution: resolution)
-            : try await channel.capture(deviceID: mappingID, resolution: resolution)
+        let bytes = try await channel.capture(deviceID: mappingID, resolution: resolution, automated: origin == .pgc)
         let artifact = try fileStore.saveJPEG(bytes, role: role)
         let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
         captureHistory.insert(record, at: 0)
