@@ -75,7 +75,7 @@ def build_evidence(tool, recipe, manifest_path):
     vivado = recipe.backend == 'fpgatool-vivado'
     needed = {'source-identity', 'elaborate', 'route', 'acceptance', 'pack', 'verify-result'}
     if vivado:
-        from vivado_backend import PHASES, REPORTS, phase_records, timing_evidence
+        from vivado_backend import PHASES, REPORTS, implementation_evidence, phase_records
         needed.update(PHASES)
         needed.update(('stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
     else:
@@ -107,7 +107,8 @@ def build_evidence(tool, recipe, manifest_path):
         version = (root/'version.txt').read_text().splitlines()[0]
         require(version.startswith('Vivado v2024.2 ') and manifest['toolchain'].get('vivado') == version,
                 'Vivado version evidence differs')
-        recomputed = timing_evidence((root/'timing.tsv').read_text(), (root/'coverage.rpt').read_text())
+        board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
+        recomputed = implementation_evidence(root, board_xdc)
     elif recipe.backend == 'raster-openxc7':
         from implementation import raster_route_acceptance
         required_files = ['pipelinec/top/'+name for name in ('fixed-60-timing.json', 'fixed-60-route.log', 'fixed-60-routed.json', 'fixed-route-input.json', 'fixed-pin-audit.json')]

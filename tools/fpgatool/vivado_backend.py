@@ -1,5 +1,6 @@
 """PipelineC RTL and the local, pinned VirtualBox Vivado batch environment."""
 from contextlib import contextmanager
+import json
 import math
 from pathlib import Path, PurePosixPath
 import re
@@ -21,6 +22,71 @@ REPORTS = ('version.txt', 'phases.tsv', 'timing.tsv', 'pins.rpt', 'clocks.rpt', 
 COVERAGE = ('no_clock', 'constant_clock', 'pulse_width_clock', 'unconstrained_internal_endpoints',
             'multiple_clock', 'generated_clocks', 'loops', 'latch_loops', 'partial_input_delay',
             'partial_output_delay', 'no_input_delay', 'no_output_delay')
+
+
+MIB = 1024**2
+GIB = 1024**3
+# Bounds for the provisioned T18 host and this small Blink profile.
+PODMAN_START_BYTES = 2 * GIB
+NIX_VOLUME_BYTES = 16 * MIB
+COMPILER_CHECKOUT_BYTES = 512 * MIB
+ELABORATION_BYTES = 2 * GIB
+VM_BOOT_BYTES = 4 * GIB
+GUEST_BATCH_BYTES = GIB
+TRANSFER_OVERHEAD = 64 * 1024
+BLINK_PORTS = ('clk_100p0', *(f'LD{i}' for i in range(16)), *(f'AN{i}' for i in range(4)),
+               'CA', 'CB', 'CC', 'CD', 'CE', 'CF', 'CG', 'DP')
+
+
+def pin_evidence(report, board_xdc):
+    """Compare Vivado's routed package assignments with the canonical board map."""
+    pairs = re.findall(r'^set_property LOC (\w+) \[get_ports (\w+)\]$', board_xdc, re.M)
+    expected = {port: pin for pin, port in pairs if port in BLINK_PORTS}
+    if len(expected) != len(BLINK_PORTS) or len(set(expected.values())) != len(BLINK_PORTS):
+        raise ValueError('incomplete or ambiguous Basys 3 Blink board pin map')
+    actual = {}
+    for line in report.splitlines():
+        columns = [column.strip() for column in line.split('|')]
+        if len(columns) < 8 or columns[5] not in ('INPUT', 'OUTPUT', 'INOUT'):
+            continue
+        pin, port = columns[1:3]
+        port = port.removesuffix('[0]')
+        direction = 'INPUT' if port == 'clk_100p0' else 'OUTPUT'
+        if port in actual or columns[5:7] != [direction, 'LVCMOS33']:
+            raise ValueError(f'invalid Vivado pin report for {port}')
+        actual[port] = pin
+    if actual != expected:
+        differences = sorted(port for port in actual.keys() | expected.keys()
+                             if actual.get(port) != expected.get(port))
+        raise ValueError(f'Vivado pins differ from Basys 3 board map: {", ".join(differences)}')
+    return actual
+
+
+def implementation_evidence(build, board_xdc):
+    evidence = timing_evidence((build/'timing.tsv').read_text(), (build/'coverage.rpt').read_text())
+    evidence['pins'] = pin_evidence((build/'pins.rpt').read_text(), board_xdc.read_text())
+    return evidence
+
+
+def check_storage(reservation, required, *paths):
+    for path in paths:
+        path = path.resolve()
+        while not path.exists():
+            path = path.parent
+        reservation.check_scratch(path, required)
+
+
+def podman_storage():
+    info = json.loads(subprocess.check_output(
+        ['podman', 'machine', 'inspect', '--format', '{{json .}}'], text=True, timeout=15))
+    config = Path(info['ConfigDir']['Path']) / (info['Name'] + '.json')
+    backing = Path(json.loads(config.read_text())['ImagePath']['Path']).resolve(strict=True)
+    return config, backing
+
+
+def transfer_bytes(sizes):
+    # Round each file conservatively for allocation and metadata, plus one log.
+    return sum(size + TRANSFER_OVERHEAD for size in sizes) + TRANSFER_OVERHEAD
 
 
 def timing_evidence(report, coverage):
@@ -48,7 +114,7 @@ def timing_evidence(report, coverage):
             'slack_ns': slack, 'coverage': counts, 'matched_clocks': {'board': 'clk_100p0'}}
 
 
-def stage_rtl(build, container_path):
+def stage_rtl(build, container_path, reservation):
     # The pinned final command specifies the exact RTL closure. Only its GHDL
     # input list is consumed. Vivado performs its own mapping and optimization.
     root = build/'pipelinec'
@@ -70,10 +136,14 @@ def stage_rtl(build, container_path):
     split = files.index(top)
     ordered = files[:split] + list(reversed(files[split:]))
     staged = build/'vivado-inputs'
+    scripts = ('blink.xdc', 'implement.tcl', 'bitstream.tcl')
+    sizes = [(root/name).stat().st_size for name in ordered]
+    sizes.extend((PROFILE/name).stat().st_size for name in scripts)
+    check_storage(reservation, transfer_bytes(sizes), build)
     staged.mkdir()
     for index, name in enumerate(ordered):
         shutil.copyfile(root/name, staged/f'hdl-{index:04d}.vhd')
-    for name in ('blink.xdc', 'implement.tcl', 'bitstream.tcl'):
+    for name in scripts:
         shutil.copyfile(PROFILE/name, staged/name)
     return staged
 
@@ -93,14 +163,31 @@ class Guest:
         return subprocess.run(self.ssh + [command], timeout=15, text=True, **kwargs)
 
     @staticmethod
-    def state():
-        info = subprocess.check_output(['VBoxManage', 'showvminfo', VM, '--machinereadable'],
+    def machine_info():
+        return subprocess.check_output(['VBoxManage', 'showvminfo', VM, '--machinereadable'],
                                        text=True, timeout=15)
-        return re.search(r'^VMState="([^"]+)"$', info, re.M)[1]
+
+    @classmethod
+    def state(cls):
+        return re.search(r'^VMState="([^"]+)"$', cls.machine_info(), re.M)[1]
+
+    def check_storage(self, required):
+        info = self.machine_info()
+        locations = re.findall(r'^(?:CfgFile|LogFldr|SnapFldr|".+-\d+-\d+")="(/[^"]+)"$', info, re.M)
+        if not locations or not any(path.endswith('.vdi') for path in locations):
+            raise ValueError('cannot establish the Vivado VM backing volumes')
+        check_storage(self.reservation, required, self.build, *(Path(path) for path in locations))
+
+    def check_guest_space(self, required, path):
+        result = self.remote(f'df -PB1 -- {shlex.quote(path)}', check=True, capture_output=True)
+        available = int(result.stdout.splitlines()[-1].split()[3])
+        if available < required:
+            raise ValueError(f'Vivado guest {path} needs {required} bytes of free space')
+
 
     @contextmanager
     def session(self):
-        self.reservation.check_scratch(self.build, 0)
+        self.check_storage(VM_BOOT_BYTES)
         if self.state() != 'poweroff':
             raise ValueError(f'{VM} must be powered off before an admitted build')
         try:
@@ -155,17 +242,35 @@ class Guest:
                           self.build/'transfer.log')
         result.check_returncode()
 
+    def upload(self, staged):
+        files = sorted(staged.iterdir())
+        required = transfer_bytes(path.stat().st_size for path in files)
+        self.check_storage(required)
+        self.check_guest_space(required, self.path)
+        self.transfer([str(path) for path in files], f'{HOST}:{self.path}/')
+
     def collect(self, names):
         # Enumerate only known regular files inside our exclusive guest directory.
         command = f'cd {shlex.quote(self.path)} && for name in {" ".join(names)}; do ' + (
-            'if test -f "$name" && test ! -L "$name"; then printf "%s\\n" "$name"; fi; done')
-        found = self.remote(command, check=True, capture_output=True).stdout.splitlines()
-        if not set(found) <= set(names):
-            raise ValueError('unexpected guest artifact name')
+            'if test -f "$name" && test ! -L "$name"; then stat -c "%n %s" -- "$name"; fi; done')
+        listing = self.remote(command, check=True, capture_output=True).stdout.splitlines()
+        found = {}
+        for row in listing:
+            name, _, size = row.partition(' ')
+            if name not in names or name in found or not size.isascii() or not size.isdecimal():
+                raise ValueError('unexpected guest artifact inventory')
+            found[name] = int(size)
         if found:
+            check_storage(self.reservation, transfer_bytes(found.values()), self.build)
             self.transfer([f'{HOST}:{self.path}/{name}' for name in found], str(self.build))
+            for name, size in found.items():
+                if (self.build/name).stat().st_size != size:
+                    raise ValueError(f'Vivado guest artifact changed during collection: {name}')
 
     def batch(self, name):
+        self.check_storage(GUEST_BATCH_BYTES)
+        self.check_guest_space(GUEST_BATCH_BYTES, self.path)
+        self.check_guest_space(GUEST_BATCH_BYTES, '/tmp')
         command = (f'cd {shlex.quote(self.path)} && umask 077 && ulimit -f 65536 && '
                    f'timeout -k 10 600 {VIVADO} -mode batch -source {name}.tcl '
                    f'-log {name}.log -journal {name}.jou')
@@ -189,23 +294,39 @@ def run_vivado(tool, build, recipe, attempt, reservation):
     options = attempt.data['options']
     if dict(recipe.acceptance.clocks) != {'board': 100.0}:
         raise ValueError('Vivado Blink requires the 100 MHz board clock contract')
-    reservation.check_scratch(build, 0)
+    podman_volumes = podman_storage()
+    check_storage(reservation, PODMAN_START_BYTES, build, *podman_volumes)
     attempt.stage('podman', tool.ensure_podman)
+    check_storage(reservation, NIX_VOLUME_BYTES, build, *podman_volumes)
     attempt.stage('nix-volume', tool.ensure_nix_volume)
+    check_storage(reservation, COMPILER_CHECKOUT_BYTES, build, tool.CACHE_DIR)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
     container = tool.container_design_path
     part, chipdb = options['device']['part'], options['device']['chipdb']
     if part != 'xc7a35tcpg236-1':
         raise ValueError('Vivado Blink requires xc7a35tcpg236-1')
-    attempt.command(tool, 'elaborate', nix_prefix(tool, compiler) + [
-        'bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC', container(recipe.entry),
-        container(build), options['constraints'], part, chipdb, '--comb'], log_path=build/'elaborate.log')
-    staged = attempt.stage('stage-rtl', lambda: stage_rtl(build, container(build/'pipelinec')))
     guest = Guest(reservation, build)
+    prefix = nix_prefix(tool, compiler)
+    container_name = 'abc-' + build.name
+    prefix[2:2] = ['--pull=never', '--name', container_name]
+    argv = prefix + ['bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
+                     container(recipe.entry), container(build), options['constraints'], part, chipdb, '--comb']
+    log = build/'elaborate.log'
+
+    def elaborate():
+        check_storage(reservation, ELABORATION_BYTES, build, *podman_volumes)
+        try:
+            guest.run(argv, log).check_returncode()
+        except BaseException:
+            subprocess.run(['podman', 'stop', '--ignore', '--time', '3', container_name],
+                           check=True, timeout=15)
+            raise
+
+    attempt.stage('elaborate', elaborate, argv=argv, log=log)
+    staged = attempt.stage('stage-rtl', lambda: stage_rtl(build, container(build/'pipelinec'), reservation))
     with guest.session():
-        attempt.stage('upload', lambda: guest.transfer([str(path) for path in sorted(staged.iterdir())],
-                                                       f'{HOST}:{guest.path}/'))
+        attempt.stage('upload', lambda: guest.upload(staged))
         def implement():
             guest.batch('implement').check_returncode()
 
@@ -222,8 +343,8 @@ def run_vivado(tool, build, recipe, attempt, reservation):
         if any(not (build/name).stat().st_size for name in REPORTS):
             raise ValueError('empty Vivado implementation artifact')
         attempt.data['toolchain']['vivado'] = (build/'version.txt').read_text().splitlines()[0]
-        evidence = attempt.stage('acceptance', lambda: timing_evidence(
-            (build/'timing.tsv').read_text(), (build/'coverage.rpt').read_text()))
+        board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
+        evidence = attempt.stage('acceptance', lambda: implementation_evidence(build, board_xdc))
         record_acceptance(attempt, evidence)
 
         def pack():

@@ -1,13 +1,15 @@
 import argparse
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import fpgatool
 import targets
 from vivado_backend import (
-    COVERAGE, PHASES, Guest, acceptance, phase_records, stage_rtl, timing_evidence,
+    BLINK_PORTS, COVERAGE, PHASES, Guest, acceptance, phase_records, pin_evidence, run_vivado,
+    stage_rtl, timing_evidence, transfer_bytes,
 )
 
 
@@ -70,13 +72,14 @@ class VivadoBackendTests(unittest.TestCase):
                 'ghdl --std=08 -frelaxed /workspace/pipelinec/pack.pkg.vhd '
                 '/workspace/pipelinec/top/top.vhd /workspace/pipelinec/child.vhd -e top\n'
                 'synth_xilinx -top top\nwrite_json top.json\n')
-            staged = stage_rtl(build, '/workspace/pipelinec')
+            staged = stage_rtl(build, '/workspace/pipelinec', Mock())
             self.assertEqual([path.read_text() for path in sorted(staged.glob('hdl-*.vhd'))],
                              ['pack.pkg.vhd', 'child.vhd', 'top/top.vhd'])
 
     def test_guest_command_uses_fixed_local_endpoint_and_bounded_batch(self):
         guest = Guest(None, Path('/host workspace/attempt'))
-        with patch.object(guest, 'run') as run:
+        with (patch.object(guest, 'run') as run, patch.object(guest, 'check_storage'),
+              patch.object(guest, 'check_guest_space')):
             guest.batch('implement')
         argv, log = run.call_args.args
         self.assertIn('-oStrictHostKeyChecking=yes', argv)
@@ -97,3 +100,49 @@ class VivadoBackendTests(unittest.TestCase):
                 bit.write_bytes(invalid)
                 with self.assertRaisesRegex(ValueError, 'device identity mismatch'):
                     acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)
+
+    def test_pin_gate_rejects_swapped_valid_assignments(self):
+        board = (fpgatool.ROOT/'boards/basys3/pins.xdc').read_text()
+        pins = {line.split()[2]: line.split()[4].rstrip(']') for line in board.splitlines()
+                if line.startswith('set_property LOC ') and line.split()[4].rstrip(']') in BLINK_PORTS}
+        report = '\n'.join(
+            f'| {pin} | {port}[0] | range | site | {"INPUT" if port == "clk_100p0" else "OUTPUT"} | LVCMOS33 |'
+            for pin, port in pins.items())
+        self.assertEqual(len(pin_evidence(report, board)), 29)
+        swapped = report.replace('| U16 |', '| temporary |').replace('| E19 |', '| U16 |')
+        swapped = swapped.replace('| temporary |', '| E19 |')
+        with self.assertRaisesRegex(ValueError, 'LD0, LD1'):
+            pin_evidence(swapped, board)
+
+    def test_collection_checks_actual_transfer_size_before_scp(self):
+        guest = Guest(Mock(), Path('/tmp'))
+        guest.reservation.check_scratch.side_effect = ValueError('capacity exhausted')
+        listing = subprocess.CompletedProcess([], 0, stdout='routed.dcp 5000000\ntiming.rpt 1000\n')
+        with patch.object(guest, 'remote', return_value=listing), patch.object(guest, 'transfer') as transfer:
+            with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
+                guest.collect(('routed.dcp', 'timing.rpt'))
+        transfer.assert_not_called()
+        guest.reservation.check_scratch.assert_called_once_with(
+            Path('/tmp').resolve(), transfer_bytes([5000000, 1000]))
+
+    def test_setup_and_elaboration_are_preflighted(self):
+        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        for stage in ('ensure_podman', 'ensure_nix_volume', 'ensure_pipelinec', 'elaborate'):
+            with self.subTest(stage=stage):
+                tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str)
+                attempt = Mock()
+                attempt.data = {'options': targets.effective_options(recipe, fpgatool)}
+                attempt.stage.side_effect = lambda name, action, **kwargs: action()
+                reservation = Mock()
+                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
+                      patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_prefix', return_value=[]),
+                      patch('vivado_backend.check_storage') as check,
+                      patch.object(Guest, 'run') as run):
+                    index = ('ensure_podman', 'ensure_nix_volume', 'ensure_pipelinec', 'elaborate').index(stage)
+                    check.side_effect = [None] * index + [ValueError('capacity exhausted')]
+                    with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
+                        run_vivado(tool, Path('/tmp'), recipe, attempt, reservation)
+                    self.assertGreater(check.call_args.args[1], 0)
+                    if stage != 'elaborate':
+                        getattr(tool, stage).assert_not_called()
+                    run.assert_not_called()

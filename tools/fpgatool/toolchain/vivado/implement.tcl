@@ -36,13 +36,13 @@ proc implement {} {
                 error "missing pin or electrical constraint for $port"
             }
         }
-        report_io -file pins.rpt
         report_clocks -file clocks.rpt
     }
     phase optimize { opt_design; write_checkpoint opt.dcp }
     phase place { place_design; write_checkpoint placed.dcp }
     phase route { route_design; write_checkpoint routed.dcp }
     phase report {
+        report_io -file pins.rpt
         report_route_status -file route.rpt
         report_utilization -file utilization.rpt
         report_timing_summary -delay_type min_max -report_unconstrained -file timing.rpt

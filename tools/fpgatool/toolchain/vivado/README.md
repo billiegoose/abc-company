@@ -67,3 +67,11 @@ shutdown. Keep the shared lease until the VM is powered off and host usage
 has been reconciled. The host attempt records SHA-256 identities for the
 staged inputs and collected evidence. The routed design must pass separate
 routing, coverage, setup and hold checks before bitstream generation.
+
+Use the provisioned local Podman machine and pinned image. The adapter
+checks the worktree, compiler cache, Podman backing image and VirtualBox
+backing paths against the admitted host volume. It preflights the bounded
+setup, elaboration, VM boot, guest batch and transfer phases separately.
+Report collection budgets each file from its guest byte count before
+starting SCP. The routed I/O report must match all 29 canonical Basys 3
+Blink pin assignments and their electrical settings before packing.
