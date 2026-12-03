@@ -72,24 +72,24 @@ def run(
         )
 
 
-def run_programmer(cmd: list[str], *, log_path: Path) -> None:
+def run_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
     if VERBOSE:
         print("+ " + shlex.join(cmd), flush=True)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with operation(), log_path.open("w") as log:
-        run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT)
+        run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
     if VERBOSE:
         print(log_path.read_text(errors="replace"), end="", flush=True)
 
 
 @guarded()
-def run_data_programmer(cmd: list[str], *, log_path: Path) -> None:
+def run_data_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
     """Require completed readback verification, including on a zero exit code.
 
     openFPGALoader can print an SPI failure and still return success. Reject
     that before requesting application activation or reporting verified data.
     """
-    run_programmer(cmd, log_path=log_path)
+    run_programmer(cmd, log_path=log_path, on_start=on_start)
     transcript = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log_path.read_text(errors="replace"))
     error = re.search(r"(?im)^[^\n]*\b(?:error|fail|failed|failure)\b[^\n]*", transcript)
     if error:
@@ -466,14 +466,17 @@ def require_bitstream(path: str | Path) -> Path:
     return bitstream
 
 
-def load_bitstream(board_name: str, bitstream: Path) -> None:
+def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = None) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
         raise FPGAToolError(f"bitstream does not exist: {bitstream}")
     load_log = bitstream.parent / "load.log"
     print(f"Loading {board['name']} (volatile SRAM)...")
     try:
-        run_programmer(openfpgaloader_command(board, bitstream, persistent=False), log_path=load_log)
+        command = openfpgaloader_command(board, bitstream, persistent=False)
+        if serial:
+            command += ['--ftdi-serial', serial]
+        run_programmer(command, log_path=load_log)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"load failed; see {load_log}") from exc
     print(f"✓ Loaded {board['name']}")
@@ -529,8 +532,9 @@ def cmd_program_data(args: argparse.Namespace) -> None:
         if live:
             from programming.live_flash import program_live_data
             serial = args.ftdi_serial
-            program_live_data(binary, lambda port: run_data_programmer(openfpgaloader_data_command(
-                board, binary, offset, live=True, xvc_port=port), log_path=log), serial=serial,
+            program_live_data(binary, lambda relay: run_data_programmer(openfpgaloader_data_command(
+                board, binary, offset, live=True, xvc_port=relay.port), log_path=log,
+                on_start=relay.expect_programmer), serial=serial,
                 reload=reload, reload_timeout=getattr(args, 'reload_timeout', 3))
         else:
             run_data_programmer(openfpgaloader_data_command(board, binary, offset,

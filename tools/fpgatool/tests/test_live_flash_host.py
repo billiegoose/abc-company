@@ -90,9 +90,9 @@ class GeneralLiveTests(unittest.TestCase):
         self.relay.return_value.__exit__ = Mock(return_value=False)
 
     def upload(self, **kwargs):
-        def program(port):
+        def program(relay):
             self.assertTrue(self.open)
-            self.assertEqual(port, 12345)
+            self.assertEqual(relay.port, 12345)
             self.assertTrue(self.status & GRANTED)
             self.events.append('verified')
         program_live_data(self.binary, program, mailbox_factory=self.mailbox,
@@ -157,7 +157,7 @@ class GeneralLiveTests(unittest.TestCase):
                 with patch.object(fpgatool, 'VERBOSE', verbose), contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaisesRegex(fpgatool.FPGAToolError, 'block protection'):
                         program_live_data(self.binary,
-                            lambda port: fpgatool.run_data_programmer(command, log_path=log),
+                            lambda relay: fpgatool.run_data_programmer(command, log_path=log),
                             reload=True, mailbox_factory=self.mailbox, relay_factory=self.relay)
                 self.assertEqual(self.events, [BEGIN, RELEASE])
                 self.assertEqual(self.status >> 16, 7)
@@ -202,11 +202,13 @@ class GeneralLiveTests(unittest.TestCase):
                 argv += ['--reload', '--reload-timeout', '12']
             args = fpgatool.parser().parse_args(argv)
             output = io.StringIO()
+            relay = Mock(port=12345)
+
             def upload(binary, program, **kwargs):
                 self.assertEqual(binary, self.binary.resolve())
                 self.assertEqual(kwargs['reload'], reload)
                 self.assertEqual(kwargs['reload_timeout'], 12 if reload else 3)
-                program(12345)
+                program(relay)
             with patch('programming.live_flash.program_live_data', side_effect=upload), \
                  patch.object(fpgatool, 'require_tool', return_value='loader'), \
                  patch.object(fpgatool, 'run_data_programmer') as run, contextlib.redirect_stdout(output):
@@ -214,6 +216,7 @@ class GeneralLiveTests(unittest.TestCase):
             cmd = run.call_args.args[0]
             self.assertEqual(cmd[cmd.index('--offset')+1], str(0x300000))
             self.assertIn('xvc-client', cmd)
+            self.assertIs(run.call_args.kwargs['on_start'], relay.expect_programmer)
             for flag in ('--skip-load-bridge', '--skip-reset', '--verify'):
                 self.assertIn(flag, cmd)
             self.assertNotIn('font', output.getvalue().lower())

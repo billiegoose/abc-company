@@ -9,6 +9,7 @@ from contextvars import copy_context
 import socket
 import socketserver
 import struct
+import subprocess
 import threading
 
 from applepie import confirm_cleanup, remaining
@@ -117,11 +118,36 @@ class LiveTap:
         return bytes(result)
 
 
+def owns_xvc_peer(process, connection):
+    """Ask the host kernel which process owns the client end of this TCP flow."""
+    if process.poll() is not None:
+        return False
+    client_ip, client_port = connection.getpeername()
+    relay_ip, relay_port = connection.getsockname()
+    endpoint = f'n{client_ip}:{client_port}->{relay_ip}:{relay_port}'
+    try:
+        result = subprocess.run(
+            ['/usr/sbin/lsof', '-nP', '-a', '-p', str(process.pid),
+             '-iTCP', '-sTCP:ESTABLISHED', '-Fn'],
+            capture_output=True, text=True, timeout=min(2, remaining(required=True)),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return (result.returncode == 0 and endpoint in result.stdout.splitlines()
+            and process.poll() is None)
+
+
 class JtagRelay:
     def __init__(self, engine):
         self.engine = engine
         self.error = None
         self.tap = LiveTap()
+        self.programmer_ready = threading.Event()
+        self.programmer = None
+
+    def expect_programmer(self, child):
+        self.programmer = child
+        self.programmer_ready.set()
 
     def __enter__(self):
         remaining(required=True)
@@ -130,6 +156,11 @@ class JtagRelay:
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
                 connection = self.request
+                # The child can connect before Popen returns to the caller.
+                if not owner.programmer_ready.wait(min(1, remaining(required=True))):
+                    return
+                if not owns_xvc_peer(owner.programmer, connection):
+                    return
                 connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 connection.settimeout(10)
                 try:

@@ -51,10 +51,11 @@ subprocess arguments, logs, model-visible results and screenshots.
 | --- | --- |
 | `load`, `program`, non-live `program-data` | `load_bitstream`, `program_bitstream`, and `run_data_programmer` all route through the bounded host programmer. |
 | `run` | Builds first. Only the resulting volatile load takes admission. |
-| `program-data --live` | `program_live_data` admits before opening the mailbox and holds through the XVC relay, programmer exit, device acknowledgement and mailbox close. |
+| `program-data --live` | `program_live_data` admits before opening the mailbox and holds through the XVC relay, programmer exit, device acknowledgement and mailbox close. The relay checks each connection against the launched programmer PID using macOS `/usr/sbin/lsof`. |
 | `program-file`, legacy flash index migration, Flash Atlas | `Mailbox` admits before configuring USB and holds through the complete mailbox context, including JTAG SPI reads and writes. |
 | Asgard `mise run fpga` | One admission covers the verified standalone data-flash write and FPGA reset. `--compile-only` stays lease-free. |
 | Asgard standalone commissioning (`deploy.py`) | One admission covers the verified data write, UART observations, SRAM load, explicitly requested configuration flash and reset, and any permitted SRAM restoration. |
+| Asgard Basys 3 UART replay | One bounded admission covers the optional volatile load, per-clock or burst replay, and UART closure. |
 | Asgard live Basys 3 runner | One admission covers volatile loading and the UART session. The 600-second budget includes cleanup. |
 | Raster editor asset publication | A single admission surrounds device detection, mailbox access and any explicitly authorized cold restart. |
 | `qualify-physical` | `qualification_physical.board_lease` admits the authorized batch, including bounded UART, flash-read and human-observation steps. Shared physical adapters also guard direct use. |

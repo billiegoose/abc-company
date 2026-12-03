@@ -370,7 +370,7 @@ def guarded(budget=180):
     return decorate
 
 
-def run_hardware(argv, *, deadline=None, check=True, capture_output=False, **kwargs):
+def run_hardware(argv, *, deadline=None, check=True, capture_output=False, on_start=None, **kwargs):
     """Run a programmer in its own group, killing and reaping it on interruption."""
     with operation():
         remaining(deadline)
@@ -381,6 +381,8 @@ def run_hardware(argv, *, deadline=None, check=True, capture_output=False, **kwa
         # after its host process group has been killed and reaped.
         with confirm_cleanup():
             try:
+                if on_start is not None:
+                    on_start(child)
                 stdout, stderr = child.communicate(timeout=remaining(deadline))
             except BaseException:
                 try:

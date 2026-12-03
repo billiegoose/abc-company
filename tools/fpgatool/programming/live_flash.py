@@ -193,7 +193,7 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
             with relay_factory(mailbox.engine) as relay:
                 set_flash_write_pending(True)
                 try:
-                    program(relay.port)
+                    program(relay)
                 except BaseException as exc:
                     failure = exc
             # The relay must be fully closed before sending USER1 status reads.
