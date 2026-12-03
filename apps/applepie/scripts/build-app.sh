@@ -14,6 +14,8 @@ app="build/APPLEPIE.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary_dir/ApplePie" "$app/Contents/MacOS/APPLEPIE"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp Resources/ApplePie.icns "$app/Contents/Resources/ApplePie.icns"
+cp Resources/Credits.rtf "$app/Contents/Resources/Credits.rtf"
 
 # A persistent Developer ID / Apple Development signing identity is recommended.
 # Ad-hoc signing is suitable for local iteration, but not stable TCC authorization.
