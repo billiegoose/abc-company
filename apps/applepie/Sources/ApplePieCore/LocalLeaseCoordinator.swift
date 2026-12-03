@@ -1,9 +1,21 @@
 import Darwin
 import Foundation
 
+public struct OperatorLeaseStatus: Sendable {
+    public let authorized: Bool
+    public let owner: LeaseDisplay?
+    public let leaseAge: Duration?
+    public let waiters: [LeaseDisplay]
+    public let idleRemaining: Duration?
+    public let operationActive: Bool
+    public let draining: Bool
+    public let reconciliationRequired: Bool
+}
+
 /// Socket credentials never leave this actor except in replies to their holder.
 public actor LocalLeaseCoordinator {
     private struct Waiter {
+        let display: LeaseDisplay
         let token = UUID()
         let checkoutID: UUID
         let handle: CombinedResourceLeasePolicy.Ticket
@@ -24,6 +36,12 @@ public actor LocalLeaseCoordinator {
         let budget: Int
     }
 
+    private struct PendingCheckout {
+        let request: LeaseRequest
+        let revision: Int
+        let reply: CheckedContinuation<CaptureResponse, Error>
+    }
+
     private struct CheckoutKey: Hashable {
         let session: String
         let id: UUID
@@ -32,14 +50,28 @@ public actor LocalLeaseCoordinator {
     private let now: @Sendable () -> Duration
     private let policy: CombinedResourceLeasePolicy
     private let marker: URL
+    private let interlockWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.interlock")
+    private let lookupMarker: @Sendable (URL) -> Bool
+    // Unknown is fail-closed until startup or checkout verifies the interlock.
+    private var markerBlocked = true
+    private var markerLookup: Task<Void, Never>?
+    private var pendingCheckouts: [PendingCheckout] = []
+    private var markerChanging = false
+    private var revocations = 0
     private let checkoutEpoch = UUID()
     private var waiters: [String: Waiter] = [:]
     private var owner: Owner?
     private var retiredCheckouts: Set<CheckoutKey> = []
     private var work: Work?
     private var completed: Work?
+    private var captureCleanupFailed = false
 
     public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil) {
+        self.init(socketURL: socketURL, now: now, markerLookup: Self.markerExists)
+    }
+
+    init(socketURL: URL, now: (@Sendable () -> Duration)?, markerLookup: @escaping @Sendable (URL) -> Bool) {
+        self.lookupMarker = markerLookup
         marker = socketURL.deletingLastPathComponent().appendingPathComponent("operation-unresolved")
         let clock = ContinuousClock()
         let origin = clock.now
@@ -49,9 +81,29 @@ public actor LocalLeaseCoordinator {
     }
 
     public func authorize() { policy.authorize() }
-    public func revoke() { policy.revoke() }
+    public func revoke() {
+        revocations += 1
+        policy.revoke()
+    }
 
-    func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+    func checkStartupInterlock() async {
+        if work == nil && !markerChanging { await startMarkerProbe().value }
+    }
+
+    public func operatorStatus() -> OperatorLeaseStatus {
+        let status = synchronizedStatus()
+        let reconciliation = captureCleanupFailed || work.map(isOverdue) == true || markerBlocked
+        return OperatorLeaseStatus(
+            authorized: status.authorized, owner: owner?.display,
+            leaseAge: status.owner.map { now() - $0.checkedOutAt },
+            waiters: status.waitingClients.compactMap { waiters[$0]?.display },
+            idleRemaining: reconciliation ? nil : status.idleRemaining,
+            operationActive: status.activeOperation != nil, draining: status.draining,
+            reconciliationRequired: reconciliation
+        )
+    }
+
+    private func synchronizedStatus() -> CombinedResourceLeasePolicy.Status {
         let status = policy.status()
         if let owner, owner.handle != status.owner {
             retireCheckout(owner.checkoutID, session: owner.handle.client)
@@ -63,6 +115,11 @@ public actor LocalLeaseCoordinator {
             retireCheckout(entry.checkoutID, session: session)
             waiters.removeValue(forKey: session)
         }
+        return status
+    }
+
+    func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+        let status = synchronizedStatus()
         do {
             switch request.command {
             case .status:
@@ -70,11 +127,11 @@ public actor LocalLeaseCoordinator {
                 reply.leaseStatus = LeaseStatus(authorized: status.authorized, checkoutEpoch: checkoutEpoch,
                                                owner: owner?.display,
                                                waitingCount: status.waitingClients.count,
-                                               operationUnresolved: work != nil || markerExists,
+                                               operationUnresolved: work != nil || markerBlocked,
                                                operationOverdue: work.map(isOverdue))
                 return reply
             case .checkout:
-                return try checkout(request)
+                return try await checkout(request)
             case .refresh, .cancel:
                 guard let waiter = waiters[request.session], waiter.token == request.ticket,
                       request.command == .refresh ? policy.refresh(waiter.handle) : policy.cancel(waiter.handle) else {
@@ -97,6 +154,7 @@ public actor LocalLeaseCoordinator {
                     retireCheckout(owner.checkoutID, session: request.session)
                     return .leaseReply()
                 case .beginOperation:
+                    guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
                     guard let sequence = request.sequence, let budget = request.budget else {
                         return failure("invalid_request", "Supply an operation sequence and budget")
                     }
@@ -112,20 +170,30 @@ public actor LocalLeaseCoordinator {
                     guard sequence > (completed?.sequence ?? 0) else {
                         return failure("invalid_sequence", "Use an increasing operation sequence within this lease")
                     }
-                    return admissionReply(try begin(owner, sequence: sequence, budget: budget))
+                    return admissionReply(try await begin(owner, sequence: sequence, budget: budget))
                 case .finishOperation:
                     if completed?.token == request.operation { return .leaseReply() }
                     guard let work, work.sequence != nil, work.token == request.operation else {
                         return failure("stale_operation", "Supply the operation token admitted under this lease")
                     }
-                    try finish(work)
+                    try await finish(work)
                     return .leaseReply()
                 case .capture:
                     guard let camera = request.camera else { return failure("invalid_request", "Supply a camera") }
-                    let admitted = try begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
-                    let result = try await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
-                    let overdue = isOverdue(admitted)
-                    try finish(admitted)
+                    let admitted = try await begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
+                    let result: CaptureResponse
+                    let overdue: Bool
+                    do {
+                        let deadline = CaptureDeadline(end: admitted.handle.deadline, now: now)
+                        result = try await capture(
+                            .init(version: LeaseRequest.version, camera: camera, session: request.session), deadline
+                        )
+                        overdue = isOverdue(admitted)
+                        try await finish(admitted)
+                    } catch {
+                        captureCleanupFailed = true
+                        throw error
+                    }
                     if overdue { return failure("operation_overdue", "Capture exceeded its admitted budget") }
                     return result.withVersion(LeaseRequest.version)
                 default:
@@ -146,11 +214,17 @@ public actor LocalLeaseCoordinator {
         }
     }
 
-    private func checkout(_ request: LeaseRequest) throws -> CaptureResponse {
-        // A marker without matching in-process work can only be resolved by the operator.
-        guard work != nil || !markerExists else {
-            return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+    private func checkout(_ request: LeaseRequest) async throws -> CaptureResponse {
+        if work != nil { return try registerCheckout(request) }
+        guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
+
+        return try await withCheckedThrowingContinuation { reply in
+            pendingCheckouts.append(PendingCheckout(request: request, revision: revocations, reply: reply))
+            startMarkerProbe()
         }
+    }
+
+    private func registerCheckout(_ request: LeaseRequest) throws -> CaptureResponse {
         guard let checkoutID = request.checkoutID, let display = request.display else {
             return failure("invalid_request", "Supply checkout identity and display metadata")
         }
@@ -184,13 +258,13 @@ public actor LocalLeaseCoordinator {
         switch try policy.request(client: request.session, claiming: waiter?.handle) {
         case .checkedOut(let handle):
             if owner?.handle != handle {
-                owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: display)
+                owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: waiter?.display ?? display)
                 completed = nil
             }
             waiters.removeValue(forKey: request.session)
             reply.leaseToken = owner?.token
         case .queued(let handle):
-            let entry = waiter.flatMap { $0.handle == handle ? $0 : nil } ?? Waiter(checkoutID: checkoutID, handle: handle)
+            let entry = waiter.flatMap { $0.handle == handle ? $0 : nil } ?? Waiter(display: display, checkoutID: checkoutID, handle: handle)
             waiters[request.session] = entry
             reply.ticket = entry.token
         }
@@ -213,33 +287,86 @@ public actor LocalLeaseCoordinator {
         return reply
     }
 
-    private var markerExists: Bool {
+    static func markerExists(_ marker: URL) -> Bool {
         var attributes = stat()
         return lstat(marker.path, &attributes) == 0 || errno != ENOENT
     }
 
-    private func begin(_ owner: Owner, sequence: Int?, budget: Int) throws -> Work {
-        let handle = try policy.beginOperation(using: owner.handle, budget: .seconds(budget))
-        let fd = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else {
-            let code = errno
-            policy.finishOperation(handle)
-            throw LocalSocketError.systemCall("create operation interlock", code)
+    @discardableResult
+    private func startMarkerProbe() -> Task<Void, Never> {
+        if let markerLookup { return markerLookup }
+        let task = Task {
+            markerBlocked = (try? await interlockWorker.run { [lookupMarker, marker] in lookupMarker(marker) }) ?? true
+            // Register the batch on this actor before any resumed caller can race for a lease.
+            for pending in pendingCheckouts {
+                pending.reply.resume(with: Result {
+                    guard pending.revision == revocations else { throw CombinedResourceLeasePolicy.Denial.unauthorized }
+                    guard !markerBlocked else {
+                        return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+                    }
+                    _ = synchronizedStatus()
+                    return try registerCheckout(pending.request)
+                })
+            }
+            pendingCheckouts.removeAll()
+            markerLookup = nil
         }
-        Darwin.close(fd)
-        let admitted = Work(handle: handle, sequence: sequence, budget: budget)
-        work = admitted
-        return admitted
+        markerLookup = task
+        return task
     }
 
-    private func finish(_ finished: Work) throws {
-        // Only called after the cooperative executor confirms quiescence.
-        guard unlink(marker.path) == 0 || errno == ENOENT else {
-            throw LocalSocketError.systemCall("clear operation interlock", errno)
+    private func begin(_ owner: Owner, sequence: Int?, budget: Int) async throws -> Work {
+        guard !markerChanging, markerLookup == nil else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
+        let duration = Duration.seconds(budget)
+        try policy.checkOperationAdmission(using: owner.handle, budget: duration)
+        guard !markerBlocked else { throw LocalSocketError.systemCall("create operation interlock", EEXIST) }
+        markerChanging = true
+        defer { markerChanging = false }
+        do {
+            try await interlockWorker.run { [marker] in
+                let fd = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+                guard fd >= 0 else { throw LocalSocketError.systemCall("create operation interlock", errno) }
+                Darwin.close(fd)
+            }
+        } catch {
+            markerBlocked = true
+            throw error
         }
+        do {
+            // Revoke, check-in or a tenure boundary may have retired the lease during the write.
+            let handle = try policy.beginOperation(using: owner.handle, budget: duration)
+            let admitted = Work(handle: handle, sequence: sequence, budget: budget)
+            work = admitted
+            return admitted
+        } catch {
+            try await clearMarker()
+            throw error
+        }
+    }
+
+    private func finish(_ finished: Work) async throws {
+        guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
+        markerChanging = true
+        defer { markerChanging = false }
+        // Only called after the cooperative executor confirms quiescence.
+        try await clearMarker()
         policy.finishOperation(finished.handle)
         work = nil
         if finished.sequence != nil { completed = finished }
+    }
+
+    private func clearMarker() async throws {
+        do {
+            try await interlockWorker.run { [marker] in
+                guard unlink(marker.path) == 0 || errno == ENOENT else {
+                    throw LocalSocketError.systemCall("clear operation interlock", errno)
+                }
+            }
+            markerBlocked = false
+        } catch {
+            markerBlocked = true
+            throw error
+        }
     }
 
     private func failure(_ code: String, _ message: String) -> CaptureResponse {

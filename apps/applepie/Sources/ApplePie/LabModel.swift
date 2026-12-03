@@ -13,10 +13,8 @@ final class LabModel: ObservableObject {
     @Published private(set) var captureHistory: [CaptureHistoryEntry] = []
     @Published private(set) var historyWarning: String?
     @Published private(set) var activeCapture: CameraRole?
-    @Published private(set) var unattendedUntil: Date?
-    @Published private(set) var grantedSession: String?
-    @Published private(set) var knownSessions: [String] = []
-    @Published var selectedSession: String?
+    @Published private(set) var leaseStatus: OperatorLeaseStatus?
+    @Published private(set) var changingAuthorization = false
     @Published private(set) var socketStatus = "Socket server not started"
 
     let boardChannel = CameraChannel()
@@ -25,8 +23,11 @@ final class LabModel: ObservableObject {
     private let settingsStore: ConfigurationStore?
     private let fileStore: CaptureFileStore?
     private let historyStore: CaptureHistoryStore?
-    private var policy = AutomationPolicy()
+    private let storageWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-storage")
+    // A stalled history lookup must also leave the capture writer free.
+    private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
     private var socket: LocalCaptureSocket?
+    private var leaseUpdates: Task<Void, Never>?
     private var automatedCaptureRole: CameraRole?
     private var deviceObservers: [NSObjectProtocol] = []
 
@@ -64,6 +65,8 @@ final class LabModel: ObservableObject {
         }
     }
 
+    deinit { leaseUpdates?.cancel() }
+
     func channel(for role: CameraRole) -> CameraChannel {
         role == .board ? boardChannel : monitorChannel
     }
@@ -100,6 +103,7 @@ final class LabModel: ObservableObject {
     }
 
     func assignDevice(_ deviceID: String?, to role: CameraRole) {
+        guard !boardChannel.isBusy, !monitorChannel.isBusy else { return }
         do {
             let inventory = DeviceInventory(deviceIDs: Set(devices.map(\.uniqueID)))
             let updated = try inventory.assigning(deviceID, to: role, in: configuration)
@@ -114,6 +118,7 @@ final class LabModel: ObservableObject {
     }
 
     func chooseResolution(_ resolution: PixelDimensions?, for role: CameraRole) {
+        guard !channel(for: role).isBusy else { return }
         var updated = configuration
         updated.update(role) { $0.resolution = resolution }
         save(updated)
@@ -138,23 +143,26 @@ final class LabModel: ObservableObject {
     }
 
     func startPreview(_ role: CameraRole) {
-        guard let id = configuration.mapping(for: role).deviceID else {
-            notice = "Assign a camera first"
-            return
-        }
-        do {
-            try channel(for: role).startPreview(
-                deviceID: id, resolution: configuration.mapping(for: role).resolution
-            )
-            notice = "Live preview started for \(role.title) (local display only)"
-        } catch {
-            notice = error.localizedDescription
+        Task {
+            guard let id = configuration.mapping(for: role).deviceID else {
+                notice = "Assign a camera first"
+                return
+            }
+            do {
+                try await channel(for: role).startPreview(
+                    deviceID: id, resolution: configuration.mapping(for: role).resolution
+                )
+                notice = "Live preview started for \(role.title) (local display only)"
+            } catch {
+                notice = error.localizedDescription
+            }
         }
     }
 
     func stopPreview(_ role: CameraRole) {
-        channel(for: role).stop()
-        notice = "Preview stopped for \(role.title)"
+        let channel = channel(for: role)
+        guard channel.isPreviewing, !channel.isBusy else { return }
+        channel.stop()
     }
 
     func takeManualPhoto(_ role: CameraRole) {
@@ -169,56 +177,25 @@ final class LabModel: ObservableObject {
         }
     }
 
-    func beginUnattendedAccess(minutes: Int) {
-        guard CameraRole.allCases.contains(where: { configuration.mapping(for: $0).automationAllowed }) else {
-            notice = "Allow at least one camera for automation first"
-            return
-        }
-        guard let selectedSession, PGCSessionID.isValid(selectedSession),
-              knownSessions.contains(selectedSession) else {
-            notice = "First request checkout from PGC, then select that session for camera authorization"
-            return
-        }
-        policy.grant(to: selectedSession, for: TimeInterval(minutes * 60))
-        grantedSession = policy.grantedSession
-        unattendedUntil = policy.unattendedUntil
-        notice = "PGC session \(selectedSession) authorized for up to \(min(minutes, 360)) minutes. Revoke at any time."
-    }
-
-    func authorizeCheckout() {
-        guard let socket else { return }
+    func setCheckoutAuthorization(_ authorized: Bool) {
+        guard let socket, !changingAuthorization else { return }
+        changingAuthorization = true
         Task {
-            await socket.leases.authorize()
-            notice = "Hardware checkout authorized. Authorization expires after one hour of inactivity."
+            if authorized {
+                await socket.leases.authorize()
+            } else {
+                await socket.leases.revoke()
+            }
+            leaseStatus = await socket.leases.operatorStatus()
+            changingAuthorization = false
         }
     }
 
-    func revokeUnattendedAccess() {
-        if let socket { Task { await socket.leases.revoke() } }
-        policy.revoke()
-        unattendedUntil = nil
-        grantedSession = nil
-        if let role = automatedCaptureRole { channel(for: role).cancelCapture() }
-        notice = "Checkout and camera authorization revoked"
-    }
-
-    func isUnattendedActive(at date: Date = Date()) -> Bool {
-        guard let grantedSession else { return false }
-        return policy.isActive(for: grantedSession, at: date)
-    }
-
-    private func rememberSession(_ session: String) {
-        guard !knownSessions.contains(session) else { return }
-        knownSessions.insert(session, at: 0)
-        if knownSessions.count > 12 { knownSessions.removeLast() }
-        if selectedSession == nil { selectedSession = session }
-    }
-
-    func performAutomatedRequest(_ request: CaptureRequest) async throws -> CaptureResponse {
+    private func performAutomatedRequest(_ request: CaptureRequest, budget: CaptureDeadline) async throws -> CaptureResponse {
         notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
-        if let denied = policy.authorize(request.camera, session: request.session, configuration: configuration) {
+        if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
-            return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not authorized unattended capture of \(request.camera.rawValue)", camera: request.camera)
+            return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not enabled automated capture of \(request.camera.rawValue)", camera: request.camera)
         }
         guard cameraAuthorization == .authorized,
               AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
@@ -234,7 +211,7 @@ final class LabModel: ObservableObject {
         automatedCaptureRole = request.camera
         defer { automatedCaptureRole = nil }
         do {
-            let artifact = try await performCapture(request.camera, origin: .pgc, session: request.session)
+            let artifact = try await performCapture(request.camera, origin: .pgc, session: request.session, budget: budget)
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"
             return artifact.response
@@ -247,7 +224,9 @@ final class LabModel: ObservableObject {
         }
     }
 
-    private func performCapture(_ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil) async throws -> CaptureArtifact {
+    private func performCapture(
+        _ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil, budget: CaptureDeadline? = nil
+    ) async throws -> CaptureArtifact {
         guard activeCapture == nil else { throw CameraCaptureError(message: "Another capture is already in progress") }
         guard cameraAuthorization == .authorized,
               AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
@@ -263,50 +242,67 @@ final class LabModel: ObservableObject {
         defer { activeCapture = nil }
         let channel = channel(for: role)
         let resolution = configuration.mapping(for: role).resolution
-        let bytes = origin == .pgc
-            ? try await channel.captureAutomated(deviceID: mappingID, resolution: resolution)
-            : try await channel.capture(deviceID: mappingID, resolution: resolution)
-        let artifact = try fileStore.saveJPEG(bytes, role: role)
-        let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
-        captureHistory.insert(record, at: 0)
-        do {
-            guard let historyStore else { throw CameraCaptureError(message: "Capture history storage is unavailable") }
-            try historyStore.append(record)
-            historyWarning = nil
-        } catch {
-            historyWarning = "Photo saved but history could not be persisted: \(error.localizedDescription)"
+        let bytes = try await channel.capture(deviceID: mappingID, resolution: resolution, budget: budget)
+        notice = "Saving \(role.rawValue) photo…"
+        let (artifact, record, warning) = try await storageWorker.run { [historyStore] in
+            try budget?.check()
+            let artifact = try fileStore.saveJPEG(bytes, role: role)
+            let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
+            let warning: String?
+            do {
+                guard let historyStore else { throw CameraCaptureError(message: "Capture history storage is unavailable") }
+                try historyStore.append(record)
+                warning = nil
+            } catch {
+                warning = "Photo saved but history could not be persisted: \(error.localizedDescription)"
+            }
+            // Retire old JPEGs after recording the newly saved capture.
+            try? fileStore.purgeOlderThan(Date().addingTimeInterval(-10 * 60))
+            return (artifact, record, warning)
         }
-        // Old images are short-lived; newly saved images remain available for the handoff.
-        try? fileStore.purgeOlderThan(Date().addingTimeInterval(-10 * 60))
+        captureHistory.insert(record, at: 0)
+        historyWarning = warning
         return artifact
     }
 
     func reveal(_ role: CameraRole) {
         guard let artifact = lastCaptures[role] else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: artifact.filename)])
+        Task { await revealJPEG(at: artifact.filename) }
     }
 
-    func isHistoryPhotoAvailable(_ record: CaptureHistoryEntry) -> Bool {
-        FileManager.default.fileExists(atPath: record.filename)
+    func isJPEGAvailable(at path: String) async -> Bool {
+        (try? await metadataWorker.run { FileManager.default.fileExists(atPath: path) }) ?? false
     }
 
-    func revealHistoryPhoto(_ record: CaptureHistoryEntry) {
-        guard isHistoryPhotoAvailable(record) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: record.filename)])
+    @discardableResult
+    func revealJPEG(at path: String) async -> Bool {
+        guard await isJPEGAvailable(at: path) else {
+            notice = "This capture JPEG is no longer available"
+            return false
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        return true
     }
 
     private func startSocket() {
         do {
             let url = try LocalCaptureSocket.defaultSocketURL()
-            let server = LocalCaptureSocket(socketURL: url, observeCheckout: { [weak self] session in
-                await self?.rememberSession(session)
-            }) { [weak self] request in
+            let server = LocalCaptureSocket(socketURL: url) { [weak self] request, budget in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
-                return try await self.performAutomatedRequest(request)
+                return try await self.performAutomatedRequest(request, budget: budget)
             }
             try server.start()
             socket = server
-            socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only · automation locked by default"
+            leaseUpdates = Task { [weak self, leases = server.leases] in
+                while !Task.isCancelled {
+                    let status = await leases.operatorStatus()
+                    guard self != nil else { return }
+                    if self?.changingAuthorization == false { self?.leaseStatus = status }
+                    do { try await Task.sleep(for: .seconds(1)) }
+                    catch { return }
+                }
+            }
+            socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only"
         } catch {
             socketStatus = "LOCAL SOCKET UNAVAILABLE: \(error.localizedDescription)"
         }

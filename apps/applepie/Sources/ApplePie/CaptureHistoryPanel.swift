@@ -44,11 +44,7 @@ struct CaptureHistoryPanel: View {
                                         .lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer(minLength: 0)
-                                if lab.isHistoryPhotoAvailable(record) {
-                                    Button("Reveal") { lab.revealHistoryPhoto(record) }
-                                } else {
-                                    Text("JPEG expired").foregroundStyle(.tertiary).font(.caption)
-                                }
+                                HistoryReveal(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
                             }
                             .frame(minHeight: 38)
                             Divider()
@@ -61,5 +57,38 @@ struct CaptureHistoryPanel: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+private struct HistoryReveal: View {
+    let lab: LabModel
+    let path: String
+    let latestCapture: UUID?
+    @State private var available: Bool?
+    @State private var revealing = false
+
+    var body: some View {
+        Group {
+            switch available {
+            case .some(true):
+                Button("Reveal") {
+                    revealing = true
+                    Task {
+                        available = await lab.revealJPEG(at: path)
+                        revealing = false
+                    }
+                }
+                .disabled(revealing)
+            case .some(false):
+                Text("JPEG expired").foregroundStyle(.tertiary).font(.caption)
+            case .none:
+                Text("Checking JPEG…").foregroundStyle(.secondary).font(.caption)
+            }
+        }
+        // A successful capture may purge old JPEGs. Lease ticks leave this task alone.
+        .task(id: latestCapture) {
+            let result = await lab.isJPEGAvailable(at: path)
+            if !Task.isCancelled { available = result }
+        }
     }
 }

@@ -15,7 +15,7 @@ public final class CombinedResourceLeasePolicy {
     public struct Lease: Equatable, Sendable {
         public let client: String
         fileprivate let ticket: Ticket
-        fileprivate let checkedOutAt: Duration
+        let checkedOutAt: Duration
     }
 
     public struct Operation: Equatable, Sendable {
@@ -42,6 +42,8 @@ public final class CombinedResourceLeasePolicy {
         public let owner: Lease?
         public let waitingClients: [String]
         public let activeOperation: Operation?
+        public let draining: Bool
+        public let idleRemaining: Duration?
     }
 
     private struct Waiter {
@@ -87,9 +89,12 @@ public final class CombinedResourceLeasePolicy {
     }
 
     public func status() -> Status {
-        reconcile(at: now())
+        let time = now()
+        reconcile(at: time)
         return Status(authorized: authorized, owner: owner,
-                      waitingClients: waiters.map(\.client), activeOperation: operation)
+                      waitingClients: waiters.map(\.client), activeOperation: operation,
+                      draining: releasing || owner.map { mustYield($0, at: time) } == true,
+                      idleRemaining: idleSince.map { $0 + Self.idleTimeout - time })
     }
 
     public func request(client: String, claiming expected: Ticket? = nil) throws -> Request {
@@ -154,6 +159,17 @@ public final class CombinedResourceLeasePolicy {
 
     public func beginOperation(using lease: Lease, budget: Duration) throws -> Operation {
         let time = now()
+        try checkOperationAdmission(using: lease, budget: budget, at: time)
+        let admitted = Operation(id: issueTicket(), deadline: time + budget)
+        operation = admitted
+        return admitted
+    }
+
+    func checkOperationAdmission(using lease: Lease, budget: Duration) throws {
+        try checkOperationAdmission(using: lease, budget: budget, at: now())
+    }
+
+    private func checkOperationAdmission(using lease: Lease, budget: Duration, at time: Duration) throws {
         reconcile(at: time)
         guard authorized else { throw Denial.unauthorized }
         guard let owner, owner == lease else { throw Denial.staleLease }
@@ -162,9 +178,6 @@ public final class CombinedResourceLeasePolicy {
         guard budget > .zero, budget <= Self.maximumOperationBudget else {
             throw Denial.invalidOperationBudget
         }
-        let admitted = Operation(id: issueTicket(), deadline: time + budget)
-        operation = admitted
-        return admitted
     }
 
     @discardableResult

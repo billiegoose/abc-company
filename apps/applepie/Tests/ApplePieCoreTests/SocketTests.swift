@@ -7,12 +7,12 @@ import Testing
     let temporary = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: temporary) }
     let socketURL = temporary.appendingPathComponent("lab.sock")
-    let server = LocalCaptureSocket(socketURL: socketURL) { request in
+    let server = LocalCaptureSocket(socketURL: socketURL) { request, _ in
         .failure("test_capture_denied", "Mock camera deliberately denied", camera: request.camera)
     }
     try server.start()
     defer { server.stop() }
-    let secondServer = LocalCaptureSocket(socketURL: socketURL) { _ in .failure("unreachable", "Blocked") }
+    let secondServer = LocalCaptureSocket(socketURL: socketURL) { _, _ in .failure("unreachable", "Blocked") }
     #expect(throws: LocalSocketError.self) { try secondServer.start() }
     let overlong = try LocalCaptureClient.sendRaw(
         Data(repeating: 65, count: CaptureProtocol.maximumRequestBytes + 2) + Data([10]),
@@ -56,7 +56,7 @@ import Testing
     defer { try? FileManager.default.removeItem(at: dir) }
     let path = dir.appendingPathComponent("lab.sock")
     try Data("important".utf8).write(to: path)
-    let server = LocalCaptureSocket(socketURL: path) { _ in .failure("denied", "Denied") }
+    let server = LocalCaptureSocket(socketURL: path) { _, _ in .failure("denied", "Denied") }
     #expect(throws: LocalSocketError.self) { try server.start() }
     #expect(try String(contentsOf: path, encoding: .utf8) == "important")
 }
@@ -106,7 +106,7 @@ private final class TestTime: @unchecked Sendable {
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = dir.appendingPathComponent("lab.sock")
     let time = TestTime()
-    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _ in .failure("unexpected", "Unexpected capture") }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _, _ in .failure("unexpected", "Unexpected capture") }
     try server.start()
     defer { server.stop() }
     await server.leases.authorize()
@@ -168,7 +168,7 @@ private final class TestTime: @unchecked Sendable {
     let url = dir.appendingPathComponent("lab.sock")
     let marker = dir.appendingPathComponent("operation-unresolved")
     let time = TestTime()
-    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _ in .failure("unexpected", "Unexpected capture") }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _, _ in .failure("unexpected", "Unexpected capture") }
     try server.start()
     defer { server.stop() }
     await server.leases.authorize()
@@ -211,7 +211,7 @@ private final class TestTime: @unchecked Sendable {
     #expect(try Data(contentsOf: marker).isEmpty)
     server.stop()
 
-    let restarted = LocalCaptureSocket(socketURL: url) { _ in .failure("unexpected", "Unexpected capture") }
+    let restarted = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
     try restarted.start()
     defer { restarted.stop() }
     #expect(try a.send("status").leaseStatus?.authorized == false)
@@ -223,7 +223,7 @@ private final class TestTime: @unchecked Sendable {
     // Simulate the operator verifying physical quiescence and clearing the interlock offline.
     restarted.stop()
     try FileManager.default.removeItem(at: marker)
-    let reconciled = LocalCaptureSocket(socketURL: url) { _ in .failure("unexpected", "Unexpected capture") }
+    let reconciled = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
     try reconciled.start()
     defer { reconciled.stop() }
     let fresh = try TestClient(socketURL: url, session: a.session)
@@ -239,7 +239,7 @@ private final class TestTime: @unchecked Sendable {
     let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = dir.appendingPathComponent("lab.sock")
-    let server = LocalCaptureSocket(socketURL: url) { _ in throw UnconfirmedCleanup() }
+    let server = LocalCaptureSocket(socketURL: url) { _, _ in throw UnconfirmedCleanup() }
     try server.start()
     defer { server.stop() }
     await server.leases.authorize()
@@ -250,8 +250,275 @@ private final class TestTime: @unchecked Sendable {
     let capture = try a.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
     #expect(capture.code == "operation_unresolved")
     #expect(capture.operationToken == nil)
+    #expect(await server.leases.operatorStatus().reconciliationRequired)
     #expect(try a.send("check_in", ["lease_token": lease.uuidString]).ok)
     #expect(try b.checkout().ticket != nil)
     #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("operation-unresolved").path))
+}
+
+@Test(.timeLimit(.minutes(1)))
+func operatorStatusTracksCaptureDrainAndIdleWithoutClientTraffic() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let (started, start) = AsyncStream<Void>.makeStream()
+    let (release, complete) = AsyncStream<Void>.makeStream()
+    defer { complete.finish() }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { request, _ in
+        start.yield()
+        for await _ in release { break }
+        return .failure("mock_completed", "Synthetic capture finished", camera: request.camera)
+    }
+    try server.start()
+    defer { server.stop() }
+
+    #expect(await !server.leases.operatorStatus().authorized)
+    await server.leases.checkStartupInterlock()
+    await server.leases.authorize()
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3600))
+    time.set(10)
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3590))
+
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let c = try TestClient(socketURL: url, session: "c")
+    let lease = try #require(a.checkout().leaseToken)
+    let fields = ["lease_token": lease.uuidString, "camera": "board"]
+    time.set(609)
+    let bTicket = try #require(b.checkout().ticket)
+    let cTicket = try #require(c.checkout().ticket)
+    #expect(try b.send("capture", fields).code == "stale_lease")
+    let pending = Task.detached { try a.send("capture", fields) }
+    var events = started.makeAsyncIterator()
+    await events.next()
+    time.set(610)
+    let draining = await server.leases.operatorStatus()
+    #expect(draining.owner?.displayName == "Thread a")
+    #expect(draining.owner?.threadID == "a")
+    #expect(draining.leaseAge == .seconds(600))
+    #expect(draining.waiters.map(\.threadID) == ["b", "c"])
+    #expect(draining.operationActive && draining.draining)
+    #expect(draining.idleRemaining == nil)
+    #expect(try a.send("capture", fields).code == "lease_yielding")
+    #expect(try b.checkout(ticket: bTicket).ticket == bTicket)
+    complete.finish()
+    #expect(try await pending.value.code == "mock_completed")
+    #expect(await server.leases.operatorStatus().idleRemaining == nil)
+    let next = try #require(b.checkout(ticket: bTicket).leaseToken)
+    #expect(try c.send("cancel", ["ticket": cTicket.uuidString]).ok)
+    #expect(try b.send("check_in", ["lease_token": next.uuidString]).ok)
+    #expect(await server.leases.operatorStatus().idleRemaining == .seconds(3600))
+    time.set(4210)
+    let expired = await server.leases.operatorStatus()
+    #expect(!expired.authorized && expired.idleRemaining == nil)
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func operatorCanRevokeWhileCameraWorkerIsStalled() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let worker = SerialWorker(label: "test.camera")
+    let (enteredWorker, entered) = AsyncStream<Void>.makeStream()
+    let allowCleanup = DispatchSemaphore(value: 0)
+    defer { allowCleanup.signal() }
+
+    let backend: @MainActor @Sendable (CaptureRequest) async throws -> CaptureResponse = { request in
+        try await worker.run {
+            entered.yield()
+            guard allowCleanup.wait(timeout: .now() + .seconds(10)) == .success else {
+                return .failure("mock_timed_out", "Operator was unable to release the stalled camera")
+            }
+            return .failure("mock_completed", "Camera worker confirmed cleanup", camera: request.camera)
+        }
+    }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { request, _ in
+        try await backend(request)
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let owner = try TestClient(socketURL: url, session: "owner")
+    let waiter = try TestClient(socketURL: url, session: "waiter")
+    let lease = try #require(owner.checkout().leaseToken)
+    let fields = ["lease_token": lease.uuidString, "camera": "board"]
+    let pending = Task.detached { try owner.send("capture", fields) }
+    var events = enteredWorker.makeAsyncIterator()
+    await events.next()
+
+    #expect(await server.leases.operatorStatus().leaseAge == .zero)
+    time.set(21)
+    let overdue = await server.leases.operatorStatus()
+    #expect(overdue.leaseAge == .seconds(21))
+    #expect(overdue.reconciliationRequired && overdue.operationActive)
+    #expect(try waiter.checkout().ticket != nil)
+
+    await server.leases.revoke()
+    let draining = await server.leases.operatorStatus()
+    #expect(!draining.authorized && draining.draining && draining.operationActive)
+    #expect(draining.owner?.threadID == "owner" && draining.waiters.isEmpty)
+    #expect(try owner.send("capture", fields).code == "unauthorized")
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("operation-unresolved").path))
+
+    allowCleanup.signal()
+    #expect(try await pending.value.code == "operation_overdue")
+    let finished = await server.leases.operatorStatus()
+    #expect(!finished.authorized && !finished.operationActive && finished.owner == nil)
+    #expect(!finished.reconciliationRequired)
+}
+
+@Test func captureBudgetSpansStartupAndTheFrameLatch() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _, budget in
+        #expect(budget.remaining == .seconds(20))
+        time.set(19)
+        #expect(budget.remaining == .seconds(1))
+        let latch = FrameCaptureLatch()
+        latch.arm(request: 1, deadline: budget)
+        time.set(20)
+        #expect(latch.consume() == nil)
+        #expect(throws: CaptureDeadline.Expired.self) { try budget.check() }
+        latch.arm(request: 2, deadline: budget)
+        #expect(latch.consume() == nil)
+        return .failure("mock_done", "Synthetic camera reached its deadline")
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let owner = try TestClient(socketURL: url, session: "owner")
+    let lease = try #require(owner.checkout().leaseToken)
+    #expect(try owner.send("capture", ["lease_token": lease.uuidString, "camera": "board"]).code == "operation_overdue")
+    #expect(await !server.leases.operatorStatus().operationActive)
+}
+
+@Test(.timeLimit(.minutes(1)))
+func stalledInterlockLookupLeavesStatusAndRevokeResponsive() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let (started, entered) = AsyncStream<Void>.makeStream()
+    let resumeLookup = DispatchSemaphore(value: 0)
+    defer { resumeLookup.signal() }
+    let server = LocalCaptureSocket(socketURL: url, now: time.now, markerLookup: { marker in
+        if time.now() == .seconds(1) {
+            entered.yield()
+            guard resumeLookup.wait(timeout: .now() + .seconds(10)) == .success else { return true }
+        }
+        return LocalLeaseCoordinator.markerExists(marker)
+    }) { _, _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    _ = try #require(a.checkout().leaseToken)
+    time.set(1)
+    let pending = Task.detached { try b.checkout() }
+    var events = started.makeAsyncIterator()
+    await events.next()
+
+    #expect(await server.leases.operatorStatus().leaseAge == .seconds(1))
+    time.set(2)
+    let status = await server.leases.operatorStatus()
+    #expect(status.owner?.threadID == "a" && status.leaseAge == .seconds(2))
+    #expect(try a.send("status").leaseStatus?.operationUnresolved == false)
+    await server.leases.revoke()
+    let revoked = await server.leases.operatorStatus()
+    #expect(!revoked.authorized && revoked.owner == nil && revoked.waiters.isEmpty)
+    await server.leases.authorize()
+
+    resumeLookup.signal()
+    #expect(try await pending.value.code == "unauthorized")
+    #expect(await server.leases.operatorStatus().owner == nil)
+}
+
+@Test func atomicMarkerCreationRejectsAnInterlockAppearingAfterCheckout() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let server = LocalCaptureSocket(socketURL: url) { _, _ in
+        Issue.record("Capture must not start with an unresolved interlock")
+        return .failure("unexpected", "Unexpected capture")
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+    let client = try TestClient(socketURL: url, session: "owner")
+    let lease = try #require(client.checkout().leaseToken)
+
+    let marker = dir.appendingPathComponent("operation-unresolved")
+    try Data("existing interlock".utf8).write(to: marker)
+    #expect(try client.send("capture", ["lease_token": lease.uuidString, "camera": "board"]).code == "operation_unresolved")
+    #expect(await server.leases.operatorStatus().reconciliationRequired)
+    #expect(try String(contentsOf: marker, encoding: .utf8) == "existing interlock")
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: [false, true])
+func checkoutPreservesArrivalOrderAcrossBlockedInterlockLookup(existingHolder: Bool) async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let (lookups, lookupStarted) = AsyncStream<Void>.makeStream()
+    let (arrivals, secondArrived) = AsyncStream<Void>.makeStream()
+    let resumeLookup = DispatchSemaphore(value: 0)
+    defer { resumeLookup.signal() }
+    let server = LocalCaptureSocket(socketURL: url, now: {
+        let instant = time.now()
+        // Only the second checkout enters the coordinator at this clock value.
+        if instant == .seconds(11) { secondArrived.yield() }
+        return instant
+    }, markerLookup: { marker in
+        if time.now() == .seconds(10) {
+            lookupStarted.yield()
+            guard resumeLookup.wait(timeout: .now() + .seconds(10)) == .success else { return true }
+        }
+        return LocalLeaseCoordinator.markerExists(marker)
+    }) { _, _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.checkStartupInterlock()
+    await server.leases.authorize()
+
+    if existingHolder {
+        let holder = try TestClient(socketURL: url, session: "holder")
+        #expect(try holder.checkout().leaseToken != nil)
+    }
+    let first = try TestClient(socketURL: url, session: "first")
+    let second = try TestClient(socketURL: url, session: "second")
+    time.set(10)
+    let firstPending = Task.detached { try first.checkout() }
+    var lookupEvents = lookups.makeAsyncIterator()
+    await lookupEvents.next()
+    time.set(11)
+    let secondPending = Task.detached { try second.checkout() }
+    var arrivalEvents = arrivals.makeAsyncIterator()
+    await arrivalEvents.next()
+    time.set(12)
+    resumeLookup.signal()
+
+    let firstReply = try await firstPending.value
+    let secondReply = try await secondPending.value
+    let status = await server.leases.operatorStatus()
+    #expect(secondReply.ticket != nil && secondReply.leaseToken == nil)
+    if existingHolder {
+        #expect(firstReply.ticket != nil && firstReply.leaseToken == nil)
+        #expect(status.owner?.threadID == "holder")
+        #expect(status.waiters.map(\.threadID) == ["first", "second"])
+    } else {
+        #expect(firstReply.leaseToken != nil && firstReply.ticket == nil)
+        #expect(status.owner?.threadID == "first")
+        #expect(status.waiters.map(\.threadID) == ["second"])
+    }
 }
