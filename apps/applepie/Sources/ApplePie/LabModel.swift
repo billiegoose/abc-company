@@ -24,6 +24,8 @@ final class LabModel: ObservableObject {
     private let fileStore: CaptureFileStore?
     private let historyStore: CaptureHistoryStore?
     private let storageWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-storage")
+    // A stalled history lookup must also leave the capture writer free.
+    private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
     private var automatedCaptureRole: CameraRole?
@@ -265,16 +267,21 @@ final class LabModel: ObservableObject {
 
     func reveal(_ role: CameraRole) {
         guard let artifact = lastCaptures[role] else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: artifact.filename)])
+        Task { await revealJPEG(at: artifact.filename) }
     }
 
-    func isHistoryPhotoAvailable(_ record: CaptureHistoryEntry) -> Bool {
-        FileManager.default.fileExists(atPath: record.filename)
+    func isJPEGAvailable(at path: String) async -> Bool {
+        (try? await metadataWorker.run { FileManager.default.fileExists(atPath: path) }) ?? false
     }
 
-    func revealHistoryPhoto(_ record: CaptureHistoryEntry) {
-        guard isHistoryPhotoAvailable(record) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: record.filename)])
+    @discardableResult
+    func revealJPEG(at path: String) async -> Bool {
+        guard await isJPEGAvailable(at: path) else {
+            notice = "This capture JPEG is no longer available"
+            return false
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        return true
     }
 
     private func startSocket() {
