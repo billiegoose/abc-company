@@ -54,7 +54,7 @@ def verify_file(root, row):
 
 def build_evidence(tool, recipe, manifest_path):
     """Accept only a terminal named build for the current exact source scope."""
-    from implementation import acceptance
+    from implementation import acceptance, check_recipe_device
     root = manifest_path.parent
     manifest = read_json(manifest_path)
     workspace = tool.ROOT.parent.parent
@@ -77,7 +77,7 @@ def build_evidence(tool, recipe, manifest_path):
     if vivado:
         from vivado_backend import PHASES, REPORTS, implementation_evidence, phase_records
         needed.update(PHASES)
-        needed.update(('stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
+        needed.update(('nix-closure', 'stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
     else:
         needed.add('map')
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
@@ -155,10 +155,7 @@ def build_evidence(tool, recipe, manifest_path):
     require(bit.name == recipe.implementation.bitstream+'.bit' and manifest['bitstream'] in manifest['artifacts'],
             'unpublished bitstream')
     part = tool.board_config(recipe.board)['fpga']['part']
-    if vivado:
-        acceptance.check_device(bit, part, vivado=True)
-    else:
-        acceptance.check_device(bit, part)
+    check_recipe_device(bit, part, recipe)
     return bit, {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
                  'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
                  'artifact': manifest['bitstream'], 'metrics': metrics,
@@ -419,8 +416,8 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     snapshot = target_dir/bit.name
                     shutil.copyfile(bit, snapshot)
                     require(sha256(snapshot) == item['bitstream_sha256'], 'artifact changed before load')
-                    from implementation import acceptance
-                    acceptance.check_device(snapshot, tool.board_config(recipe.board)['fpga']['part'])
+                    from implementation import check_recipe_device
+                    check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
                     # Human-only tests require an interactive session to load;
                     # an unattended batch must not unnecessarily change hardware.
                     active = [test for test in selected if test.kind == 'automated' or interactive]

@@ -322,6 +322,48 @@ class QualificationTests(unittest.TestCase):
                 self.assertEqual(baseline['physical']['status'],'passed')
                 self.assertEqual(baseline['physical']['tests']['echo-bytes']['assertion'],valid)
 
+    def test_vivado_physical_snapshot_and_replay_use_native_header(self):
+        recipe = self.registry.resolve('fpgatool/blink-vivado')
+        p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC', None)
+        record = self.root/'qualification.json'
+        record.write_text(json.dumps({'target': recipe.id}))
+        bit = self.root/'blink.bit'
+        bit.write_bytes(b'b\x00\x0c7a35tcpg236\x00' + bytes.fromhex('aa995566300180010362d093'))
+        data, review = self.review(recipe, record, bit)
+        item = dict(qualification=str(record), qualification_sha256=sha256(record),
+                    bitstream_sha256=sha256(bit), tests=['blink-visible'], uart_port=None,
+                    firmware_review=review)
+        plan = dict(schema=1, operator='operator', serial='ABC', seconds=30,
+                    leave_volatile_running=True, items=[item])
+        plan_path = self.root/'plan.json'
+        plan_path.write_text(json.dumps(plan))
+        prepared = [(item, recipe, record, data, bit, recipe.physical_tests)]
+
+        def load(_tool, _recipe, snapshot, directory, _serial, _deadline):
+            self.assertEqual(snapshot.read_bytes(), bit.read_bytes())
+            detect = directory/'detect.log'
+            detect.write_text('index 0:\n idcode 0x362d093\n')
+            config = directory/'volatile-load.log'
+            config.write_text('ir: 1 isc_done 1 isc_ena 0 init 1 done 1\n')
+            return dict(idcode='0x0362d093', part='xc7a35tcpg236-1', mode='volatile-sram',
+                        detect_log=file_identity(detect, directory), load_log=file_identity(config, directory))
+
+        with (patch.object(q, 'load_plan', return_value=(plan, prepared)),
+              patch.object(q, 'verify_qualification', return_value=(data, bit)),
+              patch.object(p, 'board_lease', return_value=nullcontext()),
+              patch.object(p, 'load', side_effect=load) as programmer,
+              patch.object(q, 'human_observation', return_value={'status': 'passed'})):
+            self.assertEqual(q.physical_batch(tool, plan_path, authorized=True, interactive=True,
+                                              confirm_firmware_review=True), 0)
+            programmer.assert_called_once()
+        path = next((tool.BUILD_ROOT/'physical-qualification').rglob('physical.json'))
+        target = json.loads(path.read_text())['targets'][0]
+        directory = programmer.call_args.args[3]
+        replayed = p.verify_loaded_device(tool, recipe, directory, target['device'],
+                                          target['programmed_bitstream'], 'ABC',
+                                          data['build']['artifact'], q.verify_file)
+        self.assertEqual(replayed['part'], 'xc7a35tcpg236-1')
+
     def test_wrong_authorized_hash_rejected_before_lease(self):
         record = self.root/'record.json'; record.write_text(json.dumps({'target':self.blink.id}))
         plan = self.root/'plan.json'

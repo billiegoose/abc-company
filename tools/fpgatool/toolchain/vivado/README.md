@@ -75,3 +75,25 @@ setup, elaboration, VM boot, guest batch and transfer phases separately.
 Report collection budgets each file from its guest byte count before
 starting SCP. The routed I/O report must match all 29 canonical Basys 3
 Blink pin assignments and their electrical settings before packing.
+
+### Provision the pinned elaboration environment
+
+Provisioning can download and build the OpenXC7 shell. Run it separately
+under a shared capacity lease whose measured budget includes that work.
+From the repository root on the Intel Mac, with the provisioned Podman
+machine running and its pinned Nix image and volume available:
+
+```sh
+profile=$(PYTHONPATH=tools/fpgatool python3 -c 'import fpgatool; from vivado_backend import nix_profile; print(nix_profile(fpgatool))')
+image=$(PYTHONPATH=tools/fpgatool python3 -c 'import fpgatool; print(fpgatool.lock_config()["container"]["nix_image"])')
+podman run --rm --pull=never -v fpgatool-nix:/nix \
+  -v "$PWD/tools/fpgatool:/workspace:ro" "$image" \
+  nix --extra-experimental-features 'nix-command flakes' develop \
+  --profile "$profile" path:/workspace/toolchain --command true
+```
+
+The profile name identifies the pinned image, architecture, and flake
+inputs. The build checks the profile and all store references before
+elaboration. Elaboration uses the resolved store path with the Nix
+volume mounted read-only and container networking disabled. Refresh the
+profile in a separately admitted operation when pins change.

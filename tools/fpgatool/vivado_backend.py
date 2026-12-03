@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import time
 
-from implementation import GENERIC, acceptance, nix_prefix, record_acceptance, record_compiler
+from build_manifest import digest, file_identity
+from implementation import GENERIC, check_recipe_device, record_acceptance, record_compiler
 
 PROFILE = GENERIC.parent / 'vivado'
 VM = 'abc-vivado-2024.2'
@@ -28,7 +29,7 @@ MIB = 1024**2
 GIB = 1024**3
 # Bounds for the provisioned T18 host and this small Blink profile.
 PODMAN_START_BYTES = 2 * GIB
-NIX_VOLUME_BYTES = 16 * MIB
+NIX_PREFLIGHT_BYTES = 16 * MIB
 COMPILER_CHECKOUT_BYTES = 512 * MIB
 ELABORATION_BYTES = 2 * GIB
 VM_BOOT_BYTES = 4 * GIB
@@ -82,6 +83,42 @@ def podman_storage():
     config = Path(info['ConfigDir']['Path']) / (info['Name'] + '.json')
     backing = Path(json.loads(config.read_text())['ImagePath']['Path']).resolve(strict=True)
     return config, backing
+
+
+def nix_profile(tool):
+    flake = tool.ROOT/'toolchain'
+    inputs = ('flake.nix', 'flake.lock', 'compat/nextpnr-xilinx',
+              'patches/openxc7-xdc-pullup-normalization.patch',
+              'patches/openxc7-mmcm-fasm-with-tests.patch')
+    key = digest([tool.lock_config()['container']['nix_image'], 'x86_64-linux',
+                  [file_identity(flake/name, flake) for name in inputs]])
+    return f'/nix/var/nix/profiles/fpgatool-vivado-{key}'
+
+
+NIX_OFFLINE = ['nix', '--extra-experimental-features', 'nix-command flakes read-only-local-store',
+               '--store', 'local?readonly=true', '--offline',
+               '--option', 'substitute', 'false', '--option', 'max-jobs', '0',
+               '--option', 'builders', '']
+
+
+def require_nix_closure(tool, build, reservation, podman_volumes, profile):
+    check_storage(reservation, NIX_PREFLIGHT_BYTES, build, *podman_volumes)
+    # Podman creates an unnamed/missing named volume on run. Check first.
+    if subprocess.run(['podman', 'volume', 'exists', tool.NIX_VOLUME]).returncode != 0:
+        raise ValueError('Vivado Nix volume is missing; provision the pinned profile first')
+    image = tool.lock_config()['container']['nix_image']
+    probe = ['podman', 'run', '--rm', '--pull=never', '--network=none',
+             '-v', f'{tool.NIX_VOLUME}:/nix:ro', image, 'sh', '-ec',
+             'test "$(uname -m)" = x86_64; path=$(readlink -f "$1"); test -f "$path"; '
+             'shift; closure=$("$@" path-info --recursive "$path"); '
+             'for entry in $closure; do test -e "$entry"; done; printf "%s\n" "$path"',
+             'check-profile', profile, *NIX_OFFLINE]
+    result = subprocess.run(probe, text=True, capture_output=True, timeout=45)
+    path = result.stdout.strip()
+    if result.returncode or not re.fullmatch(r'/nix/store/[0-9a-z]{32}-[^/\s]+', path):
+        raise ValueError(f'Vivado Nix profile unavailable: {profile}. Provision it before building. '
+                         f'{result.stderr.strip()}')
+    return path
 
 
 def transfer_bytes(sizes):
@@ -297,8 +334,10 @@ def run_vivado(tool, build, recipe, attempt, reservation):
     podman_volumes = podman_storage()
     check_storage(reservation, PODMAN_START_BYTES, build, *podman_volumes)
     attempt.stage('podman', tool.ensure_podman)
-    check_storage(reservation, NIX_VOLUME_BYTES, build, *podman_volumes)
-    attempt.stage('nix-volume', tool.ensure_nix_volume)
+    profile = nix_profile(tool)
+    environment = attempt.stage('nix-closure', lambda: require_nix_closure(
+        tool, build, reservation, podman_volumes, profile))
+    attempt.data['toolchain']['vivado_nix_environment'] = {'profile': profile, 'store_path': environment}
     check_storage(reservation, COMPILER_CHECKOUT_BYTES, build, tool.CACHE_DIR)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
@@ -307,10 +346,12 @@ def run_vivado(tool, build, recipe, attempt, reservation):
     if part != 'xc7a35tcpg236-1':
         raise ValueError('Vivado Blink requires xc7a35tcpg236-1')
     guest = Guest(reservation, build)
-    prefix = nix_prefix(tool, compiler)
+    prefix = tool.podman_base(pipelinec_dir=compiler)
+    volume = prefix.index(f'{tool.NIX_VOLUME}:/nix')
+    prefix[volume] += ':ro'
     container_name = 'abc-' + build.name
-    prefix[2:2] = ['--pull=never', '--name', container_name]
-    argv = prefix + ['bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
+    prefix[2:2] = ['--pull=never', '--network=none', '--name', container_name]
+    argv = prefix + NIX_OFFLINE + ['develop', environment, '--command', 'bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
                      container(recipe.entry), container(build), options['constraints'], part, chipdb, '--comb']
     log = build/'elaborate.log'
 
@@ -356,6 +397,6 @@ def run_vivado(tool, build, recipe, attempt, reservation):
 
     def publish():
         bit = build/'output.bit'
-        acceptance.check_device(bit, part, vivado=True)
+        check_recipe_device(bit, part, recipe)
         bit.rename(build/(options['bitstream']+'.bit'))
     attempt.stage('device-identity-and-publish', publish)

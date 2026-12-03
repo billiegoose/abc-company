@@ -33,6 +33,7 @@ VOLATILE_TARGETS = {
     'fpgatool/vga-600p-bars': 'tools/fpgatool/examples/vga_800_600_test_bars.py',
     'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
+    'fpgatool/blink-vivado': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
     'fpgatool/vga-1080p-bars': 'tools/fpgatool/examples/vga_1920_1080_test_bars.py',
     'raster-engine/runtime': None,
@@ -44,6 +45,7 @@ REVIEW_EFFECTS = {
     'fpgatool/vga-600p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',
+    'fpgatool/blink-vivado': 'volatile-only; no flash writes or erases',
     'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
     'fpgatool/vga-1080p-bars': 'volatile-only; no flash writes or erases',
     'raster-engine/runtime': 'volatile-only except separately authorized conditional quad-enable register write; no asset writes or erases',
@@ -198,7 +200,8 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     entry = VOLATILE_TARGETS[recipe.id]
     if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'raster-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
         raise QualificationError('raster preparation differs from reviewed target')
-    if entry is not None and (recipe.backend != 'fpgatool-openxc7' or recipe.entry != tool.ROOT.parent.parent/entry):
+    backend = 'fpgatool-vivado' if recipe.id == 'fpgatool/blink-vivado' else 'fpgatool-openxc7'
+    if entry is not None and (recipe.backend != backend or recipe.entry != tool.ROOT.parent.parent/entry):
         raise QualificationError('physical entry differs from reviewed target')
     if not tests or any(test.destructive or test.operations for test in tests):
         raise QualificationError('flash operations require a separate actual write plan; this runner cannot execute them')
@@ -282,7 +285,7 @@ def device_identity(device):
 
 
 def verify_loaded_device(tool, recipe, directory, device, snapshot, serial, artifact, verify_file):
-    from implementation import acceptance
+    from implementation import check_recipe_device
     expected = {'idcode':'0x0362d093','part':tool.board_config(recipe.board)['fpga']['part'],
                 'mode':'volatile-sram','ftdi_serial':serial}
     if (not isinstance(serial,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',serial) or device_identity(device) != expected):
@@ -294,7 +297,7 @@ def verify_loaded_device(tool, recipe, directory, device, snapshot, serial, arti
         raise QualificationError('programmed bitstream snapshot differs from authorized artifact')
     if 'bytes' in artifact and snapshot['bytes'] != artifact['bytes']:
         raise QualificationError('programmed bitstream snapshot size differs')
-    acceptance.check_device(bit,expected['part'])
+    check_recipe_device(bit, expected['part'], recipe)
     for key,name,validator in (('detect_log','detect.log',validate_detection),('load_log','volatile-load.log',validate_configuration)):
         if not isinstance(device.get(key),dict):
             raise QualificationError('missing physical programmer transcript')

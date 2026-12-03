@@ -17,6 +17,13 @@ sys.path.insert(0, str(GENERIC))
 import acceptance
 
 
+def check_recipe_device(path, part, recipe):
+    if recipe.backend == 'fpgatool-vivado':
+        acceptance.check_device(path, part, vivado=True)
+    else:
+        acceptance.check_device(path, part)
+
+
 def nix_prefix(tool, compiler, *, corrected=False):
     prefix = tool.podman_base(pipelinec_dir=compiler)
     if corrected:

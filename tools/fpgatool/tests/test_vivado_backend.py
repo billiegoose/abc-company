@@ -7,8 +7,9 @@ from unittest.mock import Mock, patch
 
 import fpgatool
 import targets
+from implementation import acceptance
 from vivado_backend import (
-    BLINK_PORTS, COVERAGE, PHASES, Guest, acceptance, phase_records, pin_evidence, run_vivado,
+    BLINK_PORTS, COVERAGE, PHASES, Guest, phase_records, pin_evidence, run_vivado,
     stage_rtl, timing_evidence, transfer_bytes,
 )
 
@@ -127,22 +128,48 @@ class VivadoBackendTests(unittest.TestCase):
 
     def test_setup_and_elaboration_are_preflighted(self):
         recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
-        for stage in ('ensure_podman', 'ensure_nix_volume', 'ensure_pipelinec', 'elaborate'):
+        for stage in ('ensure_podman', 'ensure_pipelinec', 'elaborate'):
             with self.subTest(stage=stage):
-                tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str)
+                tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str, NIX_VOLUME='nix',
+                            podman_base=Mock(return_value=['podman', 'run', '-v', 'nix:/nix']))
                 attempt = Mock()
-                attempt.data = {'options': targets.effective_options(recipe, fpgatool)}
+                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
                 attempt.stage.side_effect = lambda name, action, **kwargs: action()
-                reservation = Mock()
                 with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
-                      patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_prefix', return_value=[]),
+                      patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_profile'),
+                      patch('vivado_backend.require_nix_closure', return_value='/nix/store/shell-env'),
                       patch('vivado_backend.check_storage') as check,
                       patch.object(Guest, 'run') as run):
-                    index = ('ensure_podman', 'ensure_nix_volume', 'ensure_pipelinec', 'elaborate').index(stage)
+                    index = ('ensure_podman', 'ensure_pipelinec', 'elaborate').index(stage)
                     check.side_effect = [None] * index + [ValueError('capacity exhausted')]
                     with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
-                        run_vivado(tool, Path('/tmp'), recipe, attempt, reservation)
+                        run_vivado(tool, Path('/tmp'), recipe, attempt, Mock())
                     self.assertGreater(check.call_args.args[1], 0)
                     if stage != 'elaborate':
                         getattr(tool, stage).assert_not_called()
                     run.assert_not_called()
+
+    def test_missing_nix_volume_or_profile_cannot_enter_elaboration(self):
+        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        for exists in (False, True):
+            with self.subTest(volume_exists=exists):
+                attempt = Mock()
+                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
+                attempt.stage.side_effect = lambda name, action, **kwargs: action()
+                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
+                      patch.object(fpgatool, 'ensure_podman'),
+                      patch.object(fpgatool, 'ensure_pipelinec') as compiler,
+                      patch('vivado_backend.subprocess.run') as run,
+                      patch.object(Guest, 'run') as elaborate):
+                    run.side_effect = [subprocess.CompletedProcess([], int(not exists)),
+                                       subprocess.CompletedProcess([], 1, stdout='', stderr='')]
+                    with self.assertRaisesRegex(ValueError, 'provision|Provision'):
+                        run_vivado(fpgatool, Path('/tmp'), recipe, attempt, Mock())
+                    compiler.assert_not_called()
+                    elaborate.assert_not_called()
+                    if exists:
+                        probe = run.call_args.args[0]
+                        self.assertIn('--network=none', probe)
+                        self.assertIn(f'{fpgatool.NIX_VOLUME}:/nix:ro', probe)
+                    else:
+                        run.assert_called_once()
