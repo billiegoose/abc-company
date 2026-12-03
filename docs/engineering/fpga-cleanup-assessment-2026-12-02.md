@@ -61,3 +61,29 @@ removed with ordinary `git worktree remove` under the capacity lease. Their
 branches and commits remain. Other worktrees had local content, unmerged
 commits or no confirmed completed merge and were kept. The post-cleanup
 measurement was 20,918,472 KiB available (21.42 GB), below the 40 GB target.
+
+## VM disk review and Podman discard
+
+The Vivado VM boots Ubuntu from `system.vdi` (4,097,024 KiB allocated).
+A separate `vivado-compressed.vdi` (15,993,856 KiB allocated) holds
+`/opt/Xilinx` on Btrfs with transparent Zstandard compression. This layout
+let the installer reuse the downloaded archives on the original system disk
+while writing the tool installation in compressed form. The Vivado
+qualification record on main documents the discard failure and workaround.
+Both disks were left intact.
+
+The Podman VM uses a sparse 100 GiB raw image. With no build containers
+running and under the capacity lease, `podman machine ssh -- 'sudo timeout
+20s fstrim --verbose /var'` successfully discarded unused guest blocks.
+Host image allocation fell from 32,908,144 to 28,628,944 KiB, a 4.38 GB
+reduction. Host availability after the operation was 21,815,320 KiB
+(22.34 GB). The guest's reported trim range includes already sparse
+regions and does not measure bytes reclaimed on the host.
+
+Podman reports 2.25 GB of writable layers across 33 stopped containers
+and 380 MB of unused image storage. It also reports a 23.55 GB local
+volume, `fpgatool-nix`, with no reclaimable space by its volume accounting.
+The stopped layers include historical FPGA experiments and failures.
+Further reclamation requires reviewing their contents and identifying
+Nix store objects that can be regenerated from preserved inputs. No
+containers, images or Nix store objects were deleted.
