@@ -1,4 +1,38 @@
 {
+  "final_restoration": {
+    "limitation": "Volatile configuration and device identity verified; no independent post-restoration VGA observation collected.",
+    "record": {
+      "device": {
+        "detect_log": {
+          "bytes": 159,
+          "path": "detect.log",
+          "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+        },
+        "idcode": "0x0362d093",
+        "load_log": {
+          "bytes": 383,
+          "path": "volatile-load.log",
+          "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"
+        },
+        "mode": "volatile-sram",
+        "part": "xc7a35tcpg236-1"
+      },
+      "finished_at": "2026-12-03T04:29:38.108051+00:00",
+      "schema": 1,
+      "scope": {
+        "bitstream_sha256": "e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687",
+        "mode": "volatile-sram",
+        "operator_authorization": "Restore raster-engine after UART font qualification",
+        "seconds": 600,
+        "serial": "210183735787",
+        "target": "raster-engine/runtime"
+      },
+      "started_at": "2026-12-03T04:29:34.841257+00:00",
+      "status": "loaded"
+    },
+    "record_path": "tools/fpgatool/build/task13-supervision/round2-raster-restoration/restoration.json",
+    "sha256": "f76daa6024786475bebb0d27775369be239814d7ef93c19753956488b038d8e8"
+  },
   "operator_supplement": "docs/engineering/uart-font-operator-supplement-2026-12-02.json",
   "operator_supplement_sha256": "df23e1e7a5e61a5c8fff569303a90ce93a43ce668a4ece1f66e2e7484acdd098",
   "record_kind": "configuration-reproduction",
@@ -7,6 +41,19 @@
     {
       "configuration_payload_bytes": 2192012,
       "configuration_payload_sha256": "c7d516ae3fe1cd2b3c2143a814af50155e631cf55dfff2c7cd42e192a52ef93b",
+      "final_physical_record": {
+        "bitstream_sha256": "9229fa72e90b0354ed76011095a9b44c89a35744fdbfda9f837c856c5f52825b",
+        "monitor_attestation": {
+          "observation": "Operator answered yes to the complete live checklist: stable VGA picture with binary glyphs; ANANA ABC 0123456789; EDIT OK; lowercase abc followed by a space, both triangles and the unsupported-character glyph; seven-segment 2D0A; decimal point off; LD14 on and LD15 off.",
+          "observed_at": "2026-12-03T04:28:06.884659+00:00",
+          "operator": "T3 chat operator",
+          "verdict": "passed"
+        },
+        "path": "tools/fpgatool/build/physical-qualification/basys3/batch_20261203_042653_8413d21c744f42e6b791ef8b737afa8c/physical.json",
+        "qualification_sha256": "7428f814c5f9a1a4719d033f644ab3b647e38c6c82b135df56ccec345c52e685",
+        "sha256": "abc888b3333d5c98a0d596803ed425a25d059b69ae9fdba82c98b51068fefdcf",
+        "status": "passed"
+      },
       "native_tests_passed": 51,
       "original_baseline": "tools/fpgatool/targets/uart-font-rfv2/baselines/fpgatool_uart_font_rfv2_20261202_200625_c8b5a5328b934ab5a3c00b5d3fc3cddc.json",
       "original_baseline_sha256": "e3061fe13b8fa629b08afc494fd828139ff233dcb18236161680ec8064f51b85",
@@ -17,7 +64,7 @@
       "original_source_commit": "a2ee5480cdfb30c2bf5e8a79e37672939cb1e60a",
       "original_uart_stimulus_status": "passed",
       "payload_identical": true,
-      "physical_evidence_kind": "original hardware observation bound by identical configuration payload; no new hardware session",
+      "physical_evidence_kind": "exact final-artifact physical qualification, with historical configuration reproduction retained",
       "physical_observation": {
         "bitstream_sha256": "2ea7aeca12e4c632a6f888b40601302e070e2ab3bb76370b6bde80ab8454d43e",
         "font_sha256": "5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446",
@@ -28,9 +75,10 @@
         "target": "fpgatool/uart-font-rfv2",
         "visual_text_verdict": "passed"
       },
+      "prior_software_only_baseline_sha256": "9a87def5368bfd932c88000aa916625588fd25715f67ae997cf993e21877b744",
       "reproduced_baseline": "tools/fpgatool/targets/uart-font-rfv2/baselines/fpgatool_uart_font_rfv2_20261203_023539_0f605901f98e4fe1a57f052a430ac351.json",
-      "reproduced_baseline_physical_status": "pending",
-      "reproduced_baseline_sha256": "9a87def5368bfd932c88000aa916625588fd25715f67ae997cf993e21877b744",
+      "reproduced_baseline_physical_status": "passed",
+      "reproduced_baseline_sha256": "235a6ba08d605a2893b937898720cb95664de20556aeec0ef39228d100491d3b",
       "reproduced_bitstream": "tools/fpgatool/build/basys3/fpgatool_uart_font_rfv2_20261203_023539_f0fe88c02a034e26bc3b185de52d0a30/vga_uart_1920_1080_font_v2_demo.bit",
       "reproduced_bitstream_sha256": "9229fa72e90b0354ed76011095a9b44c89a35744fdbfda9f837c856c5f52825b",
       "reproduced_build_manifest_sha256": "2052192511bdd2807f98f5aa4211ffd3d07c36032de27ceebd41a97693f3232c",
@@ -43,6 +91,19 @@
     {
       "configuration_payload_bytes": 2192012,
       "configuration_payload_sha256": "110a35221e8e8b4e595b5d10498a7994016b93314b57c79b18e687c16ea62604",
+      "final_physical_record": {
+        "bitstream_sha256": "12f00b2c1fc2267ff0adeb6bed5de65e930595b7b194a689d4660899f262b3ee",
+        "monitor_attestation": {
+          "observation": "Operator answered yes to the complete live checklist: stable VGA picture with binary packed RFV2 glyphs; ANANA ABC 0123456789; EDIT OK; lowercase abc followed by a space, both triangles and the unsupported-character glyph; seven-segment 2D0A; decimal point off; LD14 on and LD15 off.",
+          "observed_at": "2026-12-03T04:29:20.634551+00:00",
+          "operator": "T3 chat operator",
+          "verdict": "passed"
+        },
+        "path": "tools/fpgatool/build/physical-qualification/basys3/batch_20261203_042831_e73e9e3f060e40ebb757556b258ec25e/physical.json",
+        "qualification_sha256": "37ebe0d5d391f44427a403e780f89699f4ab1bd214baf8eec0699d1cdb6e2860",
+        "sha256": "9de671d90d0246c5f0dc5dc321e75a98b0e638af89a44bc3677a2a159a278560",
+        "status": "passed"
+      },
       "native_tests_passed": 54,
       "original_baseline": "tools/fpgatool/targets/uart-font-rfv2-packed/baselines/fpgatool_uart_font_rfv2_packed_20261202_202956_490d042563384d9fb4302f5d36fc9d69.json",
       "original_baseline_sha256": "c3b6596f81f1a4de1fd3cc3b8e80bc3d3823d27041d4bba9f899c6140a780612",
@@ -53,7 +114,7 @@
       "original_source_commit": "a2ee5480cdfb30c2bf5e8a79e37672939cb1e60a",
       "original_uart_stimulus_status": "passed",
       "payload_identical": true,
-      "physical_evidence_kind": "original hardware observation bound by identical configuration payload; no new hardware session",
+      "physical_evidence_kind": "exact final-artifact physical qualification, with historical configuration reproduction retained",
       "physical_observation": {
         "bitstream_sha256": "63fe9cdc9047ee4d3dc021c0bae9b2533f5dc88d7e52c185b6463b741304d489",
         "font_sha256": "5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446",
@@ -64,9 +125,10 @@
         "target": "fpgatool/uart-font-rfv2-packed",
         "visual_text_verdict": "passed"
       },
+      "prior_software_only_baseline_sha256": "aa9ab0810c063ce7e880743b480d1f515b4589c5914b19a2ad23520837c64fd1",
       "reproduced_baseline": "tools/fpgatool/targets/uart-font-rfv2-packed/baselines/fpgatool_uart_font_rfv2_packed_20261203_031227_f52c88a7247b44f4bb8ec818b355b92a.json",
-      "reproduced_baseline_physical_status": "pending",
-      "reproduced_baseline_sha256": "aa9ab0810c063ce7e880743b480d1f515b4589c5914b19a2ad23520837c64fd1",
+      "reproduced_baseline_physical_status": "passed",
+      "reproduced_baseline_sha256": "978ea410be35c7217c6a2b49abdc646f5e2ec3fa23fea5f70530442fddd26ade",
       "reproduced_bitstream": "tools/fpgatool/build/basys3/fpgatool_uart_font_rfv2_packed_20261203_031228_888dfbf24d90435bb7e6aff62dd253e6/vga_uart_1920_1080_font_v2_packed.bit",
       "reproduced_bitstream_sha256": "12f00b2c1fc2267ff0adeb6bed5de65e930595b7b194a689d4660899f262b3ee",
       "reproduced_build_manifest_sha256": "d1a8ce66773acc0fcba29aafa1092feeb3691d73a2e63184d1a386d3531d1e0f",

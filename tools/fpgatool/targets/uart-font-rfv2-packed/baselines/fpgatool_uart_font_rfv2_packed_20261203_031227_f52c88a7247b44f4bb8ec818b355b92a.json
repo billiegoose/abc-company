@@ -315,9 +315,52 @@
     }
   },
   "physical": {
-    "status": "pending",
+    "authorization_file": {
+      "bytes": 2344,
+      "path": "authorization.json",
+      "sha256": "56bcf0f1d3ba591e41801b1a6123e6812997f47d1bb495aeed9b66e5111016bb"
+    },
+    "authorization_sha256": "56bcf0f1d3ba591e41801b1a6123e6812997f47d1bb495aeed9b66e5111016bb",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 455,
+        "path": "volatile-load.log",
+        "sha256": "068769f25aa295dfc3bc2042c6517f339e35270f55504435234a171e6e41a316"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-03T04:29:20.638936+00:00",
+    "operator": "T3 chat operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "vga_uart_1920_1080_font_v2_packed.bit",
+      "sha256": "12f00b2c1fc2267ff0adeb6bed5de65e930595b7b194a689d4660899f262b3ee"
+    },
+    "seconds": 600,
+    "session": {
+      "bytes": 7595,
+      "path": "physical.json",
+      "sha256": "9de671d90d0246c5f0dc5dc321e75a98b0e638af89a44bc3677a2a159a278560"
+    },
+    "session_id": "batch_20261203_042831_e73e9e3f060e40ebb757556b258ec25e",
+    "started_at": "2026-12-03T04:28:31.929959+00:00",
+    "status": "passed",
     "tests": {
       "monitor-text": {
+        "attestation": {
+          "observation": "Operator answered yes to the complete live checklist: stable VGA picture with binary packed RFV2 glyphs; ANANA ABC 0123456789; EDIT OK; lowercase abc followed by a space, both triangles and the unsupported-character glyph; seven-segment 2D0A; decimal point off; LD14 on and LD15 off.",
+          "observed_at": "2026-12-03T04:29:20.634551+00:00",
+          "operator": "T3 chat operator",
+          "verdict": "passed"
+        },
         "evidence_kind": "physical-human",
         "requirement": {
           "assertion": null,
@@ -328,9 +371,31 @@
           "kind": "vga",
           "operations": []
         },
-        "status": "pending"
+        "status": "passed"
       },
       "uart-stimulus": {
+        "assertion": {
+          "assertion": "uart-font-stimulus",
+          "baud": 115200,
+          "bytes_written": 45,
+          "expected_diagnostics": "2D0A",
+          "font_asset": {
+            "address": 2483968,
+            "content_id": "be6029afa78233fa0f28d4f990989bb4",
+            "length": 4256,
+            "mailbox_after": 66545,
+            "mailbox_before": 65537,
+            "mailbox_granted": 65543,
+            "name": "Anana-Regular-v2.bin",
+            "object_type": 2,
+            "sha256": "5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446",
+            "slot": 59
+          },
+          "font_mailbox": 66545,
+          "format": "8-N-1",
+          "received_hex": "",
+          "sent_hex": "414e414e412041424320303132333435363738390a454449542058084f4b0a61626320e296b2e296bce296a10a"
+        },
         "evidence_kind": "physical-automated",
         "requirement": {
           "assertion": "uart-font-stimulus",
@@ -341,11 +406,11 @@
           "kind": "automated",
           "operations": []
         },
-        "status": "pending"
+        "status": "passed"
       }
     }
   },
-  "promoted_at": "2026-12-03T03:53:05.389847+00:00",
+  "promoted_at": "2026-12-03T04:30:16.357729+00:00",
   "qualification_attempt": "fpgatool_uart_font_rfv2_packed_20261203_031227_f52c88a7247b44f4bb8ec818b355b92a",
   "qualification_record": {
     "bytes": 60426,
