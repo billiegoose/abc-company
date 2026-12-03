@@ -75,7 +75,7 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(result['physical']['status'], 'pending')
         self.assertFalse(q.software_passed(result))
         self.assertEqual(json.loads(path.read_text())['build']['error'], 'failed build')
-        runner.assert_called_once()
+        self.assertEqual([call.args[2] for call in runner.call_args_list], list(self.bars.qualification.checks))
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
 
@@ -418,7 +418,11 @@ class QualificationTests(unittest.TestCase):
         for check, classes in checks.NATIVE_METHODS.items():
             for identity, methods in classes.items():
                 module, name = identity.rsplit('.', 1)
-                root = ROOT/'tests' if checks.NATIVE[check][0].startswith('fpgatool/') else ROOT.parent.parent/'projects/raster-engine'
+                target = checks.NATIVE[check][0]
+                targets = (target,) if isinstance(target, str) else target
+                owners = {target_id.split('/', 1)[0] for target_id in targets}
+                self.assertEqual(len(owners), 1)
+                root = ROOT/'tests' if owners == {'fpgatool'} else ROOT.parent.parent/'projects/raster-engine'
                 source = root/(module.replace('.', '/')+'.py')
                 tree = ast.parse(source.read_text())
                 cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == name)
@@ -459,7 +463,7 @@ class QualificationTests(unittest.TestCase):
 
     def test_native_identity_and_invocation_are_mandatory(self):
         for name,(target,_) in checks.NATIVE.items():
-            recipe=self.registry.resolve(target)
+            recipe=self.registry.resolve(target if isinstance(target, str) else sorted(target)[0])
             row=self.check(tool,recipe,name,self.root)
             log=self.root/(name+'.log'); original=log.read_text()
             lines=original.splitlines(); expected=checks.native_ids(name)
@@ -467,7 +471,7 @@ class QualificationTests(unittest.TestCase):
             for argv in (['unrelated','test'],row['argv'][:-1],row['argv']+['--unexpected']):
                 with self.subTest(check=name,argv=argv),self.assertRaisesRegex(q.QualificationError,'native invocation'):
                     checks.validate_evidence(tool,recipe,name,self.root,dict(row,argv=argv),q.verify_file)
-            for output in ('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n', '\n'.join(lines[1:]), '\n'.join([lines[0],*lines]), original.replace(' ... ok',' ...',1), original.replace(' ... ok',' ... skipped',1), original.replace(' ... ok',' ... FAIL',1), original.replace(f'Ran {len(expected)} tests', f'Ran {len(expected)-1} tests'), original+'OK\n'):
+            for output in ('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n', '\n'.join(lines[1:]), '\n'.join([lines[0],*lines]), original.replace(' ... ok',' ...',1), original.replace(' ... ok',' ... skipped',1), original.replace(' ... ok',' ... FAIL',1), original.replace(f'Ran {len(expected)} tests', f'Ran {len(expected)-1} tests'), original.replace(f'Ran {len(expected)} test', f'Ran {len(expected)+1} test'), original+'OK\n'):
                 log.write_text(output)
                 with self.subTest(check=name,output=output),self.assertRaises(q.QualificationError):
                     checks.validate_evidence(tool,recipe,name,self.root,dict(row,log=file_identity(log,self.root)),q.verify_file)
@@ -475,6 +479,19 @@ class QualificationTests(unittest.TestCase):
             log.write_text(diagnostic)
             checks.validate_evidence(tool,recipe,name,self.root,dict(row,log=file_identity(log,self.root)),q.verify_file)
             log.write_text(original)
+
+    def test_vga_adapters_are_scoped_to_four_exact_targets(self):
+        for name in checks.VGA_TARGETS:
+            recipe = self.registry.resolve(name)
+            for check in recipe.qualification.checks:
+                self.assertTrue(checks.native_target_matches(recipe, check))
+                checks.native_invocation(tool, recipe, check)
+                self.assertFalse(checks.native_target_matches(self.blink, check))
+                with self.assertRaises(checks.QualificationError):
+                    checks.native_invocation(tool, self.blink, check)
+            p.validate_plan(tool, recipe, recipe.physical_tests, 'TEST', None)
+            self.assertEqual(p.VOLATILE_TARGETS[name], recipe.entry.relative_to(ROOT.parent.parent).as_posix())
+            self.assertEqual(p.REVIEW_EFFECTS[name], 'volatile-only; no flash writes or erases')
 
     def test_native_and_exact_hdl_require_consistent_metrics(self):
         native='vga-test-bars-native'; row=self.check(tool,self.bars,native,self.root)

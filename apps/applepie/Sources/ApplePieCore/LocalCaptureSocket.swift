@@ -21,19 +21,26 @@ public enum LocalSocketError: Error, LocalizedError {
 
 /// A local, one-request-per-connection JSON-line socket. Never opens cameras itself.
 public final class LocalCaptureSocket: @unchecked Sendable {
-    public typealias Handler = @Sendable (CaptureRequest) async -> CaptureResponse
+    /// Return after capture work has drained. Throw if quiescence cannot be confirmed.
+    public typealias Handler = @Sendable (CaptureRequest) async throws -> CaptureResponse
 
     public let socketURL: URL
+    public let leases: LocalLeaseCoordinator
     private let handler: Handler
+    private let observeCheckout: @Sendable (String) async -> Void
     private let lock = NSLock()
     private var listeningFD: Int32 = -1
     private var lockFD: Int32 = -1
     private let acceptQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.accept")
     private let clientQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.client", attributes: .concurrent)
 
-    public init(socketURL: URL, handler: @escaping Handler) {
+    public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil,
+                observeCheckout: @escaping @Sendable (String) async -> Void = { _ in },
+                handler: @escaping Handler) {
         self.socketURL = socketURL
+        self.leases = LocalLeaseCoordinator(socketURL: socketURL, now: now)
         self.handler = handler
+        self.observeCheckout = observeCheckout
     }
 
     public static func defaultSocketURL() throws -> URL {
@@ -54,7 +61,7 @@ public final class LocalCaptureSocket: @unchecked Sendable {
         let parent = socketURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
-        let guardFD = Darwin.open(parent.appendingPathComponent("capture.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
+        let guardFD = Darwin.open(parent.appendingPathComponent("capture.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard guardFD >= 0 else { throw LocalSocketError.systemCall("open lock", errno) }
         guard flock(guardFD, LOCK_EX | LOCK_NB) == 0 else {
             Darwin.close(guardFD)
@@ -93,9 +100,15 @@ public final class LocalCaptureSocket: @unchecked Sendable {
             guard bound == 0 else { throw LocalSocketError.systemCall("bind", errno) }
             guard chmod(path, 0o600) == 0 else { throw LocalSocketError.systemCall("chmod", errno) }
             guard Darwin.listen(fd, 8) == 0 else { throw LocalSocketError.systemCall("listen", errno) }
-            listeningFD = fd
+            let acceptFD = fcntl(fd, F_DUPFD_CLOEXEC, 0)
+            guard acceptFD >= 0 else { throw LocalSocketError.systemCall("duplicate listener", errno) }
+            listeningFD = acceptFD
             lockFD = guardFD
-            acceptQueue.async { [weak self] in self?.acceptLoop(fd: fd) }
+            Darwin.close(fd)
+            acceptQueue.async { [weak self] in
+                defer { Darwin.close(acceptFD) }
+                self?.acceptLoop(fd: acceptFD)
+            }
         } catch {
             Darwin.close(fd)
             unlink(path)
@@ -105,17 +118,18 @@ public final class LocalCaptureSocket: @unchecked Sendable {
 
     public func stop() {
         lock.lock()
-        let fd = listeningFD
+        defer { lock.unlock() }
+        stopLocked(fd: listeningFD)
+    }
+
+    private func stopLocked(fd: Int32) {
+        guard fd >= 0, listeningFD == fd else { return }
         let oldLockFD = lockFD
         listeningFD = -1
         lockFD = -1
-        lock.unlock()
-        guard fd >= 0 else { return }
         Darwin.shutdown(fd, SHUT_RDWR)
-        Darwin.close(fd)
         unlink(socketURL.path)
         if oldLockFD >= 0 {
-            flock(oldLockFD, LOCK_UN)
             Darwin.close(oldLockFD)
         }
     }
@@ -123,20 +137,32 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     deinit { stop() }
 
     private func acceptLoop(fd: Int32) {
+        defer { lock.withLock { stopLocked(fd: fd) } }
         while true {
             let client = Darwin.accept(fd, nil, nil)
             if client < 0 {
                 if errno == EINTR { continue }
                 break
             }
-            clientQueue.async { [weak self] in
-                if let self { self.handleClient(client) }
-                else { Darwin.close(client) }
+            lock.lock()
+            guard listeningFD == fd else {
+                lock.unlock()
+                Darwin.close(client)
+                return
             }
+            let guardFD = fcntl(lockFD, F_DUPFD_CLOEXEC, 0)
+            lock.unlock()
+            guard guardFD >= 0 else {
+                Darwin.close(client)
+                continue
+            }
+            clientQueue.async { [self] in handleClient(client, guardFD: guardFD) }
         }
     }
 
-    private func handleClient(_ client: Int32) {
+    private func handleClient(_ client: Int32, guardFD: Int32) {
+        var handedOff = false
+        defer { if !handedOff { Darwin.close(guardFD) } }
         var noSIGPIPE: Int32 = 1
         withUnsafePointer(to: &noSIGPIPE) {
             _ = setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, $0, socklen_t(MemoryLayout<Int32>.size))
@@ -157,27 +183,34 @@ public final class LocalCaptureSocket: @unchecked Sendable {
             payload = try readLine(from: client)
         } catch {
             let code = (error as? ProtocolError) == .oversized ? "request_too_large" : "invalid_request"
-            sendResponse(.failure(code, "Missing newline, oversized request, or read timeout"), to: client)
+            sendResponse(.failure(code, "Missing newline, oversized request, or read timeout").withVersion(LeaseRequest.version), to: client)
             return
         }
-        let request: CaptureRequest
+        let request: LeaseRequest
         do {
-            request = try CaptureProtocol.decodeRequest(payload)
+            request = try LeaseRequest.decode(payload)
+        } catch ProtocolError.leaseRequired {
+            sendResponse(.failure("lease_required", "Upgrade to protocol v3, check out a lease, and send capture with its lease_token"), to: client)
+            return
         } catch {
             let code: String
             switch error {
-            case ProtocolError.oversized: code = "request_too_large"
             case ProtocolError.unsupportedVersion: code = "unsupported_version"
             case ProtocolError.unsupportedCommand: code = "unsupported_command"
+            case ProtocolError.invalidMetadata: code = "invalid_metadata"
             default: code = "invalid_request"
             }
-            sendResponse(.failure(code, "Invalid or unsupported capture request"), to: client)
+            sendResponse(.failure(code, "Invalid or unsupported lease request").withVersion(LeaseRequest.version), to: client)
             return
         }
-        Task.detached { [handler, weak self] in
-            let response = await handler(request)
-            guard let self else { Darwin.close(client); return }
-            self.sendResponse(response, to: client)
+        handedOff = true
+        Task.detached { [self] in
+            if request.command == .checkout {
+                Task { await observeCheckout(request.session) }
+            }
+            let response = await leases.handle(request, capture: handler)
+            Darwin.close(guardFD)
+            sendResponse(response, to: client)
         }
     }
 

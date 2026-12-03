@@ -17,7 +17,7 @@ public struct CaptureRequest: Codable, Equatable, Sendable {
 }
 
 public struct CaptureResponse: Codable, Equatable, Sendable {
-    public let version: Int
+    public private(set) var version: Int
     public let ok: Bool
     public let camera: CameraRole?
     public let filename: String?
@@ -28,6 +28,21 @@ public struct CaptureResponse: Codable, Equatable, Sendable {
     public let sha256: String?
     public let code: String?
     public let error: String?
+    public var leaseStatus: LeaseStatus? = nil
+    public var leaseToken: UUID? = nil
+    public var ticket: UUID? = nil
+    public var operationToken: UUID? = nil
+
+    static func leaseReply(version: Int = LeaseRequest.version) -> Self {
+        Self(version: version, ok: true, camera: nil, filename: nil, capturedAt: nil,
+             width: nil, height: nil, byteCount: nil, sha256: nil, code: nil, error: nil)
+    }
+
+    func withVersion(_ version: Int) -> Self {
+        var response = self
+        response.version = version
+        return response
+    }
 
     public static func success(camera: CameraRole, filename: String, capturedAt: Date, dimensions: PixelDimensions, byteCount: Int, sha256: String) -> Self {
         Self(version: 2, ok: true, camera: camera, filename: filename, capturedAt: capturedAt,
@@ -47,6 +62,8 @@ public enum ProtocolError: Error, Equatable {
     case invalidFields
     case unsupportedVersion
     case unsupportedCommand
+    case invalidMetadata
+    case leaseRequired
 }
 
 public enum CaptureProtocol {

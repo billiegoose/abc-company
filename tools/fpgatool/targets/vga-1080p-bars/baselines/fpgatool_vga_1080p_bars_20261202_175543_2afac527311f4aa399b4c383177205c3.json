@@ -1,0 +1,346 @@
+{
+  "behavioral": {
+    "checks": {
+      "vga-compiler-elaboration": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_vga_compiler.py",
+          "-v"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 4639,
+          "path": "vga-compiler-elaboration.log",
+          "sha256": "3f4cfa2ffaa1e88703852c12bb4815fc24f0085adfe3943b0d9f9df7119086cd"
+        },
+        "status": "passed",
+        "tests": 1
+      },
+      "vga-pixel-clock-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_pixel_clock.py",
+          "-v"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 1450,
+          "path": "vga-pixel-clock-native.log",
+          "sha256": "9b9bed7fac5df051abe7dbe62a57d0daafc19e3a5ed74ea7ae0461041bd774a9"
+        },
+        "status": "passed",
+        "tests": 10
+      },
+      "vga-test-bars-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_vga_test_bars.py",
+          "-v"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 1065,
+          "path": "vga-test-bars-native.log",
+          "sha256": "3e9e6f9cc5741544bfd028f8023142590a496405e9cb48d38e6f877f79976a39"
+        },
+        "status": "passed",
+        "tests": 6
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "vga_1920_1080_test_bars.bit",
+      "sha256": "1c5b09f8ef865439075e1f2a7f0903cee7998b911ae14c5afc20f763f883e6e8"
+    },
+    "attempt_id": "fpgatool_vga_1080p_bars_20261202_175543_a9ff61623bbd476d8dbbfb9bc1036c54",
+    "implementation_reports": [
+      {
+        "bytes": 30611777,
+        "path": "pipelinec/top/top.json",
+        "sha256": "1fa723af38acd7498a0b93b9b2f4053c6ed6ed7e56c7f7ef60aa3344731d4160"
+      },
+      {
+        "bytes": 30960,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "b6a93baea6f6147281bbdbd253ff040c4abb9e88cd6502498a10b1989907213b"
+      },
+      {
+        "bytes": 647805,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "a076bd037d5dfd9cc5cb1020cfc8a7097d633cbc8a0afd60960c1e5dbde259f8"
+      },
+      {
+        "bytes": 61848,
+        "path": "route.log",
+        "sha256": "4cec41fbb2ccde9014a961ac09da9359479b1b56da9476862a0055597174b055"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      }
+    ],
+    "manifest": {
+      "bytes": 70695,
+      "path": "build-manifest.json",
+      "sha256": "bee71fc1457885abd5b8de7792b042ce9159194f93bf1757962f629a0fd18fef"
+    },
+    "metrics": {
+      "clocks": {
+        "clk_148p5": {
+          "achieved": 193.91119384765625,
+          "constraint": 148.50013732910156
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 84,
+        "nets": 41
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 0
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 39
+        },
+        "luts": {
+          "available": 20800,
+          "used": 110
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 0
+        }
+      },
+      "matched_clocks": {
+        "pixel": "clk_148p5"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "clk_148p5": 39
+        },
+        "exceptions": []
+      },
+      "setup": "passed",
+      "timing_model": "pinned-default",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 4
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 14
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 1
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 14
+        },
+        "MMCME2_ADV": {
+          "available": 5,
+          "used": 2
+        },
+        "PAD": {
+          "available": 512,
+          "used": 15
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 39
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 199
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "vga_1920_1080_test_bars",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": false,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 1,
+      "seed_source": "profile default",
+      "synthesis": "auto-pipelined",
+      "timing_model": "pinned-default",
+      "transforms": []
+    },
+    "source": {
+      "commit": "13e5a7bc99add7a76985e14f614a18f2c5654950",
+      "dirty": false,
+      "input_sha256": "69eba78d9926711a7060f08237edd6311892526de86cb065a4bb6f67890aea58"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+    }
+  },
+  "physical": {
+    "authorization_file": {
+      "bytes": 1757,
+      "path": "authorization.json",
+      "sha256": "0a56c421ffa0d52e213374207e41927142b4ff6f4f1c9f0246a0c5f485c0c3f3"
+    },
+    "authorization_sha256": "0a56c421ffa0d52e213374207e41927142b4ff6f4f1c9f0246a0c5f485c0c3f3",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 455,
+        "path": "volatile-load.log",
+        "sha256": "03bd5240efda72254acab80bc6ca0908ab0e49b68ba787dec5ed81cd2dab56ff"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-02T18:20:32.269003+00:00",
+    "operator": "T3 chat operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "vga_1920_1080_test_bars.bit",
+      "sha256": "1c5b09f8ef865439075e1f2a7f0903cee7998b911ae14c5afc20f763f883e6e8"
+    },
+    "seconds": 600,
+    "session": {
+      "bytes": 5033,
+      "path": "physical.json",
+      "sha256": "c92bb6c1c360c62b11e58d20e3339182b4be214b9d3748bda985e15cd3fb9db9"
+    },
+    "session_id": "batch_20261202_181940_5d89be658a874f8e8a3d325f62c38a61",
+    "started_at": "2026-12-02T18:19:40.136664+00:00",
+    "status": "passed",
+    "tests": {
+      "monitor-pattern": {
+        "attestation": {
+          "observation": "Operator replied in T3 chat: yes it does! Affirmative response to the final 1920x1080 at 60 Hz monitor checklist, including seven correct colors, stable picture and visible undistorted geometry markers.",
+          "observed_at": "2026-12-02T18:20:32.241883+00:00",
+          "operator": "T3 chat operator",
+          "verdict": "passed"
+        },
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "Stable 1920x1080 at approximately 60 Hz, seven near-equal vertical bars (white, yellow, cyan, green, magenta, red, blue), black geometry markers at all corners and edge centers, and a centered X without distortion.",
+          "id": "monitor-pattern",
+          "instructions": "After authorized volatile configuration, inspect the actual monitor and its reported input resolution/refresh; observe several seconds of stable output, every color bar, four corners, edge-center ticks and center X. Report any cropping, distortion, flicker or loss of sync.",
+          "kind": "vga",
+          "operations": []
+        },
+        "status": "passed"
+      }
+    }
+  },
+  "promoted_at": "2026-12-02T18:21:38.099314+00:00",
+  "qualification_attempt": "fpgatool_vga_1080p_bars_20261202_175543_2afac527311f4aa399b4c383177205c3",
+  "qualification_record": {
+    "bytes": 54402,
+    "path": "qualification.json",
+    "sha256": "9de898fdb54a19319182de5bca1e102406c48919a4aaf7c57da93e76773b874d"
+  },
+  "recipe_path": "tools/fpgatool/targets/vga-1080p-bars/target.toml",
+  "recipe_sha256": "c434be3181a6e895ef1b2b2c4ac98c4c4d2007c376f9dc8c3b23ee2ec939b19e",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "13e5a7bc99add7a76985e14f614a18f2c5654950",
+    "dirty": false,
+    "input_sha256": "70a3b4c1049dc74398a95c4a8e624191ee0861839831bfc8dca9c95469f0af8d"
+  },
+  "target": "fpgatool/vga-1080p-bars"
+}

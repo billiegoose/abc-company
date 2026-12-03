@@ -13,8 +13,18 @@ class QualificationError(ValueError):
     pass
 
 
+VGA_TARGETS = frozenset({
+    'fpgatool/vga-480p-bars',
+    'fpgatool/vga-600p-bars',
+    'fpgatool/vga-720p-bars',
+    'fpgatool/vga-1080p-bars',
+})
+
+
 NATIVE = {
-    'vga-test-bars-native': ('fpgatool/vga-1080p-bars', ['discover', '-s', 'tests', '-p', 'test_vga_test_bars.py', '-v']),
+    'vga-compiler-elaboration': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_vga_compiler.py', '-v']),
+    'vga-pixel-clock-native': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_pixel_clock.py', '-v']),
+    'vga-test-bars-native': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_vga_test_bars.py', '-v']),
     'raster-runtime-font-native': ('raster-engine/runtime', ['fpga.test_runtime_font.RuntimeFontTests', 'fpga.test_font_ram_commit.FontRamCommitTests']),
     'raster-runtime-scene-native': ('raster-engine/runtime', ['fpga.test_scene_reload.ReloadAcknowledgementTests', 'fpga.test_scene_reload.SceneReloadTests', 'fpga.test_staged_rounded_assets.StagedRoundedAssetTests']),
 }
@@ -44,6 +54,8 @@ NATIVE.update({'uart-font-legacy-binary-native': ('fpgatool/uart-font-binary',
 # a corresponding review of this contract. Do not import hardware test modules
 # in the host verifier (their native dependencies live in the pinned container).
 NATIVE_METHODS = {
+    'vga-compiler-elaboration': {'test_vga_compiler.VgaCompilerTests': ('test_all_pattern_consumers_elaborate',)},
+    'vga-pixel-clock-native': {'test_pixel_clock.PixelClockTests': ('test_hardware_proven_1080p_ratios', 'test_720p_60hz_pixel_clock', 'test_other_integer_pixel_rates', 'test_invalid_input_frequencies', 'test_empty_chain_rejected', 'test_invalid_dividers_rejected', 'test_invalid_vco_rejected', 'test_stage_two_is_validated_against_stage_one_output', 'test_output_too_fast_rejected', 'test_phase_detector_too_fast_rejected')},
     'vga-test-bars-native': {
         'test_vga_test_bars.VgaTestBarsTests': (
             'test_seven_even_bars_in_color_order', 'test_640_bar_boundaries_are_unchanged',
@@ -237,9 +249,14 @@ def native_ids(check):
     return {cls+'.'+method for cls, methods in NATIVE_METHODS[check].items() for method in methods}
 
 
+def native_target_matches(recipe, check):
+    target, _ = NATIVE[check]
+    return recipe.id == target if isinstance(target, str) else recipe.id in target
+
+
 def native_invocation(tool, recipe, check):
     target, names = NATIVE[check]
-    require(recipe.id == target, f'{check} is not registered for {recipe.id}')
+    require(native_target_matches(recipe, check), f'{check} is not registered for {recipe.id}')
     root = tool.ROOT
     if recipe.owner == 'fpgatool':
         return [str(root/'test.sh'), *names], root
@@ -347,7 +364,7 @@ def validate_evidence(tool, recipe, check, directory, row, verify_file):
     text = log.read_text(errors='replace')
     successful_transcript(text)
     common = {'kind','log','argv','status'}
-    if check in NATIVE and NATIVE[check][0] == recipe.id:
+    if check in NATIVE and native_target_matches(recipe, check):
         require(row['kind'] == 'native' and set(row) - common == {'tests'}, 'incomplete native evidence schema')
         argv, _ = native_invocation(tool, recipe, check)
         require(row['argv'] == normalized_argv(tool, argv), 'native invocation differs from registered suite')

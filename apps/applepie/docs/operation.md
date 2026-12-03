@@ -18,21 +18,70 @@
 5. Local agent requests and capture activity appear in the app status line; a red **CAPTURING** banner appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at its selected preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
 6. A.P.P.L.E.P.I.E. creates no TCP or HTTP listener and never streams video or uploads images. PGC may send one explicitly authorized JPEG as a ChatGPT image attachment using the normal conversation channel; that is the only intended external image transmission.
 
-## Local Unix socket (protocol version 2)
+## Local Unix socket (protocol version 3)
 
-Socket: `~/Library/Application Support/APPLEPIE/capture.sock` (0600) in a private (0700) app data directory. Its `capture.lock` file prevents two running app instances from replacing the same listener. Only a connecting process with the same Unix user ID is served. Each connection handles exactly one request and then closes. Client request must end in a newline, be no larger than 4096 bytes, and arrive within five seconds. Capture is independently bounded by a 20-second timeout.
+The socket lives at `~/Library/Application Support/APPLEPIE/capture.sock` (0600)
+in a private directory (0700). Only the app's Unix user can connect.
+Send one JSON object followed by a newline per connection, up to 4096 bytes.
+Replies contain `ok` and `version`, with `code` and `error` on failure.
+Unknown request fields are rejected.
 
-Request:
+Every request includes `version: 3`, `command` and a stable PGC `session`.
+The session and T3 `thread_id` use the same 128-byte ASCII identifier format.
+The T3 `display_name` is nonblank UTF-8 of at most 128 bytes without control
+characters. T3 metadata is for display and is supplied by cooperative clients.
 
-```json
-{"version":2,"command":"capture","camera":"board","session":"83a276118d7867c4","request_id":"optional-safe-id"}
-```
+| Command | Additional fields | Successful reply |
+| --- | --- | --- |
+| `checkout` | `checkout_id` (client-generated random UUID), `checkout_epoch` from status, `thread_id`, `display_name`, optional `ticket` | `lease_token` or a FIFO `ticket` |
+| `status` | None | `lease_status` with authorization, checkout epoch, owner display metadata, waiting count, unresolved-operation state and overdue state when the current deadline is known |
+| `refresh` | `ticket` | Same ticket, without claiming a lease or changing FIFO position |
+| `cancel` | `ticket` | Ticket cancelled |
+| `check_in` | `lease_token` | Lease releases after any active operation finishes |
+| `begin_operation` | `lease_token`, increasing positive integer `sequence`, `budget_seconds` (1–3600) | `operation_token` |
+| `finish_operation` | `lease_token`, `operation_token` | Matching operation retired |
+| `capture` | `lease_token`, `camera` (`board` or `monitor`) | JPEG reference and capture metadata |
 
-Only `board` and `monitor` are accepted. The required `session` field is the validated PGC routing identifier, limited to 128 ASCII characters. It must match the session explicitly granted by the operator. No caller-supplied output path, arbitrary device ID, file management command, or network address is allowed. Unknown request keys are rejected. On success, the app returns one newline-terminated JSON object containing `ok`, `version`, `camera`, `filename`, `captured_at`, `width`, `height`, `byte_count`, and `sha256`. On failure, it returns `ok:false`, `code`, and `error`. JPEG bytes are **not** placed inside JSON.
+Use **Authorize Hardware Checkout** to open the queue before a client arrives.
+Keep the same private `checkout_id` across retries and send the issued ticket
+when polling for checkout. Give every new checkout a fresh random ID.
+Retired IDs are rejected for the lifetime of the current broker process.
+After a restart, read status and use the new checkout epoch and a fresh ID.
+Refresh a waiting ticket before its 30-second expiry. Start a fresh checkout
+if the ticket expires. The existing per-session camera grant, per-camera allowlist
+and macOS permission also apply to `capture`. Automated capture stops and
+drains any stream it opens before releasing the interlock. An existing
+matching operator preview can supply the frame and stays active. If cleanup
+cannot be confirmed, the operation remains unresolved. Version 1 and 2
+capture callers receive `lease_required` and must upgrade before they can capture.
+
+Start hardware work only after admission and at most once per sequence. A
+retry of an active sequence must use the original budget and returns its
+original token while the budget is valid. At the monotonic deadline, status
+reports `operation_overdue: true` and admission retries return
+`ok: false` with code `operation_overdue`. That reply includes the original
+operation token solely so the client can report verified completion. A
+finished sequence cannot be admitted again. The client
+must bound the entire operation from the original admission attempt, including
+transport drain, and send `finish_operation` only after it has confirmed
+the operation and any child or device work have stopped. A lost socket,
+deadline, check-in, or authorization revocation cannot confirm quiescence.
+Persistent hardware modifications still require separate operator permission.
+
+Before acknowledging admission, the broker creates the private, empty
+`operation-unresolved` interlock beside the socket. After restart, old
+credentials and authorization are gone and the interlock blocks all checkout.
+To reconcile an orphaned operation, quit the broker and independently verify
+that the old client, any child processes, and device activity have stopped.
+Then remove only `operation-unresolved` from the app data directory, relaunch,
+and explicitly authorize again. The socket has no reconciliation command.
+
+A successful capture returns `camera`, `filename`, `captured_at`, `width`,
+`height`, `byte_count` and `sha256`. JPEG bytes stay on disk.
 
 Captures are saved under `~/Library/Application Support/APPLEPIE/captures/`, directory mode 0700, generated `board-UUID.jpg` or `monitor-UUID.jpg` filenames, file mode 0600. A 16 MiB maximum JPEG size is enforced. Images older than ten minutes are cleared on the next successful capture, but their metadata remains permanently in the private `capture-history.jsonl` history unless explicitly removed outside the app. The PGC client checks the returned path, owner, size, JPEG signature, and SHA-256 and then places the verified bytes into the existing image attachment pipeline. Responses already staged for browser delivery are kept in memory across delivery retries, so capture is not repeated.
 
-PGC syntax once the PGC source integration is loaded/restarted:
+PGC syntax once the PGC client implements protocol v3:
 
 ```json
 {"session":"<current-PGC-routing-id>","id":"inspect-board","tool":"camera","camera":"board"}
@@ -46,10 +95,49 @@ If the app is closed, Camera permission is denied, the chosen webcam disconnects
 - [ ] With both webcams connected, verify they appear separately, assign `board` and `monitor`, relaunch, and verify mappings persist.
 - [ ] Start each preview and confirm the physical instrument in each; manually capture both, inspect actual JPEG dimensions and content, and check the red capture indicator.
 - [ ] Unplug/replug one USB webcam: expect a disconnected state, unchanged mapping, and restoration on reappearance without accidental remapping.
-- [ ] With automation locked, send a `camera` request: expect `unattended_access_inactive` or `camera_not_allowed`, no image. Allow one role, select the requesting PGC session, and grant five minutes; expect one real JPEG attachment and a persistent history entry. Confirm a different routing session or disallowed camera is denied, and the six-hour option never exceeds six hours.
+- [ ] With camera automation locked and a valid hardware lease, send a `camera` request and expect a camera authorization error with no image. Allow one role, select the requesting PGC session, and grant five minutes; expect one real JPEG attachment and a persistent history entry. Confirm a different routing session or disallowed camera is denied, and the six-hour option never exceeds six hours.
 - [ ] Revoke during a capture and verify it is cancelled. Confirm expiry and app relaunch re-lock automation.
 - [ ] Confirm no Camera permission is requested by Terminal or PGC; no hardware bitstream or firmware is modified.
 
 ## Known software-vs-physical boundary
 
 The Swift app and the mock socket/PGC integration compile and have automated tests. The operator's two physical webcams and TCC approval are needed to prove on-device previews, actual supported resolution selection, macOS AVFoundation still-photo delivery, and real ChatGPT image upload. A green software test is not a claim that physical capture has been qualified.
+
+## Combined resource lease policy
+
+`CombinedResourceLeasePolicy` is the in-memory ApplePieCore policy for a
+single broker of the Basys 3 and the mapped cameras. The broker serializes calls
+and uses elapsed monotonic time. Each cooperative client supplies a stable key
+across retries. The existing camera policy still applies to automated capture.
+The broker keeps lease and operation handles private when projecting status
+for other clients.
+Persistent changes require separate operator authorization.
+
+- **AUTHORIZE** enables checkout in advance. A repeated AUTHORIZE during the
+  same grant leaves the idle timer as it was. Authorization expires at one
+  continuous hour with no owner, active operation, or live ticket. Becoming
+  empty starts a fresh interval. Status polls observe deadlines without
+  extending them, including when the last ticket expired between calls.
+- **Request** checks out a free resource for the head of the FIFO or returns a
+  ticket. The head has exclusive checkout priority once the resource is free
+  and claims it on its next request. This keeps an unclaimed handoff subject to
+  ticket expiry. A queued retry refreshes the same ticket in place for 30
+  seconds. At the exact deadline the ticket expires, and a new request joins
+  the tail. Cancel removes only the matching live ticket. An owner's retry
+  returns its existing lease generation and preserves its checkout time.
+- **Begin operation** requires the current lease and a positive budget of up
+  to one hour. The broker must choose the budget for the specific operation
+  and enforce the returned deadline using the same injected clock origin. Only
+  one operation may be active. At ten
+  minutes from checkout, a live waiter stops further admissions for the owner.
+  A waiter arriving later triggers the same rule immediately. If the queue
+  clears before the operation completes, the tenure rule allows the owner to
+  continue. Check-in stops admissions immediately and waits for any active
+  operation to finish before releasing the resource. Finishing requires the
+  matching operation handle and confirmation that physical work has stopped.
+  Even after a missed deadline, the policy holds exclusivity until completion.
+- **Revoke** disables admissions and clears the queue immediately. Any active
+  operation drains before the old lease is released, even if the operator
+  authorizes again in the meantime. A restart starts unauthorized with a fresh
+  generation namespace and an empty queue. The broker must confirm any work
+  from the old process has stopped before serving new checkouts.
