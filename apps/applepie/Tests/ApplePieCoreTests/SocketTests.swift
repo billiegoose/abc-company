@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import ApplePieCore
 
-@Test func localSocketHandlesMockCaptureAndRejectsInvalidRequests() async throws {
+@Test func localSocketGatesMockCaptureAndRejectsInvalidRequests() async throws {
     let temporary = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: temporary) }
     let socketURL = temporary.appendingPathComponent("lab.sock")
@@ -21,8 +21,15 @@ import Testing
     #expect(overlong.code == "request_too_large")
     let response = try LocalCaptureClient.request(.init(camera: .board, session: "root-session"), socketURL: socketURL)
     #expect(response.ok == false)
-    #expect(response.code == "test_capture_denied")
-    #expect(response.camera == .board)
+    #expect(response.code == "lease_required")
+    let client = TestClient(socketURL: socketURL, session: "root-session")
+    #expect(try client.checkout().code == "unauthorized")
+    await server.leases.authorize()
+    let lease = try #require(client.checkout().leaseToken)
+    #expect(try client.send("capture", ["lease_token": UUID().uuidString, "camera": "board"]).code == "stale_lease")
+    let capture = try client.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
+    #expect(capture.code == "test_capture_denied")
+    #expect(capture.camera == .board)
     let invalid = try LocalCaptureClient.sendRaw(
         Data(#"{"version":2,"camera":"board","command":"delete","session":"root-session"}"#.utf8) + Data([10]),
         socketURL: socketURL
@@ -32,7 +39,12 @@ import Testing
         Data(#"{"version":2,"camera":"monitor","command":"capture","session":"root-session","path":"../../secret"}"#.utf8) + Data([10]),
         socketURL: socketURL
     )
-    #expect(traversal.code == "invalid_request")
+    #expect(traversal.code == "lease_required")
+    #expect(try client.send("capture", ["lease_token": lease.uuidString, "camera": "board", "path": "../../secret"]).code == "invalid_request")
+    #expect(try client.send("status", ["version": 999]).code == "unsupported_version")
+    #expect(try client.send("status", ["version": true]).code == "invalid_request")
+    #expect(try client.send("checkout", ["thread_id": "thread", "display_name": String(repeating: "é", count: 65)]).code == "invalid_metadata")
+    #expect(try LocalCaptureClient.sendRaw(Data("{bad json\n".utf8), socketURL: socketURL).code == "invalid_request")
     var attributes = stat()
     #expect(lstat(socketURL.path, &attributes) == 0)
     #expect(attributes.st_mode & mode_t(0o777) == mode_t(0o600))
@@ -47,4 +59,135 @@ import Testing
     let server = LocalCaptureSocket(socketURL: path) { _ in .failure("denied", "Denied") }
     #expect(throws: LocalSocketError.self) { try server.start() }
     #expect(try String(contentsOf: path, encoding: .utf8) == "important")
+}
+
+private struct TestClient: Sendable {
+    let socketURL: URL
+    let session: String
+    let checkoutID = UUID()
+
+    func send(_ command: String, _ fields: [String: Any] = [:]) throws -> CaptureResponse {
+        var request: [String: Any] = ["version": 3, "command": command, "session": session]
+        request.merge(fields) { _, override in override }
+        return try LocalCaptureClient.sendRaw(JSONSerialization.data(withJSONObject: request) + Data([10]),
+                                              socketURL: socketURL)
+    }
+
+    func checkout(ticket: UUID? = nil) throws -> CaptureResponse {
+        var fields = ["checkout_id": checkoutID.uuidString, "thread_id": session, "display_name": "Thread \(session)"]
+        fields["ticket"] = ticket?.uuidString
+        return try send("checkout", fields)
+    }
+}
+
+private final class TestTime: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seconds = 0
+
+    func set(_ seconds: Int) { lock.withLock { self.seconds = seconds } }
+    func now() -> Duration { lock.withLock { .seconds(seconds) } }
+}
+
+@Test func concurrentCheckoutPreservesFIFOAndQueueLiveness() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let a = TestClient(socketURL: url, session: "a")
+    let b = TestClient(socketURL: url, session: "b")
+    let c = TestClient(socketURL: url, session: "c")
+    let d = TestClient(socketURL: url, session: "d")
+    async let aReply = Task.detached { try a.checkout() }.value
+    async let bReply = Task.detached { try b.checkout() }.value
+    let (first, second) = try await (aReply, bReply)
+    #expect([first, second].filter { $0.leaseToken != nil }.count == 1)
+    let (holder, queued, grant, queuedReply) = first.leaseToken != nil
+        ? (a, b, first, second) : (b, a, second, first)
+    let lease = try #require(grant.leaseToken)
+    let ticket = try #require(queuedReply.ticket)
+    #expect(try holder.checkout().leaseToken == lease)
+    #expect(try TestClient(socketURL: url, session: holder.session).checkout().code == "stale_lease")
+    let cTicket = try #require(c.checkout().ticket)
+    let dTicket = try #require(d.checkout().ticket)
+    #expect(try c.send("refresh", ["ticket": ticket.uuidString]).code == "stale_ticket")
+    #expect(try queued.send("check_in", ["lease_token": lease.uuidString]).code == "stale_lease")
+    #expect(try c.send("status").leaseStatus?.owner?.threadID == holder.session)
+    #expect(try c.send("status").leaseToken == nil)
+
+    time.set(20)
+    #expect(try c.send("refresh", ["ticket": cTicket.uuidString]).ticket == cTicket)
+    #expect(try queued.send("refresh", ["ticket": ticket.uuidString]).ticket == ticket)
+    time.set(30)
+    #expect(try d.checkout(ticket: dTicket).code == "stale_ticket")
+    #expect(try holder.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try c.send("refresh", ["ticket": cTicket.uuidString]).ticket == cTicket)
+    #expect(try c.checkout(ticket: cTicket).ticket == cTicket)
+    let next = try #require(queued.checkout(ticket: ticket).leaseToken)
+    #expect(try queued.checkout(ticket: ticket).leaseToken == next)
+    #expect(try c.send("cancel", ["ticket": cTicket.uuidString]).ok)
+    #expect(try c.checkout(ticket: cTicket).code == "stale_ticket")
+    #expect(try holder.send("check_in", ["lease_token": lease.uuidString]).code == "stale_lease")
+}
+
+@Test func unresolvedOperationBlocksHandoffAndSurvivesBrokerRestart() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let marker = dir.appendingPathComponent("operation-unresolved")
+    let time = TestTime()
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+
+    let a = TestClient(socketURL: url, session: "a")
+    let b = TestClient(socketURL: url, session: "b")
+    let lease = try #require(a.checkout().leaseToken)
+    var begin: [String: Any] = ["lease_token": lease.uuidString, "sequence": 1, "budget_seconds": 1]
+    let token = try #require(a.send("begin_operation", begin).operationToken)
+    #expect(try a.send("begin_operation", begin).operationToken == token)
+    #expect(try a.send("finish_operation", ["lease_token": lease.uuidString, "operation_token": UUID().uuidString]).code == "stale_operation")
+    time.set(601)
+    let ticket = try #require(b.checkout().ticket)
+    #expect(try a.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try b.checkout(ticket: ticket).ticket == ticket)
+    #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
+
+    let finish = ["lease_token": lease.uuidString, "operation_token": token.uuidString]
+    #expect(try a.send("finish_operation", finish).ok)
+    let bLease = try #require(b.checkout(ticket: ticket).leaseToken)
+    #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": token.uuidString]).code == "stale_operation")
+    begin["lease_token"] = bLease.uuidString
+    let bToken = try #require(b.send("begin_operation", begin).operationToken)
+    let bFinish = ["lease_token": bLease.uuidString, "operation_token": bToken.uuidString]
+    #expect(try b.send("finish_operation", bFinish).ok)
+    #expect(try b.send("finish_operation", bFinish).ok)
+    #expect(try b.send("begin_operation", begin).code == "operation_already_completed")
+    begin["sequence"] = 2
+    let unresolved = try #require(b.send("begin_operation", begin).operationToken)
+    #expect(try Data(contentsOf: marker).isEmpty)
+    server.stop()
+
+    let restarted = LocalCaptureSocket(socketURL: url) { _ in .failure("unexpected", "Unexpected capture") }
+    try restarted.start()
+    defer { restarted.stop() }
+    #expect(try a.send("status").leaseStatus?.authorized == false)
+    #expect(try a.send("status").leaseStatus?.operationUnresolved == true)
+    await restarted.leases.authorize()
+    #expect(try a.checkout().code == "operation_unresolved")
+    #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": unresolved.uuidString]).code == "stale_lease")
+    // Simulate the operator verifying physical quiescence and clearing the interlock offline.
+    restarted.stop()
+    try FileManager.default.removeItem(at: marker)
+    let reconciled = LocalCaptureSocket(socketURL: url) { _ in .failure("unexpected", "Unexpected capture") }
+    try reconciled.start()
+    defer { reconciled.stop() }
+    #expect(try a.checkout().code == "unauthorized")
+    await reconciled.leases.authorize()
+    #expect(try a.checkout().leaseToken != nil)
 }

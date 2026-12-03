@@ -1,0 +1,199 @@
+import Darwin
+import Foundation
+
+/// Socket credentials never leave this actor except in replies to their holder.
+public actor LocalLeaseCoordinator {
+    private struct Waiter {
+        let token = UUID()
+        let checkoutID: UUID
+        let handle: CombinedResourceLeasePolicy.Ticket
+    }
+
+    private struct Owner {
+        let token = UUID()
+        let checkoutID: UUID
+        let claimedTicket: UUID?
+        let handle: CombinedResourceLeasePolicy.Lease
+        let display: LeaseDisplay
+    }
+
+    private struct Work {
+        let token = UUID()
+        let handle: CombinedResourceLeasePolicy.Operation
+        let sequence: Int?
+        let budget: Int
+    }
+
+    private let policy: CombinedResourceLeasePolicy
+    private let marker: URL
+    private var waiters: [String: Waiter] = [:]
+    private var owner: Owner?
+    private var work: Work?
+    private var completed: Work?
+
+    public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil) {
+        marker = socketURL.deletingLastPathComponent().appendingPathComponent("operation-unresolved")
+        policy = now.map { CombinedResourceLeasePolicy(now: $0) } ?? CombinedResourceLeasePolicy()
+    }
+
+    public func authorize() { policy.authorize() }
+    public func revoke() { policy.revoke() }
+
+    func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+        let status = policy.status()
+        if owner?.handle != status.owner {
+            owner = nil
+            completed = nil
+        }
+        waiters = waiters.filter { status.waitingClients.contains($0.key) }
+        do {
+            switch request.command {
+            case .status:
+                var reply = CaptureResponse.leaseReply()
+                reply.leaseStatus = LeaseStatus(authorized: status.authorized, owner: owner?.display,
+                                               waitingCount: status.waitingClients.count,
+                                               operationUnresolved: work != nil || markerExists)
+                return reply
+            case .checkout:
+                return try checkout(request)
+            case .refresh, .cancel:
+                guard let waiter = waiters[request.session], waiter.token == request.ticket,
+                      request.command == .refresh ? policy.refresh(waiter.handle) : policy.cancel(waiter.handle) else {
+                    throw CombinedResourceLeasePolicy.Denial.staleTicket
+                }
+                if request.command == .cancel { waiters.removeValue(forKey: request.session) }
+                var reply = CaptureResponse.leaseReply()
+                if request.command == .refresh { reply.ticket = waiter.token }
+                return reply
+            default:
+                guard let owner, owner.handle.client == request.session, owner.token == request.lease else {
+                    throw CombinedResourceLeasePolicy.Denial.staleLease
+                }
+                switch request.command {
+                case .checkIn:
+                    guard policy.checkIn(owner.handle) else { throw CombinedResourceLeasePolicy.Denial.staleLease }
+                    return .leaseReply()
+                case .beginOperation:
+                    guard let sequence = request.sequence, let budget = request.budget else {
+                        return failure("invalid_request", "Supply an operation sequence and budget")
+                    }
+                    if let existing = work, existing.sequence == sequence {
+                        guard existing.budget == budget else {
+                            return failure("invalid_sequence", "A retry must use the original budget")
+                        }
+                        var reply = CaptureResponse.leaseReply()
+                        reply.operationToken = existing.token
+                        return reply
+                    }
+                    if completed?.sequence == sequence {
+                        return failure("operation_already_completed", "This sequence has already finished")
+                    }
+                    guard sequence > (completed?.sequence ?? 0) else {
+                        return failure("invalid_sequence", "Use an increasing operation sequence within this lease")
+                    }
+                    let admitted = try begin(owner, sequence: sequence, budget: budget)
+                    var reply = CaptureResponse.leaseReply()
+                    reply.operationToken = admitted.token
+                    return reply
+                case .finishOperation:
+                    if completed?.token == request.operation { return .leaseReply() }
+                    guard let work, work.sequence != nil, work.token == request.operation else {
+                        return failure("stale_operation", "Supply the operation token admitted under this lease")
+                    }
+                    try finish(work)
+                    return .leaseReply()
+                case .capture:
+                    guard let camera = request.camera else { return failure("invalid_request", "Supply a camera") }
+                    let admitted = try begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
+                    let result = await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
+                    try finish(admitted)
+                    return result.withVersion(LeaseRequest.version)
+                default:
+                    return failure("unsupported_command", "Unsupported lease command")
+                }
+            }
+        } catch let denial as CombinedResourceLeasePolicy.Denial {
+            switch denial {
+            case .unauthorized: return failure("unauthorized", "Ask the operator to authorize checkout")
+            case .staleTicket: return failure("stale_ticket", "Request a new checkout without the expired or invalid ticket")
+            case .staleLease: return failure("stale_lease", "Supply the current lease token and its session")
+            case .yielding: return failure("lease_yielding", "This lease is draining for check-in or FIFO handoff")
+            case .operationInProgress: return failure("operation_in_progress", "The active operation must finish first")
+            case .invalidOperationBudget: return failure("invalid_budget", "Supply a budget of one to 3600 seconds")
+            }
+        } catch {
+            return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+        }
+    }
+
+    private func checkout(_ request: LeaseRequest) throws -> CaptureResponse {
+        // A marker without matching in-process work can only be resolved by the operator.
+        guard work != nil || !markerExists else {
+            return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+        }
+        guard let checkoutID = request.checkoutID, let display = request.display else {
+            return failure("invalid_request", "Supply checkout identity and display metadata")
+        }
+        var reply = CaptureResponse.leaseReply()
+        let waiter = waiters[request.session]
+        if let waiter, waiter.checkoutID != checkoutID {
+            throw CombinedResourceLeasePolicy.Denial.staleTicket
+        }
+        if let owner, owner.handle.client == request.session, owner.checkoutID != checkoutID {
+            throw CombinedResourceLeasePolicy.Denial.staleLease
+        }
+        if let ticket = request.ticket, waiter?.token != ticket {
+            guard let owner, owner.handle.client == request.session, owner.claimedTicket == ticket,
+                  policy.retryCheckout(owner.handle) else { throw CombinedResourceLeasePolicy.Denial.staleTicket }
+            reply.leaseToken = owner.token
+            return reply
+        }
+        switch try policy.request(client: request.session, claiming: request.ticket == nil ? nil : waiter?.handle) {
+        case .checkedOut(let handle):
+            if owner?.handle != handle {
+                owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: display)
+                completed = nil
+            }
+            waiters.removeValue(forKey: request.session)
+            reply.leaseToken = owner?.token
+        case .queued(let handle):
+            let entry = waiter.flatMap { $0.handle == handle ? $0 : nil } ?? Waiter(checkoutID: checkoutID, handle: handle)
+            waiters[request.session] = entry
+            reply.ticket = entry.token
+        }
+        return reply
+    }
+
+    private var markerExists: Bool {
+        var attributes = stat()
+        return lstat(marker.path, &attributes) == 0 || errno != ENOENT
+    }
+
+    private func begin(_ owner: Owner, sequence: Int?, budget: Int) throws -> Work {
+        let handle = try policy.beginOperation(using: owner.handle, budget: .seconds(budget))
+        let fd = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else {
+            let code = errno
+            policy.finishOperation(handle)
+            throw LocalSocketError.systemCall("create operation interlock", code)
+        }
+        Darwin.close(fd)
+        let admitted = Work(handle: handle, sequence: sequence, budget: budget)
+        work = admitted
+        return admitted
+    }
+
+    private func finish(_ finished: Work) throws {
+        // Only called after the cooperative executor confirms quiescence.
+        guard unlink(marker.path) == 0 || errno == ENOENT else {
+            throw LocalSocketError.systemCall("clear operation interlock", errno)
+        }
+        policy.finishOperation(finished.handle)
+        work = nil
+        if finished.sequence != nil { completed = finished }
+    }
+
+    private func failure(_ code: String, _ message: String) -> CaptureResponse {
+        .failure(code, message).withVersion(LeaseRequest.version)
+    }
+}

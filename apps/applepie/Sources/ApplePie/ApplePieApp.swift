@@ -176,13 +176,13 @@ private struct AutomationPanel: View {
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Picker("Requesting PGC session", selection: $lab.selectedSession) {
-                    Text("Awaiting a PGC camera request").tag(Optional<String>.none)
+                    Text("Awaiting a PGC checkout request").tag(Optional<String>.none)
                     ForEach(lab.knownSessions, id: \.self) { session in
                         Text(session).tag(Optional(session))
                     }
                 }
                 .frame(maxWidth: 540)
-                Text("Only the selected session receives the grant")
+                Text("Camera access applies to the selected session")
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 24) {
@@ -205,6 +205,7 @@ private struct AutomationPanel: View {
                 .frame(maxWidth: 260)
                 Button("Authorize Unattended Capture") { lab.beginUnattendedAccess(minutes: grantMinutes) }
                     .disabled(lab.selectedSession == nil || !CameraRole.allCases.contains(where: { lab.configuration.mapping(for: $0).automationAllowed }))
+                Button("Authorize Hardware Checkout") { lab.authorizeCheckout() }
                 Button("Revoke Now") { lab.revokeUnattendedAccess() }
                 Spacer()
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -212,7 +213,7 @@ private struct AutomationPanel: View {
                         Text("● \(lab.grantedSession ?? "?") GRANTED until \(expiry.formatted(date: .omitted, time: .standard))")
                             .foregroundStyle(.red).font(.headline.monospaced())
                     } else {
-                        Text("AUTOMATION LOCKED")
+                        Text("CAMERA AUTOMATION LOCKED")
                             .foregroundStyle(.secondary).font(.headline.monospaced())
                     }
                 }
