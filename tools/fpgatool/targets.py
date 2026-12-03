@@ -4,6 +4,7 @@ import json
 
 from build_manifest import (Attempt, ManifestError, digest, file_identity, reserve_attempt,
                             resolved_recipe, source_files, source_identity)
+from netlist_compression import capture_reservation, compress_retained_netlists
 from recipes import WORKSPACE, RecipeError, discover_recipes, preparation_command
 
 
@@ -81,6 +82,7 @@ def build_target(tool, args):
         elif not recipe.entry.resolve().is_relative_to(tool.ROOT.resolve()):
             raise RecipeError(f'{recipe.id}: direct source must be visible to fpgatool container')
         options = effective_options(recipe, tool)
+        reservation = capture_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
         directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
         attempt = Attempt(directory, WORKSPACE, recipe, args.target, options)
     except (RecipeError, ManifestError, OSError) as exc:
@@ -126,8 +128,7 @@ def build_target(tool, args):
             raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
         raise
     attempt.finish()
-    from netlist_compression import compress_retained_netlists
-    compress_retained_netlists(directory)
+    compress_retained_netlists(directory, reservation)
     print(f'✓ Built {result}', flush=True)
     return result
 

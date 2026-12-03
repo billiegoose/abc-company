@@ -4,7 +4,6 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 import time
 import sys
@@ -174,7 +173,8 @@ def aggregate(rows, empty='not-applicable'):
     return 'passed' if all(s == 'passed' for s in states) else 'pending'
 
 
-def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None):
+def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
+                capacity_owner_sha256=None):
     workspace = tool.ROOT.parent.parent
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
@@ -193,7 +193,8 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                 if existing is None:
                     capacity_check()
                     require(build, 'no build attempt supplied')
-                    bit = targets.build_target(tool, Namespace(target=recipe.id, board=recipe.board))
+                    bit = targets.build_target(tool, Namespace(target=recipe.id, board=recipe.board,
+                                                                capacity_owner_sha256=capacity_owner_sha256))
                     manifest = bit.parent/'build-manifest.json'
                 else:
                     manifest = existing
@@ -267,13 +268,13 @@ def capacity_guard(owner_sha256):
 
     This is not automatic host-wide accounting or a grant of a reservation.
     """
-    from storage_policy import load_policy
-    root = Path.home()/'.yardmaster/resources/abc-company/build-capacity.lock'
-    owner = root/'owner.txt'
-    require(isinstance(owner_sha256, str) and re.fullmatch(r'[0-9a-f]{64}', owner_sha256),
+    from storage_policy import load_policy, read_capacity_owner
+    require(isinstance(owner_sha256, str),
             'supply the SHA-256 of the operator-held, capacity-admitted owner.txt')
-    require(root.is_dir() and not root.is_symlink() and owner.is_file() and not owner.is_symlink() and sha256(owner) == owner_sha256,
-            'shared build-capacity lease missing or changed')
+    try:
+        read_capacity_owner(owner_sha256)
+    except (OSError, ValueError) as exc:
+        raise QualificationError(str(exc)) from exc
     policy = load_policy()
     require(shutil.disk_usage(Path.home()).free >= policy['minimum_host_free_bytes'], 'host free-space reserve breached')
 
@@ -285,7 +286,9 @@ def matrix(tool, args):
     rows = []
     for recipe in recipes:
         try:
-            path, result = qualify_one(tool, recipe, existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None, capacity_check=lambda: capacity_guard(owner))
+            path, result = qualify_one(tool, recipe,
+                                       existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None,
+                                       capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner)
             rows.append({'target': recipe.id, 'record': str(path), 'build': result['build']['status'],
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:

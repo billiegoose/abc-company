@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from storage_policy import load_policy
+from storage_policy import build_reservation
 
 # Yosys and nextpnr emit their creator before the module dictionary. The
 # raster mapping transforms preserve this header. Timing reports also end
@@ -45,9 +45,17 @@ def metadata(path, info):
             info.st_flags & ~COMPRESSED, acl, xattrs)
 
 
-def compress_one(path, applesauce, owner, allowance, floor):
-    from qualification import capacity_guard
+def capture_reservation(workspace, owner_sha256=None):
+    if sys.platform == 'darwin':
+        try:
+            return build_reservation(workspace, owner_sha256)
+        except (OSError, ValueError):
+            # Report the missing reservation only if compression would run.
+            pass
+    return None
 
+
+def compress_one(path, applesauce, reservation):
     original = path.lstat()
     if (not stat.S_ISREG(original.st_mode) or original.st_nlink != 1
             or original.st_flags & COMPRESSED or not original.st_size):
@@ -59,9 +67,7 @@ def compress_one(path, applesauce, owner, allowance, floor):
     # The staged copy and Apple's compressed encoding can coexist. Round up
     # and allow for filesystem metadata. Copies are processed sequentially.
     required = 2 * max(original.st_size, allocated(original)) + 1024**2
-    capacity_guard(owner)
-    if required > allowance or shutil.disk_usage(path.parent).free - required < floor:
-        raise ValueError(f'needs {required} bytes of reserved scratch space')
+    reservation.check_scratch(path.parent, required)
     expected = metadata(path, original)
     if b'com.apple.ResourceFork' in expected[-1]:
         raise ValueError('existing resource fork')
@@ -85,12 +91,12 @@ def compress_one(path, applesauce, owner, allowance, floor):
         if (current.st_dev, current.st_ino, current.st_ctime_ns) != (
                 original.st_dev, original.st_ino, original.st_ctime_ns):
             raise ValueError('original changed during compression')
-        capacity_guard(owner)
+        reservation.check_scratch(path.parent, 0)
         os.replace(copy, path)
     print(f'Compressed {path.name}: {allocated(original)} → {allocated(compressed)} allocated bytes', flush=True)
 
 
-def compress_attempt(directory):
+def compress_attempt(directory, reservation):
     if sys.platform != 'darwin':
         return
     generated = directory/'pipelinec'
@@ -99,11 +105,8 @@ def compress_attempt(directory):
     applesauce = shutil.which('applesauce')
     if applesauce is None:
         raise ValueError('install applesauce with brew install Dr-Emann/homebrew-tap/applesauce')
-    owner = os.environ.get('FPGATOOL_CAPACITY_OWNER_SHA256')
-    allowance = int(os.environ.get('FPGATOOL_COMPRESSION_SCRATCH_BYTES', '0'))
-    if allowance <= 0:
-        raise ValueError('set FPGATOOL_COMPRESSION_SCRATCH_BYTES from the build capacity reservation')
-    floor = load_policy()['minimum_host_free_bytes']
+    if reservation is None:
+        raise ValueError('no measurable admitted scratch space in this build capacity lease')
     for root, dirs, names in os.walk(generated, followlinks=False):
         dirs[:] = sorted(name for name in dirs if name != 'cache' and not name.startswith('.compress-'))
         for name in sorted(names):
@@ -111,13 +114,13 @@ def compress_attempt(directory):
             if path.suffix not in ('.json', '.il', '.rtlil'):
                 continue
             try:
-                compress_one(path, applesauce, owner, allowance, floor)
+                compress_one(path, applesauce, reservation)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print(f'fpgatool: could not compress {path}: {exc}', file=sys.stderr)
 
 
-def compress_retained_netlists(directory):
+def compress_retained_netlists(directory, reservation):
     try:
-        compress_attempt(directory)
+        compress_attempt(directory, reservation)
     except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
         print(f'fpgatool: skipping netlist compression: {exc}', file=sys.stderr)

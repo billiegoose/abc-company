@@ -71,19 +71,17 @@ The original inventory exceeded the superseded 40 GB total cap. Task 2 subsequen
 On macOS APFS, successful `./fpga build` runs compress retained implementation
 netlists with [Applesauce](https://github.com/dr-emann/applesauce). Install it with
 `brew install Dr-Emann/homebrew-tap/applesauce`. Include temporary copies in the
-build's existing peak capacity reservation and pass both values to the build:
+build's existing peak capacity reservation. In the admitted `owner.txt` JSON
+record, use `"decision": "admitted"`, the absolute worktree path in
+`workspace`, and the measured host availability and admitted peak in
+`host_available_bytes` and `peak_bytes`. Keep the rest of the admission
+record described above. Builds use the matching reservation automatically.
+`./fpga qualify` passes its existing verified lease identity to its build.
 
-```bash
-owner="$HOME/.yardmaster/resources/abc-company/build-capacity.lock/owner.txt"
-export FPGATOOL_CAPACITY_OWNER_SHA256="$(shasum -a 256 "$owner" | cut -d ' ' -f 1)"
-# Example allowance in bytes. Use the scratch allowance admitted for this build.
-export FPGATOOL_COMPRESSION_SCRATCH_BYTES=1200000000
-./fpga build --target raster-engine
-```
-
-The scratch allowance must cover twice the larger of the logical and allocated
-size of the largest netlist, plus 1 MiB. Files are staged and verified one at a
-time after the build finishes. The host free-space floor still applies. A
+Each copy must fit within the unspent peak on the measured host volume and
+above its free-space floor. The required space is twice the larger of the
+logical and allocated size of the netlist, plus 1 MiB. Files are staged and verified one at a
+time after the build finishes. A
 successful replacement preserves the file's path, bytes, owner, mode, ACL,
 application attributes and access and modification timestamps. The build prints
 the allocated bytes before and after each replacement. A failed compression
