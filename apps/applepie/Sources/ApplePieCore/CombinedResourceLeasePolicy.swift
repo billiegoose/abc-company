@@ -159,6 +159,17 @@ public final class CombinedResourceLeasePolicy {
 
     public func beginOperation(using lease: Lease, budget: Duration) throws -> Operation {
         let time = now()
+        try checkOperationAdmission(using: lease, budget: budget, at: time)
+        let admitted = Operation(id: issueTicket(), deadline: time + budget)
+        operation = admitted
+        return admitted
+    }
+
+    func checkOperationAdmission(using lease: Lease, budget: Duration) throws {
+        try checkOperationAdmission(using: lease, budget: budget, at: now())
+    }
+
+    private func checkOperationAdmission(using lease: Lease, budget: Duration, at time: Duration) throws {
         reconcile(at: time)
         guard authorized else { throw Denial.unauthorized }
         guard let owner, owner == lease else { throw Denial.staleLease }
@@ -167,9 +178,6 @@ public final class CombinedResourceLeasePolicy {
         guard budget > .zero, budget <= Self.maximumOperationBudget else {
             throw Denial.invalidOperationBudget
         }
-        let admitted = Operation(id: issueTicket(), deadline: time + budget)
-        operation = admitted
-        return admitted
     }
 
     @discardableResult

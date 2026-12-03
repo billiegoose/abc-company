@@ -33,10 +33,15 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     private let acceptQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.accept")
     private let clientQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.client", attributes: .concurrent)
 
-    public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil,
-                handler: @escaping Handler) {
+    public convenience init(socketURL: URL, now: (@Sendable () -> Duration)? = nil,
+                            handler: @escaping Handler) {
+        self.init(socketURL: socketURL, now: now, markerLookup: LocalLeaseCoordinator.markerExists, handler: handler)
+    }
+
+    init(socketURL: URL, now: (@Sendable () -> Duration)?, markerLookup: @escaping @Sendable (URL) -> Bool,
+         handler: @escaping Handler) {
         self.socketURL = socketURL
-        self.leases = LocalLeaseCoordinator(socketURL: socketURL, now: now)
+        self.leases = LocalLeaseCoordinator(socketURL: socketURL, now: now, markerLookup: markerLookup)
         self.handler = handler
     }
 
@@ -102,6 +107,7 @@ public final class LocalCaptureSocket: @unchecked Sendable {
             listeningFD = acceptFD
             lockFD = guardFD
             Darwin.close(fd)
+            Task { [leases] in await leases.checkStartupInterlock() }
             acceptQueue.async { [weak self] in
                 defer { Darwin.close(acceptFD) }
                 self?.acceptLoop(fd: acceptFD)
