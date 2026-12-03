@@ -15,6 +15,7 @@ public struct LeaseStatus: Codable, Equatable, Sendable {
     public let owner: LeaseDisplay?
     public let waitingCount: Int
     public let operationUnresolved: Bool
+    public let operationOverdue: Bool?
 }
 
 struct LeaseRequest: Sendable {

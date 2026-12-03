@@ -125,6 +125,7 @@ private final class TestTime: @unchecked Sendable {
     time.set(30)
     #expect(try d.checkout(ticket: dTicket).code == "stale_ticket")
     #expect(try holder.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try holder.checkout().code == "checkout_retired")
     #expect(try c.send("refresh", ["ticket": cTicket.uuidString]).ticket == cTicket)
     #expect(try c.checkout(ticket: cTicket).ticket == cTicket)
     let next = try #require(queued.checkout(ticket: ticket).leaseToken)
@@ -132,6 +133,12 @@ private final class TestTime: @unchecked Sendable {
     #expect(try c.send("cancel", ["ticket": cTicket.uuidString]).ok)
     #expect(try c.checkout(ticket: cTicket).code == "stale_ticket")
     #expect(try holder.send("check_in", ["lease_token": lease.uuidString]).code == "stale_lease")
+    #expect(try queued.send("check_in", ["lease_token": next.uuidString]).ok)
+    #expect(try queued.checkout().code == "checkout_retired")
+    #expect(try queued.send("status").leaseStatus?.owner == nil)
+    let fresh = TestClient(socketURL: url, session: queued.session)
+    let freshLease = try #require(fresh.checkout().leaseToken)
+    #expect(freshLease != next)
 }
 
 @Test func unresolvedOperationBlocksHandoffAndSurvivesBrokerRestart() async throws {
@@ -150,16 +157,26 @@ private final class TestTime: @unchecked Sendable {
     let lease = try #require(a.checkout().leaseToken)
     var begin: [String: Any] = ["lease_token": lease.uuidString, "sequence": 1, "budget_seconds": 1]
     let token = try #require(a.send("begin_operation", begin).operationToken)
-    #expect(try a.send("begin_operation", begin).operationToken == token)
+    let retry = try a.send("begin_operation", begin)
+    #expect(retry.ok && retry.operationToken == token)
+    #expect(try a.send("status").leaseStatus?.operationOverdue == false)
+    time.set(1)
+    let overdue = try a.send("begin_operation", begin)
+    #expect(!overdue.ok && overdue.code == "operation_overdue" && overdue.operationToken == token)
+    #expect(try a.send("status").leaseStatus?.operationOverdue == true)
+    #expect(try a.send("begin_operation", ["lease_token": lease.uuidString, "sequence": 2, "budget_seconds": 1]).code == "operation_in_progress")
     #expect(try a.send("finish_operation", ["lease_token": lease.uuidString, "operation_token": UUID().uuidString]).code == "stale_operation")
     time.set(601)
     let ticket = try #require(b.checkout().ticket)
     #expect(try a.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try a.checkout().code == "checkout_retired")
+    #expect(try b.send("status").leaseStatus?.waitingCount == 1)
     #expect(try b.checkout(ticket: ticket).ticket == ticket)
     #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
 
     let finish = ["lease_token": lease.uuidString, "operation_token": token.uuidString]
     #expect(try a.send("finish_operation", finish).ok)
+    #expect(try a.checkout().code == "checkout_retired")
     let bLease = try #require(b.checkout(ticket: ticket).leaseToken)
     #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": token.uuidString]).code == "stale_operation")
     begin["lease_token"] = bLease.uuidString
@@ -178,6 +195,7 @@ private final class TestTime: @unchecked Sendable {
     defer { restarted.stop() }
     #expect(try a.send("status").leaseStatus?.authorized == false)
     #expect(try a.send("status").leaseStatus?.operationUnresolved == true)
+    #expect(try a.send("status").leaseStatus?.operationOverdue == nil)
     await restarted.leases.authorize()
     #expect(try a.checkout().code == "operation_unresolved")
     #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": unresolved.uuidString]).code == "stale_lease")

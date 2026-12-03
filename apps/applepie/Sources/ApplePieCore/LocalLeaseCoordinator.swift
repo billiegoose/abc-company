@@ -24,16 +24,28 @@ public actor LocalLeaseCoordinator {
         let budget: Int
     }
 
+    private struct CheckoutKey: Hashable {
+        let session: String
+        let id: UUID
+    }
+
+    private static let checkoutRetryWindow: Duration = .seconds(3600)
+    private let now: @Sendable () -> Duration
     private let policy: CombinedResourceLeasePolicy
     private let marker: URL
     private var waiters: [String: Waiter] = [:]
     private var owner: Owner?
+    private var retiredCheckouts: [CheckoutKey: Duration] = [:]
     private var work: Work?
     private var completed: Work?
 
     public init(socketURL: URL, now: (@Sendable () -> Duration)? = nil) {
         marker = socketURL.deletingLastPathComponent().appendingPathComponent("operation-unresolved")
-        policy = now.map { CombinedResourceLeasePolicy(now: $0) } ?? CombinedResourceLeasePolicy()
+        let clock = ContinuousClock()
+        let origin = clock.now
+        let elapsed: @Sendable () -> Duration = now ?? { origin.duration(to: clock.now) }
+        self.now = elapsed
+        policy = CombinedResourceLeasePolicy(now: elapsed)
     }
 
     public func authorize() { policy.authorize() }
@@ -41,18 +53,26 @@ public actor LocalLeaseCoordinator {
 
     func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
         let status = policy.status()
-        if owner?.handle != status.owner {
-            owner = nil
+        let time = now()
+        retiredCheckouts = retiredCheckouts.filter { $0.value > time }
+        if let owner, owner.handle != status.owner {
+            retireCheckout(owner.checkoutID, session: owner.handle.client)
+            self.owner = nil
             completed = nil
         }
-        waiters = waiters.filter { status.waitingClients.contains($0.key) }
+        let waitingSessions = Set(status.waitingClients)
+        for (session, entry) in waiters where !waitingSessions.contains(session) {
+            retireCheckout(entry.checkoutID, session: session)
+            waiters.removeValue(forKey: session)
+        }
         do {
             switch request.command {
             case .status:
                 var reply = CaptureResponse.leaseReply()
                 reply.leaseStatus = LeaseStatus(authorized: status.authorized, owner: owner?.display,
                                                waitingCount: status.waitingClients.count,
-                                               operationUnresolved: work != nil || markerExists)
+                                               operationUnresolved: work != nil || markerExists,
+                                               operationOverdue: work.map(isOverdue))
                 return reply
             case .checkout:
                 return try checkout(request)
@@ -61,7 +81,10 @@ public actor LocalLeaseCoordinator {
                       request.command == .refresh ? policy.refresh(waiter.handle) : policy.cancel(waiter.handle) else {
                     throw CombinedResourceLeasePolicy.Denial.staleTicket
                 }
-                if request.command == .cancel { waiters.removeValue(forKey: request.session) }
+                if request.command == .cancel {
+                    retireCheckout(waiter.checkoutID, session: request.session)
+                    waiters.removeValue(forKey: request.session)
+                }
                 var reply = CaptureResponse.leaseReply()
                 if request.command == .refresh { reply.ticket = waiter.token }
                 return reply
@@ -72,6 +95,7 @@ public actor LocalLeaseCoordinator {
                 switch request.command {
                 case .checkIn:
                     guard policy.checkIn(owner.handle) else { throw CombinedResourceLeasePolicy.Denial.staleLease }
+                    retireCheckout(owner.checkoutID, session: request.session)
                     return .leaseReply()
                 case .beginOperation:
                     guard let sequence = request.sequence, let budget = request.budget else {
@@ -81,9 +105,7 @@ public actor LocalLeaseCoordinator {
                         guard existing.budget == budget else {
                             return failure("invalid_sequence", "A retry must use the original budget")
                         }
-                        var reply = CaptureResponse.leaseReply()
-                        reply.operationToken = existing.token
-                        return reply
+                        return admissionReply(existing)
                     }
                     if completed?.sequence == sequence {
                         return failure("operation_already_completed", "This sequence has already finished")
@@ -91,10 +113,7 @@ public actor LocalLeaseCoordinator {
                     guard sequence > (completed?.sequence ?? 0) else {
                         return failure("invalid_sequence", "Use an increasing operation sequence within this lease")
                     }
-                    let admitted = try begin(owner, sequence: sequence, budget: budget)
-                    var reply = CaptureResponse.leaseReply()
-                    reply.operationToken = admitted.token
-                    return reply
+                    return admissionReply(try begin(owner, sequence: sequence, budget: budget))
                 case .finishOperation:
                     if completed?.token == request.operation { return .leaseReply() }
                     guard let work, work.sequence != nil, work.token == request.operation else {
@@ -106,7 +125,9 @@ public actor LocalLeaseCoordinator {
                     guard let camera = request.camera else { return failure("invalid_request", "Supply a camera") }
                     let admitted = try begin(owner, sequence: nil, budget: Int(CaptureProtocol.captureTimeout))
                     let result = await capture(.init(version: LeaseRequest.version, camera: camera, session: request.session))
+                    let overdue = isOverdue(admitted)
                     try finish(admitted)
+                    if overdue { return failure("operation_overdue", "Capture exceeded its admitted budget") }
                     return result.withVersion(LeaseRequest.version)
                 default:
                     return failure("unsupported_command", "Unsupported lease command")
@@ -115,7 +136,7 @@ public actor LocalLeaseCoordinator {
         } catch let denial as CombinedResourceLeasePolicy.Denial {
             switch denial {
             case .unauthorized: return failure("unauthorized", "Ask the operator to authorize checkout")
-            case .staleTicket: return failure("stale_ticket", "Request a new checkout without the expired or invalid ticket")
+            case .staleTicket: return failure("stale_ticket", "Request a new checkout with a fresh checkout_id and no ticket")
             case .staleLease: return failure("stale_lease", "Supply the current lease token and its session")
             case .yielding: return failure("lease_yielding", "This lease is draining for check-in or FIFO handoff")
             case .operationInProgress: return failure("operation_in_progress", "The active operation must finish first")
@@ -134,21 +155,31 @@ public actor LocalLeaseCoordinator {
         guard let checkoutID = request.checkoutID, let display = request.display else {
             return failure("invalid_request", "Supply checkout identity and display metadata")
         }
+        let key = CheckoutKey(session: request.session, id: checkoutID)
         var reply = CaptureResponse.leaseReply()
         let waiter = waiters[request.session]
+        if let owner, owner.handle.client == request.session {
+            guard owner.checkoutID == checkoutID else { throw CombinedResourceLeasePolicy.Denial.staleLease }
+            if let ticket = request.ticket, owner.claimedTicket != ticket {
+                throw CombinedResourceLeasePolicy.Denial.staleTicket
+            }
+            if retiredCheckouts[key] == nil && policy.retryCheckout(owner.handle) {
+                reply.leaseToken = owner.token
+                return reply
+            }
+            retireCheckout(checkoutID, session: request.session)
+        }
+        if retiredCheckouts[key] != nil {
+            if request.ticket != nil { throw CombinedResourceLeasePolicy.Denial.staleTicket }
+            return failure("checkout_retired", "Start a new checkout with a fresh checkout_id")
+        }
         if let waiter, waiter.checkoutID != checkoutID {
             throw CombinedResourceLeasePolicy.Denial.staleTicket
         }
-        if let owner, owner.handle.client == request.session, owner.checkoutID != checkoutID {
-            throw CombinedResourceLeasePolicy.Denial.staleLease
-        }
         if let ticket = request.ticket, waiter?.token != ticket {
-            guard let owner, owner.handle.client == request.session, owner.claimedTicket == ticket,
-                  policy.retryCheckout(owner.handle) else { throw CombinedResourceLeasePolicy.Denial.staleTicket }
-            reply.leaseToken = owner.token
-            return reply
+            throw CombinedResourceLeasePolicy.Denial.staleTicket
         }
-        switch try policy.request(client: request.session, claiming: request.ticket == nil ? nil : waiter?.handle) {
+        switch try policy.request(client: request.session, claiming: waiter?.handle) {
         case .checkedOut(let handle):
             if owner?.handle != handle {
                 owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: display)
@@ -161,6 +192,23 @@ public actor LocalLeaseCoordinator {
             waiters[request.session] = entry
             reply.ticket = entry.token
         }
+        return reply
+    }
+
+    private func retireCheckout(_ id: UUID, session: String) {
+        let key = CheckoutKey(session: session, id: id)
+        retiredCheckouts[key] = now() + Self.checkoutRetryWindow
+    }
+
+    private func isOverdue(_ work: Work) -> Bool {
+        now() >= work.handle.deadline
+    }
+
+    private func admissionReply(_ work: Work) -> CaptureResponse {
+        var reply = isOverdue(work)
+            ? failure("operation_overdue", "The budget has elapsed. Use this token only to report verified completion.")
+            : CaptureResponse.leaseReply()
+        reply.operationToken = work.token
         return reply
     }
 
