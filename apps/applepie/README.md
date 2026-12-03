@@ -40,3 +40,7 @@ No background recording, remote server, cloud video stream, or FPGA programming 
 For protocol details, safety rules, limitations, and physical qualification steps, see [engineering operation notes](docs/operation.md). The [implementation brief](docs/implementation-brief.md) remains the original specification.
 
 On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and capture-history log from `~/Library/Application Support/A-LIAR/` into its new private `~/Library/Application Support/APPLEPIE/` directory, without overwriting newer settings. The old directory and any old JPEGs remain in place for recovery; the prior unattended session grant is deliberately not transferred.
+
+## Icon credit
+
+<a href="https://www.flaticon.com/free-icons/pie" title="pie icons">Pie icons created by Magnific - Flaticon</a>
