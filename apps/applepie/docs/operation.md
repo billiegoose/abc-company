@@ -161,13 +161,19 @@ Persistent changes require separate operator authorization.
 
 ## Compact workbench
 
-Board and monitor previews stack on the left; the independently scrolling history
-pane stays visible on the right. Each camera dropdown selects a device and offers **Local only** or **Lease
-photos**. The saved device and lease permission carry over, including local-only
-assignments. **None** clears the role. The highest usable resolution is selected
-for all previews and photos. Click a camera image to start its
-local preview, and use the pause overlay to stop it. The top banner appears whenever
-macOS Camera permission is missing. It does not block FPGA checkout.
+Board and monitor previews stack on the left. The independently scrolling
+history pane stays visible on the right. Each camera dropdown selects a device
+and offers **Local only** or **Lease photos**. The saved device and lease
+permission carry over, including local-only assignments. **None** clears the
+role. Click a camera image to start its local preview and use the pause overlay
+to stop it. The top banner appears whenever macOS Camera permission is missing.
+It does not block FPGA checkout.
+
+The workbench uses the highest resolution the camera advertises within
+APPLEPIE's image limits for both previews and JPEGs. Resolution is automatic by
+design. Older preferences remain in the settings file for compatibility and have
+no effect on capture. If the camera cannot start at the chosen resolution, the
+app reports the failure.
 
 The lease bar uses the combined-resource broker: Authorize Checkout, Revoke,
 current thread, busy/draining and reconciliation states. Its info button shows
