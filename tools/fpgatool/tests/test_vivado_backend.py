@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 import fpgatool
 import targets
-from vivado_backend import COVERAGE, PHASES, Guest, phase_records, stage_rtl, timing_evidence
+from vivado_backend import (
+    COVERAGE, PHASES, Guest, acceptance, phase_records, stage_rtl, timing_evidence,
+)
 
 
 class VivadoBackendTests(unittest.TestCase):
@@ -80,6 +82,18 @@ class VivadoBackendTests(unittest.TestCase):
         self.assertIn('-oStrictHostKeyChecking=yes', argv)
         self.assertEqual(argv[-2], 'vivado@127.0.0.1')
         self.assertIn('cd /dev/shm/abc-attempt', argv[-1])
-        self.assertIn('timeout -k 10 300', argv[-1])
+        self.assertIn('timeout -k 10 600', argv[-1])
         self.assertNotIn('/host workspace', argv[-1])
         self.assertEqual(log.name, 'implement-ssh.log')
+
+    def test_native_bitstream_requires_part_field_and_device_id(self):
+        header = b'b\x00\x0c7a35tcpg236\x00'
+        payload = bytes.fromhex('aa995566 30018001 0362d093')
+        with tempfile.TemporaryDirectory() as directory:
+            bit = Path(directory)/'blink.bit'
+            bit.write_bytes(header + payload)
+            acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)
+            for invalid in (header + payload[:-1], b'wrong-part' + payload):
+                bit.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, 'device identity mismatch'):
+                    acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)

@@ -409,10 +409,13 @@ def check_clock_free(top):
         raise TimingError(f'Clock-free design contains unclassified/stateful cells: {unexpected}')
 
 
-def check_device(path, part):
+def check_device(path, part, *, vivado=False):
     if part != 'xc7a35tcpg236-1':
         raise TimingError(f'No device identity contract for {part}')
     data = Path(path).read_bytes()
     sync = bytes.fromhex('aa995566')
-    if part.encode() not in data[:512] or sync not in data or struct.pack('>II', 0x30018001, 0x0362D093) not in data[data.index(sync):]:
+    # Vivado's tagged part field omits the xc prefix and speed grade.
+    header_part = b'b\x00\x0c7a35tcpg236\x00' if vivado else part.encode()
+    if (header_part not in data[:512] or sync not in data
+            or struct.pack('>II', 0x30018001, 0x0362D093) not in data[data.index(sync):]):
         raise TimingError('Bitstream device identity mismatch')

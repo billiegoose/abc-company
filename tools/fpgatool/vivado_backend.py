@@ -18,8 +18,9 @@ PHASES = ('synthesize', 'constraints', 'optimize', 'place', 'route', 'report')
 REPORTS = ('version.txt', 'phases.tsv', 'timing.tsv', 'pins.rpt', 'clocks.rpt', 'route.rpt',
            'utilization.rpt', 'timing.rpt', 'coverage.rpt', 'drc.rpt', 'synth.dcp',
            'opt.dcp', 'placed.dcp', 'routed.dcp', 'implement.log', 'implement.jou')
-COVERAGE = ('no_clock', 'unconstrained_internal_endpoints', 'multiple_clock', 'generated_clocks',
-            'loops', 'partial_input_delay', 'partial_output_delay', 'no_input_delay', 'no_output_delay')
+COVERAGE = ('no_clock', 'constant_clock', 'pulse_width_clock', 'unconstrained_internal_endpoints',
+            'multiple_clock', 'generated_clocks', 'loops', 'latch_loops', 'partial_input_delay',
+            'partial_output_delay', 'no_input_delay', 'no_output_delay')
 
 
 def timing_evidence(report, coverage):
@@ -135,7 +136,7 @@ class Guest:
     def run(self, argv, log):
         with log.open('ab') as stream, subprocess.Popen(
                 argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
-            deadline = time.monotonic() + 330
+            deadline = time.monotonic() + 630
             try:
                 while True:
                     self.reservation.check_scratch(self.build, 0)
@@ -166,7 +167,7 @@ class Guest:
 
     def batch(self, name):
         command = (f'cd {shlex.quote(self.path)} && umask 077 && ulimit -f 65536 && '
-                   f'timeout -k 10 300 {VIVADO} -mode batch -source {name}.tcl '
+                   f'timeout -k 10 600 {VIVADO} -mode batch -source {name}.tcl '
                    f'-log {name}.log -journal {name}.jou')
         return self.run(self.ssh + [command], self.build/(name+'-ssh.log'))
 
@@ -234,6 +235,6 @@ def run_vivado(tool, build, recipe, attempt, reservation):
 
     def publish():
         bit = build/'output.bit'
-        acceptance.check_device(bit, part)
+        acceptance.check_device(bit, part, vivado=True)
         bit.rename(build/(options['bitstream']+'.bit'))
     attempt.stage('device-identity-and-publish', publish)

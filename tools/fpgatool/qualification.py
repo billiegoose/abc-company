@@ -153,7 +153,11 @@ def build_evidence(tool, recipe, manifest_path):
     bit = verify_file(root, manifest['bitstream'])
     require(bit.name == recipe.implementation.bitstream+'.bit' and manifest['bitstream'] in manifest['artifacts'],
             'unpublished bitstream')
-    acceptance.check_device(bit, tool.board_config(recipe.board)['fpga']['part'])
+    part = tool.board_config(recipe.board)['fpga']['part']
+    if vivado:
+        acceptance.check_device(bit, part, vivado=True)
+    else:
+        acceptance.check_device(bit, part)
     return bit, {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
                  'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
                  'artifact': manifest['bitstream'], 'metrics': metrics,
