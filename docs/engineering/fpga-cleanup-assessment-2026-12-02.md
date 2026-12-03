@@ -44,3 +44,20 @@ Those measurements identify where to investigate further. They do not
 establish reclaimable bytes, and the host and guest measurements overlap.
 No build output, environment, or qualification evidence was removed during
 this assessment.
+
+## Approved cleanup
+
+The operator approved the two exact `pipelinec/` paths above. Under the
+capacity lease, both resolved to their expected locations, had no protected
+registry overlap or tracked files, and had no open files reported by
+`lsof +D`. No build container was running. Both trees were removed. Their
+sibling bitstreams, outer logs, scripts and staged source trees were outside
+the deletion scope. Available space rose from 16,889,416 to 20,839,912 KiB,
+a measured increase of 4.05 GB.
+
+The operator also authorized worktree cleanup. Three merged task worktrees
+(1, 18 and 34) had no local changes, ignored files or open files. They were
+removed with ordinary `git worktree remove` under the capacity lease. Their
+branches and commits remain. Other worktrees had local content, unmerged
+commits or no confirmed completed merge and were kept. The post-cleanup
+measurement was 20,918,472 KiB available (21.42 GB), below the 40 GB target.
