@@ -53,6 +53,8 @@ subprocess arguments, logs, model-visible results and screenshots.
 | `run` | Builds first. Only the resulting volatile load takes admission. |
 | `program-data --live` | `program_live_data` admits before opening the mailbox and holds through the XVC relay, programmer exit, device acknowledgement and mailbox close. |
 | `program-file`, legacy flash index migration, Flash Atlas | `Mailbox` admits before configuring USB and holds through the complete mailbox context, including JTAG SPI reads and writes. |
+| Asgard `mise run fpga` | One admission covers the verified standalone data-flash write and FPGA reset. `--compile-only` stays lease-free. |
+| Asgard live Basys 3 runner | One admission covers volatile loading and the UART session. The 600-second budget includes cleanup. |
 | Raster editor asset publication | A single admission surrounds device detection, mailbox access and any explicitly authorized cold restart. |
 | `qualify-physical` | `qualification_physical.board_lease` admits the authorized batch, including bounded UART, flash-read and human-observation steps. Shared physical adapters also guard direct use. |
 | Build, simulation, software qualification and qualification evidence review | No board access or lease. |

@@ -2,7 +2,6 @@
 """Compile THOR on the host and execute its RED2 graph on a Basys 3."""
 
 import argparse
-import contextlib
 import datetime
 import hashlib
 import json
@@ -21,6 +20,16 @@ from scripts.boards.red2_basys3.burst_monitor import (  # noqa: E402
 )
 from scripts.boards.red2_basys3.host import SerialLink  # noqa: E402
 from scripts.experiments.red2_cfg_pilot.rtl_trace import PortLayout  # noqa: E402
+from scripts.workspace import fpgatool_script  # noqa: E402
+
+sys.path.insert(0, str(fpgatool_script(ROOT).parent))
+from applepie import (  # noqa: E402
+    close_hardware,
+    confirm_cleanup,
+    operation,
+    remaining,
+    run_hardware,
+)
 
 
 def sha(path):
@@ -362,24 +371,30 @@ def main(argv=None):
                 str(args.prepared / "red2_basys3.bit"),
             ]
             record["load_command"] = command
-            with args.log.with_suffix(".load.log").open("x") as log:
-                subprocess.run(
-                    command, stdout=log, stderr=subprocess.STDOUT, check=True
-                )
-            record["loaded_on_board"] = True
-            with contextlib.closing(SerialLink(args.port)) as link:
-                device = Device(hw, layout, link.exchange, transcript)
-                clock = (
-                    hw.LatestFileClockSource(args.clock)
-                    if args.clock
-                    else hw.SystemClockSource()
-                )
-                host = hw.TextRed2IoHost(
-                    stdin=sys.stdin, stdout=sys.stdout, clock=clock
-                )
-                with hw.terminal_input_mode(sys.stdin):
-                    record.update(
-                        execute(
+            with operation(600):
+                with args.log.with_suffix(".load.log").open("x") as log:
+                    run_hardware(command, stdout=log, stderr=subprocess.STDOUT)
+                record["loaded_on_board"] = True
+                remaining(required=True)
+                with close_hardware(SerialLink(args.port)) as link:
+                    uart_timeout = link.timeout
+
+                    def exchange(bits, sequence):
+                        link.timeout = min(uart_timeout, remaining(required=True))
+                        with confirm_cleanup():
+                            return link.exchange(bits, sequence)
+
+                    device = Device(hw, layout, exchange, transcript)
+                    clock = (
+                        hw.LatestFileClockSource(args.clock)
+                        if args.clock
+                        else hw.SystemClockSource()
+                    )
+                    host = hw.TextRed2IoHost(
+                        stdin=sys.stdin, stdout=sys.stdout, clock=clock
+                    )
+                    with hw.terminal_input_mode(sys.stdin):
+                        result = execute(
                             device,
                             codec,
                             image,
@@ -389,7 +404,7 @@ def main(argv=None):
                             max_clocks=args.max_clocks,
                             host=host,
                         )
-                    )
+            record.update(result)
             record.update(
                 packets=device.packets, delivered_run_clocks=device.delivered_run_clocks
             )
@@ -430,7 +445,7 @@ if __name__ == "__main__":
         ValueError,
         RuntimeError,
         TypeError,
-        subprocess.CalledProcessError,
+        subprocess.SubprocessError,
     ) as error:
         print(f"fpga: {error}", file=sys.stderr)
         raise SystemExit(2) from error

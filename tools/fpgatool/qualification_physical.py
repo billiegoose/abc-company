@@ -8,7 +8,7 @@ import re
 import subprocess
 import time
 
-from applepie import (LeaseError, confirm_cleanup, guarded, operation,
+from applepie import (LeaseError, close_hardware, guarded, operation,
                       remaining as broker_remaining, run_hardware)
 from build_manifest import file_identity
 from qualification_checks import QualificationError
@@ -309,15 +309,6 @@ def validate_uart_assertion(evidence):
     return evidence['received_hex'] == UART_PAYLOAD.hex()
 
 
-@contextmanager
-def serial_handle(connection):
-    try:
-        yield connection
-    finally:
-        with confirm_cleanup():
-            connection.close()
-
-
 @guarded()
 def uart_echo(serial, port, deadline):
     deadline = min(deadline, time.monotonic() + broker_remaining())
@@ -333,7 +324,7 @@ def uart_echo(serial, port, deadline):
     remaining = deadline-time.monotonic()
     if remaining < 2:
         raise QualificationError('insufficient authorized time for UART assertion')
-    with serial_handle(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
+    with close_hardware(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
                               timeout=min(1, remaining/2), write_timeout=min(1, remaining/2))) as connection:
         connection.reset_input_buffer()
         if connection.write(payload) != len(payload):
@@ -480,7 +471,7 @@ def uart_font_stimulus(recipe, serial, port, deadline):
         time.sleep(1)
     if deadline-time.monotonic() < 3:
         raise QualificationError('insufficient authorized time after readiness check')
-    with serial_handle(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
+    with close_hardware(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
                               timeout=1, write_timeout=1)) as connection:
         connection.reset_input_buffer()
         written = connection.write(payload)

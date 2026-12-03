@@ -195,7 +195,15 @@ def lease_command(args):
             key = 'lease_token' if args.action == 'check-in' else 'ticket'
             if key not in state:
                 raise LeaseError(f'no local APPLEPIE {args.action} credential for this session')
-            request(session, args.action.replace('-', '_'), **{key: token(state[key])})
+            stale = 'stale_lease' if key == 'lease_token' else 'stale_ticket'
+            try:
+                request(session, args.action.replace('-', '_'), **{key: token(state[key])})
+            except Denied as exc:
+                if exc.code == stale:
+                    state.clear()
+                    state['session'] = session
+                    save()
+                raise
             state.clear()
             state['session'] = session
             save()
@@ -247,6 +255,15 @@ def confirm_cleanup():
     except BaseException:
         mark_uncertain()
         raise
+
+
+@contextmanager
+def close_hardware(handle):
+    try:
+        yield handle
+    finally:
+        with confirm_cleanup():
+            handle.close()
 
 
 @contextmanager

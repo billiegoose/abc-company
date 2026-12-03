@@ -32,10 +32,11 @@ def shift(ftdi, length, tms, tdi):
     Single-clock TMS commands handle arbitrary TMS/TDI changes. Small batches
     keep both MPSSE FIFOs flowing without blocking on unread TDO bytes.
     """
+    remaining(required=True)
     from pyftdi.ftdi import Ftdi
     result = bytearray((length+7)//8)
     for start in range(0, length, 256):
-        remaining()
+        remaining(required=True)
         end = min(start+256, length)
         commands = bytearray()
         for bit in range(start, end):
@@ -107,6 +108,7 @@ class LiveTap:
         return count, bytes(modes), bytes(data), positions
 
     def shift(self, ftdi, length, tms, tdi):
+        remaining(required=True)
         count, modes, data, positions = self.vectors(length, tms, tdi)
         sampled = shift(ftdi, count, modes, data)
         result = bytearray((length+7)//8)

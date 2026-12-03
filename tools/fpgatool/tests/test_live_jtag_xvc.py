@@ -4,6 +4,7 @@ import struct
 import unittest
 from unittest.mock import Mock, patch
 
+from applepie import LeaseError
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay, LiveTap, receive, shift
 
@@ -67,6 +68,15 @@ class LiveJtagTests(unittest.TestCase):
         with self.assertRaisesRegex(FPGAToolError, 'refuses instruction 0x05'):
             LiveTap().vectors(len(modes), pack(modes), pack(data))
 
+    def test_raw_shift_needs_admission_before_any_ftdi_io(self):
+        ftdi = Mock()
+        for send in (shift, LiveTap().shift):
+            with self.subTest(send=send):
+                with self.assertRaisesRegex(LeaseError, 'requires an admitted operation'):
+                    send(ftdi, 1, b'\0', b'\0')
+        ftdi.write_data.assert_not_called()
+        ftdi.read_data_bytes.assert_not_called()
+
     def test_mpsse_bit_order_and_fifo_batches(self):
         try:
             from pyftdi.ftdi import Ftdi
@@ -88,8 +98,9 @@ class LiveJtagTests(unittest.TestCase):
         ftdi.read_data_bytes.side_effect = lambda count, attempt: samples.pop(0)
         modes = [i%3 == 0 for i in range(513)]
         data = [i%5 == 0 for i in range(513)]
-        self.assertEqual(shift(ftdi, 513, pack(modes), pack(data)),
-                         pack([a ^ b for a, b in zip(modes, data)]))
+        with patch('programming.jtag_xvc.remaining', return_value=60):
+            self.assertEqual(shift(ftdi, 513, pack(modes), pack(data)),
+                             pack([a ^ b for a, b in zip(modes, data)]))
         self.assertEqual(sizes, [256, 256, 1])
 
     def test_loopback_protocol_and_tap_resync_without_usb_close(self):

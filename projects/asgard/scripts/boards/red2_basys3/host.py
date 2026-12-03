@@ -85,9 +85,9 @@ class SerialLink:
 
     def __init__(self, port: str, timeout: float = 3):
         self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        self.original = termios.tcgetattr(self.fd)
         self.timeout = timeout
         try:
+            self.original = termios.tcgetattr(self.fd)
             tty.setraw(self.fd)
             attrs = termios.tcgetattr(self.fd)
             attrs[4] = attrs[5] = termios.B115200

@@ -399,6 +399,38 @@ class BrokerTests(unittest.TestCase):
         self.assertNotIn(ticket, output.getvalue())
         self.assertEqual(json.loads(path.read_text()), dict(session='test-session'))
 
+    def test_expired_credentials_can_be_replaced_by_a_new_thread_in_same_epoch(self):
+        for action, field, code in (('check-in', 'lease_token', 'stale_lease'),
+                                    ('cancel', 'ticket', 'stale_ticket')):
+            with self.subTest(action=action):
+                def broker(session, command, **fields):
+                    if command == 'status':
+                        return {'lease_status': {'checkout_epoch': self.epoch}}
+                    if command == 'checkout':
+                        return {field: self.lease}
+                    raise applepie.Denied(code)
+
+                self.request.side_effect = broker
+                with redirect_stdout(io.StringIO()):
+                    applepie.lease_command(Namespace(action='checkout', thread_id='old-thread',
+                                                    display_name='Old thread'))
+                path = next((self.app / 'fpga-sessions').glob('*.json'))
+                old = path.read_bytes()
+                with patch('applepie.request', side_effect=applepie.LeaseError('lost reply')):
+                    with self.assertRaisesRegex(applepie.LeaseError, 'lost reply'):
+                        applepie.lease_command(Namespace(action=action))
+                self.assertEqual(path.read_bytes(), old)
+                with self.assertRaisesRegex(applepie.Denied, code):
+                    applepie.lease_command(Namespace(action=action))
+                with redirect_stdout(io.StringIO()):
+                    applepie.lease_command(Namespace(action='checkout', thread_id='new-thread',
+                                                    display_name='New thread'))
+                state = json.loads(path.read_text())
+                self.assertEqual(state['thread_id'], 'new-thread')
+                self.assertEqual(state['checkout_epoch'], self.epoch)
+                self.assertNotEqual(state['checkout_id'], json.loads(old)['checkout_id'])
+                path.unlink()
+
     def test_timeout_kills_and_reaps_before_returning_unresolved(self):
         self.checkout()
         self.child.pid = 4242
