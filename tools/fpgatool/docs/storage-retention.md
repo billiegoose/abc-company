@@ -72,7 +72,7 @@ On macOS APFS, successful `./fpga build` runs compress retained implementation
 netlists with [Applesauce](https://github.com/dr-emann/applesauce). Install it with
 `brew install Dr-Emann/homebrew-tap/applesauce`. Include temporary copies in the
 build's existing peak capacity reservation. In the admitted `owner.txt` JSON
-record, use `"decision": "admitted"`, the absolute worktree path in
+record, use `"decision": "admitted"`, the resolved absolute worktree path in
 `workspace`, and the measured host availability and admitted peak in
 `host_available_bytes` and `peak_bytes`. Keep the rest of the admission
 record described above. Builds use the matching reservation automatically.
@@ -116,3 +116,12 @@ RTLIL directly at its original path. Its SHA-256 matched the pre-compression
 RTLIL. All seven focused compression tests passed on the macOS host. The
 pinned Linux test runner passed its two portable tests and skipped the five
 Darwin-specific tests.
+
+The review recheck at `a62d639` ran `./fpga qualify --target
+fpgatool/blink --capacity-owner-sha256 "$lease_digest"` using the admitted
+lease record and no compression-specific environment variables. The nested
+build passed and transparently compressed four JSON netlists. They occupied
+2,990,080 allocated bytes in total and all four matched the manifest byte
+counts and SHA-256 digests. The contention test also confirmed that a second
+direct-source build cannot enter the occupied output directory during
+compression.
