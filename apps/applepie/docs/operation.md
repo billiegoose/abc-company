@@ -84,11 +84,22 @@ A successful capture returns `camera`, `filename`, `captured_at`, `width`,
 
 Captures are saved under `~/Library/Application Support/APPLEPIE/captures/`, directory mode 0700, generated `board-UUID.jpg` or `monitor-UUID.jpg` filenames, file mode 0600. A 16 MiB maximum JPEG size is enforced. Images older than ten minutes are cleared on the next successful capture, but their metadata remains permanently in the private `capture-history.jsonl` history unless explicitly removed outside the app. The PGC client checks the returned path, owner, size, JPEG signature, and SHA-256 and then places the verified bytes into the existing image attachment pipeline. Responses already staged for browser delivery are kept in memory across delivery retries, so capture is not repeated.
 
-PGC syntax once the PGC client implements protocol v3:
+Use the PGC protocol v3 client with the
+[explicit FPGA checkout workflow](../../../tools/fpgatool/docs/applepie-lease.md).
+In the abc-company shell, set `PGC_SESSION_ID` to the calling PGC routing ID,
+then run `./fpga lease checkout --thread-id '<T3 thread ID>' --display-name '<T3 thread name>'`.
+If queued, repeat that checkout within 30 seconds or use `./fpga lease cancel`.
+Once APPLEPIE shows the T3 owner and checkout succeeds, make the tool call
+from the same PGC session.
 
 ```json
 {"session":"<current-PGC-routing-id>","id":"inspect-board","tool":"camera","camera":"board"}
 ```
+
+When done, run `./fpga lease check-in` with the same session ID. Capture
+reads the session's current checkout for each call. If the broker restarts,
+is revoked, or expires, have the operator AUTHORIZE again and check out
+before requesting another capture.
 
 If the app is closed, Camera permission is denied, the chosen webcam disconnects, the camera isn't allowlisted, or the client has no valid lease, the request fails without attaching an image. Batch calls can request both roles; PGC's 40 MiB total image limit still applies. The `chatgpt-web` backend supports attachments; the `terminal-browser` backend returns an unsupported-tool error.
 

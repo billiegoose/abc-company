@@ -522,3 +522,45 @@ func checkoutPreservesArrivalOrderAcrossBlockedInterlockLookup(existingHolder: B
         #expect(status.waiters.map(\.threadID) == ["second"])
     }
 }
+
+@Test(.timeLimit(.minutes(1)))
+func liveFIFOTicketDefersIdleExpiryUntilAnHourAfterAbandonment() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _, _ in
+        .failure("unexpected_capture", "This test exercises lease traffic only")
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.checkStartupInterlock()
+    await server.leases.authorize()
+
+    let owner = try TestClient(socketURL: url, session: "owner")
+    let waiter = try TestClient(socketURL: url, session: "waiter")
+    let lease = try #require(owner.checkout().leaseToken)
+    let ticket = try #require(waiter.checkout().ticket)
+    #expect(try owner.send("check_in", ["lease_token": lease.uuidString]).ok)
+
+    for second in stride(from: 25, through: 3625, by: 25) {
+        time.set(second)
+        #expect(try waiter.send("refresh", ["ticket": ticket.uuidString]).ticket == ticket)
+    }
+    let live = await server.leases.operatorStatus()
+    #expect(live.authorized && live.owner == nil && live.idleRemaining == nil)
+    #expect(live.waiters.map(\.threadID) == ["waiter"])
+
+    time.set(3655)
+    let abandoned = await server.leases.operatorStatus()
+    #expect(abandoned.authorized && abandoned.waiters.isEmpty)
+    #expect(abandoned.idleRemaining == .seconds(3600))
+    time.set(7254)
+    #expect(await server.leases.operatorStatus().authorized)
+    time.set(7255)
+    #expect(await !server.leases.operatorStatus().authorized)
+    let fresh = try TestClient(socketURL: url, session: "owner")
+    #expect(try fresh.checkout().code == "unauthorized")
+    await server.leases.authorize()
+    #expect(try fresh.checkout().leaseToken != nil)
+}
