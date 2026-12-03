@@ -55,6 +55,16 @@ sibling bitstreams, outer logs, scripts and staged source trees were outside
 the deletion scope. Available space rose from 16,889,416 to 20,839,912 KiB,
 a measured increase of 4.05 GB.
 
+Owner release for either attempt was not verified before deletion. The
+December 1 closeout identified the attempts as cleanup candidates, and
+the operator approved the exact paths in the Task 41 conversation.
+Neither record establishes that the operator owned the builds or that
+their owner released the trees. The open-file check established that
+the trees were idle at the time of removal. During review, Task 41
+asked the operator to confirm ownership or provide a release record
+and flag any recovery need. Reconciliation is pending. For future
+evictions, record owner release for each path before removing it.
+
 The operator also authorized worktree cleanup. Three merged task worktrees
 (1, 18 and 34) had no local changes, ignored files or open files. They were
 removed with ordinary `git worktree remove` under the capacity lease. Their
