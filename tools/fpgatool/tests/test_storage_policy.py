@@ -71,7 +71,16 @@ class StoragePolicyTests(unittest.TestCase):
 
     def test_every_definitive_bitstream_has_protected_parent(self):
         registry = load_policy()['protected_registry']
-        self.assertEqual(len(registry['definitive_bitstreams']), 4)
+        original_attempts = (
+            'rounded_rdc2_staged_vbi_v1',
+            'runtime_font_cold_seed1_1796071141',
+            'runtime_font_hot_seed4_1796077707',
+            'raster_engine_20261130_234213_8a5aff77',
+        )
+        for attempt in original_attempts:
+            self.assertIn(
+                f'tools/fpgatool/build/basys3/{attempt}/raster-rounded-1080p60-basys3.bit',
+                registry['definitive_bitstreams'])
         for path, digest in registry['definitive_bitstreams'].items():
             self.assertIn(str(Path(path).parent), registry['protected_roots'])
             self.assertRegex(digest, r'^[a-f0-9]{64}$')

@@ -199,8 +199,8 @@ def parse_implementation(raw, backend):
         route = table(data.get('route'), ('seed',))
         seed = integer(route['seed'], 1, 2**31 - 1)
     else:
-        if timing_model != 'pinned-default':
-            fail('rfv2-corrected timing_model is limited to raster-openxc7')
+        if timing_model == 'rfv2-corrected' and synthesis != 'explicit-registers':
+            fail('rfv2-corrected generic implementation requires explicit-registers synthesis')
         if 'transforms' in data:
             fail('fpgatool-openxc7 does not expose transform options')
         if 'route' in data:
@@ -338,6 +338,9 @@ def _read_recipe(path, workspace, owner, name, owner_root):
                 fail('raster-openxc7 requires pixel 148.5 MHz, renderer 74.25 MHz, JTAG DRCK 12 MHz and JTAG UPDATE 12 MHz clock roles')
         elif acceptance.checks:
             fail('fpgatool-openxc7 does not expose structural acceptance checks yet')
+        if backend == 'fpgatool-openxc7' and implementation.timing_model == 'rfv2-corrected':
+            if board != 'basys3' or acceptance.clock_free:
+                fail('corrected timing requires a clocked Basys 3 target')
     elif {'implementation', 'acceptance', 'physical'}.intersection(data):
         fail('simulation recipes cannot declare board implementation, acceptance or physical tests')
     qual = table(data['qualification'], ('checks',), ('fixtures', 'references'))

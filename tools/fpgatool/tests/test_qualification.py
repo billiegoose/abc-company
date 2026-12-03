@@ -418,11 +418,23 @@ class QualificationTests(unittest.TestCase):
         for check, classes in checks.NATIVE_METHODS.items():
             for identity, methods in classes.items():
                 module, name = identity.rsplit('.', 1)
-                root = ROOT/'tests' if module.startswith('test_') else ROOT.parent.parent/'projects/raster-engine'
+                target = checks.NATIVE[check][0]
+                targets = (target,) if isinstance(target, str) else target
+                owners = {target_id.split('/', 1)[0] for target_id in targets}
+                self.assertEqual(len(owners), 1)
+                root = ROOT/'tests' if owners == {'fpgatool'} else ROOT.parent.parent/'projects/raster-engine'
                 source = root/(module.replace('.', '/')+'.py')
                 tree = ast.parse(source.read_text())
                 cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == name)
-                declared = {node.name for node in cls.body if isinstance(node, ast.FunctionDef) and node.name.startswith('test_')}
+                def declared_methods(node):
+                    result = {m.name for m in node.body if isinstance(m, ast.FunctionDef) and m.name.startswith('test_')}
+                    for base in node.bases:
+                        if isinstance(base, ast.Name):
+                            parent = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == base.id), None)
+                            if parent is not None:
+                                result.update(declared_methods(parent))
+                    return result
+                declared = declared_methods(cls)
                 self.assertEqual(declared, set(methods), identity)
         class Example(unittest.TestCase):
             def test_one(self):
@@ -459,7 +471,7 @@ class QualificationTests(unittest.TestCase):
             for argv in (['unrelated','test'],row['argv'][:-1],row['argv']+['--unexpected']):
                 with self.subTest(check=name,argv=argv),self.assertRaisesRegex(q.QualificationError,'native invocation'):
                     checks.validate_evidence(tool,recipe,name,self.root,dict(row,argv=argv),q.verify_file)
-            for output in ('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n', '\n'.join(lines[1:]), '\n'.join([lines[0],*lines]), original.replace(' ... ok',' ...',1), original.replace(' ... ok',' ... skipped',1), original.replace(' ... ok',' ... FAIL',1), original.replace(f'Ran {len(expected)} test',f'Ran {len(expected)+1} test'), original+'OK\n'):
+            for output in ('test_unrelated (other.Test.test_unrelated) ... ok\nRan 1 test in 0s\nOK\n', '\n'.join(lines[1:]), '\n'.join([lines[0],*lines]), original.replace(' ... ok',' ...',1), original.replace(' ... ok',' ... skipped',1), original.replace(' ... ok',' ... FAIL',1), original.replace(f'Ran {len(expected)} tests', f'Ran {len(expected)-1} tests'), original.replace(f'Ran {len(expected)} test', f'Ran {len(expected)+1} test'), original+'OK\n'):
                 log.write_text(output)
                 with self.subTest(check=name,output=output),self.assertRaises(q.QualificationError):
                     checks.validate_evidence(tool,recipe,name,self.root,dict(row,log=file_identity(log,self.root)),q.verify_file)

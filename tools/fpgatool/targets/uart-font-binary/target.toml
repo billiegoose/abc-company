@@ -1,0 +1,45 @@
+schema = 1
+id = "fpgatool/uart-font-binary"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/vga_uart_1920_1080_demo.py"
+inputs = ["tools/fpgatool/examples/vga_uart_1920_1080_demo.py", "tools/fpgatool/examples/hardware", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "explicit-registers"
+bitstream = "vga_uart_1920_1080_demo"
+timing_model = "pinned-default"
+
+[implementation.route]
+seed = 1
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+pixel = 148.5
+
+[qualification]
+checks = ["uart-font-legacy-binary-native"]
+fixtures = ["tools/fpgatool/assets/uart-font-qualification.txt"]
+references = ["tools/fpgatool/docs/non-aa-font-renderer.md", "docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "uart-stimulus"
+kind = "automated"
+assertion = "uart-font-stimulus"
+instructions = "Send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line."
+expected = "All specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception."
+destructive = false
+
+[[physical.tests]]
+id = "monitor-text"
+kind = "vga"
+instructions = "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off)."
+expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; third line contains a leading space followed by ▲▼ (lowercase and U+25A1 omitted). Binary white glyphs; unsupported lowercase ignored. Seven-segment value 2D0A; decimal point off."
+destructive = false

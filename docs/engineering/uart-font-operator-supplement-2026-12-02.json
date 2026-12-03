@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "recorded_at": "2026-12-02T21:51:53.573463+00:00",
+  "operator": "T3 chat operator",
+  "records": [
+    {
+      "target": "fpgatool/uart-font-rfv2",
+      "physical_record": "tools/fpgatool/build/physical-qualification/basys3/batch_20261202_213739_8ee8560b1e8e4cd3bd725f744bf578ae/physical.json",
+      "physical_sha256": "c2715d9a706c8a8996b16db8b8120b10a98956e9dfae30edb18428100955d5ea",
+      "original_status": "passed",
+      "bitstream_sha256": "2ea7aeca12e4c632a6f888b40601302e070e2ab3bb76370b6bde80ab8454d43e",
+      "font_sha256": "5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446",
+      "observation": "I see: ANANA ABC 0123456789; EDIT OK; abc [up arrow] [down arrow] [unsupported character glyph]",
+      "visual_text_verdict": "passed"
+    },
+    {
+      "target": "fpgatool/uart-font-rfv2-packed",
+      "physical_record": "tools/fpgatool/build/physical-qualification/basys3/batch_20261202_214752_f940c0d492c849ee8772ce741bf9f5da/physical.json",
+      "physical_sha256": "76ca81cb5bdc7a67a26a52f7e6382bb8e22c5ee27a4f79e15cc70fd7b04a4124",
+      "original_status": "pending",
+      "bitstream_sha256": "63fe9cdc9047ee4d3dc021c0bae9b2533f5dc88d7e52c185b6463b741304d489",
+      "font_sha256": "5e3dc345ca95d66afc41e7dd3926359390842d6821d07fbedb11b7c09d7fd446",
+      "observation": "yes it looks correct (response to confirmation of matching standard RFV2 text, lowercase abc, both triangles and final unsupported-character glyph)",
+      "visual_text_verdict": "passed"
+    }
+  ],
+  "qualification_note": "Exact runtime fixture maps a,b,c to glyphs 66,67,68 and U+25A1 to fallback glyph 0. Earlier recipe expectation used outdated embedded reference. Original physical records preserved. Packed observation was supplied after recorder exit; no claim of in-session attestation or separately confirmed board diagnostics."
+}

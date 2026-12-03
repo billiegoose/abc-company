@@ -123,6 +123,59 @@ def record_compiler(attempt, compiler):
     attempt.write()
 
 
+def check_rfv2_font_mapping(mapped, width):
+    """Validate the actual mapped RFV2 font RAM write and read connections."""
+    fonts = [(n,c) for n,c in mapped['cells'].items() if c['type'] == 'RAMB36E1' and 'font_v2_memory_clock' in n]
+    if len(fonts) != 1:
+        raise acceptance.TimingError('Expected exactly one RFV2 font BRAM')
+    name, cell = fonts[0]
+    widths = {k:int(cell['parameters'][k],2) for k in ('READ_WIDTH_A','READ_WIDTH_B','WRITE_WIDTH_A','WRITE_WIDTH_B')}
+    # RAMB36 uses the physical 36-bit mode for both logical widths.
+    if widths != {'READ_WIDTH_A':36,'READ_WIDTH_B':36,'WRITE_WIDTH_A':36,'WRITE_WIDTH_B':0}:
+        raise acceptance.TimingError('Unexpected RFV2 font BRAM mode')
+    lanes = {k:len([b for b in cell['connections'][k] if type(b) is int]) for k in ('DIADI','DIPADIP','DOADO','DOPADOP','DOBDO','DOPBDOP')}
+    if lanes['DIADI'] + lanes['DIPADIP'] != width or (width == 36 and lanes['DIPADIP'] != 4):
+        raise acceptance.TimingError('Unexpected RFV2 font write lane count')
+    for data, parity in (('DOADO','DOPADOP'),('DOBDO','DOPBDOP')):
+        if lanes[data] + lanes[parity] < width or (width == 36 and lanes[parity] != 4):
+            raise acceptance.TimingError('Missing RFV2 font read data lanes')
+    return {'cell':name,'logical_width':width,'physical_widths':widths,'connected_lanes':lanes}
+
+
+def generic_route_acceptance(build, recipe):
+    """Recompute the same timing and mapping gates at build and reuse."""
+    top = build/'pipelinec/top'
+    mapped = acceptance.top_module(acceptance.read_json(top/'top.json'))
+    report = acceptance.read_json(top/'timing.json')
+    required = dict(recipe.acceptance.clocks)
+    clock_free = recipe.acceptance.clock_free
+    corrected = recipe.implementation.timing_model == 'rfv2-corrected'
+    if clock_free:
+        acceptance.check_clock_free(mapped)
+    generic = acceptance.generic_clock_resolver(mapped)
+    def resolve(role, mhz, clocks):
+        if role in ('jtag_drck', 'jtag_update'):
+            suffix = '.' + role.removeprefix('jtag_')
+            return sorted(name for name in clocks if name.endswith(suffix) and '.fpgatool_board_basys3_jtag_flash_live_command_' in name)
+        return generic(role, mhz, clocks)
+    matched = acceptance.check_setup(report, required, resolve)
+    if 'jtag_drck' in matched or 'jtag_update' in matched:
+        if not {'jtag_drck', 'jtag_update'} <= matched.keys() or matched['jtag_drck'].rsplit('.',1)[0] != matched['jtag_update'].rsplit('.',1)[0]:
+            raise acceptance.TimingError('JTAG clocks must belong to one command bridge')
+    log = (build/'route.log').read_text()
+    evidence = acceptance.check_route(report, log, acceptance.read_json(top/'routed.json'), clock_free=clock_free)
+    evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log, raster=corrected and 'jtag_drck' in required)
+    evidence['matched_clocks'] = matched
+    evidence['timing_model'] = recipe.implementation.timing_model
+    evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
+    if corrected and any(c['type'] == 'DSP48E1' for c in mapped['cells'].values()):
+        raise acceptance.TimingError('Corrected timing model does not qualify arbitrary DSP usage')
+    if recipe.id in ('fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'):
+        width = 36 if recipe.id.endswith('-packed') else 32
+        evidence['font_bram'] = check_rfv2_font_mapping(mapped, width)
+    return evidence
+
+
 def run_generic_named(tool, build, recipe, attempt):
     """Elaborate/sweep, map, route, accept, pack and publish a generic target."""
     options = attempt.data['options']
@@ -134,6 +187,16 @@ def run_generic_named(tool, build, recipe, attempt):
     prefix = nix_prefix(tool, compiler)
     container = tool.container_design_path
     out = container(build)
+    if options['timing_model'] == 'rfv2-corrected':
+        from build_manifest import file_identity
+        timing = build/'corrected-timingdb'
+        attempt.command(tool, 'timing-database', prefix + ['python3', 'scripts/build_font_v2_timing_db.py', '--output', container(timing)], log_path=build/'timing-database.log')
+        # Retain actual regular files; the generated part alias is a symlink.
+        attempt.data['toolchain']['timing_database'] = [file_identity(timing/name, build) for name in ('chipdb-xc7a50t.bin','timing-audit.json')]
+        attempt.write()
+        prefix = nix_prefix(tool, compiler)
+        # Set after nix develop so the default shell export cannot override it.
+        prefix += ['env', 'FPGA_TOOL_CHIPDB_DIR='+container(timing)]
     part, chipdb = board['fpga']['part'], board['fpga']['chipdb']
     constraints = options['constraints']
     def command(stage, *args):
@@ -146,22 +209,7 @@ def run_generic_named(tool, build, recipe, attempt):
     command('map', out)
     command('route', out, constraints, chipdb, str(options['seed']))
     top = build/'pipelinec/top'
-    def accept():
-        mapped = acceptance.top_module(acceptance.read_json(top/'top.json'))
-        report = acceptance.read_json(top/'timing.json')
-        required = dict(recipe.acceptance.clocks)
-        clock_free = recipe.acceptance.clock_free
-        if clock_free:
-            acceptance.check_clock_free(mapped)
-        matched = acceptance.check_setup(report, required, acceptance.generic_clock_resolver(mapped))
-        log = (build/'route.log').read_text()
-        evidence = acceptance.check_route(report, log, acceptance.read_json(top/'routed.json'), clock_free=clock_free)
-        evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log)
-        evidence['matched_clocks'] = matched
-        evidence['timing_model'] = options['timing_model']
-        evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
-        return evidence
-    record_acceptance(attempt, attempt.stage('acceptance', accept))
+    record_acceptance(attempt, attempt.stage('acceptance', lambda: generic_route_acceptance(build, recipe)))
     command('pack', out, constraints, part)
     def publish():
         bit = top/'top.bit'
