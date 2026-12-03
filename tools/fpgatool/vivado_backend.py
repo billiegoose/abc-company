@@ -96,9 +96,9 @@ def nix_profile(tool):
 
 
 NIX_OFFLINE = ['nix', '--extra-experimental-features', 'nix-command flakes read-only-local-store',
-               '--store', 'local?readonly=true', '--offline',
+               '--store', 'local?read-only=true', '--offline',
                '--option', 'substitute', 'false', '--option', 'max-jobs', '0',
-               '--option', 'builders', '']
+               '--option', 'builders', '', '--option', 'flake-registry', '']
 
 
 def require_nix_closure(tool, build, reservation, podman_volumes, profile):
@@ -115,7 +115,7 @@ def require_nix_closure(tool, build, reservation, podman_volumes, profile):
              'check-profile', profile, *NIX_OFFLINE]
     result = subprocess.run(probe, text=True, capture_output=True, timeout=45)
     path = result.stdout.strip()
-    if result.returncode or not re.fullmatch(r'/nix/store/[0-9a-z]{32}-[^/\s]+', path):
+    if result.returncode or not re.fullmatch(r'/nix/store/[0-9a-z]{32}-[^/\s]+-env', path):
         raise ValueError(f'Vivado Nix profile unavailable: {profile}. Provision it before building. '
                          f'{result.stderr.strip()}')
     return path
