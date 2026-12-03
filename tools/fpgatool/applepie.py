@@ -370,42 +370,55 @@ def guarded(budget=180):
     return decorate
 
 
-def run_hardware(argv, *, deadline=None, check=True, capture_output=False, on_start=None, **kwargs):
+def run_hardware(argv, *, deadline=None, check=True, capture_output=False,
+                 on_start=None, input_data=None, **kwargs):
     """Run a programmer in its own group, killing and reaping it on interruption."""
     with operation():
         remaining(deadline)
         if capture_output:
             kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        child = subprocess.Popen(argv, start_new_session=True, **kwargs)
-        # An interrupted programmer can leave device work underway even
-        # after its host process group has been killed and reaped.
+        if input_data is not None:
+            kwargs['stdin'] = subprocess.PIPE
+        launch_error = None
+        # From launch through reaping, an interruption can leave the child or
+        # its device work active. Popen may be interrupted before it returns a handle.
         with confirm_cleanup():
             try:
-                if on_start is not None:
-                    on_start(child)
-                stdout, stderr = child.communicate(timeout=remaining(deadline))
-            except BaseException:
+                child = subprocess.Popen(argv, start_new_session=True, **kwargs)
+            except (FileNotFoundError, PermissionError) as exc:
+                # POSIX Popen reports these after a failed exec has been reaped.
+                launch_error = exc
+            else:
                 try:
-                    os.killpg(child.pid, signal.SIGKILL)
+                    if on_start is not None:
+                        on_start(child)
+                    stdout, stderr = child.communicate(
+                        input=input_data, timeout=remaining(deadline),
+                    )
+                except BaseException:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    child.wait(timeout=5)
+                    raise
+                finally:
+                    for stream in (child.stdin, child.stdout, child.stderr):
+                        if stream is not None:
+                            stream.close()
+                try:
+                    os.killpg(child.pid, 0)
                 except ProcessLookupError:
                     pass
-                child.wait(timeout=5)
-                raise
-            finally:
-                for stream in (child.stdin, child.stdout, child.stderr):
-                    if stream is not None:
-                        stream.close()
-            try:
-                os.killpg(child.pid, 0)
-            except ProcessLookupError:
-                pass
-            else:
-                os.killpg(child.pid, signal.SIGKILL)
-                raise LeaseError('programmer exited with a child still running')
-        result = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
-        if result.returncode < 0:
-            # A signal can terminate the host while a flash command is still active.
-            mark_uncertain()
+                else:
+                    os.killpg(child.pid, signal.SIGKILL)
+                    raise LeaseError('programmer exited with a child still running')
+                result = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
+                if result.returncode < 0:
+                    # A signal can terminate the host while a flash command is still active.
+                    mark_uncertain()
+        if launch_error is not None:
+            raise launch_error
         if check:
             result.check_returncode()
         return result

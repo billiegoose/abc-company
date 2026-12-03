@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import applepie
 import fpgatool
+from scripts import send_uart
 from programming.live_flash import Mailbox, flash_grant, program_live_data
 from programming.mini_filesystem import JtagSpiFlash
 from examples.hardware.live_flash_protocol import BEGIN, BUSY, GRANTED, MAGIC, READY, RELEASE
@@ -471,6 +472,58 @@ class BrokerTests(unittest.TestCase):
                 self.assertEqual(state['checkout_epoch'], self.epoch)
                 self.assertNotEqual(state['checkout_id'], json.loads(old)['checkout_id'])
                 path.unlink()
+
+    def test_uart_stimulus_denied_before_port_open(self):
+        self.checkout()
+        self.request.side_effect = applepie.Denied('lease_yielding')
+        with patch.object(send_uart, 'os') as serial:
+            with self.assertRaisesRegex(applepie.Denied, 'lease_yielding'):
+                send_uart.send('/dev/mock', b'ABC')
+        serial.open.assert_not_called()
+        self.process.assert_not_called()
+        self.assertFalse(self.lock.exists())
+
+    def test_uart_stimulus_reaps_drain_worker_and_closes_before_finish(self):
+        self.checkout()
+        self.child.pid = 5000
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                self.child.communicate.assert_called_once()
+                serial.close.assert_called_once_with(42)
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        attributes = [0, 0, 0, 0, 0, 0, [0] * send_uart.termios.NCCS]
+        with (patch.object(send_uart.termios, 'tcgetattr', return_value=attributes),
+              patch.object(send_uart.termios, 'tcsetattr'), patch.object(send_uart, 'os') as serial):
+            serial.open.return_value = 42
+            send_uart.send('/dev/mock', b'ABC', delay_ms=10)
+
+        self.assertEqual(self.process.call_args.kwargs['pass_fds'], (42,))
+        self.assertEqual(self.child.communicate.call_args.kwargs['input'], b'ABC')
+        self.assertGreater(self.child.communicate.call_args.kwargs['timeout'], 0)
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
+
+    def test_interrupted_programmer_launch_retains_admission(self):
+        self.checkout()
+        self.process.side_effect = KeyboardInterrupt
+        with redirect_stderr(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            applepie.run_hardware(['loader'])
+        self.process.assert_called_once()
+        self.child.communicate.assert_not_called()
+        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertTrue(self.lock.is_dir())
+
+    def test_definitive_exec_failure_releases_admission(self):
+        self.checkout()
+        self.process.side_effect = FileNotFoundError('no programmer')
+        with self.assertRaisesRegex(FileNotFoundError, 'no programmer'):
+            applepie.run_hardware(['missing-loader'])
+        self.child.communicate.assert_not_called()
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
 
     def test_signal_terminated_programmer_retains_admission(self):
         self.child.returncode = -signal.SIGKILL

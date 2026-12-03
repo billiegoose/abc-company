@@ -245,7 +245,8 @@ physical MMCM behavior, routed timing, VGA voltage, or monitor compatibility.
 ### Read the first hardware fault over USB UART
 
 The engine transmits repeating 115200-baud 8-N-1 diagnostic packets on the
-Basys 3 USB UART. Read them with:
+Basys 3 USB UART. After [APPLEPIE checkout](../../../tools/fpgatool/docs/applepie-lease.md),
+read them with:
 
 ```sh
 python3 fpga/debug.py --port /dev/cu.usbserial-2101837357871 --binary fpga/build/amber-components.bin

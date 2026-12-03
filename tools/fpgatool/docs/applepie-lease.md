@@ -58,6 +58,7 @@ subprocess arguments, logs, model-visible results and screenshots.
 | Asgard Basys 3 UART replay | One bounded admission covers the optional volatile load, per-clock or burst replay, and UART closure. |
 | Asgard Basys 3 diagnostics | Each physical memory or scalar-state diagnostic takes one bounded admission through UART closure. Scalar-state RTL-only checks remain lease-free. |
 | Asgard live Basys 3 runner | One admission covers volatile loading and the UART session. The 600-second budget includes cleanup. |
+| UART test stimulus (`scripts/send_uart.py`) and Raster UART fault capture (`fpga/debug.py`) | Admission precedes UART open and configuration. The sender bounds writes and drain with one worker. The capture bounds reads and restores terminal settings before closing. |
 | Raster editor asset publication | A single admission surrounds device detection, mailbox access and any explicitly authorized cold restart. |
 | `qualify-physical` | `qualification_physical.board_lease` admits the authorized batch, including bounded UART, flash-read and human-observation steps. Shared physical adapters also guard direct use. |
 | Build, simulation, software qualification and qualification evidence review | No board access or lease. |

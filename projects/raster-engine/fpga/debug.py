@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import select
@@ -78,24 +79,47 @@ def compare(record, image):
 
 
 def read_serial(port, seconds):
-    descriptor = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    original = termios.tcgetattr(descriptor)
-    try:
-        tty.setraw(descriptor)
-        attributes = termios.tcgetattr(descriptor)
-        attributes[4] = attributes[5] = termios.B115200
-        attributes[2] |= termios.CLOCAL | termios.CREAD
-        attributes[2] &= ~termios.HUPCL
-        termios.tcsetattr(descriptor, termios.TCSANOW, attributes)
-        data = bytearray()
-        deadline = time.monotonic()+seconds
-        while (remaining := deadline-time.monotonic()) > 0:
-            if select.select([descriptor], [], [], min(remaining, 0.5))[0]:
-                data.extend(os.read(descriptor, 4096))
-        return bytes(data)
-    finally:
-        termios.tcsetattr(descriptor, termios.TCSANOW, original)
-        os.close(descriptor)
+    if not math.isfinite(seconds) or not 0 < seconds <= 3580:
+        raise ValueError('UART capture duration must be greater than zero and at most 3580 seconds')
+    from fpga.workspace import resolve_tool_root
+    tool_root = str(resolve_tool_root())
+    if tool_root not in sys.path:
+        sys.path.insert(0, tool_root)
+    from applepie import confirm_cleanup, operation, remaining
+
+    with operation(math.ceil(seconds) + 20):
+        descriptor = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        original = None
+        try:
+            original = termios.tcgetattr(descriptor)
+            tty.setraw(descriptor)
+            attributes = termios.tcgetattr(descriptor)
+            attributes[4] = attributes[5] = termios.B115200
+            attributes[2] |= termios.CLOCAL | termios.CREAD
+            attributes[2] &= ~termios.HUPCL
+            termios.tcsetattr(descriptor, termios.TCSANOW, attributes)
+            data = bytearray()
+            deadline = time.monotonic() + seconds
+            while (time_left := deadline - time.monotonic()) > 0:
+                wait = min(time_left, remaining(required=True), 0.5)
+                if not select.select([descriptor], [], [], wait)[0]:
+                    continue
+                remaining(required=True)
+                try:
+                    chunk = os.read(descriptor, 4096)
+                except BlockingIOError:
+                    continue
+                if not chunk:
+                    break
+                data.extend(chunk)
+            return bytes(data)
+        finally:
+            with confirm_cleanup():
+                try:
+                    if original is not None:
+                        termios.tcsetattr(descriptor, termios.TCSANOW, original)
+                finally:
+                    os.close(descriptor)
 
 
 def main():
