@@ -29,7 +29,7 @@ def main():
                        env=env, check=True)
         if not shutil.which('ghdl'):
             raise fpgatool.FPGAToolError('GHDL is missing from the simulation shell')
-        command = args[1:] or ['discover', '-s', 'tests', '-v']
+        command = args[1:]
         # The native simulator also caches scalar types: bit extraction would
         # otherwise allocate a new Python class on every simulated cycle.
         bootstrap = '''from functools import lru_cache
@@ -37,7 +37,28 @@ import pypeline as p
 p.make_uint_t = lru_cache(maxsize=None)(p.make_uint_t)
 p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
 import unittest
-unittest.main(module=None)
+'''
+        if command:
+            bootstrap += 'unittest.main(module=None)\n'
+        else:
+            # The qualification suites also import cases discovered from their
+            # original modules. Run those cases once in the general suite.
+            bootstrap += '''
+import sys
+
+def cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+
+discovered = unittest.defaultTestLoader.discover('tests')
+unique = {}
+for test in cases(discovered):
+    unique.setdefault(test.id(), test)
+result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(unique.values()))
+sys.exit(not result.wasSuccessful())
 '''
         return subprocess.call([sys.executable, '-c', bootstrap, *command],
                                cwd=ROOT, env=env)
