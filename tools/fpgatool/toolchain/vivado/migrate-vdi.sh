@@ -26,6 +26,6 @@ test -x "$tools/Vivado/2024.2/bin/vivado"
 umask 077
 # The private host image and private guest mount protect access. Grant read and
 # traversal inside the image because the rootless Podman namespace remaps UIDs.
-mksquashfs "$tools" "$output" -noappend -comp zstd -processors 4 \
+mksquashfs "$tools" "$output" -noappend -comp zstd -Xcompression-level 3 -processors 4 \
     -action 'mode(a+rX)@true'
 unsquashfs -stat "$output"
