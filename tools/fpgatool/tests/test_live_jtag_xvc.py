@@ -55,7 +55,8 @@ class LiveJtagTests(unittest.TestCase):
         split = 7  # First half of the IR was clocked in a previous request.
         a = tap.vectors(split, pack(modes[:split]), pack(data[:split]))
         tail_modes, tail_data = modes[split:], data[split:]
-        with patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d):
+        with (patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d),
+              patch('programming.jtag_xvc.remaining', return_value=60)):
             sampled = tap.shift(Mock(), len(tail_modes), pack(tail_modes), pack(tail_data))
         self.assertEqual(sampled, pack(tail_data))
         self.assertEqual(tap.suppressed, [0x0b])
@@ -94,7 +95,8 @@ class LiveJtagTests(unittest.TestCase):
     def test_loopback_protocol_and_tap_resync_without_usb_close(self):
         engine = Mock()
         engine.controller.ftdi.set_frequency.return_value = 3_000_000
-        with patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d):
+        with (patch('programming.jtag_xvc.shift', side_effect=lambda f, n, m, d: d),
+              patch('programming.jtag_xvc.remaining', return_value=60)):
             with JtagRelay(engine) as relay:
                 with socket.create_connection(('127.0.0.1', relay.port), timeout=2) as client:
                     for part in (b'get', b'info:'):

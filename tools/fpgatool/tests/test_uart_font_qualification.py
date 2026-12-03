@@ -3,7 +3,9 @@ import hashlib
 import sys
 import time
 from pathlib import Path
+from contextlib import nullcontext
 import unittest
+from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import qualification_physical as physical
@@ -14,6 +16,11 @@ from examples.hardware.live_flash_protocol import BEGIN, RELEASE
 
 
 class FontQualificationTests(unittest.TestCase):
+    def setUp(self):
+        fake = patch('applepie.operation', return_value=nullcontext())
+        fake.start()
+        self.addCleanup(fake.stop)
+
     def test_exact_stimulus_and_ready_evidence(self):
         for target in physical.FONT_TARGETS:
             with self.subTest(target=target):

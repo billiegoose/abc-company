@@ -3,14 +3,13 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 import time
-from uuid import uuid4
 
-from build_manifest import file_identity, timestamp
+from applepie import LeaseError, guarded, operation, remaining as broker_remaining, run_hardware
+from build_manifest import file_identity
 from qualification_checks import QualificationError
 
 # A recipe cannot authorize arbitrary firmware that might autonomously write
@@ -170,26 +169,13 @@ def validate_session(session, path, verify_file, read_json):
 
 @contextmanager
 def board_lease(workspace, scope, *, root=None):
-    root = root if root is not None else Path.home()/'.yardmaster/resources/abc-company'
-    root.mkdir(parents=True, exist_ok=True)
-    lock = root/'basys3.lock'
     try:
-        lock.mkdir()
-    except FileExistsError:
-        raise QualificationError(f'Basys 3 is reserved: {lock}') from None
-    owner = lock/'owner.txt'
-    identity = str(uuid4())
-    try:
-        owner.write_text(json.dumps({'lease': identity, 'pid': os.getpid(), 'workspace': str(workspace), 'task': 'physical target qualification',
-                                     'acquired_at': timestamp(), 'scope': scope,
-                                     'release': 'after all physical commands and observations finish'}, indent=2)+'\n')
-        yield
-    finally:
-        # Never remove a replacement owner's lease. A killed process leaves a
-        # directory requiring operator reconciliation, by shared policy.
-        if owner.is_file() and json.loads(owner.read_text()).get('lease') == identity:
-            owner.unlink()
-            lock.rmdir()
+        with operation(scope.get('seconds', 180) + 20, root=root, owner={
+            'workspace': str(workspace), 'task': 'physical target qualification', 'scope': scope,
+        }):
+            yield
+    except LeaseError as exc:
+        raise QualificationError(str(exc)) from None
 
 
 def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_authorization=None, authorize_flash_register=False):
@@ -250,16 +236,18 @@ def validate_configuration(text):
         raise QualificationError('volatile configuration lacks unambiguous FPGA DONE evidence')
 
 
+@guarded()
 def transcript(argv, directory, name, deadline):
     log = directory/(name+'.log')
     remaining = deadline-time.monotonic()
     if remaining <= 0:
         raise QualificationError('physical authorization deadline expired')
     with log.open('x') as stream:
-        subprocess.run(argv, stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=remaining)
+        run_hardware(argv, stdout=stream, stderr=subprocess.STDOUT, deadline=deadline)
     return programmer_text(log.read_text(errors='replace')), file_identity(log, directory)
 
 
+@guarded()
 def load(tool, recipe, bitstream, directory, serial, deadline):
     board = tool.board_config(recipe.board)
     command = tool.openfpgaloader_command(board, bitstream, persistent=False)
@@ -320,7 +308,9 @@ def validate_uart_assertion(evidence):
     return evidence['received_hex'] == UART_PAYLOAD.hex()
 
 
+@guarded()
 def uart_echo(serial, port, deadline):
+    deadline = min(deadline, time.monotonic() + broker_remaining())
     # Associate the selected UART with the same FTDI serial as JTAG. No guessing
     # based on /dev glob order; do not open a different serial device.
     from serial import Serial
@@ -389,6 +379,7 @@ def validate_font_asset(recipe, evidence):
     return True
 
 
+@guarded()
 def read_font_asset(recipe, serial, deadline, *, mailbox_factory=None, flash_factory=None):
     from fpgatool import board_config
     from programming.live_flash import Mailbox
@@ -459,7 +450,9 @@ def validate_font_stimulus(recipe, evidence):
     return evidence['received_hex'] == ''
 
 
+@guarded()
 def uart_font_stimulus(recipe, serial, port, deadline):
+    deadline = min(deadline, time.monotonic() + broker_remaining())
     from serial import Serial
     from serial.tools.list_ports import comports
     matches = [p for p in comports() if p.device == port and p.serial_number == serial and p.vid == 0x0403 and p.pid == 0x6010]

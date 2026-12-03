@@ -13,6 +13,7 @@ from pathlib import Path
 import time
 import zlib
 
+from applepie import remaining
 from fpgatool import FPGAToolError
 
 
@@ -114,6 +115,7 @@ class JtagSpiFlash:
         self._primed = False
 
     def exchange(self, tx: bytes) -> bytes:
+        remaining(required=True)
         if not tx:
             return b''
         # STARTUPE2 consumes the first CCLK pulses after configuration.
@@ -402,9 +404,9 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
             raise FPGAToolError('flash is already granted to another uploader')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        mailbox.send(BEGIN)
-        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
         try:
+            mailbox.send(BEGIN)
+            mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
             fs = MiniFileSystem(JtagSpiFlash(mailbox.engine), start=start, end=size,
                                 sector_size=sector, legacy_start=legacy_start)
             if format_filesystem:
@@ -413,6 +415,8 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
         except BaseException:
             try:
                 mailbox.send(RELEASE)
+                mailbox.wait(lambda s: not s & (GRANTED | BUSY),
+                             'device did not release flash ownership')
             except Exception:
                 pass
             raise

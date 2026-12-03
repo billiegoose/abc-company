@@ -39,17 +39,21 @@ class GeneralLiveTests(unittest.TestCase):
     def test_mailbox_cleanup_does_not_repeat_idle_and_always_closes_usb(self):
         mailbox = Mailbox()
         mailbox.engine = Mock()
-        mailbox.__exit__(None, None, None)
+        mailbox._close()
         mailbox.engine.go_idle.assert_not_called()
         mailbox.engine.sync.assert_called_once_with()
         mailbox.engine.close.assert_called_once_with(freeze=True)
         mailbox.engine.reset_mock()
         mailbox.engine.sync.side_effect = RuntimeError('USB disconnected')
         with self.assertRaisesRegex(RuntimeError, 'USB disconnected'):
-            mailbox.__exit__(None, None, None)
+            mailbox._close()
         mailbox.engine.close.assert_called_once_with(freeze=True)
 
     def setUp(self):
+        self.addCleanup(patch.stopall)
+        patch('applepie.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
+        patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
+        patch.object(fpgatool, 'operation', side_effect=contextlib.nullcontext).start()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.binary = Path(self.tmp.name) / 'arbitrary.bin'

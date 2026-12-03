@@ -1,0 +1,242 @@
+"""Exercise admission and cleanup without opening USB, JTAG or UART."""
+from argparse import Namespace
+from contextlib import redirect_stdout, redirect_stderr
+import io
+import json
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import stat
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+import applepie
+import fpgatool
+from programming.live_flash import Mailbox
+from qualification_physical import board_lease, QualificationError
+
+
+class BrokerTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.app = self.home / 'APPLEPIE'
+        self.app.mkdir(mode=0o700)
+        self.lock = self.home / '.yardmaster/resources/abc-company/basys3.lock'
+        self.bitstream = self.home / 'test.bit'
+        self.bitstream.touch()
+        self.lease, self.work, self.epoch = (str(uuid4()) for _ in range(3))
+        self.env = dict(PGC_SESSION_ID='test-session')
+        for fixture in (patch.dict('os.environ', self.env),
+                        patch('applepie.Path.home', return_value=self.home),
+                        patch('applepie.app_directory', return_value=self.app),
+                        patch.object(fpgatool, 'require_tool', return_value='loader'),
+                        patch('applepie.request', side_effect=self.reply),
+                        patch('applepie.subprocess.Popen'),
+                        patch('applepie.os.killpg', side_effect=ProcessLookupError)):
+            fixture.start()
+            self.addCleanup(fixture.stop)
+        self.request = applepie.request
+        self.process = applepie.subprocess.Popen
+        self.child = self.process.return_value
+        self.child.communicate.return_value = (None, None)
+        self.child.returncode = 0
+
+    def reply(self, session, command, **fields):
+        self.assertEqual(session, 'test-session')
+        if command == 'status':
+            return dict(lease_status=dict(checkout_epoch=self.epoch, authorized=True))
+        if command == 'checkout':
+            self.assertEqual(fields['thread_id'], 'test-thread')
+            self.assertEqual(fields['display_name'], 'Test thread')
+            self.assertEqual(fields['checkout_epoch'], self.epoch)
+            return dict(lease_token=self.lease)
+        self.assertEqual(fields['lease_token'], self.lease)
+        if command == 'begin_operation':
+            return dict(operation_token=self.work)
+        if command == 'finish_operation':
+            self.assertEqual(fields['operation_token'], self.work)
+        return {}
+
+    def checkout(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            applepie.lease_command(Namespace(action='checkout', thread_id='test-thread',
+                                            display_name='Test thread'))
+        self.assertEqual(output.getvalue(), 'Checked out\n')
+        return next((self.app / 'fpga-sessions').glob('*.json'))
+
+    def load(self):
+        with redirect_stdout(io.StringIO()):
+            fpgatool.load_bitstream('basys3', self.bitstream)
+
+    def test_checkout_is_private_and_session_scoped(self):
+        path = self.checkout()
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(path.parent.stat().st_mode), 0o700)
+        self.assertEqual(json.loads(path.read_text())['lease_token'], self.lease)
+        with patch.dict('os.environ', PGC_SESSION_ID='other-session'):
+            with self.assertRaisesRegex(applepie.LeaseError, 'check out'):
+                self.load()
+        state = json.loads(path.read_text())
+        path.write_text(json.dumps(dict(state, session='other-session')))
+        with self.assertRaisesRegex(applepie.LeaseError, 'different session'):
+            self.load()
+        self.process.assert_not_called()
+
+    def test_missing_lease_and_denials_never_spawn_programmer(self):
+        with self.assertRaisesRegex(applepie.LeaseError, 'check out'):
+            self.load()
+        self.request.assert_not_called()
+        self.checkout()
+        for code in ('unauthorized', 'stale_lease', 'lease_yielding'):
+            with self.subTest(code=code):
+                self.request.side_effect = applepie.Denied(code)
+                with self.assertRaisesRegex(applepie.LeaseError, code):
+                    self.load()
+                self.assertFalse(self.lock.exists())
+        self.process.assert_not_called()
+
+    def test_cli_reports_admission_denial_as_command_error(self):
+        error = io.StringIO()
+        with (patch('sys.argv', ['fpga', 'load', str(self.bitstream)]),
+              patch.object(fpgatool, 'require_bitstream', return_value=self.bitstream),
+              redirect_stdout(io.StringIO()), redirect_stderr(error)):
+            self.assertEqual(fpgatool.main(), 1)
+        self.assertIn('check out an APPLEPIE lease', error.getvalue())
+        self.process.assert_not_called()
+
+    def test_unavailable_socket_never_spawns_programmer(self):
+        self.checkout()
+        self.request.side_effect = applepie.Unavailable('APPLEPIE unavailable')
+        with self.assertRaisesRegex(applepie.LeaseError, 'unavailable'):
+            self.load()
+        self.assertFalse(self.lock.exists())
+        self.process.assert_not_called()
+
+    def test_handoff_waits_for_child_close_and_prevents_next_operation(self):
+        draining = False
+        finished = False
+
+        def communicate(*args, **kwargs):
+            nonlocal draining
+            draining = True
+            self.assertGreater(kwargs['timeout'], 0)
+            self.assertTrue(self.lock.is_dir())
+            self.assertFalse(finished)
+            return None, None
+
+        def broker(session, command, **fields):
+            nonlocal finished
+            if command == 'begin_operation' and draining:
+                raise applepie.Denied('lease_yielding')
+            if command == 'finish_operation':
+                self.child.stdout.close.assert_called_once()
+                self.child.stderr.close.assert_called_once()
+                self.assertTrue(self.lock.is_dir())
+                finished = True
+            return self.reply(session, command, **fields)
+
+        self.checkout()
+        self.request.side_effect = broker
+        self.child.communicate.side_effect = communicate
+        self.load()
+        self.assertTrue(finished)
+        self.assertFalse(self.lock.exists())
+        with self.assertRaisesRegex(applepie.LeaseError, 'lease_yielding'):
+            self.load()
+        self.process.assert_called_once()
+
+    def test_finish_follows_mailbox_close_and_lost_completion_keeps_interlock(self):
+        self.checkout()
+        close = Mock()
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                close.assert_called_once()
+                raise applepie.LeaseError('lost reply')
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        with patch.object(Mailbox, '_open'), patch.object(Mailbox, '_close', close):
+            with redirect_stderr(io.StringIO()), self.assertRaisesRegex(applepie.LeaseError, 'lost reply'):
+                with Mailbox():
+                    close.assert_not_called()
+        self.assertTrue(self.lock.exists())
+        with self.assertRaisesRegex(applepie.LeaseError, 'reserved'):
+            self.load()
+        self.process.assert_not_called()
+
+    def test_qualification_excludes_legacy_lock_across_worktrees(self):
+        self.checkout()
+        self.lock.mkdir(parents=True)
+        owner = self.lock / 'owner.txt'
+        owner.write_text('unfamiliar stale lock')
+        with self.assertRaisesRegex(QualificationError, 'reserved'):
+            with board_lease(Path('/other/worktree'), {'seconds': 2}):
+                self.fail('legacy lock bypassed')
+        self.assertEqual(owner.read_text(), 'unfamiliar stale lock')
+        owner.unlink()
+        self.lock.rmdir()
+        with board_lease(Path('/other/worktree'), {'seconds': 2}):
+            self.load()
+        self.assertFalse(self.lock.exists())
+        self.assertEqual([c.args[1] for c in self.request.call_args_list],
+                         ['status', 'checkout', 'begin_operation', 'finish_operation'])
+
+    def test_check_in_and_queue_cancel_clear_private_state(self):
+        path = self.checkout()
+        with redirect_stdout(io.StringIO()):
+            applepie.lease_command(Namespace(action='check-in'))
+        self.assertEqual(json.loads(path.read_text()), dict(session='test-session'))
+        ticket = str(uuid4())
+
+        def broker(session, command, **fields):
+            if command == 'checkout':
+                return dict(ticket=ticket)
+            if command == 'cancel':
+                self.assertEqual(fields, dict(ticket=ticket))
+                return {}
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        output = io.StringIO()
+        with redirect_stdout(output):
+            applepie.lease_command(Namespace(action='checkout', thread_id='test-thread',
+                                            display_name='Test thread'))
+            applepie.lease_command(Namespace(action='cancel'))
+        self.assertNotIn(ticket, output.getvalue())
+        self.assertEqual(json.loads(path.read_text()), dict(session='test-session'))
+
+    def test_timeout_kills_and_reaps_before_returning_unresolved(self):
+        self.checkout()
+        self.child.pid = 4242
+        self.child.communicate.side_effect = subprocess.TimeoutExpired('loader', 1)
+        with redirect_stderr(io.StringIO()), self.assertRaises(subprocess.TimeoutExpired):
+            self.load()
+        applepie.os.killpg.assert_called_once_with(4242, signal.SIGKILL)
+        self.child.wait.assert_called_once_with(timeout=5)
+        self.child.stdout.close.assert_called_once()
+        self.assertTrue(self.lock.is_dir())
+        self.assertNotIn('finish_operation', [c.args[1] for c in self.request.call_args_list])
+
+    def test_wire_uses_version_and_never_displays_error_payload(self):
+        # Exercise the transport saved on the class before setUp installs the broker mock.
+        fake = Mock(spec=socket.socket)
+        fake.__enter__ = Mock(return_value=fake)
+        fake.__exit__ = Mock(return_value=False)
+        fake.recv.return_value = json.dumps(dict(ok=False, version=3, code='stale_lease',
+                                                  error=self.lease)).encode() + b'\n'
+        with patch('applepie.socket.socket', return_value=fake):
+            with self.assertRaisesRegex(applepie.Denied, r'\(stale_lease\)\Z') as error:
+                type(self).wire('test-session', 'check_in', lease_token=self.lease)
+        self.assertNotIn(self.lease, str(error.exception))
+        self.assertEqual(json.loads(fake.sendall.call_args.args[0]),
+                         dict(version=3, session='test-session', command='check_in',
+                              lease_token=self.lease))
+
+    wire = staticmethod(applepie.request)

@@ -4,7 +4,10 @@ The device arbitrates flash ownership and implements its own reload callback.
 PyFtdi owns USB throughout programming; openFPGALoader uses a protected local
 XVC relay. This module has no asset-format, flash-address or video knowledge.
 """
+from contextlib import contextmanager
 import time
+
+from applepie import operation, remaining
 
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay
@@ -18,7 +21,23 @@ class Mailbox:
     def __init__(self, serial=None):
         self.serial = serial
 
+    @contextmanager
+    def _connected(self):
+        with operation():
+            self._open()
+            try:
+                yield self
+            finally:
+                self._close()
+
     def __enter__(self):
+        self._connection = self._connected()
+        return self._connection.__enter__()
+
+    def __exit__(self, *args):
+        return self._connection.__exit__(*args)
+
+    def _open(self):
         try:
             from pyftdi.jtag import JtagEngine
             from pyftdi.bits import BitSequence
@@ -44,18 +63,20 @@ class Mailbox:
             controller = self.engine._ctrl
             # Small JTAG reads otherwise wait for FTDI's default 16 ms USB
             # latency timer. Index scans perform hundreds of these transfers.
+            controller._ftdi.timeouts = (250, 250)
             controller._ftdi.set_latency_timer(1)
             controller.direction = 0xeb
             controller._ftdi.write_data(bytes((Ftdi.SET_BITS_LOW, 0xe8, 0xeb,
                                                Ftdi.SET_BITS_HIGH, 0x00, 0x60)))
             self.engine.reset()  # TAP reset only; never JPROGRAM/FPGA reset.
             self.read()  # Refuse an absent/incompatible bridge before any write.
-        except Exception as exc:
+        except BaseException as exc:
             self.engine.close(freeze=True)
+            if not isinstance(exc, Exception):
+                raise
             raise FPGAToolError(f'cannot access resident live-flash bridge: {exc}') from exc
-        return self
 
-    def __exit__(self, *args):
+    def _close(self):
         # read/send already leave the TAP idle. PyFtdi 0.57.1 rejects the
         # empty TMS sequence produced by a second go_idle() in that state.
         try:
@@ -66,6 +87,7 @@ class Mailbox:
             self.engine.close(freeze=True)
 
     def read(self):
+        remaining(cleanup=True)
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))
         value = int(self.engine.read_dr(64))
         self.engine.go_idle()
@@ -77,6 +99,7 @@ class Mailbox:
         return value >> 32
 
     def send(self, command):
+        remaining(cleanup=command == RELEASE)
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))
         self.engine.write_dr(self.bits((MAGIC << 32) | command, length=64))
         self.engine.go_idle()
@@ -104,22 +127,24 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
     """
     if not binary.is_file() or binary.stat().st_size == 0:
         raise FPGAToolError('live upload requires a nonempty binary file')
-    with mailbox_factory(serial) as mailbox:
+    with operation(), mailbox_factory(serial) as mailbox:
         status = mailbox.read()
         if status & GRANTED:
             raise FPGAToolError('flash is already granted to an uploader; '
                                'finish or abort that upload first')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        mailbox.send(BEGIN)
-        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
         try:
+            mailbox.send(BEGIN)
+            mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
             with relay_factory(mailbox.engine) as relay:
                 program(relay.port)
         except BaseException:
             # Release without activating failed/unverified data.
             try:
                 mailbox.send(RELEASE)
+                mailbox.wait(lambda s: not s & (GRANTED | BUSY),
+                             'device did not release flash ownership')
             except Exception:
                 pass
             raise

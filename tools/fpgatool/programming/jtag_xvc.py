@@ -5,17 +5,20 @@ even with --skip-reset. Its XVC client only closes a socket. Relay those JTAG
 vectors through our existing PyFtdi connection, preserving the physical pins.
 Protocol: https://github.com/Xilinx/XilinxVirtualCable#xvc-10-protocol
 """
+from contextvars import copy_context
 import socket
 import socketserver
 import struct
 import threading
 
+from applepie import remaining
 from fpgatool import FPGAToolError
 
 
 def receive(connection, size):
     data = bytearray()
     while len(data) < size:
+        connection.settimeout(min(10, remaining() or 10))
         part = connection.recv(size-len(data))
         if not part:
             raise EOFError('XVC connection closed')
@@ -32,6 +35,7 @@ def shift(ftdi, length, tms, tdi):
     from pyftdi.ftdi import Ftdi
     result = bytearray((length+7)//8)
     for start in range(0, length, 256):
+        remaining()
         end = min(start+256, length)
         commands = bytearray()
         for bit in range(start, end):
@@ -118,6 +122,7 @@ class JtagRelay:
         self.tap = LiveTap()
 
     def __enter__(self):
+        remaining(required=True)
         owner = self
 
         class Handler(socketserver.BaseRequestHandler):
@@ -157,7 +162,8 @@ class JtagRelay:
         self.engine.sync()
         self.server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
         self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=lambda: self.server.serve_forever(0.05), daemon=True)
+        self.thread = threading.Thread(target=copy_context().run,
+                                       args=(self.server.serve_forever, 0.05), daemon=True)
         self.thread.start()
         return self
 

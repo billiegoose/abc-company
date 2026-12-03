@@ -1,4 +1,5 @@
 """Software-only checks of coordinated font/scene flash publication."""
+from contextlib import nullcontext
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -84,6 +85,9 @@ def pair(name=DEFAULT_FONT.name, text='Hello!'):
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
+        fake = patch('applepie.operation', return_value=nullcontext())
+        fake.start()
+        self.addCleanup(fake.stop)
         self.flash = MemoryFlash()
         self.fs = MiniFileSystem(self.flash,start=0x240000,end=0x400000,sector_size=0x10000,legacy_start=0x220000)
         self.old = pair()

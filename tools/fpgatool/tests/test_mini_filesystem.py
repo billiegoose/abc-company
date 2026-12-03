@@ -231,11 +231,12 @@ class MiniFilesystemTests(unittest.TestCase):
 
     def test_jtag_spi_roundtrip_and_page_boundaries(self):
         engine = FakeJtagEngine()
-        spi = JtagSpiFlash(engine)
-        data = bytes(range(256)) + b'abc'
-        spi.program(START + SECTOR, data)
-        self.assertEqual(engine.commands[0], b'\x05' + bytes(11))
-        self.assertEqual(spi.read(START + SECTOR, len(data)), data)
+        with patch('programming.mini_filesystem.remaining', return_value=60):
+            spi = JtagSpiFlash(engine)
+            data = bytes(range(256)) + b'abc'
+            spi.program(START + SECTOR, data)
+            self.assertEqual(engine.commands[0], b'\x05' + bytes(11))
+            self.assertEqual(spi.read(START + SECTOR, len(data)), data)
         programs = [cmd for cmd in engine.commands if cmd[0] == 0x02]
         self.assertEqual([len(cmd) - 4 for cmd in programs], [252, 4, 3])
         self.assertTrue(all(len(cmd) <= 256 for cmd in engine.commands))
