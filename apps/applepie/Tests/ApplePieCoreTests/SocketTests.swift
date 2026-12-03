@@ -463,3 +463,62 @@ func stalledInterlockLookupLeavesStatusAndRevokeResponsive() async throws {
     #expect(await server.leases.operatorStatus().reconciliationRequired)
     #expect(try String(contentsOf: marker, encoding: .utf8) == "existing interlock")
 }
+
+@Test(.timeLimit(.minutes(1)), arguments: [false, true])
+func checkoutPreservesArrivalOrderAcrossBlockedInterlockLookup(existingHolder: Bool) async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let (lookups, lookupStarted) = AsyncStream<Void>.makeStream()
+    let (arrivals, secondArrived) = AsyncStream<Void>.makeStream()
+    let resumeLookup = DispatchSemaphore(value: 0)
+    defer { resumeLookup.signal() }
+    let server = LocalCaptureSocket(socketURL: url, now: {
+        let instant = time.now()
+        // Only the second checkout enters the coordinator at this clock value.
+        if instant == .seconds(11) { secondArrived.yield() }
+        return instant
+    }, markerLookup: { marker in
+        if time.now() == .seconds(10) {
+            lookupStarted.yield()
+            guard resumeLookup.wait(timeout: .now() + .seconds(10)) == .success else { return true }
+        }
+        return LocalLeaseCoordinator.markerExists(marker)
+    }) { _, _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.checkStartupInterlock()
+    await server.leases.authorize()
+
+    if existingHolder {
+        let holder = try TestClient(socketURL: url, session: "holder")
+        #expect(try holder.checkout().leaseToken != nil)
+    }
+    let first = try TestClient(socketURL: url, session: "first")
+    let second = try TestClient(socketURL: url, session: "second")
+    time.set(10)
+    let firstPending = Task.detached { try first.checkout() }
+    var lookupEvents = lookups.makeAsyncIterator()
+    await lookupEvents.next()
+    time.set(11)
+    let secondPending = Task.detached { try second.checkout() }
+    var arrivalEvents = arrivals.makeAsyncIterator()
+    await arrivalEvents.next()
+    time.set(12)
+    resumeLookup.signal()
+
+    let firstReply = try await firstPending.value
+    let secondReply = try await secondPending.value
+    let status = await server.leases.operatorStatus()
+    #expect(secondReply.ticket != nil && secondReply.leaseToken == nil)
+    if existingHolder {
+        #expect(firstReply.ticket != nil && firstReply.leaseToken == nil)
+        #expect(status.owner?.threadID == "holder")
+        #expect(status.waiters.map(\.threadID) == ["first", "second"])
+    } else {
+        #expect(firstReply.leaseToken != nil && firstReply.ticket == nil)
+        #expect(status.owner?.threadID == "first")
+        #expect(status.waiters.map(\.threadID) == ["second"])
+    }
+}

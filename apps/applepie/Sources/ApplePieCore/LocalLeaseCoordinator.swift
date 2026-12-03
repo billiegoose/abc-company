@@ -36,6 +36,12 @@ public actor LocalLeaseCoordinator {
         let budget: Int
     }
 
+    private struct PendingCheckout {
+        let request: LeaseRequest
+        let revision: Int
+        let reply: CheckedContinuation<CaptureResponse, Error>
+    }
+
     private struct CheckoutKey: Hashable {
         let session: String
         let id: UUID
@@ -48,7 +54,8 @@ public actor LocalLeaseCoordinator {
     private let lookupMarker: @Sendable (URL) -> Bool
     // Unknown is fail-closed until startup or checkout verifies the interlock.
     private var markerBlocked = true
-    private var markerLookup: Task<Bool, Never>?
+    private var markerLookup: Task<Void, Never>?
+    private var pendingCheckouts: [PendingCheckout] = []
     private var markerChanging = false
     private var revocations = 0
     private let checkoutEpoch = UUID()
@@ -80,7 +87,7 @@ public actor LocalLeaseCoordinator {
     }
 
     func checkStartupInterlock() async {
-        if work == nil && !markerChanging { _ = await probeMarker() }
+        if work == nil && !markerChanging { await startMarkerProbe().value }
     }
 
     public func operatorStatus() -> OperatorLeaseStatus {
@@ -208,19 +215,18 @@ public actor LocalLeaseCoordinator {
     }
 
     private func checkout(_ request: LeaseRequest) async throws -> CaptureResponse {
+        if work != nil { return try registerCheckout(request) }
+        guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
+
+        return try await withCheckedThrowingContinuation { reply in
+            pendingCheckouts.append(PendingCheckout(request: request, revision: revocations, reply: reply))
+            startMarkerProbe()
+        }
+    }
+
+    private func registerCheckout(_ request: LeaseRequest) throws -> CaptureResponse {
         guard let checkoutID = request.checkoutID, let display = request.display else {
             return failure("invalid_request", "Supply checkout identity and display metadata")
-        }
-        if work == nil {
-            guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
-            let revision = revocations
-            let blocked = await probeMarker()
-            guard revision == revocations else { throw CombinedResourceLeasePolicy.Denial.unauthorized }
-            guard !blocked, !markerBlocked else {
-                return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
-            }
-            guard work != nil || !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
-            _ = synchronizedStatus()
         }
         guard request.checkoutEpoch == checkoutEpoch else {
             return failure("stale_checkout_epoch", "Read status and start a new checkout with its checkout_epoch")
@@ -286,16 +292,27 @@ public actor LocalLeaseCoordinator {
         return lstat(marker.path, &attributes) == 0 || errno != ENOENT
     }
 
-    private func probeMarker() async -> Bool {
-        if let markerLookup { return await markerLookup.value }
+    @discardableResult
+    private func startMarkerProbe() -> Task<Void, Never> {
+        if let markerLookup { return markerLookup }
         let task = Task {
-            let blocked = (try? await interlockWorker.run { [lookupMarker, marker] in lookupMarker(marker) }) ?? true
-            markerBlocked = blocked
+            markerBlocked = (try? await interlockWorker.run { [lookupMarker, marker] in lookupMarker(marker) }) ?? true
+            // Register the batch on this actor before any resumed caller can race for a lease.
+            for pending in pendingCheckouts {
+                pending.reply.resume(with: Result {
+                    guard pending.revision == revocations else { throw CombinedResourceLeasePolicy.Denial.unauthorized }
+                    guard !markerBlocked else {
+                        return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+                    }
+                    _ = synchronizedStatus()
+                    return try registerCheckout(pending.request)
+                })
+            }
+            pendingCheckouts.removeAll()
             markerLookup = nil
-            return blocked
         }
         markerLookup = task
-        return await task.value
+        return task
     }
 
     private func begin(_ owner: Owner, sequence: Int?, budget: Int) async throws -> Work {
