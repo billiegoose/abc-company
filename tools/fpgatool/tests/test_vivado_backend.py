@@ -1,0 +1,175 @@
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import fpgatool
+import targets
+from implementation import acceptance
+from vivado_backend import (
+    BLINK_PORTS, COVERAGE, PHASES, Guest, phase_records, pin_evidence, run_vivado,
+    stage_rtl, timing_evidence, transfer_bytes,
+)
+
+
+class VivadoBackendTests(unittest.TestCase):
+    def setUp(self):
+        self.timing = 'routed\t1\nmax\t2.0\nmin\t0.01\n'
+        self.coverage = ''.join(f'{i}. checking {name} (0)\n'
+                                for i, name in enumerate(COVERAGE, 1))
+
+    def test_setup_and_hold_are_independent_and_fail_closed(self):
+        evidence = timing_evidence(self.timing, self.coverage)
+        self.assertEqual(evidence['slack_ns'], {'setup': 2.0, 'hold': 0.01})
+        for report, reason in (
+            (self.timing.replace('2.0', '-0.01'), 'setup failure'),
+            (self.timing.replace('0.01', '-0.01'), 'hold failure'),
+            (self.timing.replace('0.01', 'nan'), 'hold failure'),
+            (self.timing.replace('routed\t1', 'routed\t0'), 'routing incomplete'),
+            (self.timing.split('min')[0], 'incomplete'),
+            (self.timing + 'min\t0.01\n', 'incomplete'),
+        ):
+            with self.subTest(report=report), self.assertRaisesRegex(ValueError, reason):
+                timing_evidence(report, self.coverage)
+
+    def test_missing_or_nonzero_internal_coverage_fails(self):
+        for coverage in (
+            self.coverage.replace('checking no_clock', 'checking unknown'),
+            self.coverage.replace('unconstrained_internal_endpoints (0)', 'unconstrained_internal_endpoints (1)'),
+        ):
+            with self.subTest(coverage=coverage), self.assertRaisesRegex(ValueError, 'coverage'):
+                timing_evidence(self.timing, coverage)
+        timing_evidence(self.timing, self.coverage.replace('no_output_delay (0)', 'no_output_delay (28)'))
+
+    def test_phase_failure_is_visible(self):
+        rows = phase_records('synthesize\t0\t50\nconstraints\t1\t10\n')
+        self.assertEqual([(row['name'], row['status']) for row in rows],
+                         [(PHASES[0], 'passed'), (PHASES[1], 'failed')])
+        with self.assertRaisesRegex(ValueError, 'invalid'):
+            phase_records('route\t0\t50\n')
+
+    def test_blink_backend_selection_requires_admission(self):
+        args = argparse.Namespace(target='fpgatool/blink', board='basys3', backend='vivado')
+        with patch('storage_policy.build_reservation', side_effect=ValueError('missing lease')) as admission:
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'missing lease'):
+                targets.build_target(fpgatool, args)
+            admission.assert_called_once()
+        with patch('targets.reserve_attempt', side_effect=ValueError('existing dispatch')):
+            args.backend = None
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'existing dispatch'):
+                targets.build_target(fpgatool, args)
+
+    def test_only_pinned_vhdl_inputs_are_staged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            root = build/'pipelinec'
+            (root/'top').mkdir(parents=True)
+            for name in ('pack.pkg.vhd', 'top/top.vhd', 'child.vhd', 'unlisted.vhd'):
+                (root/name).write_text(name)
+            (root/'clocks.py').write_text('ctx.addClock("clk_100p0", 100.0)')
+            (root/'top/top_yosys.ys').write_text(
+                'ghdl --std=08 -frelaxed /workspace/pipelinec/pack.pkg.vhd '
+                '/workspace/pipelinec/top/top.vhd /workspace/pipelinec/child.vhd -e top\n'
+                'synth_xilinx -top top\nwrite_json top.json\n')
+            staged = stage_rtl(build, '/workspace/pipelinec', Mock())
+            self.assertEqual([path.read_text() for path in sorted(staged.glob('hdl-*.vhd'))],
+                             ['pack.pkg.vhd', 'child.vhd', 'top/top.vhd'])
+
+    def test_guest_command_uses_fixed_local_endpoint_and_bounded_batch(self):
+        guest = Guest(None, Path('/host workspace/attempt'))
+        with (patch.object(guest, 'run') as run, patch.object(guest, 'check_storage'),
+              patch.object(guest, 'check_guest_space')):
+            guest.batch('implement')
+        argv, log = run.call_args.args
+        self.assertIn('-oStrictHostKeyChecking=yes', argv)
+        self.assertEqual(argv[-2], 'vivado@127.0.0.1')
+        self.assertIn('cd /dev/shm/abc-attempt', argv[-1])
+        self.assertIn('timeout -k 10 600', argv[-1])
+        self.assertNotIn('/host workspace', argv[-1])
+        self.assertEqual(log.name, 'implement-ssh.log')
+
+    def test_native_bitstream_requires_part_field_and_device_id(self):
+        header = b'b\x00\x0c7a35tcpg236\x00'
+        payload = bytes.fromhex('aa995566 30018001 0362d093')
+        with tempfile.TemporaryDirectory() as directory:
+            bit = Path(directory)/'blink.bit'
+            bit.write_bytes(header + payload)
+            acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)
+            for invalid in (header + payload[:-1], b'wrong-part' + payload):
+                bit.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, 'device identity mismatch'):
+                    acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)
+
+    def test_pin_gate_rejects_swapped_valid_assignments(self):
+        board = (fpgatool.ROOT/'boards/basys3/pins.xdc').read_text()
+        pins = {line.split()[2]: line.split()[4].rstrip(']') for line in board.splitlines()
+                if line.startswith('set_property LOC ') and line.split()[4].rstrip(']') in BLINK_PORTS}
+        report = '\n'.join(
+            f'| {pin} | {port}[0] | range | site | {"INPUT" if port == "clk_100p0" else "OUTPUT"} | LVCMOS33 |'
+            for pin, port in pins.items())
+        self.assertEqual(len(pin_evidence(report, board)), 29)
+        swapped = report.replace('| U16 |', '| temporary |').replace('| E19 |', '| U16 |')
+        swapped = swapped.replace('| temporary |', '| E19 |')
+        with self.assertRaisesRegex(ValueError, 'LD0, LD1'):
+            pin_evidence(swapped, board)
+
+    def test_collection_checks_actual_transfer_size_before_scp(self):
+        guest = Guest(Mock(), Path('/tmp'))
+        guest.reservation.check_scratch.side_effect = ValueError('capacity exhausted')
+        listing = subprocess.CompletedProcess([], 0, stdout='routed.dcp 5000000\ntiming.rpt 1000\n')
+        with patch.object(guest, 'remote', return_value=listing), patch.object(guest, 'transfer') as transfer:
+            with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
+                guest.collect(('routed.dcp', 'timing.rpt'))
+        transfer.assert_not_called()
+        guest.reservation.check_scratch.assert_called_once_with(
+            Path('/tmp').resolve(), transfer_bytes([5000000, 1000]))
+
+    def test_setup_and_elaboration_are_preflighted(self):
+        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        for stage in ('ensure_podman', 'ensure_pipelinec', 'elaborate'):
+            with self.subTest(stage=stage):
+                tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str, NIX_VOLUME='nix',
+                            podman_base=Mock(return_value=['podman', 'run', '-v', 'nix:/nix']))
+                attempt = Mock()
+                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
+                attempt.stage.side_effect = lambda name, action, **kwargs: action()
+                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
+                      patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_profile'),
+                      patch('vivado_backend.require_nix_closure', return_value='/nix/store/shell-env'),
+                      patch('vivado_backend.check_storage') as check,
+                      patch.object(Guest, 'run') as run):
+                    index = ('ensure_podman', 'ensure_pipelinec', 'elaborate').index(stage)
+                    check.side_effect = [None] * index + [ValueError('capacity exhausted')]
+                    with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
+                        run_vivado(tool, Path('/tmp'), recipe, attempt, Mock())
+                    self.assertGreater(check.call_args.args[1], 0)
+                    if stage != 'elaborate':
+                        getattr(tool, stage).assert_not_called()
+                    run.assert_not_called()
+
+    def test_missing_nix_volume_or_profile_cannot_enter_elaboration(self):
+        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        for exists in (False, True):
+            with self.subTest(volume_exists=exists):
+                attempt = Mock()
+                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
+                attempt.stage.side_effect = lambda name, action, **kwargs: action()
+                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
+                      patch.object(fpgatool, 'ensure_podman'),
+                      patch.object(fpgatool, 'ensure_pipelinec') as compiler,
+                      patch('vivado_backend.subprocess.run') as run,
+                      patch.object(Guest, 'run') as elaborate):
+                    run.side_effect = [subprocess.CompletedProcess([], int(not exists)),
+                                       subprocess.CompletedProcess([], 1, stdout='', stderr='')]
+                    with self.assertRaisesRegex(ValueError, 'provision|Provision'):
+                        run_vivado(fpgatool, Path('/tmp'), recipe, attempt, Mock())
+                    compiler.assert_not_called()
+                    elaborate.assert_not_called()
+                    if exists:
+                        probe = run.call_args.args[0]
+                        self.assertIn('--network=none', probe)
+                        self.assertIn(f'{fpgatool.NIX_VOLUME}:/nix:ro', probe)
+                    else:
+                        run.assert_called_once()

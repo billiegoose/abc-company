@@ -22,6 +22,11 @@ def effective_options(recipe, tool):
     board = tool.board_config(recipe.board)
     options = {'board': recipe.board, 'device': board['fpga'], 'constraints': board['backend']['constraints'],
                'backend': recipe.backend}
+    if recipe.backend == 'fpgatool-vivado':
+        options.update(profile='vivado-2024.2', bitstream=recipe.implementation.bitstream,
+                       synthesis=recipe.implementation.synthesis,
+                       constraints='toolchain/vivado/blink.xdc')
+        return options
     if recipe.implementation:
         impl = recipe.implementation
         options.update(synthesis=impl.synthesis, comb=impl.synthesis == 'explicit-registers',
@@ -45,6 +50,8 @@ def source_scope(recipe):
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'storage-policy.json', root/'examples']
+    if recipe.backend == 'fpgatool-vivado':
+        paths.append(root/'vivado_backend.py')
     if recipe.backend == 'raster-openxc7':
         # The existing preparation stages all top-level Python modules, not just
         # the production import subset. Record that actual input scope.
@@ -61,6 +68,12 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
+        if getattr(args, 'backend', None) == 'vivado' and recipe.id == 'fpgatool/blink':
+            recipe = registry.resolve('fpgatool/blink-vivado')
+        vivado = recipe.backend == 'fpgatool-vivado'
+        backend = getattr(args, 'backend', None)
+        if (backend == 'openxc7' and vivado) or (backend == 'vivado' and not vivado):
+            raise RecipeError(f'{recipe.id}: no recipe for the requested backend')
         if recipe.kind != 'board':
             raise RecipeError(f'{recipe.id} is a simulation target, not a board build')
         if args.board != recipe.board:
@@ -77,15 +90,22 @@ def build_target(tool, args):
             parent = tool.BUILD_ROOT / prep.generated_entry.parent
             if parent.resolve() != parent.absolute():
                 raise RecipeError('unsafe or preexisting raster preparation output path')
+        elif vivado:
+            if recipe.id != 'fpgatool/blink-vivado' or recipe.entry != tool.ROOT/'examples/blink.py':
+                raise RecipeError('Vivado currently supports the maintained Basys 3 Blink profile')
         elif recipe.backend != 'fpgatool-openxc7' or recipe.entry is None:
             raise RecipeError(f'{recipe.id}: unsupported direct build profile')
         elif not recipe.entry.resolve().is_relative_to(tool.ROOT.resolve()):
             raise RecipeError(f'{recipe.id}: direct source must be visible to fpgatool container')
         options = effective_options(recipe, tool)
-        reservation = capture_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
+        if vivado:
+            from storage_policy import build_reservation
+            reservation = build_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
+        else:
+            reservation = capture_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
         directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
         attempt = Attempt(directory, WORKSPACE, recipe, args.target, options)
-    except (RecipeError, ManifestError, OSError) as exc:
+    except (ValueError, OSError) as exc:
         raise tool.FPGAToolError(str(exc)) from exc
 
     print(f'Building {recipe.id}: {directory}', flush=True)
@@ -112,6 +132,10 @@ def build_target(tool, args):
                                recipe.implementation.bitstream,
                                buffer_bram_inputs='buffer-bram-inputs' in recipe.implementation.transforms,
                                required_clocks=dict(recipe.acceptance.clocks), attempt=attempt)
+        elif vivado:
+            from vivado_backend import run_vivado
+            with reservation.lock_scratch():
+                run_vivado(tool, directory, recipe, attempt, reservation)
         else:
             run_generic_named(tool, directory, recipe, attempt)
         result = directory/(recipe.implementation.bitstream+'.bit')

@@ -54,7 +54,7 @@ def verify_file(root, row):
 
 def build_evidence(tool, recipe, manifest_path):
     """Accept only a terminal named build for the current exact source scope."""
-    from implementation import acceptance
+    from implementation import acceptance, check_recipe_device
     root = manifest_path.parent
     manifest = read_json(manifest_path)
     workspace = tool.ROOT.parent.parent
@@ -72,24 +72,44 @@ def build_evidence(tool, recipe, manifest_path):
     require(source['input_sha256'] == digest(source['files']) == current['input_sha256'] and source['files'] == current['files'], 'build source inputs differ')
     stages = manifest.get('stages', [])
     names = {s['name'] for s in stages if s.get('status') == 'passed'}
-    needed = {'source-identity', 'elaborate', 'map', 'route', 'acceptance', 'pack', 'verify-result'}
+    vivado = recipe.backend == 'fpgatool-vivado'
+    needed = {'source-identity', 'elaborate', 'route', 'acceptance', 'pack', 'verify-result'}
+    if vivado:
+        from vivado_backend import PHASES, REPORTS, implementation_evidence, phase_records
+        needed.update(PHASES)
+        needed.update(('nix-closure', 'stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
+    else:
+        needed.add('map')
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
     require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
     metrics = manifest['implementation_acceptance']
     clock_free = recipe.acceptance.clock_free
-    require(metrics.get('routing') == 'passed' and metrics.get('setup') == ('not-applicable' if clock_free else 'passed') and
-            metrics.get('hold') == ('not-applicable' if clock_free else 'passed-modeled-paths') and
-            metrics.get('hold_violations') == (None if clock_free else 0), 'incomplete timing acceptance')
-    require(set(metrics['matched_clocks']) == set(dict(recipe.acceptance.clocks)) and
-            metrics.get('mapped_device_resources') and metrics.get('utilization') and
-            'sequential_clock_coverage' in metrics and 'detailed_timing_connectivity' in metrics,
-            'incomplete implementation metrics')
+    if not vivado:
+        require(metrics.get('routing') == 'passed' and metrics.get('setup') == ('not-applicable' if clock_free else 'passed') and
+                metrics.get('hold') == ('not-applicable' if clock_free else 'passed-modeled-paths') and
+                metrics.get('hold_violations') == (None if clock_free else 0), 'incomplete timing acceptance')
+        require(set(metrics['matched_clocks']) == set(dict(recipe.acceptance.clocks)) and
+                metrics.get('mapped_device_resources') and metrics.get('utilization') and
+                'sequential_clock_coverage' in metrics and 'detailed_timing_connectivity' in metrics,
+                'incomplete implementation metrics')
     require(manifest.get('toolchain', {}).get('pins') == tool.lock_config(), 'toolchain pins differ')
     require(manifest['toolchain'].get('pipelinec_revision') == tool.lock_config()['pipelinec']['rev'] and
             manifest['toolchain'].get('pipelinec_inputs'), 'missing actual compiler identity')
     inventory = {row['path']: row for row in manifest['artifacts']}
     require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
-    if recipe.backend == 'raster-openxc7':
+    if vivado:
+        required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou']
+        for name in required_files:
+            verify_file(root, inventory[name])
+        require(phase_records((root/'phases.tsv').read_text()) ==
+                [stage for stage in stages if stage['name'] in PHASES],
+                'Vivado phase evidence differs')
+        version = (root/'version.txt').read_text().splitlines()[0]
+        require(version.startswith('Vivado v2024.2 ') and manifest['toolchain'].get('vivado') == version,
+                'Vivado version evidence differs')
+        board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
+        recomputed = implementation_evidence(root, board_xdc)
+    elif recipe.backend == 'raster-openxc7':
         from implementation import raster_route_acceptance
         required_files = ['pipelinec/top/'+name for name in ('fixed-60-timing.json', 'fixed-60-route.log', 'fixed-60-routed.json', 'fixed-route-input.json', 'fixed-pin-audit.json')]
         require({'prepare', 'staged-source-identity'} <= names, 'missing raster preparation evidence')
@@ -134,7 +154,8 @@ def build_evidence(tool, recipe, manifest_path):
     bit = verify_file(root, manifest['bitstream'])
     require(bit.name == recipe.implementation.bitstream+'.bit' and manifest['bitstream'] in manifest['artifacts'],
             'unpublished bitstream')
-    acceptance.check_device(bit, tool.board_config(recipe.board)['fpga']['part'])
+    part = tool.board_config(recipe.board)['fpga']['part']
+    check_recipe_device(bit, part, recipe)
     return bit, {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
                  'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
                  'artifact': manifest['bitstream'], 'metrics': metrics,
@@ -408,8 +429,8 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     snapshot = target_dir/bit.name
                     shutil.copyfile(bit, snapshot)
                     require(sha256(snapshot) == item['bitstream_sha256'], 'artifact changed before load')
-                    from implementation import acceptance
-                    acceptance.check_device(snapshot, tool.board_config(recipe.board)['fpga']['part'])
+                    from implementation import check_recipe_device
+                    check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
                     # Human-only tests require an interactive session to load;
                     # an unattended batch must not unnecessarily change hardware.
                     active = [test for test in selected if test.kind == 'automated' or interactive]

@@ -238,3 +238,68 @@ The environment decreased from 26.63 GB to 21.18 GB, reclaiming 5.45 GB of host 
 Both runs used native Vivado 2024.2 build 5239630 and exact part `xc7a35tcpg236-1`, returned zero, had zero routing errors and zero failing timing endpoints, and generated bitstreams with default DRC enabled. The expected missing-HLS warning remained. The primitives run found one BRAM, one DSP and one MMCM. Both 2,192,012-byte configuration payloads matched the original full-installation reference byte for byte. Pruned bitstream SHA-256: blink `b239f73023bdb1ca1b59c0ade41ff9886da33732f01690d7b65db336dd284ea6`; primitives `5aceda6822c6b17f226c33703bfd34bfced22142335dd89e87c87c50ac56f3f5`. Evidence resides at `$HOME/.local/share/abc-company/vivado/2024.2/evidence/pruned.3uCh556L`, including removed-path manifest, scrub/device reports, sources, logs, reports, checkpoints, bitstreams, configuration comparison and SHA256SUMS. All four evidence bundles passed checksum verification after shutdown.
 
 The reduced RTL profile is now the maintained installation. Removed components are not retained in quarantine; restoring them requires a vendor reinstall or equivalent authorized recovery. Qualification covers the two exercised software-only RTL workflows, not GUI, HLS, XSim, arbitrary IP, embedded development, hardware debugging or programming. No global minimum is claimed. Final filesystem flush and orderly shutdown succeeded with discard disabled, and the capacity lease was released. OpenXC7 and Asgard were unchanged.
+
+## Podman-only backend investigation
+
+The operator's goal is one local FPGA build runtime, Podman, with no dependency
+on VirtualBox or Rancher Desktop. The initial probe used the existing Podman
+5.4.2 applehv machine on the Intel MacBook (x86-64 Fedora CoreOS, six vCPUs,
+8 GiB RAM). A disposable Ubuntu 24.04.5 amd64 container provided the runtime
+libraries and `en_US.UTF-8`. The probe mounted the original Vivado Artix-7
+Btrfs installation read-only using QEMU NBD, with the VirtualBox VM powered
+off. Mount setup required temporary guest privileges. Vivado ran as the
+installation owner (UID 1000) with networking disabled. The original VDI
+remained unchanged. [Investigation thread](t3-thread://v2/a04b34df-91f8-4044-8cca-ed382e1b1441/51b1fb20-da50-4302-b7c6-3512f261f154)
+
+Vivado 2024.2 build 5239630 recognized `xc7a35tcpg236-1`, acquired synthesis
+and implementation licenses, and completed Blink routing with zero unrouted
+nets. It then aborted in libudev device enumeration during WebTalk host
+discovery through `libXil_lmgr11`. The follow-up resolved the crash by
+preloading Ubuntu's `libudev.so.1` only for the Vivado process.
+[Related hls4ml report](https://github.com/fastmachinelearning/hls4ml-tutorial/issues/81) · [Related Lakeroad report](https://github.com/gussmith23/lakeroad-evaluation/issues/44)
+
+```sh
+runuser -u ubuntu -- env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1 \
+  /opt/Xilinx/Vivado/2024.2/bin/vivado ...
+```
+
+The Ubuntu 24.04.5 image used `libudev1` 255.4-1ubuntu8.19,
+`libc6` 2.39-0ubuntu8.12, `en_US.UTF-8`, and UID 1000. Vivado build
+5239630 ran with networking disabled and the original VDI mounted
+read-only. The VirtualBox VM stayed powered off. Both unmodified fixtures
+passed default bitstream DRC with zero errors.
+
+| Fixture | Fully routed nets | Routing errors | Setup WNS (ns) | Hold WHS (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| Blink | 33 | 0 | +7.319 | +0.324 |
+| Primitives | 85 | 0 | +5.864 | +0.160 |
+
+Primitives used one BRAM, one DSP, and one MMCM. Both 2,192,012-byte
+configuration payloads matched the qualified VirtualBox references byte
+for byte with identical source fixtures. The Blink payload SHA-256 was
+`3032a7c39d02f7d14cbc1667d1edf885764064e2da89197445f9c3e17b528856`.
+The Primitives payload SHA-256 was
+`dee88fd93d458ae1de154a93a9ecbe3f5e42e064bb89a99db7b37dfcea01f472`.
+Probe runtimes were 80.751 s and 77.011 s respectively under uncontrolled
+host conditions. The probe removed its container, image, and temporary
+NBD module, rechecked VDI metadata, and released the capacity lease.
+[Console log](/private/tmp/abc-vivado-podman.Cxk5hfzj/console.log) · [Payload comparison](/private/tmp/abc-vivado-podman.Cxk5hfzj/payload-comparison.txt)
+
+OpenXC7 and the Vivado recipe's PipelineC elaboration already use
+Podman/Nix. Rancher Desktop appears only in the tracked host inventories.
+The fixture results establish Podman compatibility for the two headless RTL
+flows. Production cutover still needs a provisioned runtime and private
+compressed installation, a complete maintained PipelineC VHDL build through
+artifact publication and replay, and measured peak storage and RAM.
+Physical board qualification remains outside the scope of this probe.
+
+Treat Podman as a candidate execution transport for the existing Vivado
+adapter. Reuse the staged HDL, checked-in constraints, exact pin and timing
+gates, artifact manifest, and capacity checks. Keep proprietary files in
+a private read-only installation on bounded compressed storage, with only
+Ubuntu runtime packages in the container image. The probe measured 21.25 GB
+for the current VM environment and 16.38 GB for the tool VDI. The default
+Podman guest XFS does not preserve the Btrfs compression savings. Measure
+actual host allocation and verify a complete maintained Blink build through
+timing, bitstream generation and artifact replay before replacing the
+VirtualBox transport.
