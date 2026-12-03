@@ -10,17 +10,19 @@ public struct CaptureHistoryEntry: Codable, Identifiable, Equatable, Sendable {
     public let role: CameraRole
     public let origin: CaptureOrigin
     public let session: String?
+    public let thread: LeaseDisplay?
     public let capturedAt: Date
     public let filename: String
     public let dimensions: PixelDimensions
     public let byteCount: Int
     public let sha256: String
 
-    public init(artifact: CaptureArtifact, origin: CaptureOrigin, session: String? = nil) {
+    public init(artifact: CaptureArtifact, origin: CaptureOrigin, session: String? = nil, thread: LeaseDisplay? = nil) {
         id = UUID()
         role = artifact.role
         self.origin = origin
         self.session = session
+        self.thread = thread
         capturedAt = artifact.capturedAt
         filename = artifact.filename
         dimensions = artifact.dimensions
@@ -45,7 +47,14 @@ public struct CaptureHistoryStore: Sendable {
         let bytes = try Data(contentsOf: fileURL)
         let lines = bytes.split(separator: 0x0A, omittingEmptySubsequences: true)
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let string = try container.decode(String.self)
+            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
+                return date
+            }
+            return try Date.ISO8601FormatStyle().parse(string)
+        }
         return try lines.reversed().map { try decoder.decode(CaptureHistoryEntry.self, from: Data($0)) }
     }
 
@@ -60,7 +69,11 @@ public struct CaptureHistoryStore: Sendable {
             }
         }
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        // Keep subsecond order when a photo and release occur in the same second.
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date))
+        }
         var data = try encoder.encode(entry)
         data.append(0x0A)
         let handle = try FileHandle(forWritingTo: fileURL)

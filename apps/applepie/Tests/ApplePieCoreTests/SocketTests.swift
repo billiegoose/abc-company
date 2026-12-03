@@ -8,7 +8,8 @@ import Testing
     defer { try? FileManager.default.removeItem(at: temporary) }
     let socketURL = temporary.appendingPathComponent("lab.sock")
     let server = LocalCaptureSocket(socketURL: socketURL) { request, _ in
-        .failure("test_capture_denied", "Mock camera deliberately denied", camera: request.camera)
+        #expect(request.thread == LeaseDisplay(threadID: "root-session", displayName: "Thread root-session"))
+        return .failure("test_capture_denied", "Mock camera deliberately denied", camera: request.camera)
     }
     try server.start()
     defer { server.stop() }
@@ -30,6 +31,7 @@ import Testing
     let capture = try client.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
     #expect(capture.code == "test_capture_denied")
     #expect(capture.camera == .board)
+    #expect(try client.send("capture", ["lease_token": lease.uuidString, "camera": "board", "thread_id": "forged"]).code == "invalid_request")
     let invalid = try LocalCaptureClient.sendRaw(
         Data(#"{"version":2,"camera":"board","command":"delete","session":"root-session"}"#.utf8) + Data([10]),
         socketURL: socketURL

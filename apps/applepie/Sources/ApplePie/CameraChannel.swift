@@ -24,6 +24,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
 
     var isPreviewing: Bool { session != nil }
     var isBusy: Bool { isCapturing || isTransitioning }
+    var needsRecovery: Bool { unresolved }
 
     private nonisolated let worker = SerialWorker(label: "com.ananabanana.APPLEPIE.camera")
     private nonisolated let frameQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames")

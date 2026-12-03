@@ -4,91 +4,133 @@ import ApplePieCore
 
 struct CaptureHistoryPanel: View {
     @ObservedObject var lab: LabModel
-    @State private var photos = false
+
+    private enum Event: Identifiable {
+        case lease(LeaseHistoryEntry)
+        case photo(CaptureHistoryEntry)
+
+        var id: UUID {
+            switch self {
+            case .lease(let lease): lease.id
+            case .photo(let photo): photo.id
+            }
+        }
+
+        var date: Date {
+            switch self {
+            case .lease(let lease): lease.date
+            case .photo(let photo): photo.capturedAt
+            }
+        }
+    }
+
+    private var timeline: [Event] {
+        (lab.leaseHistory.map(Event.lease) + lab.captureHistory.map(Event.photo))
+            .sorted { $0.date > $1.date }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("History").font(.headline)
-                Spacer()
-                Picker("History type", selection: $photos) {
-                    Text("Checkouts").tag(false)
-                    Text("Photos").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 180)
-            }.padding(14)
+            Text("History").font(.headline).padding(14)
             Divider()
-            if let warning = photos ? lab.historyWarning : lab.leaseHistoryWarning {
-                Label(warning, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.red).padding(12)
-            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if photos {
-                        if lab.captureHistory.isEmpty { empty("No photos yet", icon: "photo") }
-                        ForEach(lab.captureHistory) { record in
-                            photo(record)
-                            Divider().padding(.leading, 14)
+                    if let warning = lab.leaseHistoryWarning { historyWarning(warning) }
+                    if let warning = lab.historyWarning { historyWarning(warning) }
+                    if lab.leaseHistory.isEmpty && lab.captureHistory.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "clock").font(.largeTitle)
+                            Text("No activity yet")
                         }
-                    } else {
-                        if lab.leaseHistory.isEmpty { empty("No checkouts yet", icon: "clock") }
-                        ForEach(lab.leaseHistory) { record in
-                            checkout(record)
-                            Divider().padding(.leading, 14)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 50)
+                    }
+                    ForEach(timeline) { event in
+                        switch event {
+                        case .lease(let record): checkout(record)
+                        case .photo(let record): photo(record)
                         }
+                        Divider().padding(.leading, 14)
                     }
                 }
-            }
-            if !photos {
-                Text("FPGA + cameras · Latest 500 events")
-                    .font(.caption2).foregroundStyle(.secondary).padding(12)
             }
         }
         .background(.background)
     }
 
-    private func empty(_ title: String, icon: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: icon).font(.largeTitle)
-            Text(title)
-        }.foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 50)
+    private func historyWarning(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .font(.caption).foregroundStyle(.red).padding(12)
     }
 
     private func checkout(_ record: LeaseHistoryEntry) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: record.event == .checkedOut ? "arrow.down.left.circle" : "arrow.up.right.circle")
-                .foregroundStyle(record.event == .checkedOut ? Color.accentColor : Color.secondary)
+        let isCheckout = record.event == .checkedOut
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: isCheckout ? "arrow.down.left.circle" : "arrow.up.right.circle")
+                .foregroundStyle(isCheckout ? Color.accentColor : Color.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(record.event == .checkedOut ? "Checked out" : "Released").font(.caption).bold()
-                    Spacer()
-                    Text(record.date, format: .dateTime.hour().minute().second()).font(.caption).foregroundStyle(.secondary)
-                }
-                Text(record.thread.displayName).font(.callout).textSelection(.enabled)
-                Text(record.thread.threadID).font(.caption2.monospaced())
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    .help(record.thread.threadID).textSelection(.enabled)
+                entryHeading(isCheckout ? "Checked out" : "Released", date: record.date)
+                threadLink(record.thread)
             }
         }
-        .padding(14).help(record.date.formatted(date: .abbreviated, time: .standard))
+        .padding(14)
     }
 
     private func photo(_ record: CaptureHistoryEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(record.role == .board ? "Board" : "Monitor", systemImage: record.role == .board ? "cpu" : "display")
-                    .font(.callout).bold()
-                Spacer()
-                HistoryReveal(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: record.role == .board ? "cpu" : "display")
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                entryHeading(record.role == .board ? "Board photo" : "Monitor photo", date: record.capturedAt)
+                if let thread = record.thread {
+                    threadLink(thread)
+                } else if let session = record.session {
+                    Text(session).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(session).textSelection(.enabled)
+                } else if record.origin == .manual {
+                    Text("Manual").font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Text("\(record.dimensions.label) · \(ByteCountFormatter.string(fromByteCount: Int64(record.byteCount), countStyle: .file))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    HistoryReveal(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
+                }
             }
-            Text(record.capturedAt.formatted(date: .abbreviated, time: .standard))
-                .font(.caption).foregroundStyle(.secondary)
-            Text("\(record.dimensions.label) · \(ByteCountFormatter.string(fromByteCount: Int64(record.byteCount), countStyle: .file))")
-                .font(.caption).foregroundStyle(.secondary)
-            if let session = record.session {
-                Text(session).font(.caption2.monospaced()).lineLimit(1).truncationMode(.middle)
-                    .help(session).textSelection(.enabled)
-            } else { Text("Manual").font(.caption2).foregroundStyle(.secondary) }
-        }.padding(14)
+        }
+        .padding(14)
+    }
+
+    private func entryHeading(_ title: String, date: Date) -> some View {
+        HStack {
+            Text(title).font(.caption).bold()
+            Spacer()
+            Text(date.formatted(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated, time: .standard))
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    private func threadLink(_ thread: LeaseDisplay) -> some View {
+        Group {
+            if let destination = T3ThreadLink.destination(for: thread.threadID) {
+                Link(destination: destination) {
+                    Label(thread.displayName, systemImage: "arrow.up.right")
+                }
+                .help("Open in T3 Code · \(thread.threadID)")
+                .accessibilityLabel("Open \(thread.displayName) in T3 Code")
+            } else {
+                Text(thread.displayName)
+                    .help(thread.threadID)
+                    .textSelection(.enabled)
+            }
+        }
+        .font(.callout)
+        .lineLimit(2)
     }
 }
 

@@ -105,44 +105,59 @@ private struct InstrumentPanel: View {
                 } else if channel.isBusy {
                     ProgressView().controlSize(.small).accessibilityLabel("Camera busy")
                 }
-                Button(channel.isPreviewing ? "Stop preview" : "Start preview",
-                       systemImage: channel.isPreviewing ? "pause.fill" : "play.fill") {
-                    if channel.isPreviewing { lab.stopPreview(role) } else { lab.startPreview(role) }
+                if let capture = lab.lastCaptures[role] {
+                    Button("Reveal latest JPEG", systemImage: "folder") { lab.reveal(role) }
+                        .labelStyle(.iconOnly).help("Latest: \(capture.dimensions.label) · \(capture.byteCount) bytes")
                 }
-                .labelStyle(.iconOnly).help(channel.isPreviewing ? "Stop local preview" : "Start local preview")
-                .disabled(!lab.isConnected(role) || lab.cameraAuthorization != .authorized || channel.isBusy)
                 Button("Camera settings", systemImage: "slider.horizontal.3") { showSettings.toggle() }
                     .labelStyle(.iconOnly).help("Camera, resolution and lease access")
                     .popover(isPresented: $showSettings) { settings.padding(18).frame(width: 370) }
             }
             .controlSize(.small).padding(10)
-            ZStack {
-                CameraPreview(session: channel.session)
-                if !channel.isPreviewing {
-                    VStack(spacing: 8) {
-                        Image(systemName: "video.slash").font(.title2)
-                        Text(lab.cameraAuthorization != .authorized ? "Camera access needed" :
-                             lab.isConnected(role) ? "Preview off" : "Camera unavailable")
-                            .font(.callout)
+            ZStack(alignment: .topTrailing) {
+                CameraPreview(session: channel.session).allowsHitTesting(false)
+                if channel.isPreviewing {
+                    Button("Stop local preview", systemImage: "pause.fill") { lab.stopPreview(role) }
+                        .labelStyle(.iconOnly).buttonStyle(.plain)
+                        .padding(8).background(.black.opacity(0.7), in: Circle())
+                        .foregroundStyle(.white)
+                        .padding(10).help("Stop local preview")
+                        .disabled(channel.isBusy)
+                } else if channel.needsRecovery {
+                    previewOverlay(channel.status, icon: "exclamationmark.triangle")
+                } else if lab.cameraAuthorization == .authorized && lab.isConnected(role) {
+                    Button { lab.startPreview(role) } label: {
+                        previewOverlay(channel.isBusy ? channel.status : "Preview is off", icon: "play.fill")
+                            .contentShape(Rectangle())
                     }
-                    .foregroundStyle(.white.opacity(0.7))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Start local preview")
+                    .help("Start local preview")
+                    .disabled(channel.isBusy)
+                } else {
+                    previewOverlay(lab.cameraAuthorization == .authorized ? "Camera unavailable" : "Camera access needed",
+                                   icon: "video.slash")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
-            HStack {
-                Text(channel.status).lineLimit(1).help(channel.status)
-                Spacer()
-                if let capture = lab.lastCaptures[role] {
-                    Button("Reveal latest JPEG", systemImage: "folder") { lab.reveal(role) }
-                        .labelStyle(.iconOnly).help("Latest: \(capture.dimensions.label) · \(capture.byteCount) bytes")
-                }
-            }
-            .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 6)
         }
         .background(.background, in: RoundedRectangle(cornerRadius: 10))
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+    }
+
+    private func previewOverlay(_ title: String, icon: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.title2)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
+            Text(title).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 10)
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var settings: some View {

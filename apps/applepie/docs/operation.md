@@ -13,7 +13,7 @@
 
 1. App launch may list camera *names* but does not start sessions or ask for Camera permission.
 2. A press on **Allow Camera…** invokes the ordinary macOS TCC prompt. A denied prompt must be changed in System Settings → Privacy & Security → Camera.
-3. A press on the camera’s **Start preview** (play) button is the app-level manual permission to activate that selected camera. Live previews are confined to the native window.
+3. Clicking the camera image or its **Start local preview** control is the app-level manual permission to activate that selected camera. Live previews are confined to the native window.
 4. Automation starts denied. Press **Authorize Checkout** before or after clients connect to enable checkout of the shared FPGA and camera lease. Authorizing checkout alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills, and the selected camera must be mapped, connected, allowlisted, and permitted by macOS. Changing a camera assignment resets its allowlist entry. Manual previews are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
 5. Local agent requests and capture activity appear in the app status line; a red **Capturing** indicator appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at its selected preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
 6. A.P.P.L.E.P.I.E. creates no TCP or HTTP listener and never streams video or uploads images. PGC may send one explicitly authorized JPEG as a ChatGPT image attachment using the normal conversation channel; that is the only intended external image transmission.
@@ -163,8 +163,7 @@ Persistent changes require separate operator authorization.
 
 Board and monitor previews stack on the left; the independently scrolling history
 pane stays visible on the right. Camera settings (sliders icon) contain device,
-resolution and per-camera lease-holder photo access. Play/pause controls local
-preview; there are no manual Capture buttons. The top banner appears whenever
+resolution and per-camera lease-holder photo access. Click a camera image to start its local preview, and use the pause overlay to stop it. The top banner appears whenever
 macOS Camera permission is missing. It does not block FPGA checkout.
 
 The lease bar uses the combined-resource broker: Authorize Checkout, Revoke,
@@ -172,9 +171,11 @@ current thread, busy/draining and reconciliation states. Its info button shows
 full owner metadata, FIFO waiters, lease age and idle expiry. The footer’s network
 button exposes the socket status and path.
 
-History defaults to **Checkouts**, showing actual checkout and release transitions
-with thread names and IDs. **Photos** retains existing capture metadata and Reveal
-actions. Checkout events are recorded inside the coordinator, so brief leases
+History shows checkouts, releases and photos together, newest first. Click a
+thread name to open it in T3 Code. Links use this Mac’s T3 environment ID. New
+photos retain the admitted lease holder’s thread identity, and older photos with
+only a PGC session still show that session. Reveal opens the JPEG in Finder while
+the file exists. Checkout events are recorded inside the coordinator, so brief leases
 between UI refreshes are retained and retries do not duplicate entries. The latest
 500 events are saved privately to `lease-history.json` off the UI/broker path.
 Saving is asynchronous: abrupt termination can lose events not yet saved. Release

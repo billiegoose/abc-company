@@ -240,7 +240,9 @@ final class LabModel: ObservableObject {
         automatedCaptureRole = request.camera
         defer { automatedCaptureRole = nil }
         do {
-            let artifact = try await performCapture(request.camera, origin: .pgc, session: request.session, budget: budget)
+            let artifact = try await performCapture(
+                request.camera, origin: .pgc, session: request.session, thread: request.thread, budget: budget
+            )
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"
             return artifact.response
@@ -254,7 +256,8 @@ final class LabModel: ObservableObject {
     }
 
     private func performCapture(
-        _ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil, budget: CaptureDeadline? = nil
+        _ role: CameraRole, origin: CaptureOrigin = .manual, session: String? = nil,
+        thread: LeaseDisplay? = nil, budget: CaptureDeadline? = nil
     ) async throws -> CaptureArtifact {
         guard activeCapture == nil else { throw CameraCaptureError(message: "Another capture is already in progress") }
         guard cameraAuthorization == .authorized,
@@ -276,7 +279,7 @@ final class LabModel: ObservableObject {
         let (artifact, record, warning) = try await storageWorker.run { [historyStore] in
             try budget?.check()
             let artifact = try fileStore.saveJPEG(bytes, role: role)
-            let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session)
+            let record = CaptureHistoryEntry(artifact: artifact, origin: origin, session: session, thread: thread)
             let warning: String?
             do {
                 guard let historyStore else { throw CameraCaptureError(message: "Capture history storage is unavailable") }
