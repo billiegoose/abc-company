@@ -31,6 +31,7 @@ public final class CombinedResourceLeasePolicy {
     public enum Denial: Error, Equatable, Sendable {
         case unauthorized
         case staleLease
+        case staleTicket
         case yielding
         case operationInProgress
         case invalidOperationBudget
@@ -91,16 +92,21 @@ public final class CombinedResourceLeasePolicy {
                       waitingClients: waiters.map(\.client), activeOperation: operation)
     }
 
-    public func request(client: String) throws -> Request {
+    public func request(client: String, claiming expected: Ticket? = nil) throws -> Request {
         let time = now()
         reconcile(at: time)
         guard authorized else { throw Denial.unauthorized }
-        if let owner, owner.client == client, !releasing { return .checkedOut(owner) }
+        if let owner, owner.client == client, !releasing {
+            guard expected == nil || expected == owner.ticket else { throw Denial.staleTicket }
+            return .checkedOut(owner)
+        }
         let ticket: Ticket
         if let index = waiters.firstIndex(where: { $0.client == client }) {
+            guard expected == nil || expected == waiters[index].ticket else { throw Denial.staleTicket }
             ticket = waiters[index].ticket
             waiters[index].expiresAt = time + Self.ticketLifetime
         } else {
+            guard expected == nil else { throw Denial.staleTicket }
             ticket = issueTicket()
             waiters.append(Waiter(client: client, ticket: ticket, expiresAt: time + Self.ticketLifetime))
         }
@@ -111,6 +117,19 @@ public final class CombinedResourceLeasePolicy {
         let lease = Lease(client: client, ticket: ticket, checkedOutAt: time)
         owner = lease
         return .checkedOut(lease)
+    }
+
+    func retryCheckout(_ lease: Lease) -> Bool {
+        reconcile(at: now())
+        return authorized && owner == lease && !releasing
+    }
+
+    public func refresh(_ ticket: Ticket) -> Bool {
+        let time = now()
+        reconcile(at: time)
+        guard let index = waiters.firstIndex(where: { $0.ticket == ticket }) else { return false }
+        waiters[index].expiresAt = time + Self.ticketLifetime
+        return true
     }
 
     @discardableResult

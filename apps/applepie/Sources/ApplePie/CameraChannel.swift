@@ -5,6 +5,10 @@ import Foundation
 import SwiftUI
 import ApplePieCore
 
+struct CameraQuiescenceError: LocalizedError {
+    var errorDescription: String? { "The camera stream did not stop after automated capture" }
+}
+
 struct CameraCaptureError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
@@ -19,6 +23,7 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
 
     private var currentDeviceID: String?
     private var requestedResolution: PixelDimensions?
+    private let frameQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames")
     private var videoOutput: AVCaptureVideoDataOutput?
     nonisolated let frameLatch = FrameCaptureLatch()
     private var pending: CheckedContinuation<Data, Error>?
@@ -55,6 +60,13 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     }
 
     func startPreview(deviceID: String, resolution: PixelDimensions?) throws {
+        try startPreview(deviceID: deviceID, resolution: resolution, onCreated: { _, _ in })
+    }
+
+    private func startPreview(
+        deviceID: String, resolution: PixelDimensions?,
+        onCreated: (AVCaptureSession, AVCaptureVideoDataOutput) -> Void
+    ) throws {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
             throw CameraCaptureError(message: "macOS Camera access has not been granted to A.P.P.L.E.P.I.E.")
         }
@@ -100,13 +112,14 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             throw CameraCaptureError(message: "Cannot create webcam frame output")
         }
         captureSession.addOutput(frames)
-        frames.setSampleBufferDelegate(self, queue: DispatchQueue(label: "com.ananabanana.APPLEPIE.video-frames"))
+        frames.setSampleBufferDelegate(self, queue: frameQueue)
         captureSession.commitConfiguration()
 
         currentDeviceID = deviceID
         requestedResolution = resolution
         videoOutput = frames
         session = captureSession
+        onCreated(captureSession, frames)
         status = "Starting preview…"
         // Start only after an explicit UI preview/capture action; never during app launch.
         captureSession.startRunning()
@@ -121,10 +134,14 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    func stop() {
+    func cancelCapture() {
         if pending != nil {
-            finish(.failure(CameraCaptureError(message: "Capture cancelled because the camera stopped")))
+            finish(.failure(CameraCaptureError(message: "Capture cancelled")))
         }
+    }
+
+    func stop() {
+        cancelCapture()
         frameLatch.reset()
         session?.stopRunning()
         session = nil
@@ -140,6 +157,42 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         guard !isCapturing else { throw CameraCaptureError(message: "A capture is already in progress") }
         do { try startPreview(deviceID: deviceID, resolution: resolution) }
         catch { throw CameraCaptureError(message: "Preview setup failed: \(Self.describe(error))") }
+        return try await captureFrame()
+    }
+
+    func captureAutomated(deviceID: String, resolution: PixelDimensions?) async throws -> Data {
+        guard !isCapturing else { throw CameraCaptureError(message: "A capture is already in progress") }
+        if isPreviewing {
+            guard currentDeviceID == deviceID, requestedResolution == resolution else {
+                throw CameraCaptureError(message: "The operator preview uses a different camera configuration")
+            }
+        }
+        var ownedStream: (session: AVCaptureSession, output: AVCaptureVideoDataOutput)?
+        let result: Result<Data, Error>
+        do {
+            try startPreview(deviceID: deviceID, resolution: resolution) { session, output in
+                ownedStream = (session, output)
+            }
+            result = .success(try await captureFrame())
+        } catch {
+            result = .failure(error)
+        }
+        if let ownedStream {
+            // Stop the exact session opened for this request, even if the UI replaced it.
+            ownedStream.output.setSampleBufferDelegate(nil, queue: nil)
+            if session === ownedStream.session {
+                stop()
+            } else if ownedStream.session.isRunning {
+                ownedStream.session.stopRunning()
+            }
+            guard !ownedStream.session.isRunning else { throw CameraQuiescenceError() }
+        }
+        // Wait for a frame callback already encoding the capture, including on timeout.
+        frameQueue.sync {}
+        return try result.get()
+    }
+
+    private func captureFrame() async throws -> Data {
         guard videoOutput != nil, isPreviewing else {
             throw CameraCaptureError(message: "Camera preview frame output is unavailable")
         }

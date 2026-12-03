@@ -33,7 +33,7 @@ The default ad-hoc signature is for iteration only; macOS may treat a rebuilt ad
 2. Assign physical webcams to `board` and `monitor`; assignments persist by AVFoundation `uniqueID`.
 3. Pick a preview/JPEG resolution, start a local preview, and use **Capture JPEG** to save one frame from that same video stream. An already-running preview stays running during capture.
 4. To allow PGC still capture, enable an individual camera's automation switch. Make a PGC `camera` request so its routing session appears in the app, select that session, then grant it access for **5 minutes, 15 minutes, 1 hour, 3 hours, or 6 hours**. Only that session receives the grant; restarting the app or revoking resets it.
-5. PGC's `camera {camera}` tool requests a fresh still via the local socket and attaches the JPEG as a normal ChatGPT image, only when the app grants it. Every successful photograph also appears in the persistent **Capture History** log, whether taken manually or by PGC.
+5. A protocol v3 client checks out a hardware lease before requesting a still. The PGC bridge needs the protocol v3 update to use this socket and attach JPEGs. Every successful photograph also appears in the persistent **Capture History** log, whether taken manually or by PGC.
 
 No background recording, remote server, cloud video stream, or FPGA programming is included.
 
