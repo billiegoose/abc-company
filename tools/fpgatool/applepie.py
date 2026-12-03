@@ -226,6 +226,18 @@ def mark_uncertain():
         active.uncertain = True
 
 
+def set_flash_write_pending(pending):
+    active = _ACTIVE.get()
+    if active is not None:
+        active.flash_write_pending = pending
+
+
+def require_flash_idle():
+    active = _ACTIVE.get()
+    if active is not None and active.flash_write_pending:
+        raise LeaseError('QSPI flash idle state could not be confirmed')
+
+
 @contextmanager
 def confirm_cleanup():
     try:
@@ -288,24 +300,28 @@ def operation(budget=180, *, root=None, owner=None):
         class Active:
             deadline = start + budget
             uncertain = False
+            flash_write_pending = False
 
         active = Active()
         context = _ACTIVE.set(active)
         try:
+            body_failed = False
             try:
                 remaining()
                 yield
+            except BaseException:
+                body_failed = True
+                raise
             finally:
-                body_error = sys.exception()
-                if active.uncertain:
-                    if body_error is None:
+                if active.uncertain or active.flash_write_pending:
+                    if not body_failed:
                         raise LeaseError('FPGA cleanup could not be confirmed')
                 else:
                     try:
                         request(session, 'finish_operation', lease_token=lease,
                                 operation_token=operation_token)
                     except LeaseError:
-                        if body_error is None:
+                        if not body_failed:
                             raise
                     else:
                         release = True

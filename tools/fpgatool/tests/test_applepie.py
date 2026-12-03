@@ -15,7 +15,8 @@ from uuid import uuid4
 
 import applepie
 import fpgatool
-from programming.live_flash import Mailbox, program_live_data
+from programming.live_flash import Mailbox, flash_grant, program_live_data
+from programming.mini_filesystem import JtagSpiFlash
 from examples.hardware.live_flash_protocol import BEGIN, BUSY, GRANTED, MAGIC, READY, RELEASE
 from qualification_physical import board_lease, QualificationError
 
@@ -207,6 +208,78 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(commands, [BEGIN, RELEASE])
         self.assertEqual(self.request.call_args.args[1], 'finish_operation')
         self.assertFalse(self.lock.exists())
+
+    def check_erase_at_cutoff(self, *, confirms_idle):
+        self.checkout()
+        clock = [0.0]
+        status = READY
+        commands = []
+        polls = []
+        mailbox = Mailbox()
+        mailbox.engine = Mock()
+        mailbox.bits = lambda value, length: value
+
+        def mailbox_send(word):
+            nonlocal status
+            command = word & 0xffffffff
+            if command == RELEASE:
+                self.assertEqual(polls, ['busy', 'idle'])
+            commands.append(command)
+            status = GRANTED | BUSY if command == BEGIN else READY
+
+        def spi_exchange(bits):
+            opcode = bits.tobytes(msb=True, msby=False)[0]
+            reply = bytes(12)
+            if opcode == 0xd8:
+                clock[0] = 165.0  # The erase reached the chip at the work cutoff.
+            elif opcode == 0x05 and clock[0] >= 165.0:
+                if polls and confirms_idle:
+                    polls.append('idle')
+                else:
+                    polls.append('busy')
+                    clock[0] += 8.0
+                    reply = b'\0\0\x80'
+            return Mock(**{'tobytes.return_value': reply})
+
+        mailbox.engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
+        mailbox.engine.write_dr.side_effect = mailbox_send
+        mailbox.engine.shift_and_update_register.side_effect = spi_exchange
+        with (patch.object(mailbox, '_open'),
+              patch('applepie.time.monotonic', side_effect=lambda: clock[0]),
+              patch('programming.mini_filesystem.time.sleep'),
+              redirect_stderr(io.StringIO())):
+            with self.assertRaisesRegex(applepie.LeaseError, 'deadline exhausted'):
+                with mailbox, flash_grant(mailbox):
+                    JtagSpiFlash(mailbox.engine).erase_sector(0, 0x10000)
+
+        self.assertEqual(polls, ['busy', 'idle'] if confirms_idle else ['busy', 'busy'])
+        self.assertEqual(commands, [BEGIN, RELEASE] if confirms_idle else [BEGIN])
+        self.assertEqual(self.request.call_args.args[1],
+                         'finish_operation' if confirms_idle else 'begin_operation')
+        self.assertEqual(self.lock.exists(), not confirms_idle)
+
+    def test_erase_at_cutoff_drains_chip_before_releasing_mailbox(self):
+        self.check_erase_at_cutoff(confirms_idle=True)
+
+    def test_erase_at_cutoff_with_unknown_chip_state_retains_grant(self):
+        self.check_erase_at_cutoff(confirms_idle=False)
+
+    def test_lost_completion_is_reported_inside_unrelated_exception_handler(self):
+        self.checkout()
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                raise applepie.LeaseError('lost reply')
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        try:
+            raise ValueError('unrelated caller error')
+        except ValueError:
+            with redirect_stderr(io.StringIO()), self.assertRaisesRegex(applepie.LeaseError, 'lost reply'):
+                with applepie.operation():
+                    pass
+        self.assertTrue(self.lock.exists())
 
     def test_unconfirmed_mailbox_close_does_not_finish_admission(self):
         self.checkout()

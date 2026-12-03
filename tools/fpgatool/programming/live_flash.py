@@ -7,7 +7,7 @@ XVC relay. This module has no asset-format, flash-address or video knowledge.
 from contextlib import contextmanager
 import time
 
-from applepie import confirm_cleanup, mark_uncertain, operation, remaining
+from applepie import confirm_cleanup, mark_uncertain, operation, remaining, require_flash_idle
 
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay
@@ -107,6 +107,8 @@ class Mailbox:
         return status
 
     def send(self, command):
+        if command in (RELOAD, RELEASE):
+            require_flash_idle()
         remaining(cleanup=command == RELEASE)
         self._flash_command = command
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))

@@ -13,7 +13,7 @@ from pathlib import Path
 import time
 import zlib
 
-from applepie import remaining
+from applepie import confirm_cleanup, remaining, require_flash_idle, set_flash_write_pending
 from fpgatool import FPGAToolError
 
 
@@ -114,8 +114,8 @@ class JtagSpiFlash:
         self.bits = BitSequence
         self._primed = False
 
-    def exchange(self, tx: bytes) -> bytes:
-        remaining(required=True)
+    def exchange(self, tx: bytes, *, cleanup=False) -> bytes:
+        remaining(required=True, cleanup=cleanup)
         if not tx:
             return b''
         # STARTUPE2 consumes the first CCLK pulses after configuration.
@@ -124,7 +124,7 @@ class JtagSpiFlash:
         if not self._primed:
             self._primed = True
             try:
-                self.exchange(b'\x05' + bytes(11))
+                self.exchange(b'\x05' + bytes(11), cleanup=cleanup)
             except BaseException:
                 self._primed = False
                 raise
@@ -155,16 +155,39 @@ class JtagSpiFlash:
     def _write_enable(self) -> None:
         self.exchange(b'\x06')
 
-    def _wait_ready(self, timeout: float) -> None:
+    def _wait_ready(self, timeout: float, *, cleanup=False) -> None:
         deadline = time.monotonic() + timeout
         while True:
-            sampled = self.exchange(b'\x05\x00\x00')
+            sampled = self.exchange(b'\x05\x00\x00', cleanup=cleanup)
             status = ((sampled[1] << 1) & 0xff) | (sampled[2] >> 7)
             if not status & 1:
                 return
             if time.monotonic() >= deadline:
                 raise FPGAToolError('QSPI flash did not become ready')
             time.sleep(0.001)
+
+    def _mutate(self, command: bytes, timeout: float) -> None:
+        require_flash_idle()
+        self._write_enable()
+        # A transport failure can happen after chip select has latched a write.
+        # Keep the mailbox grant until a status read confirms WIP is clear.
+        set_flash_write_pending(True)
+        try:
+            self.exchange(command)
+            self._wait_ready(timeout)
+        except BaseException:
+            try:
+                with confirm_cleanup():
+                    remaining(required=True, cleanup=True)
+                    # Re-establish TAP state if a transfer failed mid-command.
+                    self.engine.reset()
+                    self._wait_ready(timeout, cleanup=True)
+                    set_flash_write_pending(False)
+            except Exception:
+                pass
+            raise
+        else:
+            set_flash_write_pending(False)
 
     def program(self, address: int, data: bytes) -> None:
         """Program erased bytes only; never implicitly erase a sector."""
@@ -178,9 +201,7 @@ class JtagSpiFlash:
             if current != b'\xff' * len(part):
                 raise FPGAToolError(f'flash at 0x{pos:06x} is not erased; refusing overwrite')
             if part != b'\xff' * len(part):
-                self._write_enable()
-                self.exchange(b'\x02' + pos.to_bytes(3, 'big') + part)
-                self._wait_ready(3)
+                self._mutate(b'\x02' + pos.to_bytes(3, 'big') + part, 3)
             if self.read(pos, len(part)) != part:
                 raise FPGAToolError(f'flash verify failed at 0x{pos:06x}')
             start += count
@@ -192,18 +213,14 @@ class JtagSpiFlash:
         previous = self.read(address, len(data))
         if any(old & new != new for old, new in zip(previous, data)):
             raise FPGAToolError('status update would require an erase')
-        self._write_enable()
-        self.exchange(b'\x02' + address.to_bytes(3, 'big') + data)
-        self._wait_ready(3)
+        self._mutate(b'\x02' + address.to_bytes(3, 'big') + data, 3)
         if self.read(address, len(data)) != data:
             raise FPGAToolError('status update readback verification failed')
 
     def erase_sector(self, address: int, sector_size: int) -> None:
         if address % sector_size:
             raise ValueError('sector erase address must be aligned')
-        self._write_enable()
-        self.exchange(b'\xd8' + address.to_bytes(3, 'big'))
-        self._wait_ready(30)
+        self._mutate(b'\xd8' + address.to_bytes(3, 'big'), 30)
         if self.read(address, sector_size) != b'\xff' * sector_size:
             raise FPGAToolError(f'sector erase verification failed at 0x{address:06x}')
 
