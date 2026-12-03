@@ -8,7 +8,8 @@ import re
 import subprocess
 import time
 
-from applepie import LeaseError, guarded, operation, remaining as broker_remaining, run_hardware
+from applepie import (LeaseError, confirm_cleanup, guarded, operation,
+                      remaining as broker_remaining, run_hardware)
 from build_manifest import file_identity
 from qualification_checks import QualificationError
 
@@ -308,6 +309,15 @@ def validate_uart_assertion(evidence):
     return evidence['received_hex'] == UART_PAYLOAD.hex()
 
 
+@contextmanager
+def serial_handle(connection):
+    try:
+        yield connection
+    finally:
+        with confirm_cleanup():
+            connection.close()
+
+
 @guarded()
 def uart_echo(serial, port, deadline):
     deadline = min(deadline, time.monotonic() + broker_remaining())
@@ -323,7 +333,8 @@ def uart_echo(serial, port, deadline):
     remaining = deadline-time.monotonic()
     if remaining < 2:
         raise QualificationError('insufficient authorized time for UART assertion')
-    with Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1, timeout=min(1, remaining/2), write_timeout=min(1, remaining/2)) as connection:
+    with serial_handle(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
+                              timeout=min(1, remaining/2), write_timeout=min(1, remaining/2))) as connection:
         connection.reset_input_buffer()
         if connection.write(payload) != len(payload):
             raise QualificationError('incomplete UART stimulus')
@@ -469,7 +480,8 @@ def uart_font_stimulus(recipe, serial, port, deadline):
         time.sleep(1)
     if deadline-time.monotonic() < 3:
         raise QualificationError('insufficient authorized time after readiness check')
-    with Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1, timeout=1, write_timeout=1) as connection:
+    with serial_handle(Serial(port, UART_BAUD, bytesize=8, parity='N', stopbits=1,
+                              timeout=1, write_timeout=1)) as connection:
         connection.reset_input_buffer()
         written = connection.write(payload)
         if written != len(payload):

@@ -387,8 +387,8 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
                       format_filesystem: bool = False, serial: str | None = None,
                       reload_timeout: int = 3) -> tuple[Entry, bool]:
     """Upload through the resident proxy, then request cache invalidation."""
-    from programming.live_flash import Mailbox
-    from examples.hardware.live_flash_protocol import BEGIN, GRANTED, BUSY, READY, RELOAD, RELEASE
+    from programming.live_flash import Mailbox, flash_grant, release_flash
+    from examples.hardware.live_flash_protocol import GRANTED, BUSY, READY, RELOAD
 
     data = path.read_bytes()
     validate_name(name)
@@ -404,31 +404,19 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
             raise FPGAToolError('flash is already granted to another uploader')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        try:
-            mailbox.send(BEGIN)
-            mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
+        with flash_grant(mailbox):
             fs = MiniFileSystem(JtagSpiFlash(mailbox.engine), start=start, end=size,
                                 sector_size=sector, legacy_start=legacy_start)
             if format_filesystem:
                 fs.format()
             entry, changed = fs.add(data, name, object_type)
-        except BaseException:
-            try:
-                mailbox.send(RELEASE)
-                mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                             'device did not release flash ownership')
-            except Exception:
-                pass
-            raise
-        if changed or format_filesystem:
-            mailbox.send(RELOAD)
-            expected = (generation + 1) & 65535
-            mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                         and s >> 16 == expected,
-                         'device did not acknowledge filesystem reload',
-                         fail_on_error=True, timeout=reload_timeout)
-        else:
-            mailbox.send(RELEASE)
-            mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                         'device did not release flash ownership')
+            if changed or format_filesystem:
+                mailbox.send(RELOAD)
+                expected = (generation + 1) & 65535
+                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                             and s >> 16 == expected,
+                             'device did not acknowledge filesystem reload',
+                             fail_on_error=True, timeout=reload_timeout)
+            else:
+                release_flash(mailbox)
         return entry, changed

@@ -7,7 +7,7 @@ XVC relay. This module has no asset-format, flash-address or video knowledge.
 from contextlib import contextmanager
 import time
 
-from applepie import operation, remaining
+from applepie import confirm_cleanup, mark_uncertain, operation, remaining
 
 from fpgatool import FPGAToolError
 from programming.jtag_xvc import JtagRelay
@@ -20,6 +20,7 @@ from examples.hardware.live_flash_protocol import (
 class Mailbox:
     def __init__(self, serial=None):
         self.serial = serial
+        self._flash_command = None
 
     @contextmanager
     def _connected(self):
@@ -28,7 +29,10 @@ class Mailbox:
             try:
                 yield self
             finally:
-                self._close()
+                with confirm_cleanup():
+                    self._close()
+                if self._flash_command is not None:
+                    mark_uncertain()
 
     def __enter__(self):
         self._connection = self._connected()
@@ -71,7 +75,8 @@ class Mailbox:
             self.engine.reset()  # TAP reset only; never JPROGRAM/FPGA reset.
             self.read()  # Refuse an absent/incompatible bridge before any write.
         except BaseException as exc:
-            self.engine.close(freeze=True)
+            with confirm_cleanup():
+                self.engine.close(freeze=True)
             if not isinstance(exc, Exception):
                 raise
             raise FPGAToolError(f'cannot access resident live-flash bridge: {exc}') from exc
@@ -96,10 +101,14 @@ class Mailbox:
             raise FPGAToolError('running design has no compatible live-flash bridge '
                 f'(USER2 signature 0x{value & 0xffffffff:08x}); '
                 'load a design implementing the live-flash mailbox first')
-        return value >> 32
+        status = value >> 32
+        if self._flash_command in (RELEASE, RELOAD) and not status & (GRANTED | BUSY):
+            self._flash_command = None
+        return status
 
     def send(self, command):
         remaining(cleanup=command == RELEASE)
+        self._flash_command = command
         self.engine.write_ir(self.bits(USER2, length=IR_BITS))
         self.engine.write_dr(self.bits((MAGIC << 32) | command, length=64))
         self.engine.go_idle()
@@ -118,6 +127,33 @@ class Mailbox:
             time.sleep(0.01)
 
 
+@contextmanager
+def flash_grant(mailbox):
+    """Keep cleanup available until release or activation is verified."""
+    granted = False
+    try:
+        mailbox.send(BEGIN)
+        mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
+        granted = True
+        yield
+    except BaseException:
+        try:
+            # RELEASE cancels a pending grant and is ignored during an
+            # already-started reload. In either case verify quiescence.
+            with confirm_cleanup():
+                if not granted or mailbox.read() & (GRANTED | BUSY):
+                    release_flash(mailbox)
+        except Exception:
+            pass
+        raise
+
+
+def release_flash(mailbox):
+    mailbox.send(RELEASE)
+    mailbox.wait(lambda s: not s & (GRANTED | BUSY),
+                 'device did not release flash ownership')
+
+
 def program_live_data(binary, program, *, reload=False, reload_timeout=3,
                       serial=None, mailbox_factory=Mailbox, relay_factory=JtagRelay):
     """Run a verified programmer callback under exclusive flash ownership.
@@ -134,28 +170,15 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
                                'finish or abort that upload first')
         status = mailbox.wait(lambda s: not s & BUSY, 'device is busy')
         generation = status >> 16
-        try:
-            mailbox.send(BEGIN)
-            mailbox.wait(lambda s: bool(s & GRANTED), 'FPGA did not grant flash access')
+        with flash_grant(mailbox):
             with relay_factory(mailbox.engine) as relay:
                 program(relay.port)
-        except BaseException:
-            # Release without activating failed/unverified data.
-            try:
-                mailbox.send(RELEASE)
-                mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                             'device did not release flash ownership')
-            except Exception:
-                pass
-            raise
-        if reload:
-            mailbox.send(RELOAD)
-            expected = (generation + 1) & 0xffff
-            mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                         and s >> 16 == expected,
-                         'device did not acknowledge reload completion',
-                         fail_on_error=True, timeout=reload_timeout)
-        else:
-            mailbox.send(RELEASE)
-            mailbox.wait(lambda s: not s & (GRANTED | BUSY),
-                         'device did not release flash ownership')
+            if reload:
+                mailbox.send(RELOAD)
+                expected = (generation + 1) & 0xffff
+                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                             and s >> 16 == expected,
+                             'device did not acknowledge reload completion',
+                             fail_on_error=True, timeout=reload_timeout)
+            else:
+                release_flash(mailbox)

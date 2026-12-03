@@ -11,7 +11,7 @@ import socketserver
 import struct
 import threading
 
-from applepie import remaining
+from applepie import confirm_cleanup, remaining
 from fpgatool import FPGAToolError
 
 
@@ -168,11 +168,12 @@ class JtagRelay:
         return self
 
     def __exit__(self, *args):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join()
-        # The programmer changed TAP state outside JtagEngine's tracker.
-        # Reset only the TAP; the application and all GPIO levels stay intact.
-        self.engine.reset()
+        with confirm_cleanup():
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join()
+            # The programmer changed TAP state outside JtagEngine's tracker.
+            # Reset only the TAP; the application and all GPIO levels stay intact.
+            self.engine.reset()
         if self.error is not None and args[0] is None:
             raise FPGAToolError(f'live JTAG relay failed: {self.error}') from self.error

@@ -67,7 +67,8 @@ reservation, even if it looks stale. Once admitted, a handoff drains the
 current operation. Additional operations need new admission. Programmer
 timeouts kill and reap the programmer group before releasing any admission.
 The local work cutoff leaves a cleanup allowance inside the broker budget.
-In-flight device work or an unconfirmed cleanup leaves ownership unresolved.
+A command error can still release admission after verified cleanup. In-flight
+device work or an unconfirmed cleanup leaves ownership unresolved.
 
 If admission or completion is ambiguous, the client retains the compatibility
 lock and exits with an error. Before resuming, follow the APPLEPIE

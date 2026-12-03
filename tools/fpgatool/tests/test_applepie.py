@@ -1,6 +1,6 @@
 """Exercise admission and cleanup without opening USB, JTAG or UART."""
 from argparse import Namespace
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import nullcontext, redirect_stdout, redirect_stderr
 import io
 import json
 from pathlib import Path
@@ -15,7 +15,8 @@ from uuid import uuid4
 
 import applepie
 import fpgatool
-from programming.live_flash import Mailbox
+from programming.live_flash import Mailbox, program_live_data
+from examples.hardware.live_flash_protocol import BEGIN, BUSY, GRANTED, MAGIC, READY, RELEASE
 from qualification_physical import board_lease, QualificationError
 
 
@@ -150,6 +151,73 @@ class BrokerTests(unittest.TestCase):
         with self.assertRaisesRegex(applepie.LeaseError, 'lease_yielding'):
             self.load()
         self.process.assert_called_once()
+
+    def test_nonzero_programmer_finishes_after_reaping_and_propagates_failure(self):
+        self.checkout()
+        self.child.returncode = 1
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                self.child.communicate.assert_called_once()
+                self.child.stdout.close.assert_called_once()
+                self.child.stderr.close.assert_called_once()
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        with self.assertRaisesRegex(fpgatool.FPGAToolError, 'load failed'):
+            self.load()
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
+
+    def test_write_at_work_cutoff_releases_device_before_finishing(self):
+        self.checkout()
+        clock = [0]
+        status = READY
+        commands = []
+        mailbox = Mailbox()
+        mailbox.engine = Mock()
+        mailbox.bits = lambda value, length: value
+
+        def send(word):
+            nonlocal status
+            command = word & 0xffffffff
+            commands.append(command)
+            status = GRANTED | BUSY if command == BEGIN else READY
+
+        def broker(session, command, **fields):
+            if command == 'finish_operation':
+                self.assertEqual(status, READY)
+                mailbox.engine.close.assert_called_once_with(freeze=True)
+            return self.reply(session, command, **fields)
+
+        mailbox.engine.read_dr.side_effect = lambda length: (status << 32) | MAGIC
+        mailbox.engine.write_dr.side_effect = send
+        self.request.side_effect = broker
+
+        def program(port):
+            self.assertEqual(status, GRANTED | BUSY)
+            clock[0] = 165  # Work cutoff for the 180-second admission.
+
+        self.bitstream.write_bytes(b'content')
+        with patch.object(mailbox, '_open'), patch('applepie.time.monotonic', side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(applepie.LeaseError, 'deadline exhausted'):
+                program_live_data(self.bitstream, program, reload=True,
+                                  mailbox_factory=lambda _: mailbox,
+                                  relay_factory=lambda _: nullcontext(Mock(port=10000)))
+        self.assertEqual(commands, [BEGIN, RELEASE])
+        self.assertEqual(self.request.call_args.args[1], 'finish_operation')
+        self.assertFalse(self.lock.exists())
+
+    def test_unconfirmed_mailbox_close_does_not_finish_admission(self):
+        self.checkout()
+        with (patch.object(Mailbox, '_open'),
+              patch.object(Mailbox, '_close', side_effect=OSError('USB close failed')),
+              redirect_stderr(io.StringIO())):
+            with self.assertRaisesRegex(OSError, 'USB close failed'):
+                with Mailbox():
+                    pass
+        self.assertNotIn('finish_operation', [c.args[1] for c in self.request.call_args_list])
+        self.assertTrue(self.lock.exists())
 
     def test_finish_follows_mailbox_close_and_lost_completion_keeps_interlock(self):
         self.checkout()

@@ -116,6 +116,30 @@ class GeneralLiveTests(unittest.TestCase):
         self.assertEqual(self.events, [BEGIN, 'verified', RELOAD])
         self.assertFalse(self.open)
 
+    def test_reload_transport_error_waits_for_device_quiescence(self):
+        original_send = self.mailbox.send
+
+        def send(mailbox, command):
+            if command == RELOAD:
+                self.events.append(command)
+                self.status = BUSY
+                raise OSError('lost reload acknowledgement')
+            if command == RELEASE and self.status == BUSY:
+                self.events.append(command)
+                return  # The FPGA ignores RELEASE during an active reload.
+            original_send(mailbox, command)
+
+        def read(mailbox):
+            if self.status == BUSY and self.events[-1] == RELEASE:
+                self.status = READY | (8 << 16)
+            return self.status
+
+        with patch.object(self.mailbox, 'send', send), patch.object(self.mailbox, 'read', read):
+            with self.assertRaisesRegex(OSError, 'lost reload acknowledgement'):
+                self.upload(reload=True)
+        self.assertEqual(self.events, [BEGIN, 'verified', RELOAD, RELEASE])
+        self.assertEqual(self.status, READY | (8 << 16))
+
     def test_failed_programming_releases_without_reload(self):
         with self.assertRaisesRegex(RuntimeError, 'verify failed'):
             program_live_data(self.binary, Mock(side_effect=RuntimeError('verify failed')),

@@ -220,16 +220,27 @@ def remaining(deadline=None, *, cleanup=False, required=False):
     return seconds
 
 
+def mark_uncertain():
+    active = _ACTIVE.get()
+    if active is not None:
+        active.uncertain = True
+
+
+@contextmanager
+def confirm_cleanup():
+    try:
+        yield
+    except BaseException:
+        mark_uncertain()
+        raise
+
+
 @contextmanager
 def operation(budget=180, *, root=None, owner=None):
     active = _ACTIVE.get()
     if active is not None:
         remaining()
-        try:
-            yield
-        except BaseException:
-            active.uncertain = True
-            raise
+        yield
         return
     session = session_id()
     with credentials(session) as (state, save):
@@ -281,14 +292,23 @@ def operation(budget=180, *, root=None, owner=None):
         active = Active()
         context = _ACTIVE.set(active)
         try:
-            remaining()
-            yield
-            if active.uncertain:
-                raise LeaseError('FPGA cleanup could not be confirmed')
-            remaining(cleanup=True)
-            request(session, 'finish_operation', lease_token=lease,
-                    operation_token=operation_token)
-            release = True
+            try:
+                remaining()
+                yield
+            finally:
+                body_error = sys.exception()
+                if active.uncertain:
+                    if body_error is None:
+                        raise LeaseError('FPGA cleanup could not be confirmed')
+                else:
+                    try:
+                        request(session, 'finish_operation', lease_token=lease,
+                                operation_token=operation_token)
+                    except LeaseError:
+                        if body_error is None:
+                            raise
+                    else:
+                        release = True
         finally:
             _ACTIVE.reset(context)
     finally:
@@ -322,26 +342,29 @@ def run_hardware(argv, *, deadline=None, check=True, capture_output=False, **kwa
         if capture_output:
             kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         child = subprocess.Popen(argv, start_new_session=True, **kwargs)
-        try:
-            stdout, stderr = child.communicate(timeout=remaining(deadline))
-        except BaseException:
+        # An interrupted programmer can leave device work underway even
+        # after its host process group has been killed and reaped.
+        with confirm_cleanup():
             try:
-                os.killpg(child.pid, signal.SIGKILL)
+                stdout, stderr = child.communicate(timeout=remaining(deadline))
+            except BaseException:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                child.wait(timeout=5)
+                raise
+            finally:
+                for stream in (child.stdin, child.stdout, child.stderr):
+                    if stream is not None:
+                        stream.close()
+            try:
+                os.killpg(child.pid, 0)
             except ProcessLookupError:
                 pass
-            child.wait(timeout=5)
-            raise
-        finally:
-            for stream in (child.stdin, child.stdout, child.stderr):
-                if stream is not None:
-                    stream.close()
-        try:
-            os.killpg(child.pid, 0)
-        except ProcessLookupError:
-            pass
-        else:
-            os.killpg(child.pid, signal.SIGKILL)
-            raise LeaseError('programmer exited with a child still running')
+            else:
+                os.killpg(child.pid, signal.SIGKILL)
+                raise LeaseError('programmer exited with a child still running')
         result = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
         if check:
             result.check_returncode()
