@@ -91,6 +91,7 @@ class VivadoBackendTests(unittest.TestCase):
         self.assertIn('--network=none', argv)
         self.assertIn('--pull=never', argv)
         self.assertIn('--log-driver=k8s-file', argv)
+        self.assertIn('--log-opt=max-size=32mb', argv)
         self.assertIn(f'{backend.mount}:/opt/Xilinx:ro', argv)
         self.assertIn('/host workspace/attempt/routed.dcp:/accepted.dcp:ro', argv)
         self.assertIn('/host workspace/attempt/vivado-inputs:/work:rw', argv)

@@ -267,8 +267,10 @@ class VivadoContainer:
         checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
                             if name == 'bitstream' else [])
         container_name = f'abc-vivado-{self.build.name}-{name}'
+        # Podman's guest log cap is separate from the attached host transcript.
         argv = ['podman', 'run', '--rm', '--pull=never', '--network=none',
-                '--name', container_name, '--log-driver=k8s-file', '--security-opt', 'label=disable',
+                '--name', container_name, '--log-driver=k8s-file', '--log-opt=max-size=32mb',
+                '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
                 '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
