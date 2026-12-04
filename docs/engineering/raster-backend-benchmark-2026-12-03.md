@@ -1,15 +1,17 @@
 # Vivado and OpenXC7 runtime raster benchmark
 
-December 3, 2026, local time. Yardmaster task #20. The fresh OpenXC7 build
-passed its implementation checks and reproduced the previously qualified
-configuration payload. Vivado reached technology mapping and printed its
-synthesis summary. The two Vivado runs that wrote their work files through
-the macOS share stalled at the end of `synth_design`, before Vivado returned
-a checkpoint to Tcl. A guest-native scratch attempt is in progress.
+December 3–4, 2026, local time. Yardmaster task #20. The fresh OpenXC7
+build passed implementation and reproduced the physically qualified
+configuration payload. Vivado 2024.2 independently synthesized, placed
+and routed the same firmware after the Podman wrapper gained an init
+process to reap orphaned synthesis workers. Vivado met intra-clock timing
+at both display frequencies and reported zero hold violations. Overall
+setup failed at **−5.855 ns** on a USER2 DRCK-to-renderer crossing.
+OpenXC7 remains the recommended production backend.
 
 ## Matched firmware
 
-Both attempts targeted the maintained Basys 3 `raster-engine/runtime`
+Both backends targeted the maintained Basys 3 `raster-engine/runtime`
 firmware and `xc7a35tcpg236-1`. The contract includes framebuffer-free
 1920 × 1080 RGB444 VGA at 60 Hz, rounded geometry and text, cold loading of
 RDC2 scenes and RFV2 fonts from the MFS1 QSPI filesystem, and independent
@@ -49,7 +51,7 @@ The adapter checks the 148.5 and 74.25 MHz derived periods before placement.
 | MacBook | MacBookPro16,1, Intel Core i7-9750H at 2.60 GHz, six physical cores and 12 logical CPUs, 32 GiB RAM, macOS 26.7.3 build 25G342, APFS |
 | Virtualization | Podman 5.4.2 client and server, Apple Virtualization framework (`applehv`), six vCPUs, 100 GiB virtual disk, rootless, user-mode networking |
 | Linux guest | x86-64 Fedora CoreOS 41.20250215.3.0, Linux 6.12.13-200.fc41, zero swap |
-| Guest RAM | 8 GiB configured for OpenXC7 and early Vivado attempts. 12 GiB for the resumed Vivado attempts. Visible RAM was 8,313,053,184 and 12,528,304,128 bytes respectively. |
+| Guest RAM | 8 GiB configured for OpenXC7 and the completed Vivado build, with 8,313,053,184 visible bytes. Several troubleshooting attempts used 12 GiB configured and 12,528,304,128 visible bytes. |
 | ISA | x86-64 on host and guest, hardware virtualization, Rosetta disabled |
 | Shared frontend | PipelineC `b5a81c92f22ae613ffb1bfcad30db7410922f2c7` |
 | OpenXC7 | GHDL 6.0.0, Yosys 0.67, GHDL plugin `0-unstable-2025-05-23`, Project X-Ray 0.9.2, Nix image `sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c`, OpenXC7 environment `9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f`, nextpnr Himbächel `93b4a52731d006e1504fd6a455a5d820820e080f` with the repository patches. No extra CPU or memory cap. |
@@ -126,6 +128,7 @@ include the nested times.
 | `vivado-raster-typed` | 12 GiB guest, 9 GiB container, 512 MiB per file, four synthesis workers. Reported zero synthesis errors and zero critical warnings. Stopped after 1,111.66 s batch and several minutes without progress after the synthesis summary. |
 | `vivado-raster-single` | Same bounds with one synthesis worker. Repeated the same resource counts and the same handoff stall. Stopped after 1,063.32 s batch. |
 | `vivado-raster-native` | Same bounds and four synthesis workers, with guest-native work and scratch files. The same wait recurred after the synthesis summary. Stopped after 907.99 s batch and 919.87 s driver wall time. |
+| `vivado-raster-flat` | 8 GiB guest, 6 GiB container, 512 MiB per file, one worker, full flattening and guest-native work files. The same stall recurred. Stopped after 1,011.46 s batch. The process snapshot captured a zombie Vivado child adopted by PID 1, which was GNU `timeout`. |
 
 Vivado's internal four-worker timers report 117 s of RTL elaboration,
 25 s of technology mapping within synthesis and a total of 430 s from
@@ -139,40 +142,107 @@ stall and cannot be used as a completed `synth_design` wall time.
 Shared PipelineC elaboration is the 98.38 s measured above.
 [AMD synthesis command reference](https://docs.amd.com/r/2024.2-English/ug835-vivado-tcl-commands/synth_design)
 
-These are measured costs on this MacBook. Source scanning, optimization,
-resource mapping, constraints, memory bounds, storage paths and cache
-conditions all affect the results. The observations cannot isolate the
-intrinsic speed of either toolchain.
+## Independent Vivado build after the handoff fix
+
+An orphan-worker fixture in the same runtime image reproduced the zombie
+with `timeout` as PID 1. Podman's `--init` reaped the orphan in an
+otherwise identical fixture. The full design replay used byte-identical
+staged inputs, the same powered-on 8 GiB guest, a 6 GiB container cap,
+a 512 MiB file limit, a single synthesis worker with full flattening, four
+implementation threads and guest-native work files. With `podman-init`
+as PID 1, `synth_design` returned and Vivado wrote the synthesis checkpoint.
+This controlled replay resolved the observed handoff failure. The fixed
+batch, fixture outputs and process snapshots are retained under
+`vivado-raster-reaped` and the adjacent evidence files.
+
+| Independent Vivado phase | Elapsed |
+| --- | ---: |
+| Host VHDL staging | 3.39 s |
+| Guest installation mount | 2.06 s |
+| Host-to-guest input copy | 1.90 s |
+| `read_vhdl` and `read_xdc` | 0.69 s |
+| `synth_design`, including source scan, elaboration and mapping | 805.23 s |
+| Vendor RTL elaboration within synthesis | 114 s |
+| Technology mapping within synthesis | about 34 s |
+| Synthesized utilization report and checkpoint | 7.79 s |
+| Board and clock constraints | 8.02 s |
+| Optimize | 14.32 s |
+| Place | 74.66 s |
+| Route | 50.48 s |
+| Routed checkpoint | 9.88 s |
+| Timing, I/O, resource, DRC and CDC reports | 10.99 s |
+| Podman batch wall | 992.20 s |
+| Guest-to-host reports and checkpoint copy | 1.28 s |
+| Whole Vivado driver, from shared VHDL to retained DCP and reports | 1,003.68 s |
+
+The vendor RTL elaboration subinterval is from Vivado's elapsed counters.
+The mapping subinterval is from when the host received the corresponding
+log markers. The batch uses host wall time and includes the nested Tcl
+durations. Vivado reused the shared PipelineC elaboration and an already
+running VM. The fresh OpenXC7 command also generated its local timing
+database, packed its bitstream, hashed its manifest and compressed
+retained netlists. The VM resources, container quotas, cache state and
+tool work differ by phase. These result times describe the actual
+commands on the MacBook and do not establish an intrinsic speed ratio.
+
+The independent Vivado run peaked at 4,788,703,232 sampled cgroup memory
+bytes and 548,036,608 allocated bytes of guest work files. The vendor
+reported a 3,881.555 MB peak proportional resident set size for synthesis.
+The minimum sampled host availability during this run was 69.60 GB.
+The staging and report-copy times above include the remote commands and
+filesystem work. Both runs used the Intel host without ISA emulation.
 
 ## Mapping, timing and qualification
 
-| Resource | OpenXC7 accepted route | Vivado preliminary synthesis primitive table |
+| Resource | OpenXC7 accepted implementation | Independent Vivado routed implementation |
 | --- | ---: | ---: |
-| LUTs | 9,243 conservatively counted mapped LUTs | 17,429 LUT1–LUT6 primitives before slice packing |
+| LUTs | 9,243 conservatively counted mapped LUTs | 14,768 occupied slice LUTs |
 | FFs | 8,931 | 8,919 |
 | RAMB36 / RAMB18 | 21 / 2 | 20 / 3 |
 | DSPs | 0 | 0 |
 | MMCM / PLL | 2 / 0 | 2 / 0 |
-| Global buffers | 8 routed BUFGCTRL sites | 6 BUFG primitives |
+| Global buffers | 8 routed BUFGCTRL sites | 6 routed BUFGCTRL sites |
 | BSCAN / STARTUPE2 | 2 / 1 | 2 / 1 |
 
 OpenXC7's 9,243 LUTs include 116 conservatively charged distributed-memory
-LUTs and 112 identity LUTs for BRAM input hold repair. Vivado's preliminary
-table also lists 25 RAM64M, four RAM32M and three SRL16E primitives.
-The RAM counts show different inference and packing choices. The OpenXC7
-flow explicitly pads selected memories and independently checks logical
-projection, pins, parity/data lanes and the hold buffers. Vivado starts
-from the original inferred memories. A count comparison does not prove
-that the Vivado-mapped memories preserve all lane and port behavior.
+LUTs and 112 identity LUTs for BRAM input hold repair. Its routed report
+counts 13,031 `SLICE_LUTX` entries under nextpnr's accounting. Vivado
+reported 17,429 LUT1–LUT6 primitives before slice packing. The LUT totals
+represent different stages and counting rules. OpenXC7 explicitly pads
+selected memories and checks logical projection, parity/data lanes and
+retention of the hold buffers. Vivado infers memories from the original RTL.
+The two routed RFV2 font memories each occupy a RAMB36E1 with 36-bit modes,
+and Vivado's full memory report preserves each other primitive's port
+widths. The independent route totaled 43 RAMB18-equivalents, versus 44
+for OpenXC7. All 32 Vivado package pins agreed with the Basys 3 map and
+LVCMOS33, including the pull-up on QSPI DQ1 at D19.
 
-| Clock | Requirement | OpenXC7 routed setup | OpenXC7 modeled hold |
-| --- | ---: | ---: | --- |
-| Pixel | 148.5 MHz | 183.722 MHz Fmax | Covered |
-| Renderer | 74.25 MHz | 84.581 MHz Fmax | Covered |
-| USER2 DRCK | 12 MHz | 318.979 MHz Fmax | Covered |
-| USER2 UPDATE | 12 MHz | 1,043.841 MHz Fmax | Covered |
-| USER1 SPI DRCK | JTAG capture domain | No interior paths | Structural CDC exception |
-| Oscillator and intermediate MMCM | 100 and 135 MHz | Clock generation | No reported interior domain |
+| Clock | Requirement | OpenXC7 routed setup | OpenXC7 modeled hold | Vivado intra-clock setup / hold |
+| --- | ---: | ---: | --- | ---: |
+| Pixel | 148.5 MHz | 183.722 MHz Fmax | Covered | +1.372 / +0.117 ns |
+| Renderer | 74.25 MHz | 84.581 MHz Fmax | Covered | +0.447 / +0.060 ns |
+| USER2 DRCK | 12 MHz | 318.979 MHz Fmax | Covered | +79.924 / +0.160 ns |
+| USER2 UPDATE | 12 MHz | 1,043.841 MHz Fmax | Covered | +81.480 / +0.321 ns |
+| USER1 SPI DRCK | 12 MHz JTAG capture domain | No interior paths | Structural CDC exception | No intra-clock paths |
+| Oscillator and intermediate MMCM | 100 and 135 MHz | Clock generation | No reported interior domain | Clock generation and pulse-width checks |
+
+Vivado fully routed all 20,171 routable nets with zero route errors.
+It reported **−5.855 ns WNS**, −119.584 ns TNS and 36 failing setup
+endpoints. The worst path launched on USER2 DRCK and captured on the
+renderer clock. The vendor STA treated the crossing as timed and used
+an edge separation of 0.005 ns. Negative setup groups also included USER2
+UPDATE and USER1 DRCK into the renderer, renderer into USER2 DRCK, and an
+asynchronous control group into USER1. Both renderer/pixel directions met
+setup and hold. Overall hold was **+0.053 ns WHS** with zero failing
+endpoints. Pulse-width checks passed with a +1.704 ns worst slack.
+
+Vivado reports setup and hold across the modeled corners and constrained
+clock pairs. Its clock and timing coverage checks found no missing clocks
+or unconstrained internal endpoints. Four input and 29 output delay
+constraints were absent. External VGA and flash timing therefore remain
+outside the comparison. CDC warnings, including unknown crossings, need
+endpoint-specific review before changing timing constraints. No timing
+exceptions were added to obtain the reported result.
 
 OpenXC7 reported zero hold violations in its modeled same/related-clock
 scope. It reconciled 7,967 timing nets and 20,660 endpoints against the
@@ -192,12 +262,16 @@ physically qualified file and has SHA-256
 The device IDCODE is `0x0362d093`. The historical programmed whole-file
 hash is `e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687`.
 
-Vivado's preliminary synthesis table contains mapped primitive counts, but
-the command never returned a design to inspect. Vendor-model setup, hold,
-pulse widths and timing coverage are unmeasured for the independent Vivado
-attempt at every required clock. This is an implementation handoff failure
-and leaves the timing verdict unknown. No qualifying Vivado bitstream was
-available for physical testing.
+The independent Vivado build retained a 47,942,237-byte synthesis
+checkpoint, SHA-256
+`36d3841c33bf3e111251376c3ca98f6ca727d0d7e4a7d37cb8789eff8eefe438`,
+and a 53,137,142-byte routed checkpoint, SHA-256
+`9fdf63601cbf7d0d75f6e2f8121ca88cad467a2033bf3fa12208705acf859872`.
+Its timing report SHA-256 is
+`bc6a0f2c7e0ebf5adc22a18525e646667537bc78d42f8ef4d9bade1f5ad46ff1`.
+The vendor setup failure kept the artifact at the diagnostic checkpoint
+stage. There was no qualifying Vivado bitstream for a board test or new
+human visual observation.
 
 The existing HDL evidence covers 47,692,800 verified pixels in the
 scene-replacement regression with runtime font active and 39,398,400
@@ -277,8 +351,9 @@ VHDL identities, attempts, phase logs, reports and host/guest samples. The
 OpenXC7 attempt is `raster_engine_runtime_20261204_022132_09311a5e084e4014b20c3ac1f97de63a`.
 Its retained manifest SHA-256 is
 `eae81f8ddca6c5359414c063f8c6986e1a0437872af916c61a47523e67bd9e44`.
-The guest-native Vivado manifest SHA-256 is
-`9aa001cfe4a1be1f39f6d79161e6b5e79c78b15d92a9c582795000090cc2bba1`.
+The independent Vivado attempt is `vivado-raster-reaped`. Its benchmark
+manifest SHA-256 is
+`8014586e104ba51b0a9639761534b4ae849b3b3ed3c35815c8e0c0dc4ab69fcd`.
 
 With the Podman environment provisioned, a clean worktree and a shared
 capacity reservation, run the commands serially. Use the OpenXC7 attempt
@@ -287,20 +362,22 @@ directory printed by the build and a fresh output directory for Vivado.
 ```sh
 ./fpga build --target raster-engine
 tools/fpgatool/.venv/bin/python projects/raster-engine/scripts/vivado-benchmark/run.py \
-  "$openxc7_attempt" "$vivado_attempt" --batch-seconds 1800 --memory-gib 9 \
-  --file-size-mib 512 --guest-native-workdir
+  "$openxc7_attempt" "$vivado_attempt" --batch-seconds 1800 --memory-gib 6 \
+  --file-size-mib 512 --synthesis-threads 1 --flatten-hierarchy full --guest-native-workdir
 ```
 
 The final software checks passed 50 tests in the pinned simulation
 environment (16 Vivado adapter, nine raster target and 25 acceptance tests).
 Python syntax, Tcl completeness and Git whitespace checks also passed.
-The Podman VM is stopped with its original six vCPUs and 8 GiB RAM.
-The capacity lease was released after the builds and tests stopped.
-Final host availability was 72.06 GB. The shared evidence directory
-occupies 1.50 GB of allocated storage.
+The first session restored the six-vCPU, 8 GiB VM configuration and
+stopped it. The December 4 session found it already running at that
+configuration and returned it idle. The benchmark released its capacity
+leases after the builds and tests stopped. Final host availability was
+69.53 GB. The retained shared evidence occupied 1.71 GB of allocated
+storage.
 
 Keep OpenXC7 as the production raster backend. Vivado remains a secondary
-implementation and timing investigation. A production Vivado result
-requires a returned routed checkpoint, complete STA coverage review,
-memory and pin checks, and an authorized cold VGA and live scene/font
-replacement trial on the exact packed artifact.
+implementation and timing investigation. The next qualification gate is
+reviewing the JTAG crossings and closing setup with reviewed constraints.
+A passing routed candidate would then need an authorized cold VGA and live
+scene/font replacement trial on the exact packed artifact.
