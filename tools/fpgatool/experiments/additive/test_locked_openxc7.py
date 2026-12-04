@@ -1,9 +1,22 @@
 import unittest
+from copy import deepcopy
 
 from locked_openxc7 import compare, omit_clock_root, triplets
 
 
 class LockedReplayTest(unittest.TestCase):
+    def test_compare_detects_changed_io_standard(self):
+        parent = {
+            "cells": {"a_out": {"type": "PAD", "connections": {},
+                               "attributes": {"NEXTPNR_BEL": "IOB_X0Y3/IOB33S.PAD",
+                                              "IOSTANDARD": "LVCMOS33"}}},
+            "ports": {},
+            "netnames": {},
+        }
+        candidate = deepcopy(parent)
+        candidate["cells"]["a_out"]["attributes"]["IOSTANDARD"] = "LVCMOS18"
+        self.assertEqual(compare(parent, candidate)["cells"], {"a_out": ["attributes"]})
+
     def test_route_encoding_distinguishes_empty_and_malformed(self):
         self.assertEqual(triplets({"attributes": {"ROUTING": " "}}), [])
         with self.assertRaises(ValueError):

@@ -1,4 +1,4 @@
-# Run in a conventional reference directory with -tclargs /fixture locked|attach-edit|scoped.
+# Run from a reference or prebound attempt directory with -tclargs /fixture MODE.
 if {[version -short] ne "2024.2" || $argc != 2} { error "Expected Vivado 2024.2, fixture and mode" }
 lassign $argv fixture mode
 set_param general.maxThreads 1
@@ -82,21 +82,79 @@ proc add_layer {layer previous package allow_edit} {
     wire ${layer}_pad [list ${layer}_observe/O] $port
 }
 
+proc read_templates {} {
+    set fp [open prebound-templates.tsv r]
+    set templates [dict create]
+    while {[gets $fp line] >= 0} {
+        lassign [split $line "\t"] kind key first second
+        dict set templates $kind $key $first $second
+    }
+    close $fp
+    return $templates
+}
+
+proc verify_parent_receipt {prefix parent} {
+    set fp [open verified-parents.tsv r]
+    set entries [split [string trim [read $fp]] "\n"]
+    close $fp
+    set key [string toupper $prefix]
+    foreach entry $entries {
+        lassign [split $entry "\t"] name checkpoint templates inventory
+        if {$name ne $key} { continue }
+        foreach {path digest} [list $parent $checkpoint prebound-templates.tsv $templates \
+                prepared-$prefix/physical.tsv $inventory] {
+            if {[lindex [exec sha256sum $path] 0] ne $digest} { error "Verified $path changed" }
+        }
+        return
+    }
+    error "No receipt for prepared $prefix"
+}
+
+proc place_prebound_layer {templates layer} {
+    foreach suffix {capture launch invert} {
+        set cell [get_cells ${layer}_$suffix]
+        dict for {loc bel} [dict get $templates cell ${layer}_$suffix] {
+            set_property -dict [list LOC $loc BEL [lindex [split $bel .] end]] $cell
+        }
+        add_cells_to_pblock [get_pblocks owned_$layer] $cell
+    }
+}
+
+proc apply_prebound_routes {templates prefix layer} {
+    dict for {net route} [dict get $templates route $prefix] {
+        # In the B addition, the observation net is new and has a flat name.
+        if {$layer eq "b" && $net eq "b_out_OBUF"} { set net b_observed }
+        puts [list APPLY_FIXED_ROUTE $net $route]
+        set_property FIXED_ROUTE $route [get_nets $net]
+    }
+}
+
 switch -- $mode {
-    locked - attach-edit {
+    locked - attach-edit - prebound {
+        set planned [expr {$mode eq "prebound"}]
+        if {$planned} { set templates [read_templates] }
+        set failed 0
         foreach {prefix layer previous package} {ab b u_a/data_out_reg E19 abc c b_launch U19} {
             set start [clock milliseconds]
             set directory $mode-$prefix
             if {[file exists $directory]} { error "Attempt directory already contains $directory" }
             file mkdir $directory
             if {$prefix eq "ab"} { set parent a/routed.dcp } else { set parent $mode-ab/routed.dcp }
+            if {$planned} {
+                set donor [string range $prefix 0 end-1]
+                set parent prepared-$donor/routed.dcp
+                verify_parent_receipt $donor $parent
+                if {$layer eq "c"} { set previous u_b/data_out_reg }
+            }
             set status [catch {
                 open_checkpoint $parent
                 lock_design -level routing
                 evidence $directory
-                add_layer $layer $previous $package [expr {$mode eq "attach-edit"}]
+                add_layer $layer $previous $package [expr {$mode ne "locked"}]
+                if {$planned} { place_prebound_layer $templates $layer }
                 report_route_status -file $directory/before-route.rpt
                 place_design
+                if {$planned} { apply_prebound_routes $templates $prefix $layer }
                 route_design
                 report_route_status -file $directory/route.rpt
                 report_timing_summary -delay_type min_max -report_unconstrained -file $directory/timing.rpt
@@ -113,9 +171,14 @@ switch -- $mode {
             puts $report [join [list $parent [expr {[clock milliseconds] - $start}] $status \
                 [string map [list "\n" " " "\t" " "] $problem]] "\t"]
             close $report
-            if {$status} { error $problem }
+            if {$status} {
+                if {!$planned} { error $problem }
+                puts stderr "Prepared $prefix continuation failed: $problem"
+                set failed 1
+            }
             close_design
         }
+        if {$failed} { error "At least one independent prebound continuation failed" }
     }
     scoped {
         open_checkpoint a/routed.dcp

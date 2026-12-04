@@ -71,7 +71,8 @@ The original reporting JSON aborted at import with `dict::at()`.
 Translating the site BEL and site-wire aliases to the pinned chip database's
 native tile names let the binary import and re-export A. The connected pin
 mappings, cell parameters, BEL bindings and exported wire/PIP pairs matched
-after normalization. Both top-level ports and three cells' disconnected pin
+after normalization. The replay comparison also checks exported cell
+attributes, including pad settings and packed pin attributes. Both top-level ports and three cells' disconnected pin
 declarations disappeared from the re-export. See `replay-diff.json`.
 
 Attempting routing from that import with all predecessor bindings restored
@@ -127,7 +128,7 @@ temporarily clearing and restoring `DONT_TOUCH` on only the data and clock
 net segments let Vivado attach the new sinks and route both prefixes. ABC
 used the actual routed AB diagnostic checkpoint.
 
-The two routed candidates preserved all exported predecessor primitive
+The two conventional-parent candidates preserved all exported predecessor primitive
 placements, selected INIT/inversion properties, reported BEL pin mappings,
 and pre-existing PIP pairs. The audit still rejected both transitions.
 The exact pre-bound data taps were absent. Vivado attached additional
@@ -140,6 +141,53 @@ admission would need reserved branches at real predecessor taps, constant
 and whole-site isolation, and a configuration ownership audit with defined
 coverage.
 
+### Verified prebound checkpoints
+
+The follow-up starts from the digest-bound partitioned ABC specimen. It
+removes C and then B in a preparation pass and runs
+`route_design -preserve` to discard unused branches. The surviving data
+taps lie on the LED routes. This prepares independent A and AB parents for
+testing the exact published grants. The conventional-parent diagnostic above
+uses its own AB output for the C attempt.
+
+From an empty Vivado attempt directory, mount the partitioned specimen
+checkpoint read-only and run:
+
+```sh
+"$vivado" -mode batch -source /fixture/prebound-vivado.tcl \
+  -log prepare.log -journal prepare.jou -tclargs /prior/partitioned.dcp
+```
+
+Run `python3 check_prebound.py "$vivado_attempt"` on the host before
+continuing. It verifies the specimen export hash, complete parent routes,
+exact projected PIP trees, reachable data and clock taps, and unused future
+reservations. It writes SHA-256 receipts for the checkpoints, native
+inventories and route templates. The continuation checks them before
+opening and locking each predecessor:
+
+```sh
+"$vivado" -mode batch -source /fixture/locked-vivado.tcl \
+  -log continuation.log -journal continuation.jou -tclargs /fixture prebound
+```
+
+The continuation places the added registers and LUT at their planned BELs,
+attaches the declared sinks, and supplies the exact route trees with
+`set_property FIXED_ROUTE`. Run `audit_locked_vivado.py` with
+`prebound ab` and `prebound abc` to check the native exports. The audit
+resolves the declared register identities to native pins, verifies the taps
+in their original and immediate parents, and grants only the exact branch
+resources that connect to every declared sink. It checks reserved sites,
+nodes and PIPs even when a branch fails verification.
+
+Vivado fully routed both prebound additions and implemented all four grants.
+The audit found no removed predecessor PIPs, moved cells or changes in the
+exported primitive configuration. It rejected both candidates because the
+new CE ties used predecessor-owned constant resources in
+`SLICE_X0Y5`. Both candidates pass setup, hold and native route checks.
+Strict admission also requires a complete configuration ownership audit.
+The prebound diagnostics establish that the recorded failure persists with
+valid boundary taps and the exact authorized data and clock extensions.
+
 | Vivado operation | Wall time (s) | Setup WNS (ns) | Hold WHS (ns) | Timed FFs |
 | --- | ---: | ---: | ---: | ---: |
 | A full | 109.552 | 8.239 | 0.242 | 4 |
@@ -148,6 +196,8 @@ coverage.
 | A → AB, fully locked | 14.157 | — | — | — |
 | A → AB, boundary-edit diagnostic | 42.882 | 8.239 | 0.242 | 6 |
 | AB → ABC, boundary-edit diagnostic | 36.595 | 8.239 | 0.198 | 8 |
+| Prepared A → AB, exact grants | 49.825 | 8.239 | 0.238 | 6 |
+| Prepared AB → ABC, exact grants | 44.448 | 8.239 | 0.198 | 8 |
 
 Full-run measurements include synthesis, placement, routing, reports and
 reference bitstream generation. The addition measurements include parent
@@ -167,8 +217,8 @@ to their SHA-256 digests. The relative artifact paths use
 of this tiny fixture were bounded offline software tests using the installed
 tools, a read-only toolchain, one CPU, per-process limits and fresh output
 directories. They required no downloads, toolchain installation, or
-eviction. The task retained about 82 MB of locally allocated experiment
-data, including exploratory attempts. The host had 65.75 GB available at
+eviction. The task retained about 85 MB of locally allocated experiment
+data, including exploratory attempts. The host had more than 65 GB available at
 closeout, above the 20 GB reserve. The raw directories and logs are ordinary
 experiment evidence released from active use under the shared policy. The
 source, negative record and digest index are checked in. Hardware

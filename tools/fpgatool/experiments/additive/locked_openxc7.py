@@ -155,6 +155,15 @@ def compare(parent, candidate):
             fields.append("connections")
         if cell["attributes"]["NEXTPNR_BEL"] != other.get("attributes", {}).get("NEXTPNR_BEL"):
             fields.append("NEXTPNR_BEL")
+        # Lock strength is recorded by placement, while all other exported
+        # attributes can carry packed pin mappings or pad configuration.
+        old_attrs, new_attrs = (
+            {key: value for key, value in entry.get("attributes", {}).items()
+             if key not in ("NEXTPNR_BEL", "BEL_STRENGTH")}
+            for entry in (cell, other)
+        )
+        if old_attrs != new_attrs:
+            fields.append("attributes")
         if fields:
             changes["cells"][name] = fields
     for name in after.keys() - before.keys():

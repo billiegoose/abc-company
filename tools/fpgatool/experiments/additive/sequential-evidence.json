@@ -112,6 +112,11 @@
           {"bytes": 2369, "file": "task22/vivado.rroHED0T/attach-edit-ab/drc.rpt", "sha256": "1d8030707031e2bc2a1f116d2ca5dbef5d73e41eb894f52223fbc6dbee111420"},
           {"bytes": 10666, "file": "task22/vivado.rroHED0T/attach-edit-ab/utilization.rpt", "sha256": "826a81873b1c9c806eb4f928d84a548bbcf724beb33494dc39f6b7fc850bc99d"}
         ],
+        "attachments": {
+          "unbound_taps": ["AB tap INT_L_X2Y5/SS2BEG3 is missing from frozen A"],
+          "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y14/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y14/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
+          "verified_attachments": []
+        },
         "audit": {"bytes": 2732, "file": "task22/vivado.rroHED0T/verify/attach-edit-ab.json", "sha256": "43128dd57f268bbd9bdf12531a14af72bb1c46deb5f183869331a51c28c01b9b"},
         "candidate_checkpoint_sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805",
         "candidate_effective_xdc_sha256": "88d30e194dc08f2f68cb10c9245ba7260498f0f0fcf16d3689e7c9504cb9606f",
@@ -120,7 +125,6 @@
         "drc_errors": 0,
         "elapsed_ms": 42882,
         "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
-        "missing_prebound_taps": [{"interface": "AB", "tap": "INT_L_X2Y5/SS2BEG3"}],
         "native_message": "/work/attach-edit-ab/routed.dcp",
         "native_status": 0,
         "old_net_pip_changes": {
@@ -148,23 +152,33 @@
         "parent_checkpoint_sha256": "87913f02e7fc7e172243c478574770eae37afe7ebfd14346009f15e7cd0e1a76",
         "parent_effective_xdc_sha256": "93cb4c009963af63723f92afeb7bb16d10a7ae8ea72221f81d5ff537f722e9fb",
         "parent_inventory_sha256": "d31e544c49b1feba666b951eaebf8aa7de1481843c52c7a57391b9ea7a39385d",
-        "placement_issues": [],
+        "placement_issues": ["SLICE_X1Y4: layer B claims a site reserved for A"],
         "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
         "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 3}, "Slice Registers": {"capacity": 41600, "used": 6}},
         "route_errors": 0,
         "routing_issues": [
+          "SLICE_X1Y4: newly uses site PIP SLICE_X1Y4/AFFMUX:AX in protected site",
+          "SLICE_X1Y4: newly uses site PIP SLICE_X1Y4/CEUSEDMUX:1 in protected site",
+          "SLICE_X1Y4: newly uses site PIP SLICE_X1Y4/CLKINV:CLK in protected site",
+          "SLICE_X1Y4: newly uses site PIP SLICE_X1Y4/SRUSEDMUX:0 in protected site",
           "a_out_OBUF: added 11 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_AX)",
+          "a_out_OBUF: newly uses node CLBLL_L_X2Y4/CLBLL_L_AX in protected site SLICE_X1Y4",
+          "a_out_OBUF: newly uses sink b_capture/D reserved for B",
           "b_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
           "b_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from u_a/<const1>",
           "b_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from u_a/<const1>",
           "b_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from u_a/<const1>",
           "b_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>",
           "b_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>",
-          "clk_IBUF_BUFG: added 12 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_CLK)"
+          "b_sampled: newly uses node CLBLL_L_X2Y4/CLBLL_L_AQ in protected site SLICE_X1Y4",
+          "clk_IBUF_BUFG: added 12 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_CLK)",
+          "clk_IBUF_BUFG: newly uses node CLBLL_L_X2Y4/CLBLL_L_CLK in protected site SLICE_X1Y4",
+          "clk_IBUF_BUFG: newly uses sink b_capture/C reserved for B",
+          "clk_IBUF_BUFG: newly uses sink b_launch/C reserved for B"
         ],
         "strict_admission": "rejected",
         "timed_registers": 6,
-        "unattested": ["exact branch grants and unused reservations", "complete configuration and effective constraint ownership"],
+        "unattested": ["complete configuration and effective constraint ownership"],
         "whs_ns": 0.242,
         "wns_ns": 8.239
       },
@@ -176,6 +190,11 @@
           {"bytes": 2370, "file": "task22/vivado.rroHED0T/attach-edit-abc/drc.rpt", "sha256": "d6f2d78c3e6590760516b99d6a121bbeb1a22afb4cdf179046ff61c135c27f44"},
           {"bytes": 10667, "file": "task22/vivado.rroHED0T/attach-edit-abc/utilization.rpt", "sha256": "ae52eac7fdf4e05218e48920b82f99c2a2847b2258f3115b0fa23ecbd375a9e2"}
         ],
+        "attachments": {
+          "unbound_taps": ["BC tap INT_L_X2Y15/NN6BEG0 is missing from frozen AB"],
+          "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y24/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y24/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
+          "verified_attachments": []
+        },
         "audit": {"bytes": 2705, "file": "task22/vivado.rroHED0T/verify/attach-edit-abc.json", "sha256": "292e386124cde0077853f1ac17f18daf438200a0100181709112e425a5654db5"},
         "candidate_checkpoint_sha256": "6e634eeee658c8e8262c863e60176c30309e5b4eac63943681d8848c58bc4bec",
         "candidate_effective_xdc_sha256": "3585405ddc7b5d33cd41b57d8c5e059c124fcb26d50c03e241a5bf2d720ee487",
@@ -184,7 +203,6 @@
         "drc_errors": 0,
         "elapsed_ms": 36595,
         "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
-        "missing_prebound_taps": [{"interface": "BC", "tap": "INT_L_X2Y15/NN6BEG0"}],
         "native_message": "/work/attach-edit-abc/routed.dcp",
         "native_status": 0,
         "old_net_pip_changes": {
@@ -210,17 +228,20 @@
         "route_errors": 0,
         "routing_issues": [
           "b_observed: added 13 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_AX)",
+          "b_observed: newly uses sink c_capture/D reserved for C",
           "c_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
           "c_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from b_ce, u_a/<const1>",
           "c_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from b_ce, u_a/<const1>",
           "c_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from b_ce, u_a/<const1>",
           "c_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from b_ce, u_a/<const1>",
           "c_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from b_ce, u_a/<const1>",
-          "clk_IBUF_BUFG: added 8 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_CLK)"
+          "clk_IBUF_BUFG: added 8 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_CLK)",
+          "clk_IBUF_BUFG: newly uses sink c_capture/C reserved for C",
+          "clk_IBUF_BUFG: newly uses sink c_launch/C reserved for C"
         ],
         "strict_admission": "rejected",
         "timed_registers": 8,
-        "unattested": ["exact branch grants and unused reservations", "complete configuration and effective constraint ownership"],
+        "unattested": ["complete configuration and effective constraint ownership"],
         "whs_ns": 0.198,
         "wns_ns": 8.239
       }
@@ -238,6 +259,146 @@
       "strict_admission": "rejected"
     },
     "ownership_controls": {"bytes": 13197, "file": "task22/checkpoint-test.FBVf3XT9/verify/ownership.log", "sha256": "6bec68e30e65d409404dac74a6174e0c79656930b427466faf903851770c3cec"},
+    "prebound": {
+      "continuation_log": {"bytes": 43942, "file": "task22/prebound.9N3wXAXv/continuation.log", "sha256": "da5410108ca9c82ff9a05044d8f5d65052b426836b119dc39f8c5e82de91a986"},
+      "preparation_log": {"bytes": 24530, "file": "task22/prebound.9N3wXAXv/prepare.log", "sha256": "4c98d7f75e8c4d1d363787302ecffb7e8d37b51d34b1ddbdceca9fe8ae9eff24"},
+      "prepared_parents": {
+        "A": {
+          "checkpoint": {"bytes": 159909, "file": "task22/prebound.9N3wXAXv/prepared-a/routed.dcp", "sha256": "f09fa7fc0340530f4213450c6eac4d651f33d0a1d90b3526351d7a63f54a319f"},
+          "inventory": {"bytes": 14941, "file": "task22/prebound.9N3wXAXv/prepared-a/physical.tsv", "sha256": "ea86d5e95d53ee28850b9e4722b52a93ca0440954df99ae33e405ce3d09e95f2"},
+          "reachable_taps_with_free_branches": [["B", "AB", "attach", "INT_L_X2Y5/SS2BEG3"], ["B", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]],
+          "route_status": {"bytes": 588, "file": "task22/prebound.9N3wXAXv/prepared-a/route.rpt", "sha256": "14c145594e3c4236c0a7f7f53eaf6b9e6d0b7ff609c2c0f6fcf2534d2be68612"}
+        },
+        "AB": {
+          "checkpoint": {"bytes": 160952, "file": "task22/prebound.9N3wXAXv/prepared-ab/routed.dcp", "sha256": "d9364c33b20b83d4a5c5a6c21b58b8463517341622f4f083cb3d1ec7f690d57f"},
+          "inventory": {"bytes": 22008, "file": "task22/prebound.9N3wXAXv/prepared-ab/physical.tsv", "sha256": "738be077277239b4f287e1a938c72f293bca00590f6ef7ad6d513787d32949ec"},
+          "reachable_taps_with_free_branches": [["C", "BC", "attach", "INT_L_X2Y15/NN6BEG0"], ["C", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]],
+          "route_status": {"bytes": 588, "file": "task22/prebound.9N3wXAXv/prepared-ab/route.rpt", "sha256": "b7621e063191ca5232271bfb8a25e56f2d7284fec672aa7cdb3bb793f5cb687b"}
+        }
+      },
+      "receipts": {"bytes": 395, "file": "task22/prebound.9N3wXAXv/verified-parents.tsv", "sha256": "2f71acd7ca9cadac81991095eeba747ccedaecbd01c3bebb2a97ec7ea0bdd782"},
+      "route_templates": {"bytes": 1437, "file": "task22/prebound.9N3wXAXv/prebound-templates.tsv", "sha256": "95d7c72596b9963fd96605b875d4fbb8505cdf69a9c9de0cfb712804157e052d"},
+      "specimen": {"bytes": 28035, "file": "task22/prebound.9N3wXAXv/specimen.tsv", "sha256": "ae34f4b0ac990aa8233b51e83898b194ce6422c1fd7d50ad8db8129e8dd64956"},
+      "transitions": {
+        "AB": {
+          "artifacts": [
+            {"bytes": 165539, "file": "task22/prebound.9N3wXAXv/prebound-ab/routed.dcp", "sha256": "ba58548a0d2b0fa9fc0959581c27cb4f99fb8c8c05a0a20b65f1317d3d758c4f"},
+            {"bytes": 24813, "file": "task22/prebound.9N3wXAXv/prebound-ab/timing.rpt", "sha256": "75f748c6c4f52688bca4a5e4a94cb176d9d2083672927940cc78dc7cca37fd8b"},
+            {"bytes": 651, "file": "task22/prebound.9N3wXAXv/prebound-ab/route.rpt", "sha256": "90e02a851e99dc5b2dc1f6be714f01970b3eedd1d104715774bbc6f89353d33a"},
+            {"bytes": 2368, "file": "task22/prebound.9N3wXAXv/prebound-ab/drc.rpt", "sha256": "cf7f6227df3dfe0e2b868917150b2515c1a640f9accd9708dd8576609388cba1"},
+            {"bytes": 10665, "file": "task22/prebound.9N3wXAXv/prebound-ab/utilization.rpt", "sha256": "fd24fea0114bef26a072c96f0b9fa9827726a53b795accb5653db233ed1d3902"}
+          ],
+          "attachments": {"unbound_taps": [], "unverified_branches": [], "verified_attachments": [["B", "AB", "attach", "INT_L_X2Y5/SS2BEG3"], ["B", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]},
+          "audit": {"bytes": 2781, "file": "task22/prebound.9N3wXAXv/audit-ab.json", "sha256": "e88ccc7840a996ce5ed4c7c789fe177e6f88990f893dd88e1a415403667229f5"},
+          "candidate_checkpoint_sha256": "ba58548a0d2b0fa9fc0959581c27cb4f99fb8c8c05a0a20b65f1317d3d758c4f",
+          "candidate_effective_xdc_sha256": "ec82ef14031dacbe75bd736296b2fd8671653f5d9ae1ff732214010ef4ea0754",
+          "candidate_inventory_sha256": "30a8f54aaa57ef72058868f4e7febe26f0f89cd997ea1e65e6be83d966621824",
+          "changed_cell_configuration": [],
+          "drc_errors": 0,
+          "elapsed_ms": 49825,
+          "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
+          "native_message": "/work/prebound-ab/routed.dcp",
+          "native_status": 0,
+          "old_net_pip_changes": {
+            "a_out_OBUF": {
+              "pips_added": [
+                "CLBLL_L_X2Y14/CLBLL_L.CLBLL_BYP1->CLBLL_LL_AX",
+                "INT_L_X0Y14/INT_L.NN6END0->>EE2BEG0",
+                "INT_L_X0Y8/INT_L.NW6END0->>NN6BEG0",
+                "INT_L_X2Y14/INT_L.BYP_ALT1->>BYP_L1",
+                "INT_L_X2Y14/INT_L.EE2END0->>BYP_ALT1",
+                "INT_L_X2Y4/INT_L.SS2END_N0_3->>NW6BEG0"
+              ],
+              "pips_removed": []
+            },
+            "clk_IBUF_BUFG": {
+              "pips_added": [
+                "CLBLL_L_X2Y14/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK",
+                "CLBLL_L_X2Y15/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK",
+                "INT_L_X2Y14/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST",
+                "INT_L_X2Y14/INT_L.GCLK_L_B11_WEST->>CLK_L1",
+                "INT_L_X2Y15/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST",
+                "INT_L_X2Y15/INT_L.GCLK_L_B11_WEST->>CLK_L1"
+              ],
+              "pips_removed": []
+            }
+          },
+          "parent_checkpoint_sha256": "f09fa7fc0340530f4213450c6eac4d651f33d0a1d90b3526351d7a63f54a319f",
+          "parent_effective_xdc_sha256": "8edc9d0a3146de7d0d9fe80bf3b110cfdabebda0612277fe7d288535e3fa48a9",
+          "parent_inventory_sha256": "12f63cef613cd75aafad993016bb20d07cb56226056b2986aa8342dcbbdd71fd",
+          "placement_issues": [],
+          "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
+          "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 3}, "Slice Registers": {"capacity": 41600, "used": 6}},
+          "route_errors": 0,
+          "routing_issues": [
+            "b_ce: newly uses node CLBLL_L_X2Y5/CLBLL_LL_A6 in protected site SLICE_X0Y5",
+            "b_ce: newly uses predecessor node CLBLL_L_X2Y5/CLBLL_LL_A6 from u_a/<const1>",
+            "b_ce: newly uses predecessor node INT_L_X2Y5/IMUX_L4 from u_a/<const1>",
+            "b_ce: newly uses predecessor node INT_L_X2Y5/VCC_WIRE from u_a/<const1>",
+            "b_ce: newly uses predecessor pip CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>",
+            "b_ce: newly uses predecessor pip INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>"
+          ],
+          "strict_admission": "rejected",
+          "timed_registers": 6,
+          "unattested": ["complete configuration and effective constraint ownership"],
+          "whs_ns": 0.238,
+          "wns_ns": 8.239
+        },
+        "ABC": {
+          "artifacts": [
+            {"bytes": 166546, "file": "task22/prebound.9N3wXAXv/prebound-abc/routed.dcp", "sha256": "f892ef24c6d9124c0b0428f9b886bbf8cc5011cd2b37d5a89f769bd59b3a665b"},
+            {"bytes": 24814, "file": "task22/prebound.9N3wXAXv/prebound-abc/timing.rpt", "sha256": "a90f867a031a1470a9ef20860ab544622c13caba2994a159a854615d2f25db37"},
+            {"bytes": 651, "file": "task22/prebound.9N3wXAXv/prebound-abc/route.rpt", "sha256": "71696d0ec514a29061bcb6e7686ba2bd93e5b1e780a6a71638e3c1aaeb2bed05"},
+            {"bytes": 2369, "file": "task22/prebound.9N3wXAXv/prebound-abc/drc.rpt", "sha256": "0b797e12fb02bc6265287fd24d677e079a151bbb1e64cf1238d097cfe5312492"},
+            {"bytes": 10666, "file": "task22/prebound.9N3wXAXv/prebound-abc/utilization.rpt", "sha256": "925ad0c2e251e3899bf9095e21fa113d86f2990ea1d559cae4f900624e5e01f4"}
+          ],
+          "attachments": {"unbound_taps": [], "unverified_branches": [], "verified_attachments": [["C", "BC", "attach", "INT_L_X2Y15/NN6BEG0"], ["C", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]},
+          "audit": {"bytes": 2634, "file": "task22/prebound.9N3wXAXv/audit-abc.json", "sha256": "4d14ec3cf2e03d68ee13601037f450e80d982f7f477c8cae8264cc1d83a55706"},
+          "candidate_checkpoint_sha256": "f892ef24c6d9124c0b0428f9b886bbf8cc5011cd2b37d5a89f769bd59b3a665b",
+          "candidate_effective_xdc_sha256": "32fab8bbd551ea04d8561709eb660be56e51f1a50ce04ce634546a08ce39f1d4",
+          "candidate_inventory_sha256": "501238fd3b03c1bdb4c71bc789b954df27df94bbd299f969d3b3adc310c11b0b",
+          "changed_cell_configuration": [],
+          "drc_errors": 0,
+          "elapsed_ms": 44448,
+          "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
+          "native_message": "/work/prebound-abc/routed.dcp",
+          "native_status": 0,
+          "old_net_pip_changes": {
+            "b_out_OBUF": {
+              "pips_added": [
+                "CLBLL_L_X2Y24/CLBLL_L.CLBLL_BYP1->CLBLL_LL_AX",
+                "INT_L_X2Y21/INT_L.NN6END0->>NN2BEG0",
+                "INT_L_X2Y23/INT_L.NN2END0->>NR1BEG0",
+                "INT_L_X2Y24/INT_L.BYP_ALT1->>BYP_L1",
+                "INT_L_X2Y24/INT_L.NR1END0->>BYP_ALT1"
+              ],
+              "pips_removed": []
+            },
+            "clk_IBUF_BUFG": {"pips_added": ["CLBLL_L_X2Y24/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK", "INT_L_X2Y24/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST", "INT_L_X2Y24/INT_L.GCLK_L_B11_WEST->>CLK_L1"], "pips_removed": []}
+          },
+          "parent_checkpoint_sha256": "d9364c33b20b83d4a5c5a6c21b58b8463517341622f4f083cb3d1ec7f690d57f",
+          "parent_effective_xdc_sha256": "a7152c519057a0fd06f3466520a9e312d207f611e5f31633c26a8f6fdc67309b",
+          "parent_inventory_sha256": "45d58f1ca1ffa8093705be53c074b2680ec7352cbe4426ae1237276985ec51af",
+          "placement_issues": [],
+          "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
+          "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 4}, "Slice Registers": {"capacity": 41600, "used": 8}},
+          "route_errors": 0,
+          "routing_issues": [
+            "c_ce: newly uses node CLBLL_L_X2Y5/CLBLL_LL_A6 in protected site SLICE_X0Y5",
+            "c_ce: newly uses predecessor node CLBLL_L_X2Y5/CLBLL_LL_A6 from u_a/<const1>, u_b/<const1>",
+            "c_ce: newly uses predecessor node INT_L_X2Y5/IMUX_L4 from u_a/<const1>, u_b/<const1>",
+            "c_ce: newly uses predecessor node INT_L_X2Y5/VCC_WIRE from u_a/<const1>, u_b/<const1>",
+            "c_ce: newly uses predecessor pip CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>, u_b/<const1>",
+            "c_ce: newly uses predecessor pip INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>, u_b/<const1>"
+          ],
+          "strict_admission": "rejected",
+          "timed_registers": 8,
+          "unattested": ["complete configuration and effective constraint ownership"],
+          "whs_ns": 0.198,
+          "wns_ns": 8.239
+        }
+      }
+    },
     "probe_exits": {"bytes": 43, "file": "task22/vivado.rroHED0T/probe-exits.tsv", "sha256": "d3a517b8bf9ad76908d7cd9c7306a6ef5a4bab02d6dc26adc4a132a31202c30b"},
     "references": {
       "A": {
