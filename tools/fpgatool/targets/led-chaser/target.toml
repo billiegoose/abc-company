@@ -1,0 +1,36 @@
+schema = 1
+id = "fpgatool/led-chaser"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/led_chaser.py"
+inputs = ["tools/fpgatool/examples/led_chaser.py", "tools/fpgatool/examples/hardware/__init__.py", "tools/fpgatool/examples/fpgatool_board", "tools/fpgatool/examples/hardware/led_chaser.py", "tools/fpgatool/examples/hardware/buttons.py"]
+
+[implementation]
+timing_model = "pinned-default"
+synthesis = "auto-pipelined"
+bitstream = "led_chaser"
+
+[implementation.route]
+seed = 1
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+board = 100.0
+
+[qualification]
+checks = ["led-chaser-native"]
+references = ["docs/migrations/fpgatool-basys3-hardware-validation.md"]
+
+[[physical.tests]]
+id = "controls"
+kind = "manual"
+instructions = "With all switches off, observe the moving LED and segment pattern. Toggle switches SW0 through SW15 individually. Hold BTNL and BTNR to reverse direction, BTNU and BTND to change speed, and BTNC to pause; release BTNC to resume."
+expected = "One moving LED and segment with switches off; each switch inverts its corresponding LED and two segment positions. Left/right select opposite directions, up/down select approximately double/half speed, center pauses and release resumes."
+destructive = false

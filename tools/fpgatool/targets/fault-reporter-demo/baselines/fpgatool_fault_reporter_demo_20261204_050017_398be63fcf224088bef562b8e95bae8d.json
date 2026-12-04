@@ -1,0 +1,300 @@
+{
+  "behavioral": {
+    "checks": {
+      "fault-reporter-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "-v",
+          "test_fault_reporter.FaultReporterTests"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 733,
+          "path": "fault-reporter-native.log",
+          "sha256": "6703ded130bf959dfe5c39fcc2f38a8861e08f10c0bd815c6023aa22fc8eaf8d"
+        },
+        "status": "passed",
+        "tests": 2
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "fault_reporter_demo.bit",
+      "sha256": "527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053"
+    },
+    "attempt_id": "fpgatool_fault_reporter_demo_20261204_050017_989ad1d2f29c483fbe48746b9991e92c",
+    "implementation_reports": [
+      {
+        "bytes": 13791075,
+        "path": "pipelinec/top/top.json",
+        "sha256": "c2b8b0b7fe361e6d1dfd046bbb4f8cf6d063cba7b951fa341b5aa0f7dd670fdd"
+      },
+      {
+        "bytes": 55883,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "0fa865e4a6adc70fb1186f9ce4895ed695cfc2d3e2c3f14347c812904d926939"
+      },
+      {
+        "bytes": 570831,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "83364fc75856a1025b6f7b2332bf682a1ff844c926164b00cee9e219ebad8e1d"
+      },
+      {
+        "bytes": 63458,
+        "path": "route.log",
+        "sha256": "327ad1830e6c1a47c15700c0002fa897bd9863dcb3f74a2ae7ee8a4e1dbaa903"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      }
+    ],
+    "manifest": {
+      "bytes": 66087,
+      "path": "build-manifest.json",
+      "sha256": "200f0acc7b7ecfb14e7c545d21f5516dc3a0bfb6495e89457cb424dcbec5c1de"
+    },
+    "metrics": {
+      "clocks": {
+        "fault_reporter_demo_0clk_231382ac.clk": {
+          "achieved": 258.665283203125,
+          "constraint": 100
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 136,
+        "nets": 85
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 0
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 99
+        },
+        "luts": {
+          "available": 20800,
+          "used": 27
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 0
+        }
+      },
+      "matched_clocks": {
+        "board": "fault_reporter_demo_0clk_231382ac.clk"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "fault_reporter_demo_0clk_231382ac.clk": 99
+        },
+        "exceptions": []
+      },
+      "setup": "passed",
+      "timing_model": "pinned-default",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 1
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 11
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 22
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 12
+        },
+        "PAD": {
+          "available": 512,
+          "used": 34
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 99
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 110
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "fault_reporter_demo",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": true,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 1,
+      "seed_source": "recipe",
+      "synthesis": "explicit-registers",
+      "timing_model": "pinned-default",
+      "transforms": []
+    },
+    "source": {
+      "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+      "dirty": false,
+      "input_sha256": "41597dfcd87266e60bb6e9edf12caaf5ca67355e48e821b2c901b48bf673b07a"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+    }
+  },
+  "physical": {
+    "authorization_file": {
+      "bytes": 3020,
+      "path": "authorization.json",
+      "sha256": "9f7437f07c27d8ce5fc92bbb987cd0e987dd96a217c20e7dffd13df958f5b9ae"
+    },
+    "authorization_sha256": "9f7437f07c27d8ce5fc92bbb987cd0e987dd96a217c20e7dffd13df958f5b9ae",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 383,
+        "path": "volatile-load.log",
+        "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-04T20:27:22.407982+00:00",
+    "operator": "Task 11 T3 operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "fault_reporter_demo.bit",
+      "sha256": "527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053"
+    },
+    "seconds": 240,
+    "session": {
+      "bytes": 8119,
+      "path": "physical.json",
+      "sha256": "acce9b31740d88b9077621a4fc400690728c253341a91ff849d0c050fd284367"
+    },
+    "session_id": "batch_20261204_202448_a4eac21835c2496ba94f0f5b68c8e311",
+    "started_at": "2026-12-04T20:24:48.213299+00:00",
+    "status": "passed",
+    "tests": {
+      "first-fault": {
+        "attestation": {
+          "observation": "Operator replied \u201cyes\u201d to the repeated live check: display blank after reconfiguration, AbCd captured on the first center press, AbCd retained after switching to 0x1234 and pressing center again, and all decimal points off.",
+          "observed_at": "2026-12-04T20:25:19.053228+00:00",
+          "operator": "Task 11 T3 operator",
+          "verdict": "passed"
+        },
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "Display initially dark, then ABCD in hexadecimal (including seven-segment lowercase b/d glyphs), unchanged after the second write; decimal points off.",
+          "id": "first-fault",
+          "instructions": "After fresh volatile configuration, verify a dark display. Set switches to 0xABCD and press/release BTNC; then set 0x1234 and press/release BTNC again.",
+          "kind": "manual",
+          "operations": []
+        },
+        "status": "passed"
+      }
+    }
+  },
+  "promoted_at": "2026-12-04T20:29:21.162003+00:00",
+  "qualification_attempt": "fpgatool_fault_reporter_demo_20261204_050017_398be63fcf224088bef562b8e95bae8d",
+  "qualification_record": {
+    "bytes": 56435,
+    "path": "qualification.json",
+    "sha256": "c9006b2765088ec0c59764eaf22ddee7ab85da8e0f93ec402aecc0192789ef03"
+  },
+  "recipe_path": "tools/fpgatool/targets/fault-reporter-demo/target.toml",
+  "recipe_sha256": "51a6b0d8c43754cc6176462cd91e229fca69c3145fce727946e705ad2c6b1f89",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+    "dirty": false,
+    "input_sha256": "ea2b69b7d368778b307d173c0a009b07aa0cfbe3c5c310a8992b85407252332d"
+  },
+  "target": "fpgatool/fault-reporter-demo"
+}

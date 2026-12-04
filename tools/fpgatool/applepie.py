@@ -1,6 +1,7 @@
 """Host-only APPLEPIE v3 client and cooperative FPGA admission."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import fcntl
 from functools import wraps
@@ -55,15 +56,15 @@ def token(value):
         raise LeaseError('invalid APPLEPIE credential') from None
 
 
-def request(session, command, **fields):
+def request(session, command, *, timeout=5, **fields):
     payload = json.dumps(dict(version=3, session=session, command=command, **fields),
                          ensure_ascii=False).encode() + b'\n'
     if len(payload) > 4096:
         raise LeaseError('APPLEPIE request exceeds the protocol limit')
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + timeout
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as wire:
-            wire.settimeout(5)
+            wire.settimeout(timeout)
             try:
                 wire.connect(str(app_directory() / 'capture.sock'))
             except OSError:
@@ -91,7 +92,9 @@ def request(session, command, **fields):
         code = response.get('code')
         known = ('unauthorized', 'stale_lease', 'stale_ticket', 'lease_yielding',
                  'operation_in_progress', 'operation_unresolved', 'operation_overdue',
-                 'invalid_sequence', 'operation_already_completed', 'stale_checkout_epoch', 'checkout_retired')
+                 'invalid_sequence', 'operation_already_completed', 'stale_checkout_epoch', 'checkout_retired',
+                 'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
+                 'camera_disconnected', 'capture_busy', 'capture_failed')
         raise Denied(code if code in known else 'request_rejected')
     return response
 
@@ -311,6 +314,99 @@ def uart_descriptor(port):
         close_uart(fd)
 
 
+@dataclass
+class BoardReservation:
+    session: str
+    lease: str = field(repr=False)
+    lock: Path
+    inode: int
+    identity: str
+    safe: bool = True
+
+    def owns_lock(self):
+        owner_file = self.lock/'owner.txt'
+        try:
+            return (self.lock.lstat().st_ino == self.inode and
+                    stat.S_ISREG(owner_file.lstat().st_mode) and
+                    owner_file.read_text() == self.identity)
+        except FileNotFoundError:
+            return False
+
+    def check(self):
+        if not self.safe or not self.owns_lock():
+            raise LeaseError('FPGA board reservation is unresolved or changed')
+        if session_id() != self.session:
+            raise LeaseError('APPLEPIE session changed during the board reservation')
+
+
+_RESERVED = ContextVar('fpga_board_reservation', default=None)
+
+
+@contextmanager
+def reserve_board(*, root=None, owner=None):
+    """Keep the compatibility lock across separate operations on one checkout."""
+    if _RESERVED.get() is not None:
+        raise LeaseError('a board reservation is already active')
+    session = session_id()
+    with credentials(session) as (state, _):
+        if 'lease_token' not in state:
+            raise LeaseError('check out an APPLEPIE lease before FPGA access')
+        lease = token(state['lease_token'])
+        thread_id = state.get('thread_id')
+    root = root if root is not None else Path.home() / '.yardmaster/resources/abc-company'
+    root.mkdir(parents=True, exist_ok=True)
+    lock = root/'basys3.lock'
+    try:
+        lock.mkdir()
+    except FileExistsError:
+        raise LeaseError(f'Basys 3 is reserved: {lock}') from None
+    record = dict(workspace=str(Path(__file__).resolve().parents[2]), task='FPGA hardware operation',
+                  acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
+                  release='after confirmed hardware cleanup and broker completion')
+    record.update(owner or {})
+    record.update(pid=os.getpid(), lease=str(uuid4()))
+    reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n')
+    owner_file = lock/'owner.txt'
+    context = _RESERVED.set(reservation)
+    try:
+        with owner_file.open('x') as stream:
+            stream.write(reservation.identity)
+        yield reservation
+    finally:
+        _RESERVED.reset(context)
+        if reservation.safe:
+            if reservation.owns_lock():
+                owner_file.unlink()
+                lock.rmdir()
+        else:
+            print('FPGA operation unresolved. Reconcile the APPLEPIE operation and Basys 3 lock.',
+                  file=sys.stderr)
+
+
+def capture_board(deadline):
+    """Capture on the reservation's checkout after the programmer has drained."""
+    reservation = _RESERVED.get()
+    if reservation is None or _ACTIVE.get() is not None:
+        raise LeaseError('Board capture requires a reservation between FPGA operations')
+    reservation.check()
+    # APPLEPIE's camera operation has its own hard 20-second budget.
+    if deadline - time.monotonic() < 22:
+        raise LeaseError('insufficient authorized time for Board capture')
+    reservation.safe = False
+    try:
+        reply = request(reservation.session, 'capture', timeout=22,
+                        lease_token=reservation.lease, camera='board')
+    except Unavailable:
+        reservation.safe = True
+        raise
+    except Denied as exc:
+        reservation.safe = exc.code not in ('operation_unresolved', 'operation_in_progress',
+                                             'request_rejected')
+        raise
+    reservation.safe = True
+    return reply
+
+
 @contextmanager
 def operation(budget=180, *, root=None, owner=None):
     active = _ACTIVE.get()
@@ -318,46 +414,28 @@ def operation(budget=180, *, root=None, owner=None):
         remaining()
         yield
         return
-    session = session_id()
-    with credentials(session) as (state, save):
-        if 'lease_token' not in state:
-            raise LeaseError('check out an APPLEPIE lease before FPGA access')
-        lease = token(state['lease_token'])
-        thread_id = state.get('thread_id')
-        previous = state.get('sequence')
-        if type(previous) is not int or not 0 <= previous < 2**63-1:
-            raise LeaseError('invalid APPLEPIE operation sequence')
-        state['sequence'] = sequence = previous + 1
-        save()
-    root = root if root is not None else Path.home() / '.yardmaster/resources/abc-company'
-    root.mkdir(parents=True, exist_ok=True)
-    lock = root / 'basys3.lock'
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        raise LeaseError(f'Basys 3 is reserved: {lock}') from None
-    lock_inode = lock.lstat().st_ino
-    owner_file = lock / 'owner.txt'
-    record = dict(workspace=str(Path(__file__).resolve().parents[2]), task='FPGA hardware operation',
-                  acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
-                  release='after confirmed hardware cleanup and broker completion')
-    record.update(owner or {})
-    record.update(pid=os.getpid(), lease=str(uuid4()))
-    identity = json.dumps(record) + '\n'
-    release = True
-    try:
-        with owner_file.open('x') as stream:
-            stream.write(identity)
+    reservation = _RESERVED.get()
+    with (nullcontext(reservation) if reservation else reserve_board(root=root, owner=owner)) as reservation:
+        reservation.check()
+        session, lease = reservation.session, reservation.lease
+        with credentials(session) as (state, save):
+            if state.get('lease_token') != lease:
+                raise LeaseError('APPLEPIE checkout changed during the board reservation')
+            previous = state.get('sequence')
+            if type(previous) is not int or not 0 <= previous < 2**63-1:
+                raise LeaseError('invalid APPLEPIE operation sequence')
+            state['sequence'] = sequence = previous + 1
+            save()
         start = time.monotonic()
-        release = False
+        reservation.safe = False
         try:
             reply = request(session, 'begin_operation', lease_token=lease,
                             sequence=sequence, budget_seconds=budget)
         except Unavailable:
-            release = True
+            reservation.safe = True
             raise
         except Denied as exc:
-            release = exc.code != 'operation_overdue'
+            reservation.safe = exc.code != 'operation_overdue'
             raise
         operation_token = token(reply.get('operation_token'))
 
@@ -391,21 +469,9 @@ def operation(budget=180, *, root=None, owner=None):
                         if not body_failed:
                             raise
                     else:
-                        release = True
+                        reservation.safe = True
         finally:
             _ACTIVE.reset(context)
-    finally:
-        if release:
-            try:
-                if (lock.lstat().st_ino == lock_inode and
-                        stat.S_ISREG(owner_file.lstat().st_mode) and owner_file.read_text() == identity):
-                    owner_file.unlink()
-                    lock.rmdir()
-            except FileNotFoundError:
-                pass
-        elif not release:
-            print('FPGA operation unresolved. Reconcile the APPLEPIE operation and Basys 3 lock.',
-                  file=sys.stderr)
 
 
 def guarded(budget=180):

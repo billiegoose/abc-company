@@ -18,7 +18,7 @@ def main():
         pipelinec = Path('/opt/PipelineC')
         runtime = fpgatool.prepare_native_runtime(pipelinec)
         paths = [runtime, pipelinec / 'src', pipelinec / 'include' / 'pypeline',
-                 ROOT / 'examples', ROOT]
+                 ROOT / 'examples', ROOT, ROOT / 'tests']
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)))
         # Match simulation/run.py: preserve typed arithmetic while avoiding
         # per-bit operator implementation tests in application regressions.

@@ -8,10 +8,11 @@ import re
 import subprocess
 import time
 
-from applepie import (LeaseError, close_hardware, confirm_cleanup, guarded, operation,
+from applepie import (LeaseError, close_hardware, confirm_cleanup, guarded, operation, reserve_board,
                       remaining as broker_remaining, run_hardware)
 from build_manifest import file_identity
 from qualification_checks import QualificationError
+import qualification_camera as camera
 
 # A recipe cannot authorize arbitrary firmware that might autonomously write
 # flash. New targets require review of the actual boot behavior and stimuli.
@@ -26,12 +27,17 @@ FONT_TARGETS = {
     'fpgatool/uart-font-rfv2-packed': 'vga_uart_1920_1080_font_v2_packed',
 }
 QUAD_ENABLE_TARGETS = {'raster-engine/runtime', 'fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'}
+ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo'})
 
 
 VOLATILE_TARGETS = {
     'fpgatool/vga-480p-bars': 'tools/fpgatool/examples/vga_test_bars.py',
     'fpgatool/vga-600p-bars': 'tools/fpgatool/examples/vga_800_600_test_bars.py',
     'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
+    'fpgatool/led-chaser': 'tools/fpgatool/examples/led_chaser.py',
+    'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
+    'fpgatool/kitchen-sink-demo': 'tools/fpgatool/examples/kitchen_sink_demo.py',
+    'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
     'fpgatool/blink-vivado': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
@@ -44,6 +50,10 @@ REVIEW_EFFECTS = {
     'fpgatool/vga-480p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/vga-600p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
+    'fpgatool/led-chaser': 'volatile-only; no flash writes or erases',
+    'fpgatool/mouse-demo': 'volatile-only; PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/kitchen-sink-demo': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/fault-reporter-demo': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',
     'fpgatool/blink-vivado': 'volatile-only; no flash writes or erases',
     'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
@@ -110,7 +120,7 @@ def validate_authorization(plan):
     seen = set()
     for item in plan['items']:
         required = {'qualification','qualification_sha256','bitstream_sha256','tests','uart_port','firmware_review'}
-        require(isinstance(item,dict) and required <= set(item) <= required|{'flash_register_authorization'} and
+        require(isinstance(item,dict) and required <= set(item) <= required|{'flash_register_authorization', 'board_camera'} and
                 nonblank(item['qualification']) and all(isinstance(item[k],str) and re.fullmatch(r'[0-9a-f]{64}',item[k]) for k in ('qualification_sha256','bitstream_sha256')) and
                 isinstance(item['tests'],list) and bool(item['tests']) and all(nonblank(k) for k in item['tests']) and len(set(item['tests'])) == len(item['tests']) and
                 (item['uart_port'] is None or nonblank(item['uart_port'])) and isinstance(item['firmware_review'],dict), 'invalid physical plan item')
@@ -126,7 +136,9 @@ def validate_authorized_target(tool, recipe, data, item, plan, *, authorize_flas
     validate_firmware_review(recipe,data,item['qualification_sha256'],item['firmware_review'])
     selected = [test for test in recipe.physical_tests if test.id in item['tests']]
     require(len(selected) == len(item['tests']), 'unknown physical test ID')
-    validate_plan(tool,recipe,selected,plan['serial'],item['uart_port'],flash_register_authorization=item.get('flash_register_authorization'),authorize_flash_register=authorize_flash_register)
+    camera_scope = item.get('board_camera')
+    require('board_camera' not in item or camera_scope is not None, 'invalid Board camera authorization')
+    validate_plan(tool,recipe,selected,plan['serial'],item['uart_port'],flash_register_authorization=item.get('flash_register_authorization'),authorize_flash_register=authorize_flash_register,board_camera=camera_scope)
     return selected
 
 
@@ -172,16 +184,21 @@ def validate_session(session, path, verify_file, read_json):
 
 @contextmanager
 def board_lease(workspace, scope, *, root=None):
+    owner = {'workspace': str(workspace), 'task': 'physical target qualification', 'scope': scope}
     try:
-        with operation(scope.get('seconds', 180) + 20, root=root, owner={
-            'workspace': str(workspace), 'task': 'physical target qualification', 'scope': scope,
-        }):
+        # Camera capture is itself a broker operation. Keep the compatibility
+        # lock and checkout while the programmer and camera take separate turns.
+        lease = (reserve_board(root=root, owner=owner) if any(
+            item.get('board_camera') for item in scope.get('targets', ())
+        ) else operation(scope.get('seconds', 180) + 20, root=root, owner=owner))
+        with lease:
             yield
     except LeaseError as exc:
         raise QualificationError(str(exc)) from None
 
 
-def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_authorization=None, authorize_flash_register=False):
+def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_authorization=None,
+                  authorize_flash_register=False, board_camera=None):
     if recipe.board != 'basys3' or recipe.id not in VOLATILE_TARGETS:
         raise QualificationError('no reviewed volatile-load adapter for this target')
     entry = VOLATILE_TARGETS[recipe.id]
@@ -197,10 +214,18 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
             raise QualificationError('firmware startup can set flash quad-enable; separate exact register authorization required')
     elif flash_register_authorization is not None:
         raise QualificationError('unexpected flash register authorization for this target')
+    camera_selected = any(test.assertion == camera.ASSERTION for test in tests)
+    if camera_selected:
+        require(recipe.id == camera.TARGET, 'Board camera assertion is only reviewed for Blink')
+        camera.validate_scope(board_camera)
+    elif board_camera is not None:
+        raise QualificationError('unexpected Board camera authorization')
     # Do not silently authorize an unknown automated assertion or arbitrary UART.
     for test in tests:
-        if test.kind == 'automated':
-            if (recipe.id, test.assertion) != ('fpgatool/uart-echo', 'uart-echo') and not (recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'):
+        if test.kind == 'automated' and test.assertion != camera.ASSERTION:
+            echo = recipe.id in ECHO_TARGETS and test.assertion == 'uart-echo'
+            font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
+            if not (echo or font):
                 raise QualificationError(f'unsupported physical assertion: {test.assertion}')
             if not serial or not uart_port:
                 raise QualificationError('UART test requires explicit FTDI serial and UART port')
@@ -501,7 +526,7 @@ def uart_font_stimulus(recipe, serial, port, deadline):
 
 
 def validate_test_assertion(recipe, test, evidence):
-    if test.assertion == 'uart-echo' and recipe.id == 'fpgatool/uart-echo':
+    if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return validate_uart_assertion(evidence)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
         return validate_font_stimulus(recipe,evidence)
@@ -509,7 +534,7 @@ def validate_test_assertion(recipe, test, evidence):
 
 
 def run_test_assertion(recipe, test, serial, port, deadline):
-    if test.assertion == 'uart-echo' and recipe.id == 'fpgatool/uart-echo':
+    if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return uart_echo(serial,port,deadline)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
         return uart_font_stimulus(recipe,serial,port,deadline)

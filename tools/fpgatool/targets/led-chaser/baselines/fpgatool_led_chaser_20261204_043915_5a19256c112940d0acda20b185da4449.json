@@ -1,0 +1,304 @@
+{
+  "behavioral": {
+    "checks": {
+      "led-chaser-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "-v",
+          "test_peripheral_demos.ChaserTests"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 613,
+          "path": "led-chaser-native.log",
+          "sha256": "ce80507107d963f8ea10e22305321edb30dcfc3d7972c3d0c910d2c57ecc9c88"
+        },
+        "status": "passed",
+        "tests": 2
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "led_chaser.bit",
+      "sha256": "f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd"
+    },
+    "attempt_id": "fpgatool_led_chaser_20261204_043916_e46a816249984757856dcf75c3fef328",
+    "implementation_reports": [
+      {
+        "bytes": 29055637,
+        "path": "pipelinec/top/top.json",
+        "sha256": "072cf03a09404f3c9dd45abe96aa54a0fc88a928efb344393dc2c71050214e60"
+      },
+      {
+        "bytes": 147216,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "bf1daa3f2981b2738a8ac9751a99a7de62558ab75a7d72e99a93ee2f1dfd6426"
+      },
+      {
+        "bytes": 2359099,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "8b75d0ebdb719c2db484652b2ea2c5855ae99ebb58be7299adb12ba4783e3eb9"
+      },
+      {
+        "bytes": 155687,
+        "path": "route.log",
+        "sha256": "f3675e2e6aa54bb12fcf3b3c1418b6a1f4e1a72791a2dd5a4f8782618a3494f2"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      }
+    ],
+    "manifest": {
+      "bytes": 68397,
+      "path": "build-manifest.json",
+      "sha256": "3277e94528d75b5be7d87352fb3bddf9ca23fa73046dc86dba5929b97876dedc"
+    },
+    "metrics": {
+      "clocks": {
+        "led_chaser_0clk_006286f6.clk": {
+          "achieved": 144.36264038085938,
+          "constraint": 100
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 384,
+        "nets": 222
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 0
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 215
+        },
+        "luts": {
+          "available": 20800,
+          "used": 251
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 0
+        }
+      },
+      "matched_clocks": {
+        "board": "led_chaser_0clk_006286f6.clk"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "led_chaser_0clk_006286f6.clk": 215
+        },
+        "exceptions": []
+      },
+      "setup": "passed",
+      "timing_model": "pinned-default",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 1
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 67
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 22
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 28
+        },
+        "PAD": {
+          "available": 512,
+          "used": 50
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "SELMUX2_1": {
+          "available": 25450,
+          "used": 15
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 215
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 780
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "led_chaser",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": false,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 1,
+      "seed_source": "recipe",
+      "synthesis": "auto-pipelined",
+      "timing_model": "pinned-default",
+      "transforms": []
+    },
+    "source": {
+      "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+      "dirty": false,
+      "input_sha256": "674989455bacfd24ec81001ad53a6fca2b5dae1a4d04de6caafda35061dfb523"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+    }
+  },
+  "physical": {
+    "authorization_file": {
+      "bytes": 7534,
+      "path": "authorization.json",
+      "sha256": "4e65fb0dfb51e10c41879a8f33431ee50d8e65c39c643b191057f76e634b9877"
+    },
+    "authorization_sha256": "4e65fb0dfb51e10c41879a8f33431ee50d8e65c39c643b191057f76e634b9877",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 383,
+        "path": "volatile-load.log",
+        "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-04T20:22:10.404518+00:00",
+    "operator": "Task 11 T3 operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "led_chaser.bit",
+      "sha256": "f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd"
+    },
+    "seconds": 540,
+    "session": {
+      "bytes": 19873,
+      "path": "physical.json",
+      "sha256": "655b9988bd890420ff8f2023af184810511e8c77bb60b6361624f6bc7618da34"
+    },
+    "session_id": "batch_20261204_201312_d06ac2d53e3f498483fff3bf6c89e2ff",
+    "started_at": "2026-12-04T20:13:12.336157+00:00",
+    "status": "passed",
+    "tests": {
+      "controls": {
+        "attestation": {
+          "observation": "Operator confirmed the entire prompted control check: \u201cIt all works as described!\u201d The prompt covered the moving LED and segment, each SW0\u2013SW15 LED and segment pair, left/right direction, up/down speed, and center pause and resume.",
+          "observed_at": "2026-12-04T20:15:01.008707+00:00",
+          "operator": "Task 11 T3 operator",
+          "verdict": "passed"
+        },
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "One moving LED and segment with switches off; each switch inverts its corresponding LED and two segment positions. Left/right select opposite directions, up/down select approximately double/half speed, center pauses and release resumes.",
+          "id": "controls",
+          "instructions": "With all switches off, observe the moving LED and segment pattern. Toggle switches SW0 through SW15 individually. Hold BTNL and BTNR to reverse direction, BTNU and BTND to change speed, and BTNC to pause; release BTNC to resume.",
+          "kind": "manual",
+          "operations": []
+        },
+        "status": "passed"
+      }
+    }
+  },
+  "promoted_at": "2026-12-04T20:23:48.845285+00:00",
+  "qualification_attempt": "fpgatool_led_chaser_20261204_043915_5a19256c112940d0acda20b185da4449",
+  "qualification_record": {
+    "bytes": 56408,
+    "path": "qualification.json",
+    "sha256": "83f6c5117b01fbac9e1eb0db0c324867408426c37c798e307da39e3b07bebe16"
+  },
+  "recipe_path": "tools/fpgatool/targets/led-chaser/target.toml",
+  "recipe_sha256": "e3ddd7a5ed4ed664f25d0e5f4c06d9ff3e47fe6a7e79533401a35e16ca291544",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+    "dirty": false,
+    "input_sha256": "5714a3c1e8d98ecca467e8a503fa918c3d930dd04e2766f2c5a4a76b6c331561"
+  },
+  "target": "fpgatool/led-chaser"
+}
