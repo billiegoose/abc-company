@@ -72,8 +72,9 @@ in ordinary interactive use and process/load samples are retained.
 The OpenXC7 work files and the first Vivado attempts used the `/Users`
 VirtioFS share. The Vivado driver separately measures host staging,
 mounting its tool installation, batch wall time and report collection.
-The guest-native attempt additionally measures staging and report copies
-across the host/guest boundary. The 58.7 MB input set took 2.82 s to
+The guest-native attempt measured 2.816 s to copy the staged inputs and 0.418 s to collect
+the available reports across the host/guest boundary. Both intervals
+include the SSH command and guest filesystem work. The 58.7 MB input set took 2.82 s to
 copy to guest-native storage, including the remote command and filesystem
 operations. Collecting the available outputs took 0.42 s. Host staging and
 the tool mount took 4.09 s and 2.60 s, respectively, in that attempt.
@@ -205,6 +206,67 @@ the physical clock and file transport. The operator confirmed the cold
 display and both live replacement/restoration cycles on the original
 OpenXC7 bitstream on December 1. These observations attach to the original
 simulation and board artifacts. [Physical and HDL closeout](raster-runtime-assets-closeout-2026-12-01.md)
+
+## Vivado routing of the OpenXC7 mapped netlist
+
+This separate probe holds the input mapping fixed to the accepted OpenXC7
+route-input SHA-256
+`e0213f3c36422e3677907bbc0decbe47f2d17dd9c737630522c6513fa79f1e8d`.
+Yosys exported the graph to EDIF in 17.95 s. Vivado imported it with the
+same Basys 3 pin assignments and explicit MMCM decimal properties, then
+applied the checked clock periods. The nominal oscillator, intermediate
+and display clock frequencies were 100, 135, 148.5 and 74.25 MHz.
+The probe preserved its distinct input and output in
+`vivado-raster-edif-probe/probe.json` with the export and Tcl scripts.
+Its 16,777,481-byte EDIF has SHA-256
+`e7a29916dceb340af8739d86311da90118b5a5e2ddd0a4666dc9c36302d15ae6`.
+
+| Vivado probe phase | Elapsed |
+| --- | ---: |
+| EDIF link and MMCM properties | 10.42 s |
+| Constraint application and clock checks | 8.86 s |
+| Optimize | 12.03 s |
+| Place | 65.62 s |
+| Route | 47.78 s |
+| Checkpoint write | 7.72 s |
+| Timing, I/O, resource, DRC and CDC reporting | 10.28 s |
+| Podman batch wall | 172.86 s |
+
+Vivado routed all 16,309 routable nets with zero routing errors. Its
+post-route utilization was 8,131 slice LUTs, 8,878 slice registers,
+21 RAMB36, two RAMB18, zero DSPs, eight global buffers, two MMCMs and
+zero PLLs. These are Vivado packing and optimization results on the
+OpenXC7 mapping.
+
+| Clock | Intra-clock setup slack | Intra-clock hold slack |
+| --- | ---: | ---: |
+| Pixel, 148.5 MHz | +0.592 ns | +0.075 ns |
+| Renderer, 74.25 MHz | +0.035 ns | +0.050 ns |
+| USER2 DRCK, 12 MHz | +80.565 ns | +0.184 ns |
+| USER2 UPDATE, 12 MHz | +81.586 ns | +0.475 ns |
+| USER1 SPI DRCK, 12 MHz | No intra-clock paths | No intra-clock paths |
+| Board oscillator and intermediate MMCM clocks | Clock generation | Clock generation |
+
+Overall setup failed at **−6.388 ns WNS**, −138.394 ns TNS and 36
+failing endpoints. The worst path runs from USER1 DRCK to the renderer.
+Other negative setup groups include USER2 DRCK and UPDATE into the
+renderer, renderer into USER2 DRCK, and an asynchronous control group
+into USER1. Both renderer/pixel directions passed setup and hold. The
+vendor multi-corner timing report had **+0.050 ns WHS**, zero hold
+violations and zero pulse-width violations. Vivado timed crossings
+between independently sourced clocks under the supplied constraints.
+It also flagged unknown CDC circuitry and missing synchronizer
+properties. The crossings require endpoint-specific review before
+any exception is assigned. OpenXC7's same/related-clock timing
+acceptance has a different scope.
+
+Vivado reported zero missing clocks and zero unconstrained internal
+endpoints. Four input and 29 output delay constraints were absent,
+so the report gives no external-interface signoff. The 5,872,999-byte
+routed checkpoint SHA-256 is
+`b1cf5bf7d6000a09afbdf3f6f6d22f9e2cb4ea6a1564816b3c7ec31225329f04`.
+The setup failure kept this probe at the diagnostic checkpoint stage,
+with no bitstream or board activity.
 
 ## Evidence and reproduction
 
