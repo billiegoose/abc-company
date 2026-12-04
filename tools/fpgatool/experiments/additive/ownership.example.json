@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "part": "xc7a35tcpg236-1",
+  "status": "unbound",
+  "prefix": null,
+  "prefix_order": ["A", "AB", "ABC"],
+  "layers": {
+    "A": {"instance": "u_a", "registers": ["count[2:0]", "data_out"], "constraint_file": "a.xdc", "pins": {"clk": "W5", "a_out": "U16"}},
+    "B": {"instance": "u_b", "registers": ["sampled", "data_out"], "constraint_file": "b.xdc", "pins": {"b_out": "E19"}},
+    "C": {"instance": "u_c", "registers": ["sampled", "data_out"], "constraint_file": "c.xdc", "pins": {"c_out": "U19"}}
+  },
+  "interfaces": {
+    "AB": {"owner": "A", "driver": "u_a.data_out", "consumer": "B", "sink_register": "u_b.sampled", "reserve_at_prefix": "A", "width": 1, "clock": "sys_clk"},
+    "BC": {"owner": "B", "driver": "u_b.data_out", "consumer": "C", "sink_register": "u_c.sampled", "reserve_at_prefix": "AB", "width": 1, "clock": "sys_clk"}
+  },
+  "sampling": {
+    "edge": "rising",
+    "initial_register_value": 0,
+    "launch_to_capture_cycles": 1,
+    "capture_to_launch_cycles": 1,
+    "protocol": "one sample every cycle"
+  },
+  "clocks": {
+    "sys_clk": {"owner": "A", "port": "clk", "period_ns": 10, "reserve_at_prefix": "A", "consumers": ["A", "B", "C"]}
+  },
+  "provenance": {
+    "backend": null,
+    "tool_versions_and_build_ids": null,
+    "device_database_identity": null,
+    "source_revision_and_input_hashes": null,
+    "command_and_seed": null,
+    "parent_manifest_sha256": null,
+    "implementation_artifact_sha256": null
+  },
+  "bindings": {
+    "cells": null,
+    "bels": null,
+    "sites": null,
+    "routing": null,
+    "configuration": null,
+    "clock_routes": null,
+    "attachment_points": null,
+    "effective_constraints": null
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "status": "physical reservation specimen",
+  "backend": "vivado",
+  "part": "xc7a35tcpg236-1",
+  "wire_kind": "node",
+  "reference_sha256": "9ad64138f0a4546131ce5642eebba5f255fedd776039d8c1de2f416909f0da44",
+  "vivado_build": "2024.2 SW Build 5239630, SharedData Build 5239561",
+  "device_file_sha256": {
+    "xc7a35t.dxc": "a31109f1d3f267c291f886b44224e22f4caa1632a03b10d25106f10108c6b096",
+    "xc7a35t.dxt": "ff5b88e1e383c47ab2010185ea6b6c4dbb8dc5dddfe69dc137b73261e0cedc1b",
+    "xc7a35t.rtd": "f7cc43f6c6f8df825abcf5ac0e7b8e1a70f0f5c8091c52f883527d5508f87dc4",
+    "xc7a35t.tld": "c64ac657138fb268ee7bf582d2665c61a03d35926bf57f7f99e07050f9234bd9"
+  },
+  "owned_sites": {
+    "A": [
+      "BUFGCTRL_X0Y0",
+      "IOB_X0Y3",
+      "IOB_X1Y26",
+      "SLICE_X0Y5"
+    ],
+    "B": [
+      "IOB_X0Y43",
+      "SLICE_X0Y14",
+      "SLICE_X0Y15"
+    ],
+    "C": [
+      "IOB_X0Y20",
+      "SLICE_X0Y24"
+    ]
+  },
+  "reserved_sites": {
+    "A": [
+      "SLICE_X0Y4",
+      "SLICE_X1Y4",
+      "SLICE_X1Y5"
+    ],
+    "B": [
+      "SLICE_X1Y14",
+      "SLICE_X1Y15"
+    ],
+    "C": [
+      "SLICE_X0Y25",
+      "SLICE_X1Y24",
+      "SLICE_X1Y25"
+    ]
+  },
+  "bindings": [
+    {
+      "net": "AB",
+      "owner": "A",
+      "consumer": "B",
+      "physical_net": "a_out_OBUF",
+      "tap_wire": "INT_L_X2Y5/SS2BEG3",
+      "sinks": [
+        "u_b/sampled_reg/D"
+      ],
+      "branch": [
+        {
+          "wire": "INT_L_X2Y4/NW6BEG0",
+          "pip": "INT_L_X2Y4/INT_L.SS2END_N0_3->>NW6BEG0"
+        },
+        {
+          "wire": "INT_L_X0Y8/NN6BEG0",
+          "pip": "INT_L_X0Y8/INT_L.NW6END0->>NN6BEG0"
+        },
+        {
+          "wire": "INT_L_X0Y14/EE2BEG0",
+          "pip": "INT_L_X0Y14/INT_L.NN6END0->>EE2BEG0"
+        },
+        {
+          "wire": "INT_L_X2Y14/BYP_ALT1",
+          "pip": "INT_L_X2Y14/INT_L.EE2END0->>BYP_ALT1"
+        },
+        {
+          "wire": "INT_L_X2Y14/BYP_L1",
+          "pip": "INT_L_X2Y14/INT_L.BYP_ALT1->>BYP_L1"
+        },
+        {
+          "wire": "CLBLL_L_X2Y14/CLBLL_LL_AX",
+          "pip": "CLBLL_L_X2Y14/CLBLL_L.CLBLL_BYP1->CLBLL_LL_AX"
+        }
+      ]
+    },
+    {
+      "net": "BC",
+      "owner": "B",
+      "consumer": "C",
+      "physical_net": "b_out_OBUF",
+      "tap_wire": "INT_L_X2Y15/NN6BEG0",
+      "sinks": [
+        "u_c/sampled_reg/D"
+      ],
+      "branch": [
+        {
+          "wire": "INT_L_X2Y21/NN2BEG0",
+          "pip": "INT_L_X2Y21/INT_L.NN6END0->>NN2BEG0"
+        },
+        {
+          "wire": "INT_L_X2Y23/NR1BEG0",
+          "pip": "INT_L_X2Y23/INT_L.NN2END0->>NR1BEG0"
+        },
+        {
+          "wire": "INT_L_X2Y24/BYP_ALT1",
+          "pip": "INT_L_X2Y24/INT_L.NR1END0->>BYP_ALT1"
+        },
+        {
+          "wire": "INT_L_X2Y24/BYP_L1",
+          "pip": "INT_L_X2Y24/INT_L.BYP_ALT1->>BYP_L1"
+        },
+        {
+          "wire": "CLBLL_L_X2Y24/CLBLL_LL_AX",
+          "pip": "CLBLL_L_X2Y24/CLBLL_L.CLBLL_BYP1->CLBLL_LL_AX"
+        }
+      ]
+    },
+    {
+      "net": "sys_clk",
+      "owner": "A",
+      "consumer": "B",
+      "physical_net": "clk_IBUF_BUFG",
+      "tap_wire": "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5",
+      "sinks": [
+        "u_b/data_out_reg/C",
+        "u_b/sampled_reg/C"
+      ],
+      "branch": [
+        {
+          "wire": "INT_L_X2Y14/GCLK_L_B11_WEST",
+          "pip": "INT_L_X2Y14/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST"
+        },
+        {
+          "wire": "INT_L_X2Y14/CLK_L1",
+          "pip": "INT_L_X2Y14/INT_L.GCLK_L_B11_WEST->>CLK_L1"
+        },
+        {
+          "wire": "CLBLL_L_X2Y14/CLBLL_LL_CLK",
+          "pip": "CLBLL_L_X2Y14/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK"
+        },
+        {
+          "wire": "INT_L_X2Y15/GCLK_L_B11_WEST",
+          "pip": "INT_L_X2Y15/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST"
+        },
+        {
+          "wire": "INT_L_X2Y15/CLK_L1",
+          "pip": "INT_L_X2Y15/INT_L.GCLK_L_B11_WEST->>CLK_L1"
+        },
+        {
+          "wire": "CLBLL_L_X2Y15/CLBLL_LL_CLK",
+          "pip": "CLBLL_L_X2Y15/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK"
+        }
+      ]
+    },
+    {
+      "net": "sys_clk",
+      "owner": "A",
+      "consumer": "C",
+      "physical_net": "clk_IBUF_BUFG",
+      "tap_wire": "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5",
+      "sinks": [
+        "u_c/data_out_reg/C",
+        "u_c/sampled_reg/C"
+      ],
+      "branch": [
+        {
+          "wire": "INT_L_X2Y24/GCLK_L_B11_WEST",
+          "pip": "INT_L_X2Y24/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST"
+        },
+        {
+          "wire": "INT_L_X2Y24/CLK_L1",
+          "pip": "INT_L_X2Y24/INT_L.GCLK_L_B11_WEST->>CLK_L1"
+        },
+        {
+          "wire": "CLBLL_L_X2Y24/CLBLL_LL_CLK",
+          "pip": "CLBLL_L_X2Y24/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK"
+        }
+      ]
+    }
+  ]
+}
