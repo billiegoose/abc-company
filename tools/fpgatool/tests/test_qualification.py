@@ -79,6 +79,22 @@ class QualificationTests(unittest.TestCase):
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
 
+    def test_kitchen_sink_uses_the_existing_uart_echo_adapter(self):
+        recipe = self.registry.resolve('fpgatool/kitchen-sink-demo')
+        test = next(test for test in recipe.physical_tests if test.assertion == 'uart-echo')
+        evidence = {'assertion': 'uart-echo', 'sent_hex': p.UART_PAYLOAD.hex(),
+                    'received_hex': p.UART_PAYLOAD.hex(), 'baud': p.UART_BAUD,
+                    'format': p.UART_FORMAT}
+        self.no_uart.side_effect = None
+        self.no_uart.return_value = (True, evidence)
+        self.assertEqual(p.run_test_assertion(recipe, test, 'ABC123', '/dev/cu.mock', 123),
+                         (True, evidence))
+        self.no_uart.assert_called_once_with('ABC123', '/dev/cu.mock', 123)
+        self.assertTrue(p.validate_test_assertion(recipe, test, evidence))
+        self.assertFalse(p.validate_test_assertion(recipe, test, dict(evidence, received_hex='00')))
+        with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+            p.validate_test_assertion(self.blink, test, evidence)
+
     def test_failed_behavior_does_not_stop_remaining_checks(self):
         attempts = []
         def run(t, r, name, directory):

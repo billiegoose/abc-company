@@ -26,6 +26,7 @@ FONT_TARGETS = {
     'fpgatool/uart-font-rfv2-packed': 'vga_uart_1920_1080_font_v2_packed',
 }
 QUAD_ENABLE_TARGETS = {'raster-engine/runtime', 'fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'}
+ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo'})
 
 
 VOLATILE_TARGETS = {
@@ -208,7 +209,7 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     # Do not silently authorize an unknown automated assertion or arbitrary UART.
     for test in tests:
         if test.kind == 'automated':
-            echo = recipe.id in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo') and test.assertion == 'uart-echo'
+            echo = recipe.id in ECHO_TARGETS and test.assertion == 'uart-echo'
             font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
             if not (echo or font):
                 raise QualificationError(f'unsupported physical assertion: {test.assertion}')
@@ -511,7 +512,7 @@ def uart_font_stimulus(recipe, serial, port, deadline):
 
 
 def validate_test_assertion(recipe, test, evidence):
-    if test.assertion == 'uart-echo' and recipe.id == 'fpgatool/uart-echo':
+    if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return validate_uart_assertion(evidence)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
         return validate_font_stimulus(recipe,evidence)
@@ -519,7 +520,7 @@ def validate_test_assertion(recipe, test, evidence):
 
 
 def run_test_assertion(recipe, test, serial, port, deadline):
-    if test.assertion == 'uart-echo' and recipe.id == 'fpgatool/uart-echo':
+    if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return uart_echo(serial,port,deadline)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
         return uart_font_stimulus(recipe,serial,port,deadline)
