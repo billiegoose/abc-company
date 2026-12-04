@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import re
 import struct
+import subprocess
+from tempfile import TemporaryDirectory
 
 from audit_locked_vivado import load_inventory
 from transition_audit import unattributed_vivado_routes
@@ -229,10 +231,24 @@ def format_bits(bits):
     return [f"{address:08x}:{word}:{bit}" for address, word, bit in sorted(bits)]
 
 
-def stage(directory, inventory_path):
+def verified_frames(bitstream, archived, part_file):
+    """Decode the exact bytes being audited and verify the archived frame dump."""
+    with TemporaryDirectory() as scratch:
+        source = Path(scratch) / "input.bit"
+        decoded = Path(scratch) / "output.frames"
+        source.write_bytes(bitstream)
+        subprocess.run(["bitread", "-C", "-part_file", str(part_file), "-o", str(decoded),
+                        str(source)], check=True, timeout=45, stdout=subprocess.DEVNULL)
+        frames = read_frames(decoded)
+    if frames != read_frames(archived):
+        raise ValueError(f"Bitstream does not match archived frames at {archived}")
+    return frames
+
+
+def stage(directory, inventory_path, part_file):
     bitstream = (directory / "output.bit").read_bytes()
     inventory = load_inventory(inventory_path.read_bytes(), PART)
-    frames = read_frames(directory / "output.frames")
+    frames = verified_frames(bitstream, directory / "output.frames", part_file)
     if len(frames) != PART_FRAMES:
         raise ValueError(f"Expected {PART_FRAMES} frames for {PART}, got {len(frames)}")
     checkpoint = sha256((directory / "routed.dcp").read_bytes()).hexdigest()
@@ -250,10 +266,11 @@ def stage(directory, inventory_path):
 
 
 def audit(attempt, db):
+    part_file = db.root / PART / "part.yaml"
     stages = {
-        "A": stage(attempt / "prepared-a", attempt / "prepared-a/physical.tsv"),
-        "AB": stage(attempt / "chain-ab", attempt / "chain-ab/combined/physical.tsv"),
-        "ABC": stage(attempt / "chain-abc", attempt / "chain-abc/combined/physical.tsv"),
+        "A": stage(attempt / "prepared-a", attempt / "prepared-a/physical.tsv", part_file),
+        "AB": stage(attempt / "chain-ab", attempt / "chain-ab/combined/physical.tsv", part_file),
+        "ABC": stage(attempt / "chain-abc", attempt / "chain-abc/combined/physical.tsv", part_file),
     }
     results = {}
     for prefix in ("AB", "ABC"):

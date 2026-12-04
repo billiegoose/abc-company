@@ -2,11 +2,12 @@
 
 Task #22, 2026-12-04. The fixture targets `xc7a35tcpg236-1` at 100 MHz.
 The tests use the registered A → B → C interface and the physical reservation
-specimens committed by #21 at `b6c4660`. Neither tested flow admitted a
-strict chain in the first experiments. The follow-up Vivado chain passed
-the fixture's modeled constant and configuration preservation checks while
-using its own AB checkpoint as ABC's predecessor. Physical qualification
-remains pending.
+specimens committed by #21 at `b6c4660`. Vivado 2024.2 passed the combined
+strict software audit from independently synthesized A, with advance
+placement and routing constraints derived from a full ABC planning run.
+Both additive bitstreams passed SRAM configuration and LED checks on the
+Basys 3. OpenXC7 could build all three references but could not continue
+routing from the locked clock tree.
 
 ## Reproduce
 
@@ -147,9 +148,9 @@ for these candidates.
 The follow-up starts from the digest-bound partitioned ABC specimen. It
 removes C and then B in a preparation pass and runs
 `route_design -preserve` to discard unused branches. The surviving data
-taps lie on the LED routes. This prepares independent A and AB parents for
-testing the exact published grants. The conventional-parent diagnostic above
-uses its own AB output for the C attempt.
+taps lie on the LED routes. The two projected parents allow separate tests of
+the exact published grants. The conventional parent diagnostic above uses
+its own AB output for the C attempt.
 
 From an empty Vivado attempt directory, mount the partitioned specimen
 checkpoint read-only and run:
@@ -204,13 +205,35 @@ fabric route to a new CE sink. The audit records the duplicated listings
 and missing endpoints as an attribution gap in the native inventory.
 The following chained experiment adds frame and control-packet evidence.
 
-### Single A → AB → ABC chain
+### Projected-checkpoint control
 
-Run `chain` mode in a fresh attempt with the verified `prepared-a/` directory,
-`prebound-templates.tsv`, and `verified-parents.tsv`. Only the A receipt is
-consumed. The chained mode routes B into that A checkpoint, saves AB,
-reopens that exact AB, and adds C. The machine report binds both parent
-hashes. No independently prepared AB is needed.
+This control starts from the projected `prepared-a/` checkpoint above.
+Chain mode routes B into A, saves AB, then reopens that same AB to add C.
+The projected chain passed the modeled frame checks. The combined auditor
+rejects its origin because A was obtained by removing B and C from
+implemented ABC.
+
+### Standalone A → AB → ABC
+
+In a fresh Vivado attempt, copy `specimen.tsv` and
+`prebound-templates.tsv` from the verified planning attempt. Mount its
+`prepared-a/routed.dcp` read-only at `/plan/routed.dcp`.
+
+```sh
+"$vivado" -mode batch -source /fixture/standalone-vivado.tcl \
+  -log standalone.log -journal standalone.jou -tclargs /fixture /plan/routed.dcp
+python3 /fixture/check_prebound.py . --standalone
+```
+
+The script reads A's planned locations, BELs and route trees, closes the
+planning checkpoint, and runs `synth_design -top a` from RTL in a fresh
+project. It applies hard pblocks for A, B and C, binds the planned data and
+clock routes and implements A. The A verification confirms that the taps
+are reachable and future reservations are free before the continuation
+locks the checkpoint. The continuation then adds B, reopens the exact AB
+DCP it produced, and adds C. The combined audit verifies effective XDC,
+placement, cell configuration, routing, attachment grants and constants
+across both transitions.
 
 ```sh
 "$vivado" -mode batch -source /fixture/locked-vivado.tcl \
@@ -233,13 +256,17 @@ for stage in prepared-a chain-ab chain-abc; do
   bitread -C -part_file "$database/xc7a35tcpg236-1/part.yaml" \
     -o "$stage/output.frames" "$stage/output.bit"
 done
-python3 /fixture/audit_sequence_frames.py . "$database"
+python3 /fixture/admit_sequence.py . "$database" > strict-admission.json
 ```
 
-| Actual Vivado transition | Routed seconds | Setup / hold slack (ns) | Predecessor mask bits | Changed in predecessor mask | Changed in added-resource masks |
+The auditor re-decodes each exact bitstream with pinned X-Ray `bitread`
+and verifies that the result equals the retained frame export. Substituting
+A's bitstream alongside AB's retained frames was rejected on the real decoder.
+
+| Standalone Vivado transition | Implementation (s) | Setup / hold slack (ns) | Predecessor mask bits | Changed in predecessor mask | Changed in added-resource masks |
 | --- | ---: | --- | ---: | ---: | ---: |
-| A → AB | 55.531 | 8.239 / 0.238 | 20,751 | 0 | 87 |
-| AB → ABC | 49.669 | 8.239 / 0.198 | 30,745 | 0 | 77 |
+| A → AB | 81.540 | 8.239 / 0.238 | 20,751 | 0 | 87 |
+| AB → ABC | 61.616 | 8.239 / 0.198 | 30,745 | 0 | 77 |
 
 Each image contains 5,408 frames. All non-ECC configuration changes fall in
 the newly occupied tile windows or new route fields. The predecessor mask
@@ -267,8 +294,13 @@ pinned Yosys XC7 simulation models. Export them with
 `top` set to `a`, `ab` or `abc`.
 Rename the repeated `layer_a` module and its instance type in each export
 before compiling the three netlists together with `layers_tb.v`.
-This is a software result for this fixture and database. It supplies no
-physical-board measurement or general guarantee for other FPGA designs.
+The standalone A implementation took 104.209 s. Its plan lookup took a
+separate 14.609 s. The reusable fixture plan required about 75 s to implement
+partitioned ABC and 45 s to project the planning checkpoints and capture the
+templates. The projected diagnostic transitions took 55.531 s and 49.669 s
+with those prerequisites already prepared. These measurements establish
+preservation for a preplanned fixture. The first-use cost includes planning,
+and the addition times exclude bitstream packing and verification.
 
 | Vivado operation | Wall time (s) | Setup WNS (ns) | Hold WHS (ns) | Timed FFs |
 | --- | ---: | ---: | ---: | ---: |
@@ -290,6 +322,32 @@ two to four slice LUTs with four to eight FFs. The configuration-bank
 warning `CFGBVS-1` remains in the fixture reports. The output loads are
 indicator LEDs and have no external capture clock.
 
+## Physical exercise
+
+The operator authorized loading the audited standalone AB and ABC artifacts
+into SRAM and rebooting from the existing flash, with APPLEPIE Board Cam
+observations. Under the same exclusive lease, openFPGALoader 1.1.1 identified
+one XC7A35T (IDCODE `0x0362d093`) and reported `ISC_DONE=1` and `DONE=1` for
+both loads. The independent JTAG STAT reads were both `0x501079fc`, with DONE
+and INIT_B asserted and no configuration error flags.
+
+| SRAM image | LD0 | LD1 | LD2 |
+| --- | --- | --- | --- |
+| Starting state | Dark | Dark | Dark |
+| AB | Lit | Lit | Dark |
+| ABC | Lit | Lit | Lit |
+
+The Board Cam images establish time-averaged LED activity. The cycle-by-cycle
+registered behavior comes from the post-route simulation. The image assertion
+checks that mean green intensity in each 18 × 18 LED region rises at least
+0.20 above its baseline on a 0–1 scale. Both expected patterns passed.
+The runner stopped after the AB capture, so ABC testing resumed under the
+same lease after a JTAG recheck of AB.
+
+The JTAG reset cleared the SRAM image. STAT stayed at `0x5000190c`
+with DONE low, and `BOOTSTS=0` reported no valid boot-history entry.
+Flash boot is unconfirmed. No flash write command was issued.
+
 ## Evidence and retention
 
 [Machine-readable results](sequential-evidence.json) bind the observed
@@ -299,9 +357,10 @@ to their SHA-256 digests. The relative artifact paths use
 of this tiny fixture were bounded offline software tests using the installed
 tools, a read-only toolchain, one CPU, per-process limits and fresh output
 directories. They required no downloads, toolchain installation, or
-eviction. The task retained about 114 MB of locally allocated experiment
-data, including exploratory attempts. The host had about 65 GB available at
-closeout, above the 20 GB reserve. The raw directories and logs are ordinary
-experiment evidence released from active use under the shared policy. The
-source, experiment record and digest index are checked in. Hardware
-qualification remains unclaimed.
+eviction. The task retained about 139 MB of locally allocated experiment
+data, including about 25 MB for the standalone chain and board observations.
+The host had about 65 GB available, above the 20 GB reserve. Preserve the
+exact standalone checkpoints, bitstreams and physical evidence together
+with the planning artifacts named in the digest index. Their shared roots
+are registered in the storage policy. The source, experiment record and
+digest index are checked in.

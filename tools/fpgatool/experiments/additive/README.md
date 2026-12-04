@@ -24,8 +24,8 @@ LED loads have no external capture clock.
 
 Use new output directories and the shared build capacity procedure in
 `docs/engineering/yardmaster-shared-resources.md` on development main.
-The fixture emits software artifacts through routing. Programming is outside
-the experiment.
+The fixture emits routed checkpoints and bitstreams. Physical testing runs
+separately with the operator's authorization and the shared board lease.
 
 - From this fixture directory, use `iverilog -g2012 -Wall -s layers_tb
   -o /tmp/additive-tb layers.v layers_tb.v && vvp /tmp/additive-tb`.
@@ -107,10 +107,10 @@ whole-device implementation and qualification.
 ### Handoff to Yardmaster tasks 22 and 23
 
 [Task 22's sequential experiment](sequential-results.md) records the
-OpenXC7 continuation failure, conventional references, and a Vivado chain
-with verified routing, configuration frames and local constant selection.
-The Vivado result is software-qualified for the fixture. Physical testing
-remains pending.
+OpenXC7 continuation failure, conventional references and a Vivado chain
+starting from independently synthesized A, with reservations derived from
+an ABC planning run. The combined audit passed, and both exact additive
+bitstreams passed the Basys 3 SRAM configuration and LED checks.
 
 - **Task 22 proves strict sequential compilation or records a reproducible
   no-go.** Use the complete intended ABC plan to choose future data and

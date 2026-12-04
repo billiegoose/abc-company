@@ -20,6 +20,18 @@
   "failed_attempt_diagnostic_min_age_days": 30,
   "protected_registry": {
     "path_base": "primary checkout, as resolved from git worktree list; never a new agent's checkout",
+    "shared_evidence": {
+      "path_base": "$HOME/.local/share/abc-company/fpga",
+      "protected_roots": [
+        "task21/round2.71orYxuc/partitioned.dcp",
+        "task21/partitioned.Uan34Rhu/partitioned.log",
+        "task22/prebound.9N3wXAXv/prepared-a/routed.dcp",
+        "task22/prebound.9N3wXAXv/prepare.log",
+        "task22/standalone.ESEwwPd0",
+        "task22/standalone-review.lR3AK2Ng"
+      ],
+      "manifest": "tools/fpgatool/experiments/additive/sequential-evidence.json"
+    },
     "definitive_bitstreams": {
       "tools/fpgatool/build/basys3/rounded_rdc2_staged_vbi_v1/raster-rounded-1080p60-basys3.bit": "de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2",
       "tools/fpgatool/build/basys3/runtime_font_cold_seed1_1796071141/raster-rounded-1080p60-basys3.bit": "87c21590dcdca65b1cf0bc3de6ce86e19afc11aa00b7ceaf8d2bfd4e1973ab40",

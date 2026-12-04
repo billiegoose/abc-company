@@ -3,13 +3,31 @@ from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from audit_sequence_frames import (
-    FRAME_WORDS, XrayFields, configuration_delta, control_packets, read_frames,
+    FRAME_WORDS, XrayFields, configuration_delta, control_packets, read_frames, verified_frames,
 )
 
 
 class FrameAuditTest(unittest.TestCase):
+    def test_frames_reject_a_payload_from_another_stage(self):
+        with TemporaryDirectory() as temporary:
+            archived = Path(temporary) / "ab.frames"
+            part = Path(temporary) / "part.yaml"
+            def frame(number):
+                return ".frame 0x1\n" + f"{number:08x} " + "00000000 " * (FRAME_WORDS - 1) + "\n"
+            archived.write_text(frame(2))
+
+            def decode(command, **kwargs):
+                number = int(Path(command[-1]).read_bytes().decode())
+                Path(command[command.index("-o") + 1]).write_text(frame(number))
+
+            with patch("audit_sequence_frames.subprocess.run", side_effect=decode):
+                self.assertEqual(verified_frames(b"2", archived, part)[1][0], 2)
+                with self.assertRaisesRegex(ValueError, "Bitstream does not match archived frames"):
+                    verified_frames(b"1", archived, part)
+
     def test_full_frame_comparison_excludes_only_ecc(self):
         old = {1: [0] * FRAME_WORDS}
         new = {1: old[1].copy()}

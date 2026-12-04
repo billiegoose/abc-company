@@ -15,7 +15,7 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def check(attempt):
+def check(attempt, *, standalone=False):
     contract = json.loads((FIXTURE / "ownership.example.json").read_text())
     schedule = json.loads((FIXTURE / "reservations-vivado.json").read_text())
     specimen = attempt / "specimen.tsv"
@@ -28,7 +28,8 @@ def check(attempt):
     histories = {}
     records = []
     template_digest = digest(attempt / "prebound-templates.tsv")
-    for prefix, consumer in (("A", "B"), ("AB", "C")):
+    milestones = (("A", "B"),) if standalone else (("A", "B"), ("AB", "C"))
+    for prefix, consumer in milestones:
         directory = attempt / f"prepared-{prefix.lower()}"
         status = (directory / "route.rpt").read_text()
         count = [int(re.search(rf"# of {field}\.*\s*:\s*(\d+)", status)[1])
@@ -66,8 +67,9 @@ def check(attempt):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("attempt", type=Path)
+    parser.add_argument("--standalone", action="store_true", help="verify only the independently compiled A")
     args = parser.parse_args()
-    records = check(args.attempt)
+    records = check(args.attempt, standalone=args.standalone)
     with (args.attempt / "verified-parents.tsv").open("x") as receipt:
         for prefix, checkpoint, templates, inventory, taps in records:
             print(prefix, checkpoint, templates, inventory, sep="\t", file=receipt)
