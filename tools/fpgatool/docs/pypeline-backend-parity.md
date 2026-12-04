@@ -138,3 +138,29 @@ SHA-256 of each manifest and bitstream. The swept manifests have SHA-256
 The full `./fpga test` run passed 445 Python tests and 12 Node.js tests, with
 five Darwin-only skips in the Linux container. All eight compression tests
 passed separately on the MacBook, including those five cases.
+
+## Review recheck
+
+The review builds used clean source `956f698` and the same pinned compiler
+and tools. Qualification replay verified the actual routed pad table and
+the compiler evidence for both sweeps. Swapping LD0 and LD1 in a copy of the
+OpenXC7 routed netlist failed with LD0 expected at U16 and routed to E19.
+The check rejected the swap with the XDC LOCs still in place.
+
+OpenXC7 admits 1 GiB of headroom for elaboration, 256 MiB for mapping and
+routing, and 128 MiB for GHDL and packing. The supervisor rechecks the lease
+and a 32 MiB write margin during the command, then removes the named
+container immediately if the check fails. A live test removed its disposable
+Podman container in 0.57 seconds after an injected lease-loss error.
+
+The checksummed evidence for these review runs is in
+`~/.local/share/abc-company/fpga/evidence/pypeline-backend-parity-task46/review1/`.
+Its `summary.json` includes the exact package pin table identity and the
+report and final RTL identities used to replay the builds.
+
+For each backend, a disposable evidence copy with a missing or modified
+confirmation report failed replay. A changed report with an updated hash
+also failed when its frequency disagreed with the transcript and history.
+The full `./fpga test` run passed 451 Python tests and 12 Node.js tests, with
+five Darwin-only skips in Podman. All eight compression tests passed on
+the MacBook, including those five cases.
