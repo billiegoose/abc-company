@@ -174,7 +174,7 @@ class VivadoBackendTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 backend.batch('implement')
         run.assert_called_once_with(
-            ['podman', 'rm', '--force', '--ignore', 'abc-vivado-attempt-implement'],
+            ['podman', 'rm', '--force', '--ignore', '--time=0', 'abc-vivado-attempt-implement'],
             check=True, timeout=20)
 
     def test_batch_refuses_full_guest_storage_after_host_admission(self):

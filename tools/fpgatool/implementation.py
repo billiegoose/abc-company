@@ -206,10 +206,10 @@ def run_openxc7_phase(tool, compiler, build, attempt, reservation, volumes, envi
         try:
             result = monitor_command(
                 argv, log, lambda: check_storage(reservation, 32*MIB, build, *volumes), seconds=930)
+            result.check_returncode()
         except BaseException:
             remove_container(name)
             raise
-        result.check_returncode()
 
     return attempt.stage(stage, execute, argv=argv, log=log)
 
