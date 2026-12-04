@@ -16,6 +16,8 @@
   "sampling": {
     "edge": "rising",
     "initial_register_value": 0,
+    "reset": "none",
+    "flow_control": "none",
     "launch_to_capture_cycles": 1,
     "capture_to_launch_cycles": 1,
     "protocol": "one sample every cycle"
@@ -28,8 +30,11 @@
     "tool_versions_and_build_ids": null,
     "device_database_identity": null,
     "source_revision_and_input_hashes": null,
+    "logical_contract_sha256": null,
+    "effective_constraints_sha256": null,
     "command_and_seed": null,
     "parent_manifest_sha256": null,
+    "parent_implementation_artifact_sha256": null,
     "implementation_artifact_sha256": null
   },
   "bindings": {

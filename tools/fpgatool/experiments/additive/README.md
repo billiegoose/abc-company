@@ -51,6 +51,80 @@ behavior, resource use and timing. Before claiming preservation, compare
 stable physical inventories with the corresponding frozen parent. Read clock
 coverage, setup, hold and DRC separately from route status.
 
+## Compose the logical contract
+
+The Nix prototype in [composition](composition) evaluates the same A, AB
+and ABC fixture. Each layer module declares its component identity, RTL
+view, clock requirements, registered ports and qualification requirements.
+The machine adds the board, instance order, links and top-level pin
+bindings. For example, AB imports the platform and both component modules,
+then connects A's `data_out` to B's `data_in`. Each run resolves the logical
+contract and emits a JSON plan with the selected views, wiring, pins and
+qualification requirements. The existing RTL wrappers implement that plan.
+
+Run from this fixture directory. The evaluator uses nixpkgs from the
+fpgatool toolchain lock.
+
+```sh
+nix eval --impure --json --expr 'import ./composition/plan.nix {}'
+nix eval --impure --json --expr 'import ./composition/tests.nix {}'
+```
+
+The tests compare the ABC ownership projection with
+`ownership.example.json`. The native audits consume that verified snapshot
+without needing Nix. Import order leaves the result unchanged. Conflicting
+component identities, clocks, pin claims and connections fail during
+evaluation. Each data input has exactly one driver. The fixture uses a
+single clock, one receiver per link, no flow control and no reset.
+Qualification requirements accumulate as a distinct set. The RTL,
+routing and timing checks produce their own evidence.
+
+IP-XACT (IEEE 1685-2022) separates component definitions from design
+instances and interconnections. Its vendor, library, name and version
+identifier gives a stable reference to a packaged definition. Its
+`busDefinition` and `abstractionDefinition` separate a protocol's
+structure from the roles, directions and widths of its signals.
+`portMap` binds those signals to component ports, and `designConfiguration`
+selects views for an assembly. This fixture follows those distinctions in
+its Nix and JSON data. IP-XACT's memory maps and address blocks are
+applicable when a machine gains MMIO. Registered timing and reset
+semantics, occupied FPGA resources and checkpoint evidence are local
+contracts. XML interchange can be added at the component boundary when
+another tool needs it. [Accellera IP-XACT overview](https://accellera.org/activities/working-groups/ip-xact) · [IEEE 1685-2022 schema files](https://www.accellera.org/downloads/standards/ip-xact)
+
+For the future kitchen-sink machine, keep board and clock generation in the
+platform, interconnect and arbitration in the machine's integration modules,
+peripheral contracts in their own modules, and demonstration behavior in
+separate consumers. Give independently synthesized peripherals their own
+ordered source sets, elaboration parameters and backend-compatible netlist
+views. Cache each mapped netlist by those inputs and its interface and tool
+identity. The fixture still shares one RTL file across its views. A machine
+can reuse mapped netlists in a conventional integration with fresh
+whole-device implementation and qualification.
+
+### Handoff to Yardmaster tasks 22 and 23
+
+- **Task 22 proves strict sequential compilation or records a reproducible
+  no-go.** Use the complete intended ABC plan to choose future data and
+  clock attachments before freezing A or AB. Compare against the A, AB
+  and ABC conventional controls. Record the exact logical contract and
+  effective constraints as inputs. For each successful strict prefix,
+  retain its routed artifact, bound resource manifest and machine-checkable
+  preservation report. Link both the parent manifest and the exact parent
+  implementation by digest. Measure full and additive costs separately,
+  qualify combined timing and behavior, and exercise successful artifacts
+  on the board with authorization. OpenXC7 can be investigated independently
+  of Vivado. A failed import, exclusion or preservation check is a
+  useful negative result when its commands and evidence are reproducible.
+- **Task 23 promotes recipes only after a successful proof.** Recipes
+  resolve immutable parents and verify source, interface, effective
+  constraints, device database and backend identities before reuse. Reject
+  stale artifacts, dependency cycles and resource collisions. Keep
+  referenced parent checkpoints protected under the shared storage policy.
+  Requalify the entire composition and physically qualify the maintained
+  three-layer demonstration. A conventional full rebuild is an explicit
+  choice. If strict preservation fails, carry forward the no-go decision.
+
 ## Ownership and admission
 
 [The logical manifest](ownership.example.json) gives the interface and
@@ -74,7 +148,10 @@ backend, including I/O buffers, constants and clocking.
 List genuinely empty categories explicitly. Missing coverage or unresolved
 identity makes a candidate ineligible for strict acceptance. The initial A
 manifest has no parent. Every subsequent attempt consumes the exact prior
-manifest and original implementation artifact.
+manifest and original implementation artifact. Record
+`logical_contract_sha256` and `effective_constraints_sha256` over their exact
+retained input bytes. Bind the predecessor using
+`parent_manifest_sha256` and `parent_implementation_artifact_sha256`.
 
 Before freezing a layer, bind its future attachments to physical resources.
 At admission, the backend or an admission gate must deny each later claim
