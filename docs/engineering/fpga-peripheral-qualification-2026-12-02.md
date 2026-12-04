@@ -1,30 +1,136 @@
-# Six peripheral targets — qualification status
+# Six peripheral targets — qualification record
 
-Yardmaster task 11. These are candidate recipes, not promoted physical baselines.
+Task #11 rerun on December 4, 2026 UTC. The six named builds and behavioral
+checks passed from clean source revision `b491042c77ecfd7ba76a4ffc83b1a213b93e5b54`. All six
+configurations target the Basys 3 XC7A35T (`xc7a35tcpg236-1`, IDCODE
+`0x0362d093`). The recipes resolve to `boards/basys3/pins.xdc`, including
+the 100 MHz input at W5 and the package pins for each design's peripherals.
+The resolved options, pinned toolchain, and XDC identity are retained with
+each build manifest.
 
-| Target (fpgatool/) | Synthesis | Required clocks (MHz) | Native gate | Physical requirements |
-|---|---|---|---|---|
-| blink | automatic | board 100 | blink-native | LD0 cadence, other indicators dark |
-| led-chaser | automatic | board 100 | led-chaser-native | LED and segment motion, all switches, direction, speed, pause |
-| uart-echo | automatic | board 100 | uart-echo-native | exact bounded UART echo |
-| mouse-demo | automatic | board 100 | mouse-demo-native | 640x480 monitor, mouse motion and click colors |
-| kitchen-sink-demo | automatic | board 100, pixel 148.5 | kitchen-sink-native | exact UART echo, controls, 1080p pattern and mouse |
-| fault-reporter-demo | explicit registers | board 100 | fault-reporter-native | initially blank display, first code sticky across later writes |
+## Implementation and behavioral gates
 
-All start with the pinned-default OpenXC7 timing model and route seed 1. Historical `build/basys3/fault_reporter_demo/build.log` explicitly records `--comb`; the blink and UART recipes already used automatic pipelining. The remaining automatic choices are starting hypotheses, not recovered definitive build settings. The mouse-only video uses a pixel enable in its 100 MHz domain. The kitchen-sink design declares a separate 148.5 MHz domain derived from the board oscillator by two MMCM stages. The board profile and XDC are included in the named build's source identity. All recipes require device identity and zero modeled hold violations.
+| Target (`fpgatool/`) | Synthesis | Required → routed clocks (MHz) | LUTs / FFs | Routed pins | Native tests |
+|---|---|---|---:|---:|---:|
+| blink | auto-pipelined | board 100.0 → 247.10 | 11/33 | 29 | 1 |
+| led-chaser | auto-pipelined | board 100.0 → 144.36 | 251/215 | 50 | 2 |
+| uart-echo | auto-pipelined | board 100.0 → 181.95 | 67/68 | 31 | 1 |
+| mouse-demo | auto-pipelined | board 100.0 → 163.21 | 293/148 | 17 | 6 |
+| kitchen-sink-demo | auto-pipelined | board 100.0 → 179.24, pixel 148.5 → 166.44 | 780/543 | 68 | 25 |
+| fault-reporter-demo | explicit-registers | board 100.0 → 258.67 | 27/99 | 34 | 2 |
 
-The historical November checklist records earlier physical success for five designs but does not identify these new artifacts. The fault reporter has retained historical implementation evidence, not a new physical qualification. Neither is accepted as fresh qualification.
+All six used the pinned-default OpenXC7 timing model and seed 1. The implementation
+gates accepted every required clock and found zero modeled hold
+violations. No seed sweep was needed. None of the mapped designs used BRAM
+or DSP blocks. The supplemental audit matched every routed port's direction
+and I/O site to the declared interface, XDC, and the pinned Project X-Ray
+package map. The audit transcript is
+`task11/pin-review.jsonl`, SHA-256
+`6e8382c8e1a8f1d9f10a8b1d0e61aad014841c37c61765c22285c09607e152be`.
+Fault reporter exports five button inputs from the shared board
+module. Its application consumes BTNC. The reviewed routed tops contain
+only the documented peripheral pins.
 
-## Host-only development verification
+Blink and UART echo preserve their existing automatic synthesis recipes.
+The automatic flow also produced passing LED chaser, Mouse and Kitchen
+sink builds. The historical fault-reporter synthesis log specifies
+`--comb`, which the fault reporter recipe declares as `explicit-registers`.
+Mouse produces 640×480 video at a 25 MHz pixel enable within its 100 MHz
+domain. Kitchen sink drives the chaser and echo at 100 MHz and uses a
+100 → 135 → 148.5 MHz MMCM chain for 1080p video and PS/2. The synthesis
+sweep retained the cursor's two-stage pipeline.
 
-- 28 distinct native component tests passed against the existing patched native runtime, using explicit workspace import paths and the normal simulator scalar-type caching. This is a smoke test, not a retained pinned qualification invocation. Blink and chaser initialize simulator counters near production boundaries; UART drives actual serial pin values through the echo implementation at divisor 868. The kitchen-sink suite exercises components, not a whole-board HDL simulation.
-- 30 host qualification contract tests passed, including the reviewed six-target allowlist, mandatory behavioral identities, and rejection of unsupported assertions and flash scopes.
-- 13 recipe and 9 named dispatch tests passed. Dispatch tests use mocks, not new routed bitstreams.
+The first Blink attempt routed and packed but failed provenance after a
+qualification adapter commit landed during the build. The stable checkout
+rerun supersedes that attempt. Its accepted record below identifies a
+fresh bitstream. The historical November checklist describes earlier
+behavior without identifying these fresh artifacts.
 
-## Outstanding gates
+The six clean qualification runs completed 37 native test invocations
+across 28 distinct tests. Kitchen sink uses component checks for the
+chaser, UART, mouse, VGA, and clock generation. Its full-board behavior is
+covered by the physical procedure. The full `./fpga test` run executed 448
+Python tests with five macOS-only skips and passed all 12 Node tests. The
+eight-test Darwin compression suite passed on the host, including those
+five cases. The focused host qualification, recipe, and broker suites
+also passed (34, 13, and 33 tests respectively).
 
-Fresh named builds, exact behavioral qualification records, final route acceptance and device/package checks are pending for every target. Start with the specified seed; if a route fails, retain the evidence and choose at most two additional explicitly documented seeds (2 and 3) after fresh capacity admission. Do not waive timing gates or substitute historical bitstreams.
+## Board procedure
 
-The shared build-capacity lease is held by task 3; task 11 has requested coordination and must not remove it. Acquire and admit a new lease before setup downloads or expensive tests/builds. Run `./fpga qualify --target fpgatool/<name> --capacity-owner-sha256 <owner-digest>` for each target, preserving each attempt and its immutable manifest.
+The six target recipes carry the instructions and expected observations that
+`qualify-physical` displays. Prepare the Basys 3 USB-JTAG/UART connection, VGA
+monitor and a compatible three-button USB mouse on the board's HID port.
+Review the exact successful build and qualification evidence and obtain the
+operator's approval for the selected part, FTDI serial, hashes, effects, time
+window and final volatile image. Use the [authorization plan schema](../../tools/fpgatool/docs/qualification.md)
+and [APPLEPIE checkout](../../tools/fpgatool/docs/applepie-lease.md). The
+physical runner acquires the shared `basys3.lock` and holds an APPLEPIE
+operation through programming, stimulus and observation. These six designs
+use volatile configuration only. Record the initial board state, the
+operator's actual observations and the agreed final state.
 
-Once all eligible exact artifacts are available, review their firmware effects and obtain explicit operator authorization for a single bounded volatile physical batch with the actual FTDI serial and UART port, exact hashes, interactive observations and final state. The plan permits no flash operation or camera access. Record actual observations during the exclusive board session and promote only qualifying clean artifacts. Until then all six physical statuses are pending and there are no new definitive bitstream hashes to report.
+| Target | Observe during the authorized session |
+|---|---|
+| Blink | Watch multiple complete LD0 cycles (about 0.5 seconds on and 0.5 seconds off). Confirm the other LEDs and seven-segment display remain dark. |
+| LED chaser | Start with all switches off. Observe movement of one LED and one segment. Flip each switch on and off and observe the corresponding LED and segment pair. Left and right select opposite directions. Up and down change the normal 100 ms step to about 50 and 200 ms while held. Hold center to pause and release to resume. |
+| UART echo | The runner verifies the UART device belongs to the authorized JTAG adapter. It sends six bytes, `ANANA!`, at 115200 baud, 8-N-1, and requires precisely the same six bytes back. |
+| Mouse demo | Confirm 640×480 with a black background and a white cursor at rest. Move in both axes to each edge. Hold left, middle and right separately to check red, green and blue, then release each to recover white. |
+| Kitchen sink | The runner performs the same automatic UART check. Confirm the chaser controls, the stable 1920×1080 color bars and geometry markers, and the same edge movement and button colors as Mouse demo. Keep the VGA image in view while exercising the board controls. |
+| Fault reporter | Observe the dark display after fresh configuration without pressing center. Set SW15–SW0 to `0xABCD`, then press and release center. Check all four digits and inactive decimal points. Set `0x1234` and press center again. Confirm the original code persists. |
+
+The automatic UART assertions retain the transmitted and received bytes.
+Front-panel controls and the live VGA observations require the operator.
+The APPLEPIE broker provides exclusive access. The available still-image
+capture has no cadence or multiplexed-display measurement for these tests.
+
+## Exact retained artifacts
+
+Paths are relative to `tools/fpgatool/build/` in Task #11 worktree
+`yardmaster-abc-company--38bca9c3d25fc2a1`. Preserve these build and
+qualification directories, their matching software matrix records, and
+the audit and test transcripts under `task11/`. The artifact digests are
+full-file SHA-256. Each manifest identifies the pinned toolchain, mapping
+and routing reports, final configuration and exact bitstream. The
+qualification records identify and validate the native transcripts.
+
+| Target | Bitstream SHA-256 | Physical status |
+|---|---|---|
+| uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | Pending operator authorization |
+| led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | Pending operator authorization |
+| mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | Pending operator authorization |
+| kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | Pending operator authorization |
+| fault-reporter-demo | `527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053` | Pending operator authorization |
+| blink | `31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f` | Pending operator authorization |
+
+- `uart-echo` build `basys3/fpgatool_uart_echo_20261204_044324_3e295a3e33714d3289f9ba38d4e3dd75/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_uart_echo_20261204_044324_ddbc81921c34454b83667bf97f00386a/qualification.json`.
+- `led-chaser` build `basys3/fpgatool_led_chaser_20261204_043916_e46a816249984757856dcf75c3fef328/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_led_chaser_20261204_043915_5a19256c112940d0acda20b185da4449/qualification.json`.
+- `mouse-demo` build `basys3/fpgatool_mouse_demo_20261204_044639_cd67b96cba1a4a029b682f51000ff556/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_mouse_demo_20261204_044639_3c1ce90215d8439cb6194ba9882a78d6/qualification.json`.
+- `kitchen-sink-demo` build `basys3/fpgatool_kitchen_sink_demo_20261204_045100_47cab101e0d44bc4b1149dbd8a2aeaa1/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_kitchen_sink_demo_20261204_045059_6caa62165c274331adecf1ae7b72ab54/qualification.json`.
+- `fault-reporter-demo` build `basys3/fpgatool_fault_reporter_demo_20261204_050017_989ad1d2f29c483fbe48746b9991e92c/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_fault_reporter_demo_20261204_050017_398be63fcf224088bef562b8e95bae8d/qualification.json`.
+- `blink` build `basys3/fpgatool_blink_20261204_050937_88c82535f52047af870ac82767091684/build-manifest.json`
+  and software qualification `qualification/basys3/fpgatool_blink_20261204_050937_087a283ef3eb4b4e837825c3ebe7b8c3/qualification.json`.
+
+The shared build capacity lease was reconciled and released. It admitted
+a 5 GB peak and 3 GB retained growth. The final inclusive charge was
+68,640,382,976 bytes, up 998,400,000 bytes. Host free space at release was
+70,271,918,080 bytes. The exact inventory and reservation are retained
+in `task11/capacity.json` and `task11/capacity-inventory.tsv`.
+
+## Physical disposition
+
+All six targets are pending physical qualification. The approval request
+specified the exact artifacts, UART port, stimulus and final SRAM state.
+The ntfy service accepted publication as `FLv4KewGXMeE`. The APPLEPIE
+broker reported authorization disabled while the request was pending.
+There is no physical session record for these artifacts.
+
+The operator review is retained as `task11/board-review.md`. It proposes a
+60-second automated UART session and up to 540 seconds for the interactive
+batch, ending with Blink. Run the approved plan with `./fpga qualify-physical`
+and the shared lease. Use the recorded clean source revision when promoting
+the exact software and physical evidence.
