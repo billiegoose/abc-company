@@ -107,11 +107,13 @@ def splice(parent, donor, layer):
         parent["netnames"][name] = {**deepcopy(net), "bits": [next_bit]}
         parent["netnames"][name]["attributes"].pop("ROUTING", None)
         next_bit += 1
-    bels = {cell["attributes"]["NEXTPNR_BEL"] for cell in parent["cells"].values()}
+    sites = {cell["attributes"]["NEXTPNR_BEL"].split("/")[0] for cell in parent["cells"].values()}
     for name, cell in added.items():
         bel = cell["attributes"]["NEXTPNR_BEL"]
-        if name in parent["cells"] or bel in bels:
-            raise ValueError(f"New cell {name} collides with predecessor at {bel}")
+        if name in parent["cells"]:
+            raise ValueError(f"New cell {name} conflicts with a predecessor cell name")
+        if bel.split("/")[0] in sites:
+            raise ValueError(f"New cell {name} claims the predecessor site at {bel}")
         cell["connections"] = {pin: [bit_map[bit] for bit in bits]
                                for pin, bits in cell["connections"].items()}
         parent["cells"][name] = cell

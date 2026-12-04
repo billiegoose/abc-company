@@ -1,0 +1,301 @@
+{
+  "contract": "ownership.example.json",
+  "hardware": "xc7a35tcpg236-1",
+  "openxc7": {
+    "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760",
+    "costs": [
+      {"exit": "0", "phase": "a/synth", "seconds": "6.506"},
+      {"exit": "0", "phase": "a/route", "seconds": "7.269"},
+      {"exit": "0", "phase": "a/frames", "seconds": "2.880"},
+      {"exit": "0", "phase": "a/bitstream", "seconds": "0.240"},
+      {"exit": "0", "phase": "ab/synth", "seconds": "6.609"},
+      {"exit": "0", "phase": "ab/route", "seconds": "6.874"},
+      {"exit": "0", "phase": "ab/frames", "seconds": "2.466"},
+      {"exit": "0", "phase": "ab/bitstream", "seconds": "0.210"},
+      {"exit": "0", "phase": "abc/synth", "seconds": "6.156"},
+      {"exit": "0", "phase": "abc/route", "seconds": "8.329"},
+      {"exit": "0", "phase": "abc/frames", "seconds": "2.474"},
+      {"exit": "0", "phase": "abc/bitstream", "seconds": "0.225"},
+      {"exit": "134", "phase": "raw-reopen", "seconds": "0.176"},
+      {"exit": "0", "phase": "restore-names", "seconds": "0.646"},
+      {"exit": "0", "phase": "reopen", "seconds": "0.120"},
+      {"exit": "0", "phase": "continuation-input", "seconds": "0.730"},
+      {"exit": "134", "phase": "continuation", "seconds": "0.299"},
+      {"exit": "0", "phase": "locked-ab/splice", "seconds": "0.756"},
+      {"exit": "134", "phase": "locked-ab/route", "seconds": "0.302"},
+      {"exit": "0", "phase": "locked-abc/splice", "seconds": "0.867"},
+      {"exit": "134", "phase": "locked-abc/route", "seconds": "0.348"},
+      {"exit": "0", "phase": "root-control/splice", "seconds": "0.723"},
+      {"exit": "125", "phase": "root-control/route", "seconds": "0.150"}
+    ],
+    "diagnostics": [
+      {"bytes": 12, "file": "task22/openxc7.lfjdIV9L/parents.tsv", "sha256": "564dda270818820f7d4acced135dc7b37f048d8bb978ff0bcaebf0fe95602ef3"},
+      {"bytes": 325, "file": "task22/openxc7.lfjdIV9L/raw-reopen.log", "sha256": "d69719660319614a36cc101b5cb0605b081fcae5fa0a0b263ab76703b4d301fc"},
+      {"bytes": 3537, "file": "task22/openxc7.lfjdIV9L/continuation.log", "sha256": "b8f425e12e91d9e83012d9d11b0d3eb28d74d567f4ce8dd7f0ff36bf432bc986"},
+      {"bytes": 3537, "file": "task22/openxc7.lfjdIV9L/locked-ab/route.log", "sha256": "82ee4b2d1ef750291081ae9354078884ac4fa45f2a7d8b9f8442cae6daea57c0"},
+      {"bytes": 3537, "file": "task22/openxc7.lfjdIV9L/locked-abc/route.log", "sha256": "96d13104b75ff71473398fca39f389101c657247bb3d7cc60800175f3fe2e6f6"},
+      {"bytes": 3300, "file": "task22/openxc7.lfjdIV9L/root-control/route.log", "sha256": "9ea9696fcdcb1692f2d74ad3345ad11d9585780fd56d0304b6c7dc736df11cfa"},
+      {"bytes": 60, "file": "task22/openxc7.lfjdIV9L/verify/behavior.log", "sha256": "bd3f509571f1c0f0378a1332739813c73cfa3803a316cd2a81b96a3efc4ad30d"},
+      {"bytes": 19231, "file": "task22/openxc7.lfjdIV9L/verify/ownership.log", "sha256": "b7d476b1320e0673cff41bbd3daae0ac4ed43b6b59516de201e75ac74a5f2307"},
+      {"bytes": 63, "file": "task22/openxc7.lfjdIV9L/verify/spare-bel.log", "sha256": "00d4777dec6cdb57a31393fabc02c0cb886f77c139b9ca2378b9874b66cc0fc1"}
+    ],
+    "references": {
+      "A": {
+        "artifacts": [
+          {"bytes": 249, "file": "task22/openxc7.lfjdIV9L/a/pins.xdc", "sha256": "5a9afe953cd40934e165e4c91b3083a2dca31244627f52c08eddf3fd8b0ec366"},
+          {"bytes": 2192121, "file": "task22/openxc7.lfjdIV9L/a/reference.bit", "sha256": "9407d326b8e1a0bf0b27d0873f394d2de5baf410b20c70eda526a96d1e7545b4"},
+          {"bytes": 35524, "file": "task22/openxc7.lfjdIV9L/a/routed.json", "sha256": "aaae9be844084a765cc9363d15dd9de880164d47dc8be2606b801348f2516eea"},
+          {"bytes": 6554, "file": "task22/openxc7.lfjdIV9L/a/timing.json", "sha256": "0ce8148f8a47bbdf5ceba8952c3ae32b1e0b080e93b4839601c4b78c0d9fea17"},
+          {"bytes": 14106, "file": "task22/openxc7.lfjdIV9L/a/route.log", "sha256": "a4de93faa549364287ceb18677677d3d90cbd26a254cc9a8846cc2a884d87359"}
+        ],
+        "flip_flops": 4,
+        "fmax_mhz": 684.4627075195312,
+        "hold_violations": 0,
+        "lut_cells": 8,
+        "timed_connections": {"endpoints": 4, "nets": 4}
+      },
+      "AB": {
+        "artifacts": [
+          {"bytes": 347, "file": "task22/openxc7.lfjdIV9L/ab/pins.xdc", "sha256": "a895d3c8dfab14b8f92746893d98898a29466267221fe596a06e9298a51e37a4"},
+          {"bytes": 2192122, "file": "task22/openxc7.lfjdIV9L/ab/reference.bit", "sha256": "955e32523c06653cafdcbcf59c95001fb906ad959743be89c9125afa087d285a"},
+          {"bytes": 45362, "file": "task22/openxc7.lfjdIV9L/ab/routed.json", "sha256": "30ef50ee1dcd2ce031136b751a12a7e1ce59ee33fbfa430b56f2d2c120099e71"},
+          {"bytes": 7198, "file": "task22/openxc7.lfjdIV9L/ab/timing.json", "sha256": "67ba1ccbd3dcc0b93df5173f41509486f492af036f27890147615720fe392ad5"},
+          {"bytes": 14709, "file": "task22/openxc7.lfjdIV9L/ab/route.log", "sha256": "089bd5d0de68fe60837c5eb733a4b67249bc6579e976ab1685116fd17f76732b"}
+        ],
+        "flip_flops": 6,
+        "fmax_mhz": 684.4627075195312,
+        "hold_violations": 0,
+        "lut_cells": 9,
+        "timed_connections": {"endpoints": 6, "nets": 6}
+      },
+      "ABC": {
+        "artifacts": [
+          {"bytes": 445, "file": "task22/openxc7.lfjdIV9L/abc/pins.xdc", "sha256": "a1df2a4297e85600655b326aa71aa790bda98577f07d8c75caad4217e66dbbc6"},
+          {"bytes": 2192123, "file": "task22/openxc7.lfjdIV9L/abc/reference.bit", "sha256": "beb440ecd3e9467f4c55a8b9c014360657c8b07910af1cd52163615cecc2192e"},
+          {"bytes": 52860, "file": "task22/openxc7.lfjdIV9L/abc/routed.json", "sha256": "944e9c2c7ae366deae9f63a25807cef80a8978e2d8d53f2d08cbebe08f8831ae"},
+          {"bytes": 6542, "file": "task22/openxc7.lfjdIV9L/abc/timing.json", "sha256": "ec5bf403ed28fc4c34f2986f2f0b2f93cef3536dd93a7099eb7ecb922eeeadad"},
+          {"bytes": 14297, "file": "task22/openxc7.lfjdIV9L/abc/route.log", "sha256": "7cfcdb1a89f12e465b7f283f3415e6c4a03f09fb2b667f4fb8d74ec4e69d9bff"}
+        ],
+        "flip_flops": 8,
+        "fmax_mhz": 635.7279052734375,
+        "hold_violations": 0,
+        "lut_cells": 10,
+        "timed_connections": {"endpoints": 8, "nets": 8}
+      }
+    },
+    "replay_diff": {
+      "cells": {
+        "$PACKER_GND_NET$LUT6": ["port_directions", "connections"],
+        "$PACKER_VCC_NET$LUT2": ["port_directions", "connections"],
+        "$auto$alumacc.cc:512:replace_alu$1114.genblk1.slice[0].genblk1.carry4$split$muxcy0$PACKED_CARRY4$": ["port_directions", "connections"]
+      },
+      "input_sha256": {"candidate": "ef58bb1060a842a9c6a9fb23a5fab3e42589156edb45e75068a11a620ebb69eb", "parent": "955fb5b0d9cedb786d26ad395eee861c075934a11dc93da48147b29319c65073"},
+      "new_cells_in_parent_sites": {},
+      "ports": {"a_out": null, "clk": null},
+      "routes": {}
+    },
+    "toolchain": [
+      "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c",
+      "/nix/var/nix/profiles/fpgatool-vivado-69c37aa7c6f1d07b55a95c4257fcff4f81fc0e34ff1f9ebb44ef9b6344134299"
+    ]
+  },
+  "physical_test": "no admitted additive implementation",
+  "schema_version": 1,
+  "strict_sequence": "rejected",
+  "vivado": {
+    "attach_edit": {
+      "AB": {
+        "artifacts": [
+          {"bytes": 165021, "file": "task22/vivado.rroHED0T/attach-edit-ab/routed.dcp", "sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805"},
+          {"bytes": 25598, "file": "task22/vivado.rroHED0T/attach-edit-ab/timing.rpt", "sha256": "df4b0574e3dfea5f18622492dd1f15a4cadbe439c430d3ec42e42e41b3db7ecd"},
+          {"bytes": 651, "file": "task22/vivado.rroHED0T/attach-edit-ab/route.rpt", "sha256": "cd6ab31a4a658219e2f5e3b1d292409a93c0d7507dfd60b0b4a4599d1e3da9ef"},
+          {"bytes": 2369, "file": "task22/vivado.rroHED0T/attach-edit-ab/drc.rpt", "sha256": "1d8030707031e2bc2a1f116d2ca5dbef5d73e41eb894f52223fbc6dbee111420"},
+          {"bytes": 10666, "file": "task22/vivado.rroHED0T/attach-edit-ab/utilization.rpt", "sha256": "826a81873b1c9c806eb4f928d84a548bbcf724beb33494dc39f6b7fc850bc99d"}
+        ],
+        "audit": {"bytes": 2732, "file": "task22/vivado.rroHED0T/verify/attach-edit-ab.json", "sha256": "43128dd57f268bbd9bdf12531a14af72bb1c46deb5f183869331a51c28c01b9b"},
+        "candidate_checkpoint_sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805",
+        "candidate_effective_xdc_sha256": "88d30e194dc08f2f68cb10c9245ba7260498f0f0fcf16d3689e7c9504cb9606f",
+        "candidate_inventory_sha256": "0476bffd88a40e696e15a14bbbe96997a9b4b3f2d36342db5fd08785cb53de43",
+        "changed_cell_configuration": [],
+        "drc_errors": 0,
+        "elapsed_ms": 42882,
+        "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
+        "missing_prebound_taps": [{"interface": "AB", "tap": "INT_L_X2Y5/SS2BEG3"}],
+        "native_message": "/work/attach-edit-ab/routed.dcp",
+        "native_status": 0,
+        "old_net_pip_changes": {
+          "a_out_OBUF": {
+            "pips_added": [
+              "CLBLL_L_X2Y4/CLBLL_L.CLBLL_BYP0->CLBLL_L_AX",
+              "INT_L_X2Y4/INT_L.BYP_ALT0->>BYP_L0",
+              "INT_L_X2Y4/INT_L.ER1END0->>BYP_ALT0",
+              "INT_L_X2Y4/INT_L.LOGIC_OUTS_L21->>SW2BEG3",
+              "INT_R_X1Y3/INT_R.SW2END3->>ER1BEG_S0"
+            ],
+            "pips_removed": []
+          },
+          "clk_IBUF_BUFG": {
+            "pips_added": [
+              "CLBLL_L_X2Y4/CLBLL_L.CLBLL_CLK0->CLBLL_L_CLK",
+              "CLBLL_L_X2Y6/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK",
+              "INT_L_X2Y4/INT_L.GCLK_L_B11_WEST->>CLK_L0",
+              "INT_L_X2Y6/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST",
+              "INT_L_X2Y6/INT_L.GCLK_L_B11_WEST->>CLK_L1"
+            ],
+            "pips_removed": []
+          }
+        },
+        "parent_checkpoint_sha256": "87913f02e7fc7e172243c478574770eae37afe7ebfd14346009f15e7cd0e1a76",
+        "parent_effective_xdc_sha256": "93cb4c009963af63723f92afeb7bb16d10a7ae8ea72221f81d5ff537f722e9fb",
+        "parent_inventory_sha256": "d31e544c49b1feba666b951eaebf8aa7de1481843c52c7a57391b9ea7a39385d",
+        "placement_issues": [],
+        "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
+        "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 3}, "Slice Registers": {"capacity": 41600, "used": 6}},
+        "route_errors": 0,
+        "routing_issues": [
+          "a_out_OBUF: added 11 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_AX)",
+          "b_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
+          "b_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from u_a/<const1>",
+          "b_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from u_a/<const1>",
+          "b_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from u_a/<const1>",
+          "b_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>",
+          "b_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>",
+          "clk_IBUF_BUFG: added 12 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_CLK)"
+        ],
+        "strict_admission": "rejected",
+        "timed_registers": 6,
+        "unattested": ["exact branch grants and unused reservations", "complete configuration and effective constraint ownership"],
+        "whs_ns": 0.242,
+        "wns_ns": 8.239
+      },
+      "ABC": {
+        "artifacts": [
+          {"bytes": 167326, "file": "task22/vivado.rroHED0T/attach-edit-abc/routed.dcp", "sha256": "6e634eeee658c8e8262c863e60176c30309e5b4eac63943681d8848c58bc4bec"},
+          {"bytes": 25830, "file": "task22/vivado.rroHED0T/attach-edit-abc/timing.rpt", "sha256": "a3adc90a05a6f747a9cc2c93411112504d40b6d56ad508be508f7d43d64238e8"},
+          {"bytes": 651, "file": "task22/vivado.rroHED0T/attach-edit-abc/route.rpt", "sha256": "fef92e589295eede7e8a8c86bbac470607edfc510aaf4cf5a266c95ddf687be7"},
+          {"bytes": 2370, "file": "task22/vivado.rroHED0T/attach-edit-abc/drc.rpt", "sha256": "d6f2d78c3e6590760516b99d6a121bbeb1a22afb4cdf179046ff61c135c27f44"},
+          {"bytes": 10667, "file": "task22/vivado.rroHED0T/attach-edit-abc/utilization.rpt", "sha256": "ae52eac7fdf4e05218e48920b82f99c2a2847b2258f3115b0fa23ecbd375a9e2"}
+        ],
+        "audit": {"bytes": 2705, "file": "task22/vivado.rroHED0T/verify/attach-edit-abc.json", "sha256": "292e386124cde0077853f1ac17f18daf438200a0100181709112e425a5654db5"},
+        "candidate_checkpoint_sha256": "6e634eeee658c8e8262c863e60176c30309e5b4eac63943681d8848c58bc4bec",
+        "candidate_effective_xdc_sha256": "3585405ddc7b5d33cd41b57d8c5e059c124fcb26d50c03e241a5bf2d720ee487",
+        "candidate_inventory_sha256": "ad7e8f88a3106bf78e9c30eced7f6dc79cf0f42b5f46b2980bce64b3eb865325",
+        "changed_cell_configuration": [],
+        "drc_errors": 0,
+        "elapsed_ms": 36595,
+        "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
+        "missing_prebound_taps": [{"interface": "BC", "tap": "INT_L_X2Y15/NN6BEG0"}],
+        "native_message": "/work/attach-edit-abc/routed.dcp",
+        "native_status": 0,
+        "old_net_pip_changes": {
+          "b_observed": {
+            "pips_added": [
+              "CLBLL_L_X2Y20/CLBLL_L.CLBLL_BYP1->CLBLL_LL_AX",
+              "INT_L_X2Y12/INT_L.NN6END0->>NN6BEG0",
+              "INT_L_X2Y18/INT_L.NN6END0->>NR1BEG0",
+              "INT_L_X2Y19/INT_L.NR1END0->>NR1BEG0",
+              "INT_L_X2Y20/INT_L.BYP_ALT1->>BYP_L1",
+              "INT_L_X2Y20/INT_L.NR1END0->>BYP_ALT1"
+            ],
+            "pips_removed": []
+          },
+          "clk_IBUF_BUFG": {"pips_added": ["CLBLL_L_X2Y20/CLBLL_L.CLBLL_CLK1->CLBLL_LL_CLK", "INT_L_X2Y20/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST", "INT_L_X2Y20/INT_L.GCLK_L_B11_WEST->>CLK_L1"], "pips_removed": []}
+        },
+        "parent_checkpoint_sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805",
+        "parent_effective_xdc_sha256": "3c915fd3b04ef9c71da81f92df561091c6f8a503ae7afa713880c6f4bd0c21e6",
+        "parent_inventory_sha256": "5ac2022866a45b4ecb44d4c49e0cdbd406729f6d89a6ee8474ba3bf993fb61f9",
+        "placement_issues": [],
+        "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
+        "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 4}, "Slice Registers": {"capacity": 41600, "used": 8}},
+        "route_errors": 0,
+        "routing_issues": [
+          "b_observed: added 13 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_AX)",
+          "c_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
+          "c_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from b_ce, u_a/<const1>",
+          "c_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from b_ce, u_a/<const1>",
+          "c_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from b_ce, u_a/<const1>",
+          "c_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from b_ce, u_a/<const1>",
+          "c_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from b_ce, u_a/<const1>",
+          "clk_IBUF_BUFG: added 8 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_CLK)"
+        ],
+        "strict_admission": "rejected",
+        "timed_registers": 8,
+        "unattested": ["exact branch grants and unused reservations", "complete configuration and effective constraint ownership"],
+        "whs_ns": 0.198,
+        "wns_ns": 8.239
+      }
+    },
+    "locked": {
+      "elapsed_ms": 14157,
+      "failure_stage": "before combined inventory",
+      "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
+      "native_message": "b_capture/C requires clk_IBUF_BUFG_inst/O (clk_IBUF_BUFG); got ''",
+      "native_status": 1,
+      "parent_checkpoint_sha256": "87913f02e7fc7e172243c478574770eae37afe7ebfd14346009f15e7cd0e1a76",
+      "parent_effective_xdc_sha256": "8bd571fa1366a5ce25083a124a907c6362fdcad8de0c0ae321ba0c300cad670b",
+      "parent_inventory_sha256": "d31e544c49b1feba666b951eaebf8aa7de1481843c52c7a57391b9ea7a39385d",
+      "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
+      "strict_admission": "rejected"
+    },
+    "ownership_controls": {"bytes": 13197, "file": "task22/checkpoint-test.FBVf3XT9/verify/ownership.log", "sha256": "6bec68e30e65d409404dac74a6174e0c79656930b427466faf903851770c3cec"},
+    "probe_exits": {"bytes": 43, "file": "task22/vivado.rroHED0T/probe-exits.tsv", "sha256": "d3a517b8bf9ad76908d7cd9c7306a6ef5a4bab02d6dc26adc4a132a31202c30b"},
+    "references": {
+      "A": {
+        "artifacts": [
+          {"bytes": 161009, "file": "task22/vivado.rroHED0T/a/routed.dcp", "sha256": "87913f02e7fc7e172243c478574770eae37afe7ebfd14346009f15e7cd0e1a76"},
+          {"bytes": 22684, "file": "task22/vivado.rroHED0T/a/timing.rpt", "sha256": "1cedf27f3188e532c334fc8893e82578a136b9435380ef003f3eb82452a0e005"},
+          {"bytes": 588, "file": "task22/vivado.rroHED0T/a/route.rpt", "sha256": "14c145594e3c4236c0a7f7f53eaf6b9e6d0b7ff609c2c0f6fcf2534d2be68612"},
+          {"bytes": 2341, "file": "task22/vivado.rroHED0T/a/drc.rpt", "sha256": "ff053a90c86e4db65538f9845172bc127672aa39e07ab4a6c7f0b00dc5708dea"},
+          {"bytes": 10415, "file": "task22/vivado.rroHED0T/a/utilization.rpt", "sha256": "83bd9ed5520b487df1f1eacae9cf77c0d1dff8344cf73458fa4503a097bb3e78"},
+          {"bytes": 2192109, "file": "task22/vivado.rroHED0T/a/reference.bit", "sha256": "f2eac9e43387012432c179311244dfd970083188c4a0c0576bf4e6b78eb8784a"}
+        ],
+        "drc_errors": 0,
+        "elapsed_ms": 109552,
+        "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 2}, "Slice Registers": {"capacity": 41600, "used": 4}},
+        "route_errors": 0,
+        "timed_registers": 4,
+        "whs_ns": 0.242,
+        "wns_ns": 8.239
+      },
+      "AB": {
+        "artifacts": [
+          {"bytes": 162767, "file": "task22/vivado.rroHED0T/ab/routed.dcp", "sha256": "d8f23c765b58f48c5158abe249b2fd5927657065a0ef8159e7ce3e69f2671042"},
+          {"bytes": 22668, "file": "task22/vivado.rroHED0T/ab/timing.rpt", "sha256": "fcf600595781448fb79d6af09ef45ed134ebbf091d30319dcd15136ef07b7bce"},
+          {"bytes": 588, "file": "task22/vivado.rroHED0T/ab/route.rpt", "sha256": "b7621e063191ca5232271bfb8a25e56f2d7284fec672aa7cdb3bb793f5cb687b"},
+          {"bytes": 2344, "file": "task22/vivado.rroHED0T/ab/drc.rpt", "sha256": "abd6d77c06a886a869de4797c631ea2b0830c4bffd814f38ea920eccf8e195a3"},
+          {"bytes": 10655, "file": "task22/vivado.rroHED0T/ab/utilization.rpt", "sha256": "e088fac810ed4dd0cfe8e7c7c4bd6cfc7e985d45353cc7876686260fd008035f"},
+          {"bytes": 2192110, "file": "task22/vivado.rroHED0T/ab/reference.bit", "sha256": "4ca078a8e18c0c0ffb582bea8a8c6148b8bc6750e8de7d5050c261bc26682322"}
+        ],
+        "drc_errors": 0,
+        "elapsed_ms": 103899,
+        "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 3}, "Slice Registers": {"capacity": 41600, "used": 6}},
+        "route_errors": 0,
+        "timed_registers": 6,
+        "whs_ns": 0.23,
+        "wns_ns": 8.659
+      },
+      "ABC": {
+        "artifacts": [
+          {"bytes": 163585, "file": "task22/vivado.rroHED0T/abc/routed.dcp", "sha256": "4106e91aa39d07d4b007b68c4372188167c0c785e40f58404b6e5d3b34c46df7"},
+          {"bytes": 22667, "file": "task22/vivado.rroHED0T/abc/timing.rpt", "sha256": "ae3aa0e78d4ac127e3bb3f7597d697b0fc97f7984919f99ab30e3bd42fad894e"},
+          {"bytes": 588, "file": "task22/vivado.rroHED0T/abc/route.rpt", "sha256": "57dd332a6b6166080cc082ebec3c27f8cdcaa93bdc6e1018e42e135f279dd3be"},
+          {"bytes": 2347, "file": "task22/vivado.rroHED0T/abc/drc.rpt", "sha256": "ae828979dd5856dad865a53fe3a9b5500cd6d0d04940d63945126d965b8b5060"},
+          {"bytes": 10657, "file": "task22/vivado.rroHED0T/abc/utilization.rpt", "sha256": "179b0516dabc17ce7afe912d6e697b3d249ecddcbd76fd701acfd5f8351003b7"},
+          {"bytes": 2192111, "file": "task22/vivado.rroHED0T/abc/reference.bit", "sha256": "f15ec7fab02f4d8ea8fc8b188349250f81d3a81d7b5d57a45161f71bd7462ae1"}
+        ],
+        "drc_errors": 0,
+        "elapsed_ms": 93673,
+        "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 4}, "Slice Registers": {"capacity": 41600, "used": 8}},
+        "route_errors": 0,
+        "timed_registers": 8,
+        "whs_ns": 0.146,
+        "wns_ns": 8.663
+      }
+    },
+    "runtime_image": "610403dbc548d328c5ffb98480b24a9d2f1f5bd32906faaf999e44b2b225f2a8",
+    "scoped_import_inventory": {"bytes": 8897, "file": "task22/vivado.rroHED0T/scoped-import.tsv", "sha256": "3fe29115cfc39910bd28f547a5a576d742fc1f47b8902e57ee80260198f09691"},
+    "scoped_reference": {"bytes": 161009, "file": "task22/vivado.rroHED0T/a/routed.dcp", "sha256": "87913f02e7fc7e172243c478574770eae37afe7ebfd14346009f15e7cd0e1a76"},
+    "scoped_route_status": {"bytes": 1181, "file": "task22/vivado.rroHED0T/scoped-route.rpt", "sha256": "a94e5e066909355cec9a02830dfaab0c05dafc7c98f4794f321cc1180daeba66"},
+    "version": "2024.2 SW Build 5239630 / SharedData 5239561"
+  }
+}

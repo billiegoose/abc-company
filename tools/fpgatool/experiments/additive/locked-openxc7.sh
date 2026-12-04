@@ -8,7 +8,7 @@ constids=${NEXTPNR_XILINX_PYTHON_DIR:?}/himbaechel/uarch/xilinx/constids.inc
 db=${PRJXRAY_DB_DIR:?}/artix7
 part=xc7a35tcpg236-1
 TIMEFORMAT='%R'
-printf 'phase\tseconds\texit\n' > costs.tsv
+(set -o noclobber; printf 'phase\tseconds\texit\n' > costs.tsv)
 measure() {
     local phase=$1 status=0
     shift

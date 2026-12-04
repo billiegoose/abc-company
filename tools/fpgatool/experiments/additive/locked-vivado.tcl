@@ -87,6 +87,7 @@ switch -- $mode {
         foreach {prefix layer previous package} {ab b u_a/data_out_reg E19 abc c b_launch U19} {
             set start [clock milliseconds]
             set directory $mode-$prefix
+            if {[file exists $directory]} { error "Attempt directory already contains $directory" }
             file mkdir $directory
             if {$prefix eq "ab"} { set parent a/routed.dcp } else { set parent $mode-ab/routed.dcp }
             set status [catch {

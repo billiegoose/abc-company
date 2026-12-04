@@ -1,0 +1,175 @@
+# Strict sequential compilation on Basys 3
+
+Task #22, 2026-12-04. The fixture targets `xc7a35tcpg236-1` at 100 MHz.
+The tests use the registered A → B → C interface and the physical reservation
+specimens committed by #21 at `b6c4660`. Neither tested flow admitted a
+strict A → AB → ABC sequence. There was no accepted additive bitstream to
+program or qualify on the board.
+
+## Reproduce
+
+Use a fresh output directory for each backend and follow the
+[shared storage procedure](../../docs/storage-retention.md). The
+[fixture README](README.md) describes the pinned shells, local Podman runtime,
+device databases and digest-bound ownership controls. OpenXC7 needs only the
+existing pinned OpenXC7 closure and can run independently of Vivado.
+Both backends use one worker in the measured runs. Avoid using outputs from a
+mutable or qualified build directory as scratch.
+
+From an empty attempt directory in the pinned OpenXC7 shell, with the fixture
+mounted read-only at `/fixture`:
+
+```sh
+bash /fixture/locked-openxc7.sh
+```
+
+The script synthesizes, places, routes and packs all three conventional
+references. It then reopens A, attempts continuation with A alone, splices B
+into locked A, and splices C into locked AB. If the locked AB attempt fails,
+the C probe uses the conventional AB as a diagnostic parent. `parents.tsv`
+records that choice. The donor builds supply only the newly added packed
+cells and their BELs. Existing cells and route triplets come from the
+immediate parent. The runner never gives the native router permission to
+drop all bindings or reroute the full design unrestricted.
+
+In the pinned offline Vivado 2024.2 Podman runtime, mount the installed
+SquashFS read-only at `/opt/Xilinx`, the fixture at `/fixture`, and a fresh
+attempt directory at `/work`. From `/work`, run the following with separate
+logs and journals:
+
+```sh
+vivado=/opt/Xilinx/Vivado/2024.2/bin/vivado
+for top in a ab abc; do
+  "$vivado" -mode batch -source /fixture/reference-vivado.tcl \
+    -log "reference-$top.log" -journal "reference-$top.jou" -tclargs /fixture "full-$top"
+done
+for mode in scoped locked attach-edit; do
+  "$vivado" -mode batch -source /fixture/locked-vivado.tcl \
+    -log "$mode.log" -journal "$mode.jou" -tclargs /fixture "$mode"
+done
+```
+
+The `locked` mode is expected to exit 1. On the host, from this fixture
+directory, run the audit for each published native inventory. Exit 1 means
+strict admission failed. The JSON captures the actual reason.
+
+```sh
+python3 audit_locked_vivado.py "$vivado_attempt" locked ab
+python3 audit_locked_vivado.py "$vivado_attempt" attach-edit ab
+python3 audit_locked_vivado.py "$vivado_attempt" attach-edit abc
+```
+
+The existing `probe-reservations.py` checks the exact saved #21 reservation
+exports and both conventional transitions. The Nix composition tests reject
+incompatible clocks, pin claims and interface definitions before a build.
+The fixture unit tests reject occupation of a spare BEL inside an owned site,
+removal of a predecessor route binding, and missing or altered sink records.
+
+## OpenXC7
+
+The original reporting JSON aborted at import with `dict::at()`.
+Translating the site BEL and site-wire aliases to the pinned chip database's
+native tile names let the binary import and re-export A. The connected pin
+mappings, cell parameters, BEL bindings and exported wire/PIP pairs matched
+after normalization. Both top-level ports and three cells' disconnected pin
+declarations disappeared from the re-export. See `replay-diff.json`.
+
+Attempting routing from that import with all predecessor bindings restored
+failed even with A alone. The A, A → AB and conventional AB → ABC probes all
+stopped at the global clock pass with `w2n_entry == nullptr`. In the pinned
+source, `route_clocks()` unconditionally binds a BUFG source wire that the
+packed route import already bound. The root-only control omits that one
+serialization entry, leaving the old clock PIPs in place. The clock pass
+then advances, but router2 fails resolving `A6` on the original packed
+`$PACKER_GND_NET$LUT10`. These failures require a reloadable packed state
+that carries the I/O and site-pin mappings, a clock pass that can extend a
+restored route, and an exclusion mechanism or complete audit for reservations
+and configuration. The [pinned clock router](https://github.com/openXC7/nextpnr/blob/93b4a52731d006e1504fd6a455a5d820820e080f/himbaechel/uarch/xilinx/pack_clocking.cc#L480)
+and [export](https://github.com/openXC7/nextpnr/blob/93b4a52731d006e1504fd6a455a5d820820e080f/himbaechel/uarch/xilinx/xilinx.cc#L827)
+identify the import and continuation paths.
+
+| OpenXC7 prefix | Synthesis (s) | Route (s) | Frames and bitstream (s) | Fmax (MHz) | Modeled hold violations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 6.506 | 7.269 | 3.120 | 684.46 | 0 |
+| AB | 6.609 | 6.874 | 2.676 | 684.46 | 0 |
+| ABC | 6.156 | 8.329 | 2.699 | 635.73 | 0 |
+
+The pinned fpgatool timing checker accepted all three reference routes,
+clock constraints, detailed endpoint connectivity, modeled hold and resource
+counts. A → AB took 0.756 s for the splice and 0.302 s to reach the failing
+routing operation. The independent conventional AB → ABC diagnostic took
+0.867 s and 0.348 s. These costs include importing the chip database and
+loading the native executable for the relevant phases. Donor synthesis and
+routing are included in the conventional reference costs. The splice and
+continuation times are failure latencies.
+
+Icarus ran the 24-cycle behavioral oracle on the source and on the three
+mapped reference netlists. To export the latter, run
+`yosys -Q -p "read_json $top/mapped.json; hierarchy -top $top; write_verilog -noattr $top.v"`
+for each prefix in the pinned shell. Compile the resulting modules with
+`layers_tb.v` and `$(yosys-config --datdir)/xilinx/cells_sim.v` using
+`iverilog -g2012 -s layers_tb`, then run `vvp`.
+
+## Vivado
+
+`write_checkpoint -cell u_a` and `read_checkpoint -cell u_a` succeeded.
+The seven A primitives kept their LOC/BEL bindings. The scoped import left
+five unrouted nets and one net with routing errors. All four A clock sinks
+became unrouted and the clock retained an antenna from the AB checkpoint.
+Whole-design boundary routes need a separate mechanism when restoring a
+scoped checkpoint.
+
+Opening the whole A DCP and locking routing also succeeded. Directly attaching
+B under that lock produced `[Netlist 29-48]` and the new B clock pins had no
+net. Vivado returned from `connect_net` normally, so the probe checks the
+actual sink after each attachment. In the separate `attach-edit` probe,
+temporarily clearing and restoring `DONT_TOUCH` on only the data and clock
+net segments let Vivado attach the new sinks and route both prefixes. ABC
+used the actual routed AB diagnostic checkpoint.
+
+The two routed candidates preserved all exported predecessor primitive
+placements, selected INIT/inversion properties, reported BEL pin mappings,
+and pre-existing PIP pairs. The audit still rejected both transitions.
+The exact pre-bound data taps were absent. Vivado attached additional
+resources outside the published grants and represented the new CE ties with
+routing resources also claimed by A's constant net, including
+`CLBLL_L_X2Y4/CLBLL_LL_A6` in A's owned slice. The lock and separate VCC
+instances did not enforce constant-resource isolation. A masked configuration
+comparison is also unavailable for these Vivado exports. A complete
+admission would need reserved branches at real predecessor taps, constant
+and whole-site isolation, and a configuration ownership audit with defined
+coverage.
+
+| Vivado operation | Wall time (s) | Setup WNS (ns) | Hold WHS (ns) | Timed FFs |
+| --- | ---: | ---: | ---: | ---: |
+| A full | 109.552 | 8.239 | 0.242 | 4 |
+| AB full | 103.899 | 8.659 | 0.230 | 6 |
+| ABC full | 93.673 | 8.663 | 0.146 | 8 |
+| A → AB, fully locked | 14.157 | — | — | — |
+| A → AB, boundary-edit diagnostic | 42.882 | 8.239 | 0.242 | 6 |
+| AB → ABC, boundary-edit diagnostic | 36.595 | 8.239 | 0.198 | 8 |
+
+Full-run measurements include synthesis, placement, routing, reports and
+reference bitstream generation. The addition measurements include parent
+restore, locking and the attempted edit and reroute, with no bitstream
+generation. All Vivado full references and both boundary-edit diagnostics
+report complete routing, zero setup and hold failures, zero DRC errors and
+two to four slice LUTs with four to eight FFs. The configuration-bank
+warning `CFGBVS-1` remains in the fixture reports. The output loads are
+indicator LEDs and have no external capture clock.
+
+## Evidence and retention
+
+[Machine-readable results](sequential-evidence.json) bind the observed
+checkpoints, native routing/ownership evidence, timing, costs and bitstreams
+to their SHA-256 digests. The relative artifact paths use
+`~/.local/share/abc-company/fpga/` as their root. The additional compile runs
+of this tiny fixture were bounded offline software tests using the installed
+tools, a read-only toolchain, one CPU, per-process limits and fresh output
+directories. They required no downloads, toolchain installation, or
+eviction. The task retained about 82 MB of locally allocated experiment
+data, including exploratory attempts. The host had 65.75 GB available at
+closeout, above the 20 GB reserve. The raw directories and logs are ordinary
+experiment evidence released from active use under the shared policy. The
+source, negative record and digest index are checked in. Hardware
+qualification remains unclaimed.
