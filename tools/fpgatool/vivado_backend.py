@@ -262,7 +262,7 @@ class VivadoContainer:
             if artifact.is_file() and not artifact.is_symlink():
                 artifact.rename(self.build/name)
 
-    def batch(self, name):
+    def batch(self, name, *, workdir=None):
         check_storage(self.reservation, GUEST_BATCH_BYTES, self.build, *self.podman_volumes)
         store = json.loads(subprocess.check_output(
             ['podman', 'info', '--format', '{{json .Store}}'], text=True, timeout=15))
@@ -280,7 +280,8 @@ class VivadoContainer:
                 '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
                 f'--memory={self.memory_gib}g', '--cpus=4', '--workdir=/work',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
-                '-v', f'{self.staged}:/work:rw', *checkpoint_mount, self.image, 'sh', '-ec',
+                '-v', f'{self.staged if workdir is None else workdir}:/work:rw', *checkpoint_mount,
+                self.image, 'sh', '-ec',
                 f'umask 077; ulimit -f {self.file_size_mib * 2048}; ulimit -c 0; '
                 'export HOME=/tmp LC_ALL=en_US.UTF-8 '
                 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1; '

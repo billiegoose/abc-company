@@ -14,6 +14,10 @@ import time
 
 
 MMCM_SOURCE = "fpga_fixed_components_clock_components_clock"
+REPORTS = ("version.txt", "phases.tsv", "clock-slack.tsv", "memories.tsv",
+           "clocks.rpt", "pins.rpt", "route.rpt", "synth-utilization.rpt", "utilization.rpt",
+           "hierarchy.rpt", "timing.rpt", "coverage.rpt", "clock-interaction.rpt", "cdc.rpt",
+           "drc.rpt", "synth.dcp", "routed.dcp", "implement.log", "implement.jou")
 
 
 def vivado_mmcm_generics(body):
@@ -59,6 +63,32 @@ def rtl_files(root, prefix):
     return list(TopologicalSorter(graph).static_order())
 
 
+@contextmanager
+def guest_workdir(guest, phase, enabled):
+    if not enabled:
+        yield None
+        return
+    guest.check_guest_storage('/var/tmp', 2 * 1024**3)
+    directory = guest.machine('mktemp', '-d', '/var/tmp/abc-raster-benchmark.XXXXXXXX',
+                              capture_output=True, text=True).stdout.strip()
+    if not re.fullmatch(r'/var/tmp/abc-raster-benchmark\.[a-zA-Z0-9]{8}', directory):
+        raise ValueError('unexpected guest staging directory')
+    try:
+        with phase('copy-to-guest'):
+            guest.machine('cp', '-a', f'{guest.staged}/.', directory)
+        yield directory
+    finally:
+        try:
+            with phase('copy-from-guest'):
+                guest.machine('sh', '-ec',
+                              'src=$1; out=$2; shift 2; for name do '
+                              'if test -f "$src/$name" && ! test -L "$src/$name"; then '
+                              'cp -p -- "$src/$name" "$out/$name"; fi; done',
+                              'collect-reports', directory, str(guest.staged), *REPORTS)
+        finally:
+            guest.machine('rm', '-rf', '--', directory)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("openxc7_attempt", type=Path)
@@ -68,6 +98,7 @@ def main():
     parser.add_argument("--memory-gib", type=int, default=4)
     parser.add_argument("--file-size-mib", type=int, default=32)
     parser.add_argument("--synthesis-threads", type=int, choices=range(1, 5), default=4)
+    parser.add_argument("--guest-native-workdir", action="store_true")
     parser.add_argument("--workspace", type=Path, default=here.parents[3])
     args = parser.parse_args()
     if min(args.batch_seconds, args.memory_gib, args.file_size_mib) < 1:
@@ -108,6 +139,7 @@ def main():
         "staged_source_sha256": upstream["staged_source"]["sha256"], "elapsed_seconds": elapsed,
         "status": "failed", "batch_seconds": args.batch_seconds, "memory_gib": args.memory_gib,
         "file_size_mib": args.file_size_mib, "synthesis_threads": args.synthesis_threads,
+        "guest_native_workdir": args.guest_native_workdir,
     }
 
     @contextmanager
@@ -171,15 +203,12 @@ def main():
                 elapsed["mount"] = round(time.monotonic() - started, 3)
                 manifest["image_id"] = guest.image
                 try:
-                    with phase("batch"):
-                        guest.batch("implement").check_returncode()
+                    with guest_workdir(guest, phase, args.guest_native_workdir) as workdir:
+                        with phase("batch"):
+                            guest.batch("implement", workdir=workdir).check_returncode()
                 finally:
                     with phase("collect"):
-                        guest.collect(("version.txt", "phases.tsv", "clock-slack.tsv", "memories.tsv",
-                                       "clocks.rpt", "pins.rpt", "route.rpt", "synth-utilization.rpt",
-                                       "utilization.rpt", "hierarchy.rpt", "timing.rpt", "coverage.rpt",
-                                       "clock-interaction.rpt", "cdc.rpt", "drc.rpt", "synth.dcp", "routed.dcp",
-                                       "implement.log", "implement.jou"))
+                        guest.collect(REPORTS)
                         started = time.monotonic()
             elapsed["unmount"] = round(time.monotonic() - started, 3)
             manifest["status"] = "diagnostic-complete"
