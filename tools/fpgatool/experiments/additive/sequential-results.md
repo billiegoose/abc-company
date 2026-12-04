@@ -346,7 +346,11 @@ same lease after a JTAG recheck of AB.
 
 The JTAG reset cleared the SRAM image. STAT stayed at `0x5000190c`
 with DONE low, and `BOOTSTS=0` reported no valid boot-history entry.
-Flash boot is unconfirmed. No flash write command was issued.
+An alternate JPROGRAM followed by a TAP reset gave the same result.
+The final Board Cam image also shows the DONE light dark. No flash write
+command was issued. The board was left unconfigured and the lease was
+released. The operator was asked to try the board's PROG button or identify
+the prior SRAM image so restoration can be verified.
 
 ## Evidence and retention
 
