@@ -54,6 +54,32 @@ def verify_file(root, row):
     return path
 
 
+def parity_evidence(root, backend, mode, inventory):
+    from pypeline_parity import RTL_LOG, rtl_inputs, sweep_evidence
+    reports = {}
+
+    def verified(relative):
+        name = relative.as_posix()
+        require(name in inventory, f'missing parity evidence: {name}')
+        path = verify_file(root, inventory[name])
+        reports[name] = inventory[name]
+        return path
+
+    def read(relative):
+        return verified(relative).read_text()
+
+    try:
+        for relative in rtl_inputs(root, read):
+            verified(relative)
+        timing = sweep_evidence(root, backend, read) if mode == 'parity-auto' else {}
+        latency = timing.get('mix_latency', 0)
+        passes = re.findall(r'PASS: 512 cycles, discovered stages =([0-9]+)$', read(RTL_LOG), re.M)
+        require(passes == [str(latency)], 'GHDL fixture and Pypeline latency evidence disagree')
+    except (KeyError, TypeError, ValueError) as exc:
+        raise QualificationError(f'invalid Pypeline parity evidence: {exc}') from exc
+    return list(reports), timing
+
+
 def build_evidence(tool, recipe, manifest_path):
     """Accept only a terminal named build for the current exact source scope."""
     from implementation import acceptance, check_recipe_device
@@ -91,6 +117,8 @@ def build_evidence(tool, recipe, manifest_path):
             vivado_runtime_logs = ('implement-podman.log', 'bitstream-podman.log')
     else:
         needed.add('map')
+    if recipe.implementation.verify:
+        needed.update(('verify-rtl', 'nix-closure'))
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
     require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
     metrics = manifest['implementation_acceptance']
@@ -108,6 +136,10 @@ def build_evidence(tool, recipe, manifest_path):
             manifest['toolchain'].get('pipelinec_inputs'), 'missing actual compiler identity')
     inventory = {row['path']: row for row in manifest['artifacts']}
     require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
+    parity_reports, compiler_timing = [], {}
+    if recipe.implementation.verify:
+        parity_reports, compiler_timing = parity_evidence(
+            root, 'vivado' if vivado else 'openxc7', recipe.implementation.verify, inventory)
     if vivado:
         required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou', *vivado_runtime_logs]
         for name in required_files:
@@ -147,6 +179,8 @@ def build_evidence(tool, recipe, manifest_path):
                 require(cell['parameters']['INIT'] == '10' and cell['attributes']['X_ORIG_TYPE'] == 'LUT1', 'BRAM repair LUT missing from routed design')
     else:
         required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
+        if recipe.implementation.verify:
+            required_files.append('pipelinec/top/package_pins.csv')
         for name in required_files:
             verify_file(root, inventory[name])
         from implementation import generic_route_acceptance
@@ -167,11 +201,14 @@ def build_evidence(tool, recipe, manifest_path):
             'unpublished bitstream')
     part = tool.board_config(recipe.board)['fpga']['part']
     check_recipe_device(bit, part, recipe)
-    return bit, {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
-                 'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
-                 'artifact': manifest['bitstream'], 'metrics': metrics,
-                 'implementation_reports': [inventory[name] for name in required_files],
-                 'toolchain': manifest['toolchain'], 'options': manifest['options']}
+    evidence = {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
+                'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
+                'artifact': manifest['bitstream'], 'metrics': metrics,
+                'implementation_reports': [inventory[name] for name in required_files + parity_reports],
+                'toolchain': manifest['toolchain'], 'options': manifest['options']}
+    if compiler_timing:
+        evidence['compiler_timing'] = compiler_timing
+    return bit, evidence
 
 
 def qualification_scope(tool, recipe):

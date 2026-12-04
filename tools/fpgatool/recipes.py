@@ -120,6 +120,7 @@ class Implementation:
     seed: int | None
     transforms: tuple[str, ...]
     timing_model: str
+    verify: str | None = None
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,7 @@ class Recipe:
 
 
 def parse_implementation(raw, backend):
-    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms', 'timing_model'))
+    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms', 'timing_model', 'verify'))
     synthesis = choice(data['synthesis'], {'auto-pipelined', 'explicit-registers'})
     bitstream = string(data['bitstream'])
     if not OUTPUT.fullmatch(bitstream):
@@ -191,9 +192,13 @@ def parse_implementation(raw, backend):
     transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'buffer-bram-inputs'})))
     timing_model = choice(data.get('timing_model', 'pinned-default'), {'pinned-default', 'rfv2-corrected'})
     seed = None
+    verify = choice(data['verify'], {'parity-registers', 'parity-auto'}) if 'verify' in data else None
+    if verify and (backend == 'raster-openxc7' or timing_model != 'pinned-default' or
+                   synthesis != ('explicit-registers' if verify == 'parity-registers' else 'auto-pipelined')):
+        fail('parity verification requires the pinned default timing model and matching synthesis mode')
     if backend == 'fpgatool-vivado':
-        if synthesis != 'explicit-registers' or set(data) != {'synthesis', 'bitstream'}:
-            fail('Vivado requires explicit registers and uses its own implementation defaults')
+        if set(data) - {'synthesis', 'bitstream', 'verify'}:
+            fail('Vivado uses its own route, transform and timing defaults')
     elif backend == 'raster-openxc7':
         if timing_model != 'rfv2-corrected':
             fail('raster-openxc7 requires explicit rfv2-corrected timing_model')
@@ -209,7 +214,7 @@ def parse_implementation(raw, backend):
         if 'route' in data:
             route = table(data['route'], ('seed',))
             seed = integer(route['seed'], 1, 2**31 - 1)
-    return Implementation(synthesis, bitstream, seed, transforms, timing_model)
+    return Implementation(synthesis, bitstream, seed, transforms, timing_model, verify)
 
 
 def parse_acceptance(raw, implementation):
@@ -333,6 +338,9 @@ def _read_recipe(path, workspace, owner, name, owner_root):
         implementation = parse_implementation(data['implementation'], backend)
         acceptance = parse_acceptance(data['acceptance'], implementation)
         physical_tests = parse_physical(data['physical'], board_config)
+        if implementation.verify and (preparation is not None or board != 'basys3' or
+                                      dict(acceptance.clocks) != {'board': 100.0}):
+            fail('parity verification requires direct Basys 3 source and the single 100 MHz board clock')
         if backend == 'raster-openxc7':
             if preparation is None or 'memory-pins' not in acceptance.checks:
                 fail('raster-openxc7 requires preparation and memory-pins acceptance')

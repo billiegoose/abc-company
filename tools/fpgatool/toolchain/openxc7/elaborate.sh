@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -lt 6 ] || [ "$#" -gt 7 ]; then
-  echo "usage: build-pipelinec.sh PIPELINEC_DIR SOURCE OUT_DIR CONSTRAINTS PART CHIPDB_NAME [--comb]" >&2
+if [ "$#" -lt 6 ] || [ "$#" -gt 8 ]; then
+  echo "usage: elaborate.sh PIPELINEC_DIR SOURCE OUT_DIR CONSTRAINTS PART CHIPDB_NAME [--comb] [--vivado]" >&2
   exit 2
 fi
 
@@ -12,27 +12,32 @@ out_dir="$3"
 constraints_rel="$4"
 part="$5"
 chipdb_name="$6"
-comb_arg="${7:-}"
-if [ -n "$comb_arg" ] && [ "$comb_arg" != "--comb" ]; then
-  echo "unknown build-pipelinec.sh option: $comb_arg" >&2
-  exit 2
-fi
+shift 6
+comb=false
+vivado=false
+for option; do
+  case "$option" in
+    --comb) comb=true ;;
+    --vivado) vivado=true ;;
+    *) echo "unknown elaborate.sh option: $option" >&2; exit 2 ;;
+  esac
+done
 
 : "${FPGA_TOOL_PIPELINEC_PYTHON:?missing pinned PipelineC Python from Nix shell}"
-: "${FPGA_TOOL_CHIPDB_DIR:?missing generated chipdb from Nix shell}"
-: "${PRJXRAY_DB_DIR:?missing Project X-Ray DB from OpenXC7 Nix shell}"
-
-chipdb="$FPGA_TOOL_CHIPDB_DIR/$chipdb_name"
 constraints="/workspace/$constraints_rel"
 
 [ -f "$source_file" ] || { echo "design not found: $source_file" >&2; exit 1; }
 [ -f "$constraints" ] || { echo "constraints not found: $constraints" >&2; exit 1; }
-[ -f "$chipdb" ] || { echo "chipdb not found: $chipdb" >&2; exit 1; }
+if ! $vivado; then
+  : "${FPGA_TOOL_CHIPDB_DIR:?missing generated chipdb from Nix shell}"
+  : "${PRJXRAY_DB_DIR:?missing Project X-Ray DB from OpenXC7 Nix shell}"
+  export OPENXC7_CHIPDB="$FPGA_TOOL_CHIPDB_DIR/$chipdb_name"
+  [ -f "$OPENXC7_CHIPDB" ] || { echo "chipdb not found: $OPENXC7_CHIPDB" >&2; exit 1; }
+fi
 
 test ! -e "$out_dir/pipelinec"
 mkdir "$out_dir/pipelinec"
 
-export OPENXC7_CHIPDB="$chipdb"
 # PipelineC caches measured synthesis data under one cache root. Keep that
 # cache in the writable per-design build tree because the pinned compiler
 # checkout is mounted read-only.
@@ -66,7 +71,7 @@ export PYTHONPATH="$compat_dir/src:$pipelinec_dir/src:$pipelinec_dir/include/pyp
 # checkout read-only: patch only a per-build driver copy.
 pipelinec_driver="$out_dir/pipelinec-driver.py"
 cp "$pipelinec_dir/src/pipelinec" "$pipelinec_driver"
-"$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" <<'PYDRIVER'
+"$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" "$vivado" <<'PYDRIVER'
 import sys
 from pathlib import Path
 
@@ -76,21 +81,40 @@ old = 'if _syn_final_hooks_ran or not src_file.endswith(".py"):'
 new = 'if not src_file.endswith(".py"):'
 if text.count(old) != 1:
     raise SystemExit(f"expected one PipelineC final-hook guard, found {text.count(old)}")
-path.write_text(text.replace(old, new, 1))
+text = text.replace(old, new, 1)
+if sys.argv[2] == 'true':
+    marker = '# A requested XC7 bitstream needs Project X-Ray conversion tools'
+    if text.count(marker) != 1:
+        raise SystemExit('Pinned compiler feature validation boundary changed')
+    text = text.replace(marker, '''AUTO_PIPELINE.RAM_VALIDATE_BACKEND(parser_state)
+if any(logic.mcp_tuples for logic in parser_state.FuncLogicLookupTable.values()):
+    sys.exit("Vivado indicator profile does not admit MULTI_CYCLE or AUTO_MULTI_CYCLE. "
+             "A board profile with reviewed setup and hold exceptions is required.")
+
+''' + marker, 1)
+path.write_text(text)
 PYDRIVER
 
-pipelinec_args=(
-  "$source_file"
-  --syn_tool open_tools
-  --part "$part"
-)
-if [ "$comb_arg" = "--comb" ]; then
+pipelinec_args=("$source_file" --part "$part" --out_dir "$out_dir/pipelinec")
+if $comb; then
   pipelinec_args+=(--comb)
 fi
-pipelinec_args+=(
-  --pins "$constraints"
-  --out_dir "$out_dir/pipelinec"
-)
+
+if $vivado; then
+  export PATH="/workspace/toolchain/vivado/bin:$PATH"
+  cp "$pipelinec_dir/src/VIVADO.py" "$compat_dir/src/"
+  patch --batch --forward -p1 -d "$compat_dir" < /workspace/toolchain/patches/pipelinec-vivado-local-threads.patch
+  if $comb; then
+    pipelinec_args+=(--no_synth)
+  fi
+  # The vendor tool handles characterization and the sweep. The board adapter
+  # owns pin-constrained implementation and publication of the final design.
+  "$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}" --syn_tool vivado --jobs 1
+  test -s "$out_dir/pipelinec/read_vhdl.tcl"
+  test -s "$out_dir/pipelinec/vhdl_files.txt"
+  exit
+fi
+pipelinec_args+=(--syn_tool open_tools --pins "$constraints")
 
 # Intercept only the final pin-constrained implementation, never the sweep's
 # characterization routes. The pinned driver emits top.sh/top_yosys.ys first.

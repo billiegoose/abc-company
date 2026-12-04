@@ -25,7 +25,7 @@ proc implement {} {
     }
     phase constraints {
         if {[llength [get_ports]] != 29 || [llength [get_clocks]] != 1} {
-            error "unexpected Blink port or clock inventory"
+            error "Basys 3 indicator profile requires 29 ports and one clock"
         }
         set clk [get_clocks -of_objects [get_ports clk_100p0]]
         if {[llength $clk] != 1 || [get_property PERIOD $clk] != 10.0} {

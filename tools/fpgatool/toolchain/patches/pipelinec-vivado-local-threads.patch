@@ -1,0 +1,7 @@
+--- a/src/VIVADO.py
++++ b/src/VIVADO.py
+@@ -435,2 +435,2 @@
+-    # Multi threading help? max is 8?
+-    rv += "set_param general.maxThreads 8" + "\n"
++    # Bound vendor workers on the shared 8 GiB Podman machine.
++    rv += "set_param general.maxThreads 2" + "\n"

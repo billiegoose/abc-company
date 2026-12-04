@@ -26,6 +26,10 @@ Podman/Nix environment. Vivado synthesizes the ordered VHDL closure and
 implements it with the reviewed Basys 3 XDC. Routing, timing coverage,
 setup, hold and exact pin assignments gate bitstream generation.
 
+The [Pypeline parity targets](../../docs/pypeline-backend-parity.md) opt in
+to Vivado during Pypeline elaboration and the throughput sweep as well.
+They reuse this installation, runtime image and provisioned Nix profile.
+
 The adapter mounts the installation read-only inside the Podman machine for
 the lifetime of the attempt. Both Vivado phases use offline, rootless
 containers and the exact locally inspected runtime image ID. The build

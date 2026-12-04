@@ -297,6 +297,23 @@ def cmd_build(args: argparse.Namespace) -> Path:
     source = normalize_source(args.source)
     if source.suffix.lower() == ".bit":
         raise FPGAToolError("build expects a design source; use load or program for an existing .bit file")
+    backend = getattr(args, 'backend', None)
+    if backend is not None:
+        from recipes import discover_recipes
+        from targets import build_target
+        candidates = [recipe for recipe in discover_recipes().recipes
+                      if recipe.backend == f'fpgatool-{backend}' and recipe.board == args.board
+                      and recipe.entry is not None and recipe.entry.resolve() == source.resolve()
+                      and (backend == 'vivado' or recipe.implementation.verify)]
+        if len(candidates) > 1:
+            raise FPGAToolError('multiple recipes match the source; select one with --target')
+        if not candidates and backend == 'vivado':
+            raise FPGAToolError('Vivado source needs a reviewed board recipe; see ./fpga targets')
+        if candidates:
+            recipe = candidates[0]
+            if args.comb and recipe.implementation.synthesis != 'explicit-registers':
+                raise FPGAToolError(f'{recipe.id} uses a timing sweep; omit --comb or select an explicit-registers recipe')
+            return build_target(sys.modules[__name__], argparse.Namespace(**{**vars(args), 'target': recipe.id}))
     board = board_config(args.board)
     if board["backend"]["type"] != "pipelinec-openxc7":
         raise FPGAToolError(f"unsupported backend type: {board['backend']['type']}")
@@ -744,7 +761,7 @@ def parser() -> argparse.ArgumentParser:
         return value
 
     p.add_argument("--target", type=target_name, help="build: select a discovered target recipe by ID or alias")
-    p.add_argument("--backend", choices=("openxc7", "vivado"), help="build: select the backend for a maintained target")
+    p.add_argument("--backend", choices=("openxc7", "vivado"), help="build: select a backend (Vivado requires a reviewed recipe)")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
     p.add_argument("--live", action="store_true", help="program-data: use a resident JTAG flash bridge without FPGA reset")
@@ -801,8 +818,8 @@ def main() -> int:
             return 130
     p = parser()
     args = p.parse_args()
-    if args.backend is not None and (args.command != "build" or args.target is None):
-        p.error("--backend requires build --target")
+    if args.backend is not None and args.command != "build":
+        p.error("--backend requires build")
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):
         p.error('--target requires build without a source or --comb; the target owns its implementation recipe')
     if args.project is not None and args.command not in ('test', 'targets'):

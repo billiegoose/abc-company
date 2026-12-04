@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from build_manifest import digest, file_identity
-from implementation import GENERIC, check_recipe_device, record_acceptance, record_compiler
+from implementation import GENERIC, PARITY_CHECK, acceptance, check_recipe_device, record_acceptance, record_compiler
 
 PROFILE = GENERIC.parent / 'vivado'
 RUNTIME = 'localhost/abc-vivado-runtime:2024.2'
@@ -35,16 +35,12 @@ ELABORATION_BYTES = 2 * GIB
 GUEST_STATE_BYTES = 16 * MIB
 GUEST_BATCH_BYTES = GIB
 TRANSFER_OVERHEAD = 64 * 1024
-BLINK_PORTS = ('clk_100p0', *(f'LD{i}' for i in range(16)), *(f'AN{i}' for i in range(4)),
-               'CA', 'CB', 'CC', 'CD', 'CE', 'CF', 'CG', 'DP')
+BLINK_PORTS = acceptance.INDICATOR_PORTS
 
 
 def pin_evidence(report, board_xdc):
     """Compare Vivado's routed package assignments with the canonical board map."""
-    pairs = re.findall(r'^set_property LOC (\w+) \[get_ports (\w+)\]$', board_xdc, re.M)
-    expected = {port: pin for pin, port in pairs if port in BLINK_PORTS}
-    if len(expected) != len(BLINK_PORTS) or len(set(expected.values())) != len(BLINK_PORTS):
-        raise ValueError('incomplete or ambiguous Basys 3 Blink board pin map')
+    expected = acceptance.indicator_pin_map(board_xdc)
     actual = {}
     for line in report.splitlines():
         columns = [column.strip() for column in line.split('|')]
@@ -66,6 +62,24 @@ def pin_evidence(report, board_xdc):
 def implementation_evidence(build, board_xdc):
     evidence = timing_evidence((build/'timing.tsv').read_text(), (build/'coverage.rpt').read_text())
     evidence['pins'] = pin_evidence((build/'pins.rpt').read_text(), board_xdc.read_text())
+    evidence['resources'] = resource_evidence((build/'utilization.rpt').read_text())
+    return evidence
+
+
+def resource_evidence(report):
+    limits = {'Slice LUTs': 20800, 'LUT as Memory': 9600, 'Slice Registers': 41600,
+              'Block RAM Tile': 50, 'DSPs': 90, 'Bonded IOB': len(BLINK_PORTS),
+              'BUFGCTRL': 1, 'MMCME2_ADV': 0, 'PLLE2_ADV': 0}
+    evidence = {}
+    for name, limit in limits.items():
+        rows = re.findall(r'^\|\s*' + re.escape(name) + r'\s*\|\s*(\d+(?:\.5)?)\s*\|', report, re.M)
+        counts = {float(row) for row in rows}
+        if len(counts) != 1:
+            raise ValueError(f'missing or inconsistent Vivado resource count: {name}')
+        used = counts.pop()
+        if used > limit or (name == 'Bonded IOB' and used != limit):
+            raise ValueError(f'Vivado resource acceptance failed: {name} ({used:g}, limit {limit})')
+        evidence[name] = {'used': used, 'limit': limit}
     return evidence
 
 
@@ -75,6 +89,34 @@ def check_storage(reservation, required, *paths):
         while not path.exists():
             path = path.parent
         reservation.check_scratch(path, required)
+
+
+def monitor_command(argv, log, check, *, seconds):
+    """Check capacity while the container client is active and after it exits."""
+    with log.open('ab') as stream, subprocess.Popen(
+            argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
+        deadline = time.monotonic() + seconds
+        try:
+            while True:
+                check()
+                try:
+                    code = process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= deadline:
+                        raise ValueError(f'FPGA command timed out; see {log}')
+                else:
+                    check()
+                    return subprocess.CompletedProcess(argv, code)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
+def remove_container(name):
+    # A capacity failure leaves a limited write margin. Skip the default
+    # ten-second grace period so the guest writer stops promptly.
+    subprocess.run(['podman', 'rm', '--force', '--ignore', '--time=0', name], check=True, timeout=20)
 
 
 def podman_storage():
@@ -101,7 +143,7 @@ NIX_OFFLINE = ['nix', '--extra-experimental-features', 'nix-command flakes read-
                '--option', 'builders', '', '--option', 'flake-registry', '']
 
 
-def require_nix_closure(tool, build, reservation, podman_volumes, profile):
+def require_nix_closure(tool, build, reservation, podman_volumes, profile, *, native=False):
     check_storage(reservation, NIX_PREFLIGHT_BYTES, build, *podman_volumes)
     # Podman creates an unnamed/missing named volume on run. Check first.
     if subprocess.run(['podman', 'volume', 'exists', tool.NIX_VOLUME]).returncode != 0:
@@ -111,14 +153,17 @@ def require_nix_closure(tool, build, reservation, podman_volumes, profile):
              '-v', f'{tool.NIX_VOLUME}:/nix:ro', image, 'sh', '-ec',
              'test "$(uname -m)" = x86_64; path=$(readlink -f "$1"); test -f "$path"; '
              'shift; closure=$("$@" path-info --recursive "$path"); '
-             'for entry in $closure; do test -e "$entry"; done; printf "%s\n" "$path"',
+             'for entry in $closure; do test -e "$entry"; done; printf "%s\n" "$path"; '
+             'readlink -f "$(command -v nix)"',
              'check-profile', profile, *NIX_OFFLINE]
     result = subprocess.run(probe, text=True, capture_output=True, timeout=45)
-    path = result.stdout.strip()
-    if result.returncode or not re.fullmatch(r'/nix/store/[0-9a-z]{32}-[^/\s]+-env', path):
+    paths = result.stdout.splitlines()
+    if (result.returncode or len(paths) != 2 or
+            not re.fullmatch(r'/nix/store/[0-9a-z]{32}-[^/\s]+-env', paths[0]) or
+            not re.fullmatch(r'/nix/store/[0-9a-z]{32}-nix-[^/\s]+/bin/nix', paths[1])):
         raise ValueError(f'Vivado Nix profile unavailable: {profile}. Provision it before building. '
                          f'{result.stderr.strip()}')
-    return path
+    return tuple(paths) if native else paths[0]
 
 
 def transfer_bytes(sizes):
@@ -151,22 +196,32 @@ def timing_evidence(report, coverage):
             'slack_ns': slack, 'coverage': counts, 'matched_clocks': {'board': 'clk_100p0'}}
 
 
-def stage_rtl(build, container_path, reservation):
+def stage_rtl(build, container_path, reservation, *, native=False):
     # The pinned final command specifies the exact RTL closure. Only its GHDL
     # input list is consumed. Vivado performs its own mapping and optimization.
     root = build/'pipelinec'
-    lines = (root/'top/top_yosys.ys').read_text().splitlines()
     prefix = PurePosixPath(container_path)
-    command = shlex.split(lines[0]) if lines else []
-    if command[:3] != ['ghdl', '--std=08', '-frelaxed'] or command[-2:] != ['-e', 'top']:
-        raise ValueError('unexpected PipelineC RTL handoff')
-    files = [PurePosixPath(name).relative_to(prefix) for name in command[3:-2]]
+    if native:
+        names = (root/'vhdl_files.txt').read_text().split()
+        clocks = (root/'clocks.xdc').read_text().splitlines()
+        if any(line.startswith('set_multicycle_path ') for line in clocks):
+            raise ValueError('Vivado board profile does not admit MULTI_CYCLE or AUTO_MULTI_CYCLE; '
+                             'their setup and hold constraints need a reviewed implementation profile')
+        if clocks != ['create_clock -add -name clk_100p0 -period 10.0 -waveform {0 5.0} [get_ports {clk_100p0}]']:
+            raise ValueError('Vivado board profile requires only the 100 MHz Basys 3 oscillator')
+    else:
+        lines = (root/'top/top_yosys.ys').read_text().splitlines()
+        command = shlex.split(lines[0]) if lines else []
+        if command[:3] != ['ghdl', '--std=08', '-frelaxed'] or command[-2:] != ['-e', 'top']:
+            raise ValueError('unexpected PipelineC RTL handoff')
+        names = command[3:-2]
+        if (root/'clocks.py').read_text().strip() != 'ctx.addClock("clk_100p0", 100.0)':
+            raise ValueError('generated clock inventory differs from the 100 MHz Blink XDC')
+    files = [PurePosixPath(name).relative_to(prefix) for name in names]
     if len(set(files)) != len(files) or not files or any(
             '..' in name.parts or name.suffix != '.vhd' or not (root/name).is_file()
             or not (root/name).resolve().is_relative_to(root.resolve()) for name in files):
         raise ValueError('invalid PipelineC VHDL inputs')
-    if (root/'clocks.py').read_text().strip() != 'ctx.addClock("clk_100p0", 100.0)':
-        raise ValueError('generated clock inventory differs from the 100 MHz Blink XDC')
     # GHDL imports entities before elaborating. Vivado reads dependencies
     # first. Blink's generated list places packages/FIFOs before its instances.
     top = PurePosixPath('top/top.vhd')
@@ -187,13 +242,14 @@ def stage_rtl(build, container_path, reservation):
 
 class VivadoContainer:
     def __init__(self, reservation, build, podman_volumes, *,
-                 batch_seconds=600, memory_gib=4, file_size_mib=32):
+                 batch_seconds=600, memory_gib=4, file_size_mib=32, bounded=False):
         self.reservation = reservation
         self.build = build
         self.podman_volumes = podman_volumes
         self.batch_seconds = batch_seconds
         self.memory_gib = memory_gib
         self.file_size_mib = file_size_mib
+        self.bounded = bounded
         self.mount_dir = '/var/tmp/abc-vivado-' + build.name
         self.mount = self.mount_dir + '/Xilinx'
         self.staged = build/'vivado-inputs'
@@ -240,21 +296,9 @@ class VivadoContainer:
                          'cleanup-vivado', self.mount, self.mount_dir)
 
     def run(self, argv, log):
-        with log.open('ab') as stream, subprocess.Popen(
-                argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
-            deadline = time.monotonic() + self.batch_seconds + 30
-            try:
-                while True:
-                    check_storage(self.reservation, 0, self.build, *self.podman_volumes)
-                    try:
-                        return subprocess.CompletedProcess(argv, process.wait(timeout=1))
-                    except subprocess.TimeoutExpired:
-                        if time.monotonic() >= deadline:
-                            raise ValueError(f'Vivado command timed out; see {log}')
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
+        return monitor_command(
+            argv, log, lambda: check_storage(self.reservation, 0, self.build, *self.podman_volumes),
+            seconds=self.batch_seconds + 30)
 
     def collect(self, names):
         for name in names:
@@ -262,41 +306,65 @@ class VivadoContainer:
             if artifact.is_file() and not artifact.is_symlink():
                 artifact.rename(self.build/name)
 
-    def batch(self, name, *, workdir=None):
+    def container_prefix(self, name, *mounts, workdir='/work'):
         check_storage(self.reservation, GUEST_BATCH_BYTES, self.build, *self.podman_volumes)
         store = json.loads(subprocess.check_output(
             ['podman', 'info', '--format', '{{json .Store}}'], text=True, timeout=15))
         self.check_guest_storage(store.get('graphRoot'), GUEST_BATCH_BYTES)
         self.check_guest_storage(store.get('runRoot'), GUEST_STATE_BYTES)
-        checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
-                            if name == 'bitstream' else [])
-        container_name = f'abc-vivado-{self.build.name}-{name}'
         # Podman's guest log cap is separate from the attached host transcript.
         # Parallel synthesis can orphan Vivado workers. Reap them so the
         # parent process can observe that their PIDs have exited.
-        argv = ['podman', 'run', '--rm', '--init', '--pull=never', '--network=none',
-                '--name', container_name, '--log-driver=k8s-file', '--log-opt=max-size=32mb',
+        writes = (['--log-driver=none', '--read-only-tmpfs=false'] if self.bounded else
+                  ['--log-driver=k8s-file', '--log-opt=max-size=32mb',
+                   '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777'])
+        return ['podman', 'run', '--rm', '--init', '--pull=never', '--network=none',
+                '--name', name, *writes,
                 '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
-                '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
-                f'--memory={self.memory_gib}g', '--cpus=4', '--workdir=/work',
+                '--read-only',
+                f'--memory={self.memory_gib}g', '--cpus=4', f'--workdir={workdir}',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
-                '-v', f'{self.staged if workdir is None else workdir}:/work:rw', *checkpoint_mount,
+                *mounts,
                 self.image, 'sh', '-ec',
                 f'umask 077; ulimit -f {self.file_size_mib * 2048}; ulimit -c 0; '
-                'export HOME=/tmp LC_ALL=en_US.UTF-8 '
-                'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1; '
+                'export HOME=/tmp; '
                 f'exec timeout -k 10 {self.batch_seconds} "$@"',
-                'vivado-batch', VIVADO, '-mode', 'batch', '-source', f'{name}.tcl',
+                'vivado-batch']
+
+    def batch(self, name, *, workdir=None):
+        checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
+                            if name == 'bitstream' else [])
+        container_name = f'abc-vivado-{self.build.name}-{name}'
+        workspace = self.staged if workdir is None else workdir
+        if self.bounded:
+            from bounded_podman import BoundedWorkspace
+            scratch = BoundedWorkspace(workspace, container_name)
+            mounts = scratch.mounts('/work')
+        else:
+            mounts = ['-v', f'{workspace}:/work:rw']
+        argv = self.container_prefix(container_name, *mounts, *checkpoint_mount)
+        argv += ['env', 'LC_ALL=en_US.UTF-8', 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1',
+                VIVADO, '-mode', 'batch', '-source', f'{name}.tcl',
                 '-log', f'{name}.log', '-journal', f'{name}.jou']
         if name == 'bitstream':
             argv.extend(['-tclargs', '/accepted.dcp'])
+        log = self.build/(name+'-podman.log')
+        if self.bounded:
+            return self.run_bounded(argv, log, scratch, container_name)
+        return self.run_container(argv, log, container_name)
+
+    def run_bounded(self, argv, log, workspace, name):
+        from bounded_podman import run_bounded
+        return run_bounded(argv, log, workspace, name, self.reservation, self.podman_volumes,
+                           seconds=self.batch_seconds + 30)
+
+    def run_container(self, argv, log, container_name):
         try:
-            return self.run(argv, self.build/(name+'-podman.log'))
+            return self.run(argv, log)
         except BaseException:
-            subprocess.run(['podman', 'rm', '--force', '--ignore', container_name],
-                           check=True, timeout=20)
+            remove_container(container_name)
             raise
 
 
@@ -313,36 +381,107 @@ def phase_records(log):
     return rows
 
 
+def check_profile(recipe, part):
+    if part != 'xc7a35tcpg236-1' or recipe.board != 'basys3':
+        raise ValueError('Vivado board builds currently support Basys 3 xc7a35tcpg236-1')
+    if dict(recipe.acceptance.clocks) != {'board': 100.0}:
+        raise ValueError('Vivado board builds require the single 100 MHz board clock contract')
+    if recipe.id != 'fpgatool/blink-vivado' and not recipe.implementation.verify:
+        raise ValueError('Vivado requires the Blink or Pypeline parity implementation profile')
+    if recipe.id == 'fpgatool/blink-vivado' and recipe.implementation.synthesis != 'explicit-registers':
+        raise ValueError('Vivado Blink uses its existing explicit-register implementation')
+
+
 def run_vivado(tool, build, recipe, attempt, reservation):
     options = attempt.data['options']
-    if dict(recipe.acceptance.clocks) != {'board': 100.0}:
-        raise ValueError('Vivado Blink requires the 100 MHz board clock contract')
+    part, chipdb = options['device']['part'], options['device']['chipdb']
+    check_profile(recipe, part)
     podman_volumes = podman_storage()
     check_storage(reservation, PODMAN_START_BYTES, build, *podman_volumes)
     attempt.stage('podman', tool.ensure_podman)
     profile = nix_profile(tool)
-    environment = attempt.stage('nix-closure', lambda: require_nix_closure(
-        tool, build, reservation, podman_volumes, profile))
-    attempt.data['toolchain']['vivado_nix_environment'] = {'profile': profile, 'store_path': environment}
+    native = recipe.implementation.verify is not None
+    closure = attempt.stage('nix-closure', lambda: require_nix_closure(
+        tool, build, reservation, podman_volumes, profile, native=native))
+    environment = closure[0] if native else closure
+    nix_identity = {'profile': profile, 'store_path': environment}
+    if native:
+        nix_identity['nix_executable'] = closure[1]
+    attempt.data['toolchain']['vivado_nix_environment'] = nix_identity
     check_storage(reservation, COMPILER_CHECKOUT_BYTES, build, tool.CACHE_DIR)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
     container = tool.container_design_path
-    part, chipdb = options['device']['part'], options['device']['chipdb']
-    if part != 'xc7a35tcpg236-1':
-        raise ValueError('Vivado Blink requires xc7a35tcpg236-1')
-    guest = VivadoContainer(reservation, build, podman_volumes)
+    guest = VivadoContainer(reservation, build, podman_volumes,
+                            batch_seconds=1200 if native else 600, bounded=native)
+    elaborate_args = ['bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
+                      container(recipe.entry), container(build), options['constraints'], part, chipdb]
+    if recipe.implementation.synthesis == 'explicit-registers':
+        elaborate_args.append('--comb')
+    if not native:
+        elaborate_blink(tool, compiler, build, attempt, reservation, guest, environment, elaborate_args)
+    with guest.session():
+        attempt.data['toolchain']['vivado_podman_image'] = guest.image
+        if native:
+            attempt.data['toolchain']['pipelinec_inputs'].append(
+                file_identity(compiler/'src/VIVADO.py', compiler))
+            check_storage(reservation, ELABORATION_BYTES, build, *podman_volumes)
+            native_command(tool, compiler, build, attempt, guest, closure, 'elaborate',
+                           *elaborate_args, '--vivado')
+        attempt.stage('stage-rtl', lambda: stage_rtl(
+            build, container(build/'pipelinec'), reservation, native=native))
+        if native:
+            native_command(tool, compiler, build, attempt, guest, closure, 'verify-rtl',
+                           'python3', container(PARITY_CHECK), container(build),
+                           recipe.implementation.verify, 'vivado')
+        implement_and_pack(tool, build, recipe, attempt, guest)
+    reservation.check_scratch(build, 0)
+
+    def publish():
+        bit = build/'output.bit'
+        check_recipe_device(bit, part, recipe)
+        bit.rename(build/(options['bitstream']+'.bit'))
+    attempt.stage('device-identity-and-publish', publish)
+
+
+def native_command(tool, compiler, build, attempt, guest, closure, stage, *args):
+    from bounded_podman import BoundedWorkspace
+    name = f'abc-vivado-{build.name}-{stage}'
+    workspace_build = tool.container_design_path(build)
+    scratch = BoundedWorkspace(build, name)
+    argv = guest.container_prefix(
+        name, '-v', f'{tool.NIX_VOLUME}:/nix:ro', '-v', f'{tool.ROOT}:/workspace:ro',
+        *scratch.mounts(workspace_build), '-v', f'{compiler}:/opt/PipelineC:ro',
+        workdir=workspace_build)
+    environment, nix = closure
+    argv += [nix, *NIX_OFFLINE[1:], 'develop', environment, '--command', *args]
+    log = build/(stage+'.log')
+
+    def run():
+        result = guest.run_bounded(argv, log, scratch, name)
+        if result.returncode:
+            raise ValueError(f'{stage} failed (exit {result.returncode}); see {log}')
+
+    attempt.stage(stage, run, argv=argv, log=log)
+
+
+def offline_nix_prefix(tool, compiler, environment, *, name=None):
     prefix = tool.podman_base(pipelinec_dir=compiler)
     volume = prefix.index(f'{tool.NIX_VOLUME}:/nix')
     prefix[volume] += ':ro'
+    prefix[2:2] = ['--pull=never', '--network=none']
+    if name:
+        prefix[2:2] = ['--name', name]
+    return prefix + NIX_OFFLINE + ['develop', environment, '--command']
+
+
+def elaborate_blink(tool, compiler, build, attempt, reservation, guest, environment, args):
     container_name = 'abc-' + build.name
-    prefix[2:2] = ['--pull=never', '--network=none', '--name', container_name]
-    argv = prefix + NIX_OFFLINE + ['develop', environment, '--command', 'bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
-                     container(recipe.entry), container(build), options['constraints'], part, chipdb, '--comb']
+    argv = offline_nix_prefix(tool, compiler, environment, name=container_name) + args
     log = build/'elaborate.log'
 
     def elaborate():
-        check_storage(reservation, ELABORATION_BYTES, build, *podman_volumes)
+        check_storage(reservation, ELABORATION_BYTES, build, *guest.podman_volumes)
         try:
             guest.run(argv, log).check_returncode()
         except BaseException:
@@ -351,38 +490,28 @@ def run_vivado(tool, build, recipe, attempt, reservation):
             raise
 
     attempt.stage('elaborate', elaborate, argv=argv, log=log)
-    attempt.stage('stage-rtl', lambda: stage_rtl(build, container(build/'pipelinec'), reservation))
-    with guest.session():
-        attempt.data['toolchain']['vivado_podman_image'] = guest.image
-        def implement():
-            guest.batch('implement').check_returncode()
 
-        try:
-            attempt.stage('vivado-batch', implement)
-        finally:
-            attempt.stage('collect-implementation', lambda: guest.collect(REPORTS))
-            if (build/'phases.tsv').is_file():
-                attempt.data['stages'].extend(phase_records((build/'phases.tsv').read_text()))
-                attempt.write()
-        phases = phase_records((build/'phases.tsv').read_text())
-        if [row['name'] for row in phases if row['status'] == 'passed'] != list(PHASES):
-            raise ValueError('incomplete Vivado implementation phases')
-        if any(not (build/name).stat().st_size for name in REPORTS):
-            raise ValueError('empty Vivado implementation artifact')
-        attempt.data['toolchain']['vivado'] = (build/'version.txt').read_text().splitlines()[0]
-        board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
-        evidence = attempt.stage('acceptance', lambda: implementation_evidence(build, board_xdc))
-        record_acceptance(attempt, evidence)
 
-        def pack():
-            result = guest.batch('bitstream')
-            guest.collect(('bitstream.log', 'bitstream.jou', 'output.bit'))
-            result.check_returncode()
-        attempt.stage('pack', pack)
-    reservation.check_scratch(build, 0)
+def implement_and_pack(tool, build, recipe, attempt, guest):
+    try:
+        attempt.stage('vivado-batch', lambda: guest.batch('implement').check_returncode())
+    finally:
+        attempt.stage('collect-implementation', lambda: guest.collect(REPORTS))
+        if (build/'phases.tsv').is_file():
+            attempt.data['stages'].extend(phase_records((build/'phases.tsv').read_text()))
+            attempt.write()
+    phases = phase_records((build/'phases.tsv').read_text())
+    if [row['name'] for row in phases if row['status'] == 'passed'] != list(PHASES):
+        raise ValueError('incomplete Vivado implementation phases')
+    if any(not (build/name).stat().st_size for name in REPORTS):
+        raise ValueError('empty Vivado implementation artifact')
+    attempt.data['toolchain']['vivado'] = (build/'version.txt').read_text().splitlines()[0]
+    board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
+    evidence = attempt.stage('acceptance', lambda: implementation_evidence(build, board_xdc))
+    record_acceptance(attempt, evidence)
 
-    def publish():
-        bit = build/'output.bit'
-        check_recipe_device(bit, part, recipe)
-        bit.rename(build/(options['bitstream']+'.bit'))
-    attempt.stage('device-identity-and-publish', publish)
+    def pack():
+        result = guest.batch('bitstream')
+        guest.collect(('bitstream.log', 'bitstream.jou', 'output.bit'))
+        result.check_returncode()
+    attempt.stage('pack', pack)
