@@ -242,13 +242,14 @@ def stage_rtl(build, container_path, reservation, *, native=False):
 
 class VivadoContainer:
     def __init__(self, reservation, build, podman_volumes, *,
-                 batch_seconds=600, memory_gib=4, file_size_mib=32):
+                 batch_seconds=600, memory_gib=4, file_size_mib=32, bounded=False):
         self.reservation = reservation
         self.build = build
         self.podman_volumes = podman_volumes
         self.batch_seconds = batch_seconds
         self.memory_gib = memory_gib
         self.file_size_mib = file_size_mib
+        self.bounded = bounded
         self.mount_dir = '/var/tmp/abc-vivado-' + build.name
         self.mount = self.mount_dir + '/Xilinx'
         self.staged = build/'vivado-inputs'
@@ -314,12 +315,15 @@ class VivadoContainer:
         # Podman's guest log cap is separate from the attached host transcript.
         # Parallel synthesis can orphan Vivado workers. Reap them so the
         # parent process can observe that their PIDs have exited.
+        writes = (['--log-driver=none', '--read-only-tmpfs=false'] if self.bounded else
+                  ['--log-driver=k8s-file', '--log-opt=max-size=32mb',
+                   '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777'])
         return ['podman', 'run', '--rm', '--init', '--pull=never', '--network=none',
-                '--name', name, '--log-driver=k8s-file', '--log-opt=max-size=32mb',
+                '--name', name, *writes,
                 '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
-                '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
+                '--read-only',
                 f'--memory={self.memory_gib}g', '--cpus=4', f'--workdir={workdir}',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
                 *mounts,
@@ -333,14 +337,28 @@ class VivadoContainer:
         checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
                             if name == 'bitstream' else [])
         container_name = f'abc-vivado-{self.build.name}-{name}'
-        argv = self.container_prefix(container_name, '-v',
-                f'{self.staged if workdir is None else workdir}:/work:rw', *checkpoint_mount)
+        workspace = self.staged if workdir is None else workdir
+        if self.bounded:
+            from bounded_podman import BoundedWorkspace
+            scratch = BoundedWorkspace(workspace, container_name)
+            mounts = scratch.mounts('/work')
+        else:
+            mounts = ['-v', f'{workspace}:/work:rw']
+        argv = self.container_prefix(container_name, *mounts, *checkpoint_mount)
         argv += ['env', 'LC_ALL=en_US.UTF-8', 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1',
                 VIVADO, '-mode', 'batch', '-source', f'{name}.tcl',
                 '-log', f'{name}.log', '-journal', f'{name}.jou']
         if name == 'bitstream':
             argv.extend(['-tclargs', '/accepted.dcp'])
-        return self.run_container(argv, self.build/(name+'-podman.log'), container_name)
+        log = self.build/(name+'-podman.log')
+        if self.bounded:
+            return self.run_bounded(argv, log, scratch, container_name)
+        return self.run_container(argv, log, container_name)
+
+    def run_bounded(self, argv, log, workspace, name):
+        from bounded_podman import run_bounded
+        return run_bounded(argv, log, workspace, name, self.reservation, self.podman_volumes,
+                           seconds=self.batch_seconds + 30)
 
     def run_container(self, argv, log, container_name):
         try:
@@ -394,7 +412,8 @@ def run_vivado(tool, build, recipe, attempt, reservation):
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
     container = tool.container_design_path
-    guest = VivadoContainer(reservation, build, podman_volumes, batch_seconds=1200 if native else 600)
+    guest = VivadoContainer(reservation, build, podman_volumes,
+                            batch_seconds=1200 if native else 600, bounded=native)
     elaborate_args = ['bash', container(GENERIC/'elaborate.sh'), '/opt/PipelineC',
                       container(recipe.entry), container(build), options['constraints'], part, chipdb]
     if recipe.implementation.synthesis == 'explicit-registers':
@@ -426,18 +445,20 @@ def run_vivado(tool, build, recipe, attempt, reservation):
 
 
 def native_command(tool, compiler, build, attempt, guest, closure, stage, *args):
+    from bounded_podman import BoundedWorkspace
     name = f'abc-vivado-{build.name}-{stage}'
     workspace_build = tool.container_design_path(build)
+    scratch = BoundedWorkspace(build, name)
     argv = guest.container_prefix(
         name, '-v', f'{tool.NIX_VOLUME}:/nix:ro', '-v', f'{tool.ROOT}:/workspace:ro',
-        '-v', f'{build}:{workspace_build}:rw', '-v', f'{compiler}:/opt/PipelineC:ro',
+        *scratch.mounts(workspace_build), '-v', f'{compiler}:/opt/PipelineC:ro',
         workdir=workspace_build)
     environment, nix = closure
     argv += [nix, *NIX_OFFLINE[1:], 'develop', environment, '--command', *args]
     log = build/(stage+'.log')
 
     def run():
-        result = guest.run_container(argv, log, name)
+        result = guest.run_bounded(argv, log, scratch, name)
         if result.returncode:
             raise ValueError(f'{stage} failed (exit {result.returncode}); see {log}')
 

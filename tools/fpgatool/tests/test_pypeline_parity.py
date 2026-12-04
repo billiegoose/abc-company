@@ -2,18 +2,20 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from bounded_podman import BoundedWorkspace, PHASE_BYTES, monitor_bounded_command, run_bounded
 from build_manifest import file_identity
 import fpgatool
-from implementation import acceptance, run_openxc7_phase
+from implementation import acceptance
 from pypeline_parity import MIX, TAG, compiler_root
 from qualification import QualificationError, parity_evidence
 from recipes import discover_recipes
 from targets import source_scope
-from vivado_backend import MIB, monitor_command
+from vivado_backend import monitor_command
 
 
 class OpenXC7ParityTests(unittest.TestCase):
@@ -38,19 +40,30 @@ class OpenXC7ParityTests(unittest.TestCase):
             acceptance.check_indicator_pads(top, board, package)
 
     def test_rtl_phase_checks_headroom_and_removes_container_on_lease_loss(self):
-        attempt = Mock()
-        attempt.stage.side_effect = lambda name, execute, **kwargs: execute()
         reservation = Mock()
-        with (patch('vivado_backend.offline_nix_prefix', return_value=['podman', 'run']),
-              patch('vivado_backend.monitor_command') as monitor,
+        scratch = BoundedWorkspace(Path('/build/attempt'), 'abc-openxc7-attempt-verify-rtl')
+        log = scratch.host_dir/'verify-rtl.log'
+        with (patch('bounded_podman.check_guest_space') as guest_space,
+              patch.object(scratch, 'session'),
+              patch.object(scratch, 'collect') as collect,
+              patch('bounded_podman.monitor_bounded_command') as monitor,
               patch('vivado_backend.remove_container') as remove,
               patch('vivado_backend.check_storage') as storage):
             storage.side_effect = [ValueError('insufficient headroom')]
             with self.assertRaisesRegex(ValueError, 'headroom'):
-                run_openxc7_phase(None, None, Path('/build/attempt'), attempt, reservation,
-                                  ('backing-disk',), 'environment', 'verify-rtl', 'python3', 'fixture')
+                run_bounded(['podman'], log, scratch, 'abc-openxc7-attempt-verify-rtl',
+                            reservation, ('backing-disk',), seconds=10)
+            guest_space.assert_not_called()
             monitor.assert_not_called()
             remove.assert_not_called()
+
+            guest_space.side_effect = ValueError('guest full')
+            storage.side_effect = None
+            with self.assertRaisesRegex(ValueError, 'guest full'):
+                run_bounded(['podman'], log, scratch, 'abc-openxc7-attempt-verify-rtl',
+                            reservation, ('backing-disk',), seconds=10)
+            monitor.assert_not_called()
+            guest_space.side_effect = None
 
             def supervise(argv, log, check, *, seconds):
                 check()
@@ -59,10 +72,20 @@ class OpenXC7ParityTests(unittest.TestCase):
             monitor.side_effect = supervise
             storage.side_effect = [None, None, ValueError('lease changed')]
             with self.assertRaisesRegex(ValueError, 'lease changed'):
-                run_openxc7_phase(None, None, Path('/build/attempt'), attempt, reservation,
-                                  ('backing-disk',), 'environment', 'verify-rtl', 'python3', 'fixture')
-            self.assertEqual([call.args[1] for call in storage.call_args_list], [128*MIB, 128*MIB, 32*MIB, 32*MIB])
+                run_bounded(['podman'], log, scratch, 'abc-openxc7-attempt-verify-rtl',
+                            reservation, ('backing-disk',), seconds=10)
+            self.assertEqual([call.args[1] for call in storage.call_args_list], [PHASE_BYTES]*5)
+            collect.assert_not_called()
             remove.assert_called_once_with('abc-openxc7-attempt-verify-rtl')
+
+    def test_console_burst_cannot_exceed_byte_budget(self):
+        with tempfile.TemporaryDirectory() as temp:
+            log = Path(temp)/'console.log'
+            writer = [sys.executable, '-c', "import os; os.write(1, b'x' * (40 * 1024**2))"]
+            limit = 32*1024**2
+            with self.assertRaisesRegex(ValueError, 'console exceeded'):
+                monitor_bounded_command(writer, log, lambda: None, seconds=10, log_limit=limit)
+            self.assertEqual(log.stat().st_size, limit)
 
     def test_monitor_checks_again_while_client_is_writing(self):
         with (tempfile.TemporaryDirectory() as temp,
@@ -79,6 +102,7 @@ class OpenXC7ParityTests(unittest.TestCase):
     def test_openxc7_source_scope_covers_shared_nix_adapter(self):
         recipe = discover_recipes().resolve('fpgatool/pypeline-parity-auto')
         self.assertIn(fpgatool.ROOT/'vivado_backend.py', source_scope(recipe))
+        self.assertIn(fpgatool.ROOT/'bounded_podman.py', source_scope(recipe))
 
 
 class ParityEvidenceTests(unittest.TestCase):
@@ -119,18 +143,23 @@ class ParityEvidenceTests(unittest.TestCase):
     def write_reports(self, backend):
         prefix = 'open_tools' if backend == 'openxc7' else 'vivado'
         names = [f'pipelinec/top/{prefix}_{index:08x}.log' for index in range(3)]
-        for name, mhz in zip(names, (80.0, 125.0, 125.0), strict=True):
+        for index, (name, mhz) in enumerate(zip(names, (80.0, 125.0, 125.0), strict=True)):
             verdict = 'PASS' if mhz >= 100 else 'FAIL'
             if backend == 'openxc7':
-                report = f"Max frequency for clock 'parity_auto.clk': {mhz} MHz ({verdict} at 100.00 MHz)\n"
+                script = f'pipelinec/top/top_{index:08x}_yosys.ys'
+                report = f"-- Executing script file `{self.base/script}' --\n"
+                report += f"Max frequency for clock 'parity_auto.clk': {mhz} MHz ({verdict} at 100.00 MHz)\n"
                 report += 'Info: Program finished normally.\n'
             else:
+                script = f'pipelinec/top/top_{index:08x}.tcl'
                 slack = 10 - 1000/mhz
                 status = 'MET' if slack >= 0 else 'VIOLATED'
-                report = ('Vivado v2024.2 (64-bit)\nDesign Timing Summary\n'
+                report = (f'# Command line : vivado -log {self.base/name} -source {self.base/script} -mode batch\n'
+                          'Vivado v2024.2 (64-bit)\nDesign Timing Summary\n'
                           f'Slack ({status}) : {slack:.3f}ns (required time - arrival time)\n'
                           '  Path Group: clk_100p0\n  Requirement: 10.000ns (clk_100p0 rise)\nExiting Vivado\n')
             self.write(name, report)
+            self.write(script, 'candidate script\n')
         self.write('elaborate.log',
                    'AUTO_FSM pypeline_design_tag_max_latency_12: 2 states, latency 3/12 max clks,\n'
                    f'Running: {self.base/names[0]}\n'
@@ -171,3 +200,20 @@ class ParityEvidenceTests(unittest.TestCase):
         self.write(confirmed, (self.root/confirmed).read_text().replace('125.0', '120.0'))
         with self.assertRaisesRegex(QualificationError, 'evidence disagree'):
             parity_evidence(self.root, 'openxc7', 'parity-auto', self.inventory)
+
+    def test_confirmation_rejects_equal_frequency_report_substitution(self):
+        for backend in ('openxc7', 'vivado'):
+            with self.subTest(backend=backend):
+                _, preceding, confirmed = self.write_reports(backend)
+                transcript = (self.root/'elaborate.log').read_text()
+                report = (self.root/confirmed).read_text()
+                self.write('elaborate.log', transcript.replace(confirmed, preceding))
+                (self.root/confirmed).unlink()
+                with self.assertRaisesRegex(QualificationError, 'distinct backend invocation'):
+                    parity_evidence(self.root, backend, 'parity-auto', self.inventory)
+                self.write('elaborate.log', transcript)
+                self.write(confirmed, (self.root/preceding).read_text())
+                with self.assertRaisesRegex(QualificationError, 'candidate script'):
+                    parity_evidence(self.root, backend, 'parity-auto', self.inventory)
+                self.write(confirmed, report)
+                parity_evidence(self.root, backend, 'parity-auto', self.inventory)

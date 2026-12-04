@@ -190,26 +190,23 @@ def generic_route_acceptance(build, recipe):
 
 
 def run_openxc7_phase(tool, compiler, build, attempt, reservation, volumes, environment, stage, *args):
-    from vivado_backend import MIB, check_storage, monitor_command, offline_nix_prefix, remove_container
-    # Allow for intermediate sweep netlists, GHDL products, routed JSON and
-    # frame data. Keep a smaller margin during execution for writes between
-    # checks and for stopping the container.
-    peak_mib = {'elaborate': 1024, 'verify-rtl': 128, 'map': 256, 'route': 256, 'pack': 128}
+    from bounded_podman import BoundedWorkspace, run_bounded
+    from vivado_backend import offline_nix_prefix
     name = f'abc-openxc7-{build.name}-{stage}'
+    scratch = BoundedWorkspace(build, name)
+    out = tool.container_design_path(build)
     argv = offline_nix_prefix(tool, compiler, environment, name=name)
-    argv[2:2] = ['--init', '--log-driver=k8s-file', '--log-opt=max-size=32mb']
+    argv[argv.index(f'{tool.ROOT}:/workspace')] += ':ro'
+    argv[argv.index('/workspace')] = out
+    argv[2:2] = ['--init', '--log-driver=none', '--read-only', '--read-only-tmpfs=false',
+                 '--security-opt', 'label=disable', '--security-opt', 'no-new-privileges',
+                 '--cap-drop=all', '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
+                 '--env', 'HOME=/tmp', '--env', 'TMPDIR=/tmp', *scratch.mounts(out)]
     argv += ['timeout', '-k', '10', '900', *args]
     log = build/(stage+'.log')
 
     def execute():
-        check_storage(reservation, peak_mib[stage]*MIB, build, *volumes)
-        try:
-            result = monitor_command(
-                argv, log, lambda: check_storage(reservation, 32*MIB, build, *volumes), seconds=930)
-            result.check_returncode()
-        except BaseException:
-            remove_container(name)
-            raise
+        run_bounded(argv, log, scratch, name, reservation, volumes, seconds=930).check_returncode()
 
     return attempt.stage(stage, execute, argv=argv, log=log)
 

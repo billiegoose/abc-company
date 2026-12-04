@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -12,6 +13,7 @@ HISTORY = TOP/'sweep_history.json'
 TRANSCRIPT = Path('elaborate.log')
 RTL_LIST = Path('pipelinec/vhdl_files.txt')
 RTL_LOG = Path('verify-rtl.log')
+CONFIRMATION = 'Running one confirmation synthesis with pipelining pinned from the previous pass...'
 MIX = 'pypeline_design_mix_start_latency_0_max_latency_6'
 TAG = 'pypeline_design_tag_latency_2'
 
@@ -50,27 +52,59 @@ def report_frequency(report, backend):
     return 1000 / delay
 
 
+def candidate_report(build, backend, path, read):
+    report = read(path)
+    prefix = 'vivado_' if backend == 'vivado' else 'open_tools_'
+    candidate = 'top_' + path.stem.removeprefix(prefix)
+    script = TOP/(candidate + ('.tcl' if backend == 'vivado' else '_yosys.ys'))
+    expected = str(compiler_root(build)/script)
+    if backend == 'vivado':
+        commands = re.findall(r'^# Command line\s*:\s*(.+)$', report, re.M)
+        argv = shlex.split(commands[0]) if len(commands) == 1 else []
+        for flag, name in (('-log', str(compiler_root(build)/path)), ('-source', expected)):
+            if argv.count(flag) != 1 or argv[argv.index(flag)+1:argv.index(flag)+2] != [name]:
+                raise ValueError(f'Vivado report does not identify its candidate script: {path}')
+    else:
+        commands = re.findall(r"^-- Executing script file `([^']+)' --$", report, re.M)
+        if commands != [expected]:
+            raise ValueError(f'OpenXC7 report does not identify its candidate script: {path}')
+    if not read(script).strip():
+        raise ValueError(f'empty Pypeline candidate script: {script}')
+    return report_frequency(report, backend)
+
+
 def transcript_measurements(build, backend, text):
     prefix = re.escape(str(compiler_root(build)/TOP))
     tool = 'vivado_' if backend == 'vivado' else 'open_tools_'
-    launch = re.compile(rf'^(?:Running:|Reading log) {prefix}/({tool}[a-f0-9]+\.log)$')
+    launch = re.compile(rf'^(Running:|Reading log) {prefix}/({tool}[a-f0-9]+\.log)$')
     measured = re.compile(
         r'^\[sweep\] iter=(\d+) main=parity_auto goal=100\.00MHz got=([0-9.]+)MHz ')
     confirm = re.compile(r'^(PASS|FAIL) parity_auto: ([0-9.]+) MHz vs 100\.00 MHz goal \(confirmation run\)$')
     pending = None
     results = []
+    seen = set()
+    re_elaborated = confirming = False
     for line in text.splitlines():
+        if 'Re-elaborating with Discovered Latencies' in line:
+            re_elaborated = True
+        if line == CONFIRMATION:
+            confirming = re_elaborated
         match = launch.fullmatch(line)
         if match:
             if pending is not None:
                 raise ValueError('Pypeline candidate has no recorded measurement')
-            pending = TOP/match[1]
+            path = TOP/match[2]
+            pending = path, confirming and match[1] == 'Running:' and path not in seen
+            seen.add(path)
         iteration = measured.match(line)
         confirmation = confirm.fullmatch(line)
         if iteration or confirmation:
             if pending is None:
                 raise ValueError('Pypeline measurement has no backend report')
-            results.append((pending, float((iteration or confirmation)[2]),
+            report, fresh_after_reelaboration = pending
+            if confirmation and not fresh_after_reelaboration:
+                raise ValueError('Pypeline confirmation requires a distinct backend invocation after re-elaboration')
+            results.append((report, float((iteration or confirmation)[2]),
                             int(iteration[1]) if iteration else None))
             pending = None
     if pending is not None:
@@ -92,7 +126,7 @@ def sweep_evidence(build, backend, read):
         raise ValueError('incomplete 100 MHz Pypeline sweep history')
 
     for index, ((report, logged_mhz, iteration), row) in enumerate(zip(measured, iterations, strict=True)):
-        mhz = report_frequency(read(report), backend)
+        mhz = candidate_report(build, backend, report, read)
         if (row['index'] != index or row['main'] != 'parity_auto' or row['goal_mhz'] != 100 or
                 (row['action'] == 'confirm') != (iteration is None) or
                 row['iter'] != (1 if iteration is None else iteration) or
@@ -112,7 +146,7 @@ def sweep_evidence(build, backend, read):
     chosen = {row['key']: row['realized_latency'] for row in choices[0]['auto_pipeline_regions']}
     stages = re.findall(rf'^AUTO_PIPELINE {MIX}: ([1-6]) clks$', text, re.M)
     if (not stages or 'Re-elaborating with Discovered Latencies' not in text or
-            'Running one confirmation synthesis with pipelining pinned from the previous pass...' not in text or
+            CONFIRMATION not in text or
             not re.search(r'^PASS parity_auto: .*\(confirmation run\)$', text, re.M) or
             first != {MIX: 0, TAG: 2} or chosen != {MIX: int(stages[-1]), TAG: 2}):
         raise ValueError('Pypeline transcript and discovered latencies disagree')
