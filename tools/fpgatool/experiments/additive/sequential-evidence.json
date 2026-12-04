@@ -83,13 +83,14 @@
         "timed_connections": {"endpoints": 8, "nets": 8}
       }
     },
+    "replay_comparison": {"bytes": 638, "file": "task22/openxc7.lfjdIV9L/review2-audit.SuzW8BmO/site-vs-tile.json", "sha256": "65a57d304c915431c79ab57b97f3e254a01dcb9a752fac1e2ecca291a7c9a84b"},
     "replay_diff": {
       "cells": {
         "$PACKER_GND_NET$LUT6": ["port_directions", "connections"],
         "$PACKER_VCC_NET$LUT2": ["port_directions", "connections"],
         "$auto$alumacc.cc:512:replace_alu$1114.genblk1.slice[0].genblk1.carry4$split$muxcy0$PACKED_CARRY4$": ["port_directions", "connections"]
       },
-      "input_sha256": {"candidate": "ef58bb1060a842a9c6a9fb23a5fab3e42589156edb45e75068a11a620ebb69eb", "parent": "955fb5b0d9cedb786d26ad395eee861c075934a11dc93da48147b29319c65073"},
+      "input_sha256": {"candidate": "ef58bb1060a842a9c6a9fb23a5fab3e42589156edb45e75068a11a620ebb69eb", "parent": "aaae9be844084a765cc9363d15dd9de880164d47dc8be2606b801348f2516eea"},
       "new_cells_in_parent_sites": {},
       "ports": {"a_out": null, "clk": null},
       "routes": {}
@@ -117,7 +118,7 @@
           "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y14/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y14/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
           "verified_attachments": []
         },
-        "audit": {"bytes": 2732, "file": "task22/vivado.rroHED0T/verify/attach-edit-ab.json", "sha256": "43128dd57f268bbd9bdf12531a14af72bb1c46deb5f183869331a51c28c01b9b"},
+        "audit": {"bytes": 3739, "file": "task22/vivado.rroHED0T/review2-audit.6YlMq7ne/attach-edit-ab.json", "sha256": "2159f4f0540e3cff7e6de7ee5d64eee6f8ca31a0760a5f4cc7a232a879b355de"},
         "candidate_checkpoint_sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805",
         "candidate_effective_xdc_sha256": "88d30e194dc08f2f68cb10c9245ba7260498f0f0fcf16d3689e7c9504cb9606f",
         "candidate_inventory_sha256": "0476bffd88a40e696e15a14bbbe96997a9b4b3f2d36342db5fd08785cb53de43",
@@ -195,7 +196,7 @@
           "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y24/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y24/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
           "verified_attachments": []
         },
-        "audit": {"bytes": 2705, "file": "task22/vivado.rroHED0T/verify/attach-edit-abc.json", "sha256": "292e386124cde0077853f1ac17f18daf438200a0100181709112e425a5654db5"},
+        "audit": {"bytes": 3071, "file": "task22/vivado.rroHED0T/review2-audit.6YlMq7ne/attach-edit-abc.json", "sha256": "a6ec09f6d9dbbd4f0b7c620447fac1b4b243bd187e9eb8355d9b52ebf695069b"},
         "candidate_checkpoint_sha256": "6e634eeee658c8e8262c863e60176c30309e5b4eac63943681d8848c58bc4bec",
         "candidate_effective_xdc_sha256": "3585405ddc7b5d33cd41b57d8c5e059c124fcb26d50c03e241a5bf2d720ee487",
         "candidate_inventory_sha256": "ad7e8f88a3106bf78e9c30eced7f6dc79cf0f42b5f46b2980bce64b3eb865325",

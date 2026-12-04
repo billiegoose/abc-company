@@ -71,9 +71,12 @@ The original reporting JSON aborted at import with `dict::at()`.
 Translating the site BEL and site-wire aliases to the pinned chip database's
 native tile names let the binary import and re-export A. The connected pin
 mappings, cell parameters, BEL bindings and exported wire/PIP pairs matched
-after normalization. The replay comparison also checks exported cell
-attributes, including pad settings and packed pin attributes. Both top-level ports and three cells' disconnected pin
-declarations disappeared from the re-export. See `replay-diff.json`.
+after normalization. The comparison converts both snapshots to chip
+database tile names and resolves occupied sites from their BELs.
+It also checks exported cell attributes, including pad settings and packed
+pin attributes. Both top-level ports and three cells' disconnected pin
+declarations disappeared from the re-export. The evidence index links the
+comparison of the original site-form input with the tile-form replay.
 
 Attempting routing from that import with all predecessor bindings restored
 failed even with A alone. The A, A → AB and conventional AB → ABC probes all

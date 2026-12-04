@@ -64,7 +64,7 @@ def omit_clock_root(top):
     net["attributes"]["ROUTING"] = ";".join(field for entry in surviving for field in entry)
 
 
-def splice(parent, donor, layer):
+def splice(parent, donor, layer, chip):
     """Take only the new output cone, ending at the data, clock and constant nets."""
     previous = chr(ord(layer) - 1)
     output = f"{layer}_out"
@@ -107,12 +107,12 @@ def splice(parent, donor, layer):
         parent["netnames"][name] = {**deepcopy(net), "bits": [next_bit]}
         parent["netnames"][name]["attributes"].pop("ROUTING", None)
         next_bit += 1
-    sites = {cell["attributes"]["NEXTPNR_BEL"].split("/")[0] for cell in parent["cells"].values()}
+    sites = {chip.bel_site(cell["attributes"]["NEXTPNR_BEL"]) for cell in parent["cells"].values()} - {None}
     for name, cell in added.items():
         bel = cell["attributes"]["NEXTPNR_BEL"]
         if name in parent["cells"]:
             raise ValueError(f"New cell {name} conflicts with a predecessor cell name")
-        if bel.split("/")[0] in sites:
+        if chip.bel_site(bel) in sites:
             raise ValueError(f"New cell {name} claims the predecessor site at {bel}")
         cell["connections"] = {pin: [bit_map[bit] for bit in bits]
                                for pin, bits in cell["connections"].items()}
@@ -133,8 +133,11 @@ def pin_sets(top):
     return result
 
 
-def compare(parent, candidate):
+def compare(parent, candidate, chip):
     """Compare actual cell configuration, old exact route trees and endpoint changes."""
+    parent, candidate = deepcopy(parent), deepcopy(candidate)
+    for top in (parent, candidate):
+        restore_names(top, chip)
     changes = {"cells": {}, "ports": {}, "routes": {}, "new_cells_in_parent_sites": {}}
     old_pins, new_pins = map(pin_sets, (parent, candidate))
     before_names, after_names = (
@@ -142,7 +145,7 @@ def compare(parent, candidate):
         for top in (parent, candidate)
     )
     before, after = parent["cells"], candidate["cells"]
-    sites = {cell["attributes"]["NEXTPNR_BEL"].split("/")[0] for cell in before.values()}
+    sites = {chip.bel_site(cell["attributes"]["NEXTPNR_BEL"]) for cell in before.values()} - {None}
     for name, cell in before.items():
         other = after.get(name, {})
         fields = [key for key in ("type", "parameters", "port_directions")
@@ -168,7 +171,7 @@ def compare(parent, candidate):
             changes["cells"][name] = fields
     for name in after.keys() - before.keys():
         bel = after[name]["attributes"]["NEXTPNR_BEL"]
-        if bel.split("/")[0] in sites:
+        if chip.bel_site(bel) in sites:
             changes["new_cells_in_parent_sites"][name] = bel
     for name, port in parent["ports"].items():
         other = candidate["ports"].get(name, {})
@@ -198,8 +201,8 @@ def main():
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--layer", choices=("b", "c"))
     parser.add_argument("--omit-clock-root", action="store_true", help="diagnostic control only")
-    parser.add_argument("--chipdb", type=Path)
-    parser.add_argument("--constids", type=Path)
+    parser.add_argument("--chipdb", type=Path, required=True)
+    parser.add_argument("--constids", type=Path, required=True)
     args = parser.parse_args()
     if args.mode in ("extend", "compare") and not args.candidate:
         parser.error(f"{args.mode} requires --candidate")
@@ -207,20 +210,22 @@ def main():
         parser.error("extend requires --layer")
     if args.omit_clock_root and args.mode != "extend":
         parser.error("--omit-clock-root requires extend")
-    parent = json.loads(args.parent.read_bytes())
+    pin = json.loads((FIXTURE / "reservations-openxc7.json").read_text())
+    constids = args.constids.read_bytes()
+    if sha256(constids).hexdigest() != pin["constids_sha256"]:
+        raise ValueError("Constids differ from the pinned fixture")
+    chip = ChipResources(args.chipdb, constids.decode(), pin["chipdb_sha256"])
+    parent_bytes = args.parent.read_bytes()
+    parent = json.loads(parent_bytes)
     top = module(parent)
     if args.mode == "compare":
-        result = compare(top, module(json.loads(args.candidate.read_bytes())))
-        result["input_sha256"] = {"parent": sha256(args.parent.read_bytes()).hexdigest(),
-                                  "candidate": sha256(args.candidate.read_bytes()).hexdigest()}
+        candidate_bytes = args.candidate.read_bytes()
+        result = compare(top, module(json.loads(candidate_bytes)), chip)
+        result["input_sha256"] = {"parent": sha256(parent_bytes).hexdigest(),
+                                  "candidate": sha256(candidate_bytes).hexdigest()}
     else:
-        pin = json.loads((FIXTURE / "reservations-openxc7.json").read_text())
-        constids = args.constids.read_bytes()
-        if sha256(constids).hexdigest() != pin["constids_sha256"]:
-            raise ValueError("Constids differ from the pinned fixture")
-        chip = ChipResources(args.chipdb, constids.decode(), pin["chipdb_sha256"])
         if args.mode == "extend":
-            splice(top, module(json.loads(args.candidate.read_bytes())), args.layer)
+            splice(top, module(json.loads(args.candidate.read_bytes())), args.layer, chip)
         if args.mode == "continue":
             top["settings"].pop("route", None)
         restore_names(top, chip, lock=args.mode != "reopen")

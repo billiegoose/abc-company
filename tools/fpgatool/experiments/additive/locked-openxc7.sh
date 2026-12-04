@@ -38,7 +38,7 @@ done
 measure raw-reopen route --json a/routed.json --no-pack --no-place --no-route --write raw-reopen.json || :
 measure restore-names restore reopen a/routed.json replay-input.json
 if measure reopen route --json replay-input.json --no-pack --no-place --no-route --write replay-output.json; then
-    python3 "$fixture/locked_openxc7.py" compare replay-input.json replay-diff.json --candidate replay-output.json
+    restore compare a/routed.json replay-diff.json --candidate replay-output.json
 fi
 
 measure continuation-input restore continue a/routed.json continuation-input.json
@@ -54,7 +54,7 @@ for top in ab abc; do
         if measure "$attempt/route" route --json "$attempt/input.json" --xdc "$top/pins.xdc" --seed 1 \
             --no-pack --no-place --write "$attempt/routed.json" --fasm "$attempt/routed.fasm" \
             --report "$attempt/timing.json" --detailed-timing-report; then
-            python3 "$fixture/locked_openxc7.py" compare "$parent/routed.json" "$attempt/diff.json" \
+            restore compare "$parent/routed.json" "$attempt/diff.json" \
                 --candidate "$attempt/routed.json"
         fi
     fi
@@ -70,6 +70,6 @@ measure root-control/splice restore extend a/routed.json root-control/input.json
 if measure root-control/route route --json root-control/input.json --xdc ab/pins.xdc --seed 1 \
     --no-pack --no-place --write root-control/routed.json --fasm root-control/routed.fasm \
     --report root-control/timing.json --detailed-timing-report; then
-    python3 "$fixture/locked_openxc7.py" compare a/routed.json root-control/diff.json \
+    restore compare a/routed.json root-control/diff.json \
         --candidate root-control/routed.json
 fi
