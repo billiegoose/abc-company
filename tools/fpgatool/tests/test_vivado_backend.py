@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,8 +10,8 @@ import fpgatool
 import targets
 from implementation import acceptance
 from vivado_backend import (
-    BLINK_PORTS, COVERAGE, PHASES, VivadoContainer, phase_records, pin_evidence, run_vivado,
-    stage_rtl, timing_evidence,
+    BLINK_PORTS, COVERAGE, GUEST_BATCH_BYTES, GUEST_STATE_BYTES, PHASES, VivadoContainer,
+    phase_records, pin_evidence, run_vivado, stage_rtl, timing_evidence,
 )
 
 
@@ -19,6 +20,7 @@ class VivadoBackendTests(unittest.TestCase):
         self.timing = 'routed\t1\nmax\t2.0\nmin\t0.01\n'
         self.coverage = ''.join(f'{i}. checking {name} (0)\n'
                                 for i, name in enumerate(COVERAGE, 1))
+        self.podman_store = json.dumps({'graphRoot': '/var/lib/containers', 'runRoot': '/run/containers'})
 
     def test_setup_and_hold_are_independent_and_fail_closed(self):
         evidence = timing_evidence(self.timing, self.coverage)
@@ -80,12 +82,15 @@ class VivadoBackendTests(unittest.TestCase):
     def test_batch_is_offline_and_mounts_installation_and_checkpoint_read_only(self):
         backend = VivadoContainer(Mock(), Path('/host workspace/attempt'), ())
         backend.image = 'sha256:test-image'
-        with patch.object(backend, 'run') as run:
+        with (patch('vivado_backend.subprocess.check_output', return_value=self.podman_store),
+              patch.object(backend, 'check_guest_storage'),
+              patch.object(backend, 'run') as run):
             backend.batch('bitstream')
         argv, log = run.call_args.args
         self.assertEqual(argv[:2], ['podman', 'run'])
         self.assertIn('--network=none', argv)
         self.assertIn('--pull=never', argv)
+        self.assertIn('--log-driver=k8s-file', argv)
         self.assertIn(f'{backend.mount}:/opt/Xilinx:ro', argv)
         self.assertIn('/host workspace/attempt/routed.dcp:/accepted.dcp:ro', argv)
         self.assertIn('/host workspace/attempt/vivado-inputs:/work:rw', argv)
@@ -97,7 +102,9 @@ class VivadoBackendTests(unittest.TestCase):
     def test_interrupted_batch_removes_the_container_before_unmount(self):
         backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
         backend.image = 'sha256:test-image'
-        with (patch.object(backend, 'run', side_effect=KeyboardInterrupt),
+        with (patch('vivado_backend.subprocess.check_output', return_value=self.podman_store),
+              patch.object(backend, 'check_guest_storage'),
+              patch.object(backend, 'run', side_effect=KeyboardInterrupt),
               patch('vivado_backend.subprocess.run') as run):
             with self.assertRaises(KeyboardInterrupt):
                 backend.batch('implement')
@@ -105,9 +112,41 @@ class VivadoBackendTests(unittest.TestCase):
             ['podman', 'rm', '--force', '--ignore', 'abc-vivado-attempt-implement'],
             check=True, timeout=20)
 
+    def test_batch_refuses_full_guest_storage_after_host_admission(self):
+        for path, required in (('/var/lib/containers', GUEST_BATCH_BYTES),
+                               ('/run/containers', GUEST_STATE_BYTES)):
+            backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
+
+            def available(*argv, **kwargs):
+                free = required - 1 if argv[-1] == path else GUEST_BATCH_BYTES
+                return subprocess.CompletedProcess(argv, 0, stdout=f'Avail\n{free}\n')
+
+            with (self.subTest(path=path),
+                  patch('vivado_backend.subprocess.check_output', return_value=self.podman_store),
+                  patch.object(backend, 'machine', side_effect=available) as machine,
+                  patch.object(backend, 'run') as run):
+                with self.assertRaisesRegex(ValueError, f'Podman guest {path} needs {required} free bytes'):
+                    backend.batch('implement')
+            backend.reservation.check_scratch.assert_called_once_with(
+                Path('/tmp').resolve(), GUEST_BATCH_BYTES)
+            machine.assert_called_with('df', '-B1', '--output=avail', '--', path,
+                                       capture_output=True, text=True)
+            run.assert_not_called()
+
+    def test_session_checks_guest_mount_space_before_creating_directory(self):
+        backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
+        low_space = subprocess.CompletedProcess([], 0, stdout='Avail\n0\n')
+        with patch.object(backend, 'machine', return_value=low_space) as machine:
+            with self.assertRaisesRegex(ValueError, 'Podman guest /var/tmp needs'):
+                with backend.session():
+                    self.fail('low guest space admitted a mount')
+        machine.assert_called_once_with('df', '-B1', '--output=avail', '--', '/var/tmp',
+                                        capture_output=True, text=True)
+
     def test_session_unmounts_after_batch_failure(self):
         backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
         with (patch('vivado_backend.subprocess.check_output', return_value='sha256:test-image'),
+              patch.object(backend, 'check_guest_storage'),
               patch.object(backend, 'machine') as machine):
             with self.assertRaisesRegex(ValueError, 'batch failed'):
                 with backend.session():

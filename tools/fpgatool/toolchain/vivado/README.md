@@ -3,15 +3,13 @@
 Vivado runs in an Ubuntu 24.04 amd64 container on the local Podman machine.
 The proprietary Artix-7 installation lives outside the runtime image, in a
 private read-only Zstandard-compressed SquashFS image on the Podman machine's
-native filesystem. The runtime needs an
-x86-64 Podman machine with the host home directory shared into the guest.
+native filesystem. The runtime needs an x86-64 Podman machine with the host
+home directory shared into the guest.
 Use the machine's default rootless connection.
 
 The [engineering record](../../../../docs/engineering/vivado-local-environment-2026-12-01.md)
-documents the original installation, its RTL-only scope, and the earlier
-Podman fixture results. The original VDI can recover the same installation
-without booting the old guest. Keep the original until the migrated image has
-been verified.
+documents the installation's RTL-only scope, the earlier fixture results,
+and the verified Podman cutover.
 
 ## Build the maintained PipelineC target
 
@@ -33,16 +31,31 @@ the lifetime of the attempt. Both Vivado phases use offline, rootless
 containers and the exact locally inspected runtime image ID. The build
 records reports, checkpoints and container logs in the attempt directory.
 The packing container receives the accepted routed checkpoint read-only.
+Admission checks host capacity, guest mount setup space, and the guest
+filesystems holding Podman container state and logs before each Vivado batch.
 Keep the capacity lease until the containers stop, the image is unmounted,
 and host usage has been reconciled.
 
-## Provision the runtime and migrate the installation
+## Build or rebuild the runtime image
 
-Provisioning downloads Ubuntu runtime packages and creates a second compressed
-copy of the installation. Admit the peak space for both copies, image
-layers and scratch under the shared capacity lease. Check host headroom and
-guest free space before and during conversion. Quiesce any other use of the
-source disk and of the guest NBD device. Run from the repository root on the Intel Mac:
+With the Podman machine running and space for the Ubuntu packages and image
+layers admitted under the shared capacity lease, run from the repository root:
+
+```sh
+podman build --target runtime -t localhost/abc-vivado-runtime:2024.2 \
+  tools/fpgatool/toolchain/vivado
+```
+
+The runtime image contains Ubuntu packages. Vivado is supplied separately by
+the existing `vivado.squashfs` inside the Podman machine.
+
+## Convert a legacy installation once
+
+Use this procedure when provisioning from an existing Vivado tools VDI.
+Admit the peak space for both copies, image layers, and scratch under the
+shared capacity lease. Check host headroom and guest free space before and
+during conversion. Quiesce any other use of the source disk and the guest
+NBD device. Run from the repository root on the Intel Mac:
 
 ```bash
 set -euo pipefail
@@ -52,7 +65,6 @@ base="$HOME/.local/share/abc-company/vivado/2024.2"
 source="$base/abc-vivado-2024.2/vivado-compressed.vdi"
 test -f "$source"
 podman machine ssh 'test ! -d /sys/module/nbd'
-podman build --target runtime -t localhost/abc-vivado-runtime:2024.2 "$profile"
 podman machine ssh "sudo -n podman build --target migration -t localhost/abc-vivado-migration:2024.2 '$profile'"
 podman machine ssh "bash -s" <<GUEST
 set -euo pipefail
@@ -70,7 +82,7 @@ sudo -n podman run --rm --pull=never --network=none \
   -v '$profile/migrate-vdi.sh:/migrate-vdi.sh:ro' \
   localhost/abc-vivado-migration:2024.2 bash /migrate-vdi.sh
 sudo -n chown "\$(id -u):\$(id -g)" "\$scratch/vivado.squashfs"
-chmod 600 "\$scratch/vivado.squashfs"
+chmod 400 "\$scratch/vivado.squashfs"
 ln "\$scratch/vivado.squashfs" "\$install_dir/vivado.squashfs"
 rm "\$scratch/vivado.squashfs"
 rmdir "\$scratch"
@@ -83,8 +95,7 @@ intermediate uncompressed disk. The image is published to the private guest
 installation directory. Stop a failed conversion and verify the migration
 container, NBD attachment and mount are gone before releasing the lease.
 A failed conversion can leave a partial image in its private staging directory.
-The runtime uses the published image and the original VDI remains available
-for recovery.
+Keep the source VDI until you verify the migrated installation.
 
 ### Provision the pinned elaboration environment
 

@@ -32,6 +32,7 @@ PODMAN_START_BYTES = 2 * GIB
 NIX_PREFLIGHT_BYTES = 16 * MIB
 COMPILER_CHECKOUT_BYTES = 512 * MIB
 ELABORATION_BYTES = 2 * GIB
+GUEST_STATE_BYTES = 16 * MIB
 GUEST_BATCH_BYTES = GIB
 TRANSFER_OVERHEAD = 64 * 1024
 BLINK_PORTS = ('clk_100p0', *(f'LD{i}' for i in range(16)), *(f'AN{i}' for i in range(4)),
@@ -197,8 +198,21 @@ class VivadoContainer:
         command = ['podman', 'machine', 'ssh', shlex.join(argv)]
         return subprocess.run(command, check=True, timeout=30, **kwargs)
 
+    def check_guest_storage(self, path, required):
+        if not isinstance(path, str) or not PurePosixPath(path).is_absolute():
+            raise ValueError('cannot establish the Podman guest storage path')
+        result = self.machine('df', '-B1', '--output=avail', '--', path,
+                              capture_output=True, text=True)
+        rows = result.stdout.splitlines()
+        if len(rows) != 2 or not re.fullmatch(r'[0-9]+', rows[1].strip()):
+            raise ValueError(f'cannot measure free space in Podman guest at {path}')
+        available = int(rows[1])
+        if available < required:
+            raise ValueError(f'Podman guest {path} needs {required} free bytes; {available} available')
+
     @contextmanager
     def session(self):
+        self.check_guest_storage('/var/tmp', GUEST_STATE_BYTES)
         try:
             self.machine('test', '-f', INSTALLATION)
         except subprocess.CalledProcessError as exc:
@@ -246,11 +260,15 @@ class VivadoContainer:
 
     def batch(self, name):
         check_storage(self.reservation, GUEST_BATCH_BYTES, self.build, *self.podman_volumes)
+        store = json.loads(subprocess.check_output(
+            ['podman', 'info', '--format', '{{json .Store}}'], text=True, timeout=15))
+        self.check_guest_storage(store.get('graphRoot'), GUEST_BATCH_BYTES)
+        self.check_guest_storage(store.get('runRoot'), GUEST_STATE_BYTES)
         checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
                             if name == 'bitstream' else [])
         container_name = f'abc-vivado-{self.build.name}-{name}'
         argv = ['podman', 'run', '--rm', '--pull=never', '--network=none',
-                '--name', container_name, '--security-opt', 'label=disable',
+                '--name', container_name, '--log-driver=k8s-file', '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
                 '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
