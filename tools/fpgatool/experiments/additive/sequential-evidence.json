@@ -118,11 +118,12 @@
           "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y14/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y14/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
           "verified_attachments": []
         },
-        "audit": {"bytes": 3739, "file": "task22/vivado.rroHED0T/review2-audit.6YlMq7ne/attach-edit-ab.json", "sha256": "2159f4f0540e3cff7e6de7ee5d64eee6f8ca31a0760a5f4cc7a232a879b355de"},
+        "audit": {"bytes": 3780, "file": "task22/ce-trace.Xrqhvn3V/audits/attach-edit-ab.json", "sha256": "fbf9e119010dd1d3b362857aac093808d3fe23b58b71851de856b7e04cfe74f8"},
         "candidate_checkpoint_sha256": "cf8f8ea640417158a2b46228f36156758ffd2660c190e733e51b95f559933805",
         "candidate_effective_xdc_sha256": "88d30e194dc08f2f68cb10c9245ba7260498f0f0fcf16d3689e7c9504cb9606f",
         "candidate_inventory_sha256": "0476bffd88a40e696e15a14bbbe96997a9b4b3f2d36342db5fd08785cb53de43",
         "changed_cell_configuration": [],
+        "clock_enable_trace": {"bytes": 1904, "file": "task22/ce-trace.Xrqhvn3V/conventional-ab.tsv", "sha256": "bf8b514a8065e66bf43f56d11b1b55f6f90d9e012bd4a6f234bda7486dde82c4"},
         "drc_errors": 0,
         "elapsed_ms": 42882,
         "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
@@ -165,12 +166,6 @@
           "a_out_OBUF: added 11 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_AX)",
           "a_out_OBUF: newly uses node CLBLL_L_X2Y4/CLBLL_L_AX in protected site SLICE_X1Y4",
           "a_out_OBUF: newly uses sink b_capture/D reserved for B",
-          "b_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
-          "b_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from u_a/<const1>",
-          "b_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from u_a/<const1>",
-          "b_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from u_a/<const1>",
-          "b_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>",
-          "b_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>",
           "b_sampled: newly uses node CLBLL_L_X2Y4/CLBLL_L_AQ in protected site SLICE_X1Y4",
           "clk_IBUF_BUFG: added 12 resources outside declared attachments (including node CLBLL_L_X2Y4/CLBLL_L_CLK)",
           "clk_IBUF_BUFG: newly uses node CLBLL_L_X2Y4/CLBLL_L_CLK in protected site SLICE_X1Y4",
@@ -179,7 +174,15 @@
         ],
         "strict_admission": "rejected",
         "timed_registers": 6,
-        "unattested": ["complete configuration and effective constraint ownership"],
+        "unattested": ["complete configuration and effective constraint ownership", "physical ownership of duplicated route listings without sink fabric endpoints"],
+        "unattributed_route_listings": {
+          "b_ce": {
+            "reported_nodes": ["CLBLL_L_X2Y4/CLBLL_LL_A6", "INT_L_X2Y4/IMUX_L4", "INT_L_X2Y4/VCC_WIRE"],
+            "reported_pips": ["CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6", "INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4"],
+            "same_report_as": ["u_a/<const1>"],
+            "sinks_without_fabric_nodes": ["b_capture/CE", "b_launch/CE"]
+          }
+        },
         "whs_ns": 0.242,
         "wns_ns": 8.239
       },
@@ -196,11 +199,12 @@
           "unverified_branches": ["actual candidate: sys_clk: missing routed hop {'wire': 'INT_L_X2Y24/GCLK_L_B11_WEST', 'pip': 'INT_L_X2Y24/INT_L.GCLK_L_B11->>GCLK_L_B11_WEST'}"],
           "verified_attachments": []
         },
-        "audit": {"bytes": 3071, "file": "task22/vivado.rroHED0T/review2-audit.6YlMq7ne/attach-edit-abc.json", "sha256": "a6ec09f6d9dbbd4f0b7c620447fac1b4b243bd187e9eb8355d9b52ebf695069b"},
+        "audit": {"bytes": 3098, "file": "task22/ce-trace.Xrqhvn3V/audits/attach-edit-abc.json", "sha256": "a134788817da1b52da19bccbfab5d087094a04e107eac8bda0a0df9acdf8e054"},
         "candidate_checkpoint_sha256": "6e634eeee658c8e8262c863e60176c30309e5b4eac63943681d8848c58bc4bec",
         "candidate_effective_xdc_sha256": "3585405ddc7b5d33cd41b57d8c5e059c124fcb26d50c03e241a5bf2d720ee487",
         "candidate_inventory_sha256": "ad7e8f88a3106bf78e9c30eced7f6dc79cf0f42b5f46b2980bce64b3eb865325",
         "changed_cell_configuration": [],
+        "clock_enable_trace": {"bytes": 2491, "file": "task22/ce-trace.Xrqhvn3V/conventional-abc.tsv", "sha256": "fdf13b97f3e068cc5624bcd7945b346a666546b622db79226666b336f2eb36be"},
         "drc_errors": 0,
         "elapsed_ms": 36595,
         "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
@@ -230,19 +234,21 @@
         "routing_issues": [
           "b_observed: added 13 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_AX)",
           "b_observed: newly uses sink c_capture/D reserved for C",
-          "c_ce: newly uses node CLBLL_L_X2Y4/CLBLL_LL_A6 in protected site SLICE_X0Y4",
-          "c_ce: newly uses predecessor node CLBLL_L_X2Y4/CLBLL_LL_A6 from b_ce, u_a/<const1>",
-          "c_ce: newly uses predecessor node INT_L_X2Y4/IMUX_L4 from b_ce, u_a/<const1>",
-          "c_ce: newly uses predecessor node INT_L_X2Y4/VCC_WIRE from b_ce, u_a/<const1>",
-          "c_ce: newly uses predecessor pip CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from b_ce, u_a/<const1>",
-          "c_ce: newly uses predecessor pip INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4 from b_ce, u_a/<const1>",
           "clk_IBUF_BUFG: added 8 resources outside declared attachments (including node CLBLL_L_X2Y20/CLBLL_LL_CLK)",
           "clk_IBUF_BUFG: newly uses sink c_capture/C reserved for C",
           "clk_IBUF_BUFG: newly uses sink c_launch/C reserved for C"
         ],
         "strict_admission": "rejected",
         "timed_registers": 8,
-        "unattested": ["complete configuration and effective constraint ownership"],
+        "unattested": ["complete configuration and effective constraint ownership", "physical ownership of duplicated route listings without sink fabric endpoints"],
+        "unattributed_route_listings": {
+          "c_ce": {
+            "reported_nodes": ["CLBLL_L_X2Y4/CLBLL_LL_A6", "INT_L_X2Y4/IMUX_L4", "INT_L_X2Y4/VCC_WIRE"],
+            "reported_pips": ["CLBLL_L_X2Y4/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6", "INT_L_X2Y4/INT_L.VCC_WIRE->>IMUX_L4"],
+            "same_report_as": ["b_ce", "u_a/<const1>"],
+            "sinks_without_fabric_nodes": ["c_capture/CE", "c_launch/CE"]
+          }
+        },
         "whs_ns": 0.198,
         "wns_ns": 8.239
       }
@@ -259,7 +265,7 @@
       "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
       "strict_admission": "rejected"
     },
-    "ownership_controls": {"bytes": 13197, "file": "task22/checkpoint-test.FBVf3XT9/verify/ownership.log", "sha256": "6bec68e30e65d409404dac74a6174e0c79656930b427466faf903851770c3cec"},
+    "ownership_controls": {"bytes": 13197, "file": "task22/ce-trace.Xrqhvn3V/audits/reservation-controls.log", "sha256": "6bec68e30e65d409404dac74a6174e0c79656930b427466faf903851770c3cec"},
     "prebound": {
       "continuation_log": {"bytes": 43942, "file": "task22/prebound.9N3wXAXv/continuation.log", "sha256": "da5410108ca9c82ff9a05044d8f5d65052b426836b119dc39f8c5e82de91a986"},
       "preparation_log": {"bytes": 24530, "file": "task22/prebound.9N3wXAXv/prepare.log", "sha256": "4c98d7f75e8c4d1d363787302ecffb7e8d37b51d34b1ddbdceca9fe8ae9eff24"},
@@ -290,11 +296,12 @@
             {"bytes": 10665, "file": "task22/prebound.9N3wXAXv/prebound-ab/utilization.rpt", "sha256": "fd24fea0114bef26a072c96f0b9fa9827726a53b795accb5653db233ed1d3902"}
           ],
           "attachments": {"unbound_taps": [], "unverified_branches": [], "verified_attachments": [["B", "AB", "attach", "INT_L_X2Y5/SS2BEG3"], ["B", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]},
-          "audit": {"bytes": 2781, "file": "task22/prebound.9N3wXAXv/audit-ab.json", "sha256": "e88ccc7840a996ce5ed4c7c789fe177e6f88990f893dd88e1a415403667229f5"},
+          "audit": {"bytes": 2820, "file": "task22/ce-trace.Xrqhvn3V/audits/prebound-ab.json", "sha256": "d4dc74d2bd6ee01624fea6c3cd9b532d2617ae5e69275af1781780afb9f362ee"},
           "candidate_checkpoint_sha256": "ba58548a0d2b0fa9fc0959581c27cb4f99fb8c8c05a0a20b65f1317d3d758c4f",
           "candidate_effective_xdc_sha256": "ec82ef14031dacbe75bd736296b2fd8671653f5d9ae1ff732214010ef4ea0754",
           "candidate_inventory_sha256": "30a8f54aaa57ef72058868f4e7febe26f0f89cd997ea1e65e6be83d966621824",
           "changed_cell_configuration": [],
+          "clock_enable_trace": {"bytes": 1915, "file": "task22/ce-trace.Xrqhvn3V/prebound-ab.tsv", "sha256": "9c8ba4df6906a8b5e6f83e35407f366fd7c156a974753d278ef8bb7c3c8125e1"},
           "drc_errors": 0,
           "elapsed_ms": 49825,
           "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
@@ -331,17 +338,18 @@
           "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
           "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 3}, "Slice Registers": {"capacity": 41600, "used": 6}},
           "route_errors": 0,
-          "routing_issues": [
-            "b_ce: newly uses node CLBLL_L_X2Y5/CLBLL_LL_A6 in protected site SLICE_X0Y5",
-            "b_ce: newly uses predecessor node CLBLL_L_X2Y5/CLBLL_LL_A6 from u_a/<const1>",
-            "b_ce: newly uses predecessor node INT_L_X2Y5/IMUX_L4 from u_a/<const1>",
-            "b_ce: newly uses predecessor node INT_L_X2Y5/VCC_WIRE from u_a/<const1>",
-            "b_ce: newly uses predecessor pip CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>",
-            "b_ce: newly uses predecessor pip INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>"
-          ],
+          "routing_issues": [],
           "strict_admission": "rejected",
           "timed_registers": 6,
-          "unattested": ["complete configuration and effective constraint ownership"],
+          "unattested": ["complete configuration and effective constraint ownership", "physical ownership of duplicated route listings without sink fabric endpoints"],
+          "unattributed_route_listings": {
+            "b_ce": {
+              "reported_nodes": ["CLBLL_L_X2Y5/CLBLL_LL_A6", "INT_L_X2Y5/IMUX_L4", "INT_L_X2Y5/VCC_WIRE"],
+              "reported_pips": ["CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6", "INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4"],
+              "same_report_as": ["u_a/<const1>"],
+              "sinks_without_fabric_nodes": ["b_capture/CE", "b_launch/CE"]
+            }
+          },
           "whs_ns": 0.238,
           "wns_ns": 8.239
         },
@@ -354,11 +362,12 @@
             {"bytes": 10666, "file": "task22/prebound.9N3wXAXv/prebound-abc/utilization.rpt", "sha256": "925ad0c2e251e3899bf9095e21fa113d86f2990ea1d559cae4f900624e5e01f4"}
           ],
           "attachments": {"unbound_taps": [], "unverified_branches": [], "verified_attachments": [["C", "BC", "attach", "INT_L_X2Y15/NN6BEG0"], ["C", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]},
-          "audit": {"bytes": 2634, "file": "task22/prebound.9N3wXAXv/audit-abc.json", "sha256": "4d14ec3cf2e03d68ee13601037f450e80d982f7f477c8cae8264cc1d83a55706"},
+          "audit": {"bytes": 2627, "file": "task22/ce-trace.Xrqhvn3V/audits/prebound-abc.json", "sha256": "098a80fcbdd9a3db51726f273777752d21212eca38d95cee5f1553d62142a393"},
           "candidate_checkpoint_sha256": "f892ef24c6d9124c0b0428f9b886bbf8cc5011cd2b37d5a89f769bd59b3a665b",
           "candidate_effective_xdc_sha256": "32fab8bbd551ea04d8561709eb660be56e51f1a50ce04ce634546a08ce39f1d4",
           "candidate_inventory_sha256": "501238fd3b03c1bdb4c71bc789b954df27df94bbd299f969d3b3adc310c11b0b",
           "changed_cell_configuration": [],
+          "clock_enable_trace": {"bytes": 2546, "file": "task22/ce-trace.Xrqhvn3V/prebound-abc.tsv", "sha256": "91e0bb593687246e763773ae915c5b99001ad90ac857682480284da2bdf9fcd2"},
           "drc_errors": 0,
           "elapsed_ms": 44448,
           "logical_contract_sha256": "74d55c799371b98021a20f1e56876e0730784fb84f30fb9819213350605c9602",
@@ -384,17 +393,18 @@
           "reservation_specimen_sha256": "8e010941c20405a8a43fa88d3a0fe8fbabd2163ec941c7763c66f217a86b3f0e",
           "resources": {"Block RAM Tile": {"capacity": 50, "used": 0}, "DSPs": {"capacity": 90, "used": 0}, "Slice LUTs": {"capacity": 20800, "used": 4}, "Slice Registers": {"capacity": 41600, "used": 8}},
           "route_errors": 0,
-          "routing_issues": [
-            "c_ce: newly uses node CLBLL_L_X2Y5/CLBLL_LL_A6 in protected site SLICE_X0Y5",
-            "c_ce: newly uses predecessor node CLBLL_L_X2Y5/CLBLL_LL_A6 from u_a/<const1>, u_b/<const1>",
-            "c_ce: newly uses predecessor node INT_L_X2Y5/IMUX_L4 from u_a/<const1>, u_b/<const1>",
-            "c_ce: newly uses predecessor node INT_L_X2Y5/VCC_WIRE from u_a/<const1>, u_b/<const1>",
-            "c_ce: newly uses predecessor pip CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6 from u_a/<const1>, u_b/<const1>",
-            "c_ce: newly uses predecessor pip INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4 from u_a/<const1>, u_b/<const1>"
-          ],
+          "routing_issues": [],
           "strict_admission": "rejected",
           "timed_registers": 8,
-          "unattested": ["complete configuration and effective constraint ownership"],
+          "unattested": ["complete configuration and effective constraint ownership", "physical ownership of duplicated route listings without sink fabric endpoints"],
+          "unattributed_route_listings": {
+            "c_ce": {
+              "reported_nodes": ["CLBLL_L_X2Y5/CLBLL_LL_A6", "INT_L_X2Y5/IMUX_L4", "INT_L_X2Y5/VCC_WIRE"],
+              "reported_pips": ["CLBLL_L_X2Y5/CLBLL_L.CLBLL_IMUX4->CLBLL_LL_A6", "INT_L_X2Y5/INT_L.VCC_WIRE->>IMUX_L4"],
+              "same_report_as": ["u_a/<const1>", "u_b/<const1>"],
+              "sinks_without_fabric_nodes": ["c_capture/CE", "c_launch/CE"]
+            }
+          },
           "whs_ns": 0.198,
           "wns_ns": 8.239
         }

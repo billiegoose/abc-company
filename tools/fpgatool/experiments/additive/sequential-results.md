@@ -131,18 +131,14 @@ temporarily clearing and restoring `DONT_TOUCH` on only the data and clock
 net segments let Vivado attach the new sinks and route both prefixes. ABC
 used the actual routed AB diagnostic checkpoint.
 
-The two conventional-parent candidates preserved all exported predecessor primitive
-placements, selected INIT/inversion properties, reported BEL pin mappings,
-and pre-existing PIP pairs. The audit still rejected both transitions.
-The exact pre-bound data taps were absent. Vivado attached additional
-resources outside the published grants and represented the new CE ties with
-routing resources also claimed by A's constant net, including
-`CLBLL_L_X2Y4/CLBLL_LL_A6` in A's owned slice. The lock and separate VCC
-instances did not enforce constant-resource isolation. A masked configuration
-comparison is also unavailable for these Vivado exports. A complete
-admission would need reserved branches at real predecessor taps, constant
-and whole-site isolation, and a configuration ownership audit with defined
-coverage.
+The two conventional-parent candidates preserved the exported predecessor
+primitive placements, selected INIT and inversion properties, BEL pin
+mappings, and pre-existing PIP pairs. Both failed admission because the
+declared data taps were absent and the data and clock additions used paths
+outside the published grants. The AB candidate also occupied A's reserved
+`SLICE_X1Y4`. Vivado listed the same fabric route for the new CE nets and
+the unchanged predecessor POWER net. Constant ownership remains unverified
+for these candidates.
 
 ### Verified prebound checkpoints
 
@@ -184,12 +180,28 @@ nodes and PIPs even when a branch fails verification.
 
 Vivado fully routed both prebound additions and implemented all four grants.
 The audit found no removed predecessor PIPs, moved cells or changes in the
-exported primitive configuration. It rejected both candidates because the
-new CE ties used predecessor-owned constant resources in
-`SLICE_X0Y5`. Both candidates pass setup, hold and native route checks.
-Strict admission also requires a complete configuration ownership audit.
-The prebound diagnostics establish that the recorded failure persists with
-valid boundary taps and the exact authorized data and clock extensions.
+exported primitive configuration. Both candidates pass setup, hold and
+native route checks. Strict admission remains rejected because the constant
+paths and complete configuration ownership are unverified.
+
+The clock-enable trace reopens each retained routed checkpoint and queries
+the native logical pin, BEL pin, fabric site pin and used site PIP:
+
+```sh
+"$vivado" -mode batch -source /fixture/trace-vivado-ce.tcl \
+  -log ce-trace.log -journal ce-trace.jou -tclargs "$checkpoint" ce-trace.tsv
+```
+
+Vivado identifies `b_ce` and `c_ce` as POWER nets. Each repeats the nodes
+and PIPs of A's unchanged POWER net in `SLICE_X0Y5`, including the fabric
+path to `CLBLL_LL_A6`. The new register CE pins have no exported fabric
+nodes. Their placed sites select the `1` input of `CEUSEDMUX`. The
+corresponding fabric CE site-pin nodes are absent from the duplicated
+listings. The export therefore supplies no end-to-end path from A's listed
+fabric route to a new CE sink. The audit records the duplicated listings
+and missing endpoints as an attribution gap. A configuration comparison
+with explicit constant-field ownership is still needed for strict
+admission.
 
 | Vivado operation | Wall time (s) | Setup WNS (ns) | Hold WHS (ns) | Timed FFs |
 | --- | ---: | ---: | ---: | ---: |

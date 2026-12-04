@@ -8,7 +8,7 @@ from pathlib import Path
 
 from attachment_audit import frozen_taps, reservations, verified_extensions
 from physical_inventory import vivado_inventory
-from transition_audit import placement_issues, routing_issues
+from transition_audit import placement_issues, routing_issues, unattributed_vivado_routes
 
 FIXTURE = Path(__file__).resolve().parent
 REGISTER_ALIASES = {
@@ -104,6 +104,10 @@ def audit(attempt, mode, prefix):
 
     old_parameters = configuration(directory / "cell-configuration.tsv")
     new_parameters = configuration(combined / "cell-configuration.tsv")
+    unattributed = unattributed_vivado_routes(before, after)
+    unattested = ["complete configuration and effective constraint ownership"]
+    if unattributed:
+        unattested.append("physical ownership of duplicated route listings without sink fabric endpoints")
     report.update(
         candidate_inventory_sha256=sha256(candidate).hexdigest(),
         candidate_effective_xdc_sha256=sha256((combined / "effective.xdc").read_bytes()).hexdigest(),
@@ -113,8 +117,10 @@ def audit(attempt, mode, prefix):
                                           if new_parameters.get(name) != value),
         attachments=attachment_report,
         old_net_pip_changes=describe_paths(before, after),
-        routing_issues=list(routing_issues(before, after, old_cells, new_cells, layer, active, extensions)),
-        unattested=["complete configuration and effective constraint ownership"],
+        routing_issues=list(routing_issues(before, after, old_cells, new_cells, layer, active, extensions,
+                                          unattributed=unattributed)),
+        unattributed_route_listings=unattributed,
+        unattested=unattested,
     )
     if (directory / "routed.dcp").exists():
         report["candidate_checkpoint_sha256"] = sha256((directory / "routed.dcp").read_bytes()).hexdigest()

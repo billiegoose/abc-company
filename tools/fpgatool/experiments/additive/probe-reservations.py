@@ -10,7 +10,10 @@ from pathlib import Path
 from attachment_audit import frozen_taps, reservations, verified_extensions, verify_crossing
 from openxc7_resources import ChipResources
 from physical_inventory import openxc7_inventory, vivado_inventory
-from transition_audit import placement_issues, protected_routing_sites, routing_issues, site_cells, stable_cells
+from transition_audit import (
+    placement_issues, protected_routing_sites, routing_issues, site_cells, stable_cells,
+    unattributed_vivado_routes,
+)
 
 
 def verified_bytes(path, digest):
@@ -125,7 +128,11 @@ def audit_transition(contract, manifest, sequence, projection, transition, extra
     issues = missing + issues
     old_cells, new_cells = (stable_cells(contract, design) for design in (parent, candidate))
     issues.extend(placement_issues(parent, candidate, old_cells, new_cells, layer, occupied, active_reservations))
-    issues.extend(routing_issues(parent, candidate, old_cells, new_cells, layer, active_reservations, extensions))
+    unattributed = {} if parent.chip else unattributed_vivado_routes(parent, candidate)
+    issues.extend(f"{name}: physical ownership unverified for a duplicated route listing without sink fabric nodes"
+                  for name in unattributed)
+    issues.extend(routing_issues(parent, candidate, old_cells, new_cells, layer, active_reservations, extensions,
+                                 unattributed=unattributed))
     protected_sites = protected_routing_sites(occupied, active_reservations, layer)
     for claim in extra_claims:
         reason = claim_failure(claim, layer, occupied, active_reservations, verified_taps, candidate_resources)
