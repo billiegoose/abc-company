@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "status": "physical reservation specimen",
+  "backend": "openxc7",
+  "part": "xc7a35tcpg236-1",
+  "seed": 1,
+  "owned_sites": {
+    "A": [
+      "SLICE_X0Y4",
+      "IOB_X0Y3",
+      "IOB_X1Y26",
+      "BUFGCTRL_X0Y0"
+    ],
+    "B": [
+      "SLICE_X0Y6",
+      "SLICE_X0Y13",
+      "IOB_X0Y43"
+    ],
+    "C": [
+      "SLICE_X0Y31",
+      "IOB_X0Y20"
+    ]
+  },
+  "bindings": [
+    {
+      "net": "AB",
+      "owner": "A",
+      "consumer": "B",
+      "tap_wire": "X11Y151/LOGIC_OUTS_L7",
+      "branch": [
+        {
+          "wire": "SITEWIRE/SLICE_X0Y6/D5FFMUX_OUT",
+          "pip": "X10Y149/SLICE_X0Y0.D5FFMUX_OUT/SLICE_X0Y0.DX"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y6/DX",
+          "pip": "X10Y149/SLICE_X0Y0.DX/CLBLL_LL_DX"
+        },
+        {
+          "wire": "X10Y149/CLBLL_LL_DX",
+          "pip": "X10Y149/CLBLL_LL_DX/CLBLL_BYP6"
+        },
+        {
+          "wire": "X11Y149/BYP_ALT6",
+          "pip": "X11Y149/BYP_ALT6/NN2END3"
+        },
+        {
+          "wire": "X11Y149/BYP_L6",
+          "pip": "X11Y149/BYP_L6/BYP_ALT6"
+        },
+        {
+          "wire": "X11Y149/NN2END3",
+          "pip": "X11Y151/NN2BEG3/LOGIC_OUTS_L7"
+        }
+      ],
+      "sinks": [
+        "SLICE_X0Y6/D5FF.D"
+      ],
+      "physical_net": "u_a.data_out"
+    },
+    {
+      "net": "BC",
+      "owner": "B",
+      "consumer": "C",
+      "tap_wire": "X11Y129/NN6BEG2",
+      "branch": [
+        {
+          "wire": "SITEWIRE/SLICE_X0Y31/DFFMUX_OUT",
+          "pip": "X10Y123/SLICE_X0Y0.DFFMUX_OUT/SLICE_X0Y0.DX"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y31/DX",
+          "pip": "X10Y123/SLICE_X0Y0.DX/CLBLL_LL_DX"
+        },
+        {
+          "wire": "X10Y123/CLBLL_LL_DX",
+          "pip": "X10Y123/CLBLL_LL_DX/CLBLL_BYP6"
+        },
+        {
+          "wire": "X11Y122/FAN_ALT2",
+          "pip": "X11Y122/FAN_ALT2/NL1END1"
+        },
+        {
+          "wire": "X11Y122/FAN_BOUNCE2",
+          "pip": "X11Y122/FAN_BOUNCE2/FAN_ALT2"
+        },
+        {
+          "wire": "X11Y123/BYP_ALT6",
+          "pip": "X11Y123/BYP_ALT6/FAN_BOUNCE_S3_2"
+        },
+        {
+          "wire": "X11Y123/BYP_L6",
+          "pip": "X11Y123/BYP_L6/BYP_ALT6"
+        },
+        {
+          "wire": "X11Y123/NL1BEG1",
+          "pip": "X11Y123/NL1BEG1/NN6END2"
+        }
+      ],
+      "sinks": [
+        "SLICE_X0Y31/DFF.D"
+      ],
+      "physical_net": "u_b.data_out"
+    },
+    {
+      "net": "sys_clk",
+      "owner": "A",
+      "consumer": "B",
+      "tap_wire": "X12Y131/GCLK_B0",
+      "branch": [
+        {
+          "wire": "SITEWIRE/SLICE_X0Y13/CLK",
+          "pip": "X10Y142/SLICE_X0Y0.CLK/CLBLL_LL_CLK"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y13/CLKINV_OUT",
+          "pip": "X10Y142/SLICE_X0Y0.CLKINV_OUT/SLICE_X0Y0.CLK"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y6/CLK",
+          "pip": "X10Y149/SLICE_X0Y0.CLK/CLBLL_LL_CLK"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y6/CLKINV_OUT",
+          "pip": "X10Y149/SLICE_X0Y0.CLKINV_OUT/SLICE_X0Y0.CLK"
+        },
+        {
+          "wire": "X10Y142/CLBLL_LL_CLK",
+          "pip": "X10Y142/CLBLL_LL_CLK/CLBLL_CLK1"
+        },
+        {
+          "wire": "X10Y149/CLBLL_LL_CLK",
+          "pip": "X10Y149/CLBLL_LL_CLK/CLBLL_CLK1"
+        },
+        {
+          "wire": "X11Y142/CLK_L1",
+          "pip": "X11Y142/CLK_L1/GCLK_L_B0"
+        },
+        {
+          "wire": "X11Y142/GCLK_L_B0",
+          "pip": "X12Y142/GCLK_B0_WEST/GCLK_B0"
+        },
+        {
+          "wire": "X11Y149/CLK_L1",
+          "pip": "X11Y149/CLK_L1/GCLK_L_B0"
+        },
+        {
+          "wire": "X11Y149/GCLK_L_B0",
+          "pip": "X12Y149/GCLK_B0_WEST/GCLK_B0"
+        }
+      ],
+      "sinks": [
+        "SLICE_X0Y6/D5FF.CK",
+        "SLICE_X0Y13/A5FF.CK"
+      ],
+      "physical_net": "u_a.clk"
+    },
+    {
+      "net": "sys_clk",
+      "owner": "A",
+      "consumer": "C",
+      "tap_wire": "X1Y130/HCLK_IOI_CK_BUFHCLK0",
+      "branch": [
+        {
+          "wire": "SITEWIRE/SLICE_X0Y31/CLK",
+          "pip": "X10Y123/SLICE_X0Y0.CLK/CLBLL_LL_CLK"
+        },
+        {
+          "wire": "SITEWIRE/SLICE_X0Y31/CLKINV_OUT",
+          "pip": "X10Y123/SLICE_X0Y0.CLKINV_OUT/SLICE_X0Y0.CLK"
+        },
+        {
+          "wire": "X10Y123/CLBLL_LL_CLK",
+          "pip": "X10Y123/CLBLL_LL_CLK/CLBLL_CLK1"
+        },
+        {
+          "wire": "X11Y123/CLK_L1",
+          "pip": "X11Y123/CLK_L1/GCLK_L_B0"
+        },
+        {
+          "wire": "X11Y123/GCLK_L_B0",
+          "pip": "X12Y123/GCLK_B0_WEST/GCLK_B0"
+        },
+        {
+          "wire": "X12Y105/GCLK_B0",
+          "pip": "X12Y130/HCLK_LEAF_CLK_B_TOP0/HCLK_CK_BUFHCLK0"
+        }
+      ],
+      "sinks": [
+        "SLICE_X0Y31/DFF.CK",
+        "SLICE_X0Y31/A5FF.CK"
+      ],
+      "physical_net": "u_a.clk"
+    }
+  ],
+  "wire_kind": "wire",
+  "reference_sha256": "c0749645c4195f4831ee8155f94ce8fcb3ac7d2ef46245100d5bbaa6b5fe477f",
+  "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760",
+  "constids_sha256": "bd36b4f45e8be47bdc75873ff3231c9c4cf90def2c861abb569495e5fe149890",
+  "sequence_export_sha256": {
+    "A": "dd6477fb054860ce147249c235afd07c207d391fd49acb45f05ca18ebdf06f19",
+    "AB": "a9eba5b14dc42d773ba14b5cf6188163686638af2f951279627ba953660eb1ed",
+    "ABC": "c0749645c4195f4831ee8155f94ce8fcb3ac7d2ef46245100d5bbaa6b5fe477f"
+  }
+}
