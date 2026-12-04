@@ -291,6 +291,14 @@ tools/fpgatool/.venv/bin/python projects/raster-engine/scripts/vivado-benchmark/
   --file-size-mib 512 --guest-native-workdir
 ```
 
+The final software checks passed 50 tests in the pinned simulation
+environment (16 Vivado adapter, nine raster target and 25 acceptance tests).
+Python syntax, Tcl completeness and Git whitespace checks also passed.
+The Podman VM is stopped with its original six vCPUs and 8 GiB RAM.
+The capacity lease was released after the builds and tests stopped.
+Final host availability was 72.06 GB. The shared evidence directory
+occupies 1.50 GB of allocated storage.
+
 Keep OpenXC7 as the production raster backend. Vivado remains a secondary
 implementation and timing investigation. A production Vivado result
 requires a returned routed checkpoint, complete STA coverage review,
