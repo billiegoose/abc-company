@@ -11,21 +11,7 @@ set fp [open $version_file {WRONLY CREAT EXCL}]
 puts $fp [version]
 close $fp
 
-proc physical_inventory {path} {
-    set fp [open $path w]
-    foreach cell [lsort [get_cells -hier -filter {IS_PRIMITIVE && LOC != ""}]] {
-        puts $fp [join [list cell $cell {*}[lmap field {
-            REF_NAME LOC BEL IS_LOC_FIXED IS_BEL_FIXED
-        } {get_property $field $cell}]] "\t"]
-    }
-    foreach net [lsort [get_nets -hier -top_net_of_hierarchical_group -filter {ROUTE_STATUS == ROUTED}]] {
-        puts $fp [join [list net $net [get_property IS_ROUTE_FIXED $net] \
-            [lsort [get_nodes -quiet -of_objects $net]] \
-            [lsort [get_pips -quiet -of_objects $net]] \
-            [lsort [get_pins -quiet -leaf -of_objects $net]]] "\t"]
-    }
-    close $fp
-}
+source [file join $fixture vivado-inventory.tcl]
 
 switch -- $mode {
     "" { set tops {a ab abc} }

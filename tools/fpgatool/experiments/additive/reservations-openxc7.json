@@ -159,7 +159,7 @@
       "net": "sys_clk",
       "owner": "A",
       "consumer": "C",
-      "tap_wire": "X60Y130/CLK_HROW_CK_HCLK_OUT_L0",
+      "tap_wire": "X1Y130/HCLK_IOI_CK_BUFHCLK0",
       "branch": [
         {
           "wire": "SITEWIRE/SLICE_X0Y31/CLK",
@@ -195,5 +195,10 @@
   ],
   "wire_kind": "wire",
   "reference_sha256": "c0749645c4195f4831ee8155f94ce8fcb3ac7d2ef46245100d5bbaa6b5fe477f",
-  "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760"
+  "chipdb_sha256": "ec876fe0eb87f977a4d5781c5ae9dc03fadc3072f83bd89d31346485b78bc760",
+  "parent_export_sha256": {
+    "A": "dd6477fb054860ce147249c235afd07c207d391fd49acb45f05ca18ebdf06f19",
+    "AB": "a9eba5b14dc42d773ba14b5cf6188163686638af2f951279627ba953660eb1ed"
+  },
+  "constids_sha256": "bd36b4f45e8be47bdc75873ff3231c9c4cf90def2c861abb569495e5fe149890"
 }

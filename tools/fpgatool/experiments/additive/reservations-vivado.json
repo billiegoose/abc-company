@@ -4,7 +4,7 @@
   "backend": "vivado",
   "part": "xc7a35tcpg236-1",
   "wire_kind": "node",
-  "reference_sha256": "9ad64138f0a4546131ce5642eebba5f255fedd776039d8c1de2f416909f0da44",
+  "reference_sha256": "a6a3c13ba3a0b00155de262a63f330ad29575964e5e22c5053c2acd6fac08ac9",
   "vivado_build": "2024.2 SW Build 5239630, SharedData Build 5239561",
   "device_file_sha256": {
     "xc7a35t.dxc": "a31109f1d3f267c291f886b44224e22f4caa1632a03b10d25106f10108c6b096",
@@ -176,5 +176,9 @@
         }
       ]
     }
-  ]
+  ],
+  "parent_export_sha256": {
+    "A": "000116266ff929c5bc104df4b5b618185a8415ae6072f5fc6002830947b9e9a6",
+    "AB": "6912ff1430ee2d4d871e38f7defaf21d902a82a5fb297898bfec44cebc156557"
+  }
 }
