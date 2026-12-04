@@ -95,7 +95,7 @@ qualification records identify and validate the native transcripts.
 
 | Target | Bitstream SHA-256 | Physical status |
 |---|---|---|
-| uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | Pending operator authorization |
+| uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | Passed on Basys 3 |
 | led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | Pending operator authorization |
 | mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | Pending operator authorization |
 | kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | Pending operator authorization |
@@ -123,14 +123,27 @@ in `task11/capacity.json` and `task11/capacity-inventory.tsv`.
 
 ## Physical disposition
 
-All six targets are pending physical qualification. The approval request
-specified the exact artifacts, UART port, stimulus and final SRAM state.
-The ntfy service accepted publication as `FLv4KewGXMeE`. The APPLEPIE
-broker reported authorization disabled while the request was pending.
-There is no physical session record for these artifacts.
+The approval request identified the exact artifacts, UART port, stimulus,
+and final SRAM state. ntfy accepted the original request as `FLv4KewGXMeE`.
+The operator approved UART Echo only and enabled APPLEPIE after the broker
+authorization request (`kX4rPkdcPitu`).
 
-The operator review is retained as `task11/board-review.md`. It proposes a
-60-second automated UART session and up to 540 seconds for the interactive
-batch, ending with Blink. Run the approved plan with `./fpga qualify-physical`
-and the shared lease. Use the recorded clean source revision when promoting
-the exact software and physical evidence.
+UART Echo passed on December 4, 2026 from 14:52:20.560518 to
+14:52:25.899161 UTC, within its 60-second authorization. The shared APPLEPIE
+operation and `basys3.lock` covered device detection, the volatile load and
+the UART assertion. Detection verified XC7A35T IDCODE `0x0362d093` on adapter
+`210183735787`, and the programmer reported configuration DONE. The runner
+sent and received exactly `414e414e4121` (`ANANA!`) at 115200 baud, 8-N-1.
+The initial SRAM configuration was unknown. As approved, the tested UART
+Echo image was left running in SRAM. APPLEPIE accepted check-in and the
+shared board lock was released.
+
+Preserve `physical-qualification/basys3/batch_20261204_145220_9ad726ba2ee74370adde286c9a5d1d12/`
+with the UART Echo build and software qualification. Its `physical.json`
+SHA-256 is `aed3e6c2f09ba425e4f79dd66504ed2efe19c74d395a2086b1a2e4f21bd14a61`.
+The runner retained the authorization, programmed snapshot and device
+transcripts in that directory. [Promoted UART Echo baseline](../../tools/fpgatool/targets/uart-echo/baselines/fpgatool_uart_echo_20261204_044324_ddbc81921c34454b83667bf97f00386a.json)
+
+The five interactive targets remain pending operator authorization and
+observations. The proposed batch in `task11/board-review.md` allows up to
+540 seconds and ends with Blink.
