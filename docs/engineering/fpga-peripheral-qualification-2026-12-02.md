@@ -79,9 +79,13 @@ operator's actual observations and the agreed final state.
 | Fault reporter | Observe the dark display after fresh configuration without pressing center. Set SW15–SW0 to `0xABCD`, then press and release center. Check all four digits and inactive decimal points. Set `0x1234` and press center again. Confirm the original code persists. |
 
 The automatic UART assertions retain the transmitted and received bytes.
-Front-panel controls and the live VGA observations require the operator.
-The APPLEPIE broker provides exclusive access. The available still-image
-capture has no cadence or multiplexed-display measurement for these tests.
+The operator exercises the front-panel controls and observes live VGA output.
+APPLEPIE provides exclusive access and can independently observe Blink's LED states.
+For future Blink runs, the operator approved using APPLEPIE Board camera
+observations. Identify LD0 in the current framing and retain verified
+captures across several cycles. To check the approximately 1 Hz cadence,
+sample fast enough to observe both half-cycles and retain timestamps precise
+enough to bound consecutive transitions.
 
 ## Exact retained artifacts
 
@@ -96,11 +100,11 @@ qualification records identify and validate the native transcripts.
 | Target | Bitstream SHA-256 | Physical status |
 |---|---|---|
 | uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | Passed on Basys 3 |
-| led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | Pending operator authorization |
-| mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | Pending operator authorization |
-| kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | Pending operator authorization |
-| fault-reporter-demo | `527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053` | Pending operator authorization |
-| blink | `31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f` | Pending operator authorization |
+| led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | Passed on Basys 3 |
+| mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | Failed visible cursor-edge check |
+| kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | Passed on Basys 3 |
+| fault-reporter-demo | `527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053` | Passed on Basys 3 |
+| blink | `31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f` | Passed on Basys 3 |
 
 - `uart-echo` build `basys3/fpgatool_uart_echo_20261204_044324_3e295a3e33714d3289f9ba38d4e3dd75/build-manifest.json`
   and software qualification `qualification/basys3/fpgatool_uart_echo_20261204_044324_ddbc81921c34454b83667bf97f00386a/qualification.json`.
@@ -144,6 +148,50 @@ SHA-256 is `aed3e6c2f09ba425e4f79dd66504ed2efe19c74d395a2086b1a2e4f21bd14a61`.
 The runner retained the authorization, programmed snapshot and device
 transcripts in that directory. [Promoted UART Echo baseline](../../tools/fpgatool/targets/uart-echo/baselines/fpgatool_uart_echo_20261204_044324_ddbc81921c34454b83667bf97f00386a.json)
 
-The five interactive targets remain pending operator authorization and
-observations. The proposed batch in `task11/board-review.md` allows up to
-540 seconds and ends with Blink.
+### Interactive qualification
+
+The operator approved the 540-second plan on adapter `210183735787`. At
+the start the operator saw a blank VGA screen and LD0 and LD5 illuminated.
+They connected the mouse for the VGA checks. The programmer identified the
+XC7A35T and confirmed configuration DONE for each load. Both sessions used
+the shared APPLEPIE operation and `basys3.lock`.
+
+| Target | Observed result |
+|---|---|
+| LED Chaser | The operator confirmed the moving LED and segment, all 16 switch checks, direction, speed, and center pause/resume. [Promoted baseline](../../tools/fpgatool/targets/led-chaser/baselines/fpgatool_led_chaser_20261204_043915_5a19256c112940d0acda20b185da4449.json) |
+| Mouse Demo | Movement and buttons worked. The operator estimated the cursor center traveled two pixels beyond the visible right edge and one pixel beyond the visible top edge. The physical edge gate failed and the cause remains unverified. The native tests still pass coordinate clamping. |
+| Kitchen Sink | The runner received all six `ANANA!` bytes in order at 115200 baud, 8-N-1. The operator confirmed the front-panel controls and reported the 1080p pattern and cursor checks appeared pixel-perfect, including at the edges. [Promoted baseline](../../tools/fpgatool/targets/kitchen-sink-demo/baselines/fpgatool_kitchen_sink_demo_20261204_045059_6caa62165c274331adecf1ae7b72ab54.json) |
+| Fault Reporter | On the fresh authorized load, the operator confirmed startup blanking, the first `AbCd` capture, retention after the second `0x1234` input, and all decimal points off. [Promoted baseline](../../tools/fpgatool/targets/fault-reporter-demo/baselines/fpgatool_fault_reporter_demo_20261204_050017_398be63fcf224088bef562b8e95bae8d.json) |
+| Blink | The operator confirmed LD0 blinked about once per second while the other user LEDs and seven-segment display stayed dark. [Promoted baseline](../../tools/fpgatool/targets/blink/baselines/fpgatool_blink_20261204_050937_087a283ef3eb4b4e837825c3ebe7b8c3.json) |
+
+The first session ran from 20:13:12 to 20:22:10 UTC on December 4. The
+window closed during Fault Reporter and left its verified SRAM image
+running. The operator's first confirmation of blank startup and sticky
+`AbCd` arrived after check-in. The operator authorized a fresh 240-second
+session for Fault Reporter and Blink. That session ran from 20:24:48 to
+20:27:22 UTC and recorded both passing observations within the window.
+Blink remained running in SRAM as agreed. The broker accepted check-in
+and released the shared board lock.
+
+Preserve both exact-artifact session directories under
+`physical-qualification/basys3/`:
+
+| Session directory | `physical.json` SHA-256 |
+|---|---|
+| `batch_20261204_201312_d06ac2d53e3f498483fff3bf6c89e2ff` | `655b9988bd890420ff8f2023af184810511e8c77bb60b6361624f6bc7618da34` |
+| `batch_20261204_202448_a4eac21835c2496ba94f0f5b68c8e311` | `acce9b31740d88b9077621a4fc400690728c253341a91ff849d0c050fd284367` |
+
+### Blink camera cross-check
+
+Immediately afterward, the operator authorized Board camera observation.
+A separate APPLEPIE checkout took six verified 1920×1080 JPEGs while the
+qualified Blink image was still running, then checked in. LD0 alternated
+on and off across all six. The LD0 patch's mean 8-bit luminance was about
+250 when lit and 110 when dark. A steady indicator stayed near 255 in
+all six frames. The operator's live confirmation supplies the frequency
+check for this baseline.
+
+Preserve `task11/blink-board-camera/` with the session. It contains the
+original frames, capture receipts, measured image regions, and the state
+measurements in `ld0-observation.json` (SHA-256
+`9125292bc910fe43e5456b40b9fefe288ec44f9dc8a7cd91fabc4aa5251377f9`).
