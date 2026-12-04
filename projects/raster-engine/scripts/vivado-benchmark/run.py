@@ -67,6 +67,7 @@ def main():
     parser.add_argument("--batch-seconds", type=int, default=600)
     parser.add_argument("--memory-gib", type=int, default=4)
     parser.add_argument("--file-size-mib", type=int, default=32)
+    parser.add_argument("--synthesis-threads", type=int, choices=range(1, 5), default=4)
     parser.add_argument("--workspace", type=Path, default=here.parents[3])
     args = parser.parse_args()
     if min(args.batch_seconds, args.memory_gib, args.file_size_mib) < 1:
@@ -106,7 +107,7 @@ def main():
         "source_input_sha256": upstream["source"]["input_sha256"],
         "staged_source_sha256": upstream["staged_source"]["sha256"], "elapsed_seconds": elapsed,
         "status": "failed", "batch_seconds": args.batch_seconds, "memory_gib": args.memory_gib,
-        "file_size_mib": args.file_size_mib,
+        "file_size_mib": args.file_size_mib, "synthesis_threads": args.synthesis_threads,
     }
 
     @contextmanager
@@ -159,6 +160,9 @@ def main():
                         row["compatibility"] = "MMCM decimal generics typed as real"
                     row["staged"] = file_identity(copy, guest.staged)
                     rows.append(row)
+                settings = guest.staged / "settings.tcl"
+                settings.write_text(f"set synthesis_threads {args.synthesis_threads}\n")
+                rows.append({"staged": file_identity(settings, guest.staged)})
                 manifest["inputs"] = rows
                 rtl = [row["original"] for row in rows if row["staged"]["path"].endswith(".vhd")]
                 manifest["rtl_sha256"] = digest(sorted(rtl, key=lambda row: row["path"]))

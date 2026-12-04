@@ -76,7 +76,8 @@ proc implementation {} {
     if {[version -short] ne "2024.2" || [llength [get_parts -quiet $part]] != 1} {
         error "Vivado 2024.2 and $part are required"
     }
-    set_param general.maxThreads 4
+    source settings.tcl
+    set_param general.maxThreads $synthesis_threads
     set stream [open version.txt w]
     puts $stream [version]
     close $stream
@@ -85,6 +86,7 @@ proc implementation {} {
         read_xdc clocks.xdc
     }
     phase synthesize { synth_design -top top -part $part }
+    set_param general.maxThreads 4
     phase synth-report {
         report_utilization -file synth-utilization.rpt
         write_checkpoint synth.dcp
