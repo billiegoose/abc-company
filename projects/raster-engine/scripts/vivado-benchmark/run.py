@@ -72,6 +72,8 @@ def guest_workdir(guest, phase, enabled):
             with phase('collect'):
                 guest.collect(REPORTS)
         return
+    from vivado_backend import check_storage, transfer_bytes
+
     guest.check_guest_storage('/var/tmp', 2 * 1024**3)
     directory = guest.machine('mktemp', '-d', '/var/tmp/abc-raster-benchmark.XXXXXXXX',
                               capture_output=True, text=True).stdout.strip()
@@ -86,6 +88,16 @@ def guest_workdir(guest, phase, enabled):
         yield directory
     finally:
         try:
+            with phase('admit-report-transfer'):
+                sizes = guest.machine('sh', '-ec',
+                                      'cd "$1"; shift; for name do '
+                                      'if test -f "$name" && ! test -L "$name"; then '
+                                      'stat -c %s -- "$name"; fi; done',
+                                      'measure-reports', directory, *REPORTS,
+                                      capture_output=True, text=True).stdout.splitlines()
+                if len(sizes) > len(REPORTS) or any(not re.fullmatch(r'[0-9]+', size) for size in sizes):
+                    raise ValueError('invalid Vivado guest report sizes')
+                check_storage(guest.reservation, transfer_bytes(map(int, sizes)), guest.staged)
             with phase('copy-from-guest'):
                 guest.machine('sh', '-ec',
                               'src=$1; out=$2; shift 2; for name do '

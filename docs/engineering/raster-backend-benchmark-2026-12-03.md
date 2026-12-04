@@ -235,6 +235,18 @@ widths. The independent route totaled 43 RAMB18-equivalents, versus 44
 for OpenXC7. All 32 Vivado package pins agreed with the Basys 3 map and
 LVCMOS33, including the pull-up on QSPI DQ1 at D19.
 
+The retained `drc.rpt` reports RPBF-3 for incomplete input/output
+buffering on `QspiDQ1[0]`. The shared QSPI wrapper declares the pad as
+bidirectional. In this raster recipe, the startup SPI and USER1 flash
+bridge sample DQ1 as MISO, and the scene and font reader samples it as one
+of four data lanes. Each of those paths keeps the FPGA's DQ1 output
+released. A Vivado 2024.2 audit of the retained routed checkpoint found
+one `IBUF` on D19 with the pull-up enabled. Its output feeds the startup
+SPI receiver, the scene/font reader and the USER1 bridge. The pad has no
+output driver. That matches this recipe's DQ1 use and explains RPBF-3 on
+the bidirectional port. The connectivity and DRC reports are retained
+under `review2-dq1-20261204T155002Z`.
+
 | Clock | Requirement | OpenXC7 routed setup | OpenXC7 modeled hold | Vivado intra-clock setup / hold |
 | --- | ---: | ---: | --- | ---: |
 | Pixel | 148.5 MHz | 183.722 MHz Fmax | Covered | +1.372 / +0.117 ns |
@@ -391,10 +403,13 @@ tools/fpgatool/.venv/bin/python projects/raster-engine/scripts/vivado-benchmark/
   --file-size-mib 512 --synthesis-threads 1 --flatten-hierarchy full --guest-native-workdir
 ```
 
-If guest-native report collection fails, the attempt's `guest-recovery.txt`
-identifies the retained directory inside the Podman VM. Recover files from
-that directory before removing it. The driver deletes guest scratch after
-report copies have reached their final host paths.
+Before copying guest-native reports, the driver measures the selected
+files and checks their sizes plus allocation overhead against the remaining
+host reservation and free-space floor. If admission or collection fails,
+the attempt's `guest-recovery.txt` identifies the retained directory in the
+Podman VM. Recover its files with sufficient host space before removing it.
+The driver deletes guest scratch after report copies have reached their
+final host paths.
 
 The final software checks passed 50 tests in the pinned simulation
 environment (16 Vivado adapter, nine raster target and 25 acceptance tests).
@@ -413,9 +428,15 @@ both USER2 clocks matched the Intra Clock Table. The board and USER1
 clocks returned `no_paths`. The replay TSV and logs are retained under
 `review1-clock-scope-20261204T154157Z`. The TSV SHA-256 is
 `8f62b433373d28c5e177054384f33cbd7f90961e8e2e292ee8171563d7e4f24f`.
+The second review passed all 20 pinned Vivado tests, including a rejected
+report transfer after a batch exhausted its reservation. The DQ1 audit
+also exercised successful guest measurement, admission and collection.
 
 Keep OpenXC7 as the production raster backend. Vivado remains a secondary
-implementation and timing investigation. The next qualification gate is
-reviewing the JTAG crossings and closing setup with reviewed constraints.
-A passing routed candidate would then need an authorized cold VGA and live
-scene/font replacement trial on the exact packed artifact.
+implementation and timing investigation. Before a board trial, review the
+JTAG crossings and close setup with reviewed constraints. On the exact
+candidate, verify that D19 retains its pull-up, provides an input path to
+the scene/font reader and USER1 flash bridge, and stays undriven by the FPGA.
+Resolve any remaining RPBF-3 warning against that evidence. A passing routed
+candidate would then need an authorized cold VGA and live scene/font
+replacement trial on the exact packed artifact.
