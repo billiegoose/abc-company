@@ -83,3 +83,54 @@ The production raster build retains its qualified OpenXC7 constraints,
 timing model and recipe. Promoting any Vivado raster candidate requires
 its own setup, hold, pin and resource checks followed by authorized
 physical qualification of that exact artifact.
+
+## MacBook verification on December 4, 2026
+
+The six clean attempts used ANANA source
+`ee114c54f68ce8604831e5f82ae69ff3174758fc` and PipelineC
+`b5a81c92f22ae613ffb1bfcad30db7410922f2c7`. Vivado used 2024.2 SW build
+5239630 in the existing x86-64 Podman machine. Both fixed-register and both
+timing-driven attempts passed the same 512-cycle GHDL fixture. Each verified
+all 29 routed pins, fit the device, and reported zero hold violations.
+
+| Backend | Sweep at zero added mix stages | Chosen mix latency | Confirmation | Final timing on the board profile |
+| --- | ---: | ---: | ---: | --- |
+| OpenXC7 | 70.25 MHz | 2 cycles | 146.86 MHz | 162.34 MHz modeled, zero reported hold violations |
+| Vivado | 78.86 MHz | 1 cycle | 127.53 MHz | +1.896 ns setup, +0.155 ns hold |
+
+Both builds re-elaborated the design from the initial zero-stage guess.
+The fixture verified the changed latency in the main datapath and its explicit
+reference delay. The independent fixed `AUTO_PIPELINE` stayed at two cycles,
+and both builds scheduled the `AUTO_FSM` at three cycles. The area
+optimizer selected mux factoring. The delay optimizer kept the original
+candidate for this function.
+
+Vivado's `pipelinec/top/vivado_7091307d.log` measured the first sweep
+candidate, and `vivado_f800b5ad.log` measured the confirmation candidate.
+The compiler's `elaborate.log` records the timing-driven decision to grow
+the pipeline, re-elaboration, and the successful confirmation. The native
+elaboration phase took about 1,041 seconds on Vivado and 190 seconds on
+OpenXC7 for this fixture. Those figures include characterization and
+confirmation and apply to these runs.
+
+The host supervisor stopped during the Vivado sweep. The same bounded Podman
+container continued and exited successfully. Recovery matched the attached
+log prefix against the Podman console, verified the exit status and source
+identity, then ran the standard RTL, implementation and packing functions.
+The original manifest snapshot, full console, and exit status are retained
+alongside the completed attempt.
+
+Both Blink recipes rebuilt successfully. The retained-evidence verifier
+recomputed implementation acceptance and checked the exact bitstream of
+each of the six builds. The compact evidence copy is under
+`~/.local/share/abc-company/fpga/evidence/pypeline-backend-parity-task46/`.
+Its `summary.json` identifies the original attempt directories and the
+SHA-256 of each manifest and bitstream. The swept manifests have SHA-256
+`53a875b48de1854946462f6f9d5ae63ce70545346ec50ff6cb20b5610cc0b266`
+(OpenXC7) and
+`9ce5dfc040086b2832bb50fe07c9a4dd345f452cb4b2c0877a39f8c23f8142ed`
+(Vivado).
+
+The full `./fpga test` run passed 445 Python tests and 12 Node.js tests, with
+five Darwin-only skips in the Linux container. All eight compression tests
+passed separately on the MacBook, including those five cases.
