@@ -80,12 +80,11 @@ operator's actual observations and the agreed final state.
 
 The automatic UART assertions retain the transmitted and received bytes.
 The operator exercises the front-panel controls and observes live VGA output.
-APPLEPIE provides exclusive access and can independently observe Blink's LED states.
-For future Blink runs, the operator approved using APPLEPIE Board camera
-observations. Identify LD0 in the current framing and retain verified
-captures across several cycles. To check the approximately 1 Hz cadence,
-sample fast enough to observe both half-cycles and retain timestamps precise
-enough to bound consecutive transitions.
+The current Blink recipe runs a bounded LD0 alternation assertion using
+authorized APPLEPIE Board camera captures under the load's shared checkout
+and board reservation. It retains human checks for the approximately 1 Hz
+cadence and for the dark user LEDs and display. Use the current framing to
+review the camera regions before authorizing a new attempt. [Camera authorization and evidence](../../tools/fpgatool/docs/qualification.md#physical-qualification)
 
 ## Exact retained artifacts
 
@@ -93,18 +92,20 @@ Paths are relative to `tools/fpgatool/build/` in Task #11 worktree
 `yardmaster-abc-company--38bca9c3d25fc2a1`. Preserve these build and
 qualification directories, their matching software matrix records, and
 the audit and test transcripts under `task11/`. The artifact digests are
-full-file SHA-256. Each manifest identifies the pinned toolchain, mapping
+full-file SHA-256. The configuration hashes cover the Xilinx .bit header’s
+2,192,012-byte data field (tag `e`). Preserve the original outputs until
+a fresh build reproduces the recorded payload. Each manifest identifies the pinned toolchain, mapping
 and routing reports, final configuration and exact bitstream. The
 qualification records identify and validate the native transcripts.
 
-| Target | Bitstream SHA-256 | Physical status |
-|---|---|---|
-| uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | Passed on Basys 3 |
-| led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | Passed on Basys 3 |
-| mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | Failed visible cursor-edge check |
-| kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | Passed on Basys 3 |
-| fault-reporter-demo | `527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053` | Passed on Basys 3 |
-| blink | `31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f` | Passed on Basys 3 |
+| Target | Bitstream SHA-256 | Configuration payload SHA-256 | Physical status |
+|---|---|---|---|
+| uart-echo | `a41da56e7c9c6a6bd902897187294eb3bf041125f20b22aead34c990dd4d036c` | `cd318f96d7105e5349fcf3d5241bfc9c96ffda7e1f07c453e649b897764c97f8` | Passed on Basys 3 |
+| led-chaser | `f7642ef6dabe34776b7fd1eb0677c1088b996505f3643c0601538ad6699a8ebd` | `dbd38ba06dde4e7dac6e3a79d6d1e8d11fe735a1cb7aaad4cdc2f6cb8c1754c5` | Passed on Basys 3 |
+| mouse-demo | `9b4b02451683fc6f305bab131587cc55a6a2b2d7c9cadee2ae76376c55f30a2a` | `ac8ea5a93c22dc483cba987bcaae415bc352109557749da19656862fc5bfdd9c` | Failed visible cursor-edge check |
+| kitchen-sink-demo | `03752365dca62ae3901bee401d43035063c772e9cc160889c622e3f0aa08b415` | `d80f60c8d79f8eeccd506244c1c469a42765b593b175a77321c42e37399c22b7` | Passed on Basys 3 |
+| fault-reporter-demo | `527df2f344983cd36a57cd780e625e0fba750c569b6051e813aafd7a15a14053` | `f9823e09a8dfb7da1d26baa2c2c12480a24cd1bff351215828342219e0a7c9dc` | Passed on Basys 3 |
+| blink | `31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f` | `724d179364c7d46c8369b8bb82f163c68a5315dbf96307c9e67b6ad98e82039e` | Passed on Basys 3 |
 
 - `uart-echo` build `basys3/fpgatool_uart_echo_20261204_044324_3e295a3e33714d3289f9ba38d4e3dd75/build-manifest.json`
   and software qualification `qualification/basys3/fpgatool_uart_echo_20261204_044324_ddbc81921c34454b83667bf97f00386a/qualification.json`.
@@ -190,6 +191,11 @@ on and off across all six. The LD0 patch's mean 8-bit luminance was about
 250 when lit and 110 when dark. A steady indicator stayed near 255 in
 all six frames. The operator's live confirmation supplies the frequency
 check for this baseline.
+
+The promoted Blink record uses the recipe at its original build revision.
+The later camera assertion was verified on retained frames and simulated
+qualification sessions. A fresh current-recipe run requires a new build
+record, an authorized load and camera scope.
 
 Preserve `task11/blink-board-camera/` with the session. It contains the
 original frames, capture receipts, measured image regions, and the state
