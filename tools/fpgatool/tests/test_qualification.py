@@ -19,6 +19,9 @@ import qualification_physical as p
 from build_manifest import file_identity, sha256
 from recipes import discover_recipes
 
+BOARD_CAMERA = {'role': 'board', 'size': [32, 16],
+                'ld0_region': [0, 0, 8, 8], 'reference_region': [16, 0, 24, 8]}
+
 
 class QualificationTests(unittest.TestCase):
     def setUp(self):
@@ -79,6 +82,22 @@ class QualificationTests(unittest.TestCase):
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
 
+    def test_kitchen_sink_uses_the_existing_uart_echo_adapter(self):
+        recipe = self.registry.resolve('fpgatool/kitchen-sink-demo')
+        test = next(test for test in recipe.physical_tests if test.assertion == 'uart-echo')
+        evidence = {'assertion': 'uart-echo', 'sent_hex': p.UART_PAYLOAD.hex(),
+                    'received_hex': p.UART_PAYLOAD.hex(), 'baud': p.UART_BAUD,
+                    'format': p.UART_FORMAT}
+        self.no_uart.side_effect = None
+        self.no_uart.return_value = (True, evidence)
+        self.assertEqual(p.run_test_assertion(recipe, test, 'ABC123', '/dev/cu.mock', 123),
+                         (True, evidence))
+        self.no_uart.assert_called_once_with('ABC123', '/dev/cu.mock', 123)
+        self.assertTrue(p.validate_test_assertion(recipe, test, evidence))
+        self.assertFalse(p.validate_test_assertion(recipe, test, dict(evidence, received_hex='00')))
+        with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+            p.validate_test_assertion(self.blink, test, evidence)
+
     def test_failed_behavior_does_not_stop_remaining_checks(self):
         attempts = []
         def run(t, r, name, directory):
@@ -110,8 +129,9 @@ class QualificationTests(unittest.TestCase):
 
     def test_empty_board_check_is_not_applicable(self):
         owner = 'a'*64
+        recipe = replace(self.blink, qualification=replace(self.blink.qualification, checks=()))
         with patch.object(q.targets, 'build_target', side_effect=ValueError('fail')) as builder:
-            _, data = q.qualify_one(tool, self.blink, capacity_owner_sha256=owner)
+            _, data = q.qualify_one(tool, recipe, capacity_owner_sha256=owner)
         self.assertEqual(builder.call_args.args[1].capacity_owner_sha256, owner)
         self.assertEqual(data['behavioral']['status'], 'not-applicable')
         self.assertEqual(data['physical']['tests']['blink-visible']['status'], 'pending')
@@ -142,7 +162,7 @@ class QualificationTests(unittest.TestCase):
         self.no_hardware.assert_not_called()
 
     def test_reject_destructive_unknown_and_missing_uart_port(self):
-        p.validate_plan(tool, self.blink, self.blink.physical_tests, 'ABC123', None)
+        p.validate_plan(tool, self.blink, self.blink.physical_tests, 'ABC123', None, board_camera=BOARD_CAMERA)
         p.validate_plan(tool, self.uart, self.uart.physical_tests, 'ABC123', '/dev/cu.mock')
         with self.assertRaisesRegex(q.QualificationError, 'flash'):
             p.validate_plan(tool, self.raster, self.raster.physical_tests, 'ABC123', None)
@@ -151,6 +171,38 @@ class QualificationTests(unittest.TestCase):
         with self.assertRaisesRegex(q.QualificationError, 'reviewed'):
             p.validate_plan(tool, self.sim, [], 'ABC123', None)
 
+    def test_six_peripheral_targets_have_reviewed_bounded_adapters(self):
+        names = ('blink', 'led-chaser', 'uart-echo', 'mouse-demo', 'kitchen-sink-demo', 'fault-reporter-demo')
+        for name in names:
+            with self.subTest(target=name):
+                recipe = self.registry.resolve('fpgatool/'+name)
+                uart = name in ('uart-echo', 'kitchen-sink-demo')
+                port = '/dev/cu.mock' if uart else None
+                board_camera = BOARD_CAMERA if name == 'blink' else None
+                self.assertTrue(recipe.qualification.checks)
+                for check in recipe.qualification.checks:
+                    self.assertEqual(checks.NATIVE[check][0], recipe.id)
+                    self.assertTrue(checks.native_ids(check))
+                self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-demo' else dict(board=100.0))
+                self.assertEqual(recipe.implementation.seed, 1)
+                self.assertEqual(recipe.implementation.timing_model, 'pinned-default')
+                self.assertEqual(sum(t.kind == 'automated' for t in recipe.physical_tests),
+                                 int(uart or board_camera is not None))
+                self.assertTrue(all(not t.destructive and not t.operations for t in recipe.physical_tests))
+                p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, board_camera=board_camera)
+                with self.assertRaisesRegex(q.QualificationError, 'physical entry'):
+                    p.validate_plan(tool, replace(recipe, entry=ROOT/'examples/flash_spi_write.py'), recipe.physical_tests, 'ABC123', port)
+                with self.assertRaisesRegex(q.QualificationError, 'flash register'):
+                    p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, flash_register_authorization=p.QUAD_ENABLE_SCOPE, authorize_flash_register=True)
+                if uart:
+                    with self.assertRaisesRegex(q.QualificationError, 'UART'):
+                        p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', None)
+                wrong = replace(recipe.physical_tests[0], kind='automated', assertion='unknown')
+                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+                    p.validate_plan(tool, recipe, [wrong], 'ABC123', port)
+        self.no_hardware.assert_not_called()
+        self.no_uart.assert_not_called()
+
     def test_unattended_vga_is_pending_and_not_loaded(self):
         plan = self.root/'plan.json';plan.write_text('{}')
         bit = self.root/'mock.bit';bit.write_bytes(b'mock')
@@ -158,7 +210,8 @@ class QualificationTests(unittest.TestCase):
         item = {'qualification_sha256':sha256(record),'bitstream_sha256':sha256(bit),'tests':['blink-visible'],'uart_port':None}
         data, review = self.review(self.blink,record,bit)
         item['firmware_review']=review
-        prepared = [(item,self.blink,record,data,bit,self.blink.physical_tests)]
+        selected = [test for test in self.blink.physical_tests if test.id in item['tests']]
+        prepared = [(item,self.blink,record,data,bit,selected)]
         item['qualification']=str(record)
         plan_data = {'schema':1,'operator':'test','serial':'ABC','seconds':30,'leave_volatile_running':True,'items':[item]}
         plan.write_text(json.dumps(plan_data))
@@ -174,19 +227,116 @@ class QualificationTests(unittest.TestCase):
         self.assertLessEqual(started,finished)
         self.assertEqual(data['authorization_sha256'],sha256(plan))
 
+    def test_unattended_blink_camera_retains_replayable_evidence(self):
+        from copy import deepcopy
+        from uuid import uuid4
+        from PIL import Image, ImageDraw
+
+        recipe = self.blink
+        record = self.root/'qualification.json'
+        record.write_text(json.dumps({'target': recipe.id}))
+        bit = self.root/'blink.bit'
+        bit.write_bytes(b'mock')
+        data, review = self.review(recipe, record, bit)
+        source = dict(commit='a'*40, dirty=False, input_sha256='b'*64)
+        data.update(source=source, attempt_id='mock-camera-qualification',
+                    behavioral={'status': 'passed', 'checks': {}})
+        data['build']['source']['commit'] = source['commit']
+        item = dict(qualification=str(record), qualification_sha256=sha256(record),
+                    bitstream_sha256=sha256(bit), tests=[q.camera.ASSERTION],
+                    uart_port=None, firmware_review=review)
+        plan = dict(schema=1, operator='test', serial='ABC', seconds=60,
+                    leave_volatile_running=True, items=[item])
+        path = self.root/'plan.json'
+        path.write_text(json.dumps(plan))
+        with (patch.object(q, 'verify_qualification', return_value=(data, bit)),
+              patch.object(p, 'board_lease') as lease):
+            with self.assertRaisesRegex(q.QualificationError, 'explicit role'):
+                q.physical_batch(tool, path, authorized=True, confirm_firmware_review=True)
+            lease.assert_not_called()
+        item['board_camera'] = BOARD_CAMERA
+        path.write_text(json.dumps(plan))
+        capture_dir = self.root/'captures'
+        capture_dir.mkdir(mode=0o700)
+        device = dict(load_log={'sha256': '1'*64})
+        frames = []
+
+        def take_frame(_deadline):
+            self.no_hardware.assert_called_once()
+            number = len(frames)
+            photo = Image.new('L', BOARD_CAMERA['size'], color=20 + number * 2)
+            draw = ImageDraw.Draw(photo)
+            draw.rectangle((0, 0, 7, 7), fill=248 if number % 2 == 0 else 95)
+            draw.rectangle((16, 0, 23, 7), fill=253)
+            original = capture_dir/f'board-{uuid4()}.jpg'
+            photo.save(original, quality=95)
+            original.chmod(0o600)
+            frames.append(original)
+            return dict(camera='board', filename=str(original), width=32, height=16,
+                        byte_count=original.stat().st_size, sha256=sha256(original),
+                        captured_at=q.camera.wall_time().replace(microsecond=0).isoformat())
+
+        self.no_hardware.side_effect = None
+        self.no_hardware.return_value = device
+        with (patch.object(q, 'verify_qualification', return_value=(data, bit)),
+              patch.object(p, 'board_lease', return_value=nullcontext()) as lease,
+              patch('implementation.acceptance.check_device'),
+              patch.object(q.camera.applepie, 'app_directory', return_value=self.root),
+              patch.object(q.camera.applepie, 'capture_board', side_effect=take_frame),
+              patch.object(q.camera.time, 'sleep')):
+            self.assertEqual(q.physical_batch(tool, path, authorized=True, confirm_firmware_review=True), 2)
+            self.assertEqual(lease.call_args.args[1]['targets'][0]['board_camera'], BOARD_CAMERA)
+        result = next(tool.BUILD_ROOT.rglob('physical.json'))
+        session = q.read_json(result)
+        row, = session['targets']
+        evidence = row['tests'][q.camera.ASSERTION]['assertion']
+        self.assertEqual(row['tests'][q.camera.ASSERTION]['status'], 'passed')
+        self.assertEqual(row['tests']['blink-visible']['status'], 'pending')
+        self.assertEqual(len(frames), 6)
+        directory = result.parent/'fpgatool__blink'
+        finished = p.instant(session['finished_at'])
+        self.assertTrue(q.camera.validate_evidence(evidence, BOARD_CAMERA, row, directory, finished, q.verify_file))
+        bad = deepcopy(evidence)
+        bad['binding']['bitstream_sha256'] = 'f'*64
+        with self.assertRaisesRegex(q.QualificationError, 'bind'):
+            q.camera.validate_evidence(bad, BOARD_CAMERA, row, directory, finished, q.verify_file)
+        bad = deepcopy(evidence)
+        bad['frames'][0]['captured_at'] = '2026-01-01T00:00:00+00:00'
+        with self.assertRaisesRegex(q.QualificationError, 'post-load request window'):
+            q.camera.validate_evidence(bad, BOARD_CAMERA, row, directory, finished, q.verify_file)
+        with tempfile.TemporaryDirectory(dir=tool.ROOT.parent.parent) as tmp:
+            fixture = Path(tmp)/'target.toml'
+            fixture.write_bytes(recipe.path.read_bytes())
+            registry = Mock()
+            registry.resolve.return_value = replace(recipe, path=fixture)
+            with (patch.object(q, 'discover_recipes', return_value=registry),
+                  patch.object(q, 'verify_qualification', return_value=(data, bit)),
+                  patch.object(q, 'identity', return_value=source),
+                  patch('build_manifest.git_bytes', return_value=b'commit'),
+                  patch.object(p, 'verify_loaded_device')):
+                self.assertEqual(q.promote(tool, record, result), 0)
+                baseline = fixture.parent/'baselines'/'mock-camera-qualification.json'
+                promoted = q.read_json(baseline)['physical']
+                self.assertEqual(promoted['status'], 'pending')
+                self.assertEqual(promoted['tests'][q.camera.ASSERTION]['status'], 'passed')
+                first = directory/evidence['frames'][0]['file']['path']
+                first.write_bytes(b'changed')
+                with self.assertRaisesRegex(q.QualificationError, 'identity mismatch'):
+                    q.promote(tool, record, result)
+
     def test_human_attestation_explicit(self):
         import time
         from datetime import timedelta
         started=p.now(); until=started+timedelta(seconds=2)
         with patch.object(q, 'read_observation', return_value='{"verdict":"passed","observation":"LD0 blinked 5 times in 5 seconds"}'):
-            result=q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)
+            result=q.human_observation(self.blink.physical_tests[-1],time.monotonic()+2,'operator',started,until)
         self.assertEqual(result['attestation']['operator'],'operator')
         self.assertEqual(result['status'],'passed')
         for operator,observation in (('operator',' \t'),(' ','actual observation')):
             with patch.object(q, 'read_observation', return_value=json.dumps({'verdict':'passed','observation':observation})), self.assertRaisesRegex(q.QualificationError,'invalid human attestation'):
-                q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,operator,started,until)
+                q.human_observation(self.blink.physical_tests[-1],time.monotonic()+2,operator,started,until)
         with patch.object(q.io_select,'select',return_value=([],[],[])):
-            self.assertEqual(q.human_observation(self.blink.physical_tests[0],time.monotonic()+2,'operator',started,until)['status'],'pending')
+            self.assertEqual(q.human_observation(self.blink.physical_tests[-1],time.monotonic()+2,'operator',started,until)['status'],'pending')
 
     def test_partial_operator_line_respects_deadline(self):
         import os
@@ -244,8 +394,9 @@ class QualificationTests(unittest.TestCase):
             record=self.root/(recipe.id.split('/')[-1]+'.json'); record.write_text(json.dumps({'target':recipe.id}))
             bit=record.with_suffix('.bit');bit.write_bytes(b'mock')
             data,review=self.review(recipe,record,bit)
-            item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=[t.id for t in recipe.physical_tests],uart_port='/dev/cu.mock' if recipe==self.uart else None,firmware_review=review)
-            items.append(item);prepared.append((item,recipe,record,data,bit,recipe.physical_tests))
+            selected = [test for test in recipe.physical_tests if test.assertion != q.camera.ASSERTION]
+            item=dict(qualification=str(record),qualification_sha256=sha256(record),bitstream_sha256=sha256(bit),tests=[t.id for t in selected],uart_port='/dev/cu.mock' if recipe==self.uart else None,firmware_review=review)
+            items.append(item);prepared.append((item,recipe,record,data,bit,selected))
         plan=dict(schema=1,operator='operator',serial='ABC',seconds=2,leave_volatile_running=True,items=items)
         plan_path.write_text(json.dumps(plan))
         verified={entry[2]:(entry[3],entry[4]) for entry in prepared}
@@ -426,7 +577,7 @@ class QualificationTests(unittest.TestCase):
             p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
 
     def test_software_record_cannot_claim_physical_pass(self):
-        with patch.object(q.targets,'build_target',side_effect=ValueError('failed')):
+        with patch.object(q.targets,'build_target',side_effect=ValueError('failed')), patch.object(q,'run_check',side_effect=self.check):
             path,data=q.qualify_one(tool,self.blink)
         data['build']['status']='passed'
         data['physical']['status']='passed'

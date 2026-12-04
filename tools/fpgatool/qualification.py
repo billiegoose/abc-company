@@ -14,6 +14,7 @@ import shutil
 from build_manifest import (digest, file_identity, reserve_attempt, resolved_recipe,
                             sha256, source_identity, timestamp)
 from qualification_checks import QualificationError, run_check, validate_evidence
+import qualification_camera as camera
 import qualification_physical as physical
 from recipes import discover_recipes
 import targets
@@ -213,7 +214,8 @@ def build_evidence(tool, recipe, manifest_path):
 def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
     paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
-             tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py', tool.ROOT/'qualification_external.py']
+             tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
+             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'applepie.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
@@ -446,7 +448,9 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
     atomic_json(path, result)
     try:
         scope = {'operator': plan['operator'], 'plan_sha256': result['authorization_sha256'], 'seconds': plan['seconds'],
-                 'targets': [{'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'tests': item['tests'], 'flash_register_authorization': item.get('flash_register_authorization')} for item, recipe, *_ in prepared]}
+                 'targets': [{'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'tests': item['tests'],
+                              'flash_register_authorization': item.get('flash_register_authorization'),
+                              'board_camera': item.get('board_camera')} for item, recipe, *_ in prepared]}
         with physical.board_lease(tool.ROOT.parent.parent, scope):
             from datetime import timedelta
             started = physical.now()
@@ -495,6 +499,8 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                     row['device']['ftdi_serial'] = plan['serial']
                     row['programmed_bitstream'] = file_identity(snapshot, target_dir)
                     require(row['programmed_bitstream']['sha256'] == item['bitstream_sha256'], 'programmed bitstream snapshot changed during load')
+                    if 'board_camera' in item:
+                        row['loaded_at'] = camera.wall_time().isoformat()
                     result['final_state'] = {'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'mode': 'volatile-sram; left running', 'flash_state': 'quad-enable configuration may have been set; asset writes not authorized' if recipe.id in physical.QUAD_ENABLE_TARGETS else 'no flash operation requested'}
                     for test in active:
                         test_row = row['tests'][test.id]
@@ -503,6 +509,11 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
                                 test_row.update(status='pending',reason='authorized work window exhausted; test not attempted')
                             elif recipe.id in physical.FONT_TARGETS and test.kind != 'automated' and row['tests']['uart-stimulus']['status'] != 'passed':
                                 test_row.update(status='pending',reason='UART stimulus did not pass')
+                            elif test.assertion == camera.ASSERTION:
+                                evidence = camera.capture(target_dir, item['board_camera'], row, work_deadline)
+                                ok = camera.validate_evidence(evidence, item['board_camera'], row, target_dir,
+                                                              observation_until, verify_file)
+                                test_row.update(status='passed' if ok else 'failed', assertion=evidence)
                             elif test.kind == 'automated':
                                 ok, evidence = physical.run_test_assertion(recipe,test,plan['serial'], item['uart_port'], work_deadline)
                                 require(type(ok) is bool and ok == physical.validate_test_assertion(recipe,test,evidence), 'UART adapter verdict contradicts assertion evidence')
@@ -568,6 +579,13 @@ def promote(tool, record, physical_record=None, external_records=()):
                 if test['evidence_kind'] == 'physical-human':
                     a = test.get('attestation', {})
                     physical.validate_attestation(a,session['operator'],started,finished,verdict='passed')
+                elif test['requirement']['assertion'] == camera.ASSERTION:
+                    a = test.get('assertion', {})
+                    target_dir = physical_record.parent/recipe.id.replace('/', '__')
+                    require(started <= camera.instant(row['loaded_at']) <= finished and
+                            camera.validate_evidence(a, authorized_items[0]['board_camera'], row,
+                                                     target_dir, finished, verify_file),
+                            'Board camera assertion did not pass')
                 else:
                     a = test.get('assertion', {})
                     require(physical.validate_test_assertion(recipe,next(t for t in recipe.physical_tests if t.id == key),a), 'UART assertion did not pass')

@@ -1,0 +1,300 @@
+{
+  "behavioral": {
+    "checks": {
+      "blink-native": {
+        "argv": [
+          "${WORKSPACE}/tools/fpgatool/test.sh",
+          "-v",
+          "test_peripheral_demos.BlinkTests"
+        ],
+        "kind": "native",
+        "log": {
+          "bytes": 490,
+          "path": "blink-native.log",
+          "sha256": "cae2ba3458a25bfd25f1e4544bcb7d6f338c2a17ac4eed59ef585e1215b273b9"
+        },
+        "status": "passed",
+        "tests": 1
+      }
+    },
+    "status": "passed"
+  },
+  "build": {
+    "artifact": {
+      "bytes": 2192113,
+      "path": "blink.bit",
+      "sha256": "31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f"
+    },
+    "attempt_id": "fpgatool_blink_20261204_050937_88c82535f52047af870ac82767091684",
+    "implementation_reports": [
+      {
+        "bytes": 10241778,
+        "path": "pipelinec/top/top.json",
+        "sha256": "aedff98b40df84b400196a8535549750f370c8b8c4228be5abcaa07bd0b37582"
+      },
+      {
+        "bytes": 32778,
+        "path": "pipelinec/top/timing.json",
+        "sha256": "961b639eeb0f3c7b4e5e125b074dd7574e62d6383badbefaa1fe43732268a6d8"
+      },
+      {
+        "bytes": 293282,
+        "path": "pipelinec/top/routed.json",
+        "sha256": "2ce3f1f35ec48a1892b594b9947ed0a0a963799117204a4bbe961e2b4a019b58"
+      },
+      {
+        "bytes": 47624,
+        "path": "route.log",
+        "sha256": "8af0519a668b8ff40a81791a9c7bbb0c56412f3e43e31182ffd91d918d3b86c8"
+      },
+      {
+        "bytes": 1065,
+        "path": "pack.log",
+        "sha256": "f5b8b87eeed014e1000c3eabf5f7c3137e0650e5edb831496fe4576bd8cf5229"
+      }
+    ],
+    "manifest": {
+      "bytes": 55525,
+      "path": "build-manifest.json",
+      "sha256": "6e408b9fbd639adac511f9d46c2326f4e40d8462d26877c4c03c22afb94e3c1c"
+    },
+    "metrics": {
+      "clocks": {
+        "blink_0clk_13c2d932.clk": {
+          "achieved": 247.09661865234375,
+          "constraint": 100
+        }
+      },
+      "detailed_timing_connectivity": {
+        "endpoints": 65,
+        "nets": 34
+      },
+      "hold": "passed-modeled-paths",
+      "hold_violations": 0,
+      "mapped_device_resources": {
+        "bram18_equivalents": {
+          "available": 100,
+          "used": 0
+        },
+        "dsp": {
+          "available": 90,
+          "used": 0
+        },
+        "flip_flops": {
+          "available": 41600,
+          "used": 33
+        },
+        "luts": {
+          "available": 20800,
+          "used": 11
+        },
+        "slicem_luts": {
+          "available": 6400,
+          "used": 0
+        }
+      },
+      "matched_clocks": {
+        "board": "blink_0clk_13c2d932.clk"
+      },
+      "routing": "passed",
+      "sequential_clock_coverage": {
+        "covered": {
+          "blink_0clk_13c2d932.clk": 33
+        },
+        "exceptions": []
+      },
+      "setup": "passed",
+      "timing_model": "pinned-default",
+      "timing_scope": "pinned nextpnr modeled same/related-clock paths; not vendor signoff",
+      "utilization": {
+        "BUFGCTRL": {
+          "available": 32,
+          "used": 1
+        },
+        "CARRY4": {
+          "available": 8150,
+          "used": 9
+        },
+        "IOB33_INBUF_EN": {
+          "available": 250,
+          "used": 1
+        },
+        "IOB33_OUTBUF": {
+          "available": 250,
+          "used": 28
+        },
+        "PAD": {
+          "available": 512,
+          "used": 29
+        },
+        "PSEUDO_GND": {
+          "available": 1,
+          "used": 1
+        },
+        "PSEUDO_VCC": {
+          "available": 1,
+          "used": 1
+        },
+        "SLICE_FFX": {
+          "available": 65200,
+          "used": 33
+        },
+        "SLICE_LUTX": {
+          "available": 65200,
+          "used": 77
+        }
+      }
+    },
+    "options": {
+      "backend": "fpgatool-openxc7",
+      "bitstream": "blink",
+      "board": "basys3",
+      "clock_free": false,
+      "comb": false,
+      "constraints": "boards/basys3/pins.xdc",
+      "device": {
+        "chipdb": "xc7a35tcpg236.bin",
+        "family": "artix7",
+        "part": "xc7a35tcpg236-1"
+      },
+      "profile": "generic-split",
+      "seed": 1,
+      "seed_source": "recipe",
+      "synthesis": "auto-pipelined",
+      "timing_model": "pinned-default",
+      "transforms": []
+    },
+    "source": {
+      "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+      "dirty": false,
+      "input_sha256": "4e4abb0d6635dbf3928dbb3868eaa4dc89b8ff260aad8f635ef0f1b0c98ff2fa"
+    },
+    "status": "passed",
+    "toolchain": {
+      "pins": {
+        "container": {
+          "nix_image": "docker.io/nixos/nix@sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c"
+        },
+        "openxc7": {
+          "repo": "https://github.com/openXC7/toolchain-nix.git",
+          "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f"
+        },
+        "pipelinec": {
+          "repo": "https://github.com/billiegoose/PipelineC.git",
+          "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+        }
+      },
+      "pipelinec_inputs": [
+        {
+          "bytes": 24402,
+          "path": "src/pipelinec",
+          "sha256": "814f2b180fd2624d1167bf93d73d73bdfb7b87d6eb5865d74f917ee27a9c2353"
+        },
+        {
+          "bytes": 348856,
+          "path": "src/pypeline.py",
+          "sha256": "d29e70278241f27ce643a3379cdb253bbcd4ec15a7f7df5ba21fba133050219b"
+        },
+        {
+          "bytes": 372400,
+          "path": "src/PY_TO_LOGIC.py",
+          "sha256": "74b088eb2e2f2071b6a7c45b0768f7dde1ff50a733a6e2fc9bd03432fcdf0aac"
+        },
+        {
+          "bytes": 62016,
+          "path": "src/OPEN_TOOLS.py",
+          "sha256": "4649f05c6aad73dec90549087ae248e3270d7c330244364a4a1285abc41e1a2c"
+        },
+        {
+          "bytes": 20997,
+          "path": "src/pypeline_sim.py",
+          "sha256": "31b3981d78124ce6c5dcd2d9fa3e6a70a02960744dd9d2a7b278dc3ddc13dc31"
+        },
+        {
+          "bytes": 240318,
+          "path": "src/AUTO_PIPELINE.py",
+          "sha256": "4e9f06384509fe113f0b11827bc6e1c44d18624cafcaff7ca71b259ca7b22857"
+        }
+      ],
+      "pipelinec_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7"
+    }
+  },
+  "physical": {
+    "authorization_file": {
+      "bytes": 3020,
+      "path": "authorization.json",
+      "sha256": "9f7437f07c27d8ce5fc92bbb987cd0e987dd96a217c20e7dffd13df958f5b9ae"
+    },
+    "authorization_sha256": "9f7437f07c27d8ce5fc92bbb987cd0e987dd96a217c20e7dffd13df958f5b9ae",
+    "device": {
+      "detect_log": {
+        "bytes": 159,
+        "path": "detect.log",
+        "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"
+      },
+      "ftdi_serial": "210183735787",
+      "idcode": "0x0362d093",
+      "load_log": {
+        "bytes": 383,
+        "path": "volatile-load.log",
+        "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"
+      },
+      "mode": "volatile-sram",
+      "part": "xc7a35tcpg236-1"
+    },
+    "finished_at": "2026-12-04T20:27:22.407982+00:00",
+    "operator": "Task 11 T3 operator",
+    "programmed_bitstream": {
+      "bytes": 2192113,
+      "path": "blink.bit",
+      "sha256": "31267f3e3e9a7514882ccff407d710670f354170168c6d33308eadfa727c546f"
+    },
+    "seconds": 240,
+    "session": {
+      "bytes": 8119,
+      "path": "physical.json",
+      "sha256": "acce9b31740d88b9077621a4fc400690728c253341a91ff849d0c050fd284367"
+    },
+    "session_id": "batch_20261204_202448_a4eac21835c2496ba94f0f5b68c8e311",
+    "started_at": "2026-12-04T20:24:48.213299+00:00",
+    "status": "passed",
+    "tests": {
+      "blink-visible": {
+        "attestation": {
+          "observation": "Operator replied \u201cyes\u201d to the live observation: over several cycles LD0 blinked about once per second, and the other user LEDs and seven-segment display stayed dark.",
+          "observed_at": "2026-12-04T20:27:22.397279+00:00",
+          "operator": "Task 11 T3 operator",
+          "verdict": "passed"
+        },
+        "evidence_kind": "physical-human",
+        "requirement": {
+          "assertion": null,
+          "destructive": false,
+          "expected": "LD0 alternates on and off at approximately 1 Hz; other LEDs and the seven-segment display remain dark.",
+          "id": "blink-visible",
+          "instructions": "Observe LD0 over several complete cycles after authorized volatile FPGA configuration.",
+          "kind": "manual",
+          "operations": []
+        },
+        "status": "passed"
+      }
+    }
+  },
+  "promoted_at": "2026-12-04T20:29:23.269661+00:00",
+  "qualification_attempt": "fpgatool_blink_20261204_050937_087a283ef3eb4b4e837825c3ebe7b8c3",
+  "qualification_record": {
+    "bytes": 55708,
+    "path": "qualification.json",
+    "sha256": "9378d345d853f42d47b220635489c51c529bf8e9ef20bc484ae2fde4d155c1ad"
+  },
+  "recipe_path": "tools/fpgatool/targets/blink/target.toml",
+  "recipe_sha256": "da11fcfdc23e20a59b37ca85e3e794c22d9b7516bfd5b43ce1663e2f002703f5",
+  "record_kind": "qualification",
+  "schema": 1,
+  "source": {
+    "commit": "b491042c77ecfd7ba76a4ffc83b1a213b93e5b54",
+    "dirty": false,
+    "input_sha256": "c720fe05b41322b429a89aadfbb6dc693922ec9a492543b26ce5a13a45b20672"
+  },
+  "target": "fpgatool/blink"
+}

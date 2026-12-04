@@ -32,8 +32,7 @@ optional workspace argument supports isolated test fixtures. The CLI resolves
 `--target` through this registry. An explicit `--backend` on a supported
 direct source can also select its reviewed recipe.
 
-The initial examples are `fpgatool/blink`, `fpgatool/vga-1080p-bars`,
-`fpgatool/uart-echo`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+The registered peripheral candidates are `fpgatool/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
 one. Named build dispatch now selects the adapter from the resolved recipe. The raster
 adapter preserves its existing mapping and pack gates. Generic board targets
@@ -101,9 +100,9 @@ The v1 vocabulary reflects the current code, not hypothetical backend switches:
 
 | Backend | Kind | Implementation options |
 | --- | --- | --- |
-| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1), `timing_model = "pinned-default"` (default); no transforms. |
+| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1); `implementation.timing_model = "pinned-default"` (default); no transforms. |
 | `fpgatool-vivado` | board | Basys 3 indicator profile, `synthesis` and `bitstream` stem. Blink uses its original explicit-register flow. The parity recipes run the pinned compiler with Vivado. |
-| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), explicit `timing_model = "rfv2-corrected"`, optional `transforms = ["buffer-bram-inputs"]`. |
+| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), explicit `implementation.timing_model = "rfv2-corrected"`, optional `transforms = ["buffer-bram-inputs"]`. |
 | `fpgatool-hdl` | simulation | Compiled HDL simulation; no board implementation table. |
 | `fpgatool-python` | simulation | Native Python simulation; no board implementation table. |
 

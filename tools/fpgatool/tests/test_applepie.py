@@ -122,6 +122,38 @@ class BrokerTests(unittest.TestCase):
         self.assertFalse(self.lock.exists())
         self.process.assert_not_called()
 
+    def test_board_camera_uses_same_checkout_and_lock_after_programmer(self):
+        self.checkout()
+        commands = []
+
+        def broker(session, command, **fields):
+            self.assertTrue(self.lock.is_dir())
+            commands.append(command)
+            if command == 'capture':
+                self.assertEqual(fields, dict(lease_token=self.lease, timeout=22, camera='board'))
+                self.assertIsNone(applepie._ACTIVE.get())
+                return {'camera': 'board'}
+            return self.reply(session, command, **fields)
+
+        self.request.side_effect = broker
+        with applepie.reserve_board():
+            self.load()
+            self.assertEqual(applepie.capture_board(applepie.time.monotonic()+30), {'camera': 'board'})
+            self.assertTrue(self.lock.is_dir())
+        self.assertEqual(commands, ['begin_operation', 'finish_operation', 'capture'])
+        self.assertFalse(self.lock.exists())
+
+    def test_ambiguous_camera_reply_keeps_lock_and_prevents_more_hardware(self):
+        self.checkout()
+        self.request.side_effect = applepie.LeaseError('capture transport interrupted')
+        with redirect_stderr(io.StringIO()), applepie.reserve_board():
+            with self.assertRaisesRegex(applepie.LeaseError, 'transport interrupted'):
+                applepie.capture_board(applepie.time.monotonic()+30)
+            with self.assertRaisesRegex(applepie.LeaseError, 'unresolved'):
+                self.load()
+        self.assertTrue(self.lock.is_dir())
+        self.process.assert_not_called()
+
     def test_handoff_waits_for_child_close_and_prevents_next_operation(self):
         draining = False
         finished = False
