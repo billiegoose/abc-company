@@ -66,7 +66,8 @@ final class CameraChannel: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
             mediaType: .video,
             position: .unspecified
-        ).devices.sorted { $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending }
+        ).devices.filter(\.isConnected)
+            .sorted { $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending }
     }
 
     nonisolated static func resolutions(for device: AVCaptureDevice) -> [PixelDimensions] {

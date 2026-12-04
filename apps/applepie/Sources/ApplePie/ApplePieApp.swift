@@ -72,7 +72,7 @@ struct Workbench: View {
         VStack(spacing: 0) {
             if lab.cameraAuthorization != .authorized { PermissionBanner(lab: lab) }
             LeaseBar(lab: lab)
-            Divider()
+            separator
             HSplitView {
                 VStack(spacing: 12) {
                     InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel, otherChannel: lab.monitorChannel)
@@ -80,10 +80,22 @@ struct Workbench: View {
                 }
                 .padding(12)
                 .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                .anchorPreference(key: CameraPaneBounds.self, value: .bounds) { $0 }
                 CaptureHistoryPanel(lab: lab)
                     .frame(minWidth: 300, idealWidth: 330, maxWidth: 460, maxHeight: .infinity)
             }
-            Divider()
+            .overlayPreferenceValue(CameraPaneBounds.self) { cameraBounds in
+                GeometryReader { geometry in
+                    if let cameraBounds {
+                        Rectangle().fill(separatorColor)
+                            .frame(width: 1)
+                            .offset(x: geometry[cameraBounds].maxX)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            separator
             HStack {
                 Text(lab.notice).lineLimit(2).help(lab.notice).textSelection(.enabled)
                 Spacer(minLength: 8)
@@ -98,6 +110,23 @@ struct Workbench: View {
             .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
         }
         .controlSize(.large)
+    }
+
+    private var separatorColor: Color {
+        Color(white: colorScheme == .dark ? 0.23 : 0.80)
+    }
+
+    private var separator: some View {
+        Rectangle().fill(separatorColor).frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct CameraPaneBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -202,49 +231,39 @@ private struct InstrumentPanel: View {
         return lab.configuration.mapping(for: role).deviceID == nil ? "No camera selected" : "Camera disconnected"
     }
 
-    private struct CameraSelection: Hashable {
-        var deviceID: String? = nil
-        var allowsLeasePhotos = false
-    }
-
     private var cameraPicker: some View {
-        let devices = lab.devices
-        let mapping = lab.configuration.mapping(for: role)
-        let otherRole: CameraRole = role == .board ? .monitor : .board
-        let otherID = lab.configuration.mapping(for: otherRole).deviceID
-        return Picker("Camera for \(role.title)", selection: Binding<CameraSelection>(
-            get: {
-                let current = lab.configuration.mapping(for: role)
-                return CameraSelection(deviceID: current.deviceID,
-                                       allowsLeasePhotos: current.deviceID != nil && current.automationAllowed)
-            },
-            set: { lab.assignDevice($0.deviceID, allowLeasePhotos: $0.allowsLeasePhotos, to: role) }
-        )) {
-            Text("None").tag(CameraSelection())
-            ForEach(devices, id: \.uniqueID) { device in
-                let duplicate = devices.contains { $0.uniqueID != device.uniqueID && $0.localizedName == device.localizedName }
+        let choices = lab.selectableDevices(for: role)
+        let assignedID = lab.configuration.mapping(for: role).deviceID
+        let selection = choices.first { $0.uniqueID == assignedID }
+        let title = selection?.localizedName ?? "Disabled"
+        return Menu {
+            Button { lab.assignDevice(nil, to: role) } label: {
+                cameraOption("Disabled", selected: selection == nil)
+            }
+            ForEach(choices, id: \.uniqueID) { device in
+                let duplicate = choices.contains { $0.uniqueID != device.uniqueID && $0.localizedName == device.localizedName }
                 let name = duplicate ? "\(device.localizedName) [\(device.uniqueID.suffix(8))]" : device.localizedName
-                cameraChoices(deviceID: device.uniqueID, name: name, currentID: mapping.deviceID,
-                              available: device.uniqueID != otherID)
+                Button { lab.assignDevice(device.uniqueID, to: role) } label: {
+                    cameraOption(name, selected: device.uniqueID == assignedID)
+                }
+                .disabled(channel.isBusy || otherChannel.isBusy)
             }
-            if let id = mapping.deviceID, !devices.contains(where: { $0.uniqueID == id }) {
-                cameraChoices(deviceID: id, name: "Disconnected [\(id.suffix(8))]", currentID: id, available: false)
-            }
+        } label: {
+            Text(title).lineLimit(1)
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .frame(width: 185, alignment: .trailing)
-        .help("Local only permits previews and manual photos. Lease photos also permits the current lease holder to take photos.")
+        .menuStyle(.borderedButton)
+        .frame(maxWidth: 185, alignment: .trailing)
+        .accessibilityLabel("Camera for \(role.title)")
+        .accessibilityValue(title)
+        .help("Select a camera for local use and lease photos, or choose Disabled.")
     }
 
-    @ViewBuilder private func cameraChoices(deviceID: String, name: String, currentID: String?, available: Bool) -> some View {
-        let canAssign = available && !channel.isBusy && !otherChannel.isBusy
-        Text("Local only · \(name)")
-            .tag(CameraSelection(deviceID: deviceID))
-            .disabled(deviceID != currentID && !canAssign)
-        Text("Lease photos · \(name)")
-            .tag(CameraSelection(deviceID: deviceID, allowsLeasePhotos: true))
-            .disabled(!canAssign)
+    @ViewBuilder private func cameraOption(_ name: String, selected: Bool) -> some View {
+        if selected {
+            Label(name, systemImage: "checkmark")
+        } else {
+            Text(name)
+        }
     }
 
 }

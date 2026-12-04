@@ -57,6 +57,15 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         cameras[role] = mapping
     }
 
+    public func usingSharedCameraSelections() -> Self {
+        var updated = self
+        for role in CameraRole.allCases where !mapping(for: role).automationAllowed {
+            // A previous local-only assignment needs a new selection before it can be shared.
+            updated.update(role) { $0 = CameraMapping() }
+        }
+        return updated
+    }
+
     public func validate() throws {
         guard version == Self.currentVersion else { throw ConfigurationError.unsupportedVersion }
         let ids = CameraRole.allCases.compactMap { mapping(for: $0).deviceID }

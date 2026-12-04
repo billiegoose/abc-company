@@ -4,49 +4,44 @@ import Foundation
 import Testing
 @testable import ApplePieCore
 
-@Test func disconnectedDeviceRetainsMapping() throws {
-    let inventory = DeviceInventory(deviceIDs: ["board-webcam"])
+@Test func availableChoicesExcludeDisconnectedAndOtherRolesCamera() throws {
+    let inventory = DeviceInventory(deviceIDs: ["board-webcam", "virtual-webcam"])
     var config = AppConfiguration()
     config = try inventory.assigning("board-webcam", to: .board, in: config)
     config = try inventory.assigning("monitor-webcam", to: .monitor, in: config)
     #expect(inventory.status(for: .board, configuration: config) == .available)
     #expect(inventory.status(for: .monitor, configuration: config) == .disconnected)
+    #expect(inventory.selectableDeviceIDs(for: .monitor, configuration: config) == ["virtual-webcam"])
+    #expect(inventory.selectableDeviceIDs(for: .board, configuration: config) == ["board-webcam", "virtual-webcam"])
     #expect(config.mapping(for: .monitor).deviceID == "monitor-webcam")
-    let reconnected = DeviceInventory(deviceIDs: ["board-webcam", "monitor-webcam"])
+    let reconnected = DeviceInventory(deviceIDs: ["board-webcam", "monitor-webcam", "virtual-webcam"])
     #expect(reconnected.status(for: .monitor, configuration: config) == .available)
+    #expect(reconnected.selectableDeviceIDs(for: .monitor, configuration: config) == ["monitor-webcam", "virtual-webcam"])
+    #expect(reconnected.selectableDeviceIDs(for: .board, configuration: config) == ["board-webcam", "virtual-webcam"])
 }
 
-@Test func cameraAssignmentRequiresAnExplicitLeasePhotoOptIn() throws {
-    let inventory = DeviceInventory(deviceIDs: ["cam1", "cam2"])
+@Test func cameraSelectionEnablesLeasePhotosUntilDisabled() throws {
+    let inventory = DeviceInventory(deviceIDs: ["cam1"])
     var config = try inventory.assigning("cam1", to: .board, in: AppConfiguration())
-    #expect(inventory.status(for: .board, configuration: config) == .available)
-    #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotAllowed)
-
-    config = try inventory.assigning("cam1", allowLeasePhotos: true, to: .board, in: config)
     #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == nil)
     #expect(throws: ConfigurationError.duplicateDevice) {
         try inventory.assigning("cam1", to: .monitor, in: config)
     }
-
-    config = try inventory.assigning("cam2", to: .board, in: config)
-    #expect(config.mapping(for: .board).deviceID == "cam2")
-    #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotAllowed)
-    config = try inventory.assigning(nil, allowLeasePhotos: true, to: .board, in: config)
+    config = try inventory.assigning(nil, to: .board, in: config)
     #expect(config.mapping(for: .board) == CameraMapping())
     #expect(AutomationDenial.forMapping(config.mapping(for: .board)) == .cameraNotMapped)
+    #expect(inventory.selectableDeviceIDs(for: .monitor, configuration: config) == ["cam1"])
 }
 
-@Test func revokingLeasePhotosKeepsTheCameraAndItsSavedPreference() throws {
-    let inventory = DeviceInventory(deviceIDs: ["cam1"])
+@Test func previousLocalOnlyCamerasRequireASelectionBeforeSharing() {
     var config = AppConfiguration()
-    config.update(.board) {
-        $0 = CameraMapping(deviceID: "cam1", resolution: PixelDimensions(width: 640, height: 480), automationAllowed: true)
-    }
+    config.update(.board) { $0 = CameraMapping(deviceID: "private") }
+    config.update(.monitor) { $0 = CameraMapping(deviceID: "shared", automationAllowed: true) }
 
-    let updated = try inventory.assigning("cam1", to: .board, in: config)
-    #expect(updated.mapping(for: .board).deviceID == "cam1")
-    #expect(updated.mapping(for: .board).resolution == config.mapping(for: .board).resolution)
-    #expect(AutomationDenial.forMapping(updated.mapping(for: .board)) == .cameraNotAllowed)
+    let converted = config.usingSharedCameraSelections()
+    #expect(converted.mapping(for: .board) == CameraMapping())
+    #expect(converted.mapping(for: .monitor) == config.mapping(for: .monitor))
+    #expect(AutomationDenial.forMapping(converted.mapping(for: .board)) == .cameraNotMapped)
 }
 
 @Test func invalidAndOversizedImagesAreRejected() throws {

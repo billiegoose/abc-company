@@ -34,7 +34,6 @@ final class LabModel: ObservableObject {
     private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
-    private var automatedCaptureRole: CameraRole?
     private var deviceObservers: [NSObjectProtocol] = []
 
     private let preview: Bool
@@ -57,7 +56,12 @@ final class LabModel: ObservableObject {
         fileStore = try? CaptureFileStore.defaultStore()
         historyStore = try? CaptureHistoryStore.defaultStore()
         do {
-            configuration = try settingsStore?.load() ?? AppConfiguration()
+            let saved = try settingsStore?.load() ?? AppConfiguration()
+            let selected = saved.usingSharedCameraSelections()
+            configuration = selected
+            if selected != saved {
+                notice = "Reselect any cameras previously set to Local only"
+            }
         } catch {
             configuration = AppConfiguration() // Corrupt settings must never grant automation.
             notice = "Could not load settings: \(error.localizedDescription). Automation is disabled."
@@ -115,6 +119,12 @@ final class LabModel: ObservableObject {
             .status(for: role, configuration: configuration) == .available
     }
 
+    func selectableDevices(for role: CameraRole) -> [AVCaptureDevice] {
+        let inventory = DeviceInventory(deviceIDs: Set(devices.map(\.uniqueID)))
+        let eligible = inventory.selectableDeviceIDs(for: role, configuration: configuration)
+        return devices.filter { eligible.contains($0.uniqueID) }
+    }
+
     func askForCameraPermission() {
         guard !preview else { return }
         Task {
@@ -125,31 +135,20 @@ final class LabModel: ObservableObject {
         }
     }
 
-    func assignDevice(_ deviceID: String?, allowLeasePhotos: Bool, to role: CameraRole) {
-        let current = configuration.mapping(for: role)
-        let changingDevice = current.deviceID != deviceID
-        let shared = deviceID != nil && allowLeasePhotos
-        guard changingDevice || current.automationAllowed != shared else { return }
-        if let deviceID, changingDevice || shared {
+    func assignDevice(_ deviceID: String?, to role: CameraRole) {
+        guard configuration.mapping(for: role).deviceID != deviceID else { return }
+        if let deviceID {
             guard !boardChannel.isBusy, !monitorChannel.isBusy,
-                  devices.contains(where: { $0.uniqueID == deviceID }) else { return }
+                  selectableDevices(for: role).contains(where: { $0.uniqueID == deviceID && $0.isConnected }) else { return }
         }
         do {
             let inventory = DeviceInventory(deviceIDs: Set(devices.map(\.uniqueID)))
-            let updated = try inventory.assigning(deviceID, allowLeasePhotos: shared, to: role, in: configuration)
+            let updated = try inventory.assigning(deviceID, to: role, in: configuration)
             guard let settingsStore else { throw CameraCaptureError(message: "Settings storage is unavailable") }
             try settingsStore.save(updated)
             configuration = updated
-            if changingDevice {
-                channel(for: role).stop()
-            } else if !shared && automatedCaptureRole == role {
-                channel(for: role).cancelCapture()
-            }
-            if deviceID == nil {
-                notice = "\(role.title) camera cleared"
-            } else {
-                notice = shared ? "Lease holder can take photos of the \(role.title)" : "\(role.title) camera is local only"
-            }
+            channel(for: role).stop()
+            notice = deviceID == nil ? "\(role.title) camera disabled" : "\(role.title) camera selected"
         } catch {
             notice = "Cannot assign camera: \(error.localizedDescription)"
         }
@@ -225,8 +224,6 @@ final class LabModel: ObservableObject {
             return .failure("capture_busy", "Another still capture is already underway", camera: request.camera)
         }
         notice = "● AUTOMATED CAPTURE REQUESTED: \(request.camera.rawValue)"
-        automatedCaptureRole = request.camera
-        defer { automatedCaptureRole = nil }
         do {
             let artifact = try await performCapture(
                 request.camera, origin: .pgc, session: request.session, thread: request.thread, budget: budget
