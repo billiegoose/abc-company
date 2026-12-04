@@ -272,7 +272,9 @@ class VivadoContainer:
                             if name == 'bitstream' else [])
         container_name = f'abc-vivado-{self.build.name}-{name}'
         # Podman's guest log cap is separate from the attached host transcript.
-        argv = ['podman', 'run', '--rm', '--pull=never', '--network=none',
+        # Parallel synthesis can orphan Vivado workers. Reap them so the
+        # parent process can observe that their PIDs have exited.
+        argv = ['podman', 'run', '--rm', '--init', '--pull=never', '--network=none',
                 '--name', container_name, '--log-driver=k8s-file', '--log-opt=max-size=32mb',
                 '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',

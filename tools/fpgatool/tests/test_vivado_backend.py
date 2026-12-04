@@ -88,6 +88,7 @@ class VivadoBackendTests(unittest.TestCase):
             backend.batch('bitstream')
         argv, log = run.call_args.args
         self.assertEqual(argv[:2], ['podman', 'run'])
+        self.assertIn('--init', argv)
         self.assertIn('--network=none', argv)
         self.assertIn('--pull=never', argv)
         self.assertIn('--log-driver=k8s-file', argv)
