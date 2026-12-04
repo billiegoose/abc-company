@@ -1,3 +1,4 @@
 # The host validates the routed checkpoint's timing evidence before invoking this.
-open_checkpoint routed.dcp
+set checkpoint [expr {$argc == 1 ? [lindex $argv 0] : "routed.dcp"}]
+open_checkpoint $checkpoint
 write_bitstream output.bit

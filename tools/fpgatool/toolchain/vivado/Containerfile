@@ -1,0 +1,14 @@
+FROM docker.io/library/ubuntu:24.04 AS runtime
+RUN apt-get -o Acquire::Retries=1 update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libtinfo6 libx11-6 libxext6 libxrender1 libxtst6 libxi6 \
+        libglib2.0-0t64 libfreetype6 libfontconfig1 libxft2 libsm6 libice6 \
+        libxrandr2 libxss1 libgomp1 libncurses6 ca-certificates locales && \
+    localedef -i en_US -f UTF-8 en_US.UTF-8 && \
+    rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS migration
+RUN apt-get -o Acquire::Retries=1 update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        qemu-utils squashfs-tools && \
+    rm -rf /var/lib/apt/lists/*

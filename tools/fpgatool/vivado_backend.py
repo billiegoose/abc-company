@@ -1,4 +1,4 @@
-"""PipelineC RTL and the local, pinned VirtualBox Vivado batch environment."""
+"""PipelineC RTL and the local, pinned Podman Vivado batch environment."""
 from contextlib import contextmanager
 import json
 import math
@@ -13,8 +13,8 @@ from build_manifest import digest, file_identity
 from implementation import GENERIC, check_recipe_device, record_acceptance, record_compiler
 
 PROFILE = GENERIC.parent / 'vivado'
-VM = 'abc-vivado-2024.2'
-HOST = 'vivado@127.0.0.1'
+RUNTIME = 'localhost/abc-vivado-runtime:2024.2'
+INSTALLATION = '.local/share/abc-company/vivado/2024.2/vivado.squashfs'
 VIVADO = '/opt/Xilinx/Vivado/2024.2/bin/vivado'
 PHASES = ('synthesize', 'constraints', 'optimize', 'place', 'route', 'report')
 REPORTS = ('version.txt', 'phases.tsv', 'timing.tsv', 'pins.rpt', 'clocks.rpt', 'route.rpt',
@@ -32,7 +32,7 @@ PODMAN_START_BYTES = 2 * GIB
 NIX_PREFLIGHT_BYTES = 16 * MIB
 COMPILER_CHECKOUT_BYTES = 512 * MIB
 ELABORATION_BYTES = 2 * GIB
-VM_BOOT_BYTES = 4 * GIB
+GUEST_STATE_BYTES = 16 * MIB
 GUEST_BATCH_BYTES = GIB
 TRANSFER_OVERHEAD = 64 * 1024
 BLINK_PORTS = ('clk_100p0', *(f'LD{i}' for i in range(16)), *(f'AN{i}' for i in range(4)),
@@ -185,77 +185,55 @@ def stage_rtl(build, container_path, reservation):
     return staged
 
 
-class Guest:
-    def __init__(self, reservation, build):
+class VivadoContainer:
+    def __init__(self, reservation, build, podman_volumes):
         self.reservation = reservation
         self.build = build
-        base = Path.home()/'.local/share/abc-company/vivado/2024.2'
-        self.options = ['-i', str(base/'guest_ed25519'), '-oIdentitiesOnly=yes', '-oBatchMode=yes',
-                        '-oStrictHostKeyChecking=yes', f'-oUserKnownHostsFile={base/"known_hosts"}',
-                        '-oConnectTimeout=5', '-oServerAliveInterval=5', '-oServerAliveCountMax=2']
-        self.ssh = ['ssh', '-nT', *self.options, '-p', '22218', HOST]
-        self.path = '/dev/shm/abc-' + build.name
+        self.podman_volumes = podman_volumes
+        self.mount_dir = '/var/tmp/abc-vivado-' + build.name
+        self.mount = self.mount_dir + '/Xilinx'
+        self.staged = build/'vivado-inputs'
 
-    def remote(self, command, **kwargs):
-        return subprocess.run(self.ssh + [command], timeout=15, text=True, **kwargs)
+    def machine(self, *argv, **kwargs):
+        command = ['podman', 'machine', 'ssh', shlex.join(argv)]
+        return subprocess.run(command, check=True, timeout=30, **kwargs)
 
-    @staticmethod
-    def machine_info():
-        return subprocess.check_output(['VBoxManage', 'showvminfo', VM, '--machinereadable'],
-                                       text=True, timeout=15)
-
-    @classmethod
-    def state(cls):
-        return re.search(r'^VMState="([^"]+)"$', cls.machine_info(), re.M)[1]
-
-    def check_storage(self, required):
-        info = self.machine_info()
-        locations = re.findall(r'^(?:CfgFile|LogFldr|SnapFldr|".+-\d+-\d+")="(/[^"]+)"$', info, re.M)
-        if not locations or not any(path.endswith('.vdi') for path in locations):
-            raise ValueError('cannot establish the Vivado VM backing volumes')
-        check_storage(self.reservation, required, self.build, *(Path(path) for path in locations))
-
-    def check_guest_space(self, required, path):
-        result = self.remote(f'df -PB1 -- {shlex.quote(path)}', check=True, capture_output=True)
-        available = int(result.stdout.splitlines()[-1].split()[3])
+    def check_guest_storage(self, path, required):
+        if not isinstance(path, str) or not PurePosixPath(path).is_absolute():
+            raise ValueError('cannot establish the Podman guest storage path')
+        result = self.machine('df', '-B1', '--output=avail', '--', path,
+                              capture_output=True, text=True)
+        rows = result.stdout.splitlines()
+        if len(rows) != 2 or not re.fullmatch(r'[0-9]+', rows[1].strip()):
+            raise ValueError(f'cannot measure free space in Podman guest at {path}')
+        available = int(rows[1])
         if available < required:
-            raise ValueError(f'Vivado guest {path} needs {required} bytes of free space')
-
+            raise ValueError(f'Podman guest {path} needs {required} free bytes; {available} available')
 
     @contextmanager
     def session(self):
-        self.check_storage(VM_BOOT_BYTES)
-        if self.state() != 'poweroff':
-            raise ValueError(f'{VM} must be powered off before an admitted build')
+        self.check_guest_storage('/var/tmp', GUEST_STATE_BYTES)
         try:
-            subprocess.run(['VBoxManage', 'startvm', VM, '--type', 'headless'], check=True, timeout=30)
-            for _ in range(30):
-                self.reservation.check_scratch(self.build, 0)
-                if self.remote('true', capture_output=True).returncode == 0:
-                    break
-                time.sleep(2)
-            else:
-                raise ValueError('Vivado guest SSH readiness timed out')
-            self.remote('test "$(findmnt -n -o UUID -T /opt/Xilinx)" = '
-                        '1334032c-987a-4d68-9fd4-36086244cd8a && '
-                        f'test -x {VIVADO} && umask 077 && mkdir -- {shlex.quote(self.path)}',
-                        check=True)
+            self.machine('test', '-f', INSTALLATION)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(f'Vivado installation missing in Podman machine: ~/{INSTALLATION}. '
+                             'See toolchain/vivado/README.md') from exc
+        self.image = subprocess.check_output(
+            ['podman', 'image', 'inspect', '--format', '{{.Id}}', RUNTIME],
+            text=True, timeout=15).strip()
+        self.machine('mkdir', '-m', '700', '--', self.mount_dir)
+        try:
+            self.machine('mkdir', '--', self.mount)
+            self.machine('sudo', '-n', 'mount', '-t', 'squashfs',
+                         '-o', 'loop,ro,nodev,nosuid', '--', INSTALLATION, self.mount)
             yield
         finally:
-            if self.state() != 'poweroff':
-                try:
-                    stopped = self.remote('sudo -n shutdown -h now', capture_output=True).returncode == 0
-                except subprocess.TimeoutExpired:
-                    stopped = False
-                if not stopped and self.state() != 'poweroff':
-                    subprocess.run(['VBoxManage', 'controlvm', VM, 'acpipowerbutton'],
-                                   check=True, timeout=15)
-                for _ in range(60):
-                    if self.state() == 'poweroff':
-                        break
-                    time.sleep(1)
-                else:
-                    raise ValueError(f'{VM} is still active; retain the capacity lease until shut down')
+            # rmdir also fails closed if a mount command timed out but left a mount.
+            self.machine('sh', '-ec',
+                         'if test -d "$1"; then '
+                         'if mountpoint -q -- "$1"; then sudo -n umount -- "$1"; fi; '
+                         'rmdir -- "$1"; fi; rmdir -- "$2"',
+                         'cleanup-vivado', self.mount, self.mount_dir)
 
     def run(self, argv, log):
         with log.open('ab') as stream, subprocess.Popen(
@@ -263,55 +241,56 @@ class Guest:
             deadline = time.monotonic() + 630
             try:
                 while True:
-                    self.reservation.check_scratch(self.build, 0)
+                    check_storage(self.reservation, 0, self.build, *self.podman_volumes)
                     try:
                         return subprocess.CompletedProcess(argv, process.wait(timeout=1))
                     except subprocess.TimeoutExpired:
                         if time.monotonic() >= deadline:
-                            raise ValueError(f'Vivado guest command timed out; see {log}')
+                            raise ValueError(f'Vivado command timed out; see {log}')
             finally:
                 if process.poll() is None:
                     process.kill()
                     process.wait()
 
-    def transfer(self, sources, destination):
-        result = self.run(['scp', '-B', *self.options, '-P', '22218', *sources, destination],
-                          self.build/'transfer.log')
-        result.check_returncode()
-
-    def upload(self, staged):
-        files = sorted(staged.iterdir())
-        required = transfer_bytes(path.stat().st_size for path in files)
-        self.check_storage(required)
-        self.check_guest_space(required, self.path)
-        self.transfer([str(path) for path in files], f'{HOST}:{self.path}/')
-
     def collect(self, names):
-        # Enumerate only known regular files inside our exclusive guest directory.
-        command = f'cd {shlex.quote(self.path)} && for name in {" ".join(names)}; do ' + (
-            'if test -f "$name" && test ! -L "$name"; then stat -c "%n %s" -- "$name"; fi; done')
-        listing = self.remote(command, check=True, capture_output=True).stdout.splitlines()
-        found = {}
-        for row in listing:
-            name, _, size = row.partition(' ')
-            if name not in names or name in found or not size.isascii() or not size.isdecimal():
-                raise ValueError('unexpected guest artifact inventory')
-            found[name] = int(size)
-        if found:
-            check_storage(self.reservation, transfer_bytes(found.values()), self.build)
-            self.transfer([f'{HOST}:{self.path}/{name}' for name in found], str(self.build))
-            for name, size in found.items():
-                if (self.build/name).stat().st_size != size:
-                    raise ValueError(f'Vivado guest artifact changed during collection: {name}')
+        for name in names:
+            artifact = self.staged/name
+            if artifact.is_file() and not artifact.is_symlink():
+                artifact.rename(self.build/name)
 
     def batch(self, name):
-        self.check_storage(GUEST_BATCH_BYTES)
-        self.check_guest_space(GUEST_BATCH_BYTES, self.path)
-        self.check_guest_space(GUEST_BATCH_BYTES, '/tmp')
-        command = (f'cd {shlex.quote(self.path)} && umask 077 && ulimit -f 65536 && '
-                   f'timeout -k 10 600 {VIVADO} -mode batch -source {name}.tcl '
-                   f'-log {name}.log -journal {name}.jou')
-        return self.run(self.ssh + [command], self.build/(name+'-ssh.log'))
+        check_storage(self.reservation, GUEST_BATCH_BYTES, self.build, *self.podman_volumes)
+        store = json.loads(subprocess.check_output(
+            ['podman', 'info', '--format', '{{json .Store}}'], text=True, timeout=15))
+        self.check_guest_storage(store.get('graphRoot'), GUEST_BATCH_BYTES)
+        self.check_guest_storage(store.get('runRoot'), GUEST_STATE_BYTES)
+        checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
+                            if name == 'bitstream' else [])
+        container_name = f'abc-vivado-{self.build.name}-{name}'
+        # Podman's guest log cap is separate from the attached host transcript.
+        argv = ['podman', 'run', '--rm', '--pull=never', '--network=none',
+                '--name', container_name, '--log-driver=k8s-file', '--log-opt=max-size=32mb',
+                '--security-opt', 'label=disable',
+                '--security-opt', 'no-new-privileges', '--cap-drop=all',
+                '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
+                '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
+                '--memory=4g', '--cpus=4', '--workdir=/work',
+                '-v', f'{self.mount}:/opt/Xilinx:ro',
+                '-v', f'{self.staged}:/work:rw', *checkpoint_mount, self.image, 'sh', '-ec',
+                'umask 077; ulimit -f 65536; ulimit -c 0; '
+                'export HOME=/tmp LC_ALL=en_US.UTF-8 '
+                'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1; '
+                'exec timeout -k 10 600 "$@"',
+                'vivado-batch', VIVADO, '-mode', 'batch', '-source', f'{name}.tcl',
+                '-log', f'{name}.log', '-journal', f'{name}.jou']
+        if name == 'bitstream':
+            argv.extend(['-tclargs', '/accepted.dcp'])
+        try:
+            return self.run(argv, self.build/(name+'-podman.log'))
+        except BaseException:
+            subprocess.run(['podman', 'rm', '--force', '--ignore', container_name],
+                           check=True, timeout=20)
+            raise
 
 
 def phase_records(log):
@@ -345,7 +324,7 @@ def run_vivado(tool, build, recipe, attempt, reservation):
     part, chipdb = options['device']['part'], options['device']['chipdb']
     if part != 'xc7a35tcpg236-1':
         raise ValueError('Vivado Blink requires xc7a35tcpg236-1')
-    guest = Guest(reservation, build)
+    guest = VivadoContainer(reservation, build, podman_volumes)
     prefix = tool.podman_base(pipelinec_dir=compiler)
     volume = prefix.index(f'{tool.NIX_VOLUME}:/nix')
     prefix[volume] += ':ro'
@@ -365,9 +344,9 @@ def run_vivado(tool, build, recipe, attempt, reservation):
             raise
 
     attempt.stage('elaborate', elaborate, argv=argv, log=log)
-    staged = attempt.stage('stage-rtl', lambda: stage_rtl(build, container(build/'pipelinec'), reservation))
+    attempt.stage('stage-rtl', lambda: stage_rtl(build, container(build/'pipelinec'), reservation))
     with guest.session():
-        attempt.stage('upload', lambda: guest.upload(staged))
+        attempt.data['toolchain']['vivado_podman_image'] = guest.image
         def implement():
             guest.batch('implement').check_returncode()
 

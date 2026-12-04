@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import time
 import sys
@@ -73,11 +74,20 @@ def build_evidence(tool, recipe, manifest_path):
     stages = manifest.get('stages', [])
     names = {s['name'] for s in stages if s.get('status') == 'passed'}
     vivado = recipe.backend == 'fpgatool-vivado'
+    vivado_runtime_logs = ()
     needed = {'source-identity', 'elaborate', 'route', 'acceptance', 'pack', 'verify-result'}
     if vivado:
         from vivado_backend import PHASES, REPORTS, implementation_evidence, phase_records
         needed.update(PHASES)
-        needed.update(('nix-closure', 'stage-rtl', 'upload', 'vivado-batch', 'collect-implementation'))
+        needed.update(('nix-closure', 'stage-rtl', 'vivado-batch', 'collect-implementation'))
+        image = manifest['toolchain'].get('vivado_podman_image')
+        if image is None:
+            needed.add('upload')  # Historical builds transferred the staged RTL.
+        else:
+            require(isinstance(image, str) and re.fullmatch(r'(?:sha256:)?[0-9a-f]{64}', image),
+                    'invalid Vivado Podman image identity')
+            needed.add('podman')
+            vivado_runtime_logs = ('implement-podman.log', 'bitstream-podman.log')
     else:
         needed.add('map')
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
@@ -98,7 +108,7 @@ def build_evidence(tool, recipe, manifest_path):
     inventory = {row['path']: row for row in manifest['artifacts']}
     require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
     if vivado:
-        required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou']
+        required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou', *vivado_runtime_logs]
         for name in required_files:
             verify_file(root, inventory[name])
         require(phase_records((root/'phases.tsv').read_text()) ==
