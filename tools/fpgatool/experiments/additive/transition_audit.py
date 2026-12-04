@@ -98,17 +98,25 @@ def route_bindings(inventory, cells):
         if direction == "OUT":
             cell, port = pin
             logical = (cells[cell][0], port) if cell in cells else physical
-            drivers[net].append(logical)
+            drivers[net].append((logical, physical))
         elif direction == "IN":
             sinks[net].add(("sink", physical))
 
     routes = {}
     for name, route in inventory.nets.items():
-        if not (route.wires or route.pips):
+        has_fabric_route = bool(route.wires or route.pips)
+        if not (has_fabric_route or drivers[name] or sinks[name]):
             continue
-        driver, = drivers[name]
+        if not drivers[name] and not has_fabric_route:
+            # A top-level input can have a leaf sink and no leaf driver.
+            # Compare that binding by the external net name.
+            driver = ("external", name, "input")
+            driver_binding = set()
+        else:
+            (driver, physical), = drivers[name]
+            driver_binding = {("driver", physical)}
         resources = ({(inventory.wire_kind, wire) for wire in route.wires}
-                     | {("pip", pip) for pip in route.pips} | sinks[name])
+                     | {("pip", pip) for pip in route.pips} | driver_binding | sinks[name])
         if driver in routes:
             raise ValueError(f"Multiple routes from driver {driver}")
         routes[driver] = (name, resources)
@@ -141,7 +149,8 @@ def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, ext
             old_occupants[resource].add(name)
         _, current = after.get(driver, (None, set()))
         lost = resources - current
-        for kind, label in [("pip", "PIPs"), (parent.wire_kind, f"{parent.wire_kind}s"), ("sink", "sinks")]:
+        for kind, label in [("pip", "PIPs"), (parent.wire_kind, f"{parent.wire_kind}s"),
+                            ("driver", "drivers"), ("sink", "sinks")]:
             removed = sorted(value for key, value in lost if key == kind)
             if removed:
                 yield f"{name}: removed {len(removed)} predecessor {label} ({', '.join(removed[:3])})"

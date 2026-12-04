@@ -21,7 +21,8 @@ proc physical_inventory {path} {
         } {get_property $field $cell}]] "\t"]
     }
     set routeSites [dict create]
-    foreach net [lsort [get_nets -hier -top_net_of_hierarchical_group -filter {ROUTE_STATUS == ROUTED}]] {
+    foreach net [lsort [get_nets -hier -top_net_of_hierarchical_group \
+            -filter {ROUTE_STATUS == ROUTED || ROUTE_STATUS == INTRASITE}]] {
         set pips [lsort [get_pips -quiet -of_objects $net]]
         set pins [lsort [get_pins -quiet -leaf -of_objects $net]]
         set nodes [lsort [get_nodes -quiet -of_objects $net]]

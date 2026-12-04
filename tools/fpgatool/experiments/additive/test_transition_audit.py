@@ -113,6 +113,31 @@ class TransitionAuditTest(unittest.TestCase):
         self.assertIn("a_slice: newly uses site PIP a_slice/new:IN in protected site", issues)
         self.assertIn("later: newly uses node site_node in protected site a_slice", issues)
 
+    def test_vivado_preserves_internal_leaf_bindings_with_no_fabric_route(self):
+        def inventory(sink):
+            return vivado_inventory(
+                (
+                    "device\tpart\n"
+                    "cell\tsource\tLUT1\ta_slice\tL1\t1\t1\n"
+                    "cell\tcapture\tFDRE\ta_slice\tFF1\t1\t1\n"
+                    "cell\tother\tFDRE\ta_slice\tFF2\t1\t1\n"
+                    "site_pip\ta_slice/shared:IN\ta_slice\n"
+                    f"net\tlocal_d\t0\t\t\tsource/O {sink}\n"
+                    "pin\tsource/O\tlocal_d\tOUT\t\n"
+                    f"pin\t{sink}\tlocal_d\tIN\t\n"
+                ).encode(),
+                "part",
+            )
+
+        old = inventory("capture/D")
+        unchanged = inventory("capture/D")
+        rewired = inventory("other/D")
+        self.assertEqual(old.site_pips, rewired.site_pips)
+        self.assertEqual(list(routing_issues(old, unchanged, {}, {}, "B", {}, {})), [])
+        issues = list(routing_issues(old, rewired, {}, {}, "B", {}, {}))
+        self.assertIn("local_d: removed 1 predecessor sinks (capture/D)", issues)
+        self.assertIn("local_d: added 1 resources outside declared attachments (including sink other/D)", issues)
+
 
 if __name__ == "__main__":
     unittest.main()

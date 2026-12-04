@@ -220,6 +220,9 @@ retain its bindings when a declared branch is added. The tap must be
 reachable from its driver in the reservation prefix and the immediate
 predecessor. The candidate must implement the declared path from that tap
 to the intended sink.
+Vivado exports leaf drivers and sinks for nets with `ROUTE_STATUS` set to
+`ROUTED` or `INTRASITE`. The audit compares those bindings even when a net
+has no fabric nodes or PIPs and the enabled site PIPs are identical.
 The conflict controls claim a PIP
 occupied by the predecessor and an unoccupied resource assigned to another
 layer by that stage of the schedule. Use `--transition AB` or

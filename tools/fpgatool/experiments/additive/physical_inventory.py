@@ -80,8 +80,8 @@ class Inventory:
                 | {(self.wire_kind, wire) for net in self.nets.values() for wire in net.wires}
                 | {("pip", pip) for net in self.nets.values() for pip in net.pips}
                 | {("site_pip", pip) for pip in self.site_pips}
-                | {("sink", self.pin_name(pin)) for pin, (_, direction) in self.pins.items()
-                   if direction == "IN"})
+                | {("sink" if direction == "IN" else "driver", self.pin_name(pin))
+                   for pin, (_, direction) in self.pins.items() if direction in ("IN", "OUT")})
 
     @property
     def wire_kind(self):
