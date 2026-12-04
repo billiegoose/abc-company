@@ -186,10 +186,12 @@ def stage_rtl(build, container_path, reservation):
 
 
 class VivadoContainer:
-    def __init__(self, reservation, build, podman_volumes):
+    def __init__(self, reservation, build, podman_volumes, *, batch_seconds=600, memory_gib=4):
         self.reservation = reservation
         self.build = build
         self.podman_volumes = podman_volumes
+        self.batch_seconds = batch_seconds
+        self.memory_gib = memory_gib
         self.mount_dir = '/var/tmp/abc-vivado-' + build.name
         self.mount = self.mount_dir + '/Xilinx'
         self.staged = build/'vivado-inputs'
@@ -238,7 +240,7 @@ class VivadoContainer:
     def run(self, argv, log):
         with log.open('ab') as stream, subprocess.Popen(
                 argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
-            deadline = time.monotonic() + 630
+            deadline = time.monotonic() + self.batch_seconds + 30
             try:
                 while True:
                     check_storage(self.reservation, 0, self.build, *self.podman_volumes)
@@ -274,13 +276,13 @@ class VivadoContainer:
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
                 '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777',
-                '--memory=4g', '--cpus=4', '--workdir=/work',
+                f'--memory={self.memory_gib}g', '--cpus=4', '--workdir=/work',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
                 '-v', f'{self.staged}:/work:rw', *checkpoint_mount, self.image, 'sh', '-ec',
                 'umask 077; ulimit -f 65536; ulimit -c 0; '
                 'export HOME=/tmp LC_ALL=en_US.UTF-8 '
                 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1; '
-                'exec timeout -k 10 600 "$@"',
+                f'exec timeout -k 10 {self.batch_seconds} "$@"',
                 'vivado-batch', VIVADO, '-mode', 'batch', '-source', f'{name}.tcl',
                 '-log', f'{name}.log', '-journal', f'{name}.jou']
         if name == 'bitstream':
