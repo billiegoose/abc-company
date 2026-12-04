@@ -66,13 +66,20 @@ def rtl_files(root, prefix):
 @contextmanager
 def guest_workdir(guest, phase, enabled):
     if not enabled:
-        yield None
+        try:
+            yield None
+        finally:
+            with phase('collect'):
+                guest.collect(REPORTS)
         return
     guest.check_guest_storage('/var/tmp', 2 * 1024**3)
     directory = guest.machine('mktemp', '-d', '/var/tmp/abc-raster-benchmark.XXXXXXXX',
                               capture_output=True, text=True).stdout.strip()
     if not re.fullmatch(r'/var/tmp/abc-raster-benchmark\.[a-zA-Z0-9]{8}', directory):
         raise ValueError('unexpected guest staging directory')
+    # Record the path before reports can fill the host destination.
+    recovery = guest.build / 'guest-recovery.txt'
+    recovery.write_text(directory + '\n')
     try:
         with phase('copy-to-guest'):
             guest.machine('cp', '-a', f'{guest.staged}/.', directory)
@@ -83,10 +90,16 @@ def guest_workdir(guest, phase, enabled):
                 guest.machine('sh', '-ec',
                               'src=$1; out=$2; shift 2; for name do '
                               'if test -f "$src/$name" && ! test -L "$src/$name"; then '
-                              'cp -p -- "$src/$name" "$out/$name"; fi; done',
+                              'cp -p -- "$src/$name" "$out/$name.partial"; '
+                              'mv -fT -- "$out/$name.partial" "$out/$name"; fi; done',
                               'collect-reports', directory, str(guest.staged), *REPORTS)
-        finally:
+            with phase('collect'):
+                guest.collect(REPORTS)
             guest.machine('rm', '-rf', '--', directory)
+        except BaseException as exc:
+            exc.add_note(f'Guest recovery path: {directory} (recorded in {recovery})')
+            raise
+        recovery.unlink()
 
 
 def main():
@@ -205,23 +218,25 @@ def main():
             with guest.session():
                 elapsed["mount"] = round(time.monotonic() - started, 3)
                 manifest["image_id"] = guest.image
-                try:
-                    with guest_workdir(guest, phase, args.guest_native_workdir) as workdir:
-                        with phase("batch"):
-                            guest.batch("implement", workdir=workdir).check_returncode()
-                finally:
-                    with phase("collect"):
-                        guest.collect(REPORTS)
-                        started = time.monotonic()
+                with guest_workdir(guest, phase, args.guest_native_workdir) as workdir:
+                    with phase("batch"):
+                        guest.batch("implement", workdir=workdir).check_returncode()
+                started = time.monotonic()
             elapsed["unmount"] = round(time.monotonic() - started, 3)
             manifest["status"] = "diagnostic-complete"
-        except Exception as exc:
-            manifest["error"] = str(exc)
+        except BaseException as exc:
+            manifest["error"] = str(exc) or type(exc).__name__
             raise
         finally:
-            manifest["outputs"] = [file_identity(path, output) for path in sorted(output.iterdir()) if path.is_file()]
-            elapsed["total"] = round(time.monotonic() - total_started, 3)
-            (output / "benchmark.json").write_text(json.dumps(manifest, indent=2) + "\n")
+            failure = sys.exception()
+            try:
+                manifest["outputs"] = [file_identity(path, output) for path in sorted(output.iterdir()) if path.is_file()]
+                elapsed["total"] = round(time.monotonic() - total_started, 3)
+                (output / "benchmark.json").write_text(json.dumps(manifest, indent=2) + "\n")
+            except OSError as exc:
+                if failure is None:
+                    raise
+                failure.add_note(f'Could not write benchmark manifest: {exc}')
 
 
 if __name__ == "__main__":

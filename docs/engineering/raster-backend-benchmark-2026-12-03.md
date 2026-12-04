@@ -161,9 +161,12 @@ batch, fixture outputs and process snapshots are retained under
 | Guest installation mount | 2.06 s |
 | Host-to-guest input copy | 1.90 s |
 | `read_vhdl` and `read_xdc` | 0.69 s |
-| `synth_design`, including source scan, elaboration and mapping | 805.23 s |
-| Vendor RTL elaboration within synthesis | 114 s |
-| Technology mapping within synthesis | about 34 s |
+| `synth_design` wall time, including the five intervals below | 805.23 s |
+| Pre-elaboration source scan and startup | about 363.78 s |
+| Vendor RTL elaboration | about 113.73 s |
+| Other synthesis work through the synthesis summary | about 281.90 s |
+| Technology mapping | about 34.21 s |
+| Handoff from synthesis summary to command return | about 11.60 s |
 | Synthesized utilization report and checkpoint | 7.79 s |
 | Board and clock constraints | 8.02 s |
 | Optimize | 14.32 s |
@@ -175,11 +178,26 @@ batch, fixture outputs and process snapshots are retained under
 | Guest-to-host reports and checkpoint copy | 1.28 s |
 | Whole Vivado driver, from shared VHDL to retained DCP and reports | 1,003.68 s |
 
-The vendor RTL elaboration subinterval is from Vivado's elapsed counters.
-The mapping subinterval is from when the host received the corresponding
-log markers. The batch uses host wall time and includes the nested Tcl
-durations. Vivado reused the shared PipelineC elaboration and an already
-running VM. The fresh OpenXC7 command also generated its local timing
+The Tcl timer in `vivado-raster-reaped/phases.tsv` measured 805.226 s for
+`synth_design`. The host receipt log, `vivado-reaped-phase-receipts.log`,
+started after the command began. It captured 334.15 s from its first
+receipt of the command to the start of RTL elaboration. The guest mtime
+of `version.txt` plus the 0.687 s `read-rtl` phase places synthesis start
+near 15:12:38 UTC. From that estimate to the elaboration start marker,
+the source scan and startup took about 363.78 s. The log markers bound
+elaboration and technology mapping. Other synthesis work covers the
+interval from elaboration end to mapping start and the interval from
+mapping end to the synthesis summary. This includes optimization,
+constraint processing and I/O insertion. Handoff is the residual of the
+Tcl total after those intervals. As a cross-check, the `synth.dcp` mtime
+minus the 7.787 s `synth-report` phase places command return near
+15:26:03 UTC, consistent with the estimated start plus 805.226 s. Host
+receipt buffering and file timestamp boundaries limit subphase precision.
+The rounded intervals may differ slightly from the Tcl total.
+
+The batch uses host wall time and includes the nested Tcl durations.
+Vivado reused the shared PipelineC elaboration and an already running VM.
+The fresh OpenXC7 command also generated its local timing
 database, packed its bitstream, hashed its manifest and compressed
 retained netlists. The VM resources, container quotas, cache state and
 tool work differ by phase. These result times describe the actual
@@ -225,6 +243,13 @@ LVCMOS33, including the pull-up on QSPI DQ1 at D19.
 | USER2 UPDATE | 12 MHz | 1,043.841 MHz Fmax | Covered | +81.480 / +0.321 ns |
 | USER1 SPI DRCK | 12 MHz JTAG capture domain | No interior paths | Structural CDC exception | No intra-clock paths |
 | Oscillator and intermediate MMCM | 100 and 135 MHz | Clock generation | No reported interior domain | Clock generation and pulse-width checks |
+
+The Vivado column uses the Intra Clock Table in `timing.rpt`. The archived
+`clock-slack.tsv` records path-group slack, which can include crossings.
+Its −5.855 ns renderer setup value is the USER2 DRCK launch to renderer
+capture path. The same-clock renderer setup result is +0.447 ns. New
+benchmark TSVs select the named clock at both launch and capture and label
+the setup and hold columns `intra_clock_setup_ns` and `intra_clock_hold_ns`.
 
 Vivado fully routed all 20,171 routable nets with zero route errors.
 It reported **−5.855 ns WNS**, −119.584 ns TNS and 36 failing setup
@@ -366,6 +391,11 @@ tools/fpgatool/.venv/bin/python projects/raster-engine/scripts/vivado-benchmark/
   --file-size-mib 512 --synthesis-threads 1 --flatten-hierarchy full --guest-native-workdir
 ```
 
+If guest-native report collection fails, the attempt's `guest-recovery.txt`
+identifies the retained directory inside the Podman VM. Recover files from
+that directory before removing it. The driver deletes guest scratch after
+report copies have reached their final host paths.
+
 The final software checks passed 50 tests in the pinned simulation
 environment (16 Vivado adapter, nine raster target and 25 acceptance tests).
 Python syntax, Tcl completeness and Git whitespace checks also passed.
@@ -375,6 +405,14 @@ configuration and returned it idle. The benchmark released its capacity
 leases after the builds and tests stopped. Final host availability was
 69.53 GB. The retained shared evidence occupied 1.71 GB of allocated
 storage.
+
+The review fixes passed 19 pinned Vivado tests, including guest transfer
+and host publication failures. Vivado 2024.2 replayed the new intra-clock
+queries on the independent routed checkpoint. Both display clocks and
+both USER2 clocks matched the Intra Clock Table. The board and USER1
+clocks returned `no_paths`. The replay TSV and logs are retained under
+`review1-clock-scope-20261204T154157Z`. The TSV SHA-256 is
+`8f62b433373d28c5e177054384f33cbd7f90961e8e2e292ee8171563d7e4f24f`.
 
 Keep OpenXC7 as the production raster backend. Vivado remains a secondary
 implementation and timing investigation. The next qualification gate is

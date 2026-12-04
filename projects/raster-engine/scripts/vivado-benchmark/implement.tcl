@@ -111,11 +111,11 @@ proc implementation {} {
         report_drc -file drc.rpt
 
         set stream [open clock-slack.tsv w]
-        puts $stream "role\tclock\tperiod_ns\tsetup_ns\thold_ns"
+        puts $stream "role\tclock\tperiod_ns\tintra_clock_setup_ns\tintra_clock_hold_ns"
         dict for {name clock} $clocks {
             set fields [list $name $clock [get_property PERIOD $clock]]
             foreach delay {max min} {
-                set paths [get_timing_paths -group $clock -delay_type $delay -max_paths 1]
+                set paths [get_timing_paths -from $clock -to $clock -delay_type $delay -max_paths 1]
                 lappend fields [expr {[llength $paths] == 1 ? [get_property SLACK $paths] : "no_paths"}]
             }
             puts $stream [join $fields "\t"]
