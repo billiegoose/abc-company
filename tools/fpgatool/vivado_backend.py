@@ -91,6 +91,32 @@ def check_storage(reservation, required, *paths):
         reservation.check_scratch(path, required)
 
 
+def monitor_command(argv, log, check, *, seconds):
+    """Check capacity while the container client is active and after it exits."""
+    with log.open('ab') as stream, subprocess.Popen(
+            argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
+        deadline = time.monotonic() + seconds
+        try:
+            while True:
+                check()
+                try:
+                    code = process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= deadline:
+                        raise ValueError(f'FPGA command timed out; see {log}')
+                else:
+                    check()
+                    return subprocess.CompletedProcess(argv, code)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
+def remove_container(name):
+    subprocess.run(['podman', 'rm', '--force', '--ignore', name], check=True, timeout=20)
+
+
 def podman_storage():
     info = json.loads(subprocess.check_output(
         ['podman', 'machine', 'inspect', '--format', '{{json .}}'], text=True, timeout=15))
@@ -267,21 +293,9 @@ class VivadoContainer:
                          'cleanup-vivado', self.mount, self.mount_dir)
 
     def run(self, argv, log):
-        with log.open('ab') as stream, subprocess.Popen(
-                argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
-            deadline = time.monotonic() + self.batch_seconds + 30
-            try:
-                while True:
-                    check_storage(self.reservation, 0, self.build, *self.podman_volumes)
-                    try:
-                        return subprocess.CompletedProcess(argv, process.wait(timeout=1))
-                    except subprocess.TimeoutExpired:
-                        if time.monotonic() >= deadline:
-                            raise ValueError(f'Vivado command timed out; see {log}')
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
+        return monitor_command(
+            argv, log, lambda: check_storage(self.reservation, 0, self.build, *self.podman_volumes),
+            seconds=self.batch_seconds + 30)
 
     def collect(self, names):
         for name in names:
@@ -330,8 +344,7 @@ class VivadoContainer:
         try:
             return self.run(argv, log)
         except BaseException:
-            subprocess.run(['podman', 'rm', '--force', '--ignore', container_name],
-                           check=True, timeout=20)
+            remove_container(container_name)
             raise
 
 

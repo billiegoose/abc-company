@@ -67,15 +67,19 @@ uses its original after-elaboration handoff.
 The attempt directory printed by the CLI contains `build-manifest.json`,
 `elaborate.log`, the final VHDL file list, `verify-rtl.log` and board
 implementation evidence. The sweep also retains `pipelinec/top/sweep_history.json`,
-the compiler's per-candidate scripts and backend reports. Read the
-`.latency` pin-and-confirm transcript beside the reports, rather than
-interpreting the final board report as compiler feedback.
+the compiler's per-candidate scripts and backend reports. Qualification replay
+checks the hashes of the transcript, history, measured candidate reports, and
+final VHDL closure. It matches the reported frequencies and discovered latency
+against the sweep history and the GHDL result.
 
 Vivado's final report checks maximum and minimum delays and internal
 constraint coverage. Indicator outputs have no clocked receiver.
 OpenXC7's final gate verifies modeled setup and zero reported hold
 violations with connected timing endpoints. The two reports have different
 coverage. Both backends verify routed pins, resources and device identity.
+OpenXC7 resolves each routed pad site through the pinned package pin data and
+retains that table for replay. Its opt-in phases check storage headroom before
+starting and monitor the capacity lease and free space while containers run.
 See [OpenXC7 timing scope](openxc7-profiles.md) and the
 [raster comparison](../../../docs/engineering/raster-backend-benchmark-2026-12-03.md).
 

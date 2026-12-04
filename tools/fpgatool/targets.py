@@ -52,8 +52,10 @@ def source_scope(recipe):
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'storage-policy.json', root/'examples']
-    if recipe.backend == 'fpgatool-vivado':
+    if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')
+    if recipe.implementation and recipe.implementation.verify:
+        paths.append(root/'pypeline_parity.py')
     if recipe.backend == 'raster-openxc7':
         # The existing preparation stages all top-level Python modules, not just
         # the production import subset. Record that actual input scope.

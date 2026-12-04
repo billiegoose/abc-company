@@ -11,7 +11,7 @@ import sys
 
 PROFILE = Path(__file__).resolve().parent / 'toolchain/raster-engine'
 GENERIC = PROFILE.parent / 'openxc7'
-PARITY_CHECK = PROFILE.parent / 'tests/pypeline-parity/check.py'
+PARITY_CHECK = PROFILE.parent.parent/'pypeline_parity.py'
 # The acceptance module lives with its toolchain inputs, which are already
 # covered by the attempt source manifest.
 sys.path.insert(0, str(GENERIC))
@@ -175,7 +175,8 @@ def generic_route_acceptance(build, recipe):
     evidence = acceptance.check_route(report, log, routed, clock_free=clock_free)
     if recipe.implementation.verify:
         board_xdc = PROFILE.parent.parent/'boards/basys3/pins.xdc'
-        evidence['pins'] = acceptance.check_indicator_pads(acceptance.top_module(routed), board_xdc.read_text())
+        evidence['pins'] = acceptance.check_indicator_pads(
+            acceptance.top_module(routed), board_xdc.read_text(), (top/'package_pins.csv').read_text())
     evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log, raster=corrected and 'jtag_drck' in required)
     evidence['matched_clocks'] = matched
     evidence['timing_model'] = recipe.implementation.timing_model
@@ -188,26 +189,53 @@ def generic_route_acceptance(build, recipe):
     return evidence
 
 
+def run_openxc7_phase(tool, compiler, build, attempt, reservation, volumes, environment, stage, *args):
+    from vivado_backend import MIB, check_storage, monitor_command, offline_nix_prefix, remove_container
+    # Allow for intermediate sweep netlists, GHDL products, routed JSON and
+    # frame data. Keep a smaller margin during execution for writes between
+    # checks and for stopping the container.
+    peak_mib = {'elaborate': 1024, 'verify-rtl': 128, 'map': 256, 'route': 256, 'pack': 128}
+    name = f'abc-openxc7-{build.name}-{stage}'
+    argv = offline_nix_prefix(tool, compiler, environment, name=name)
+    argv[2:2] = ['--init', '--log-driver=k8s-file', '--log-opt=max-size=32mb']
+    argv += ['timeout', '-k', '10', '900', *args]
+    log = build/(stage+'.log')
+
+    def execute():
+        check_storage(reservation, peak_mib[stage]*MIB, build, *volumes)
+        try:
+            result = monitor_command(
+                argv, log, lambda: check_storage(reservation, 32*MIB, build, *volumes), seconds=930)
+        except BaseException:
+            remove_container(name)
+            raise
+        result.check_returncode()
+
+    return attempt.stage(stage, execute, argv=argv, log=log)
+
+
 def run_generic_named(tool, build, recipe, attempt, *, reservation=None):
     """Elaborate/sweep, map, route, accept, pack and publish a generic target."""
     options = attempt.data['options']
     board = tool.board_config(recipe.board)
+    if reservation is not None:
+        from vivado_backend import (COMPILER_CHECKOUT_BYTES, PODMAN_START_BYTES, check_storage,
+                                    nix_profile, podman_storage, require_nix_closure)
+        volumes = podman_storage()
+        check_storage(reservation, PODMAN_START_BYTES, build, *volumes)
     attempt.stage('podman', tool.ensure_podman)
-    attempt.stage('nix-volume', tool.ensure_nix_volume)
+    if reservation is None:
+        attempt.stage('nix-volume', tool.ensure_nix_volume)
+    else:
+        profile = nix_profile(tool)
+        environment = attempt.stage('nix-closure', lambda: require_nix_closure(
+            tool, build, reservation, volumes, profile))
+        attempt.data['toolchain']['openxc7_nix_environment'] = {'profile': profile, 'store_path': environment}
+        check_storage(reservation, COMPILER_CHECKOUT_BYTES, build, tool.CACHE_DIR)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
     if reservation is None:
         prefix = nix_prefix(tool, compiler)
-    else:
-        # Use the same locally provisioned OpenXC7 closure as the Vivado
-        # parity fixture, without rematerializing the flake for each stage.
-        from vivado_backend import nix_profile, offline_nix_prefix, podman_storage, require_nix_closure
-        profile = nix_profile(tool)
-        volumes = podman_storage()
-        environment = attempt.stage('nix-closure', lambda: require_nix_closure(
-            tool, build, reservation, volumes, profile))
-        attempt.data['toolchain']['openxc7_nix_environment'] = {'profile': profile, 'store_path': environment}
-        prefix = offline_nix_prefix(tool, compiler, environment)
     container = tool.container_design_path
     out = container(build)
     if options['timing_model'] == 'rfv2-corrected':
@@ -222,22 +250,24 @@ def run_generic_named(tool, build, recipe, attempt, *, reservation=None):
         prefix += ['env', 'FPGA_TOOL_CHIPDB_DIR='+container(timing)]
     part, chipdb = board['fpga']['part'], board['fpga']['chipdb']
     constraints = options['constraints']
-    def command(stage, *args):
+    def run(stage, *args):
         if reservation is not None:
-            reservation.check_scratch(build, 0)
-        attempt.command(tool, stage, prefix + ['bash', container(GENERIC/(stage+'.sh')), *args],
+            return run_openxc7_phase(tool, compiler, build, attempt, reservation, volumes, environment,
+                                     stage, *args)
+        return attempt.command(tool, stage, prefix + list(args),
                         log_path=build/(stage+'.log'))
+
+    def command(stage, *args):
+        run(stage, 'bash', container(GENERIC/(stage+'.sh')), *args)
     elaborate = ['/opt/PipelineC', container(recipe.entry), out, constraints, part, chipdb]
     if options['comb']:
         elaborate.append('--comb')
     command('elaborate', *elaborate)
     if recipe.implementation.verify:
-        attempt.command(tool, 'verify-rtl',
-                        prefix + ['python3', container(PARITY_CHECK), out,
-                                  recipe.implementation.verify, 'openxc7'],
-                        log_path=build/'verify-rtl.log')
+        run('verify-rtl', 'python3', container(PARITY_CHECK), out, recipe.implementation.verify, 'openxc7')
     command('map', out)
-    command('route', out, constraints, chipdb, str(options['seed']))
+    pin_audit = (part,) if recipe.implementation.verify else ()
+    command('route', out, constraints, chipdb, str(options['seed']), *pin_audit)
     top = build/'pipelinec/top'
     record_acceptance(attempt, attempt.stage('acceptance', lambda: generic_route_acceptance(build, recipe)))
     command('pack', out, constraints, part)

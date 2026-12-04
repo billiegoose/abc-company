@@ -5,6 +5,8 @@ not include min-delay violations; the completed route log supplies that
 verdict. This is modeled timing, not vendor signoff or CDC verification.
 """
 from collections import Counter
+import csv
+import io
 import json
 import math
 from pathlib import Path
@@ -29,8 +31,18 @@ def indicator_pin_map(board_xdc):
     return expected
 
 
-def check_indicator_pads(top, board_xdc):
+def check_indicator_pads(top, board_xdc, package_pins):
     expected = indicator_pin_map(board_xdc)
+    sites = {}
+    rows = csv.DictReader(io.StringIO(package_pins))
+    if not {'site', 'pin'}.issubset(rows.fieldnames or ()):
+        raise TimingError('missing package pin database columns')
+    for row in rows:
+        site, pin = row['site'], row['pin']
+        if site and re.fullmatch(r'IOB_X\d+Y\d+', site):
+            if site in sites or not pin:
+                raise TimingError('ambiguous package pin database')
+            sites[site] = pin
     pads = {name: cell for name, cell in top['cells'].items() if cell['type'] == 'PAD'}
     ports = top['ports']
     if set(pads) != set(ports) or set(ports) != set(expected):
@@ -40,12 +52,14 @@ def check_indicator_pads(top, board_xdc):
         pad, port = pads[name], ports[name]
         attrs = pad['attributes']
         direction = 'input' if name == 'clk_100p0' else 'output'
-        bel = attrs.get('NEXTPNR_BEL')
+        bel = re.fullmatch(r'(IOB_X\d+Y\d+)/IOB33[MS]?\.PAD', attrs.get('NEXTPNR_BEL', ''))
+        site = bel[1] if bel else None
+        actual_pin = sites.get(site)
         if (port['direction'] != direction or pad['connections'].get('PAD') != port['bits'] or
                 len(port['bits']) != 1 or attrs.get('LOC') != pin or
-                attrs.get('IOSTANDARD') != 'LVCMOS33' or not bel or bel in bels):
-            raise TimingError(f'wrong Basys 3 routed pad or I/O standard for {name} ({pin})')
-        bels.add(bel)
+                attrs.get('IOSTANDARD') != 'LVCMOS33' or actual_pin != pin or site in bels):
+            raise TimingError(f'wrong Basys 3 routed pad or I/O standard for {name} (expected {pin}, routed {actual_pin})')
+        bels.add(site)
     return expected
 
 
