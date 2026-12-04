@@ -105,6 +105,11 @@
         in {
           fasm-lite = fasmLite;
           nextpnr-patched = nextpnrPatched;
+          # Opt-in for the frozen-route experiment. The supported build flow
+          # continues to use nextpnr-patched and its existing chip database.
+          nextpnr-route-checkpoint = nextpnrPatched.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./patches/openxc7-route-checkpoint.patch ];
+          });
           nextpnr-compat = nextpnrCompat;
           basys3-chipdb = basys3Chipdb;
           default = basys3Chipdb;

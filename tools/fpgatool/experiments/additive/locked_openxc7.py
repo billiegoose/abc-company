@@ -193,6 +193,14 @@ def compare(parent, candidate, chip):
     return changes
 
 
+def preserves_parent(changes, layer=None):
+    if changes["cells"] or changes["ports"] or changes["new_cells_in_parent_sites"]:
+        return False
+    extensions = (*BOUNDARY_NETS, f"u_{chr(ord(layer) - 1)}.data_out") if layer else ()
+    return all(name in extensions and route["present"] and not route["removed_bindings"]
+               and not route["removed_pins"] for name, route in changes["routes"].items())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("reopen", "continue", "extend", "compare"))
@@ -201,6 +209,8 @@ def main():
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--layer", choices=("b", "c"))
     parser.add_argument("--omit-clock-root", action="store_true", help="diagnostic control only")
+    parser.add_argument("--require-preservation", action="store_true",
+                        help="reject loss of predecessor bindings or extension of a private net")
     parser.add_argument("--chipdb", type=Path, required=True)
     parser.add_argument("--constids", type=Path, required=True)
     args = parser.parse_args()
@@ -210,6 +220,8 @@ def main():
         parser.error("extend requires --layer")
     if args.omit_clock_root and args.mode != "extend":
         parser.error("--omit-clock-root requires extend")
+    if args.require_preservation and args.mode != "compare":
+        parser.error("--require-preservation requires compare")
     pin = json.loads((FIXTURE / "reservations-openxc7.json").read_text())
     constids = args.constids.read_bytes()
     if sha256(constids).hexdigest() != pin["constids_sha256"]:
@@ -234,6 +246,8 @@ def main():
         result = parent
     with args.output.open("x") as stream:
         print(json.dumps(result, indent=2, sort_keys=True), file=stream)
+    if args.require_preservation and not preserves_parent(result, args.layer):
+        parser.exit(1, f"Predecessor bindings failed preservation checks: {args.output}\n")
 
 
 if __name__ == "__main__":

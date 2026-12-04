@@ -51,6 +51,29 @@ behavior, resource use and timing. Before claiming preservation, compare
 stable physical inventories with the corresponding frozen parent. Read clock
 coverage, setup, hold and DRC separately from route status.
 
+### OpenXC7 checkpoint continuation
+
+In the Linux toolchain build environment, run
+`nix build path:tools/fpgatool/toolchain#nextpnr-route-checkpoint` from the
+repository root. In the pinned OpenXC7 shell, run the experiment from a fresh
+directory, passing the patched native binary and the existing reference
+directory from `locked-openxc7.sh`:
+
+```sh
+bash /fixture/resume-openxc7.sh /path/to/nextpnr-himbaechel /path/to/references
+```
+
+The patched binary can export a native checkpoint using
+`-o route-checkpoint=checkpoint.json`. It saves packed connections before
+route legalization rewrites the LUT pin mappings for reporting. The
+clock router reuses its bound driver wire and connects new sinks to the
+restored tree. The replay checks the exact predecessor bindings and FASM.
+The two additions use that encoding, locking the immediate parent and
+checking it again after routing. This diagnostic takes donor placement
+from conventional builds and emits bitstreams. An exit of 1 with a
+`frame-audit.json` means the conservative frame ownership check failed
+after routing. The published attachment grants are checked separately.
+
 ## Compose the logical contract
 
 The Nix prototype in [composition](composition) evaluates the same A, AB
@@ -107,7 +130,7 @@ whole-device implementation and qualification.
 ### Handoff to Yardmaster tasks 22 and 23
 
 [Task 22's sequential experiment](sequential-results.md) records the
-OpenXC7 continuation failure, conventional references and a Vivado chain
+pinned OpenXC7 failure, the opt-in continuation patch, conventional references and a Vivado chain
 starting from independently synthesized A, with reservations derived from
 an ABC planning run. The combined audit passed, and both exact additive
 bitstreams passed the Basys 3 SRAM configuration and LED checks.

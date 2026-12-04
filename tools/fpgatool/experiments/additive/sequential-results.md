@@ -6,8 +6,10 @@ specimens committed by #21 at `b6c4660`. Vivado 2024.2 passed the combined
 strict software audit from independently synthesized A, with advance
 placement and routing constraints derived from a full ABC planning run.
 Both additive bitstreams passed SRAM configuration and LED checks on the
-Basys 3. OpenXC7 could build all three references but could not continue
-routing from the locked clock tree.
+Basys 3. The pinned OpenXC7 binary could build all three references but
+failed to continue from a locked clock tree. The opt-in checkpoint patch
+now routes both additions. The OpenXC7 reservation and full frame ownership
+checks still reject that chain.
 
 ## Reproduce
 
@@ -116,6 +118,37 @@ mapped reference netlists. To export the latter, run
 for each prefix in the pinned shell. Compile the resulting modules with
 `layers_tb.v` and `$(yosys-config --datdir)/xilinx/cells_sim.v` using
 `iverilog -g2012 -s layers_tb`, then run `vvp`.
+
+### Native checkpoint continuation patch
+
+The opt-in `nextpnr-route-checkpoint` package reuses a BUFG driver wire
+already bound to its own clock. It rejects a conflicting owner or an
+incoming PIP on the driver. Its separate checkpoint export captures the
+packed design before post-route LUT pin legalization, while the logical
+sinks still match the router's PIP graph. The importer restores the
+top-level ports and disconnected pin declarations from that checkpoint.
+The production package and chip database retain their existing pins.
+
+In the [checkpoint experiment](README.md#openxc7-checkpoint-continuation),
+reopening A with the clock root and all route bindings locked preserved its
+complete cell and route inventories, FASM features and decoded frames.
+The router added B, then used that AB checkpoint as the actual parent of
+ABC. Both additions preserved predecessor cell and port configuration,
+placement and owned PIP bindings. New endpoints used the data, clock,
+enable and reset nets. AB and ABC closed at 100 MHz with six and eight
+timed registers, respectively, and zero modeled hold violations. The
+continuation routes took about 2.5 s each, compared with 6–8 s for the
+conventional placement and routing runs, excluding synthesis and packing.
+
+The exact packed bitstreams preserved the frame values for all earlier
+emitted FASM fields, including required zeros. During A → AB, six bits in
+the conservative window of A's occupied CLB tile changed. X-Ray attributes
+them to three new PIPs in neighboring `INT_L_X2Y10` that shares frame words
+with that CLB. AB → ABC left the predecessor window unchanged. The fixture
+gate still requires the declared attachment grants and preservation of
+the predecessor tile windows. This experiment used donor placements from
+conventional builds. A repeat with a seed-2 B donor failed to route its
+data sink. Neither result qualifies OpenXC7 bitstreams for board testing.
 
 ## Vivado
 

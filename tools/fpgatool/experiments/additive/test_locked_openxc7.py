@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 
-from locked_openxc7 import compare, omit_clock_root, triplets
+from locked_openxc7 import compare, omit_clock_root, preserves_parent, triplets
 
 
 class FixtureResources:
@@ -74,6 +74,16 @@ class LockedReplayTest(unittest.TestCase):
         net = {"attributes": {"ROUTING": "root;;5;next;pip;5;last;second-pip;5"}}
         omit_clock_root({"netnames": {"u_a.clk": net}})
         self.assertEqual(triplets(net), [("next", "pip", "5"), ("last", "second-pip", "5")])
+
+    def test_resume_requires_bound_routes_and_restricts_extensions(self):
+        route = {"present": True, "added_bindings": [("sink", "pip")], "removed_bindings": [],
+                 "added_pins": ["new_ff.D"], "removed_pins": []}
+        changes = {"cells": {}, "ports": {}, "routes": {"u_a.data_out": route}, "new_cells_in_parent_sites": {}}
+        self.assertTrue(preserves_parent(changes, "b"))
+        self.assertFalse(preserves_parent(changes))
+        self.assertFalse(preserves_parent(changes, "c"))
+        route["removed_bindings"].append(("old_sink", "old_pip"))
+        self.assertFalse(preserves_parent(changes, "b"))
 
     def test_compare_resolves_signal_ids_and_detects_predecessor_changes(self):
         def fixture(bit):
