@@ -1,6 +1,11 @@
 proc physical_inventory {path} {
     set fp [open $path w]
     puts $fp [join [list device [get_property PART [current_design]]] "\t"]
+    foreach block [lsort [get_pblocks -quiet owned_*]] {
+        set sites [lsort [get_sites -of_objects $block -filter {SITE_TYPE =~ SLICE*}]]
+        puts $fp [join [list pblock $block [get_property IS_SOFT $block] \
+            [get_property EXCLUDE_PLACEMENT $block] $sites] "\t"]
+    }
     foreach port [lsort [get_ports]] {
         set pin [get_property PACKAGE_PIN $port]
         set sites [lsort [get_sites -quiet -of_objects [get_package_pins -quiet $pin]]]

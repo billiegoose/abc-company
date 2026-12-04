@@ -21,6 +21,7 @@ class Inventory:
     pins: dict = field(default_factory=dict)   # pin -> (net, direction)
     edges: dict = field(default_factory=dict)
     pin_nodes: dict = field(default_factory=dict)
+    pblocks: dict = field(default_factory=dict)  # name -> (hard exclusion, effective sites)
     chip: ChipResources | None = None
 
     def pin_name(self, pin):
@@ -55,7 +56,8 @@ class Inventory:
         if self.chip:
             return self.matching_pin(logical, "OUT", "FDRE", "Q")[0]
         instance, name = logical.split(".")
-        register = f"{instance}/{name}_reg"
+        base, bracket, bit = name.partition("[")
+        register = f"{instance}/{base}_reg{bracket}{bit}"
         if self.cells[register][0] != "FDRE":
             raise ValueError(f"{register} must be an FDRE")
         return register
@@ -157,6 +159,9 @@ def vivado_inventory(data, part):
         if kind == "cell":
             primitive, site, bel, _, _ = fields
             inventory.cells[name] = (primitive, site, f"{site}/{bel}")
+        elif kind == "pblock":
+            soft, exclude, sites = fields
+            inventory.pblocks[name] = (soft == "0" and exclude == "1", set(tcl_words(sites)))
         elif kind == "port":
             pin, standard, site, buffer = fields
             inventory.ports[name] = (pin, standard, site, buffer)

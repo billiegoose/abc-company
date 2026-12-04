@@ -10,6 +10,7 @@ from pathlib import Path
 
 from openxc7_resources import ChipResources
 from physical_inventory import openxc7_inventory, vivado_inventory
+from transition_audit import placement_issues, routing_issues, site_cells, stable_cells
 
 
 def verified_bytes(path, digest):
@@ -20,24 +21,12 @@ def verified_bytes(path, digest):
 
 
 def site_ownership(contract, inventory):
-    owners = inventory.io_owners(contract)
-    owners[inventory.cells[inventory.clock_driver()[0]][1]] = contract["clocks"]["sys_clk"]["owner"]
-    if inventory.chip:
-        # The packed LUTs and carry cells in this fixture occupy slices with
-        # identifiable layer FFs. Require every occupied slice to be anchored.
-        roots = ((layer, f"{spec['instance']}.{register}")
-                 for layer, spec in contract["layers"].items()
-                 for register in spec["registers"]
-                 if "[" not in register)
-        roots = [*roots, *(("A", f"u_a.count[{index}]") for index in range(3))]
-        placed = [(layer, inventory.register(logical)) for layer, logical in roots]
-    else:
-        placed = [(name[2].upper(), name) for name in inventory.cells
-                  if name.startswith(("u_a/", "u_b/", "u_c/"))]
-    for layer, name in placed:
-        site = inventory.cells[name][1]
-        if owners.setdefault(site, layer) != layer:
+    inventory.io_owners(contract)
+    owners = {}
+    for site, layers in site_cells(inventory, stable_cells(contract, inventory)).items():
+        if len(layers) != 1:
             raise ValueError(f"Site {site} contains cells from multiple layers")
+        owners[site], = layers
     sites = {site for _, site, _ in inventory.cells.values() if site}
     if owners.keys() != sites:
         raise ValueError(f"Unattributed occupied sites: {sorted(sites - owners.keys())}")
@@ -122,6 +111,7 @@ def verify_specimen(contract, manifest, inventory):
     claimed = [(site, layer) for layer, sites in manifest["owned_sites"].items() for site in sites]
     if sorted(claimed) != sorted(owners.items()):
         raise ValueError("Occupied site ownership differs from native cells and effective pins")
+    verify_spare_sites(contract, manifest, inventory, owners)
     for layer in contract["layers"]:
         port = f"{layer.lower()}_out"
         launch = inventory.register(f"{contract['layers'][layer]['instance']}.data_out")
@@ -131,10 +121,30 @@ def verify_specimen(contract, manifest, inventory):
             raise ValueError(f"{port}: observation buffer is disconnected from its layer")
     for binding in bindings:
         verify_crossing(contract, inventory, binding)
-    return reservations(contract, manifest, owners)
+    return reservations(contract, manifest)
 
 
-def reservations(contract, manifest, owners):
+def verify_spare_sites(contract, manifest, inventory, owners):
+    spare_sites = manifest.get("reserved_sites", {})
+    for layer in contract["layers"]:
+        spare = set(spare_sites.get(layer, []))
+        if spare & owners.keys():
+            raise ValueError(f"{layer}: spare reservation overlaps an occupied site")
+        if inventory.chip:
+            unknown = spare - inventory.chip.sites.keys()
+            if unknown:
+                raise ValueError(f"{layer}: unknown device sites {sorted(unknown)}")
+        else:
+            name = f"owned_{layer.lower()}"
+            hard, sites = inventory.pblocks.get(name, (False, set()))
+            occupied = {site for site, owner in owners.items() if owner == layer and site.startswith("SLICE_")}
+            expected = occupied | spare
+            if not hard or sites != expected:
+                raise ValueError(f"{layer}: hard Pblock membership differs. "
+                                 f"Missing {sorted(expected - sites)}, extra {sorted(sites - expected)}")
+
+
+def reservations(contract, manifest):
     claims = {}
     starts = {}
 
@@ -146,8 +156,6 @@ def reservations(contract, manifest, owners):
         starts[kind, resource] = start
 
     prefix_at = {prefix[-1]: prefix for prefix in contract["prefix_order"]}
-    for site, layer in owners.items():
-        reserve((layer, None, "site", site), prefix_at[layer])
     for layer, sites in manifest.get("reserved_sites", {}).items():
         for site in sites:
             reserve((layer, None, "site", site), prefix_at[layer])
@@ -164,10 +172,10 @@ def reservations(contract, manifest, owners):
             reserve((layer, net, "pip", hop["pip"]), start)
     if any((manifest["wire_kind"], tap) in claims for _, _, _, tap in taps):
         raise ValueError("A branch reserves a wire used as an attachment")
-    return claims, starts, taps
+    return claims, starts
 
 
-def claim_failure(claim, active_layer, occupied, reserved, taps):
+def claim_failure(claim, active_layer, occupied, reserved, taps, candidate):
     layer, _, kind, resource = claim
     if layer != active_layer:
         return f"transition adds {active_layer}, not {layer}"
@@ -180,8 +188,8 @@ def claim_failure(claim, active_layer, occupied, reserved, taps):
         return "resource is occupied by the frozen parent"
     if key in reserved and reserved[key] != claim:
         return "resource is reserved for another claim"
-    if key not in reserved:
-        return "resource is outside the candidate projection"
+    if key not in candidate:
+        return "resource is outside the actual candidate"
     return None
 
 
@@ -208,25 +216,52 @@ def frozen_taps(contract, manifest, parents, parent_prefix, layer):
     return accepted, missing
 
 
-def audit_transition(contract, manifest, parents, projection, transition, extra_claims=()):
+def audit_transition(contract, manifest, sequence, projection, transition, extra_claims=()):
     parent_prefix, layer = transition[:-1], transition[-1]
-    occupied = parents[parent_prefix].occupied
-    reserved, starts, proposed_taps = projection
-    taps, missing = frozen_taps(contract, manifest, parents, parent_prefix, layer)
+    parent, candidate = sequence[parent_prefix], sequence[transition]
+    occupied = parent.occupied
+    candidate_resources = candidate.occupied
+    reserved, starts = projection
+    active_reservations = {key: claim for key, claim in reserved.items()
+                           if transition.startswith(starts[key])}
+    taps, missing = frozen_taps(contract, manifest, sequence, parent_prefix, layer)
     route = min(key for key in occupied if key[0] == "pip")
     unused = min(key for key, claim in reserved.items()
                  if parent_prefix.startswith(starts[key]) and key not in occupied
                  and claim[0] != layer and key[0] in ("site", "pip"))
     for resource, reason in [(route, "occupied by the frozen parent"), (unused, "reserved for another claim")]:
-        denied = claim_failure((layer, None, *resource), layer, occupied, reserved, taps)
+        denied = claim_failure((layer, None, *resource), layer, occupied, reserved, taps, candidate_resources)
         if reason not in (denied or ""):
             raise ValueError(f"{transition}: expected rejection at {resource}")
         print(f"{transition} negative control: {resource[0]} {resource[1]}: {denied}")
 
-    claims = [claim for claim in (*reserved.values(), *sorted(proposed_taps)) if claim[0] == layer]
     issues = list(missing)
-    for claim in (*claims, *extra_claims):
-        reason = claim_failure(claim, layer, occupied, reserved, taps)
+    extensions = defaultdict(set)
+    verified_taps = set()
+    for binding in manifest["bindings"]:
+        net, tap = binding["net"], binding["tap_wire"]
+        claim = layer, net, "attach", tap
+        if binding["consumer"] != layer or claim not in taps:
+            continue
+        native_net, _ = candidate.pins[source_pin(contract, candidate, net)]
+        try:
+            verify_crossing(contract, candidate, {**binding, "physical_net": native_net})
+        except ValueError as error:
+            issues.append(f"actual candidate: {error}")
+        else:
+            branch = {key for key, reservation in active_reservations.items()
+                      if reservation[:2] == (layer, net)}
+            if branch & occupied:
+                kind, name = min(branch & occupied)
+                issues.append(f"{net}: candidate branch uses predecessor {kind} {name} beyond its tap")
+            else:
+                verified_taps.add(claim)
+                extensions[native_net].update(branch)
+    old_cells, new_cells = (stable_cells(contract, design) for design in (parent, candidate))
+    issues.extend(placement_issues(parent, candidate, old_cells, new_cells, layer, occupied, active_reservations))
+    issues.extend(routing_issues(parent, candidate, old_cells, new_cells, layer, active_reservations, extensions))
+    for claim in extra_claims:
+        reason = claim_failure(claim, layer, occupied, active_reservations, verified_taps, candidate_resources)
         if reason:
             issues.append(f"{claim[2]} {claim[3]}: {reason}")
     return issues
@@ -245,8 +280,11 @@ def negative_specimens(contract, manifest, inventory):
     disconnected = deepcopy(manifest)
     branch = disconnected["bindings"][index]["branch"]
     branch.pop(len(branch) // 2)
+    invalid_site = deepcopy(manifest)
+    invalid_site.setdefault("reserved_sites", {}).setdefault("B", []).append("NONEXISTENT_SITE")
+    reservation_error = "unknown device sites" if inventory.chip else "hard Pblock membership"
     for bad, expected in [(wrong, "registered sinks"), (swapped, "site ownership"),
-                          (disconnected, "must connect the tap")]:
+                          (disconnected, "must connect the tap"), (invalid_site, reservation_error)]:
         try:
             verify_specimen(contract, bad, inventory)
         except ValueError as error:
@@ -261,15 +299,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backend", choices=["openxc7", "vivado"])
     parser.add_argument("--routed", required=True, type=Path, help="ABC routed.json or physical.tsv")
-    parser.add_argument("--parents", nargs=2, type=Path, metavar=("A", "AB"))
+    parser.add_argument("--sequence", nargs=3, type=Path, metavar=("A", "AB", "ABC"),
+                        help="actual implementation exports for both transitions")
     parser.add_argument("--transition", choices=["AB", "ABC"])
     parser.add_argument("--claim", nargs=4, action="append", default=[],
                         metavar=("LAYER", "NET", "KIND", "RESOURCE"))
     parser.add_argument("--chipdb", type=Path)
     parser.add_argument("--constids", type=Path)
     args = parser.parse_args()
-    if (args.transition or args.claim) and not args.parents:
-        parser.error("--transition and --claim require --parents")
+    if (args.transition or args.claim) and not args.sequence:
+        parser.error("--transition and --claim require --sequence")
     if args.claim and not args.transition:
         parser.error("--claim requires --transition")
 
@@ -290,19 +329,19 @@ def main():
     projection = verify_specimen(contract, manifest, inventory)
     negative_specimens(contract, manifest, inventory)
     print(f"{args.backend}: verified ABC site owners and registered branch paths")
-    if not args.parents:
+    if not args.sequence:
         return
 
-    parents = {}
-    for prefix, path in zip(("A", "AB"), args.parents, strict=True):
-        parent = load(verified_bytes(path, manifest["parent_export_sha256"][prefix]))
-        if parent.prefix != prefix:
-            raise ValueError(f"Expected {prefix} parent, got {parent.prefix}")
-        parent.io_owners(contract)
-        parents[prefix] = parent
+    sequence = {}
+    for prefix, path in zip(contract["prefix_order"], args.sequence, strict=True):
+        design = load(verified_bytes(path, manifest["sequence_export_sha256"][prefix]))
+        if design.prefix != prefix:
+            raise ValueError(f"Expected {prefix} implementation, got {design.prefix}")
+        design.io_owners(contract)
+        sequence[prefix] = design
     extra = [(layer, None if net == "-" else net, kind, value) for layer, net, kind, value in args.claim]
     for transition in ([args.transition] if args.transition else ["AB", "ABC"]):
-        issues = audit_transition(contract, manifest, parents, projection, transition, extra)
+        issues = audit_transition(contract, manifest, sequence, projection, transition, extra)
         for issue in issues:
             print(f"{transition}: {issue}")
         print(f"{transition}: ineligible for strict admission. "

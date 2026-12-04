@@ -92,39 +92,47 @@ disjoint hard Pblocks. Run the same Tcl with `partitioned` appended to
 `-tclargs /fixture` to reproduce it. This mode excludes outside placement in
 the three slice ranges, including the empty sites within those ranges.
 Each specimen pins a physical export digest. Run
-`probe-reservations.py` from this directory to audit the ABC specimen, or
-add the two digest-bound predecessor exports with `--parents` to audit
-both transitions:
+`probe-reservations.py` from this directory to audit the ABC branch
+specimen. Add the three digest-bound conventional exports with
+`--sequence` to audit the actual candidates in both transitions:
 
 ```sh
 python3 probe-reservations.py openxc7 \
   --chipdb "$FPGA_TOOL_CHIPDB_DIR/xc7a35tcpg236.bin" \
   --constids "$NEXTPNR_XILINX_PYTHON_DIR/himbaechel/uarch/xilinx/constids.inc" \
   --routed "$openxc7_attempt/abc/routed.json" \
-  --parents "$openxc7_attempt/a/routed.json" "$openxc7_attempt/ab/routed.json"
+  --sequence "$openxc7_attempt/a/routed.json" "$openxc7_attempt/ab/routed.json" "$openxc7_attempt/abc/routed.json"
 
 python3 probe-reservations.py vivado --routed "$partitioned_attempt/partitioned/physical.tsv" \
-  --parents "$vivado_attempt/a/physical.tsv" "$vivado_attempt/ab/physical.tsv"
+  --sequence "$vivado_attempt/a/physical.tsv" "$vivado_attempt/ab/physical.tsv" "$vivado_attempt/abc/physical.tsv"
 ```
 
-For older Vivado attempts, copy the routed checkpoints to a fresh directory
-as `a.dcp`, `ab.dcp`, and `abc.dcp`. Use the partitioned ABC checkpoint
-for `abc.dcp`. Run Vivado 2024.2 with `-mode batch -source
-/fixture/export-vivado.tcl -tclargs a.dcp ab.dcp abc.dcp` to generate
-`a.physical.tsv`, `ab.physical.tsv`, and `abc.physical.tsv` there.
+For older Vivado attempts, copy the three conventional checkpoints into a
+fresh directory as `a.dcp`, `ab.dcp`, and `abc.dcp`. Copy the partitioned
+ABC checkpoint as `partitioned.dcp`. Run Vivado 2024.2 with `-mode batch
+-source /fixture/export-vivado.tcl -tclargs a.dcp ab.dcp abc.dcp
+partitioned.dcp`. The exporter writes one `*.physical.tsv` per checkpoint.
+Pass `partitioned.physical.tsv` to `--routed` and the conventional exports
+to `--sequence`.
 
 The ABC audit binds the top-level I/O buffers to their effective package
 pins and follows the oscillator through the clock buffer. It resolves
 the launch and capture registers to native pins and traces each branch
 through the native directed PIPs from its declared tap to the consumer.
+Unused sites must exist in the OpenXC7 chip database or belong to the layer's
+effective Vivado hard Pblock. Vivado's occupied and reserved slices must
+together match that Pblock's native site membership.
 The mutation controls replace B's capture pin with A's LED input, swap
-the A and B LED sites, and disconnect the AB branch.
+the A and B LED sites, disconnect the AB branch, and add a nonexistent site.
 
-The predecessor audit derives occupied sites, BELs, nodes or wires, PIPs,
-and sink pins from A and AB. It checks each later layer's projected claims
-against that occupied set and the reservation schedule, and requires every
-tap on the corresponding driver in the prefix where it would be reserved
-and in the immediate predecessor. Its conflict controls claim a PIP
+The transition audit compares actual A and AB, then actual AB and ABC.
+It identifies moved cells and removed BEL bindings, nodes or wires, PIPs,
+and sinks. It detects shared sites and unauthorized use of occupied or
+reserved resources. The earlier route must retain its bindings when a
+declared branch is added. The tap must be reachable from its driver in the
+reservation prefix and the immediate predecessor, and the candidate
+must implement the declared path from that tap to the intended sink.
+The conflict controls claim a PIP
 occupied by the predecessor and an unoccupied resource assigned to another
 layer by that stage of the schedule. Use `--transition AB` or
 `--transition ABC` with `--claim LAYER NET KIND RESOURCE` for an explicit
@@ -132,11 +140,12 @@ claim. For example, `--transition AB --claim B - site IOB_X0Y3` attempts
 to take A's LED site. Use a dash for the net on a site claim.
 
 The saved references are conventional controls. Their data taps were absent
-in the respective predecessor on both backends. The captured native exports
-also lack a complete pre-bound configuration and constraint inventory.
-Predecessor mode exits 1 for strict admission on these inputs, even when
-individual projected claims clear the resource checks. The reservation
-schedule is an experiment input and is independent of the native routers.
+in the respective predecessor on both backends. The actual Vivado AB
+candidate places B's capture register in A's `SLICE_X0Y10` and drops five
+PIPs from A's LED route. The captured native exports also lack a complete
+pre-bound configuration and constraint inventory. Sequence mode exits 1
+for strict admission on these inputs. The reservation schedule is an
+experiment input and the native routers run independently of it.
 
 ### Native conflict control
 
