@@ -107,8 +107,10 @@ whole-device implementation and qualification.
 ### Handoff to Yardmaster tasks 22 and 23
 
 [Task 22's sequential experiment](sequential-results.md) records the
-locked continuation failures, the Vivado boundary edits and their ownership
-violations, and the measured conventional references.
+OpenXC7 continuation failure, conventional references, and a Vivado chain
+with verified routing, configuration frames and local constant selection.
+The Vivado result is software-qualified for the fixture. Physical testing
+remains pending.
 
 - **Task 22 proves strict sequential compilation or records a reproducible
   no-go.** Use the complete intended ABC plan to choose future data and

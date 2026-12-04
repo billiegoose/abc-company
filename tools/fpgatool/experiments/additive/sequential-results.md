@@ -3,8 +3,10 @@
 Task #22, 2026-12-04. The fixture targets `xc7a35tcpg236-1` at 100 MHz.
 The tests use the registered A → B → C interface and the physical reservation
 specimens committed by #21 at `b6c4660`. Neither tested flow admitted a
-strict A → AB → ABC sequence. There was no accepted additive bitstream to
-program or qualify on the board.
+strict chain in the first experiments. The follow-up Vivado chain passed
+the fixture's modeled constant and configuration preservation checks while
+using its own AB checkpoint as ABC's predecessor. Physical qualification
+remains pending.
 
 ## Reproduce
 
@@ -13,8 +15,8 @@ Use a fresh output directory for each backend and follow the
 [fixture README](README.md) describes the pinned shells, local Podman runtime,
 device databases and digest-bound ownership controls. OpenXC7 needs only the
 existing pinned OpenXC7 closure and can run independently of Vivado.
-Both backends use one worker in the measured runs. Avoid using outputs from a
-mutable or qualified build directory as scratch.
+The measured placement and routing runs use one worker. Avoid using outputs
+from a mutable or qualified build directory as scratch.
 
 From an empty attempt directory in the pinned OpenXC7 shell, with the fixture
 mounted read-only at `/fixture`:
@@ -181,8 +183,8 @@ nodes and PIPs even when a branch fails verification.
 Vivado fully routed both prebound additions and implemented all four grants.
 The audit found no removed predecessor PIPs, moved cells or changes in the
 exported primitive configuration. Both candidates pass setup, hold and
-native route checks. Strict admission remains rejected because the constant
-paths and complete configuration ownership are unverified.
+native route checks. Those independent runs left the constant paths and
+configuration ownership unverified.
 
 The clock-enable trace reopens each retained routed checkpoint and queries
 the native logical pin, BEL pin, fabric site pin and used site PIP:
@@ -199,9 +201,74 @@ nodes. Their placed sites select the `1` input of `CEUSEDMUX`. The
 corresponding fabric CE site-pin nodes are absent from the duplicated
 listings. The export therefore supplies no end-to-end path from A's listed
 fabric route to a new CE sink. The audit records the duplicated listings
-and missing endpoints as an attribution gap. A configuration comparison
-with explicit constant-field ownership is still needed for strict
-admission.
+and missing endpoints as an attribution gap in the native inventory.
+The following chained experiment adds frame and control-packet evidence.
+
+### Single A → AB → ABC chain
+
+Run `chain` mode in a fresh attempt with the verified `prepared-a/` directory,
+`prebound-templates.tsv`, and `verified-parents.tsv`. Only the A receipt is
+consumed. The chained mode routes B into that A checkpoint, saves AB,
+reopens that exact AB, and adds C. The machine report binds both parent
+hashes. No independently prepared AB is needed.
+
+```sh
+"$vivado" -mode batch -source /fixture/locked-vivado.tcl \
+  -log chain.log -journal chain.jou -tclargs /fixture chain
+for stage in prepared-a chain-ab chain-abc; do
+  (
+    cd "$stage"
+    "$vivado" -mode batch -source /vivado-tools/bitstream.tcl -tclargs routed.dcp
+    "$vivado" -mode batch -source /fixture/trace-vivado-ce.tcl -tclargs routed.dcp ties.tsv ties
+  )
+done
+```
+
+Mount `tools/fpgatool/toolchain/vivado` at `/vivado-tools`. In the pinned
+OpenXC7 shell use X-Ray to decode the complete, uncompressed bitstreams:
+
+```sh
+database="$PRJXRAY_DB_DIR/artix7"
+for stage in prepared-a chain-ab chain-abc; do
+  bitread -C -part_file "$database/xc7a35tcpg236-1/part.yaml" \
+    -o "$stage/output.frames" "$stage/output.bit"
+done
+python3 /fixture/audit_sequence_frames.py . "$database"
+```
+
+| Actual Vivado transition | Routed seconds | Setup / hold slack (ns) | Predecessor mask bits | Changed in predecessor mask | Changed in added-resource masks |
+| --- | ---: | --- | ---: | ---: | ---: |
+| A → AB | 55.531 | 8.239 / 0.238 | 20,751 | 0 | 87 |
+| AB → ABC | 49.669 | 8.239 / 0.198 | 30,745 | 0 | 77 |
+
+Each image contains 5,408 frames. All non-ECC configuration changes fall in
+the newly occupied tile windows or new route fields. The predecessor mask
+includes entire placed-site tile windows and the transmitted select fields
+for its reported programmable routes, including required zeros. It covers
+the clock pad's direct ILOGIC path using X-Ray's `ZINV_D` and
+`IDELMUXE3.P1` fields. The native control-packet sequence and register
+writes match after excluding frame data and CRC values. The ECC comparison
+counts 195 and 163 changed checksum bits, respectively.
+[Pinned Xilinx FASM writer](https://github.com/openXC7/nextpnr/blob/93b4a52731d006e1504fd6a455a5d820820e080f/himbaechel/uarch/xilinx/fasm.cc)
+· [X-Ray frame ECC](https://github.com/f4pga/prjxray/blob/master/lib/xilinx/xc7series/ecc.cc)
+
+The native traces and the decoded `CEUSEDMUX` and `SRUSEDMUX` fields agree
+across the chain. The slices select local enable-high and reset-low inputs.
+Neither new sink's fabric endpoint appears on the duplicated POWER
+listing. The actual A VCC-to-LUT path uses X-Ray's default `IMUX_L4`
+selection. All ten modeled alternative-selector bits stay zero across
+both additions. This gives separate evidence for the new local ties and
+the preserved predecessor VCC path.
+
+All three checkpoints passed routing, timing and resource checks. Vivado
+zero-delay post-route netlists passed the 24-cycle Icarus oracle with the
+pinned Yosys XC7 simulation models. Export them with
+`write_verilog -mode funcsim -rename_top $top functional.v` with
+`top` set to `a`, `ab` or `abc`.
+Rename the repeated `layer_a` module and its instance type in each export
+before compiling the three netlists together with `layers_tb.v`.
+This is a software result for this fixture and database. It supplies no
+physical-board measurement or general guarantee for other FPGA designs.
 
 | Vivado operation | Wall time (s) | Setup WNS (ns) | Hold WHS (ns) | Timed FFs |
 | --- | ---: | ---: | ---: | ---: |
@@ -232,9 +299,9 @@ to their SHA-256 digests. The relative artifact paths use
 of this tiny fixture were bounded offline software tests using the installed
 tools, a read-only toolchain, one CPU, per-process limits and fresh output
 directories. They required no downloads, toolchain installation, or
-eviction. The task retained about 85 MB of locally allocated experiment
-data, including exploratory attempts. The host had more than 65 GB available at
+eviction. The task retained about 114 MB of locally allocated experiment
+data, including exploratory attempts. The host had about 65 GB available at
 closeout, above the 20 GB reserve. The raw directories and logs are ordinary
 experiment evidence released from active use under the shared policy. The
-source, negative record and digest index are checked in. Hardware
+source, experiment record and digest index are checked in. Hardware
 qualification remains unclaimed.

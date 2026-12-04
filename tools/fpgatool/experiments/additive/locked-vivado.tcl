@@ -120,18 +120,18 @@ proc place_prebound_layer {templates layer} {
     }
 }
 
-proc apply_prebound_routes {templates prefix layer} {
+proc apply_prebound_routes {templates prefix flat_b} {
     dict for {net route} [dict get $templates route $prefix] {
         # In the B addition, the observation net is new and has a flat name.
-        if {$layer eq "b" && $net eq "b_out_OBUF"} { set net b_observed }
+        if {$flat_b && $net eq "b_out_OBUF"} { set net b_observed }
         puts [list APPLY_FIXED_ROUTE $net $route]
         set_property FIXED_ROUTE $route [get_nets $net]
     }
 }
 
 switch -- $mode {
-    locked - attach-edit - prebound {
-        set planned [expr {$mode eq "prebound"}]
+    locked - attach-edit - prebound - chain {
+        set planned [expr {$mode in {prebound chain}}]
         if {$planned} { set templates [read_templates] }
         set failed 0
         foreach {prefix layer previous package} {ab b u_a/data_out_reg E19 abc c b_launch U19} {
@@ -140,7 +140,7 @@ switch -- $mode {
             if {[file exists $directory]} { error "Attempt directory already contains $directory" }
             file mkdir $directory
             if {$prefix eq "ab"} { set parent a/routed.dcp } else { set parent $mode-ab/routed.dcp }
-            if {$planned} {
+            if {$planned && ($prefix eq "ab" || $mode eq "prebound")} {
                 set donor [string range $prefix 0 end-1]
                 set parent prepared-$donor/routed.dcp
                 verify_parent_receipt $donor $parent
@@ -154,7 +154,7 @@ switch -- $mode {
                 if {$planned} { place_prebound_layer $templates $layer }
                 report_route_status -file $directory/before-route.rpt
                 place_design
-                if {$planned} { apply_prebound_routes $templates $prefix $layer }
+                if {$planned} { apply_prebound_routes $templates $prefix [expr {$mode eq "chain" || $layer eq "b"}] }
                 route_design
                 report_route_status -file $directory/route.rpt
                 report_timing_summary -delay_type min_max -report_unconstrained -file $directory/timing.rpt
@@ -172,7 +172,7 @@ switch -- $mode {
                 [string map [list "\n" " " "\t" " "] $problem]] "\t"]
             close $report
             if {$status} {
-                if {!$planned} { error $problem }
+                if {$mode ne "prebound"} { error $problem }
                 puts stderr "Prepared $prefix continuation failed: $problem"
                 set failed 1
             }

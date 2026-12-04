@@ -130,7 +130,7 @@ def audit(attempt, mode, prefix):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("attempt", type=Path)
-    parser.add_argument("mode", choices=["locked", "attach-edit", "prebound"])
+    parser.add_argument("mode", choices=["locked", "attach-edit", "prebound", "chain"])
     parser.add_argument("prefix", choices=["ab", "abc"])
     args = parser.parse_args()
     print(json.dumps(audit(args.attempt, args.mode, args.prefix), indent=2, sort_keys=True))

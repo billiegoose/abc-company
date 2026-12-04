@@ -100,9 +100,9 @@
       "/nix/var/nix/profiles/fpgatool-vivado-69c37aa7c6f1d07b55a95c4257fcff4f81fc0e34ff1f9ebb44ef9b6344134299"
     ]
   },
-  "physical_test": "no admitted additive implementation",
+  "physical_test": "pending_authorized_board_test",
   "schema_version": 1,
-  "strict_sequence": "rejected",
+  "strict_sequence": "vivado_fixture_software_verified",
   "vivado": {
     "attach_edit": {
       "AB": {
@@ -251,6 +251,84 @@
         },
         "whs_ns": 0.198,
         "wns_ns": 8.239
+      }
+    },
+    "chain": {
+      "continuation_log": {"bytes": 44013, "file": "task22/chain.QylULTdg/continuation.log", "sha256": "1d008c860a56ec12b9507b8dbb5e5faba5c478591ae478157bf9d2bee6bb46eb"},
+      "frame_audit": {"bytes": 21106, "file": "task22/chain.QylULTdg/frame-audit.json", "sha256": "35de1150bde763780ba8ce71fba4e1bed9dab9e3d4fb7a20faee4fe9ee6e081b"},
+      "functional_oracle": {"bytes": 60, "file": "task22/chain.QylULTdg/functional-result.log", "sha256": "bd3f509571f1c0f0378a1332739813c73cfa3803a316cd2a81b96a3efc4ad30d"},
+      "receipt": {"bytes": 395, "file": "task22/chain.QylULTdg/verified-parents.tsv", "sha256": "2f71acd7ca9cadac81991095eeba747ccedaecbd01c3bebb2a97ec7ea0bdd782"},
+      "software_result": "passed",
+      "stages": {
+        "A": {
+          "artifacts": [
+            {"bytes": 159909, "file": "task22/chain.QylULTdg/prepared-a/routed.dcp", "sha256": "f09fa7fc0340530f4213450c6eac4d651f33d0a1d90b3526351d7a63f54a319f"},
+            {"bytes": 2192111, "file": "task22/chain.QylULTdg/prepared-a/output.bit", "sha256": "ca69a63747a3b96c2f363ac2624161844c01ee0f18d8ff60d900a58042696c4a"},
+            {"bytes": 5024032, "file": "task22/chain.QylULTdg/prepared-a/output.frames", "sha256": "6908b4932647eeaa9b634a682e2baa66867e88532641800f1ed0f1ce7e26a0ed"},
+            {"bytes": 1995, "file": "task22/chain.QylULTdg/prepared-a/ties.tsv", "sha256": "f4e1a7e20d92bb34025c1a67bac19a778a07b0e301ee63e166f3a807f01013df"},
+            {"bytes": 24676, "file": "task22/chain.QylULTdg/prepared-a/timing.rpt", "sha256": "a07e6ffa1ca232c93a42815f01efc7ffb405b0bdf2eb80bec4350bd06772cfdf"},
+            {"bytes": 588, "file": "task22/chain.QylULTdg/prepared-a/route.rpt", "sha256": "14c145594e3c4236c0a7f7f53eaf6b9e6d0b7ff609c2c0f6fcf2534d2be68612"},
+            {"bytes": 2373, "file": "task22/chain.QylULTdg/prepared-a/drc.rpt", "sha256": "943661d083ce5b26ed37b6ad1142a0b8f5d368a80a8c5fbdde12f43693e6d461"},
+            {"bytes": 10432, "file": "task22/chain.QylULTdg/prepared-a/utilization.rpt", "sha256": "68a723c4eb121cd2d30784c2d2caa6121d0da40215de8dd9f4585c6f13b8e46c"},
+            {"bytes": 4570, "file": "task22/chain.QylULTdg/prepared-a/functional.v", "sha256": "53b0bbe4a70ac6c8e69b6467997f5497d96990934d2e6bb896dbf1bbb66eba61"}
+          ],
+          "hold_slack_ns": 0.242,
+          "resources": {"Block RAM Tile": 0, "DSPs": 0, "Slice LUTs": 2, "Slice Registers": 4},
+          "setup_slack_ns": 8.239,
+          "timed_registers": 4
+        },
+        "AB": {
+          "artifacts": [
+            {"bytes": 165580, "file": "task22/chain.QylULTdg/chain-ab/routed.dcp", "sha256": "9549615ea341cf05ee75e3b9b79957cf255f36df922e0e3f09cfb290c3a0af47"},
+            {"bytes": 2192111, "file": "task22/chain.QylULTdg/chain-ab/output.bit", "sha256": "895deb095b3df41992827ffd6f6f983a8d2d201a9ef354832db26be2e0994e82"},
+            {"bytes": 5024032, "file": "task22/chain.QylULTdg/chain-ab/output.frames", "sha256": "2a8404abd02d1f60847a4faa9b12e72e20c8e4b49f79245b50d9e12508f71749"},
+            {"bytes": 2883, "file": "task22/chain.QylULTdg/chain-ab/ties.tsv", "sha256": "21bbef1419f5f7307e388d59dcdf302448730b90e5b7f13807ec324826c3c0e1"},
+            {"bytes": 24810, "file": "task22/chain.QylULTdg/chain-ab/timing.rpt", "sha256": "d06556393e3160653239837482d155e84cdb6f8f4a1e7899338ce81d5aa3f5f7"},
+            {"bytes": 651, "file": "task22/chain.QylULTdg/chain-ab/route.rpt", "sha256": "90e02a851e99dc5b2dc1f6be714f01970b3eedd1d104715774bbc6f89353d33a"},
+            {"bytes": 2365, "file": "task22/chain.QylULTdg/chain-ab/drc.rpt", "sha256": "6314746dea788cbfb63d4b87deca5daf9152e74dc669b482cf3b49955c31030a"},
+            {"bytes": 10662, "file": "task22/chain.QylULTdg/chain-ab/utilization.rpt", "sha256": "e90d703bec3e3d6cb535f5627eb45f6178584db20ddf309bb51de1a84f9e81fd"},
+            {"bytes": 5466, "file": "task22/chain.QylULTdg/chain-ab/functional.v", "sha256": "82982e28f23be3897dabab95d2c6cbdfce7f8cec9cd93b9204523a7d0f704258"}
+          ],
+          "hold_slack_ns": 0.238,
+          "resources": {"Block RAM Tile": 0, "DSPs": 0, "Slice LUTs": 3, "Slice Registers": 6},
+          "setup_slack_ns": 8.239,
+          "timed_registers": 6
+        },
+        "ABC": {
+          "artifacts": [
+            {"bytes": 167398, "file": "task22/chain.QylULTdg/chain-abc/routed.dcp", "sha256": "fa48ca72ab23365a7c309223219a3336a00ad565889db4104b5273f29994aa2a"},
+            {"bytes": 2192111, "file": "task22/chain.QylULTdg/chain-abc/output.bit", "sha256": "7ef91ae20c0a4a3875478ac054cf43dae55203587db842b6091d8457241ea2f6"},
+            {"bytes": 5024032, "file": "task22/chain.QylULTdg/chain-abc/output.frames", "sha256": "af1d421aaec4ee3c55205da042a90f2788cad5cb2ce0d990d2ec934119075bf8"},
+            {"bytes": 3773, "file": "task22/chain.QylULTdg/chain-abc/ties.tsv", "sha256": "7557639c83b9dd24f5fd26d8fd2571203264273b5c643d099134160d8e284e0b"},
+            {"bytes": 24787, "file": "task22/chain.QylULTdg/chain-abc/timing.rpt", "sha256": "f5c6a7532d3c23004dd8b3cb5e2ac81f1b59929819011a672192c8f7afd0208a"},
+            {"bytes": 651, "file": "task22/chain.QylULTdg/chain-abc/route.rpt", "sha256": "71696d0ec514a29061bcb6e7686ba2bd93e5b1e780a6a71638e3c1aaeb2bed05"},
+            {"bytes": 2366, "file": "task22/chain.QylULTdg/chain-abc/drc.rpt", "sha256": "8ba0266d917d2f7fc5fcd3b991666c6869a934f3d3ce99862ca71d718863cbe5"},
+            {"bytes": 10663, "file": "task22/chain.QylULTdg/chain-abc/utilization.rpt", "sha256": "48537b1092fd696e7f912f74501e177b90e4d80642d4b2acac13f6f5e09a3e18"},
+            {"bytes": 6180, "file": "task22/chain.QylULTdg/chain-abc/functional.v", "sha256": "a0ece90c16014c74603991a0e0eeec8c9c03142f52ee62d08cba71381f15c531"}
+          ],
+          "hold_slack_ns": 0.198,
+          "resources": {"Block RAM Tile": 0, "DSPs": 0, "Slice LUTs": 4, "Slice Registers": 8},
+          "setup_slack_ns": 8.239,
+          "timed_registers": 8
+        }
+      },
+      "transitions": {
+        "AB": {
+          "changed_in_added_resource_masks": 87,
+          "native_inventory_audit": {"bytes": 2817, "file": "task22/chain.QylULTdg/audit-ab.json", "sha256": "bd5f87a5b975d0b2d8e5b17a3e94318a0e77920ad0cd63857ff899bff696a50f"},
+          "parent_checkpoint_sha256": "f09fa7fc0340530f4213450c6eac4d651f33d0a1d90b3526351d7a63f54a319f",
+          "predecessor_mask_bits": 20751,
+          "routed_elapsed_ms": 55531,
+          "verified_attachments": [["B", "AB", "attach", "INT_L_X2Y5/SS2BEG3"], ["B", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]
+        },
+        "ABC": {
+          "changed_in_added_resource_masks": 77,
+          "native_inventory_audit": {"bytes": 2616, "file": "task22/chain.QylULTdg/audit-abc.json", "sha256": "6cd780d5167cc7259ec85ae64d938d342508cd2cdb274126111ff242d2f3c1f6"},
+          "parent_checkpoint_sha256": "9549615ea341cf05ee75e3b9b79957cf255f36df922e0e3f09cfb290c3a0af47",
+          "predecessor_mask_bits": 30745,
+          "routed_elapsed_ms": 49669,
+          "verified_attachments": [["C", "BC", "attach", "INT_L_X2Y15/NN6BEG0"], ["C", "sys_clk", "attach", "HCLK_L_X11Y26/HCLK_LEAF_CLK_B_BOTL5"]]
+        }
       }
     },
     "locked": {
