@@ -13,6 +13,23 @@ import sys
 import time
 
 
+MMCM_SOURCE = "fpga_fixed_components_clock_components_clock"
+
+
+def vivado_mmcm_generics(body):
+    """Use the same decimal clock parameters with Vivado's primitive types."""
+    parameters = r"CLKIN1_PERIOD|CLKFBOUT_MULT_F|CLKOUT0_DIVIDE_F|CLKOUT0_PHASE"
+    declaration = rf'\b({parameters}) : string := "([0-9]+\.[0-9]+)"'
+    mapping = rf'\b({parameters}) => "([0-9]+\.[0-9]+)"'
+    if body.count(" : MMCME2_ADV") != 2:
+        raise ValueError("unexpected raster clock primitive inventory")
+    typed, declarations = re.subn(declaration, r"\1 : real := \2", body)
+    typed, values = re.subn(mapping, r"\1 => \2", typed)
+    if (declarations, values) != (4, 6):
+        raise ValueError("unexpected raster MMCM real parameter inventory")
+    return typed
+
+
 def rtl_files(root, prefix):
     """Use the exact entity closure consumed by the qualified GHDL handoff."""
     command = shlex.split((root / "top/top_yosys.ys").read_text().splitlines()[0])
@@ -122,6 +139,10 @@ def main():
                 check_storage(reservation, transfer_bytes(path.stat().st_size for path in paths.values()), output)
                 guest.staged.mkdir()
                 rows = []
+                mmcm_files = [path for path in paths.values() if path.parent.name == MMCM_SOURCE]
+                if len(mmcm_files) != 1:
+                    raise ValueError("expected the single production MMCM wrapper")
+                mmcm_source = mmcm_files[0]
                 for name, path in paths.items():
                     copy = guest.staged / name
                     shutil.copyfile(path, copy)
@@ -130,10 +151,14 @@ def main():
                         original_path = "pipelinec/" + original["path"]
                         if artifacts.get(original_path) != (original | {"path": original_path}):
                             raise ValueError(f"OpenXC7 RTL differs from the attempt manifest: {path}")
-                    staged = file_identity(copy, guest.staged)
-                    if original["sha256"] != staged["sha256"]:
+                    if file_identity(copy, guest.staged)["sha256"] != original["sha256"]:
                         raise ValueError(f"input changed during staging: {path}")
-                    rows.append({"original": original, "staged": staged})
+                    row = {"original": original}
+                    if path == mmcm_source:
+                        copy.write_text(vivado_mmcm_generics(copy.read_text()))
+                        row["compatibility"] = "MMCM decimal generics typed as real"
+                    row["staged"] = file_identity(copy, guest.staged)
+                    rows.append(row)
                 manifest["inputs"] = rows
                 rtl = [row["original"] for row in rows if row["staged"]["path"].endswith(".vhd")]
                 manifest["rtl_sha256"] = digest(sorted(rtl, key=lambda row: row["path"]))
