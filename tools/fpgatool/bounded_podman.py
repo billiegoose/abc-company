@@ -78,9 +78,12 @@ class BoundedWorkspace:
         self.root = '/var/tmp/'+name+'-scratch'
         self.work = self.root+'/work'
         self.temp = self.root+'/tmp'
+        self.shm = self.root+'/shm'
 
     def mounts(self, container_dir):
-        return ['-v', f'{self.work}:{container_dir}:rw', '-v', f'{self.temp}:/tmp:rw']
+        # The pinned compiler uses POSIX semaphores even with one sweep job.
+        return ['-v', f'{self.work}:{container_dir}:rw', '-v', f'{self.temp}:/tmp:rw',
+                '-v', f'{self.shm}:/dev/shm:rw']
 
     def sync(self, source, destination, log):
         # Keep host-owned transcripts and the live attempt manifest outside
@@ -99,7 +102,7 @@ class BoundedWorkspace:
                     'sudo -n mount -t tmpfs -o "$1,uid=$(id -u),gid=$(id -g),mode=0700" tmpfs "$2"',
                     'mount-scratch', f'size={SCRATCH_BYTES},nr_inodes={SCRATCH_INODES},noswap,nodev,nosuid',
                     self.root)
-            machine('mkdir', '--', self.work, self.temp)
+            machine('mkdir', '--', self.work, self.temp, self.shm)
             self.sync(str(self.host_dir), self.work, log)
             yield
         finally:
