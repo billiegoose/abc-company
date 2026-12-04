@@ -128,7 +128,9 @@ the A and B LED sites, disconnect the AB branch, and add a nonexistent site.
 The transition audit compares actual A and AB, then actual AB and ABC.
 It identifies moved cells and removed BEL bindings, nodes or wires, PIPs,
 and sinks. It detects shared sites and unauthorized use of occupied or
-reserved resources. The earlier route must retain its bindings when a
+reserved resources. Any candidate cell occupying a previously empty BEL in
+a predecessor site fails the whole-site check, including anonymous packed
+logic. The earlier route must retain its bindings when a
 declared branch is added. The tap must be reachable from its driver in the
 reservation prefix and the immediate predecessor, and the candidate
 must implement the declared path from that tap to the intended sink.

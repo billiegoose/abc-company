@@ -49,8 +49,9 @@ def placement_issues(parent, candidate, old_cells, new_cells, layer, occupied, r
         if actual != old:
             yield f"{logical}: predecessor placement {old[2]} changed to {actual[2] if actual else 'missing'}"
 
-    candidate_bels = {record[2]: record[0] for record in candidate.cells.values()}
-    for primitive, _, bel in sorted(parent.cells.values(), key=lambda record: record[2]):
+    parent_bels = {bel: primitive for primitive, _, bel in parent.cells.values()}
+    candidate_bels = {bel: primitive for primitive, _, bel in candidate.cells.values()}
+    for bel, primitive in sorted(parent_bels.items()):
         if candidate_bels.get(bel) != primitive:
             yield f"{bel}: predecessor BEL binding changed or was removed"
 
@@ -59,6 +60,10 @@ def placement_issues(parent, candidate, old_cells, new_cells, layer, occupied, r
     for name, (_, site, bel) in sorted(candidate.cells.items()):
         if not site:
             continue
+        # The fixture's attachments grant routing resources. Every BEL in a
+        # predecessor site is already held, including the unoccupied BELs.
+        if ("site", site) in occupied and bel not in parent_bels:
+            yield f"{bel}: cell {name} newly occupies a BEL in predecessor site {site}"
         if site not in owners:
             if site not in seen_sites:
                 yield f"{site}: occupied candidate site has no layer identity"
