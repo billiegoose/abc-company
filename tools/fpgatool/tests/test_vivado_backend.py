@@ -88,6 +88,7 @@ class VivadoBackendTests(unittest.TestCase):
             backend.batch('bitstream')
         argv, log = run.call_args.args
         self.assertEqual(argv[:2], ['podman', 'run'])
+        self.assertIn('--init', argv)
         self.assertIn('--network=none', argv)
         self.assertIn('--pull=never', argv)
         self.assertIn('--log-driver=k8s-file', argv)
@@ -99,6 +100,20 @@ class VivadoBackendTests(unittest.TestCase):
         self.assertTrue(any('LD_PRELOAD=' in arg for arg in argv))
         self.assertEqual(argv[-2:], ['-tclargs', '/accepted.dcp'])
         self.assertEqual(log.name, 'bitstream-podman.log')
+
+    def test_expanded_raster_bounds_preserve_the_guest_log_cap(self):
+        backend = VivadoContainer(Mock(), Path('/host workspace/attempt'), (),
+                                  batch_seconds=1800, memory_gib=9, file_size_mib=512)
+        backend.image = 'sha256:test-image'
+        with (patch('vivado_backend.subprocess.check_output', return_value=self.podman_store),
+              patch.object(backend, 'check_guest_storage'),
+              patch.object(backend, 'run') as run):
+            backend.batch('implement')
+        argv, _ = run.call_args.args
+        self.assertIn('--memory=9g', argv)
+        self.assertIn('--log-opt=max-size=32mb', argv)
+        self.assertTrue(any('timeout -k 10 1800' in arg and 'ulimit -f 1048576' in arg
+                            for arg in argv))
 
     def test_interrupted_batch_removes_the_container_before_unmount(self):
         backend = VivadoContainer(Mock(), Path('/tmp/attempt'), ())
