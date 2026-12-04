@@ -1,6 +1,6 @@
 # Local Vivado environment — Task 18, 2026-12-01
 
-**Current status: COMPLETE — Vivado ML Standard 2024.2 is installed locally on the Intel MacBook in the dedicated Ubuntu x86-64 VM, with compressed Btrfs storage and the operator-authorized reduced RTL-only profile permanently applied. Both native implementation fixtures passed after permanent pruning, producing configuration payloads identical to the original full installation. VirtualBox discard is disabled on the compressed tool disk following a discard failure; do not run TRIM on that volume.** Earlier installation and reversible-profile experiments below are historical evidence.
+**Original provisioning — Vivado ML Standard 2024.2 is installed locally on the Intel MacBook in the dedicated Ubuntu x86-64 VM, with compressed Btrfs storage and the operator-authorized reduced RTL-only profile permanently applied. Both native implementation fixtures passed after permanent pruning, producing configuration payloads identical to the original full installation. VirtualBox discard is disabled on the compressed tool disk following a discard failure; do not run TRIM on that volume.** The maintained backend now uses the [Podman cutover](#podman-cutover-and-blink-qualification-2026-12-03). The original provisioning results remain historical evidence.
 
 ## Host and virtualization inventory
 
@@ -303,3 +303,61 @@ Podman guest XFS does not preserve the Btrfs compression savings. Measure
 actual host allocation and verify a complete maintained Blink build through
 timing, bitstream generation and artifact replay before replacing the
 VirtualBox transport.
+
+## Podman cutover and Blink qualification, 2026-12-03
+
+The Intel MacBook now uses its existing x86-64 Podman machine for PipelineC
+elaboration and both Vivado 2024.2 batch phases. Vivado build 5239630 runs
+offline in a rootless Ubuntu 24.04 container. The runtime image ID is
+`610403dbc548d328c5ffb98480b24a9d2f1f5bd32906faaf999e44b2b225f2a8`.
+The proprietary Artix-7 installation is mounted read-only from the guest's
+private `~/.local/share/abc-company/vivado/2024.2/vivado.squashfs`.
+
+The original Btrfs tools volume and the Zstandard SquashFS produced the same
+normalized archive SHA-256
+`e07bb68399b527e3277a41df786b740ce57d513eb9a8851ba768f9e92c84a169`.
+The comparison streamed both trees with tar sorted by name, normalized
+timestamps, numeric owners and the same read/traverse permissions. The
+9,013,047,296-byte SquashFS image has SHA-256
+`bbc8edddadb66f6415a07db6fff97152e0024d27e7304ec1754abf7597b1dd6d`.
+After verification and operator approval, the 16,377,708,544-byte
+`abc-vivado-2024.2/vivado-compressed.vdi` was removed. Restarting the idle
+Podman machine released the host file-sharing helper's cached VDI handle.
+The host measured 76.70 GB free after retirement, up from 69.35 GB at
+admission. The old VM's separate system disk remains for historical recovery.
+
+`./fpga qualify --target fpgatool/blink-vivado` built and published the
+bitstream in attempt
+`fpgatool_blink_vivado_20261203_221042_2de3ae276f8d44dfa04169a27c83e9ea`
+at source revision `d30ba8e`. Synthesis, constraints, optimization,
+placement, routing, and reporting all completed. Vivado routed all 53
+routable nets, matched all 29 package pin assignments, and passed bitstream
+DRC with zero errors. At 100 MHz, worst setup slack was +4.370 ns and worst
+hold slack was +0.251 ns, with zero hold violations. The build used 41
+slice LUTs, 33 slice registers, one clock buffer, zero BRAMs, and zero DSPs.
+The first qualification reader expected the retired upload stage. After
+`75325f0` updated the reader, the same retained manifest passed with
+`--build-manifest`. The programmed bitstream SHA-256 was
+`66f233cbd4c37ada71b507e94d5f37e63d2e3d052a99e91ffe488cea1a23d36b`.
+Replaying the routed checkpoint after VDI retirement reproduced all
+2,192,012 configuration payload bytes, SHA-256
+`24690c3b2633df65fab2cf3e4ce220baee2b1c3f173c660ef6c66ae9383ee6c1`.
+
+The operator authorized an APPLEPIE checkout, volatile load, and leaving
+Blink running. The exact initial SRAM image was unknown. The
+`qualify-physical` session used Basys 3 adapter serial `210183735787`,
+matched device IDCODE `0x0362d093`, and got `isc_done 1` and `done 1`.
+After several cycles the operator confirmed LD0 blinked about once per
+second while LD1–LD15 and the seven-segment display stayed dark. The
+physical record passed at 19:39 EST. Blink remained loaded in SRAM, and
+the APPLEPIE lease was checked in. The operation used volatile
+configuration only.
+
+The raw build, software, and physical records, programmed snapshot, and
+migration logs are retained under
+`~/.local/share/abc-company/vivado/2024.2/evidence/podman-cutover-2026-12-03`.
+The physical record SHA-256 is
+`849c9a1250a3a0e8186728b3d1c93723d02fdc97a92487b055545bcf7741aa33`.
+The compact baseline exporter still expects the OpenXC7 utilization
+fields. This engineering record accompanies the passing native Vivado
+qualification records.
