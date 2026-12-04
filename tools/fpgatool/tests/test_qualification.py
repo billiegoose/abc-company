@@ -319,6 +319,41 @@ class QualificationTests(unittest.TestCase):
                 self.assertEqual(baseline['physical']['status'],'passed')
                 self.assertEqual(baseline['physical']['tests']['echo-bytes']['assertion'],valid)
 
+    def test_podman_vivado_build_qualifies_without_legacy_transfer(self):
+        from vivado_backend import PHASES, REPORTS, phase_records
+
+        recipe = self.registry.resolve('fpgatool/blink-vivado')
+        workspace = tool.ROOT.parent.parent
+        phases = ''.join(f'{name}\t0\t1\n' for name in PHASES)
+        logs = ('implement-podman.log', 'bitstream-podman.log')
+        for name in (*REPORTS, 'bitstream.log', 'bitstream.jou', *logs):
+            (self.root/name).write_text('Vivado v2024.2 (64-bit)\n')
+        (self.root/'phases.tsv').write_text(phases)
+        bit = self.root/'blink.bit'
+        bit.write_bytes(b'b\x00\x0c7a35tcpg236\x00' + bytes.fromhex('aa995566300180010362d093'))
+        source = dict(commit='test', dirty=False, files=[], input_sha256=q.digest([]))
+        manifest = self.root/'build-manifest.json'
+        names = ('source-identity', 'podman', 'elaborate', 'nix-closure', 'stage-rtl',
+                 'vivado-batch', 'collect-implementation', 'acceptance', 'pack',
+                 'device-identity-and-publish', 'verify-result')
+        pins = tool.lock_config()
+        manifest.write_text(json.dumps(dict(
+            schema=1, status='succeeded', failure=None, finished_at='test', attempt_id=self.root.name,
+            target=recipe.id, recipe_sha256=sha256(recipe.path), recipe=q.resolved_recipe(recipe, workspace),
+            options=q.targets.effective_options(recipe, tool), source=source,
+            stages=[dict(name=name, status='passed') for name in names] + phase_records(phases),
+            implementation_acceptance={}, bitstream=file_identity(bit, self.root),
+            artifacts=[file_identity(path, self.root) for path in self.root.iterdir()],
+            toolchain=dict(pins=pins, pipelinec_revision=pins['pipelinec']['rev'],
+                           pipelinec_inputs=['test'], vivado='Vivado v2024.2 (64-bit)',
+                           vivado_podman_image='a'*64))))
+        with (patch.object(q, 'source_identity', return_value=source),
+              patch('vivado_backend.implementation_evidence', return_value={})):
+            self.assertEqual(q.build_evidence(tool, recipe, manifest)[0], bit)
+            (self.root/logs[0]).write_text('tampered')
+            with self.assertRaisesRegex(q.QualificationError, 'identity mismatch'):
+                q.build_evidence(tool, recipe, manifest)
+
     def test_vivado_physical_snapshot_and_replay_use_native_header(self):
         recipe = self.registry.resolve('fpgatool/blink-vivado')
         p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC', None)
