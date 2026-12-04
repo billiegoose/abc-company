@@ -17,7 +17,7 @@ def discovered_latency(build, backend):
     if not stages or 'Re-elaborating with Discovered Latencies' not in text or not re.search(
             r'^PASS parity_auto: .*\(confirmation run\)$', text, re.M):
         raise ValueError('expected a nonzero swept latency and passing pin-and-confirm after re-elaboration')
-    if not re.search(r'^AUTO_FSM \S*tag: .* latency (?:[1-9]|1[0-2])/12 max clks,', text, re.M):
+    if not re.search(r'^AUTO_FSM \S*tag_max_latency_12: .* latency (?:[1-9]|1[0-2])/12 max clks,', text, re.M):
         raise ValueError('expected a scheduled AUTO_FSM within the 12-cycle contract')
     if backend == 'vivado':
         reports = (path.read_text().lower() for path in top.glob('vivado*.log'))
