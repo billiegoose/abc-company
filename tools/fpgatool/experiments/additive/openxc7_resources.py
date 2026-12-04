@@ -90,10 +90,35 @@ class ChipResources:
         return f"{self.tile_name(tile)}/{name}"
 
     def edge(self, pip):
+        tile, source, dest = self.pip_wires(pip)
+        return self.wire_name(tile, source), self.wire_name(tile, dest)
+
+    def pip_wires(self, pip):
         tile_name, dest, source, *_ = pip.split("/")
         tile = self.tiles[tile_name]
         wires = self.tile_wires(tile)
-        return self.wire_name(tile, wires.index(source)), self.wire_name(tile, wires.index(dest))
+        return tile, wires.index(source), wires.index(dest)
+
+    @lru_cache(maxsize=None)
+    def pip_site_keys(self, type_row):
+        keys = {}
+        for row in self.rows(type_row + 20, 24):
+            source, dest = self.read("<2i", row)
+            site_key, = self.read("<i", self.pointer(row + 20))
+            if site_key >= 0:
+                keys.setdefault((source, dest), set()).add((site_key >> 8) & 0xFFFF)
+        return keys
+
+    def pip_sites(self, pip):
+        tile, source, dest = self.pip_wires(pip)
+        # A LUT route-through has a site key even when both endpoints are
+        # fabric wires. Site entrances/exits can lack a key but expose their
+        # site in a canonical SITEWIRE endpoint.
+        sites = {self.tile_sites(tile)[key]
+                 for key in self.pip_site_keys(self.type_row(tile)).get((source, dest), ())}
+        wires = (self.wire_name(tile, source), self.wire_name(tile, dest))
+        sites.update(wire.split("/")[1] for wire in wires if wire.startswith("SITEWIRE/"))
+        return sites
 
     def bel(self, name):
         site, bel = name.split("/")

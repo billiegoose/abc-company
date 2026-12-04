@@ -10,7 +10,7 @@ from pathlib import Path
 
 from openxc7_resources import ChipResources
 from physical_inventory import openxc7_inventory, vivado_inventory
-from transition_audit import placement_issues, routing_issues, site_cells, stable_cells
+from transition_audit import placement_issues, protected_routing_sites, routing_issues, site_cells, stable_cells
 
 
 def verified_bytes(path, digest):
@@ -238,6 +238,7 @@ def audit_transition(contract, manifest, sequence, projection, transition, extra
     issues = list(missing)
     extensions = defaultdict(set)
     verified_taps = set()
+    verified_claims = set()
     for binding in manifest["bindings"]:
         net, tap = binding["net"], binding["tap_wire"]
         claim = layer, net, "attach", tap
@@ -257,11 +258,17 @@ def audit_transition(contract, manifest, sequence, projection, transition, extra
             else:
                 verified_taps.add(claim)
                 extensions[native_net].update(branch)
+                verified_claims.update(active_reservations[key] for key in branch)
     old_cells, new_cells = (stable_cells(contract, design) for design in (parent, candidate))
     issues.extend(placement_issues(parent, candidate, old_cells, new_cells, layer, occupied, active_reservations))
     issues.extend(routing_issues(parent, candidate, old_cells, new_cells, layer, active_reservations, extensions))
+    protected_sites = protected_routing_sites(occupied, active_reservations, layer)
     for claim in extra_claims:
         reason = claim_failure(claim, layer, occupied, active_reservations, verified_taps, candidate_resources)
+        if not reason and claim not in verified_claims:
+            sites = candidate.routing_sites(*claim[2:]) & protected_sites
+            if sites:
+                reason = f"requires a verified attachment at protected sites {', '.join(sorted(sites))}"
         if reason:
             issues.append(f"{claim[2]} {claim[3]}: {reason}")
     return issues

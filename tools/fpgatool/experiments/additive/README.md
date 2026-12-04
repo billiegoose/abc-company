@@ -74,7 +74,9 @@ The tests compare the ABC ownership projection with
 `ownership.example.json`. The native audits consume that verified snapshot
 without needing Nix. Import order leaves the result unchanged. Conflicting
 component identities, clocks, pin claims and connections fail during
-evaluation. Each data input has exactly one driver. The fixture uses a
+evaluation. Each data input has exactly one driver. Capture and launch
+registers are checked after port resolution, including aliases that use
+different port names. The fixture uses a
 single clock, one receiver per link, no flow control and no reset.
 Qualification requirements accumulate as a distinct set. The RTL,
 routing and timing checks produce their own evidence.
@@ -207,10 +209,17 @@ It identifies moved cells and removed BEL bindings, nodes or wires, PIPs,
 and sinks. It detects shared sites and unauthorized use of occupied or
 reserved resources. Any candidate cell occupying a previously empty BEL in
 a predecessor site fails the whole-site check, including anonymous packed
-logic. The earlier route must retain its bindings when a
-declared branch is added. The tap must be reachable from its driver in the
-reservation prefix and the immediate predecessor, and the candidate
-must implement the declared path from that tap to the intended sink.
+logic. A new wire or PIP inside a protected site needs an exact grant for
+its net from a verified attachment. OpenXC7 identifies site wires in its
+route export and site-local PIPs through the pinned chip database. The
+Vivado export binds routed nodes and PIPs to their reported sites and also
+compares used site PIPs across checkpoints. Vivado reports those local PIPs
+per site, so changes inside protected sites require evidence beyond the
+per-site export to grant them to a particular net. The earlier route must
+retain its bindings when a declared branch is added. The tap must be
+reachable from its driver in the reservation prefix and the immediate
+predecessor. The candidate must implement the declared path from that tap
+to the intended sink.
 The conflict controls claim a PIP
 occupied by the predecessor and an unoccupied resource assigned to another
 layer by that stage of the schedule. Use `--transition AB` or

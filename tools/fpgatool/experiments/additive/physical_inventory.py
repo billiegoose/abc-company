@@ -22,6 +22,8 @@ class Inventory:
     edges: dict = field(default_factory=dict)
     pin_nodes: dict = field(default_factory=dict)
     pblocks: dict = field(default_factory=dict)  # name -> (hard exclusion, effective sites)
+    route_sites: dict = field(default_factory=dict)  # (resource kind, ID) -> sites
+    site_pips: dict = field(default_factory=dict)  # used local Vivado PIP -> site
     chip: ChipResources | None = None
 
     def pin_name(self, pin):
@@ -46,6 +48,15 @@ class Inventory:
                 # bidirectional PIP, including on a route driven in reverse.
                 yield dest, source
 
+    def routing_sites(self, kind, resource):
+        if self.chip and kind == "wire" and resource.startswith("SITEWIRE/"):
+            return {resource.split("/")[1]}
+        if self.chip and kind == "pip":
+            return self.chip.pip_sites(resource)
+        if kind == "site_pip" and resource in self.site_pips:
+            return {self.site_pips[resource]}
+        return self.route_sites.get((kind, resource), set())
+
     def matching_pin(self, net, direction, primitive, port):
         pin, = (pin for pin, connection in self.pins.items()
                 if connection == (net, direction) and pin[1] == port
@@ -68,6 +79,7 @@ class Inventory:
                 | {("bel", bel) for _, _, bel in self.cells.values()}
                 | {(self.wire_kind, wire) for net in self.nets.values() for wire in net.wires}
                 | {("pip", pip) for net in self.nets.values() for pip in net.pips}
+                | {("site_pip", pip) for pip in self.site_pips}
                 | {("sink", self.pin_name(pin)) for pin, (_, direction) in self.pins.items()
                    if direction == "IN"})
 
@@ -171,6 +183,12 @@ def vivado_inventory(data, part):
         elif kind == "edge":
             source, destination = fields
             inventory.edges[name] = (source, destination)
+        elif kind == "route_site":
+            resource, sites = fields
+            inventory.route_sites[name, resource] = set(tcl_words(sites))
+        elif kind == "site_pip":
+            site, = fields
+            inventory.site_pips[name] = site
         elif kind == "pin":
             net, direction, nodes = fields
             pin = tuple(name.rsplit("/", 1))

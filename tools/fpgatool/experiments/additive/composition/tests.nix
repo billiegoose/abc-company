@@ -7,6 +7,21 @@ let
   base = plans.ABC;
   rejects = modules: !(builtins.tryEval (builtins.deepSeq (resolve modules) true)).success;
   withFault = fault: fixture ++ [ fault ];
+  addConnection = launch: capture: withFault {
+    components.a = lib.mkForce (base.components.a // {
+      registers = lib.unique (base.components.a.registers ++ [ launch ]);
+      ports = base.components.a.ports // {
+        extra = base.components.a.ports.data_out // { register = launch; };
+      };
+    });
+    components.c = lib.mkForce (base.components.c // {
+      registers = lib.unique (base.components.c.registers ++ [ capture ]);
+      ports = base.components.c.ports // {
+        extra = base.components.c.ports.data_in // { register = capture; };
+      };
+    });
+    links.AC = { from = { layer = "a"; port = "extra"; }; to = { layer = "c"; port = "extra"; }; };
+  };
   replaceB = change: withFault { components.b = lib.mkForce (base.components.b // change); };
   b = base.components.b;
 in
@@ -28,4 +43,7 @@ assert rejects (replaceB { instance = "u_a"; });
 assert rejects (replaceB { identity = base.components.a.identity; });
 assert rejects (replaceB { clocks.sys_clk = { port = "clk"; rateHz = 50000000; }; });
 assert rejects (replaceB { ports = b.ports // { data_in = b.ports.data_in // { width = 2; }; }; });
+assert (resolve (addConnection "extra_launch" "extra_capture")).ownership.interfaces.AC.sink_register == "u_c.extra_capture";
+assert rejects (addConnection "extra_launch" "sampled");
+assert rejects (addConnection "data_out" "extra_capture");
 "additive composition tests passed"

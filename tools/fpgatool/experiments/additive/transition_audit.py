@@ -115,10 +115,26 @@ def route_bindings(inventory, cells):
     return routes
 
 
+def protected_routing_sites(occupied, reserved, layer):
+    protected_sites = {site for kind, site in occupied if kind == "site"}
+    protected_sites.update(site for (kind, site), claim in reserved.items()
+                           if kind == "site" and claim[0] != layer)
+    return protected_sites
+
+
 def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, extensions):
     before = route_bindings(parent, old_cells)
     after = route_bindings(candidate, new_cells)
     previous_resources = parent.occupied
+    protected_sites = protected_routing_sites(previous_resources, reserved, layer)
+    # Vivado reports used site PIPs by site, without their owning nets.
+    # A change there has no verified per-net attachment to authorize it.
+    for pip in sorted(parent.site_pips.keys() - candidate.site_pips.keys()):
+        yield f"{parent.site_pips[pip]}: removed predecessor site PIP {pip}"
+    for pip in sorted(candidate.site_pips.keys() - parent.site_pips.keys()):
+        site = candidate.site_pips[pip]
+        if site in protected_sites:
+            yield f"{site}: newly uses site PIP {pip} in protected site"
     old_occupants = defaultdict(set)
     for driver, (name, resources) in before.items():
         for resource in resources:
@@ -140,6 +156,9 @@ def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, ext
                    f"attachments (including {kind} {value})")
         for resource in sorted(added):
             kind, value = resource
+            if resource not in allowed:
+                for site in sorted(candidate.routing_sites(kind, value) & protected_sites):
+                    yield f"{name}: newly uses {kind} {value} in protected site {site}"
             occupied = old_occupants[resource]
             if occupied:
                 yield f"{name}: newly uses predecessor {kind} {value} from {', '.join(sorted(occupied))}"

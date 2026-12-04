@@ -44,6 +44,8 @@ let
   ) components);
   drivers = map (link: endpointName link.from) (builtins.attrValues links);
   sinks = map (link: endpointName link.to) (builtins.attrValues links);
+  launchRegisters = map (link: link.driver) (builtins.attrValues connected);
+  captureRegisters = map (link: link.sink_register) (builtins.attrValues connected);
   clockOwner = builtins.head order;
 
   resolvedPins = mapAttrs (layer: bindings:
@@ -132,8 +134,11 @@ else if !all (x: x) (lib.mapAttrsToList validComponent components) then
 else builtins.deepSeq connected (
   if sort sinks != sort componentInputs then
     throw "each input endpoint needs exactly one driver"
-  else if lib.length drivers != lib.length (unique drivers) then
-    throw "registered-sample-v1 supports one downstream receiver per output"
+  else if lib.length captureRegisters != lib.length (unique captureRegisters) then
+    throw "each capture register needs exactly one driver"
+  else if lib.length drivers != lib.length (unique drivers)
+       || lib.length launchRegisters != lib.length (unique launchRegisters) then
+    throw "registered-sample-v1 supports one downstream receiver per launch register"
   else if lib.length (unique pinPorts) != lib.length pinPorts
        || lib.length (unique packagePins) != lib.length packagePins then
     throw "conflicting board pin ownership"

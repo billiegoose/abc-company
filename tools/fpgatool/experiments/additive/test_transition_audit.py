@@ -1,8 +1,10 @@
 """Regression controls for comparisons between consecutive implementations."""
 
 import unittest
+from unittest.mock import Mock
 
-from physical_inventory import Inventory, Net
+from openxc7_resources import ChipResources
+from physical_inventory import Inventory, Net, vivado_inventory
 from transition_audit import placement_issues, routing_issues
 
 
@@ -62,6 +64,54 @@ class TransitionAuditTest(unittest.TestCase):
         issues = list(routing_issues(old, new, labels, labels, "B", {}, allowed))
         self.assertIn("led: removed 1 predecessor PIPs (to_led)", issues)
         self.assertIn("intruder: newly uses predecessor pip to_led from led", issues)
+
+    def test_openxc7_site_routing_requires_an_exact_attachment(self):
+        chip = Mock(spec=ChipResources)
+        chip.pip_sites.return_value = {"a_slice"}
+        wire = "SITEWIRE/a_slice/spare"
+        reserved_wire = "SITEWIRE/spare_slice/local"
+        pip = "tile/to/from"
+        old = Inventory("A", chip=chip, cells={"count": ("FDRE", "a_slice", "a_slice/FF")})
+        new = Inventory(
+            "AB", chip=chip,
+            cells={**old.cells, "capture": ("FDRE", "b_slice", "b_slice/FF")},
+            nets={"later": Net({wire, reserved_wire}, {pip})},
+            pins={("capture", "Q"): ("later", "OUT")},
+        )
+        early = {"count": ("u_a.count[0]", "A")}
+        late = {**early, "capture": ("u_b.sampled", "B")}
+        reserved = {("site", "spare_slice"): ("A", None, "site", "spare_slice")}
+        self.assertEqual(list(placement_issues(old, new, early, late, "B", old.occupied, reserved)), [])
+
+        wire_claims = {("wire", wire), ("wire", reserved_wire)}
+        issues = list(routing_issues(old, new, early, late, "B", reserved, {"other": wire_claims}))
+        self.assertIn(f"later: newly uses wire {wire} in protected site a_slice", issues)
+        self.assertIn(f"later: newly uses wire {reserved_wire} in protected site spare_slice", issues)
+        self.assertIn(f"later: newly uses pip {pip} in protected site a_slice", issues)
+        partial = list(routing_issues(old, new, early, late, "B", reserved, {"later": wire_claims}))
+        self.assertEqual(partial, [f"later: newly uses pip {pip} in protected site a_slice"])
+        self.assertEqual(list(routing_issues(
+            old, new, early, late, "B", reserved, {"later": wire_claims | {("pip", pip)}},
+        )), [])
+
+    def test_vivado_reports_changes_to_used_pips_in_a_frozen_site(self):
+        base = (
+            b"device\tpart\n"
+            b"cell\tcount\tFDRE\ta_slice\tFF\t1\t1\n"
+        )
+        old = vivado_inventory(base + b"site_pip\ta_slice/old:IN\ta_slice\n", "part")
+        new = vivado_inventory(
+            base + b"cell\tcapture\tFDRE\tb_slice\tFF\t0\t0\n"
+            b"site_pip\ta_slice/new:IN\ta_slice\n"
+            b"net\tlater\t0\tsite_node\t\tcapture/Q\n"
+            b"route_site\tnode\tsite_node\ta_slice\n"
+            b"pin\tcapture/Q\tlater\tOUT\tsite_node\n",
+            "part",
+        )
+        issues = list(routing_issues(old, new, {}, {}, "B", {}, {}))
+        self.assertIn("a_slice: removed predecessor site PIP a_slice/old:IN", issues)
+        self.assertIn("a_slice: newly uses site PIP a_slice/new:IN in protected site", issues)
+        self.assertIn("later: newly uses node site_node in protected site a_slice", issues)
 
 
 if __name__ == "__main__":
