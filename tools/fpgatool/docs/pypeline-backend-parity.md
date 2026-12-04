@@ -139,7 +139,7 @@ The full `./fpga test` run passed 445 Python tests and 12 Node.js tests, with
 five Darwin-only skips in the Linux container. All eight compression tests
 passed separately on the MacBook, including those five cases.
 
-## Review recheck
+## First review recheck
 
 The review builds used clean source `956f698` and the same pinned compiler
 and tools. Qualification replay verified the actual routed pad table and
@@ -147,11 +147,8 @@ the compiler evidence for both sweeps. Swapping LD0 and LD1 in a copy of the
 OpenXC7 routed netlist failed with LD0 expected at U16 and routed to E19.
 The check rejected the swap with the XDC LOCs still in place.
 
-OpenXC7 admits 1 GiB of headroom for elaboration, 256 MiB for mapping and
-routing, and 128 MiB for GHDL and packing. The supervisor rechecks the lease
-and a 32 MiB write margin during the command, then removes the named
-container immediately if the check fails. A live test removed its disposable
-Podman container in 0.57 seconds after an injected lease-loss error.
+A live test of the first review supervisor removed its disposable Podman
+container in 0.57 seconds after an injected lease-loss error.
 
 The checksummed evidence for these review runs is in
 `~/.local/share/abc-company/fpga/evidence/pypeline-backend-parity-task46/review1/`.
@@ -164,3 +161,69 @@ also failed when its frequency disagreed with the transcript and history.
 The full `./fpga test` run passed 451 Python tests and 12 Node.js tests, with
 five Darwin-only skips in Podman. All eight compression tests passed on
 the MacBook, including those five cases.
+
+## Review round 2
+
+The round 2 builds used source `2e0921a` with the same compiler and tool
+pins. Each parity phase checks host headroom and free guest container
+storage before starting. A non-swappable 768 MiB guest tmpfs with 4,096
+inodes backs the work directory, `/tmp` and the compiler's semaphore
+directory, `/dev/shm`. The source, compiler, Nix store and container root
+are read-only. The host caps each attached transcript at 16 MiB and
+reserves space for the complete collection and filesystem overhead.
+The common reservation is 976 MiB per phase. The supervisor checks the
+capacity lease and host free space while the command runs. A live 2 MiB
+test hit the shared tmpfs limit with writes split across all three
+directories. A unit test capped a single 40 MiB console burst at its
+32 MiB test limit.
+
+Replay binds each backend report to its recorded candidate script and
+requires a separate invocation after re-elaboration. In a disposable
+Vivado evidence copy, pointing the confirmation at the previous candidate
+failed replay even though the reports measured the same frequency.
+Copying the preceding report over the confirmation and updating its hash
+also failed because its command identified the preceding script.
+
+All four compact review copies include every final VHDL input, the
+checksummed backend evidence and the exact bitstream. Replay passed
+directly from the copies under
+`~/.local/share/abc-company/fpga/evidence/pypeline-backend-parity-task46/review2/`
+using the matching repository source inputs. The four round 1 copies also
+contain the complete final VHDL inputs and replayed at their recorded
+source revision.
+
+To replay a copy through the CLI, use its target ID and original attempt
+directory name with `./fpga qualify --target ID --build-manifest PATH
+--capacity-owner-sha256 "$lease"`. The [qualification procedure](qualification.md)
+covers the lease and source requirements. The archive's `summary.json`
+identifies each attempt and its evidence by SHA-256.
+
+All four fresh builds passed the shared 512-cycle GHDL fixture and their
+board implementation gates. OpenXC7 confirmed 146.86 MHz at two added
+mix stages. Vivado confirmed 127.535 MHz at one added mix stage. Both
+kept the fixed AUTO_PIPELINE path at two cycles. The four archived
+attempts passed implementation replay using the supported qualification CLI.
+The full `./fpga test` passed 453 Python tests and 12 Node.js tests, with
+five Darwin-only Python skips in Podman. All eight compression tests
+passed separately on macOS.
+
+## What the migration demonstrated
+
+The raster benchmark showed where Vivado may shorten iteration. On the
+same Yosys-mapped input, EDIF export took about 18 seconds and the Vivado
+implementation batch took 173 seconds. The accepted OpenXC7 nextpnr
+wrapper took 541 seconds under its own timing model and execution
+conditions. The EDIF probe and independent Vivado raster build both met
+intra-clock timing at the display rates and reported zero hold failures.
+Both failed overall setup on JTAG crossings. The independent Vivado
+synthesis took about 805 seconds before implementation. On the smaller
+Pypeline fixture, Vivado timing-driven elaboration took longer than
+OpenXC7. [Raster benchmark](../../../docs/engineering/raster-backend-benchmark-2026-12-03.md)
+
+Task #21 also tried incremental DCP reuse on a three-layer fixture.
+Vivado fell back to the conventional flow after matching 71.43% of cells
+and 68.42% of nets. The open iteration-speed question is whether a small
+raster edit retains enough of the routed design for real checkpoint reuse
+and improves elapsed time to an accepted result. A raster hybrid or native
+Vivado candidate still requires endpoint-specific review of the JTAG
+crossings before physical qualification.
