@@ -85,7 +85,7 @@ proc implementation {} {
         read_vhdl -vhdl2008 [lsort [glob hdl-*.vhd]]
         read_xdc clocks.xdc
     }
-    phase synthesize { synth_design -top top -part $part }
+    phase synthesize { synth_design -top top -part $part -flatten_hierarchy $flatten_hierarchy }
     set_param general.maxThreads 4
     phase synth-report {
         report_utilization -file synth-utilization.rpt

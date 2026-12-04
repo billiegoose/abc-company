@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--memory-gib", type=int, default=4)
     parser.add_argument("--file-size-mib", type=int, default=32)
     parser.add_argument("--synthesis-threads", type=int, choices=range(1, 5), default=4)
+    parser.add_argument("--flatten-hierarchy", choices=("rebuilt", "full"), default="rebuilt")
     parser.add_argument("--guest-native-workdir", action="store_true")
     parser.add_argument("--workspace", type=Path, default=here.parents[3])
     args = parser.parse_args()
@@ -139,6 +140,7 @@ def main():
         "staged_source_sha256": upstream["staged_source"]["sha256"], "elapsed_seconds": elapsed,
         "status": "failed", "batch_seconds": args.batch_seconds, "memory_gib": args.memory_gib,
         "file_size_mib": args.file_size_mib, "synthesis_threads": args.synthesis_threads,
+        "flatten_hierarchy": args.flatten_hierarchy,
         "guest_native_workdir": args.guest_native_workdir,
     }
 
@@ -193,7 +195,8 @@ def main():
                     row["staged"] = file_identity(copy, guest.staged)
                     rows.append(row)
                 settings = guest.staged / "settings.tcl"
-                settings.write_text(f"set synthesis_threads {args.synthesis_threads}\n")
+                settings.write_text(f"set synthesis_threads {args.synthesis_threads}\n"
+                                    f"set flatten_hierarchy {args.flatten_hierarchy}\n")
                 rows.append({"staged": file_identity(settings, guest.staged)})
                 manifest["inputs"] = rows
                 rtl = [row["original"] for row in rows if row["staged"]["path"].endswith(".vhd")]
