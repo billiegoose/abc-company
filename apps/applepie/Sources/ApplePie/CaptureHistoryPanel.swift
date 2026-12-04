@@ -5,90 +5,186 @@ import ApplePieCore
 struct CaptureHistoryPanel: View {
     @ObservedObject var lab: LabModel
 
+    private enum Event: Identifiable {
+        case lease(LeaseHistoryEntry)
+        case photo(CaptureHistoryEntry)
+
+        var id: UUID {
+            switch self {
+            case .lease(let lease): lease.id
+            case .photo(let photo): photo.id
+            }
+        }
+
+        var date: Date {
+            switch self {
+            case .lease(let lease): lease.date
+            case .photo(let photo): photo.capturedAt
+            }
+        }
+    }
+
+    private var timeline: [Event] {
+        (lab.leaseHistory.map(Event.lease) + lab.captureHistory.map(Event.photo))
+            .sorted { $0.date > $1.date }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("CAPTURE HISTORY", systemImage: "photo.on.rectangle.angled")
-                    .font(.headline.monospaced())
-                Spacer()
-                Text("\(lab.captureHistory.count) photographs")
-                    .font(.subheadline.monospaced()).foregroundStyle(.secondary)
-            }
-            Text("Every successful manual and PGC photograph is logged locally. Old JPEG files may expire, but their log entries remain.")
-                .font(.callout).foregroundStyle(.secondary)
-            if let warning = lab.historyWarning {
-                Label(warning, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red).font(.callout)
-            }
-            if lab.captureHistory.isEmpty {
-                Text("No photos captured yet")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 72)
-            } else {
-                ScrollView(.vertical) {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(lab.captureHistory) { record in
-                            HStack(spacing: 12) {
-                                Text(record.capturedAt.formatted(date: .abbreviated, time: .standard))
-                                    .font(.callout.monospaced()).frame(width: 185, alignment: .leading)
-                                Text(record.role.rawValue.uppercased())
-                                    .font(.callout.monospaced().bold()).frame(width: 85, alignment: .leading)
-                                Text(record.origin == .manual ? "MANUAL" : "PGC")
-                                    .font(.caption.monospaced()).frame(width: 65, alignment: .leading)
-                                Text(record.dimensions.label)
-                                    .font(.caption.monospaced()).frame(width: 105, alignment: .leading)
-                                Text("\(record.byteCount) bytes")
-                                    .font(.caption.monospaced()).frame(width: 100, alignment: .leading)
-                                if let session = record.session {
-                                    Text("session \(session)").font(.caption.monospaced())
-                                        .lineLimit(1).truncationMode(.middle)
-                                }
-                                Spacer(minLength: 0)
-                                HistoryReveal(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
-                            }
-                            .frame(minHeight: 38)
-                            Divider()
+        VStack(alignment: .leading, spacing: 0) {
+            Text("History").font(.headline).padding(14)
+            Divider()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if let warning = lab.leaseHistoryWarning { historyWarning(warning) }
+                    if let warning = lab.historyWarning { historyWarning(warning) }
+                    if lab.leaseHistory.isEmpty && lab.captureHistory.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "clock").font(.largeTitle)
+                            Text("No activity yet")
                         }
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 50)
+                    }
+                    ForEach(timeline) { event in
+                        switch event {
+                        case .lease(let record): checkout(record)
+                        case .photo(let record): photo(record)
+                        }
+                        Divider().padding(.leading, 14)
                     }
                 }
-                .frame(height: min(280, CGFloat(lab.captureHistory.count * 39 + 10)))
+            }
+        }
+    }
+
+    private func historyWarning(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .font(.caption).foregroundStyle(.red).padding(12)
+    }
+
+    private func checkout(_ record: LeaseHistoryEntry) -> some View {
+        let isCheckout = record.event == .checkedOut
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: isCheckout ? "arrow.down.left.circle" : "arrow.up.right.circle")
+                .foregroundStyle(isCheckout ? Color.accentColor : Color.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                entryHeading(isCheckout ? "Checked out" : "Released", date: record.date)
+                threadLink(record.thread)
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func photo(_ record: CaptureHistoryEntry) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            HistoryThumbnail(lab: lab, path: record.filename, latestCapture: lab.captureHistory.first?.id)
+            VStack(alignment: .leading, spacing: 5) {
+                entryHeading(record.role == .board ? "Board photo" : "Monitor photo", date: record.capturedAt)
+                if let thread = record.thread {
+                    threadLink(thread)
+                } else if let session = record.session {
+                    Text(session).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(session).textSelection(.enabled)
+                } else if record.origin == .manual {
+                    Text("Manual").font(.caption).foregroundStyle(.secondary)
+                }
+                Text("\(record.dimensions.label) · \(ByteCountFormatter.string(fromByteCount: Int64(record.byteCount), countStyle: .file))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+    }
+
+    private func entryHeading(_ title: String, date: Date) -> some View {
+        HStack {
+            Text(title).font(.caption).bold().lineLimit(1)
+            Spacer(minLength: 4)
+            Text(dateLabel(date)).lineLimit(1)
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .help(date.formatted(date: .abbreviated, time: .standard))
+        }
+    }
+
+    private func dateLabel(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) {
+            return date.formatted(date: .omitted, time: .standard)
+        }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
+
+    private func threadLink(_ thread: LeaseDisplay) -> some View {
+        Group {
+            if let destination = T3ThreadLink.destination(for: thread.threadID) {
+                Link(destination: destination) {
+                    Label(thread.displayName, systemImage: "arrow.up.right")
+                }
+                .help("Open in T3 Code · \(thread.threadID)")
+                .accessibilityLabel("Open \(thread.displayName) in T3 Code")
+            } else {
+                Text(thread.displayName)
+                    .help(thread.threadID)
+                    .textSelection(.enabled)
+            }
+        }
+        .font(.callout)
+        .lineLimit(2)
     }
 }
 
-private struct HistoryReveal: View {
+private struct HistoryThumbnail: View {
     let lab: LabModel
     let path: String
     let latestCapture: UUID?
-    @State private var available: Bool?
+    @State private var jpeg: HistoryJPEG?
     @State private var revealing = false
 
     var body: some View {
         Group {
-            switch available {
-            case .some(true):
-                Button("Reveal") {
+            switch jpeg {
+            case .available(let thumbnail):
+                Button {
                     revealing = true
                     Task {
-                        available = await lab.revealJPEG(at: path)
+                        if !(await lab.revealJPEG(at: path)) { jpeg = .expired }
                         revealing = false
                     }
+                } label: {
+                    if let thumbnail {
+                        Image(decorative: thumbnail, scale: 1)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 74, height: 54)
+                    } else {
+                        placeholder("folder")
+                    }
                 }
-                .disabled(revealing)
-            case .some(false):
-                Text("JPEG expired").foregroundStyle(.tertiary).font(.caption)
-            case .none:
-                Text("Checking JPEG…").foregroundStyle(.secondary).font(.caption)
+                .buttonStyle(.plain).help("Reveal JPEG in Finder")
+                .accessibilityLabel("Reveal JPEG in Finder").disabled(revealing)
+            case .expired:
+                VStack(spacing: 3) {
+                    Image(systemName: "clock")
+                    Text("Expired").font(.caption2)
+                }
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("JPEG expired").help("JPEG expired")
+            case nil:
+                ProgressView().controlSize(.small).accessibilityLabel("Loading thumbnail")
             }
         }
-        // A successful capture may purge old JPEGs. Lease ticks leave this task alone.
+        .frame(width: 74, height: 54)
+        .background(Color.primary.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
         .task(id: latestCapture) {
-            let result = await lab.isJPEGAvailable(at: path)
-            if !Task.isCancelled { available = result }
+            let result = await lab.historyJPEG(at: path)
+            if !Task.isCancelled { jpeg = result }
         }
+    }
+
+    private func placeholder(_ symbol: String) -> some View {
+        Image(systemName: symbol).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

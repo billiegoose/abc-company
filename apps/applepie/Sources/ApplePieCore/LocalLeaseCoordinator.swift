@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 
 public struct OperatorLeaseStatus: Sendable {
+    public let history: [LeaseHistoryEntry]
     public let authorized: Bool
     public let owner: LeaseDisplay?
     public let leaseAge: Duration?
@@ -61,6 +62,7 @@ public actor LocalLeaseCoordinator {
     private let checkoutEpoch = UUID()
     private var waiters: [String: Waiter] = [:]
     private var owner: Owner?
+    private var history: [LeaseHistoryEntry] = []
     private var retiredCheckouts: Set<CheckoutKey> = []
     private var work: Work?
     private var completed: Work?
@@ -94,7 +96,7 @@ public actor LocalLeaseCoordinator {
         let status = synchronizedStatus()
         let reconciliation = captureCleanupFailed || work.map(isOverdue) == true || markerBlocked
         return OperatorLeaseStatus(
-            authorized: status.authorized, owner: owner?.display,
+            history: history, authorized: status.authorized, owner: owner?.display,
             leaseAge: status.owner.map { now() - $0.checkedOutAt },
             waiters: status.waitingClients.compactMap { waiters[$0]?.display },
             idleRemaining: reconciliation ? nil : status.idleRemaining,
@@ -107,6 +109,7 @@ public actor LocalLeaseCoordinator {
         let status = policy.status()
         if let owner, owner.handle != status.owner {
             retireCheckout(owner.checkoutID, session: owner.handle.client)
+            record(.released, thread: owner.display)
             self.owner = nil
             completed = nil
         }
@@ -185,9 +188,11 @@ public actor LocalLeaseCoordinator {
                     let overdue: Bool
                     do {
                         let deadline = CaptureDeadline(end: admitted.handle.deadline, now: now)
-                        result = try await capture(
-                            .init(version: LeaseRequest.version, camera: camera, session: request.session), deadline
+                        var captureRequest = CaptureRequest(
+                            version: LeaseRequest.version, camera: camera, session: request.session
                         )
+                        captureRequest.thread = owner.display
+                        result = try await capture(captureRequest, deadline)
                         overdue = isOverdue(admitted)
                         try await finish(admitted)
                     } catch {
@@ -259,6 +264,7 @@ public actor LocalLeaseCoordinator {
         case .checkedOut(let handle):
             if owner?.handle != handle {
                 owner = Owner(checkoutID: checkoutID, claimedTicket: waiter?.token, handle: handle, display: waiter?.display ?? display)
+                record(.checkedOut, thread: owner!.display)
                 completed = nil
             }
             waiters.removeValue(forKey: request.session)
@@ -269,6 +275,11 @@ public actor LocalLeaseCoordinator {
             reply.ticket = entry.token
         }
         return reply
+    }
+
+    private func record(_ event: LeaseHistoryEntry.Event, thread: LeaseDisplay) {
+        history.insert(LeaseHistoryEntry(event: event, thread: thread), at: 0)
+        if history.count > 500 { history.removeLast(history.count - 500) }
     }
 
     private func retireCheckout(_ id: UUID, session: String) {

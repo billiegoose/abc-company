@@ -6,6 +6,12 @@ public struct CaptureRequest: Codable, Equatable, Sendable {
     public let camera: CameraRole
     public let session: String
     public let requestID: String?
+    // Set by the coordinator after admission, outside the wire format.
+    public internal(set) var thread: LeaseDisplay? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case version, command, camera, session, requestID
+    }
 
     public init(version: Int = 2, command: String = "capture", camera: CameraRole, session: String, requestID: String? = nil) {
         self.version = version

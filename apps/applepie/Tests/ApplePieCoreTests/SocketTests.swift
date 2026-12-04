@@ -8,7 +8,8 @@ import Testing
     defer { try? FileManager.default.removeItem(at: temporary) }
     let socketURL = temporary.appendingPathComponent("lab.sock")
     let server = LocalCaptureSocket(socketURL: socketURL) { request, _ in
-        .failure("test_capture_denied", "Mock camera deliberately denied", camera: request.camera)
+        #expect(request.thread == LeaseDisplay(threadID: "root-session", displayName: "Thread root-session"))
+        return .failure("test_capture_denied", "Mock camera deliberately denied", camera: request.camera)
     }
     try server.start()
     defer { server.stop() }
@@ -30,6 +31,7 @@ import Testing
     let capture = try client.send("capture", ["lease_token": lease.uuidString, "camera": "board"])
     #expect(capture.code == "test_capture_denied")
     #expect(capture.camera == .board)
+    #expect(try client.send("capture", ["lease_token": lease.uuidString, "camera": "board", "thread_id": "forged"]).code == "invalid_request")
     let invalid = try LocalCaptureClient.sendRaw(
         Data(#"{"version":2,"camera":"board","command":"delete","session":"root-session"}"#.utf8) + Data([10]),
         socketURL: socketURL
@@ -563,4 +565,49 @@ func liveFIFOTicketDefersIdleExpiryUntilAnHourAfterAbandonment() async throws {
     #expect(try fresh.checkout().code == "unauthorized")
     await server.leases.authorize()
     #expect(try fresh.checkout().leaseToken != nil)
+}
+
+@Test func checkoutHistoryCapturesBriefLeasesWithoutDuplicateRetries() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let server = LocalCaptureSocket(socketURL: dir.appendingPathComponent("lab.sock")) { _, _ in
+        .failure("unused", "No physical capture")
+    }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+    let first = try TestClient(socketURL: server.socketURL, session: "thread-first")
+    let second = try TestClient(socketURL: server.socketURL, session: "thread-second")
+    let lease = try #require(first.checkout().leaseToken)
+    #expect(try first.checkout().leaseToken == lease)
+    let ticket = try #require(second.checkout().ticket)
+    #expect(try first.send("check_in", ["lease_token": lease.uuidString]).ok)
+    #expect(try second.checkout(ticket: ticket).leaseToken != nil)
+    await server.leases.revoke()
+    let history = await server.leases.operatorStatus().history
+    #expect(history.map(\.event) == [.released, .checkedOut, .released, .checkedOut])
+    #expect(history.map(\.thread.threadID) == ["thread-second", "thread-second", "thread-first", "thread-first"])
+    let store = LeaseHistoryStore(fileURL: dir.appendingPathComponent("history.json"))
+    try store.save(history)
+    #expect(try store.load() == history)
+    let json = try String(contentsOf: store.fileURL, encoding: .utf8)
+    #expect(!json.contains(lease.uuidString))
+    #expect(!json.contains(ticket.uuidString))
+    let attributes = try FileManager.default.attributesOfItem(atPath: store.fileURL.path)
+    #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+}
+
+@Test func leaseHistoryRetentionAndCorruptionAreExplicit() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LeaseHistoryStore(fileURL: dir.appendingPathComponent("history.json"))
+    #expect(try store.load().isEmpty)
+    let entries = (0..<510).map { index in
+        LeaseHistoryEntry(event: .checkedOut, thread: LeaseDisplay(threadID: "thread-\(index)", displayName: "Work \(index)"))
+    }
+    try store.save(entries)
+    #expect(try store.load() == Array(entries.prefix(500)))
+    try Data("corrupt".utf8).write(to: store.fileURL)
+    #expect(throws: DecodingError.self) { try store.load() }
+    #expect(try String(contentsOf: store.fileURL, encoding: .utf8) == "corrupt")
 }

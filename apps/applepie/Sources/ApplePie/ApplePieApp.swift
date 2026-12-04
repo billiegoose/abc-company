@@ -5,76 +5,155 @@ import ApplePieCore
 
 @main
 struct APPLEPIEApp: App {
-    @StateObject private var lab = LabModel()
+    @StateObject private var lab = LabModel(preview: CommandLine.arguments.contains("--ui-preview"))
 
     var body: some Scene {
-        WindowGroup(AppIdentity.name) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(AppIdentity.name).font(.largeTitle.monospaced()).bold()
-                            Text(AppIdentity.fullName).font(.headline)
-                            Text("Anana Banana Computing Company · Experimental Systems Division")
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Label(lab.activeCapture == nil ? "OBSERVATION READY" : "● CAPTURE IN PROGRESS",
-                              systemImage: lab.activeCapture == nil ? "eye" : "record.circle.fill")
-                            .font(.headline.monospaced())
-                            .foregroundStyle(lab.activeCapture == nil ? Color.secondary : Color.red)
-                    }
-                    AutomationPanel(lab: lab)
-                    PermissionBar(lab: lab)
-                    HStack(alignment: .top, spacing: 16) {
-                        InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel)
-                        InstrumentPanel(role: .monitor, lab: lab, channel: lab.monitorChannel)
-                    }
-                    CaptureHistoryPanel(lab: lab)
-                    Text(lab.notice)
-                        .font(.callout.monospaced())
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-                }
-                .padding(22)
-            }
-            .frame(minWidth: 1050, minHeight: 720)
+        WindowGroup(AppIdentity.fullName) {
+            Workbench(lab: lab)
+                .frame(minWidth: 760, minHeight: 640)
+        }
+        .defaultSize(width: 860, height: 740)
+        .commands {
+            CameraCommands(lab: lab, board: lab.boardChannel, monitor: lab.monitorChannel)
         }
     }
 }
 
-private struct PermissionBar: View {
+private struct CameraCommands: Commands {
     @ObservedObject var lab: LabModel
+    @ObservedObject var board: CameraChannel
+    @ObservedObject var monitor: CameraChannel
+
+    var body: some Commands {
+        CommandMenu("Camera") {
+            capture(.board, channel: board)
+            capture(.monitor, channel: monitor)
+        }
+    }
+
+    private func capture(_ role: CameraRole, channel: CameraChannel) -> some View {
+        Button(role == .board ? "Save Board JPEG" : "Save Monitor JPEG") {
+            lab.takeManualPhoto(role)
+        }
+        .disabled(!lab.canTakeManualPhoto(role) || channel.isBusy || channel.needsRecovery)
+    }
+}
+
+struct Workbench: View {
+    @ObservedObject var lab: LabModel
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showConnection = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: lab.cameraAuthorization == .authorized ? "checkmark.shield" : "lock.shield")
-            Text(permissionDescription)
-            Spacer()
-            Button("Refresh devices") { lab.refreshDevices() }
-            if lab.cameraAuthorization == .notDetermined {
-                Button("Grant macOS Camera Access") { lab.askForCameraPermission() }
-                    .buttonStyle(.borderedProminent)
+        windowGlass
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { lab.refreshDevices() }
             }
-            if lab.cameraAuthorization == .denied || lab.cameraAuthorization == .restricted {
-                Button("Open Camera Privacy Settings") {
+    }
+
+    @ViewBuilder private var windowGlass: some View {
+        if #available(macOS 15, *) {
+            content.containerBackground(for: .window) { glass }
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            content.background { glass.ignoresSafeArea() }
+                .toolbarBackground(.regularMaterial, for: .windowToolbar)
+        }
+    }
+
+    private var glass: some View {
+        Rectangle().fill(.regularMaterial)
+            .overlay(Color(white: colorScheme == .dark ? 0.12 : 0.96).opacity(0.35))
+            .accessibilityHidden(true)
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            if lab.cameraAuthorization != .authorized { PermissionBanner(lab: lab) }
+            LeaseBar(lab: lab)
+            separator
+            HSplitView {
+                VStack(spacing: 12) {
+                    InstrumentPanel(role: .board, lab: lab, channel: lab.boardChannel, otherChannel: lab.monitorChannel)
+                    InstrumentPanel(role: .monitor, lab: lab, channel: lab.monitorChannel, otherChannel: lab.boardChannel)
+                }
+                .padding(12)
+                .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                .anchorPreference(key: CameraPaneBounds.self, value: .bounds) { $0 }
+                CaptureHistoryPanel(lab: lab)
+                    .frame(minWidth: 300, idealWidth: 330, maxWidth: 460, maxHeight: .infinity)
+            }
+            .overlayPreferenceValue(CameraPaneBounds.self) { cameraBounds in
+                GeometryReader { geometry in
+                    if let cameraBounds {
+                        Rectangle().fill(separatorColor)
+                            .frame(width: 1)
+                            .offset(x: geometry[cameraBounds].maxX)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            separator
+            HStack {
+                Text(lab.notice).lineLimit(2).help(lab.notice).textSelection(.enabled)
+                Spacer(minLength: 8)
+                Button("Refresh devices", systemImage: "arrow.clockwise") { lab.refreshDevices() }
+                    .labelStyle(.iconOnly).help("Refresh cameras and macOS permission")
+                Button("Connection details", systemImage: "network") { showConnection.toggle() }
+                    .labelStyle(.iconOnly).help("Local socket details")
+                    .popover(isPresented: $showConnection) {
+                        Text(lab.socketStatus).textSelection(.enabled).padding().frame(width: 360)
+                    }
+            }
+            .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .controlSize(.large)
+    }
+
+    private var separatorColor: Color {
+        Color(white: colorScheme == .dark ? 0.23 : 0.80)
+    }
+
+    private var separator: some View {
+        Rectangle().fill(separatorColor).frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct CameraPaneBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+private struct PermissionBanner: View {
+    @ObservedObject var lab: LabModel
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "camera.badge.ellipsis").font(.system(size: 30))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Camera access needed").font(.headline)
+                Text(lab.cameraAuthorization == .restricted
+                     ? "Camera access is restricted by macOS. FPGA checkout remains available."
+                     : "Allow A.P.P.L.E.P.I.E. to use your cameras. FPGA checkout remains available.")
+                    .font(.callout)
+            }
+            Spacer()
+            if lab.cameraAuthorization == .notDetermined {
+                Button("Allow Camera…") { lab.askForCameraPermission() }.buttonStyle(.borderedProminent)
+            } else {
+                Button("Privacy Settings…") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
                 }
             }
         }
-        .padding(12)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var permissionDescription: String {
-        switch lab.cameraAuthorization {
-        case .authorized: "macOS Camera permission: authorized for A.P.P.L.E.P.I.E."
-        case .notDetermined: "macOS Camera permission: not requested (no camera opened)"
-        case .denied: "macOS Camera permission: denied"
-        case .restricted: "macOS Camera permission: restricted"
-        @unknown default: "macOS Camera permission: unknown"
-        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.07))
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -82,170 +161,185 @@ private struct InstrumentPanel: View {
     let role: CameraRole
     @ObservedObject var lab: LabModel
     @ObservedObject var channel: CameraChannel
+    @ObservedObject var otherChannel: CameraChannel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(role == .board ? "01 / BOARD" : "02 / MONITOR").font(.headline.monospaced())
-            Text(role.title).foregroundStyle(.secondary)
-            Picker("Physical webcam", selection: Binding<String?>(
-                get: { lab.configuration.mapping(for: role).deviceID },
-                set: { lab.assignDevice($0, to: role) }
-            )) {
-                Text("Not assigned").tag(Optional<String>.none)
-                ForEach(lab.devices, id: \.uniqueID) { device in
-                    Text(device.localizedName + " [" + String(device.uniqueID.suffix(8)) + "]")
-                        .tag(Optional(device.uniqueID))
-                }
-                if let id = lab.configuration.mapping(for: role).deviceID,
-                   !lab.devices.contains(where: { $0.uniqueID == id }) {
-                    Text("Disconnected [" + String(id.suffix(8)) + "]")
-                        .tag(Optional(id))
-                }
-            }
-            .pickerStyle(.menu)
-            .disabled(channel.isBusy)
-            Picker("Preview / JPEG resolution", selection: Binding<PixelDimensions?>(
-                get: { lab.configuration.mapping(for: role).resolution },
-                set: { lab.chooseResolution($0, for: role) }
-            )) {
-                Text("Highest supported").tag(Optional<PixelDimensions>.none)
-                ForEach(lab.resolutions(for: role)) { dimensions in
-                    Text(dimensions.label).tag(Optional(dimensions))
-                }
-            }
-            .pickerStyle(.menu)
-            .disabled(!lab.isConnected(role) || channel.isBusy)
-            ZStack {
-                CameraPreview(session: channel.session)
-                    .frame(height: 260)
-                    .background(.black)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                if !channel.isPreviewing {
-                    Text(lab.isConnected(role) ? "PREVIEW OFF" : "CAMERA UNAVAILABLE")
-                        .foregroundStyle(.white)
-                        .font(.title3.monospaced())
-                        .padding(10)
-                }
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Label(role == .board ? "Board" : "Monitor", systemImage: role == .board ? "cpu" : "display")
+                    .font(.headline)
+                Spacer()
                 if channel.isCapturing {
-                    VStack {
-                        HStack {
-                            Label("● CAPTURING", systemImage: "record.circle.fill")
-                                .font(.headline.monospaced())
-                                .padding(8)
-                                .background(.red, in: RoundedRectangle(cornerRadius: 6))
-                            Spacer()
-                        }
-                        Spacer()
+                    Label("Capturing", systemImage: "record.circle.fill").foregroundStyle(.red)
+                } else if channel.isBusy {
+                    ProgressView().controlSize(.small).accessibilityLabel("Camera busy")
+                }
+                if !channel.isBusy, let capture = lab.lastCaptures[role] {
+                    Button("Reveal latest JPEG", systemImage: "folder") { lab.reveal(role) }
+                        .labelStyle(.iconOnly).help("Latest: \(capture.dimensions.label) · \(capture.byteCount) bytes")
+                }
+                cameraPicker
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            ZStack(alignment: .topTrailing) {
+                CameraPreview(session: channel.session).allowsHitTesting(false)
+                if channel.isPreviewing {
+                    Button("Stop local preview", systemImage: "pause.fill") { lab.stopPreview(role) }
+                        .labelStyle(.iconOnly).buttonStyle(.plain)
+                        .frame(width: 36, height: 36).background(.black.opacity(0.7), in: Circle())
+                        .foregroundStyle(.white)
+                        .padding(10).help("Stop local preview")
+                        .disabled(channel.isBusy)
+                } else if channel.needsRecovery {
+                    previewOverlay(channel.status, icon: "exclamationmark.triangle")
+                } else if lab.cameraAuthorization == .authorized && lab.isConnected(role) {
+                    Button { lab.startPreview(role) } label: {
+                        previewOverlay(channel.isBusy ? channel.status : "Preview is off", icon: "play.fill")
+                            .contentShape(Rectangle())
                     }
-                    .padding(8)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Start local preview")
+                    .help("Start local preview")
+                    .disabled(channel.isBusy)
+                } else {
+                    previewOverlay(unavailableMessage, icon: "video.slash")
                 }
             }
-            HStack {
-                Button(channel.isPreviewing ? "Stop local preview" : "Start local preview") {
-                    if channel.isPreviewing { lab.stopPreview(role) } else { lab.startPreview(role) }
-                }
-                Button("Capture local JPEG") { lab.takeManualPhoto(role) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(lab.activeCapture != nil)
-            }
-            .disabled(!lab.isConnected(role) || lab.cameraAuthorization != .authorized || channel.isBusy)
-            Text(channel.status).font(.caption).foregroundStyle(.secondary)
-            if let capture = lab.lastCaptures[role] {
-                HStack {
-                    Text("Latest: \(capture.dimensions.label) · \(capture.byteCount) bytes")
-                        .font(.caption.monospaced())
-                    Spacer()
-                    Button("Reveal JPEG") { lab.reveal(role) }
-                }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
     }
+
+    private func previewOverlay(_ title: String, icon: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.title2)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
+            Text(title).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 10)
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var unavailableMessage: String {
+        if lab.cameraAuthorization != .authorized { return "Camera access needed" }
+        return lab.configuration.mapping(for: role).deviceID == nil ? "No camera selected" : "Camera disconnected"
+    }
+
+    private var cameraPicker: some View {
+        let choices = lab.selectableDevices(for: role)
+        let assignedID = lab.configuration.mapping(for: role).deviceID
+        let selection = choices.first { $0.uniqueID == assignedID }
+        let title = selection?.localizedName ?? "Disabled"
+        return Menu {
+            Button { lab.assignDevice(nil, to: role) } label: {
+                cameraOption("Disabled", selected: selection == nil)
+            }
+            ForEach(choices, id: \.uniqueID) { device in
+                let duplicate = choices.contains { $0.uniqueID != device.uniqueID && $0.localizedName == device.localizedName }
+                let name = duplicate ? "\(device.localizedName) [\(device.uniqueID.suffix(8))]" : device.localizedName
+                Button { lab.assignDevice(device.uniqueID, to: role) } label: {
+                    cameraOption(name, selected: device.uniqueID == assignedID)
+                }
+                .disabled(channel.isBusy || otherChannel.isBusy)
+            }
+        } label: {
+            Text(title).lineLimit(1)
+        }
+        .menuStyle(.borderedButton)
+        .frame(maxWidth: 185, alignment: .trailing)
+        .accessibilityLabel("Camera for \(role.title)")
+        .accessibilityValue(title)
+        .help("Select a camera for local use and lease photos, or choose Disabled.")
+    }
+
+    @ViewBuilder private func cameraOption(_ name: String, selected: Bool) -> some View {
+        if selected {
+            Label(name, systemImage: "checkmark")
+        } else {
+            Text(name)
+        }
+    }
+
 }
 
-private struct AutomationPanel: View {
+private struct LeaseBar: View {
     @ObservedObject var lab: LabModel
+    @State private var showDetails = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("SHARED LAB LEASE", systemImage: "lock.shield")
-                    .font(.headline.monospaced())
-                Spacer()
-                Button("AUTHORIZE") { lab.setCheckoutAuthorization(true) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(lab.leaseStatus?.authorized != false || lab.changingAuthorization
-                              || lab.leaseStatus?.reconciliationRequired == true)
-                Button("Revoke") { lab.setCheckoutAuthorization(false) }
-                    .disabled(lab.leaseStatus?.authorized != true || lab.changingAuthorization)
-            }
-            if let status = lab.leaseStatus {
-                leaseDetails(status)
-            } else {
-                Text("UNAUTHORIZED · Broker status unavailable").font(.headline.monospaced())
-            }
-            HStack(spacing: 24) {
-                ForEach(CameraRole.allCases) { role in
-                    Toggle("Allow lease holder to capture \(role.rawValue)", isOn: Binding(
-                        get: { lab.configuration.mapping(for: role).automationAllowed },
-                        set: { lab.allowAutomation($0, for: role) }
-                    ))
-                    .disabled(lab.configuration.mapping(for: role).deviceID == nil)
+        HStack(spacing: 12) {
+            Image(systemName: "lock.shield").font(.title2).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(stateLabel).font(.headline)
+                    .foregroundStyle(lab.leaseStatus?.reconciliationRequired == true || lab.leaseStatus?.draining == true ? Color.orange : Color.primary)
+                if let owner = lab.leaseStatus?.owner {
+                    Text(owner.displayName).lineLimit(1).help(owner.threadID)
+                } else {
+                    Text("FPGA + cameras").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text(lab.socketStatus).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Spacer()
+            if let status = lab.leaseStatus {
+                if !status.waiters.isEmpty {
+                    Text("\(status.waiters.count) waiting").font(.caption).foregroundStyle(.secondary)
+                }
+                if status.operationActive { Label("Busy", systemImage: "bolt.fill").font(.caption) }
+                Button("Lease details", systemImage: "info.circle") { showDetails.toggle() }
+                    .labelStyle(.iconOnly).help("Owner, FIFO queue and authorization expiry")
+                    .popover(isPresented: $showDetails) { details(status).padding(18).frame(width: 380) }
+                if status.authorized {
+                    Button("Revoke") { lab.setCheckoutAuthorization(false) }
+                        .disabled(lab.changingAuthorization)
+                } else {
+                    Button("Authorize Checkout") { lab.setCheckoutAuthorization(true) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(lab.changingAuthorization || status.reconciliationRequired)
+                }
+            }
         }
-        .padding(14)
-        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+        .padding(12)
     }
 
-    private func stateLabel(_ status: OperatorLeaseStatus) -> String {
-        if status.reconciliationRequired { return "RECONCILIATION REQUIRED" }
-        if status.draining { return "DRAINING · Waiting for the current operation to finish" }
-        if !status.authorized { return "UNAUTHORIZED · Press AUTHORIZE to enable checkout" }
-        return status.owner == nil ? "AUTHORIZED · UNLEASED" : "AUTHORIZED · LEASED"
+    private var stateLabel: String {
+        guard let status = lab.leaseStatus else { return "Broker unavailable" }
+        if status.reconciliationRequired { return "Reconciliation required" }
+        if status.draining { return "Draining current operation" }
+        if !status.authorized { return "Checkout locked" }
+        return status.owner == nil ? "Ready for checkout" : "Checked out"
     }
 
-    private func leaseDetails(_ status: OperatorLeaseStatus) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(stateLabel(status))
-                .font(.headline.monospaced())
-                .foregroundStyle(status.reconciliationRequired || status.draining ? Color.orange : Color.primary)
-            if let owner = status.owner, let age = status.leaseAge {
-                identity(owner)
-                Text("Lease age \(age.formatted(.time(pattern: .hourMinuteSecond)))"
-                     + (status.operationActive ? " · Operation active" : ""))
-                    .font(.callout.monospacedDigit())
+    private func details(_ status: OperatorLeaseStatus) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(stateLabel).font(.headline)
+            if let owner = status.owner {
+                Text(owner.displayName).bold()
+                Text(owner.threadID).font(.caption.monospaced()).textSelection(.enabled)
+            }
+            if let age = status.leaseAge {
+                Text("Checked out for \(age.formatted(.time(pattern: .hourMinuteSecond)))")
             }
             if let remaining = status.idleRemaining {
-                let pattern = Duration.TimeFormatStyle.Pattern.hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: .up)
-                Text("Idle authorization expires in \(remaining.formatted(.time(pattern: pattern)))")
-                    .font(.callout.monospacedDigit())
+                Text("Idle expiry in \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")
             }
-            if status.waiters.isEmpty {
-                Text("FIFO queue is empty").foregroundStyle(.secondary)
-            } else {
-                DisclosureGroup("FIFO queue · \(status.waiters.count) waiting", isExpanded: $showQueue) {
+            Text("Waiting · \(status.waiters.count)").font(.headline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(status.waiters.enumerated()), id: \.offset) { index, waiter in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(index + 1).").monospacedDigit()
-                            identity(waiter)
+                        VStack(alignment: .leading) {
+                            Text("\(index + 1). \(waiter.displayName)")
+                            Text(waiter.threadID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                     }
                 }
-            }
+            }.frame(maxHeight: 160)
+            Text("Checkout covers FPGA and enabled cameras. Persistent changes require separate approval.")
+                .font(.caption).foregroundStyle(.secondary)
         }
-    }
-
-    @State private var showQueue = true
-
-    private func identity(_ display: LeaseDisplay) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(display.displayName).bold()
-            Text(display.threadID).font(.callout.monospaced()).foregroundStyle(.secondary)
-        }
-        .textSelection(.enabled)
     }
 }

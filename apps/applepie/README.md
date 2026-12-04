@@ -30,10 +30,10 @@ The default ad-hoc signature is for iteration only; macOS may treat a rebuilt ad
 
 
 1. Open the app and grant Camera permission through macOS.
-2. Assign physical webcams to `board` and `monitor`; assignments persist by AVFoundation `uniqueID`.
-3. Pick a preview/JPEG resolution, start a local preview, and use **Capture local JPEG** to save one frame from that same video stream. An already-running preview stays running during capture.
-4. Press **AUTHORIZE** to enable shared lab checkout, even before an agent connects. Enable the automation switch for each camera the lease holder may use. Authorization expires after one continuous hour with no holder, active operation, or live waiter. **Revoke** blocks new admissions and lets any admitted operation finish.
-5. A protocol v3 client checks out a hardware lease before requesting a still. The PGC bridge needs the protocol v3 update to use this socket and attach JPEGs. Every successful photograph also appears in the persistent **Capture History** log, whether taken manually or by PGC.
+2. Choose a connected camera for Board and Monitor. Selected cameras support previews, manual photos and photos requested by the current lease holder. **Disabled** clears the role.
+3. Click the camera image to start its local preview. Previews and photos use the highest supported resolution. Choose **Camera → Save Board JPEG** or **Save Monitor JPEG** for a local still. An already-running preview stays running during capture.
+4. Press **Authorize Checkout** to enable shared lab checkout, even before an agent connects. Authorization expires after one continuous hour with no holder, active operation, or live waiter. **Revoke** blocks new admissions and lets any admitted operation finish.
+5. A protocol v3 client checks out a hardware lease before requesting a still. The PGC bridge needs the protocol v3 update to use this socket and attach JPEGs. The **History** pane shows thumbnails while JPEGs are available, alongside checkouts and releases. Click a thread name to open it in T3 Code.
 
 No background recording, remote server, cloud video stream, or FPGA programming is included.
 

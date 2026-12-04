@@ -12,10 +12,10 @@
 ## Explicit privacy boundaries
 
 1. App launch may list camera *names* but does not start sessions or ask for Camera permission.
-2. A press on **Grant macOS Camera Access** invokes the ordinary macOS TCC prompt. A denied prompt must be changed in System Settings → Privacy & Security → Camera.
-3. A press on **Start local preview** or **Capture local JPEG** is the app-level manual permission to activate that selected camera. Live previews are confined to the native window.
-4. Automation starts denied. Press **AUTHORIZE** before or after clients connect to enable checkout of the shared FPGA and camera lease. AUTHORIZE alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills, and the selected camera must be mapped, connected, allowlisted, and permitted by macOS. Changing a camera assignment resets its allowlist entry. Manual preview and capture are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
-5. Local agent requests and capture activity appear in the app status line; a red **CAPTURING** banner appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at its selected preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
+2. A press on **Allow Camera…** invokes the ordinary macOS TCC prompt. A denied prompt must be changed in System Settings → Privacy & Security → Camera.
+3. Click the camera image to start its local preview. Choose **Save Board JPEG** or **Save Monitor JPEG** from the **Camera** menu to save a local still without a lease. These commands require a connected, assigned camera, macOS Camera permission and no capture already in progress.
+4. Automation starts denied. Press **Authorize Checkout** before or after clients connect to enable checkout of the shared FPGA and camera lease. Authorizing checkout alone opens no camera and touches no FPGA. Only the current lease holder can request automated stills. Selecting a camera allows the current lease holder to take photos, and **Disabled** clears the role. The camera must also be connected and permitted by macOS. Manual previews are local operator controls and require no agent lease. The broker trusts cooperative same-user clients to supply their T3 thread identity.
+5. Local agent requests and capture activity appear in the app status line; a red **Capturing** indicator appears during still capture. Each successful manual or PGC photo is appended to a private `capture-history.jsonl` log, visible in the app with timestamp, role, source, dimensions, size, optional PGC session, and a Reveal action while the JPEG exists. History survives app restarts even after JPEG expiry. The app now JPEG-encodes exactly one on-demand frame from the same AVFoundation video stream used for the preview, at the highest usable preview resolution. It does not configure a separate AVCapturePhotoOutput. An already-running preview is reused rather than restarted; a newly started stream gets a brief auto-exposure warm-up before its frame is captured. Idle frames are discarded rather than recorded.
 6. A.P.P.L.E.P.I.E. creates no TCP or HTTP listener and never streams video or uploads images. PGC may send one explicitly authorized JPEG as a ChatGPT image attachment using the normal conversation channel; that is the only intended external image transmission.
 
 ## Local Unix socket (protocol version 3)
@@ -107,16 +107,16 @@ If the app is closed, Camera permission is denied, the chosen webcam disconnects
 
 - [ ] With the app launched from its final signed location, approve Camera access through macOS and confirm it appears under Camera privacy settings.
 - [ ] With both webcams connected, verify they appear separately, assign `board` and `monitor`, relaunch, and verify mappings persist.
-- [ ] Start each preview and confirm the physical instrument in each; manually capture both, inspect actual JPEG dimensions and content, and check the red capture indicator.
+- [ ] Start each preview and confirm it shows the expected instrument. Save a JPEG from each camera using the **Camera** menu, then repeat through a checked-out client. Check the red capture indicator, photo history, dimensions, and contents.
 - [ ] Unplug/replug one USB webcam: expect a disconnected state, unchanged mapping, and restoration on reappearance without accidental remapping.
-- [ ] Press **AUTHORIZE** before connecting a client. Verify the idle countdown appears. Check out with a synthetic client and verify its name, T3 thread ID and advancing lease age. Queue another client and verify FIFO order. Check in and cancel any remaining tickets to see a fresh idle countdown.
+- [ ] Press **Authorize Checkout** before connecting a client. Verify the idle countdown appears. Check out with a synthetic client and verify its name, T3 thread ID and advancing lease age. Queue another client and verify FIFO order. Check in and cancel any remaining tickets to see a fresh idle countdown.
 - [ ] With a lease and an allowlisted camera, expect a JPEG attachment and a persistent history entry. Verify other clients and disallowed cameras are denied.
 - [ ] Revoke during a capture and verify admissions stop while the admitted capture drains. Confirm idle expiry and app relaunch require authorization again.
 - [ ] Confirm no Camera permission is requested by Terminal or PGC; no hardware bitstream or firmware is modified.
 
 ## Known software-vs-physical boundary
 
-The Swift app and the mock socket/PGC integration compile and have automated tests. The operator's two physical webcams and TCC approval are needed to prove on-device previews, actual supported resolution selection, macOS AVFoundation still-photo delivery, and real ChatGPT image upload. A green software test is not a claim that physical capture has been qualified.
+The Swift app and the mock socket/PGC integration compile and have automated tests. The operator's two physical webcams and TCC approval are needed to prove on-device previews, selection of the highest usable resolution, macOS AVFoundation still-photo delivery, and real ChatGPT image upload. A green software test is not a claim that physical capture has been qualified.
 
 ## Combined resource lease policy
 
@@ -158,3 +158,64 @@ Persistent changes require separate operator authorization.
   authorizes again in the meantime. A restart starts unauthorized with a fresh
   generation namespace and an empty queue. The broker must confirm any work
   from the old process has stopped before serving new checkouts.
+
+## Compact workbench
+
+Board and monitor previews stack on the left. The independently scrolling
+history pane stays visible on the right. Each dropdown lists **Disabled** and
+the connected cameras available to that role. A camera can only be assigned
+to one role at a time. Disconnected assignments resume when the camera returns
+unless you clear the role. Cameras previously set to **Local only** start
+disabled until you select them for sharing. Click a camera image to start its
+local preview and use the pause overlay
+to stop it. The top banner appears whenever macOS Camera permission is missing.
+It does not block FPGA checkout.
+
+The workbench uses the highest resolution the camera advertises within
+APPLEPIE's image limits for both previews and JPEGs. Resolution is automatic by
+design. Older preferences remain in the settings file for compatibility and have
+no effect on capture. If the camera cannot start at the chosen resolution, the
+app reports the failure.
+
+The lease bar uses the combined-resource broker: Authorize Checkout, Revoke,
+current thread, busy/draining and reconciliation states. Its info button shows
+full owner metadata, FIFO waiters, lease age and idle expiry. The footer’s network
+button exposes the socket status and path.
+
+History shows checkouts, releases and photos together, newest first. Click a
+thread name to open it in T3 Code. Links use this Mac’s T3 environment ID. New
+photos retain the admitted lease holder’s thread identity, and older photos with
+only a PGC session still show that session. Click a thumbnail to reveal the JPEG
+in Finder. Thumbnails are generated from available JPEGs and follow their expiry. Checkout events are recorded inside the coordinator, so brief leases
+between UI refreshes are retained and retries do not duplicate entries. The latest
+500 events are saved privately to `lease-history.json` off the UI/broker path.
+Saving is asynchronous: abrupt termination can lose events not yet saved. Release
+means the broker relinquished ownership (check-in, revocation, expiry or handoff),
+not a claim about which of these caused it. Old versions did not record checkouts;
+there is no fabricated backfill. A failed history load preserves the original file
+and displays a warning rather than overwriting it.
+
+For layout inspection without touching live equipment, run
+`open -n build/APPLEPIE.app --args --ui-preview`. This mode opens no socket,
+discovers no devices, reads/writes no operator settings, and cannot request Camera
+permission. Native play/pause, settings and history controls use SF Symbols with
+accessible labels and help text. Layout follows Apple's [progressive disclosure](https://developer.apple.com/design/human-interface-guidelines/layout) and
+[macOS toolbar guidance](https://developer.apple.com/design/human-interface-guidelines/toolbars).
+
+### Visual refresh validation (2026-12-03)
+
+- Release build and ad-hoc signature verification passed with Swift 6.3.3.
+- `swift test` is blocked on this host by the pre-existing missing `Testing`
+  module in Command Line Tools. The two new history tests were also executed as
+  a standalone assertion harness linked against the compiled ApplePieCore; both
+  passed (brief leases, retry deduplication, FIFO handoff, revocation, round-trip
+  storage, credential exclusion, mode 0600, retention and corrupt-file handling).
+- The actual SwiftUI views were rendered at 860 × 700 and 760 × 600 requested content sizes in an isolated AppKit
+  hosting window, with fixture thread metadata and no camera/broker access.
+  Permission-needed and permission-granted screenshots were inspected. This
+  caught and fixed a visible segmented-picker label wrapping into the history
+  header. The fixture harness only relaxed model setters in a temporary copy to
+  populate display state; production model setters remain private.
+- LaunchServices did not expose a window for the separate bundled preview launch
+  on this host. Full standalone launch, live camera rendering and physical capture
+  remain manual checks; the hosting-window renders do not claim hardware testing.
