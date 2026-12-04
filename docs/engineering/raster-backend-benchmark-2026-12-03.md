@@ -52,7 +52,7 @@ The adapter checks the 148.5 and 74.25 MHz derived periods before placement.
 | Guest RAM | 8 GiB configured for OpenXC7 and early Vivado attempts. 12 GiB for the resumed Vivado attempts. Visible RAM was 8,313,053,184 and 12,528,304,128 bytes respectively. |
 | ISA | x86-64 on host and guest, hardware virtualization, Rosetta disabled |
 | Shared frontend | PipelineC `b5a81c92f22ae613ffb1bfcad30db7410922f2c7` |
-| OpenXC7 | Nix image `sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c`, OpenXC7 environment `9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f`, nextpnr Himbächel `93b4a52731d006e1504fd6a455a5d820820e080f` with the repository patches. No extra CPU or memory cap. |
+| OpenXC7 | GHDL 6.0.0, Yosys 0.67, GHDL plugin `0-unstable-2025-05-23`, Project X-Ray 0.9.2, Nix image `sha256:7a007c766426c1877758ddc5cb87a965ac131fc78c582ce0083d922d51ae945c`, OpenXC7 environment `9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f`, nextpnr Himbächel `93b4a52731d006e1504fd6a455a5d820820e080f` with the repository patches. No extra CPU or memory cap. |
 | Vivado | Ubuntu 24.04 amd64 rootless container, local offline Vivado 2024.2 SW build 5239630, image `610403dbc548d328c5ffb98480b24a9d2f1f5bd32906faaf999e44b2b225f2a8`, four CPU quota, read-only SquashFS installation. Individual bounds appear below. |
 
 The VM was stopped at admission and booted in 21.46 s. The existing Nix
@@ -73,7 +73,10 @@ The OpenXC7 work files and the first Vivado attempts used the `/Users`
 VirtioFS share. The Vivado driver separately measures host staging,
 mounting its tool installation, batch wall time and report collection.
 The guest-native attempt additionally measures staging and report copies
-across the host/guest boundary.
+across the host/guest boundary. The 58.7 MB input set took 2.82 s to
+copy to guest-native storage, including the remote command and filesystem
+operations. Collecting the available outputs took 0.42 s. Host staging and
+the tool mount took 4.09 s and 2.60 s, respectively, in that attempt.
 
 The admission charged 88.04 GB of host-wide allocated data, reserved up
 to 10 GB of new peak allocation and maintained a 20 GB free-space floor.
@@ -81,8 +84,11 @@ OpenXC7 peaked at 5,975,220,224 bytes in the sampled guest container
 memory counters and 3,094,745,088 bytes of sampled allocated workspace
 output, including temporary compression copies. The most memory-intensive
 Vivado shared-filesystem run reached 8,459,399,168 sampled container
-bytes. Container `memory.peak` includes charged file cache and child
-processes. These data are scoped container and sampled disk measurements.
+bytes. Its sampled host output peak was 409,767,936 allocated bytes. The
+guest-native run peaked at 8,432,713,728 sampled container bytes and
+418,549,760 allocated guest scratch bytes. It retained at least
+72,201,850,880 free host bytes at the sampled points. Container
+`memory.peak` includes charged file cache and child processes. These data are scoped container and sampled disk measurements.
 The hypervisor itself also uses host memory.
 
 ## Elapsed time
@@ -118,14 +124,19 @@ include the nested times.
 | `vivado-raster-resumed` | 12 GiB guest, 9 GiB container, 512 MiB per file, 1,800 s batch. Stopped during the source scan after reviewing the interrupted run's MMCM conversion warnings. |
 | `vivado-raster-typed` | 12 GiB guest, 9 GiB container, 512 MiB per file, four synthesis workers. Reported zero synthesis errors and zero critical warnings. Stopped after 1,111.66 s batch and several minutes without progress after the synthesis summary. |
 | `vivado-raster-single` | Same bounds with one synthesis worker. Repeated the same resource counts and the same handoff stall. Stopped after 1,063.32 s batch. |
+| `vivado-raster-native` | Same bounds and four synthesis workers, with guest-native work and scratch files. The same wait recurred after the synthesis summary. Stopped after 907.99 s batch and 919.87 s driver wall time. |
 
 Vivado's internal four-worker timers report 117 s of RTL elaboration,
 25 s of technology mapping within synthesis and a total of 430 s from
 the synthesis engine's own start through its report. The single-worker
-engine logged 132 s, approximately 40 s and 551 s, respectively. The
-engine timer starts after a separate VHDL source scan that took about
-seven minutes. Tcl `read_vhdl` itself took 1.80 and 1.55 s. Shared
-PipelineC elaboration is the 98.38 s measured above.
+engine logged 132 s, approximately 40 s and 551 s, respectively. On
+guest-native storage, the four-worker engine logged 107 s, approximately
+23 s and 373 s. The engine timer follows a separate source scan of roughly
+seven minutes. Tcl `read_vhdl` itself took 1.80 s and 1.55 s in the two
+shared-storage attempts. The reported synthesis finish precedes the
+stall and cannot be used as a completed `synth_design` wall time.
+Shared PipelineC elaboration is the 98.38 s measured above.
+[AMD synthesis command reference](https://docs.amd.com/r/2024.2-English/ug835-vivado-tcl-commands/synth_design)
 
 These are measured costs on this MacBook. Source scanning, optimization,
 resource mapping, constraints, memory bounds, storage paths and cache
@@ -180,6 +191,13 @@ physically qualified file and has SHA-256
 The device IDCODE is `0x0362d093`. The historical programmed whole-file
 hash is `e1169b1b8af2c5043f336c51baf77381eaaf78f7ed97074381bebe7db0fff687`.
 
+Vivado's preliminary synthesis table contains mapped primitive counts, but
+the command never returned a design to inspect. Vendor-model setup, hold,
+pulse widths and timing coverage are unmeasured for the independent Vivado
+attempt at every required clock. This is an implementation handoff failure
+and leaves the timing verdict unknown. No qualifying Vivado bitstream was
+available for physical testing.
+
 The existing HDL evidence covers 47,692,800 verified pixels in the
 scene-replacement regression with runtime font active and 39,398,400
 verified pixels in the independent font regression. Those tests substituted
@@ -197,6 +215,8 @@ VHDL identities, attempts, phase logs, reports and host/guest samples. The
 OpenXC7 attempt is `raster_engine_runtime_20261204_022132_09311a5e084e4014b20c3ac1f97de63a`.
 Its retained manifest SHA-256 is
 `eae81f8ddca6c5359414c063f8c6986e1a0437872af916c61a47523e67bd9e44`.
+The guest-native Vivado manifest SHA-256 is
+`9aa001cfe4a1be1f39f6d79161e6b5e79c78b15d92a9c582795000090cc2bba1`.
 
 With the Podman environment provisioned, a clean worktree and a shared
 capacity reservation, run the commands serially. Use the OpenXC7 attempt
