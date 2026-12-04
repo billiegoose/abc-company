@@ -23,9 +23,9 @@ Named attempts are reserved with exclusive directory creation under
 `build/raster-engine-source/<attempt>/`. UUIDs are full length and no existing
 attempt directory is reused. The worktree identity is recorded as a digest of
 its resolved root. Outputs remain checkout-local for the existing container
-mount and preparation contract. Direct-source `build`, `run`, `sim`, `load`,
-and `program` retain their legacy development paths and behavior; they are not
-immutable named builds.
+mount and preparation contract. Direct-source `build` with an explicit
+backend uses the immutable attempt path when it selects a reviewed parity or
+Vivado recipe. Ordinary source commands continue to use their development paths.
 
 `build-manifest.json` is written before preparation and atomically replaced as
 stages progress. Terminal states are `succeeded` and `failed`; a hard process or
@@ -44,7 +44,8 @@ an earlier attempt. The manifest contains:
 - ordered stage outcomes, outer command argv, log paths, exit status and errors;
   evidence files (excluding transient cache and symlinked outputs) with relative
   paths, sizes and hashes, and a separate successful bitstream identity;
-- software/HDL and physical qualification explicitly marked not run.
+- software/HDL and physical qualification explicitly marked not run. The
+  parity build's `verify-rtl` stage separately records its pre-pack fixture.
 
 Chained source symlinks are explicitly rejected, including chains through
 ancestor directories and cyclic links. Single-hop internal file links and

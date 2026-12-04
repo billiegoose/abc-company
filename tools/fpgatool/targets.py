@@ -22,6 +22,8 @@ def effective_options(recipe, tool):
     board = tool.board_config(recipe.board)
     options = {'board': recipe.board, 'device': board['fpga'], 'constraints': board['backend']['constraints'],
                'backend': recipe.backend}
+    if recipe.implementation and recipe.implementation.verify:
+        options['verification'] = recipe.implementation.verify
     if recipe.backend == 'fpgatool-vivado':
         options.update(profile='vivado-2024.2', bitstream=recipe.implementation.bitstream,
                        synthesis=recipe.implementation.synthesis,
@@ -68,12 +70,14 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
-        if getattr(args, 'backend', None) == 'vivado' and recipe.id == 'fpgatool/blink':
-            recipe = registry.resolve('fpgatool/blink-vivado')
-        vivado = recipe.backend == 'fpgatool-vivado'
         backend = getattr(args, 'backend', None)
+        if backend == 'vivado' and recipe.backend == 'fpgatool-openxc7':
+            other = next((item for item in registry.recipes if item.id == recipe.id + '-vivado'), None)
+            if other and other.backend == 'fpgatool-vivado' and (other.board, other.entry) == (recipe.board, recipe.entry):
+                recipe = other
+        vivado = recipe.backend == 'fpgatool-vivado'
         if (backend == 'openxc7' and vivado) or (backend == 'vivado' and not vivado):
-            raise RecipeError(f'{recipe.id}: no recipe for the requested backend')
+            raise RecipeError(f'{recipe.id}: no {backend} recipe; see ./fpga targets for supported profiles')
         if recipe.kind != 'board':
             raise RecipeError(f'{recipe.id} is a simulation target, not a board build')
         if args.board != recipe.board:
@@ -90,15 +94,17 @@ def build_target(tool, args):
             parent = tool.BUILD_ROOT / prep.generated_entry.parent
             if parent.resolve() != parent.absolute():
                 raise RecipeError('unsafe or preexisting raster preparation output path')
-        elif vivado:
-            if recipe.id != 'fpgatool/blink-vivado' or recipe.entry != tool.ROOT/'examples/blink.py':
-                raise RecipeError('Vivado currently supports the maintained Basys 3 Blink profile')
-        elif recipe.backend != 'fpgatool-openxc7' or recipe.entry is None:
+        elif recipe.backend not in ('fpgatool-openxc7', 'fpgatool-vivado') or recipe.entry is None:
             raise RecipeError(f'{recipe.id}: unsupported direct build profile')
         elif not recipe.entry.resolve().is_relative_to(tool.ROOT.resolve()):
             raise RecipeError(f'{recipe.id}: direct source must be visible to fpgatool container')
         options = effective_options(recipe, tool)
         if vivado:
+            from vivado_backend import check_profile
+            if recipe.id == 'fpgatool/blink-vivado' and recipe.entry != tool.ROOT/'examples/blink.py':
+                raise RecipeError('Vivado Blink requires its reviewed design entry')
+            check_profile(recipe, options['device']['part'])
+        if vivado or recipe.implementation.verify:
             from storage_policy import build_reservation
             reservation = build_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
         else:
@@ -136,6 +142,11 @@ def build_target(tool, args):
             from vivado_backend import run_vivado
             with reservation.lock_scratch():
                 run_vivado(tool, directory, recipe, attempt, reservation)
+        elif recipe.implementation.verify:
+            with reservation.lock_scratch():
+                reservation.check_scratch(directory, 0)
+                run_generic_named(tool, directory, recipe, attempt, reservation=reservation)
+                reservation.check_scratch(directory, 0)
         else:
             run_generic_named(tool, directory, recipe, attempt)
         result = directory/(recipe.implementation.bitstream+'.bit')

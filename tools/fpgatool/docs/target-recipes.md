@@ -28,9 +28,9 @@ rather than silently dropping a target.
 
 The `recipes.discover_recipes()` API returns an immutable, deterministically
 ordered `Registry` with `recipes`, `names` and `resolve(id_or_alias)`. The
-optional workspace argument supports isolated test fixtures. The existing CLI
-resolves `--target` through this registry only when a target is selected; direct
-source commands do not depend on recipe discovery.
+optional workspace argument supports isolated test fixtures. The CLI resolves
+`--target` through this registry. An explicit `--backend` on a supported
+direct source can also select its reviewed recipe.
 
 The initial examples are `fpgatool/blink`, `fpgatool/vga-1080p-bars`,
 `fpgatool/uart-echo`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
@@ -102,9 +102,15 @@ The v1 vocabulary reflects the current code, not hypothetical backend switches:
 | Backend | Kind | Implementation options |
 | --- | --- | --- |
 | `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1), `timing_model = "pinned-default"` (default); no transforms. |
+| `fpgatool-vivado` | board | Basys 3 indicator profile, `synthesis` and `bitstream` stem. Blink uses its original explicit-register flow. The parity recipes run the pinned compiler with Vivado. |
 | `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), explicit `timing_model = "rfv2-corrected"`, optional `transforms = ["buffer-bram-inputs"]`. |
 | `fpgatool-hdl` | simulation | Compiled HDL simulation; no board implementation table. |
 | `fpgatool-python` | simulation | Native Python simulation; no board implementation table. |
+
+Both indicator adapters support the fixture-specific `implementation.verify`
+values `parity-registers` and `parity-auto`. These run the common 100 MHz GHDL
+contract on the exact final RTL before packing. The recipe must use direct Basys
+3 source and the corresponding synthesis mode. See [Pypeline backend parity](pypeline-backend-parity.md).
 
 The raster profile retains its existing split implementation, corrected RFV2
 timing database, mapping/audit and pack scripts. These remain in the implementation

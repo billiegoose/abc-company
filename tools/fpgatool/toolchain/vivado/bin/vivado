@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+# Keep the vendor runtime environment local to Vivado subprocesses.
+export LC_ALL=en_US.UTF-8
+export PATH=/usr/bin:/bin
+export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1
+if [ "$#" -eq 1 ] && [ "$1" = -version ]; then
+    # The pinned adapter expects the version banner on line one. The vendor
+    # launcher can print host setup notices first.
+    output=$(/opt/Xilinx/Vivado/2024.2/bin/vivado -version 2>&1) || {
+        printf '%s\n' "$output" >&2
+        exit 1
+    }
+    banner=$(printf '%s\n' "$output" | grep -E '^[Vv]ivado v2024\.2( |$)' || true)
+    if [ -z "$banner" ]; then
+        printf 'Unexpected Vivado version output:\n%s\n' "$output" >&2
+        exit 1
+    fi
+    printf '%s\n' "$banner"
+    exit
+fi
+exec /opt/Xilinx/Vivado/2024.2/bin/vivado "$@"

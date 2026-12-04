@@ -11,6 +11,7 @@ import sys
 
 PROFILE = Path(__file__).resolve().parent / 'toolchain/raster-engine'
 GENERIC = PROFILE.parent / 'openxc7'
+PARITY_CHECK = PROFILE.parent / 'tests/pypeline-parity/check.py'
 # The acceptance module lives with its toolchain inputs, which are already
 # covered by the attempt source manifest.
 sys.path.insert(0, str(GENERIC))
@@ -170,7 +171,11 @@ def generic_route_acceptance(build, recipe):
         if not {'jtag_drck', 'jtag_update'} <= matched.keys() or matched['jtag_drck'].rsplit('.',1)[0] != matched['jtag_update'].rsplit('.',1)[0]:
             raise acceptance.TimingError('JTAG clocks must belong to one command bridge')
     log = (build/'route.log').read_text()
-    evidence = acceptance.check_route(report, log, acceptance.read_json(top/'routed.json'), clock_free=clock_free)
+    routed = acceptance.read_json(top/'routed.json')
+    evidence = acceptance.check_route(report, log, routed, clock_free=clock_free)
+    if recipe.implementation.verify:
+        board_xdc = PROFILE.parent.parent/'boards/basys3/pins.xdc'
+        evidence['pins'] = acceptance.check_indicator_pads(acceptance.top_module(routed), board_xdc.read_text())
     evidence['sequential_clock_coverage'] = acceptance.check_sequential_coverage(mapped, report, log, raster=corrected and 'jtag_drck' in required)
     evidence['matched_clocks'] = matched
     evidence['timing_model'] = recipe.implementation.timing_model
@@ -183,7 +188,7 @@ def generic_route_acceptance(build, recipe):
     return evidence
 
 
-def run_generic_named(tool, build, recipe, attempt):
+def run_generic_named(tool, build, recipe, attempt, *, reservation=None):
     """Elaborate/sweep, map, route, accept, pack and publish a generic target."""
     options = attempt.data['options']
     board = tool.board_config(recipe.board)
@@ -191,7 +196,18 @@ def run_generic_named(tool, build, recipe, attempt):
     attempt.stage('nix-volume', tool.ensure_nix_volume)
     compiler = attempt.stage('compiler-checkout', tool.ensure_pipelinec)
     record_compiler(attempt, compiler)
-    prefix = nix_prefix(tool, compiler)
+    if reservation is None:
+        prefix = nix_prefix(tool, compiler)
+    else:
+        # Use the same locally provisioned OpenXC7 closure as the Vivado
+        # parity fixture, without rematerializing the flake for each stage.
+        from vivado_backend import nix_profile, offline_nix_prefix, podman_storage, require_nix_closure
+        profile = nix_profile(tool)
+        volumes = podman_storage()
+        environment = attempt.stage('nix-closure', lambda: require_nix_closure(
+            tool, build, reservation, volumes, profile))
+        attempt.data['toolchain']['openxc7_nix_environment'] = {'profile': profile, 'store_path': environment}
+        prefix = offline_nix_prefix(tool, compiler, environment)
     container = tool.container_design_path
     out = container(build)
     if options['timing_model'] == 'rfv2-corrected':
@@ -207,12 +223,19 @@ def run_generic_named(tool, build, recipe, attempt):
     part, chipdb = board['fpga']['part'], board['fpga']['chipdb']
     constraints = options['constraints']
     def command(stage, *args):
+        if reservation is not None:
+            reservation.check_scratch(build, 0)
         attempt.command(tool, stage, prefix + ['bash', container(GENERIC/(stage+'.sh')), *args],
                         log_path=build/(stage+'.log'))
     elaborate = ['/opt/PipelineC', container(recipe.entry), out, constraints, part, chipdb]
     if options['comb']:
         elaborate.append('--comb')
     command('elaborate', *elaborate)
+    if recipe.implementation.verify:
+        attempt.command(tool, 'verify-rtl',
+                        prefix + ['python3', container(PARITY_CHECK), out,
+                                  recipe.implementation.verify, 'openxc7'],
+                        log_path=build/'verify-rtl.log')
     command('map', out)
     command('route', out, constraints, chipdb, str(options['seed']))
     top = build/'pipelinec/top'

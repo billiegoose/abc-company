@@ -90,6 +90,8 @@ def build_evidence(tool, recipe, manifest_path):
             vivado_runtime_logs = ('implement-podman.log', 'bitstream-podman.log')
     else:
         needed.add('map')
+    if recipe.implementation.verify:
+        needed.update(('verify-rtl', 'nix-closure'))
     needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
     require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
     metrics = manifest['implementation_acceptance']
@@ -107,6 +109,8 @@ def build_evidence(tool, recipe, manifest_path):
             manifest['toolchain'].get('pipelinec_inputs'), 'missing actual compiler identity')
     inventory = {row['path']: row for row in manifest['artifacts']}
     require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
+    if recipe.implementation.verify:
+        verify_file(root, inventory['verify-rtl.log'])
     if vivado:
         required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou', *vivado_runtime_logs]
         for name in required_files:

@@ -1,0 +1,33 @@
+schema = 1
+id = "fpgatool/pypeline-parity-auto-vivado"
+kind = "board"
+class = "experimental"
+board = "basys3"
+backend = "fpgatool-vivado"
+
+[design]
+entry = "tools/fpgatool/examples/pypeline_parity_auto.py"
+inputs = ["tools/fpgatool/examples/pypeline_parity_auto.py", "tools/fpgatool/examples/hardware/pypeline_parity.py", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+synthesis = "auto-pipelined"
+bitstream = "pypeline-parity-auto-vivado"
+verify = "parity-auto"
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+
+[acceptance.clocks]
+board = 100.0
+
+[qualification]
+checks = []
+fixtures = ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"]
+
+[[physical.tests]]
+id = "parity-output"
+kind = "manual"
+instructions = "After authorized volatile configuration, observe the Basys 3 indicators."
+expected = "The seven-segment display stays dark. Verify cycle-level output with the recipe's GHDL fixture."
+destructive = false

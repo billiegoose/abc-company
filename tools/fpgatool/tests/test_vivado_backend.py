@@ -11,7 +11,7 @@ import targets
 from implementation import acceptance
 from vivado_backend import (
     BLINK_PORTS, COVERAGE, GUEST_BATCH_BYTES, GUEST_STATE_BYTES, PHASES, VivadoContainer,
-    phase_records, pin_evidence, run_vivado, stage_rtl, timing_evidence,
+    phase_records, pin_evidence, resource_evidence, run_vivado, stage_rtl, timing_evidence,
 )
 
 
@@ -78,6 +78,55 @@ class VivadoBackendTests(unittest.TestCase):
             staged = stage_rtl(build, '/workspace/pipelinec', Mock())
             self.assertEqual([path.read_text() for path in sorted(staged.glob('hdl-*.vhd'))],
                              ['pack.pkg.vhd', 'child.vhd', 'top/top.vhd'])
+
+    def test_native_vhdl_handoff_rejects_unreviewed_constraints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            root = build/'pipelinec'
+            (root/'top').mkdir(parents=True)
+            (root/'top/top.vhd').write_text('final top')
+            (root/'vhdl_files.txt').write_text('/workspace/pipelinec/top/top.vhd')
+            clock = 'create_clock -add -name clk_100p0 -period 10.0 -waveform {0 5.0} [get_ports {clk_100p0}]\n'
+            for extra, reason in (('set_multicycle_path 2 -setup\n', 'AUTO_MULTI_CYCLE'),
+                                  ('create_clock -name other\n', 'only the 100 MHz')):
+                (root/'clocks.xdc').write_text(clock + extra)
+                with self.assertRaisesRegex(ValueError, reason):
+                    stage_rtl(build, '/workspace/pipelinec', Mock(), native=True)
+            self.assertFalse((build/'vivado-inputs').exists())
+            (root/'clocks.xdc').write_text(clock)
+            staged = stage_rtl(build, '/workspace/pipelinec', Mock(), native=True)
+            self.assertEqual((staged/'hdl-0000.vhd').read_text(), 'final top')
+
+    def test_vivado_resource_gate(self):
+        counts = {'Slice LUTs': 40, 'LUT as Memory': 0, 'Slice Registers': 20, 'Block RAM Tile': 0.5,
+                  'DSPs': 0, 'Bonded IOB': 29, 'BUFGCTRL': 1, 'MMCME2_ADV': 0, 'PLLE2_ADV': 0}
+        report = ''.join(f'| {name} | {used} |\n' for name, used in counts.items())
+        self.assertEqual(resource_evidence(report)['Block RAM Tile']['used'], 0.5)
+        for invalid, reason in ((report.replace('40 |', '21000 |'), 'resource acceptance'),
+                                (report.replace('Bonded IOB', 'Other'), 'resource count'),
+                                (report + '| Slice LUTs | 49 |\n', 'resource count')):
+            with self.assertRaisesRegex(ValueError, reason):
+                resource_evidence(invalid)
+
+    def test_parity_dispatch_matches_reviewed_source_and_rejects_raster_vivado(self):
+        name = 'fpgatool/pypeline-parity-auto'
+        source = fpgatool.ROOT/'examples/pypeline_parity_auto.py'
+        with patch('targets.build_target', return_value=Path('candidate.bit')) as build:
+            for backend, target in (('openxc7', name), ('vivado', name + '-vivado')):
+                args = argparse.Namespace(target=None, source=source, board='basys3', backend=backend, comb=False)
+                fpgatool.cmd_build(args)
+                self.assertEqual(build.call_args.args[1].target, target)
+            args.comb = True
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'omit --comb'):
+                fpgatool.cmd_build(args)
+        with patch('storage_policy.build_reservation', side_effect=ValueError('admission required')):
+            args = argparse.Namespace(target=name, board='basys3', backend='vivado')
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'admission required'):
+                targets.build_target(fpgatool, args)
+            for target in ('raster-engine', 'fpgatool/uart-echo'):
+                args.target = target
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'no vivado recipe'):
+                    targets.build_target(fpgatool, args)
 
     def test_batch_is_offline_and_mounts_installation_and_checkpoint_read_only(self):
         backend = VivadoContainer(Mock(), Path('/host workspace/attempt'), ())

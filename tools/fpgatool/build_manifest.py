@@ -163,7 +163,10 @@ def resolved_recipe(recipe, workspace):
             return [convert(item) for item in value]
         return value
 
-    return convert(asdict(recipe))
+    data = asdict(recipe)
+    if data['implementation'] and data['implementation'].get('verify') is None:
+        data['implementation'].pop('verify', None)
+    return convert(data)
 
 
 def reserve_attempt(root, board, target):
