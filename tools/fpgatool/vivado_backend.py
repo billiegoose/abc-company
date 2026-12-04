@@ -186,12 +186,14 @@ def stage_rtl(build, container_path, reservation):
 
 
 class VivadoContainer:
-    def __init__(self, reservation, build, podman_volumes, *, batch_seconds=600, memory_gib=4):
+    def __init__(self, reservation, build, podman_volumes, *,
+                 batch_seconds=600, memory_gib=4, file_size_mib=32):
         self.reservation = reservation
         self.build = build
         self.podman_volumes = podman_volumes
         self.batch_seconds = batch_seconds
         self.memory_gib = memory_gib
+        self.file_size_mib = file_size_mib
         self.mount_dir = '/var/tmp/abc-vivado-' + build.name
         self.mount = self.mount_dir + '/Xilinx'
         self.staged = build/'vivado-inputs'
@@ -279,7 +281,7 @@ class VivadoContainer:
                 f'--memory={self.memory_gib}g', '--cpus=4', '--workdir=/work',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
                 '-v', f'{self.staged}:/work:rw', *checkpoint_mount, self.image, 'sh', '-ec',
-                'umask 077; ulimit -f 65536; ulimit -c 0; '
+                f'umask 077; ulimit -f {self.file_size_mib * 2048}; ulimit -c 0; '
                 'export HOME=/tmp LC_ALL=en_US.UTF-8 '
                 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libudev.so.1; '
                 f'exec timeout -k 10 {self.batch_seconds} "$@"',

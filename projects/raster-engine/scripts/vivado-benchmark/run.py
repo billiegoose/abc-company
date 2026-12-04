@@ -49,10 +49,11 @@ def main():
     here = Path(__file__).resolve().parent
     parser.add_argument("--batch-seconds", type=int, default=600)
     parser.add_argument("--memory-gib", type=int, default=4)
+    parser.add_argument("--file-size-mib", type=int, default=32)
     parser.add_argument("--workspace", type=Path, default=here.parents[3])
     args = parser.parse_args()
-    if min(args.batch_seconds, args.memory_gib) < 1:
-        parser.error("batch time and memory limits must be positive")
+    if min(args.batch_seconds, args.memory_gib, args.file_size_mib) < 1:
+        parser.error("batch time, memory and file size limits must be positive")
 
     workspace = args.workspace.resolve(strict=True)
     tool = workspace / "tools/fpgatool"
@@ -88,6 +89,7 @@ def main():
         "source_input_sha256": upstream["source"]["input_sha256"],
         "staged_source_sha256": upstream["staged_source"]["sha256"], "elapsed_seconds": elapsed,
         "status": "failed", "batch_seconds": args.batch_seconds, "memory_gib": args.memory_gib,
+        "file_size_mib": args.file_size_mib,
     }
 
     @contextmanager
@@ -103,7 +105,8 @@ def main():
         check_storage(reservation, 0, output, *volumes)
         output.mkdir()
         guest = VivadoContainer(reservation, output, volumes,
-                                batch_seconds=args.batch_seconds, memory_gib=args.memory_gib)
+                                batch_seconds=args.batch_seconds, memory_gib=args.memory_gib,
+                                file_size_mib=args.file_size_mib)
         try:
             with phase("stage"):
                 root = source / "pipelinec"
