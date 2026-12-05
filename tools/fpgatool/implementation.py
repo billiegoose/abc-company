@@ -173,6 +173,18 @@ def generic_route_acceptance(build, recipe):
     log = (build/'route.log').read_text()
     routed = acceptance.read_json(top/'routed.json')
     evidence = acceptance.check_route(report, log, routed, clock_free=clock_free)
+    if 'memory-pins' in recipe.acceptance.checks:
+        from raster_memory_contract import check
+        evidence['memory_pins'] = check(mapped)
+    if 'buffer-bram-inputs' in recipe.implementation.transforms:
+        from transforms import check_buffering
+        evidence['bram_transform'] = check_buffering(top, routed, recipe.implementation)
+    if 'pad-bram-data-lanes' in recipe.implementation.transforms:
+        from transforms import check_padding
+        evidence['bram_padding'] = check_padding(top, recipe.implementation)
+    if 'normalize-xc7' in recipe.implementation.transforms:
+        from transforms import check_normalization
+        evidence['normalization'] = check_normalization(top, recipe.implementation)
     if recipe.implementation.verify:
         board_xdc = PROFILE.parent.parent/'boards/basys3/pins.xdc'
         evidence['pins'] = acceptance.check_indicator_pads(
@@ -211,7 +223,7 @@ def run_openxc7_phase(tool, compiler, build, attempt, reservation, volumes, envi
     return attempt.stage(stage, execute, argv=argv, log=log)
 
 
-def run_generic_named(tool, build, recipe, attempt, *, reservation=None):
+def run_generic_named(tool, build, recipe, attempt, *, reservation=None, entry=None):
     """Elaborate/sweep, map, route, accept, pack and publish a generic target."""
     options = attempt.data['options']
     board = tool.board_config(recipe.board)
@@ -256,13 +268,18 @@ def run_generic_named(tool, build, recipe, attempt, *, reservation=None):
 
     def command(stage, *args):
         run(stage, 'bash', container(GENERIC/(stage+'.sh')), *args)
-    elaborate = ['/opt/PipelineC', container(recipe.entry), out, constraints, part, chipdb]
+    elaborate = ['/opt/PipelineC', container(entry if entry is not None else recipe.entry), out, constraints, part, chipdb]
     if options['comb']:
         elaborate.append('--comb')
+    if recipe.implementation.fixed_elaboration:
+        elaborate.append('--fixed-only')
     command('elaborate', *elaborate)
     if recipe.implementation.verify:
         run('verify-rtl', 'python3', container(PARITY_CHECK), out, recipe.implementation.verify, 'openxc7')
-    command('map', out)
+    impl = recipe.implementation
+    from transforms import config_for
+    map_config = config_for(impl)
+    command('map', out, *([json.dumps(map_config)] if impl.transforms else []))
     pin_audit = (part,) if recipe.implementation.verify else ()
     command('route', out, constraints, chipdb, str(options['seed']), *pin_audit)
     top = build/'pipelinec/top'

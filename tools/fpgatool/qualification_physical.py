@@ -202,7 +202,7 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     if recipe.board != 'basys3' or recipe.id not in VOLATILE_TARGETS:
         raise QualificationError('no reviewed volatile-load adapter for this target')
     entry = VOLATILE_TARGETS[recipe.id]
-    if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'raster-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
+    if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
         raise QualificationError('raster preparation differs from reviewed target')
     backend = 'fpgatool-vivado' if recipe.id == 'fpgatool/blink-vivado' else 'fpgatool-openxc7'
     if entry is not None and (recipe.backend != backend or recipe.entry != tool.ROOT.parent.parent/entry):

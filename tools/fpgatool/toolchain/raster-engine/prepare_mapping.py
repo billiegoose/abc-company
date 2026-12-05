@@ -25,18 +25,8 @@ elif phase=='pad':
     doc=json.loads((out/'fixed-coarse.json').read_text())
     # Reuse the project's late BRAM padding and exact projection check. The
     # fixed scene's read-only entrant bank has no write connection to pad.
-    source=(root/'scripts/pad_bram_data_lanes.py').read_text()
-    original_guard='or nw != 1:'
-    assert source.count(original_guard)==1
-    source=source.replace(original_guard,'or nw not in (0, 1):')
-    enable_guard='if len(enable) != width or any(b != enable[0] for b in enable):'
-    assert source.count(enable_guard)==1
-    source=source.replace(enable_guard,'if nw and (len(enable) != width or any(b != enable[0] for b in enable)):')
-    original_assert="assert all(c['WR_DATA'][k] == '0' for k in padding_positions)"
-    assert source.count(original_assert)==1
-    source=source.replace(original_assert,"assert not nw or all(c['WR_DATA'][k] == '0' for k in padding_positions)")
-    namespace={'__name__':'fixed_radius_late_padder'}
-    exec(compile(source,'<pad_bram_data_lanes with read-only support>','exec'),namespace)
+    sys.path.insert(0, str(root/'scripts'))
+    from pad_bram_data_lanes import pad_memories
     live = (out.parents[1]/'live-rounded.json').is_file()
     entrant_boot = (out.parents[1]/'entrant-boot.json').is_file()
     selected=set()
@@ -57,7 +47,7 @@ elif phase=='pad':
             memory_attrs[name]=attrs.pop('ram_style',None)
     expected = 9 if entrant_boot else 11 if live else 7 if (out.parents[1]/'scene-radii.json').is_file() else 6
     assert len(selected)==expected, sorted(selected)
-    result,report=namespace['pad_memories'](doc)
+    result,report=pad_memories(doc)
     assert {mem['name'] for mem in report}==selected
     for name,style in memory_attrs.items():
         if style is not None:

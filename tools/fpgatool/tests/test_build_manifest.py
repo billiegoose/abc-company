@@ -214,7 +214,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(desc['recipe']['id'], 'raster-engine/runtime')
         self.assertEqual(desc['options']['seed'], 4)
         self.assertEqual(desc['options']['timing_model'], 'rfv2-corrected')
-        self.assertEqual(desc['options']['transforms'], ['buffer-bram-inputs'])
+        self.assertEqual(desc['options']['transforms'], ['pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs'])
 
 
 if __name__ == '__main__':

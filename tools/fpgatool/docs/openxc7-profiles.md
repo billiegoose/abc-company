@@ -1,19 +1,35 @@
 # Named OpenXC7 implementation profiles
 
-`fpgatool-openxc7` uses the pinned default chip database. The generic adapter
-keeps the normal PipelineC board hooks and automatic throughput sweep; a narrow
-checked integration at the pinned compiler's final-top execution boundary
-retains the generated Yosys script without running its combined final build.
-The adapter invokes independent map, route, acceptance, and pack stages. The
-recipe's route seed applies to final implementation; compiler characterization
-uses seed 1. Explicit-registers mode selects the compiler's `--comb` path.
-The original legacy direct-source command remains available for development.
+`fpgatool-openxc7` is the single maintained named OpenXC7 backend. It
+preserves PipelineC board hooks and normal automatic throughput sweep, with a
+checked final-top interception at the pinned compiler boundary. The common
+adapter invokes independent elaboration, mapping, routing, acceptance and
+packing stages. Route seed applies to final implementation; characterization
+uses seed 1. Explicit-registers selects `--comb`; optional `fixed_elaboration`
+skips the preliminary sweep and emits the final fixed-latency implementation
+inputs. Direct-source development and historical experimental entry points remain available.
 
-`raster-openxc7` retains the physically qualified explicit-registers mapping
-flow and the existing memory pin, BRAM logical projection/retention, resource
-and package-equivalence gates. RFV2-corrected chip database selection is explicit
-in its recipe and rejected by the generic profile. The RFV2 correction is not
-a general DSP timing model; named raster builds reject nonzero DSP usage.
+The recipe explicitly selects `pinned-default` (default) or `rfv2-corrected`
+timing. The corrected timing model is not a general DSP timing model and
+rejects nonzero DSP usage. Named recipes may select these ordered transformations:
+
+- `pad-bram-data-lanes`: split Yosys memory mapping at the coarse-memory boundary;
+  select memories using recipe `implementation.padding.names`, optional
+  `marked_names` (only block-marked matches), and exact `count`.
+- `normalize-xc7`: remove non-routable scope metadata and repair only proved
+  irrelevant FDSE undefined data inputs.
+- `buffer-bram-inputs`: insert identity LUTs on direct registered BRAM data
+  inputs; optional `buffer_parity` includes parity data lanes. Requires
+  normalization and both projection and retention acceptance checks.
+
+The raster runtime selects all three passes plus the separate reviewed
+`memory-pins` structural contract. The common acceptance path replays the
+selected transformations against retained netlists and checks the routed
+identity LUTs. The device-specific package/frame equivalence gate is in the
+common packer. No maintained recipe uses `raster-openxc7`.
+
+See the [Task 48 configuration-equivalence record](../../../docs/engineering/raster-unified-openxc7-2026-12-05.md)
+for the fresh build and byte-identical canonical configuration frames.
 
 ## Timing acceptance scope
 
@@ -42,13 +58,13 @@ consumers by mapped aliases and transparent buffers. Unclassified primitives or
 uncovered active domains fail closed. Clock-generating primitives are not
 fabric register consumers; their dynamic configuration clock inputs are audited.
 
-The sole profile-specific exception is raster's existing USER1 SPI CDC capture
+The narrowly scoped exception for corrected-timing targets declaring the JTAG clock roles is the existing USER1 SPI CDC capture
 bridge: a BSCANE2 USER1 DRCK drives a BUFG and exactly two FDCE consumers, one
 capturing BSCAN TDI and one capturing a constant one, with common enable/clear
 and no combinational feedback from either capture Q. The final transcript must
 explicitly report no interior paths, and the report must show crossings in both
 directions to modeled domains. This is not an interior hold pass. The manifest
-records the two consumer identities and exception separately; generic builds
+records the two consumer identities and exception separately; other targets
 receive no such exception. Additional unreported domains fail.
 
 Clock-free classification requires a conservative mapped combinational allowlist.
@@ -75,7 +91,7 @@ This is a read-only compatibility check, not a fresh raster implementation or
 physical qualification. Full new raster and remaining generic target builds
 are deferred to subsequent qualification work.
 
-Both profiles also audit mapped LUT, register, BRAM and DSP counts against
+The shared backend also audits mapped LUT, register, BRAM and DSP counts against
 XC7A35T limits. Distributed RAM and SRL instances consume both general LUT
 capacity (20,800) and memory-capable LUT capacity (6,400), using conservative
 physical LUT costs per primitive (AMD UG474, distributed RAM configurations;

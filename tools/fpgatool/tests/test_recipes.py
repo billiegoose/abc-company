@@ -162,7 +162,7 @@ class RecipeTests(unittest.TestCase):
         self.rejected(BOARD.split('[[physical.tests]]')[0], 'board target requires physical')
 
     def test_implementation_and_acceptance_reject_unsupported_options(self):
-        cases = [('[implementation]', '[implementation]\ntransforms = ["buffer-bram-inputs"]', 'does not expose'),
+        cases = [('[implementation]', '[implementation]\ntransforms = ["buffer-bram-inputs"]', 'requires normalize-xc7'),
                  ('[acceptance]', '[implementation.route]\nseed = 0\n[acceptance]', 'expected integer'),
                  ('[acceptance]', '[implementation.route]\nseed = true\n[acceptance]', 'expected integer'),
                  ('[acceptance]', '[implementation.route]\nseed = 1\nrouter = "unknown"\n[acceptance]', 'unknown fields'),
@@ -275,7 +275,7 @@ class RecipeTests(unittest.TestCase):
         raster = registry.resolve('raster-engine')
         self.assertEqual(raster.id, 'raster-engine/runtime')
         self.assertEqual(raster.implementation.seed, 4)
-        self.assertEqual(raster.implementation.transforms, ('buffer-bram-inputs',))
+        self.assertEqual(raster.implementation.transforms, ('pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs'))
         self.assertEqual(raster.implementation.bitstream, 'raster-rounded-1080p60-basys3')
         self.assertEqual(raster.acceptance.max_hold_violations, 0)
         self.assertTrue(any(test.destructive for test in raster.physical_tests))

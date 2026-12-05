@@ -119,7 +119,9 @@ def build_evidence(tool, recipe, manifest_path):
         needed.add('map')
     if recipe.implementation.verify:
         needed.update(('verify-rtl', 'nix-closure'))
-    needed.add('device-identity' if recipe.backend == 'raster-openxc7' else 'device-identity-and-publish')
+    needed.add('device-identity-and-publish')
+    if recipe.preparation is not None:
+        needed.update(('prepare', 'staged-source-identity'))
     require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
     metrics = manifest['implementation_acceptance']
     clock_free = recipe.acceptance.clock_free
@@ -152,33 +154,15 @@ def build_evidence(tool, recipe, manifest_path):
                 'Vivado version evidence differs')
         board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
         recomputed = implementation_evidence(root, board_xdc)
-    elif recipe.backend == 'raster-openxc7':
-        from implementation import raster_route_acceptance
-        required_files = ['pipelinec/top/'+name for name in ('fixed-60-timing.json', 'fixed-60-route.log', 'fixed-60-routed.json', 'fixed-route-input.json', 'fixed-pin-audit.json')]
-        require({'prepare', 'staged-source-identity'} <= names, 'missing raster preparation evidence')
-        required_files += ['pack.log', 'pipelinec/top/hold-repair-audit.json', 'pipelinec/top/fixed-route-input-unbuffered.json', 'buffer-bram-inputs.json'] if 'buffer-bram-inputs' in recipe.implementation.transforms else ['pack.log']
-        for name in required_files:
-            verify_file(root, inventory[name])
-        staged = manifest['staged_source']
-        require(staged == targets.staged_identity(root.parent.parent/staged['path'].removeprefix('build/')), 'retained staged raster source differs')
-        recomputed = raster_route_acceptance(root, dict(recipe.acceptance.clocks))
-        timing_db = manifest['toolchain']['timing_database']
-        require(len(timing_db) == 2, 'missing corrected timing database evidence')
-        for row in timing_db:
-            verify_file(root.parent.parent.parent, row)
-        audit = acceptance.read_json(root/'pipelinec/top/fixed-pin-audit.json')
-        require(audit.get('verified_data_lanes') is True, 'missing verified memory data lanes')
-        if 'buffer-bram-inputs' in recipe.implementation.transforms:
-            top = root/'pipelinec/top'
-            repair = acceptance.read_json(top/'hold-repair-audit.json')
-            require(audit.get('hold_repair') == repair and repair.get('logical_projection_verified') is True, 'missing BRAM logical projection evidence')
-            require(sha256(top/'fixed-route-input-unbuffered.json') == repair['original_sha256'] and sha256(top/'fixed-route-input.json') == repair['repaired_sha256'], 'BRAM repair inputs differ')
-            cells = acceptance.top_module(acceptance.read_json(top/'fixed-60-routed.json'))['cells']
-            for change in repair['changes']:
-                cell = cells[change['lut']]
-                require(cell['parameters']['INIT'] == '10' and cell['attributes']['X_ORIG_TYPE'] == 'LUT1', 'BRAM repair LUT missing from routed design')
     else:
         required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
+        from transforms import evidence_files
+        required_files += evidence_files(recipe.implementation)
+        if recipe.preparation is not None:
+            staged = manifest['staged_source']
+            expected = recipe.preparation.generated_entry.parent / root.name
+            require(staged['path'] == 'build/'+expected.as_posix() and staged == targets.staged_identity(root.parent.parent/expected), 'retained staged source differs')
+            required_files.append('prepare.log')
         if recipe.implementation.verify:
             required_files.append('pipelinec/top/package_pins.csv')
         for name in required_files:

@@ -35,8 +35,12 @@ def effective_options(recipe, tool):
                        seed=impl.seed if impl.seed is not None else 1,
                        seed_source='recipe' if impl.seed is not None else 'profile default',
                        transforms=list(impl.transforms), bitstream=impl.bitstream,
+                       fixed_elaboration=impl.fixed_elaboration,
                        timing_model=impl.timing_model, clock_free=recipe.acceptance.clock_free,
-                       profile='raster-split' if recipe.backend == 'raster-openxc7' else 'generic-split')
+                       profile='generic-split')
+        if impl.transforms:
+            options.update(padding_names=list(impl.padding_names), padding_marked_names=list(impl.padding_marked_names),
+                           padding_count=impl.padding_count, buffer_parity=impl.buffer_parity)
     return options
 
 
@@ -56,7 +60,7 @@ def source_scope(recipe):
         paths.append(root/'vivado_backend.py')
     if recipe.implementation and recipe.implementation.verify:
         paths.extend((root/'pypeline_parity.py', root/'bounded_podman.py'))
-    if recipe.backend == 'raster-openxc7':
+    if recipe.preparation is not None and recipe.id == 'raster-engine/runtime':
         # The existing preparation stages all top-level Python modules, not just
         # the production import subset. Record that actual input scope.
         paths.extend(sorted((WORKSPACE/'projects/raster-engine').glob('*.py')))
@@ -87,7 +91,7 @@ def build_target(tool, args):
         prep = recipe.preparation
         if prep is not None:
             # No recipe may grant itself host code execution.
-            if recipe.id != 'raster-engine/runtime' or recipe.backend != 'raster-openxc7':
+            if recipe.id != 'raster-engine/runtime' or recipe.backend != 'fpgatool-openxc7':
                 raise RecipeError(f'{recipe.id}: preparation is not trusted')
             if prep.script != WORKSPACE/'projects/raster-engine/scripts/prepare_raster_engine.py':
                 raise RecipeError('raster preparation script is not the reviewed entry point')
@@ -117,13 +121,14 @@ def build_target(tool, args):
         raise tool.FPGAToolError(str(exc)) from exc
 
     print(f'Building {recipe.id}: {directory}', flush=True)
-    from implementation import run_raster_openxc7, run_generic_named
+    from implementation import run_generic_named
     try:
         scope = source_scope(recipe)
         attempt.data['source'] = attempt.stage('source-identity', lambda: source_identity(WORKSPACE, scope))
         attempt.data['toolchain']['pins'] = tool.lock_config()
         attempt.data['qualification']['fixtures'] = source_files(WORKSPACE, recipe.qualification.fixtures)
         attempt.write()
+        entry = recipe.entry
         if prep is not None:
             name = directory.name
             entry = tool.BUILD_ROOT / prep.generated_entry.parent / name / prep.generated_entry.name
@@ -136,11 +141,7 @@ def build_target(tool, args):
                 raise ManifestError('raster-engine source preparation produced no safe build entry')
             attempt.data['staged_source'] = attempt.stage('staged-source-identity', lambda: staged_identity(entry.parent))
             attempt.write()
-            run_raster_openxc7(tool, directory, entry, recipe.implementation.seed,
-                               recipe.implementation.bitstream,
-                               buffer_bram_inputs='buffer-bram-inputs' in recipe.implementation.transforms,
-                               required_clocks=dict(recipe.acceptance.clocks), attempt=attempt)
-        elif vivado:
+        if vivado:
             from vivado_backend import run_vivado
             with reservation.lock_scratch():
                 run_vivado(tool, directory, recipe, attempt, reservation)
@@ -150,11 +151,13 @@ def build_target(tool, args):
                 run_generic_named(tool, directory, recipe, attempt, reservation=reservation)
                 reservation.check_scratch(directory, 0)
         else:
-            run_generic_named(tool, directory, recipe, attempt)
+            run_generic_named(tool, directory, recipe, attempt, **({'entry': entry} if prep else {}))
         result = directory/(recipe.implementation.bitstream+'.bit')
         def verify_result():
             if result.is_symlink() or not result.is_file() or not result.stat().st_size:
                 raise ManifestError(f'implementation produced no regular bitstream: {result}')
+            if prep is not None and staged_identity(entry.parent) != attempt.data['staged_source']:
+                raise ManifestError('staged source identity changed during build')
             if source_identity(WORKSPACE, scope) != attempt.data['source']:
                 raise ManifestError('source identity changed during build')
             return file_identity(result, directory)
@@ -180,4 +183,4 @@ def staged_identity(root):
             raise ManifestError(f'unexpected staged source symlink: {path.name}')
         if path.is_file():
             rows.append(file_identity(path, root))
-    return {'path': 'build/raster-engine-source/' + root.name, 'files': rows, 'sha256': digest(rows)}
+    return {'path': 'build/' + root.parent.name + '/' + root.name, 'files': rows, 'sha256': digest(rows)}
