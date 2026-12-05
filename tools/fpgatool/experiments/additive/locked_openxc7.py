@@ -64,7 +64,7 @@ def omit_clock_root(top):
     net["attributes"]["ROUTING"] = ";".join(field for entry in surviving for field in entry)
 
 
-def splice(parent, donor, layer, chip):
+def splice(parent, donor, layer, chip, *, donor_plan=None):
     """Take only the new output cone, ending at the data, clock and constant nets."""
     previous = chr(ord(layer) - 1)
     output = f"{layer}_out"
@@ -96,6 +96,19 @@ def splice(parent, donor, layer, chip):
     visit(output)  # The output PAD is a sink in the packed fixture.
     if len(added) != 5 or output in parent["ports"]:
         raise ValueError(f"Unexpected packed output cone for {output}: {sorted(added)}")
+    donor_plan = donor_plan or {}
+    if donor_plan.keys() - {"bels"}:
+        raise ValueError("Unrecognized donor planning field")
+    donor_bels = donor_plan.get("bels", {})
+    if donor_bels:
+        added_bels = {cell["attributes"]["NEXTPNR_BEL"] for cell in added.values()}
+        if not donor_bels.keys() <= added_bels:
+            raise ValueError("Donor BEL overrides must refer to cells in the added layer")
+        for cell in added.values():
+            attrs = cell["attributes"]
+            attrs["NEXTPNR_BEL"] = donor_bels.get(attrs["NEXTPNR_BEL"], attrs["NEXTPNR_BEL"])
+        if len({cell["attributes"]["NEXTPNR_BEL"] for cell in added.values()}) != len(added):
+            raise ValueError("Multiple new cells claim the same BEL")
     next_bit = max(bit for net in parent["netnames"].values() for bit in net["bits"]) + 1
     for name, net in donor["netnames"].items():
         bit, = net["bits"]
@@ -208,6 +221,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--layer", choices=("b", "c"))
+    parser.add_argument("--donor-plan", type=Path, help="planned BELs for new layers")
     parser.add_argument("--omit-clock-root", action="store_true", help="diagnostic control only")
     parser.add_argument("--require-preservation", action="store_true",
                         help="reject loss of predecessor bindings or extension of a private net")
@@ -222,6 +236,8 @@ def main():
         parser.error("--omit-clock-root requires extend")
     if args.require_preservation and args.mode != "compare":
         parser.error("--require-preservation requires compare")
+    if args.donor_plan and args.mode != "extend":
+        parser.error("--donor-plan requires extend")
     pin = json.loads((FIXTURE / "reservations-openxc7.json").read_text())
     constids = args.constids.read_bytes()
     if sha256(constids).hexdigest() != pin["constids_sha256"]:
@@ -237,7 +253,8 @@ def main():
                                   "candidate": sha256(candidate_bytes).hexdigest()}
     else:
         if args.mode == "extend":
-            splice(top, module(json.loads(args.candidate.read_bytes())), args.layer, chip)
+            donor_plan = json.loads(args.donor_plan.read_text()).get(args.layer) if args.donor_plan else None
+            splice(top, module(json.loads(args.candidate.read_bytes())), args.layer, chip, donor_plan=donor_plan)
         if args.mode == "continue":
             top["settings"].pop("route", None)
         restore_names(top, chip, lock=args.mode != "reopen")

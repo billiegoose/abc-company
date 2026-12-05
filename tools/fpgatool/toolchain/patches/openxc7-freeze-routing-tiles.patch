@@ -1,0 +1,57 @@
+--- a/himbaechel/uarch/xilinx/xilinx.cc
++++ b/himbaechel/uarch/xilinx/xilinx.cc
+@@ -74,6 +74,8 @@
+     specific.add_options()("fasm", po::value<std::string>(), "fasm bitstream output file");
+     specific.add_options()("route-checkpoint", po::value<std::string>(),
+                            "write a reloadable packed design before route legalization");
++    specific.add_options()("freeze-routing-tiles", po::value<std::string>(),
++                           "comma-separated native tiles that may retain locked PIPs but acquire no new PIPs");
+     specific.add_options()("xdc", po::value<std::string>(), "name of constraints file");
+     specific.add_options()("placement", po::value<std::string>(),
+                            "placement dump (JSON: cell -> tile/site/bel/type) for external LVS");
+@@ -340,6 +342,9 @@
+
+ bool XilinxImpl::is_pip_unavail(PipId pip) const
+ {
++    if (!frozen_routing_tiles.empty() && frozen_routing_tiles.count(pip.tile) &&
++        ctx->getBoundPipNet(pip) == nullptr)
++        return true;
+     const auto &pip_data = chip_pip_info(ctx->chip_info, pip);
+     const auto &extra_data = *reinterpret_cast<const XlnxPipExtraDataPOD *>(pip_data.extra_data.get());
+     unsigned pip_type = pip_data.flags;
+@@ -811,6 +816,25 @@
+             ctx->nets.at(ctx->id("$PACKER_VCC_NET"))->constant_value = id_VCC;
+         }
+     }
++    frozen_routing_tiles.clear();
++    const auto &options = ctx->args.options;
++    if (options.count("freeze-routing-tiles")) {
++        std::vector<std::string> names;
++        auto tiles = options.at("freeze-routing-tiles").as<std::string>();
++        boost::split(names, tiles, boost::is_any_of(","));
++        for (const auto &name : names) {
++            const auto tile = ctx->tile_name2idx.find(ctx->id(name));
++            if (tile == ctx->tile_name2idx.end())
++                log_error("Unknown frozen routing tile '%s'.\n", name.c_str());
++            frozen_routing_tiles.insert(tile->second);
++        }
++        for (const auto &net : ctx->nets)
++            for (const auto &wire : net.second->wires)
++                if (wire.second.pip != PipId() && frozen_routing_tiles.count(wire.second.pip.tile) &&
++                    wire.second.strength <= STRENGTH_STRONG)
++                    log_error("Existing PIP '%s' must be locked to freeze its routing tile.\n",
++                              ctx->nameOfPip(wire.second.pip));
++    }
+     find_source_sink_locs();
+     route_clocks();
+ }
+--- a/himbaechel/uarch/xilinx/xilinx.h
++++ b/himbaechel/uarch/xilinx/xilinx.h
+@@ -154,6 +154,7 @@
+     // but fasm.cc emits it anyway" (fine).  Built once on first use.
+     mutable dict<PseudoPipKey, std::vector<std::string>> pseudo_pip_config;
+     mutable bool pseudo_pip_keys_valid = false;
++    pool<int> frozen_routing_tiles;
+     bool is_pip_unavail(PipId pip) const;
+     // Does this design instantiate a BUFR?  The regional-clock datapath
+     // (RCLK_BEFORE_DIV -> RCLK_OUT -> RCLK2RCLK -> CK_BUFRCLK) runs through a

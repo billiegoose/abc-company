@@ -8,8 +8,9 @@ placement and routing constraints derived from a full ABC planning run.
 Both additive bitstreams passed SRAM configuration and LED checks on the
 Basys 3. The pinned OpenXC7 binary could build all three references but
 failed to continue from a locked clock tree. The opt-in checkpoint patch
-now routes both additions. The OpenXC7 reservation and full frame ownership
-checks still reject that chain.
+now routes both additions. An updated OpenXC7 plan passes the resource
+grant audit and the A → AB frame audit. AB → ABC still fails the
+conservative frame ownership check.
 
 ## Reproduce
 
@@ -149,6 +150,35 @@ gate still requires the declared attachment grants and preservation of
 the predecessor tile windows. This experiment used donor placements from
 conventional builds. A repeat with a seed-2 B donor failed to route its
 data sink. Neither result qualifies OpenXC7 bitstreams for board testing.
+
+### Guarded OpenXC7 placement and planned grants
+
+The follow-up adds `freeze-routing-tiles` to the opt-in tool. Existing
+PIPs in those tiles must be locked, and the native router cannot acquire
+another PIP there. In the original placement, freezing A's slice tile
+and adjacent INT tile prevents the new B data sink from routing.
+The updated placement moves only the newly added B and C cells.
+
+The planning run records four registered attachments and both layers'
+local constant branches. A second run implements A again from its mapped
+netlist, then uses its own checkpoints for both additions. The replay
+matches the predeclared placement and grants, including the new sinks for
+CE and SR, and rejects collisions with predecessor resources. The audit
+reconstructs each routed input from its exact immediate parent checkpoint.
+The original task #21 specimen remains the reference for its own sites
+and reservations.
+
+A → AB leaves all 20,770 predecessor mask bits unchanged. AB → ABC leaves
+all earlier emitted FASM fields unchanged, but the new C data branch uses
+`INT_L_X2Y4.ER1BEG3.LOGIC_OUTS_L16`, changing two bits in the conservative
+window for B's occupied slice tile. X-Ray attributes both bits to the new
+PIP and associates neither bit with a mapped feature in the overlapping
+CLB. The full-window check keeps those bits protected. Routing with that
+INT tile frozen failed for the alternative C placements tested. A separate attempt to save this
+branch as an unused tap in AB triggered the native route checker's
+`valid_wires_for_net.count(w)` error. The runner now treats logged errors
+as failures even when nextpnr returns zero. The existing ownership gate
+still rejects ABC and its bitstream remains software diagnostic evidence.
 
 ## Vivado
 

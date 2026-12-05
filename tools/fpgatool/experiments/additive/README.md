@@ -74,6 +74,23 @@ from conventional builds and emits bitstreams. An exit of 1 with a
 `frame-audit.json` means the conservative frame ownership check failed
 after routing. The published attachment grants are checked separately.
 
+Pass an empty third argument and `/fixture/openxc7-planned-donors.json` as
+the fourth argument to reproduce the guarded placement. In the pinned shell,
+declare the grants from that planning attempt:
+
+```sh
+python3 /fixture/check_openxc7_grants.py "$planning_attempt" \
+  --chipdb "$FPGA_TOOL_CHIPDB_DIR/xc7a35tcpg236.bin" \
+  --constids "$NEXTPNR_XILINX_PYTHON_DIR/himbaechel/uarch/xilinx/constids.inc" \
+  > "$planning_attempt/grants.json"
+```
+
+Repeat the runner in a new directory with `grants.json` as the fifth
+argument. The runner compares the reservations with both actual
+transitions and writes `strict-admission.json`. For a fixture-only mount,
+set `OPENXC7_ACCEPTANCE_DIR` to the mounted
+`tools/fpgatool/toolchain/openxc7` directory.
+
 ## Compose the logical contract
 
 The Nix prototype in [composition](composition) evaluates the same A, AB

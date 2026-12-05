@@ -1,0 +1,20 @@
+{
+  "freeze_routing_tiles": {
+    "ab": ["X10Y145", "X11Y145"],
+    "abc": ["X10Y145", "X11Y145"]
+  },
+  "b": {
+    "bels": {
+      "X10Y144/SLICE_X0Y0.BFF": "X10Y151/SLICE_X0Y0.BFF",
+      "X10Y144/SLICE_X1Y0.A5FF": "X10Y151/SLICE_X1Y0.A5FF",
+      "X10Y144/SLICE_X1Y0.A5LUT": "X10Y151/SLICE_X1Y0.A5LUT"
+    }
+  },
+  "c": {
+    "bels": {
+      "X10Y123/SLICE_X0Y0.DFF": "X13Y151/SLICE_X0Y0.DFF",
+      "X10Y123/SLICE_X0Y0.A5FF": "X13Y151/SLICE_X0Y0.A5FF",
+      "X10Y123/SLICE_X0Y0.A5LUT": "X13Y151/SLICE_X0Y0.A5LUT"
+    }
+  }
+}
