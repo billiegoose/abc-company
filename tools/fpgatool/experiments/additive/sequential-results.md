@@ -304,14 +304,18 @@ across both transitions.
 for stage in prepared-a chain-ab chain-abc; do
   (
     cd "$stage"
-    "$vivado" -mode batch -source /vivado-tools/bitstream.tcl -tclargs routed.dcp
+    "$vivado" -mode batch -source /fixture/pack-vivado.tcl -tclargs routed.dcp
+    # For a new attempt only: publish the natively packed image.
+    # Never replace an existing physically qualified output.bit.
+    (set -o noclobber; cat packing-reference.bit > output.bit)
     "$vivado" -mode batch -source /fixture/trace-vivado-ce.tcl -tclargs routed.dcp ties.tsv ties
   )
 done
 ```
 
-Mount `tools/fpgatool/toolchain/vivado` at `/vivado-tools`. In the pinned
-OpenXC7 shell use X-Ray to decode the complete, uncompressed bitstreams:
+Mount the fixture and checkpoint inputs read-only for native packing, with
+a separate writable output directory. In the pinned OpenXC7 shell use
+X-Ray to decode the complete, uncompressed bitstreams:
 
 ```sh
 database="$PRJXRAY_DB_DIR/artix7"
@@ -325,6 +329,41 @@ python3 /fixture/admit_sequence.py . "$database" > strict-admission.json
 The auditor re-decodes each exact bitstream with pinned X-Ray `bitread`
 and verifies that the result equals the retained frame export. Substituting
 A's bitstream alongside AB's retained frames was rejected on the real decoder.
+
+### Round-two admission verification
+
+The native packing script hashes the routed DCP before opening it, packs
+that checkpoint in Vivado 2024.2, verifies the DCP hash again, and emits
+`packing.tsv` binding the checkpoint and `packing-reference.bit` digests.
+The auditor checks this receipt and compares the entire configuration packet
+stream of the candidate with the native packing reference, including frame
+data and CRC words. Only the leading bitstream metadata is excluded from
+this comparison. The receipt is trusted local execution evidence, not a
+cryptographic signature from Vivado.
+
+The original A, AB and ABC checkpoints were independently repacked from
+read-only mounts in `task22/packing-review.xb986jab`. All three packet
+streams matched exactly. The original bitstreams, frame dumps, checkpoints
+and physical observations were not replaced. The revised combined audit
+passed again, with 87 and 77 changed configuration bits and zero changed
+predecessor tile bits. The new evidence index records the native commands,
+logs, receipts, packing references and revised admission verdict alongside
+the original qualification records.
+
+The timing gate additionally requires consistent `check_timing` index and
+detail counts for `no_clock` and `unconstrained_internal_endpoints`, both
+zero. The DRC gate requires a recognizable full-design default ruledeck
+summary, unlimited checks, a complete severity table with matching totals,
+and zero errors or critical warnings. The genuine reports pass; their one
+CFGBVS-1 warning remains explicitly recorded. The LEDs remain intentionally
+without external output-delay constraints.
+
+Four negative controls were run against copies of the actual retained
+attempt: replacing both A and AB bitstreams and matching frame dumps with
+ABC's pair, empty DRC, one unconstrained internal endpoint, and one
+unclocked register. Each failed the revised combined admission gate.
+The replay did not operate the board or constitute a new physical test.
+
 
 | Standalone Vivado transition | Implementation (s) | Setup / hold slack (ns) | Predecessor mask bits | Changed in predecessor mask | Changed in added-resource masks |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -429,5 +468,10 @@ data, including about 25 MB for the standalone chain and board observations.
 The host had about 65 GB available, above the 20 GB reserve. Preserve the
 exact standalone checkpoints, bitstreams and physical evidence together
 with the planning artifacts named in the digest index. Their shared roots
-are registered in the storage policy. The source, experiment record and
+are registered in the storage policy. The guarded OpenXC7 replay, declared grants, mapped reference inputs,
+compiler binary, relevant negative-control attempts and the Vivado packing
+replay are now explicitly registered as protected shared evidence. The
+registry excludes the unrelated compiler build tree and planning-run
+scratch. The original 314 indexed artifact identities remained unchanged
+through the round-two verification. The source, experiment record and
 digest index are checked in.

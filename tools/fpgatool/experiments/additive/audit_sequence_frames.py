@@ -245,19 +245,48 @@ def verified_frames(bitstream, archived, part_file):
     return frames
 
 
+def configuration_payload(bitstream):
+    """Compare the entire native packet stream, excluding only the .bit header."""
+    _, sync, payload = bitstream.partition(bytes.fromhex("aa995566"))
+    if not sync or not payload or len(payload) % 4:
+        raise ValueError("Invalid Series-7 packing reference")
+    return payload
+
+
+def verify_packing(directory, checkpoint, bitstream):
+    """Bind the audited packet stream to a native pack of this exact DCP.
+
+    The packing reference and its receipt are emitted by pack-vivado.tcl,
+    not reconstructed from the candidate under audit. A separate reference
+    permits verification of historical bitstreams with different timestamps.
+    """
+    receipt = (directory / "packing.tsv").read_bytes()
+    reference = (directory / "packing-reference.bit").read_bytes()
+    expected = ["vivado_version\t2024.2", f"checkpoint_sha256\t{checkpoint}",
+                f"bitstream_sha256\t{sha256(reference).hexdigest()}"]
+    if receipt.decode().splitlines() != expected:
+        raise ValueError(f"Packing receipt does not bind reference to checkpoint in {directory}")
+    if configuration_payload(bitstream) != configuration_payload(reference):
+        raise ValueError(f"Bitstream payload does not match checkpoint packing reference in {directory}")
+    return {"packing_receipt_sha256": sha256(receipt).hexdigest(),
+            "packing_reference_sha256": sha256(reference).hexdigest()}
+
+
 def stage(directory, inventory_path, part_file):
     bitstream = (directory / "output.bit").read_bytes()
+    checkpoint = sha256((directory / "routed.dcp").read_bytes()).hexdigest()
+    packing = verify_packing(directory, checkpoint, bitstream)
     inventory = load_inventory(inventory_path.read_bytes(), PART)
     frames = verified_frames(bitstream, directory / "output.frames", part_file)
     if len(frames) != PART_FRAMES:
         raise ValueError(f"Expected {PART_FRAMES} frames for {PART}, got {len(frames)}")
-    checkpoint = sha256((directory / "routed.dcp").read_bytes()).hexdigest()
     trace_bytes = (directory / "ties.tsv").read_bytes()
     header, *rows = [line.split("\t") for line in trace_bytes.decode().splitlines()]
     if header != ["checkpoint_sha256", checkpoint]:
         raise ValueError("Tie trace is for another checkpoint")
     traces = {name: fields for tag, name, *fields in rows if tag == "pin"}
     return inventory, frames, traces, control_packets(bitstream), {
+        **packing,
         "checkpoint_sha256": checkpoint,
         "bitstream_sha256": sha256(bitstream).hexdigest(),
         "frames_sha256": sha256((directory / "output.frames").read_bytes()).hexdigest(),

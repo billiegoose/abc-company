@@ -91,6 +91,20 @@ transitions and writes `strict-admission.json`. For a fixture-only mount,
 set `OPENXC7_ACCEPTANCE_DIR` to the mounted
 `tools/fpgatool/toolchain/openxc7` directory.
 
+## Strict Vivado admission evidence
+
+Follow the standalone chain procedure in [sequential-results.md](sequential-results.md).
+Each routed checkpoint must have a native packing reference and its
+`packing.tsv` receipt produced by `pack-vivado.tcl`. The combined admission
+checks checkpoint identity, exact configuration packet equivalence, decoded
+frame identity, native preservation, effective constraints, timing coverage,
+routing, DRC and resources. Missing packing evidence is not admissible.
+For an existing physically qualified bitstream, generate the supplementary
+packing reference in fresh scratch using the original DCP read-only; do not
+replace the bitstream or retroactively create a receipt from its hash.
+The original physical evidence and the new packing verification remain
+separate records.
+
 ## Compose the logical contract
 
 The Nix prototype in [composition](composition) evaluates the same A, AB

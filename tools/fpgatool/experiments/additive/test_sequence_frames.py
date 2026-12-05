@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 from pathlib import Path
 import struct
@@ -6,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from audit_sequence_frames import (
-    FRAME_WORDS, XrayFields, configuration_delta, control_packets, read_frames, verified_frames,
+    FRAME_WORDS, XrayFields, configuration_delta, control_packets, read_frames, verified_frames, verify_packing, stage,
 )
 
 
@@ -27,6 +28,34 @@ class FrameAuditTest(unittest.TestCase):
                 self.assertEqual(verified_frames(b"2", archived, part)[1][0], 2)
                 with self.assertRaisesRegex(ValueError, "Bitstream does not match archived frames"):
                     verified_frames(b"1", archived, part)
+
+    def test_packing_rejects_matching_bitstream_and_frames_from_another_stage(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            checkpoint = b"checkpoint A"
+            digest = sha256(checkpoint).hexdigest()
+            original = b"old header" + struct.pack(">2I", 0xAA995566, 0x12345678)
+            packed = b"new header" + original[len(b"old header"):]
+            substituted = b"ABC header" + struct.pack(">2I", 0xAA995566, 0x87654321)
+            (directory / "routed.dcp").write_bytes(checkpoint)
+            (directory / "packing-reference.bit").write_bytes(packed)
+            receipt = directory / "packing.tsv"
+            receipt.write_text(f"vivado_version\t2024.2\ncheckpoint_sha256\t{digest}\n"
+                               f"bitstream_sha256\t{sha256(packed).hexdigest()}\n")
+            self.assertIn("packing_receipt_sha256", verify_packing(directory, digest, original))
+            with self.assertRaisesRegex(ValueError, "does not match checkpoint packing reference"):
+                verify_packing(directory, digest, substituted)
+            # Both candidate files are from ABC. The stage must reject them
+            # before consulting the inventory or decoding the matching dump.
+            (directory / "output.bit").write_bytes(substituted)
+            (directory / "output.frames").write_text(".frame 0x1\n" + "00000000 " * FRAME_WORDS)
+            with self.assertRaisesRegex(ValueError, "does not match checkpoint packing reference"):
+                stage(directory, directory / "physical.tsv", directory / "part.yaml")
+            (directory / "packing-reference.bit").write_bytes(substituted)
+            with self.assertRaisesRegex(ValueError, "Packing receipt does not bind"):
+                verify_packing(directory, digest, substituted)
+            with self.assertRaisesRegex(ValueError, "Packing receipt does not bind"):
+                verify_packing(directory, sha256(b"checkpoint ABC").hexdigest(), original)
 
     def test_full_frame_comparison_excludes_only_ecc(self):
         old = {1: [0] * FRAME_WORDS}

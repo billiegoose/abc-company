@@ -18,6 +18,67 @@ def contents(path):
     return path.read_text()
 
 
+def timing_coverage(timing):
+    """Require both the check_timing index and detailed sections to agree."""
+    _, marker, report = timing.partition("check_timing report")
+    if not marker:
+        raise ValueError("Missing check_timing report")
+    details, marker, _ = report.partition("| Design Timing Summary")
+    if not marker:
+        raise ValueError("Missing Design Timing Summary")
+    result = {}
+    for name in ("no_clock", "unconstrained_internal_endpoints"):
+        counts = re.findall(rf"^\d+\. checking {name} \((\d+)\)[ \t]*$", details, re.M)
+        if len(counts) != 2 or counts[0] != counts[1]:
+            raise ValueError(f"Missing or inconsistent check_timing section: {name}")
+        section = re.search(rf"^\d+\. checking {name} \(\d+\)\s*\n-+\n(.*?)(?=^\d+\. checking |\Z)",
+                            details, re.M | re.S)
+        if section is None:
+            raise ValueError(f"Missing detailed check_timing section: {name}")
+        body = section[1]
+        if name == "no_clock":
+            pattern = r"There (?:are|is) (\d+) register/latch pins? with no clock\."
+        else:
+            pattern = r"There (?:are|is) (\d+) pins? that (?:are|is) not constrained for maximum delay(?: due to constant clock)?\."
+        observed = [int(value) for value in re.findall(pattern, body)]
+        if len(observed) != (1 if name == "no_clock" else 2):
+            raise ValueError(f"Incomplete detailed check_timing counts: {name}")
+        # Conservatively reject if any detailed count or the summary is nonzero.
+        result[name] = max(int(counts[0]), *observed)
+    return result
+
+
+def drc_summary(drc):
+    """Require an unlimited, full-design default DRC report with consistent totals."""
+    if not re.search(r"^Report DRC[ \t]*$", drc, re.M):
+        raise ValueError("Missing Report DRC")
+    section = re.search(r"^1\. REPORT SUMMARY[ \t]*\n-+\n(.*?)^2\. REPORT DETAILS[ \t]*\n-+\n",
+                        drc, re.M | re.S)
+    if section is None:
+        raise ValueError("Missing complete DRC summary/details")
+    summary = section[1]
+    for pattern in (r"^\s*Design limits: <entire design considered>[ \t]*$",
+                    r"^\s*Ruledeck: default[ \t]*$", r"^\s*Max checks: <unlimited>[ \t]*$"):
+        if not re.search(pattern, summary, re.M):
+            raise ValueError("DRC is not a complete default full-design check")
+    totals = re.findall(r"^\s*Checks found: (\d+)[ \t]*$", summary, re.M)
+    if len(totals) != 1:
+        raise ValueError("Missing DRC checks total")
+    table = re.search(r"^\+[-+]+\+\n\|\s*Rule\s*\|\s*Severity\s*\|\s*Description\s*\|\s*Checks\s*\|\n\+[-+]+\+\n(.*?)^\+[-+]+\+[ \t]*$",
+                      summary, re.M | re.S)
+    if table is None:
+        raise ValueError("Missing DRC severity table")
+    counts = {"Error": 0, "Critical Warning": 0, "Warning": 0, "Advisory": 0}
+    for line in table[1].splitlines():
+        row = re.fullmatch(r"\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|[^|]+\|\s*(\d+)\s*\|", line)
+        if row is None or row[2] not in counts or int(row[3]) == 0:
+            raise ValueError("Malformed DRC severity row")
+        counts[row[2]] += int(row[3])
+    if sum(counts.values()) != int(totals[0]):
+        raise ValueError("DRC severity rows disagree with checks total")
+    return counts
+
+
 def timing_and_resources(directory, prefix):
     timing = contents(directory / "timing.rpt")
     rows = re.findall(
@@ -25,8 +86,9 @@ def timing_and_resources(directory, prefix):
         r"([.\d-]+)\s+[.\d-]+\s+(\d+)\s+(\d+)", timing, re.M,
     )
     expected = 2 * len(prefix) + 2
+    coverage = timing_coverage(timing)
     route = contents(directory / "route.rpt")
-    drc = contents(directory / "drc.rpt")
+    drc = drc_summary(contents(directory / "drc.rpt"))
     utilization = contents(directory / "utilization.rpt")
     counts = {}
     for name in ("Slice LUTs", "Slice Registers", "Block RAM Tile", "DSPs"):
@@ -38,17 +100,22 @@ def timing_and_resources(directory, prefix):
     if len(rows) != 1:
         raise ValueError(f"Missing sys_clk timing row in {directory}")
     setup, setup_fail, setup_total, hold, hold_fail, hold_total = rows[0]
-    routed = [int(re.search(rf"# of {name}\.*\s*:\s*(\d+)", route)[1])
-              for name in ("routable nets", "fully routed nets", "nets with routing errors")]
+    routed = []
+    for name in ("routable nets", "fully routed nets", "nets with routing errors"):
+        values = re.findall(rf"# of {name}\.*\s*:\s*(\d+)", route)
+        if len(values) != 1:
+            raise ValueError(f"Missing or ambiguous routing count: {name}")
+        routed.append(int(values[0]))
     passed = (
         float(setup) >= 0 and float(hold) >= 0 and int(setup_fail) == int(hold_fail) == 0
         and int(setup_total) == int(hold_total) == expected
         and routed[0] == routed[1] and not routed[2]
-        and not re.search(r"^\|[^|]+\|\s*(?:Critical Warning|Error)\s*\|", drc, re.M)
+        and not any(coverage.values())
+        and drc["Error"] == drc["Critical Warning"] == 0
         and all(0 <= used <= capacity for used, capacity in counts.values())
     )
     return {"setup_ns": float(setup), "hold_ns": float(hold), "timed_registers": expected,
-            "resources": counts, "passed": passed}
+            "resources": counts, "check_timing": coverage, "drc": drc, "passed": passed}
 
 
 def constraint_checks(before, after):
