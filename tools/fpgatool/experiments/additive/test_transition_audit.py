@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from openxc7_resources import ChipResources
 from physical_inventory import Inventory, Net, vivado_inventory
-from transition_audit import placement_issues, routing_issues
+from transition_audit import placement_issues, routing_issues, unattributed_vivado_routes
 
 
 class TransitionAuditTest(unittest.TestCase):
@@ -112,6 +112,35 @@ class TransitionAuditTest(unittest.TestCase):
         self.assertIn("a_slice: removed predecessor site PIP a_slice/old:IN", issues)
         self.assertIn("a_slice: newly uses site PIP a_slice/new:IN in protected site", issues)
         self.assertIn("later: newly uses node site_node in protected site a_slice", issues)
+
+    def test_duplicate_route_listing_requires_a_native_sink_endpoint(self):
+        old = vivado_inventory(
+            b"device\tpart\n"
+            b"net\told_ce\t1\tconstant leaf\ttrunk\told_vcc/P old_ff/CE\n"
+            b"pin\told_vcc/P\told_ce\tOUT\t\n"
+            b"pin\told_ff/CE\told_ce\tIN\t\n",
+            "part",
+        )
+        new = vivado_inventory(
+            b"device\tpart\n"
+            b"net\told_ce\t1\tconstant leaf\ttrunk\told_vcc/P old_ff/CE\n"
+            b"pin\told_vcc/P\told_ce\tOUT\t\n"
+            b"pin\told_ff/CE\told_ce\tIN\t\n"
+            b"net\tnew_ce\t1\tconstant leaf\ttrunk\tnew_vcc/P new_ff/CE\n"
+            b"pin\tnew_vcc/P\tnew_ce\tOUT\t\n"
+            b"pin\tnew_ff/CE\tnew_ce\tIN\t\n",
+            "part",
+        )
+        unattributed = unattributed_vivado_routes(old, new)
+        self.assertEqual(unattributed["new_ce"]["same_report_as"], ["old_ce"])
+        self.assertEqual(unattributed["new_ce"]["sinks_without_fabric_nodes"], ["new_ff/CE"])
+        self.assertEqual(list(routing_issues(old, new, {}, {}, "B", {}, {}, unattributed=unattributed)), [])
+
+        new.pin_nodes["new_ff", "CE"] = {"leaf"}
+        unattributed = unattributed_vivado_routes(old, new)
+        self.assertFalse(unattributed)
+        issues = list(routing_issues(old, new, {}, {}, "B", {}, {}, unattributed=unattributed))
+        self.assertIn("new_ce: newly uses predecessor pip trunk from old_ce", issues)
 
     def test_vivado_preserves_internal_leaf_bindings_with_no_fabric_route(self):
         def inventory(sink):

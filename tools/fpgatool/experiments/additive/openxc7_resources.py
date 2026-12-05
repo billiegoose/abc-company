@@ -128,6 +128,16 @@ class ChipResources:
                 and self.name(self.pointer(row + 32)) == bel)
         return tile, row
 
+    def bel_site(self, name):
+        prefix, bel = name.split("/")
+        if prefix in self.sites:
+            return prefix
+        tile = self.tiles[prefix]
+        row, = (row for row in self.rows(self.type_row(tile) + 4, 36) if self.name(row) == bel)
+        index = (self.read("<i", row + 16)[0] >> 8) & 0xFFFF
+        sites = self.tile_sites(tile)
+        return sites[index] if index < len(sites) else None
+
     def pin_wire(self, bel, pin):
         tile, row = self.bel(bel)
         wire, = (self.read("<i", entry + 4)[0] for entry in self.rows(row + 24, 12)

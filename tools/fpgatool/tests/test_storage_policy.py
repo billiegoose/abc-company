@@ -89,6 +89,26 @@ class StoragePolicyTests(unittest.TestCase):
             self.assertIn(str(Path(path).parent), registry['protected_roots'])
             self.assertRegex(digest, r'^[a-f0-9]{64}$')
 
+    def test_guarded_openxc7_evidence_is_protected(self):
+        registry = load_policy()['protected_registry']['shared_evidence']
+        manifest = Path(__file__).resolve().parents[1] / 'experiments/additive/sequential-evidence.json'
+        evidence = json.loads(manifest.read_text())['openxc7']['guarded_continuation']
+        roots = [Path(root) for root in registry['protected_roots']]
+
+        def check(value):
+            if isinstance(value, dict):
+                if 'file' in value:
+                    path = Path(value['file'])
+                    self.assertTrue(any(path.is_relative_to(root) for root in roots), str(path))
+                else:
+                    for child in value.values():
+                        check(child)
+            elif isinstance(value, list):
+                for child in value:
+                    check(child)
+
+        check(evidence)
+
     def test_reservation_checks_worktree_lease_identity_and_unspent_peak(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
             root = Path(tmp).resolve()

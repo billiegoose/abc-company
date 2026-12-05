@@ -24,8 +24,8 @@ LED loads have no external capture clock.
 
 Use new output directories and the shared build capacity procedure in
 `docs/engineering/yardmaster-shared-resources.md` on development main.
-The fixture emits software artifacts through routing. Programming is outside
-the experiment.
+The fixture emits routed checkpoints and bitstreams. Physical testing runs
+separately with the operator's authorization and the shared board lease.
 
 - From this fixture directory, use `iverilog -g2012 -Wall -s layers_tb
   -o /tmp/additive-tb layers.v layers_tb.v && vvp /tmp/additive-tb`.
@@ -50,6 +50,60 @@ These builds synthesize each prefix separately. Use them as benchmarks for
 behavior, resource use and timing. Before claiming preservation, compare
 stable physical inventories with the corresponding frozen parent. Read clock
 coverage, setup, hold and DRC separately from route status.
+
+### OpenXC7 checkpoint continuation
+
+In the Linux toolchain build environment, run
+`nix build path:tools/fpgatool/toolchain#nextpnr-route-checkpoint` from the
+repository root. In the pinned OpenXC7 shell, run the experiment from a fresh
+directory, passing the patched native binary and the existing reference
+directory from `locked-openxc7.sh`:
+
+```sh
+bash /fixture/resume-openxc7.sh /path/to/nextpnr-himbaechel /path/to/references
+```
+
+The patched binary can export a native checkpoint using
+`-o route-checkpoint=checkpoint.json`. It saves packed connections before
+route legalization rewrites the LUT pin mappings for reporting. The
+clock router reuses its bound driver wire and connects new sinks to the
+restored tree. The replay checks the exact predecessor bindings and FASM.
+The two additions use that encoding, locking the immediate parent and
+checking it again after routing. This diagnostic takes donor placement
+from conventional builds and emits bitstreams. An exit of 1 with a
+`frame-audit.json` means the conservative frame ownership check failed
+after routing. The published attachment grants are checked separately.
+
+Pass an empty third argument and `/fixture/openxc7-planned-donors.json` as
+the fourth argument to reproduce the guarded placement. In the pinned shell,
+declare the grants from that planning attempt:
+
+```sh
+python3 /fixture/check_openxc7_grants.py "$planning_attempt" \
+  --chipdb "$FPGA_TOOL_CHIPDB_DIR/xc7a35tcpg236.bin" \
+  --constids "$NEXTPNR_XILINX_PYTHON_DIR/himbaechel/uarch/xilinx/constids.inc" \
+  > "$planning_attempt/grants.json"
+```
+
+Repeat the runner in a new directory with `grants.json` as the fifth
+argument. The runner compares the reservations with both actual
+transitions and writes `strict-admission.json`. For a fixture-only mount,
+set `OPENXC7_ACCEPTANCE_DIR` to the mounted
+`tools/fpgatool/toolchain/openxc7` directory.
+
+## Strict Vivado admission evidence
+
+Follow the standalone chain procedure in [sequential-results.md](sequential-results.md).
+Each routed checkpoint must have a native packing reference and its
+`packing.tsv` receipt produced by `pack-vivado.tcl`. The combined admission
+checks checkpoint identity, exact configuration packet equivalence, decoded
+frame identity, native preservation, effective constraints, timing coverage,
+routing, DRC and resources. Missing packing evidence is not admissible.
+For an existing physically qualified bitstream, generate the supplementary
+packing reference in fresh scratch using the original DCP read-only; do not
+replace the bitstream or retroactively create a receipt from its hash.
+The original physical evidence and the new packing verification remain
+separate records.
 
 ## Compose the logical contract
 
@@ -105,6 +159,12 @@ can reuse mapped netlists in a conventional integration with fresh
 whole-device implementation and qualification.
 
 ### Handoff to Yardmaster tasks 22 and 23
+
+[Task 22's sequential experiment](sequential-results.md) records the
+pinned OpenXC7 failure, the opt-in continuation patch, conventional references and a Vivado chain
+starting from independently synthesized A, with reservations derived from
+an ABC planning run. The combined audit passed, and both exact additive
+bitstreams passed the Basys 3 SRAM configuration and LED checks.
 
 - **Task 22 proves strict sequential compilation or records a reproducible
   no-go.** Use the complete intended ABC plan to choose future data and

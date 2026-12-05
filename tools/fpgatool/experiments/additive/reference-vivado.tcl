@@ -14,7 +14,8 @@ close $fp
 source [file join $fixture vivado-inventory.tcl]
 
 switch -- $mode {
-    "" { set tops {a ab abc} }
+    "" - full { set tops {a ab abc} }
+    full-a - full-ab - full-abc { set tops [list [string range $mode 5 end]] }
     pin-conflict - incremental { set tops {ab} }
     partitioned { set tops {abc} }
     lock-replay {
@@ -33,9 +34,10 @@ switch -- $mode {
 
 foreach top $tops {
     set output $top
-    if {$mode ne ""} { set output $mode }
+    if {$mode ne "" && ![string match "full*" $mode]} { set output $mode }
     if {[file exists $output]} { error "Attempt directory already contains $output" }
     file mkdir $output
+    set start [clock milliseconds]
     create_project -in_memory -part $part
     read_verilog [file join $fixture layers.v]
     foreach layer [split $top ""] {
@@ -66,6 +68,7 @@ foreach top $tops {
     report_route_status -file $output/route.rpt
     report_timing_summary -delay_type min_max -report_unconstrained -file $output/timing.rpt
     report_drc -file $output/drc.rpt
+    report_utilization -file $output/utilization.rpt
     if {![report_route_status -boolean_check ROUTED_FULLY]} {
         error "$top incomplete route"
     }
@@ -80,5 +83,9 @@ foreach top $tops {
     if {$mode eq "incremental"} { report_incremental_reuse -file $output/reuse.rpt }
     physical_inventory $output/physical.tsv
     write_checkpoint $output/routed.dcp
+    if {[string match "full*" $mode]} { write_bitstream $output/reference.bit }
+    set elapsed [open $output/elapsed-ms.txt w]
+    puts $elapsed [expr {[clock milliseconds] - $start}]
+    close $elapsed
     close_project
 }

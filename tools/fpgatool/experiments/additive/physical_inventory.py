@@ -25,6 +25,7 @@ class Inventory:
     route_sites: dict = field(default_factory=dict)  # (resource kind, ID) -> sites
     site_pips: dict = field(default_factory=dict)  # used local Vivado PIP -> site
     chip: ChipResources | None = None
+    register_overrides: dict = field(default_factory=dict)  # logical ID -> native cell
 
     def pin_name(self, pin):
         cell, port = pin
@@ -68,7 +69,7 @@ class Inventory:
             return self.matching_pin(logical, "OUT", "FDRE", "Q")[0]
         instance, name = logical.split(".")
         base, bracket, bit = name.partition("[")
-        register = f"{instance}/{base}_reg{bracket}{bit}"
+        register = self.register_overrides.get(logical, f"{instance}/{base}_reg{bracket}{bit}")
         if self.cells[register][0] != "FDRE":
             raise ValueError(f"{register} must be an FDRE")
         return register

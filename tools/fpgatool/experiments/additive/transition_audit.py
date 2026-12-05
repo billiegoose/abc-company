@@ -130,7 +130,30 @@ def protected_routing_sites(occupied, reserved, layer):
     return protected_sites
 
 
-def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, extensions):
+def unattributed_vivado_routes(parent, candidate):
+    """Find duplicated native route listings without endpoints for the new sinks."""
+    unattributed = {}
+    for name in sorted(candidate.nets.keys() - parent.nets.keys()):
+        report = candidate.nets[name]
+        if not report.pips:
+            continue
+        sinks = sorted(pin for pin, connection in candidate.pins.items() if connection == (name, "IN"))
+        if not sinks or any(candidate.pin_nodes[pin] for pin in sinks):
+            continue
+        aliases = sorted(old for old, route in parent.nets.items()
+                         if route == report and candidate.nets.get(old) == route)
+        if not aliases:
+            continue
+        unattributed[name] = {
+            "same_report_as": aliases,
+            "reported_nodes": sorted(report.wires),
+            "reported_pips": sorted(report.pips),
+            "sinks_without_fabric_nodes": [candidate.pin_name(pin) for pin in sinks],
+        }
+    return unattributed
+
+
+def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, extensions, *, unattributed=()):
     before = route_bindings(parent, old_cells)
     after = route_bindings(candidate, new_cells)
     previous_resources = parent.occupied
@@ -165,6 +188,10 @@ def routing_issues(parent, candidate, old_cells, new_cells, layer, reserved, ext
                    f"attachments (including {kind} {value})")
         for resource in sorted(added):
             kind, value = resource
+            # A duplicated listing with no new endpoint is uncertain. It
+            # remains an admission gap rather than a proven physical claim.
+            if name in unattributed and kind in (candidate.wire_kind, "pip"):
+                continue
             if resource not in allowed:
                 for site in sorted(candidate.routing_sites(kind, value) & protected_sites):
                     yield f"{name}: newly uses {kind} {value} in protected site {site}"

@@ -1,0 +1,90 @@
+--- a/himbaechel/uarch/xilinx/pack_clocking.cc
++++ b/himbaechel/uarch/xilinx/pack_clocking.cc
+@@ -511,7 +511,14 @@
+             continue;
+
+         log_info("    routing clock '%s'\n", clk_net->name.c_str(ctx));
+-        ctx->bindWire(ctx->getNetinfoSourceWire(clk_net), clk_net, STRENGTH_LOCKED);
++        WireId root = ctx->getNetinfoSourceWire(clk_net);
++        if (root == WireId())
++            log_error("Clock '%s' does not have a placed source wire.\n", ctx->nameOf(clk_net));
++        NetInfo *owner = ctx->getBoundWireNet(root);
++        if (!owner)
++            ctx->bindWire(root, clk_net, STRENGTH_LOCKED);
++        else if (owner != clk_net || clk_net->wires.at(root).pip != PipId())
++            log_error("Clock '%s' cannot reuse its source wire '%s'.\n", ctx->nameOf(clk_net), ctx->nameOfWire(root));
+
+         for (auto &usr : clk_net->users) {
+             std::queue<WireId> visit;
+--- a/himbaechel/uarch/xilinx/xilinx.cc
++++ b/himbaechel/uarch/xilinx/xilinx.cc
+@@ -18,10 +18,12 @@
+  */
+
+ #include <boost/algorithm/string.hpp>
++#include <fstream>
+ #include <queue>
+ #include <regex>
+
+ #include "himbaechel_api.h"
++#include "jsonwrite.h"
+ #include "log.h"
+ #include "nextpnr.h"
+ #include "util.h"
+@@ -70,6 +72,8 @@
+ {
+     po::options_description specific("Xilinx specific options");
+     specific.add_options()("fasm", po::value<std::string>(), "fasm bitstream output file");
++    specific.add_options()("route-checkpoint", po::value<std::string>(),
++                           "write a reloadable packed design before route legalization");
+     specific.add_options()("xdc", po::value<std::string>(), "name of constraints file");
+     specific.add_options()("placement", po::value<std::string>(),
+                            "placement dump (JSON: cell -> tile/site/bel/type) for external LVS");
+@@ -816,6 +820,16 @@
+     // Insert feedthrough buffers on hold-violating arcs and reroute, before
+     // routing is finalised and FASM is written.  No-op unless --xilinx-hold-fix.
+     fixup_hold();
++    const auto &options = ctx->args.options;
++    if (options.count("route-checkpoint")) {
++        // The reporting netlist uses legalised LUT pin names. Checkpoint the
++        // actual router state while the connections still match the PIPs.
++        ctx->archInfoToAttributes();
++        auto path = options.at("route-checkpoint").as<std::string>();
++        std::ofstream checkpoint(path);
++        if (!checkpoint || !write_json_file(checkpoint, path, ctx) || !checkpoint.flush())
++            log_error("Failed to write route checkpoint '%s'.\n", path.c_str());
++    }
+     fixup_routing();
+     ctx->assignArchInfo();
+     const ArchArgs &args = ctx->args;
+--- a/frontend/frontend_base.h
++++ b/frontend/frontend_base.h
+@@ -469,6 +469,11 @@
+                 log_error("Failed to get direction for port '%s' of cell '%s'\n", name.c_str(), inst_name.c_str(ctx));
+             PortType dir = port_dirs.at(ctx->id(name));
+             int width = impl.get_vector_length(bits);
++            if (width == 0 && ctx->settings.count(ctx->id("synth"))) {
++                IdString pin = ctx->id(name);
++                ci->ports[pin].name = pin;
++                ci->ports[pin].type = dir;
++            }
+             for (int i = 0; i < width; i++) {
+                 std::string port_bit_name = get_bit_name(name, i, width);
+                 IdString port_bit_ids = ctx->id(port_bit_name);
+@@ -660,7 +665,15 @@
+                         // Port bit is a signal. Need to create/get the associated net
+                         port_net = create_or_get_net(m, impl.get_vector_bit_signal(port_bv, i));
+                     }
+-                    create_iobuf(port_net, dir, pbit_name);
++                    if (ctx->settings.count(ctx->id("synth"))) {
++                        PortInfo port;
++                        port.name = ctx->id(pbit_name);
++                        port.type = dir;
++                        port.net = port_net;
++                        ctx->ports[port.name] = port;
++                    } else {
++                        create_iobuf(port_net, dir, pbit_name);
++                    }
+                 }
+             });
+         }
