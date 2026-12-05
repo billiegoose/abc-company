@@ -309,3 +309,22 @@ test('ChiKareGo2 selection changes stage and thumbnail coverage without altering
     expect(scene.textBuffers[ptr]).toBe(raw);
   }finally{h.cleanup();}
 });
+
+ test('switching scene fonts uses native pixel line height without modifying multiline source',()=>{
+  const h=harness();try{
+    const scene=h.getScene(),ptr=String(h.label.buffer_ptr),raw='ABC\n\nDEF';
+    scene.textBuffers[ptr]=raw;
+    for(const [id,css,height] of [['Anana-Regular-v2.bin','anana-regular',32],['Anana-Regular-Small-v2.bin','anana-regular-small',21],['ChiKareGo2-RFV2-v2.bin','chikarego2-rfv2',16],['Anana-Regular-v2.bin','anana-regular',32]]){
+      scene.font=id;h.editor.render();
+      const object=h.$('editor-stage').querySelector(`[data-object-id="${h.label.id}"]`),content=object.querySelector('.text-content');
+      expect(content.classList.contains(css)).toBe(true);
+      for(const element of [object,content]){
+        const computed=h.dom.window.getComputedStyle(element);
+        expect(computed.fontSize).toBe(`${height}px`);
+        expect(computed.lineHeight).toBe(`${height}px`);
+      }
+      expect(scene.textBuffers[ptr]).toBe(raw);
+      expect(content.textContent).toBe(raw);
+    }
+  }finally{h.cleanup();}
+});

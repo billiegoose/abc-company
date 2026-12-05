@@ -1,6 +1,8 @@
 /* Scene-level font catalog; IDs are the canonical RFV2 filenames. */
 import {ANANA_SUPPORTED_CODEPOINTS} from './anana-supported-characters.js';
+import metrics from './scene-font-metrics.json';
 export const DEFAULT_FONT = 'Anana-Regular-v2.bin';
+export const SMALL_FONT = 'Anana-Regular-Small-v2.bin';
 export const ALTERNATE_FONT = 'ChiKareGo2-RFV2-v2.bin';
 // Generated from fonts/chikarego2-supported-characters.txt; checked by tests.
 const chiCoverage = new Set([
@@ -21,8 +23,9 @@ const chiCoverage = new Set([
   0x00F4, 0x00F5, 0x00F6, 0x00F7, 0x00F8, 0x00FB, 0x25A1,
 ]);
 export const SCENE_FONTS = Object.freeze({
-  [DEFAULT_FONT]: Object.freeze({label:'Anana Regular',cssClass:'anana-regular',coverage:ANANA_SUPPORTED_CODEPOINTS}),
-  [ALTERNATE_FONT]: Object.freeze({label:'ChiKareGo2',cssClass:'chikarego2-rfv2',coverage:chiCoverage})
+  [DEFAULT_FONT]: Object.freeze({label:'Anana Regular',cssClass:'anana-regular',coverage:ANANA_SUPPORTED_CODEPOINTS,...metrics[DEFAULT_FONT]}),
+  [SMALL_FONT]: Object.freeze({label:'Anana Regular Small',cssClass:'anana-regular-small',coverage:ANANA_SUPPORTED_CODEPOINTS,...metrics[SMALL_FONT]}),
+  [ALTERNATE_FONT]: Object.freeze({label:'ChiKareGo2',cssClass:'chikarego2-rfv2',coverage:chiCoverage,...metrics[ALTERNATE_FONT]})
 });
 export function sceneFontId(scene){
   const id=scene.font===undefined?DEFAULT_FONT:scene.font;

@@ -13,10 +13,9 @@ bitmap dictionary extracted from the entry's `onload` call to `loadData` on
 ## Adaptation
 
 The original 16×16 bitmaps are kept at native pixel size, removing the two
-origin columns used by the gallery and centering the artwork vertically in the
-raster-engine's 32-row cell. Advance is ink's right edge plus two pixels;
-space advances five pixels. No pair kerning is used. At 32 CSS pixels the web
-font uses the same ink and advance as the hardware, with a 36-pixel line pitch.
+origin columns used by the gallery and retaining the native 16-row cell. Advance is ink's right edge plus two pixels;
+space advances five pixels. No pair kerning is used. At 16 CSS pixels the web
+font uses the same ink and advance as the hardware, with a 16-pixel line pitch.
 The RFV2 compiler rounds crop bounds outward to even rows without changing ink.
 
 The current packed renderer only accepts an overlaid U+00xx page and a narrow
@@ -47,8 +46,7 @@ assets to the raster-engine. Its HTTP server serves the alternate stylesheet,
 TTF, WOFF2 and coverage list. Use `font-family: "ChiKareGo2 RFV2"` or the
 `.chikarego2-rfv2` class after loading `/fonts/chikarego2-rfv2.css`. A caller
 using the font for scene text must also use this font's coverage manifest and
-substitute U+E000 for unsupported characters; the default editor currently
-remains configured for Anana. This task does not implement a font selector.
+substitute U+E000 for unsupported characters; the editor provides a scene-level font selector, defaulting to Anana Regular.
 
 To export a matching RDC2 scene without accessing hardware, run from
 `projects/raster-engine`:

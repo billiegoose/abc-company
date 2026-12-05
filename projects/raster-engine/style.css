@@ -146,16 +146,13 @@ main { width: 100%; max-width: 2480px; margin: 0; padding: 20px 24px 48px; }
   border-radius: inherit;
 }
 .scene-text { font-family: "Anana"; font-weight: 400; font-size: 32px; line-height: 32px; white-space: pre-wrap; overflow: visible; word-break: break-all; }
-/* RD03 TEXT rows have no leading: align the 32px em box with the surface
-   origin so full-height box-drawing strokes are not clipped or separated. */
-.scene-text .text-content.anana-regular,
-.scene-text .text-content.chikarego2-rfv2 {
-  font-size: 32px;
+/* RD03 TEXT rows have no leading: use the selected font’s native cell.
+   The editor sets font size and line height from the shared font catalog. */
+.scene-text .text-content {
   font-weight: 400;
   font-synthesis: none;
   letter-spacing: 0px;
   font-feature-settings: "kern" 1, "calt" 1;
-  line-height: 32px;
 }
 .text-content { display: block; width: 100%; height: 100%; white-space: pre-wrap; overflow: hidden; pointer-events: none; }
 .object-resize-handle {
@@ -262,7 +259,7 @@ main { width: 100%; max-width: 2480px; margin: 0; padding: 20px 24px 48px; }
 .object-tile-preview { display: flex; justify-content: center; align-items: center;
   width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .object-thumbnail-shape { display: block; flex: 0 0 auto; min-width: 1px; min-height: 1px; }
-.object-thumbnail-text.anana-regular, .object-thumbnail-text.chikarego2-rfv2 { max-width: 100%; white-space: nowrap; overflow: hidden;
+.object-thumbnail-text.anana-regular, .object-thumbnail-text.anana-regular-small, .object-thumbnail-text.chikarego2-rfv2 { max-width: 100%; white-space: nowrap; overflow: hidden;
   font-size: 13px; font-weight: 400; line-height: 1.2; }
 .object-tile-group { position: absolute; bottom: 2px; right: 3px;
   padding: 1px 3px; border-radius: 3px; font-size: 9px;

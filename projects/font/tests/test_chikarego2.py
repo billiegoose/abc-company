@@ -25,7 +25,7 @@ class ChiKareGo2Tests(unittest.TestCase):
         for cp in set(source) & set(range(256)):
             with self.subTest(cp=cp):
                 gid = font.mapping[cp]
-                self.assertEqual(font.rows[gid], (0,)*8 + tuple(r >> 2 for r in source[cp]) + (0,)*8)
+                self.assertEqual(font.rows[gid], tuple(r >> 2 for r in source[cp]) + (0,)*(32-HEIGHT))
         self.assertEqual(font.rows[0], font.rows[font.mapping[0x25a1]])
         self.assertEqual(font.rows[font.mapping[32]], (0,)*32)
 
@@ -50,7 +50,7 @@ class ChiKareGo2Tests(unittest.TestCase):
                     for cp, gid in {**wire.mapping, MISSING_ALIAS: 0}.items():
                         with self.subTest(extension=extension, cp=cp):
                             image = Image.new('L', (32, 32))
-                            ImageDraw.Draw(image).text((0, 32), chr(cp), font=face, anchor='ls', fill=255)
+                            ImageDraw.Draw(image).text((0, HEIGHT), chr(cp), font=face, anchor='ls', fill=255)
                             expected = bytes(255 if row & (1 << x) else 0 for row in wire.rows[gid] for x in range(32))
                             self.assertEqual(image.tobytes(), expected)
                             self.assertEqual(face.getlength(chr(cp)), wire.advance(gid, 0, SPACING))

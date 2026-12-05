@@ -53,7 +53,7 @@ class RoundedPixelReference:
                 source = text.shape
                 t = self.descriptors[source]
                 node = Node(key=source, order=source, text=True, left=t['left'],
-                            top=t['top'], width=t['width'], height=32,
+                            top=t['top'], width=t['width'], height=self.font.line_height,
                             layer=t['layer'], pointer=str(source), row=row-t['top'])
                 ins = Instruction('TEXT',left,right,text.layer,background,node)
             else:

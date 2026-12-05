@@ -190,7 +190,7 @@
   "textBuffers": {
     "100": "ANANA BANANA COMPUTING COMPANY / FONT SPECIMEN",
     "101": "ChiKareGo2",
-    "102": "Designed by Giles Booth\nRFV2 bitmap adaptation / 32-pixel line height\nOne scene. One font. Runtime assets.",
+    "102": "Designed by Giles Booth\nRFV2 bitmap adaptation / 16-pixel line height\nOne scene. One font. Runtime assets.",
     "103": "01 / LETTERFORMS",
     "104": "ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789  !?@#$%&*()[]{}<>\nThe quick brown fox jumps over the lazy dog.",
     "105": "02 / EXTENDED CHARACTERS",

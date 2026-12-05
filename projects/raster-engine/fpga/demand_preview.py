@@ -1,5 +1,5 @@
 """Editor preview/inspector for the demand-driven contract, not a cycle model."""
-from fpga.demand import GLYPH_HEIGHT, Program, TextRenderer, execute, snapshot, visual_lines
+from fpga.demand import Program, TextRenderer, execute, snapshot, visual_lines
 from fpga.font_v2 import load_scene_font
 from fpga.image import rgb444
 
@@ -11,8 +11,8 @@ def rasterize(scene):
         pointer = str(text.get('buffer_ptr', ''))
         points = snapshot(scene.get('textBuffers', {}), pointer, text.get('buffer_length'))
         for row, (first, end, width) in enumerate(visual_lines(points, text['w'], font)):
-            offset = row*GLYPH_HEIGHT
-            height = min(GLYPH_HEIGHT, text['h']-offset)
+            offset = row*font.line_height
+            height = min(font.line_height, text['h']-offset)
             if height <= 0:
                 break
             if width:

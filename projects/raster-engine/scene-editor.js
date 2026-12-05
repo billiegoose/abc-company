@@ -50,6 +50,10 @@ export function createSceneEditor({getScene,history,onSimulate}){
       const content=element.querySelector('.text-content');
       if(content){
         const font=sceneFont(data);
+        element.style.fontSize=`${font.lineHeight}px`;
+        element.style.lineHeight=`${font.lineHeight}px`;
+        content.style.fontSize=`${font.lineHeight}px`;
+        content.style.lineHeight=`${font.lineHeight}px`;
         content.className=`text-content ${font.cssClass}`;
         content.textContent=ananaPreviewText(raw,font.coverage);
         const unsupported=unsupportedAnanaCharacters(raw,font.coverage);

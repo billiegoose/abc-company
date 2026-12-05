@@ -40,8 +40,11 @@ def square_scene(scene):
 def placed_glyphs(spec, buffers, font):
     from binary_text import TextSource, decode_utf8, LINE_ADVANCE
     source = TextSource.create(spec, buffers)
+    # Preserve the legacy RY04 default font leading; native alternates use
+    # their own line cell. Production RD03/RDC2 has no extra leading.
+    line_advance = LINE_ADVANCE if font.line_height == 32 else font.line_height
     index, forced, line = 0, -1, 0
-    while index < len(source.data) and line*LINE_ADVANCE < spec['h']:
+    while index < len(source.data) and line*line_advance < spec['h']:
         history, following_forced = [], -1
         while index < len(source.data):
             byte_index = index
@@ -64,7 +67,7 @@ def placed_glyphs(spec, buffers, font):
                     if meta['width'] > spec['w']:
                         following_forced = byte_index
                     break
-            yield glyph, spec['x']+origin, spec['y']+line*LINE_ADVANCE
+            yield glyph, spec['x']+origin, spec['y']+line*line_advance
             history = (history+[(glyph, origin)])[-2:]
         forced = following_forced
         line += 1
@@ -129,7 +132,7 @@ def compile_scene(scene, font=None):
         if not 0 <= spec['y'] < HEIGHT or not spec['w'] or not spec['h']:
             continue
         for code, x, y in placed_glyphs(spec, scene.get('textBuffers', {}), font):
-            top, bottom = max(0, y), min(HEIGHT, spec['y']+spec['h'], y+32)
+            top, bottom = max(0, y), min(HEIGHT, spec['y']+spec['h'], y+font.line_height)
             left, right = max(0, x), min(WIDTH, spec['x']+spec['w'], x+21)
             if top >= bottom or left >= right:
                 continue

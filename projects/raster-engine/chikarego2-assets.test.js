@@ -5,6 +5,10 @@ test('alternate font assets are served without changing the default', async () =
   const server = createServer(0);
   try {
     for (const [path, mime] of [
+      ['anana-regular-small.css', 'text/css'],
+      ['Anana-Regular-Small.woff2', 'font/woff2'],
+      ['Anana-Regular-Small.ttf', 'font/ttf'],
+      ['anana-regular-small-supported-characters.txt', 'application/octet-stream'],
       ['chikarego2-rfv2.css', 'text/css'],
       ['ChiKareGo2-RFV2.woff2', 'font/woff2'],
       ['ChiKareGo2-RFV2.ttf', 'font/ttf'],

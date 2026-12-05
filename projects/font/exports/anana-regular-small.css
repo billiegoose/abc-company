@@ -1,0 +1,22 @@
+/* 1 artwork pixel = 1 CSS pixel at font-size: 21px. */
+@font-face {
+  font-family: "Anana Regular Small";
+  src: url("./Anana-Regular-Small.ttf?v=102d2a9faf6f") format("truetype"),
+       url("./Anana-Regular-Small.woff2?v=29ad2f146e3c") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.anana-regular-small {
+  font-family: "Anana Regular Small";
+  font-size: 21px;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  line-height: 21px;
+  font-kerning: normal;
+  font-variant-ligatures: contextual;
+  font-feature-settings: "kern" 1, "calt" 1;
+  white-space: pre-wrap;
+}

@@ -19,3 +19,9 @@ The maintained raster-engine firmware loads its RFV2 asset from the named-file f
 - `chikarego2-supported-characters.txt`: exact public repertoire.
 
 See [source attribution and usage](../sources/chikarego2/README.md). Regenerate offline with `python import_chikarego2.py` from the font project in its pinned dependency environment. The original Anana assets are not modified.
+
+## Anana Regular Small
+
+Generated from `../Anana Regular Small.aseprite` using `.venv/bin/python export_small.py` in the font project. The RFV2 binary, TTF, WOFF2, CSS and coverage manifest preserve the native 21-pixel artwork cell. The compiler uses spacing 3, kerning slack 2 and widened pairs. The public character repertoire matches Anana Regular.
+
+Scene text uses native line heights of 32, 21 and 16 pixels for Anana Regular, Anana Regular Small and ChiKareGo2 respectively, without extra leading. These host-side metrics do not alter the RFV2 wire format; decoded glyph storage still has 32 rows. Recompile scenes when changing fonts or their metrics. Previously compiled ChiKareGo2 scenes retain their old line placement even though their font layout signature is unchanged.

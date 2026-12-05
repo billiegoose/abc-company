@@ -20,11 +20,11 @@ SOURCE_SHA256 = '226f67b2782d053ba78fae1ba1c6eecaa799342affe3c66158f5c936871b428
 FAMILY = 'ChiKareGo2 RFV2'
 STEM = 'ChiKareGo2-RFV2'
 SPACING = 2
-HEIGHT = 32
+HEIGHT = 16
 UNITS = 64
 MISSING_ALIAS = 0xe000
 # Original art is 16 rows, with a two-column origin offset. Preserve its
-# pixel size and center it in the raster engine's fixed 32-row line cell.
+# pixel size and retain its native 16-row line cell.
 # The synthetic fallback also supplies an explicit white square in U+25xx,
 # required by the production two-page packed renderer.
 BOX = [0]*3 + [124] + [68]*7 + [124] + [0]*4
@@ -48,7 +48,7 @@ def glyphs_from_source(source):
     for cp, bitmap in sorted(raw.items()):
         if len(bitmap) != 16 or any(not 0 <= r < 65536 or r & 3 for r in bitmap):
             raise ValueError(f'Invalid source bitmap U+{cp:04X}')
-        rows = [0]*8 + [r >> 2 for r in bitmap] + [0]*8
+        rows = [r >> 2 for r in bitmap]
         width = max(r.bit_length() for r in rows) or 3
         if width > 21:
             raise ValueError(f'Glyph too wide U+{cp:04X}')
@@ -75,7 +75,7 @@ def compile_rfv2(glyphs):
     assert set(decoded.mapping) == set(glyphs) - {0}
     for cp, (width, rows) in glyphs.items():
         gid = decoded.mapping.get(cp, 0)
-        assert decoded.rows[gid] == rows
+        assert decoded.rows[gid] == rows + (0,)*(32-HEIGHT)
         assert decoded.advance(gid, 0, decoded.spacing) == width + SPACING
     return binary
 
@@ -101,7 +101,7 @@ def build_web(glyphs):
         metrics[name] = ((width + SPACING)*UNITS, bearing*UNITS)
     builder.setupGlyf(outlines)
     builder.setupHorizontalMetrics(metrics)
-    builder.setupHorizontalHeader(ascent=HEIGHT*UNITS, descent=0, lineGap=4*UNITS)
+    builder.setupHorizontalHeader(ascent=HEIGHT*UNITS, descent=0, lineGap=0)
     builder.setupNameTable({'familyName': FAMILY, 'styleName': 'Regular',
         'fullName': FAMILY, 'psName': STEM, 'uniqueFontIdentifier': STEM+'-1.000',
         'version': 'Version 1.000', 'copyright': 'Original ChiKareGo2 by Giles Booth; Creative Commons Attribution',
@@ -109,7 +109,7 @@ def build_web(glyphs):
         'designer': 'Giles Booth',
         'designerURL': 'https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780'})
     builder.setupOS2(version=4, sTypoAscender=HEIGHT*UNITS, sTypoDescender=0,
-                     sTypoLineGap=4*UNITS, usWinAscent=HEIGHT*UNITS, usWinDescent=0,
+                     sTypoLineGap=0, usWinAscent=HEIGHT*UNITS, usWinDescent=0,
                      fsSelection=0xc0)
     builder.setupPost()
     builder.setupMaxp()
@@ -144,8 +144,8 @@ def generate(directory):
 }}
 .chikarego2-rfv2 {{
   font-family: "{FAMILY}";
-  font-size: 32px;
-  line-height: 36px;
+  font-size: {HEIGHT}px;
+  line-height: {HEIGHT}px;
   font-weight: 400;
   font-synthesis: none;
   letter-spacing: 0;

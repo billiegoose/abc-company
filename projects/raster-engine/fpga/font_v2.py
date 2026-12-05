@@ -5,6 +5,7 @@ Hardware decoding and boot/reload use fpgatool's hardware.font_v2 package.
 """
 from pathlib import Path
 import struct
+import json
 
 HEADER_WORDS = 40
 FONT_FLASH_BASE = 0x220000
@@ -12,7 +13,8 @@ SCENE_FLASH_BASE = 0x230000
 FONT_FILENAME = 'Anana-Regular-v2.bin'
 SCENE_FILENAME = 'scene.bin'
 DEFAULT_FONT = Path(__file__).resolve().parents[1]/'fonts/Anana-Regular-v2.bin'
-SCENE_FONTS = (DEFAULT_FONT.name, 'ChiKareGo2-RFV2-v2.bin')
+SCENE_FONT_METRICS = json.loads((Path(__file__).resolve().parents[1] / 'scene-font-metrics.json').read_text())
+SCENE_FONTS = tuple(SCENE_FONT_METRICS)
 
 def scene_font_name(scene):
     name = scene.get('font', DEFAULT_FONT.name)
@@ -59,8 +61,11 @@ def validate_image(data):
 
 class FontImage:
     """Independent binary decoder used to validate pixels, maps and row bounds."""
-    def __init__(self, binary):
+    def __init__(self, binary, *, line_height=32):
         validate_image(binary)
+        if type(line_height) is not int or not 1 <= line_height <= 32:
+            raise ValueError('Font line height must be 1..32 pixels')
+        self.line_height = line_height
         words = struct.unpack('<1064I', binary)
         self.binary = bytes(binary)
         self.header, payload = words[:HEADER_WORDS], words[HEADER_WORDS:]
@@ -87,6 +92,8 @@ class FontImage:
                 if index >= words[13]:
                     raise ValueError('font v2 row references a pattern outside its dictionary')
                 decoded[top+y] = payload[patterns+index] & ((1 << 21)-1)
+            if any(decoded[self.line_height:]):
+                raise ValueError('Font ink exceeds its declared line height')
             self.rows.append(tuple(decoded))
         self.kerning = tuple((payload[kern+i//8] >> (4*(i%8))) & 15 for i in range(1024))
         self.mapping = {}
@@ -106,5 +113,8 @@ class FontImage:
 
 
 
-def load_font(path=None):
-    return FontImage(Path(path or DEFAULT_FONT).read_bytes())
+def load_font(path=None, *, line_height=None):
+    path = Path(path or DEFAULT_FONT)
+    if line_height is None:
+        line_height = SCENE_FONT_METRICS.get(path.name, {}).get('lineHeight', 32)
+    return FontImage(path.read_bytes(), line_height=line_height)

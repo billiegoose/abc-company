@@ -333,7 +333,7 @@ Build a cycle-stepped model with separate X and Y program counters, an explicit 
 
 ## Scene fonts
 
-Select **Anana Regular** or **ChiKareGo2** in the Font toolbar. The selection is
+Select **Anana Regular**, **Anana Regular Small**, or **ChiKareGo2** in the Font toolbar. The selection is
 part of the saved scene JSON (`font`, the RFV2 filename), participates in undo/redo,
 and applies to all text in that scene. Older scenes without the field use Anana
 Regular. Unknown font identifiers are rejected rather than interpreted as paths.
@@ -345,3 +345,7 @@ and software composition can differ from the production RDC2 compositor.
 FPGA uploads compile against the selected RFV2 asset. Compatible layouts can
 reload live; a different layout requires confirmed coordinated publication and
 a volatile FPGA restart. See [FPGA upload instructions](fpga/README.md).
+
+### Native scene TEXT line height
+
+`scene-font-metrics.json` is the shared editor/compiler catalog. Anana Regular uses a 32-pixel cell, Anana Regular Small uses 21 pixels, and ChiKareGo2 uses 16 pixels. The RD03/RDC2 compiler positions each visual line and limits its lifetime using the selected cell height, including blank lines, wrapping and clipping. The FPGA still decodes the existing 32-row RFV2 glyph representation; no new firmware or binary format is required. Legacy default-font software/RY04 paths retain their historical 36-pixel leading behavior. Custom offline RFV2 files not named in the catalog default to 32 pixels unless their height is supplied explicitly through the Python loader. Existing compiled scenes must be regenerated to pick up changed font metrics, particularly the former 32-pixel ChiKareGo2 placement.

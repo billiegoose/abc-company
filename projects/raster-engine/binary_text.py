@@ -262,7 +262,7 @@ class RFV2TextSource:
 
     def scanline_bits(self, y, screen_width):
         local_y = y - self.spec['y']
-        line, row = divmod(local_y, GLYPH_HEIGHT)
+        line, row = divmod(local_y, self.font.line_height)
         if not 0 <= local_y < self.spec['h'] or line >= len(self.lines):
             return 0
         bits = 0

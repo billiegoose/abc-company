@@ -51,7 +51,8 @@ def visual_text(scene, font=None):
     # Text source priority is layer, then original text order. Solid records
     # do not participate in source numbering or text snapshot deduplication.
     program = Program(dict(scene, width=width, height=height, shapes=[]))
-    return prepare_visual_text(program, load_font() if font is None else font)
+    from fpga.font_v2 import load_scene_font
+    return prepare_visual_text(program, load_scene_font(scene) if font is None else font)
 
 
 def reference_endpoints(rects, text_edges, row, width, height):

@@ -93,8 +93,8 @@ def prepare_visual_text(program, font):
             raise ValueError('TEXT width exceeds RD03 range')
         points = snapshot(program.buffers, n.pointer, n.length)
         for row, (first, end, width) in enumerate(visual_lines(points, n.width, font)):
-            top = n.top+row*GLYPH_HEIGHT
-            bottom = min(height, top+GLYPH_HEIGHT, n.top+n.height)
+            top = n.top+row*font.line_height
+            bottom = min(height, top+font.line_height, n.top+n.height)
             if top >= bottom:
                 break
             if not width or bottom <= 0 or n.left+width <= 0:
