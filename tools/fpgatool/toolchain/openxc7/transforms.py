@@ -93,6 +93,12 @@ def check_padding(out, impl):
     result, report = pad_document(read(out/'fixed-coarse.json'), config_for(impl))
     if encode(result) != (out/'fixed-padded.json').read_bytes() or report != read(out/'fixed-padding-audit.json'):
         raise ValueError('BRAM padding projection evidence differs')
+    # When normalization is selected, its replay checks this handoff (and
+    # buffering, if selected, checks the remaining link to top.json). Otherwise
+    # post_map must publish the unchanged mapped document in canonical encoding.
+    if 'normalize-xc7' not in impl.transforms:
+        if encode(read(out/'fixed-mapped.json')) != (out/'top.json').read_bytes():
+            raise ValueError('BRAM padding mapped handoff evidence differs')
     return report
 
 

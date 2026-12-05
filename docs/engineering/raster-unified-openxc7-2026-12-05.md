@@ -31,3 +31,7 @@ The initial build failed because the current project font metrics catalog was no
 The admitted build reserved 12 GB peak and 5 GB retained growth under the cooperative capacity lease; measured free space was 58,385,047,552 bytes at admission and 52,452,536 KiB after completion. Retained netlists were losslessly compressed by the existing mechanism. The lease was released. The attempt is retained as ordinary reproduction evidence, not newly promoted physical qualification.
 
 Final host regression: 134 test executions across the twelve selected suites passed. This covers qualification, RFV2 mapping, UART font qualification, recipes, manifests, generic transforms, OpenXC7 acceptance, legacy raster acceptance, prepared-target dispatch, Vivado benchmark/backend contracts and Pypeline parity. The complete HDL behavioral and physical qualification suites were not rerun.
+
+## Review round 1
+
+Padding-only recipes now verify the mapped handoff by comparing the canonical encoding of `fixed-mapped.json` with `top.json`. Normalized recipes retain their existing chained normalization and buffering replay. The new regression rejects independently altered mapped and route-input artifacts even when the coarse padding projection and audit remain valid. Nine transform tests passed in the pinned simulation shell; 65 additional recipe, acceptance and qualification tests passed in the configured local environment. No implementation or physical rerun was performed for this acceptance-only change. The original implementation evidence remains unchanged.
