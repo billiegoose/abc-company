@@ -4,11 +4,12 @@ aliases = ["raster-engine"]
 kind = "board"
 class = "maintained"
 board = "basys3"
-backend = "raster-openxc7"
+backend = "fpgatool-openxc7"
 
 [design]
 inputs = [
     "projects/raster-engine/firmware",
+    "projects/raster-engine/scene-font-metrics.json",
     "projects/raster-engine/fpga",
     "projects/raster-engine/scripts/prepare_raster_engine.py",
     "projects/font/exports/Anana-Regular-v2.bin",
@@ -27,8 +28,15 @@ generated_entry = "raster-engine-source/raster_rounded.py"
 [implementation]
 timing_model = "rfv2-corrected"
 synthesis = "explicit-registers"
+fixed_elaboration = true
 bitstream = "raster-rounded-1080p60-basys3"
-transforms = ["buffer-bram-inputs"]
+transforms = ["pad-bram-data-lanes", "normalize-xc7", "buffer-bram-inputs"]
+buffer_parity = true
+
+[implementation.padding]
+names = [".a_demand_fixed_banks", ".b_demand_fixed_banks", ".entry_demand_fixed_banks", ".curve_rom_demand_fixed_banks", "demand_entrant_boot", ".v_cp0_rounded_top", ".v_cp1_rounded_top", ".v_cp2_rounded_top"]
+marked_names = ["moving_packet_memory"]
+count = 11
 
 [implementation.route]
 seed = 4

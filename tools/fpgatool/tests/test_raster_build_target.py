@@ -16,6 +16,24 @@ import fpgatool
 
 
 class RasterBuildTargetTests(unittest.TestCase):
+    def test_actual_stage_includes_font_metrics_catalog(self):
+        project = ROOT.parent.parent / 'projects/raster-engine'
+        script = """from pathlib import Path
+import tempfile
+from unittest.mock import patch
+from fpga import tool
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    (root/'fpgatool.py').touch()
+    (root/'examples').mkdir()
+    with patch.object(tool, 'resolve_tool_root', return_value=root):
+        _, staged = tool.stage('metrics_test')
+    assert (staged/'scene-font-metrics.json').read_bytes() == (Path.cwd()/'scene-font-metrics.json').read_bytes()
+"""
+        subprocess.run([sys.executable, '-c', script], cwd=project, check=True)
+        recipe = targets.discover_recipes().resolve('raster-engine')
+        self.assertIn(project/'scene-font-metrics.json', recipe.inputs)
+
     def test_target_cli_accepts_named_recipe(self):
         args = fpgatool.parser().parse_args(['build', '--target', 'raster-engine'])
         self.assertEqual(args.target, 'raster-engine')
@@ -104,7 +122,12 @@ class RasterBuildTargetTests(unittest.TestCase):
                 self.assertTrue((build_root/'basys3'/name/'build-manifest.json').is_file())
                 log_path.write_text('prepared')
                 entries.append(entry)
-            def implement(tool, build, entry, seed, bitstream, *, buffer_bram_inputs, required_clocks, attempt):
+            def implement(tool, build, recipe, attempt, *, entry):
+                required_clocks = dict(recipe.acceptance.clocks)
+                seed = recipe.implementation.seed
+                bitstream = recipe.implementation.bitstream
+                buffer_bram_inputs = 'buffer-bram-inputs' in recipe.implementation.transforms
+                self.assertEqual(recipe.backend, 'fpgatool-openxc7')
                 self.assertEqual(required_clocks, {'clk_148p5': 148.5, 'clk_74p25': 74.25, 'jtag_drck': 12.0, 'jtag_update': 12.0})
                 self.assertEqual(seed, 4)
                 self.assertTrue(buffer_bram_inputs)
@@ -116,7 +139,7 @@ class RasterBuildTargetTests(unittest.TestCase):
             with mock.patch.object(fpgatool, 'BUILD_ROOT', build_root/'build'), mock.patch.object(targets, 'source_identity', return_value={'dirty': False, 'commit': 'test'}):
                 # Keep the fake preparation rooted at the configured BUILD_ROOT.
                 build_root = fpgatool.BUILD_ROOT
-                with mock.patch.object(fpgatool, 'run', side_effect=prepare) as run, mock.patch.object(implementation, 'run_raster_openxc7', side_effect=implement) as impl:
+                with mock.patch.object(fpgatool, 'run', side_effect=prepare) as run, mock.patch.object(implementation, 'run_generic_named', side_effect=implement) as impl:
                     args = argparse.Namespace(target='raster-engine', board='basys3')
                     first = targets.build_target(fpgatool, args)
                     second = targets.build_target(fpgatool, args)

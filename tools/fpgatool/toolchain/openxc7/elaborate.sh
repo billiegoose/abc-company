@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 6 ] || [ "$#" -gt 8 ]; then
-  echo "usage: elaborate.sh PIPELINEC_DIR SOURCE OUT_DIR CONSTRAINTS PART CHIPDB_NAME [--comb] [--vivado]" >&2
+  echo "usage: elaborate.sh PIPELINEC_DIR SOURCE OUT_DIR CONSTRAINTS PART CHIPDB_NAME [--comb] [--vivado|--fixed-only]" >&2
   exit 2
 fi
 
@@ -15,13 +15,18 @@ chipdb_name="$6"
 shift 6
 comb=false
 vivado=false
+fixed=false
 for option; do
   case "$option" in
     --comb) comb=true ;;
     --vivado) vivado=true ;;
+    --fixed-only) fixed=true ;;
     *) echo "unknown elaborate.sh option: $option" >&2; exit 2 ;;
   esac
 done
+if $fixed && { ! $comb || $vivado; }; then
+  echo "--fixed-only requires --comb OpenXC7" >&2; exit 2
+fi
 
 : "${FPGA_TOOL_PIPELINEC_PYTHON:?missing pinned PipelineC Python from Nix shell}"
 constraints="/workspace/$constraints_rel"
@@ -129,6 +134,21 @@ if s.count(old) != 1:
     raise SystemExit('Pinned final implementation boundary changed')
 p.write_text(s.replace(old, new, 1))
 PY_SPLIT
+# Fixed-only designs retain the original zero-added-clock (or explicitly fixed
+# latency) handoff without the preliminary characterization sweep. The same
+# final-top interception below applies to both elaboration modes.
+if $fixed; then
+  pipelinec_args+=(--no_synth)
+  cat >> "$pipelinec_driver" <<'PY_FIXED'
+
+if not (args.comb and args.no_synth and SYN.PIN_CONSTRAINTS_FILE):
+    raise SystemExit('Fixed elaboration contract changed')
+if comb_timing_params is None:
+    comb_timing_params = AUTO_PIPELINE.MultiMainTimingParams()
+    comb_timing_params.TimingParamsLookupTable = AUTO_PIPELINE.GET_ZERO_ADDED_CLKS_TIMING_PARAMS_LOOKUP(parser_state)
+SYN.GENERATE_FINAL_BITSTREAM(parser_state, comb_timing_params)
+PY_FIXED
+fi
 export PIPELINEC_OPEN_TOOLS_SEED=1
 "$FPGA_TOOL_PIPELINEC_PYTHON" "$pipelinec_driver" "${pipelinec_args[@]}"
 test -s "$out_dir/pipelinec/top/top_yosys.ys"

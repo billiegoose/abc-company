@@ -34,9 +34,7 @@ direct source can also select its reviewed recipe.
 
 The registered peripheral candidates are `fpgatool/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
-one. Named build dispatch now selects the adapter from the resolved recipe. The raster
-adapter preserves its existing mapping and pack gates. Generic board targets
-use an independent split implementation with final-route acceptance; simulation
+one. Named build dispatch now selects the adapter from the resolved recipe. All maintained OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
 for the command and evidence contract. No candidate is represented as newly
 qualified.
@@ -78,7 +76,7 @@ exactly one of:
 - `[design.prepare]`: `script` and `generated_entry`. The script must be an
   existing, non-symlink `.py` source inside the owning project and covered by
   `design.inputs`. The generated entry is a relative `.py` path pattern rooted
-  in build storage. The existing raster adapter inserts its unique attempt name
+  in build storage. The named build dispatcher inserts its unique attempt name
   between this path's parent and filename; no interpolation or shell expression
   is supported.
 
@@ -87,7 +85,7 @@ There is no recipe field that confers trust. Discovery, validation, listing and
 bulk enumeration must never execute them. `preparation_command(registry,
 selected, trusted=..., attempt=...)` returns argv only for an explicitly selected
 recipe and affirmative caller trust. It does not execute anything. The current
-legacy dispatcher grants trust only to the already reviewed canonical raster
+named dispatcher grants trust only to the already reviewed canonical raster
 recipe and exact existing preparation script/output contract. An alias resolves
 to that same recipe; another target cannot acquire trust by declaring the same
 backend. Future runners must establish their own explicit trust policy before
@@ -100,9 +98,8 @@ The v1 vocabulary reflects the current code, not hypothetical backend switches:
 
 | Backend | Kind | Implementation options |
 | --- | --- | --- |
-| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1); `implementation.timing_model = "pinned-default"` (default); no transforms. |
+| `fpgatool-openxc7` | board | `synthesis` (`auto-pipelined` or `explicit-registers`) and `bitstream` stem. Optional `[implementation.route] seed` (default 1); `implementation.timing_model` (`pinned-default` by default or `rfv2-corrected`); optional `fixed_elaboration` and ordered `transforms` with typed pass options. |
 | `fpgatool-vivado` | board | Basys 3 indicator profile, `synthesis` and `bitstream` stem. Blink uses its original explicit-register flow. The parity recipes run the pinned compiler with Vivado. |
-| `raster-openxc7` | board | Basys 3 only, `explicit-registers`, `bitstream`, `[implementation.route] seed` (positive integer), explicit `implementation.timing_model = "rfv2-corrected"`, optional `transforms = ["buffer-bram-inputs"]`. |
 | `fpgatool-hdl` | simulation | Compiled HDL simulation; no board implementation table. |
 | `fpgatool-python` | simulation | Native Python simulation; no board implementation table. |
 
@@ -111,11 +108,15 @@ values `parity-registers` and `parity-auto`. These run the common 100 MHz GHDL
 contract on the exact final RTL before packing. The recipe must use direct Basys
 3 source and the corresponding synthesis mode. See [Pypeline backend parity](pypeline-backend-parity.md).
 
-The raster profile retains its existing split implementation, corrected RFV2
-timing database, mapping/audit and pack scripts. These remain in the implementation
-adapter, not executable shell fragments in TOML. Do not apply that timing model
-globally or substitute it for Asgard's dedicated backend. Additional typed route
-options and profiles need implementation and validation together in future work.
+The maintained raster runtime selects the shared OpenXC7 backend with
+`fixed_elaboration = true`, seed 4, corrected RFV2 timing, and the ordered
+`pad-bram-data-lanes`, `normalize-xc7`, `buffer-bram-inputs` transforms.
+The padding pass takes explicit `names`, optional `marked_names`, and an
+exact `count` in `[implementation.padding]`; `buffer_parity = true` includes
+packed parity data lanes. The transforms are independent of target identity.
+See [OpenXC7 profiles](openxc7-profiles.md) for pass semantics and acceptance.
+No arbitrary shell fragments or executable plugin paths are accepted in TOML.
+Do not apply the corrected timing model globally or substitute it for Asgard's backend.
 
 `[acceptance]` requires `max_hold_violations = 0`, `require_device_id = true`,
 and an `[acceptance.clocks]` mapping from stable logical roles to positive
@@ -123,7 +124,7 @@ finite MHz values. Empty clocks require explicit `clock_free = true` and
 explicit-registers synthesis; the mapped netlist must contain only recognized
 stateless primitives. Such builds report setup/hold not applicable, not a
 zero-violation timing pass. Optional `checks` are typed structural gate IDs. The raster
-profile requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, `jtag_drck = 12.0`,
+recipe requires its existing `clk_148p5 = 148.5`, `clk_74p25 = 74.25`, `jtag_drck = 12.0`,
 `jtag_update = 12.0`, and `memory-pins` checks. The split implementation
 passes these four requirements into the independent pre-pack timing gate.
 JTAG roles match the stable `.drck` and `.update` report suffixes, each
@@ -133,10 +134,9 @@ all additional reported clocks must also meet setup, with zero hold failures.
 Historical direct experiment builds without a named recipe retain their
 original two-clock contract. BRAM buffering requires both `bram-transform-projection`
 and `bram-transform-retention`; neither may be declared without buffering. The
-generic profile resolves `board` through the Basys 3 input clock and transparent
+shared backend resolves `board` through the Basys 3 input clock and transparent
 clock buffers, `pixel` through the generated frequency-named pixel clock, and
-other roles through named mapped nets and transparent buffers. It rejects raster
-structural checks. Both named profiles require a completed final-route transcript,
+other roles through named mapped nets and transparent buffers. The reviewed raster `memory-pins` gate is scoped to the canonical runtime target. Named OpenXC7 builds require a completed final-route transcript,
 matching structured clock/critical-path evidence, modeled hold analysis and
 resource checks before packing. A route report is not a physical test.
 

@@ -30,7 +30,7 @@ def pad_memories(document):
         p = cell['parameters']
         c = cell['connections']
         width, size, nr, nw = (int(p[k], 2) for k in ('WIDTH', 'SIZE', 'RD_PORTS', 'WR_PORTS'))
-        if not width or not size or nr not in (1, 2) or nw != 1:
+        if not width or not size or nr not in (1, 2) or nw not in (0, 1):
             raise ValueError(f'{name}: unsupported memory shape')
         if any(int(p[k], 2) for k in ('RD_WIDE_CONTINUATION', 'WR_WIDE_CONTINUATION')):
             raise ValueError(f'{name}: wide ports unsupported')
@@ -55,7 +55,7 @@ def pad_memories(document):
         # Capture all logical values before modifying the cell.
         original = copy.deepcopy(cell)
         enable = c['WR_EN']
-        if len(enable) != width or any(b != enable[0] for b in enable):
+        if nw and (len(enable) != width or any(b != enable[0] for b in enable)):
             raise ValueError(f'{name}: partial-word write enable unsupported')
         c['WR_DATA'] = pad(c['WR_DATA'], nw, lambda j,k: '0')
         c['WR_EN'] = pad(enable, nw, lambda j,k: enable[j * width])
@@ -74,7 +74,7 @@ def pad_memories(document):
             projected['parameters'][key] = ''.join(reversed([v[j*physical+k] for j in range(words) for k in logical_positions]))
         if projected != original:
             raise ValueError(f'{name}: logical projection changed')
-        assert all(c['WR_DATA'][k] == '0' for k in padding_positions)
+        assert not nw or all(c['WR_DATA'][k] == '0' for k in padding_positions)
         report.append(dict(name=name, logical_width=width, padded_width=physical, size=size, read_ports=nr))
     if not report:
         raise ValueError('No explicitly marked block memories found')

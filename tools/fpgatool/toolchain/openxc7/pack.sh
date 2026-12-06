@@ -23,6 +23,11 @@ if 'set_property PULLUP true [get_ports QspiDQ1]' in Path(sys.argv[1]).read_text
         fasm.write_text(''.join(lines))
 PY
 db="$PRJXRAY_DB_DIR/artix7"
+# The Basys 3 database routes through the A50T equivalent package.
+if [ "$part" = xc7a35tcpg236-1 ]; then
+  cmp "$db/$part/package_pins.csv" "$db/xc7a50tcpg236-1/package_pins.csv"
+  cmp <(tail -n +3 "$db/$part/part.yaml") <(tail -n +3 "$db/xc7a50tcpg236-1/part.yaml")
+fi
 fasm2frames --part "$part" --db-root "$db" top.fasm > top.frames
 xc7frames2bit --part_file "$db/$part/part.yaml" --part_name "$part" \
   --frm_file top.frames --output_file top.bit

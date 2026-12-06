@@ -144,7 +144,7 @@ def main():
     manifest_path = source / "build-manifest.json"
     upstream = json.loads(manifest_path.read_text())
     if (upstream["target"] != "raster-engine/runtime"
-            or upstream["options"]["backend"] != "raster-openxc7"
+            or upstream["options"]["backend"] != "fpgatool-openxc7"
             or upstream["status"] not in {"succeeded", "failed"}
             or not any(stage["name"] == "elaborate" and stage["status"] == "passed"
                        for stage in upstream["stages"])):

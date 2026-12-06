@@ -11,7 +11,7 @@ import tomllib
 WORKSPACE = Path(__file__).resolve().parent.parent.parent
 TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
 OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
-BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'raster-openxc7', 'fpgatool-vivado'})
+BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'fpgatool-vivado'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
 CHECKS = frozenset({'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
 RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
@@ -121,6 +121,11 @@ class Implementation:
     transforms: tuple[str, ...]
     timing_model: str
     verify: str | None = None
+    padding_names: tuple[str, ...] = ()
+    padding_marked_names: tuple[str, ...] = ()
+    padding_count: int | None = None
+    buffer_parity: bool = False
+    fixed_elaboration: bool = False
 
 
 @dataclass(frozen=True)
@@ -184,37 +189,49 @@ class Recipe:
 
 
 def parse_implementation(raw, backend):
-    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms', 'timing_model', 'verify'))
+    data = table(raw, ('synthesis', 'bitstream'), ('route', 'transforms', 'timing_model', 'verify', 'padding', 'buffer_parity', 'fixed_elaboration'))
     synthesis = choice(data['synthesis'], {'auto-pipelined', 'explicit-registers'})
     bitstream = string(data['bitstream'])
     if not OUTPUT.fullmatch(bitstream):
         fail('bitstream must be a filename stem, not a path')
-    transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'buffer-bram-inputs'})))
+    transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs'})))
     timing_model = choice(data.get('timing_model', 'pinned-default'), {'pinned-default', 'rfv2-corrected'})
     seed = None
     verify = choice(data['verify'], {'parity-registers', 'parity-auto'}) if 'verify' in data else None
-    if verify and (backend == 'raster-openxc7' or timing_model != 'pinned-default' or
+    if verify and (transforms or timing_model != 'pinned-default' or
                    synthesis != ('explicit-registers' if verify == 'parity-registers' else 'auto-pipelined')):
         fail('parity verification requires the pinned default timing model and matching synthesis mode')
     if backend == 'fpgatool-vivado':
         if set(data) - {'synthesis', 'bitstream', 'verify'}:
             fail('Vivado uses its own route, transform and timing defaults')
-    elif backend == 'raster-openxc7':
-        if timing_model != 'rfv2-corrected':
-            fail('raster-openxc7 requires explicit rfv2-corrected timing_model')
-        if synthesis != 'explicit-registers':
-            fail('raster-openxc7 requires explicit-registers synthesis')
-        route = table(data.get('route'), ('seed',))
-        seed = integer(route['seed'], 1, 2**31 - 1)
     else:
         if timing_model == 'rfv2-corrected' and synthesis != 'explicit-registers':
             fail('rfv2-corrected generic implementation requires explicit-registers synthesis')
-        if 'transforms' in data:
-            fail('fpgatool-openxc7 does not expose transform options')
         if 'route' in data:
             route = table(data['route'], ('seed',))
             seed = integer(route['seed'], 1, 2**31 - 1)
-    return Implementation(synthesis, bitstream, seed, transforms, timing_model, verify)
+    order = ('pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs')
+    if transforms != tuple(name for name in order if name in transforms):
+        fail('transforms must follow pre-memory-map then post-map order')
+    if 'buffer-bram-inputs' in transforms and 'normalize-xc7' not in transforms:
+        fail('BRAM buffering requires normalize-xc7')
+    if ('pad-bram-data-lanes' in transforms) != ('padding' in data):
+        fail('padding transform requires explicit memory selection and count')
+    names, marked, count = (), (), None
+    if 'padding' in data:
+        padding = table(data['padding'], ('names', 'count'), ('marked_names',))
+        names = unique(array(padding['names'], string))
+        marked = unique(array(padding.get('marked_names', []), string))
+        count = integer(padding['count'], 1, 2**31 - 1)
+        if not names and not marked:
+            fail('padding requires at least one memory selector')
+    parity = boolean(data.get('buffer_parity', False))
+    if 'buffer_parity' in data and 'buffer-bram-inputs' not in transforms:
+        fail('buffer_parity requires BRAM buffering')
+    fixed = boolean(data.get('fixed_elaboration', False))
+    if fixed and (backend != 'fpgatool-openxc7' or synthesis != 'explicit-registers' or verify):
+        fail('fixed_elaboration requires unverified explicit-registers OpenXC7 synthesis')
+    return Implementation(synthesis, bitstream, seed, transforms, timing_model, verify, names, marked, count, parity, fixed)
 
 
 def parse_acceptance(raw, implementation):
@@ -237,7 +254,7 @@ def parse_acceptance(raw, implementation):
     transform_checks = {'bram-transform-projection', 'bram-transform-retention'}
     if ('buffer-bram-inputs' in implementation.transforms) != transform_checks.issubset(checks):
         fail('BRAM buffering requires both projection and retention checks')
-    if not implementation.transforms and transform_checks.intersection(checks):
+    if 'buffer-bram-inputs' not in implementation.transforms and transform_checks.intersection(checks):
         fail('BRAM transform checks require a BRAM transform')
     return Acceptance(0, True, tuple(sorted(clocks.items())), checks, clock_free)
 
@@ -341,14 +358,19 @@ def _read_recipe(path, workspace, owner, name, owner_root):
         if implementation.verify and (preparation is not None or board != 'basys3' or
                                       dict(acceptance.clocks) != {'board': 100.0}):
             fail('parity verification requires direct Basys 3 source and the single 100 MHz board clock')
-        if backend == 'raster-openxc7':
-            if preparation is None or 'memory-pins' not in acceptance.checks:
-                fail('raster-openxc7 requires preparation and memory-pins acceptance')
-            clocks = dict(acceptance.clocks)
-            if clocks != dict(RASTER_CLOCKS):
-                fail('raster-openxc7 requires pixel 148.5 MHz, renderer 74.25 MHz, JTAG DRCK 12 MHz and JTAG UPDATE 12 MHz clock roles')
-        elif acceptance.checks:
-            fail('fpgatool-openxc7 does not expose structural acceptance checks yet')
+        if backend == 'fpgatool-vivado' and acceptance.checks:
+            fail('Vivado does not expose OpenXC7 structural checks')
+        if 'memory-pins' in acceptance.checks and target_id != 'raster-engine/runtime':
+            fail('memory-pins is the reviewed raster runtime structural contract')
+        if target_id == 'raster-engine/runtime':
+            if (backend != 'fpgatool-openxc7' or preparation is None or
+                    'memory-pins' not in acceptance.checks or
+                    implementation.transforms != ('pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs') or
+                    not implementation.fixed_elaboration or not implementation.buffer_parity or implementation.timing_model != 'rfv2-corrected' or
+                    implementation.seed is None):
+                fail('raster runtime requires its reviewed preparation, transforms, corrected timing and memory-pins acceptance')
+            if dict(acceptance.clocks) != dict(RASTER_CLOCKS):
+                fail('raster runtime requires pixel 148.5 MHz, renderer 74.25 MHz, JTAG DRCK 12 MHz and JTAG UPDATE 12 MHz clock roles')
         if backend == 'fpgatool-openxc7' and implementation.timing_model == 'rfv2-corrected':
             if board != 'basys3' or acceptance.clock_free:
                 fail('corrected timing requires a clocked Basys 3 target')
