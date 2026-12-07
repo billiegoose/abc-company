@@ -79,6 +79,16 @@ def capacity_lease_path():
     return Path.home()/'.yardmaster/resources/abc-company/build-capacity.lock'
 
 
+def nix_execution_marker():
+    return capacity_lease_path().with_suffix('.nix-active.json')
+
+
+def require_no_unresolved_nix():
+    marker = nix_execution_marker()
+    if marker.exists() or marker.is_symlink():
+        raise ValueError(f'unresolved Nix execution; verify termination before recovery: {marker}')
+
+
 def read_capacity_owner(expected_sha256=None):
     """Read the cooperative lease snapshot and optionally check its identity."""
     if expected_sha256 is not None and (
@@ -113,6 +123,7 @@ class BuildReservation:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise ValueError('another build is using the shared compression scratch') from exc
+            require_no_unresolved_nix()
             read_capacity_owner(self.owner_sha256)
             yield lock.fileno()
 
@@ -129,6 +140,7 @@ class BuildReservation:
 
 def build_reservation(workspace, expected_sha256=None):
     """Capture the admitted worktree's peak allocation before starting a build."""
+    require_no_unresolved_nix()
     content, digest = read_capacity_owner(expected_sha256)
     record = json.loads(content)
     if (not isinstance(record, dict) or record.get('decision') != 'admitted'
