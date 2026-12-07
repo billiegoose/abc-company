@@ -148,21 +148,48 @@ class NixExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'own peak'):
             admission.check()
 
-    def test_cold_backing_bound_not_guest_net_growth(self):
+    def test_cold_bound_uses_quota_headroom_not_logical_disk_size(self):
+        self.mock('nix_execution.guest_available', return_value=50*GB)
         admission = self.admit()
         with self.assertRaisesRegex(ValueError, 'own peak'):
             admission.cold_bound('/guest/nix')
         admission = self.admit(5*GB)
         self.mock('nix_execution.guest_available', return_value=50*GB)
         bound, quota = admission.cold_bound('/guest/nix')
-        self.assertEqual(bound, 2*GB+nx.BACKING_MARGIN+nx.MARGIN)
+        self.assertEqual(bound, GB+nx.WRITE_MARGIN)
+        self.assertEqual(admission.write_margin, nx.WRITE_MARGIN)
         self.assertEqual(quota['project'], 42)
+
+    def test_cold_writer_stops_before_budget_and_reserve(self):
+        self.mock('nix_execution.guest_available', return_value=50*GB)
+        admission = self.admit(5*GB)
+        admission.cold_bound('/guest/nix')
+        self.allocation += 5*GB-nx.WRITE_MARGIN+1
+        with self.assertRaisesRegex(ValueError, 'own peak'):
+            admission.check()
+
+    def test_large_logical_disk_small_quota_admitted(self):
+        with self.backing.open('wb') as stream:
+            stream.truncate(100*1024**3)
+        self.mock('nix_execution.guest_available', return_value=50*GB)
+        admission = self.admit(5*GB)
+        bound, _ = admission.cold_bound('/guest/nix')
+        self.assertLess(bound, 5*GB)
+        admission.finish_writer()
+        self.assertEqual(admission.write_margin, nx.MARGIN)
+
+    def test_exhausted_inode_quota_denies_writer(self):
+        self.quota.return_value['used_inodes'] = self.quota.return_value['hard_inodes']
+        self.mock('nix_execution.guest_available', return_value=50*GB)
+        with self.assertRaisesRegex(ValueError, 'quota exhausted'):
+            self.admit(5*GB).cold_bound('/guest/nix')
 
     def fake_phases(self, cache='warm', fail=None):
         self.mock('nix_execution.provisioned_store', return_value=('pinned-image', '/guest/nix'))
         self.mock('nix_execution.guest_available', return_value=50*GB)
+        self.mock('nix_execution.machine', return_value=Mock())
         phases = []
-        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False):
+        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None):
             check()
             phases.append((phase, readonly, args))
             text = {'outputs': OUT+'\n', 'cache': cache+'\n',
@@ -170,6 +197,8 @@ class NixExecutionTests(unittest.TestCase):
                                            OUT: {'references': [DEP], 'narHash': 'sha256-test', 'narSize': 100},
                                            DEP: {'references': [], 'narHash': 'sha256-dep', 'narSize': 50}})}.get(phase, '')
             (attempt/(phase+'.log')).write_text(text)
+            if after_remove is not None:
+                after_remove()
             if phase == fail:
                 raise KeyboardInterrupt('test interruption')
         self.mock('nix_execution.execute_container', side_effect=execute)
@@ -221,7 +250,7 @@ class NixExecutionTests(unittest.TestCase):
 
     def test_protected_closure_excluded_even_if_reported_gc_dead(self):
         self.fake_phases()
-        attempt = nx.run_build(self.workspace, self.lease, DRV, GB, protect=True)
+        attempt = nx.run_build(self.workspace, self.lease, DRV, 5*GB, protect=True)
         unused = '/nix/store/' + 'd'*32 + '-unused'
         paths = [DRV, OUT, DEP, unused]
         self.assertEqual(nx.ordinary_store_candidates(paths, paths), [unused])
@@ -257,6 +286,30 @@ class NixExecutionTests(unittest.TestCase):
         self.assertTrue((attempt/'closure.log').is_file())
         with self.assertRaisesRegex(ValueError, 'ordinary eviction denied'):
             nx.ordinary_store_candidates([OUT], [OUT])
+
+    def test_unverified_writeback_keeps_marker(self):
+        self.mock('nix_execution.subprocess.run', return_value=Mock(returncode=0))
+        self.mock('nix_execution.monitor_bounded_command', return_value=Mock())
+        self.mock('nix_execution.remove_container', return_value=None)
+        self.mock('nix_execution.verify_absent', return_value=None)
+        def flush():
+            self.assertTrue(sp.nix_execution_marker().exists())
+            raise ValueError('sync failed')
+        with self.assertRaisesRegex(ValueError, 'sync failed'):
+            nx.execute_container('test-container', 'image', self.home, 'test', lambda: None,
+                                 1, 'nix', after_remove=flush)
+        self.assertTrue(sp.nix_execution_marker().exists())
+
+    def test_final_accounting_can_consume_stop_margin(self):
+        self.mock('nix_execution.guest_available', return_value=50*GB)
+        admission = self.admit(5*GB)
+        admission.cold_bound('/guest/nix')
+        self.allocation += 4*GB
+        with self.assertRaisesRegex(ValueError, 'own peak'):
+            admission.check()
+        admission.finish_writer()
+        self.assertEqual(admission.write_margin, nx.MARGIN)
+        self.assertEqual(admission.operation_growth, 4*GB)
 
     def test_failed_removal_blocks_all_reservations(self):
         self.mock('nix_execution.subprocess.run', return_value=Mock(returncode=0))
