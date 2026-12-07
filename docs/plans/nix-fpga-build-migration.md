@@ -69,9 +69,10 @@ constructors. Keep stage APIs independent of flake package names.
 
 A recipe is checked-in logical intent: stable ID, source closure, preparation
 adapter and parameters, platform/device, backend and strategy, synthesis and
-ordered transformations, constraints, clocks, implementation options, and
-qualification requirements. Modules merge defaults and reject unknown or
-incompatible inputs, conflicting pin/clock claims and invalid ownership.
+ordered transformations, constraints, clocks, implementation options,
+physical placement intent, and qualification requirements. Modules merge
+defaults and reject unknown or incompatible inputs, conflicting pin/clock
+claims and invalid ownership.
 Return a fully forced, deterministic plan before execution. Evaluation may
 read declared checked-in data and pinned inputs, but must not run target
 preparation, import generated build results (IFD), start containers, inspect
@@ -133,8 +134,10 @@ not bypass required implementation or recipe-specific pre-pack checks.
 Changing only route seed must reuse mapped outputs; changing a component's
 source invalidates that component and dependent link/implementation, not
 unrelated component synthesis. Changes to acceptance thresholds rerun gates,
-not mapping. #48's ordered raster transforms and corrected timing model,
-seed 4, explicit registers, fixed elaboration, padding parameters, parity
+not mapping. Physical placement intent enters the dependency graph at the
+earliest stage that actually consumes it (see below). #48's ordered raster
+transforms and corrected timing model, seed 4, explicit registers, fixed
+elaboration, padding parameters, parity
 buffering, memory audits and four clock roles must be preserved exactly from
 its merged recipe, not inferred from older documents. OpenXC7 modeled hold
 coverage and its narrow USER1 exception are not vendor timing signoff.
@@ -150,6 +153,8 @@ contract to UART, MMIO, CDC or multibit ports. #64 adds explicit semantics
 and negative tests; #65 projects wiring and constraints. Platform owns
 board/clock resources, components own interfaces and behavior, machine owns
 instances, interconnect/arbitration, selection and integration constraints.
+Components may also declare local placement intent without owning absolute
+device coordinates; the machine resolves that intent with platform policy.
 
 There are three independent capabilities:
 
@@ -180,6 +185,183 @@ reporting JSON alone is not a native checkpoint. Runtime partial
 reconfiguration, bitstream patching and arbitrary independently routed
 siblings are outside scope. #47's kitchen-sink prefixes are useful controls,
 not proof of independent synthesis or complete qualification.
+
+## Physical placement intent: proximity without absolute placement
+
+The December 6, 2026 ChatGPT discussion “Vivado Physical Placement Feature”
+identified a useful distinction: requiring logic to stay physically near
+other logic need not specify where on the device it must go. Make that an
+explicit part of the hardware composition architecture, rather than encoding
+ad hoc absolute coordinates in component source or relying on hierarchy to
+imply proximity. The placer should retain freedom to choose a legal origin
+and internal arrangement unless a more specific contract requires otherwise.
+
+### Semantics and proposed module interface
+
+Keep these independent constraint kinds; none implies any of the others:
+
+| Kind | Meaning |
+| --- | --- |
+| `proximity` | Members must fit within one bounded, movable footprint for a hard group, or preferentially fit for a soft group. No fixed origin or internal pattern; this is the intended high-level component abstraction. |
+| `relative` | Members have specified relative offsets and, where needed, BEL roles in a device-specific coordinate system. A rigid pattern with movable origin, not merely a maximum extent. |
+| `region` | Members are assigned to a specified legal area of the device; the area is anchored in device coordinates, but placements inside it remain free. |
+| `fixed` | A specific site/BEL (or board-required pin) is fixed; only use when physically necessary or explicitly requested. |
+
+A separate implementation strategy is strict physical continuation:
+exact prior placements, routing and configuration bits must be preserved.
+Even a hard proximity group or rigid relative macro does not preserve old
+routing, confer exclusive ownership of a region, or qualify an independently
+routed component. Placement and route preservation are distinct contracts.
+
+Reserve a typed `placement.groups` option for #64, with standalone target
+projection through #57. For example, an illustrative component declaration
+(not an implemented option in the root flake yet):
+
+```nix
+placement.groups.pixelPipeline = {
+  kind = "proximity";
+  members = [ "stage0" "stage1" "stage2" ]; # stable component-local roles
+  enforcement = "required";
+  footprint = {
+    coordinateSystem = "xc7-device-tile-v1";
+    maxWidth = 4;
+    maxHeight = 6;
+  };
+};
+```
+
+The illustrative numbers are not a qualified raster constraint. In v1,
+width/height mean the inclusive bounding-box spans of the final resolved
+member locations in one documented device grid: `max(x)-min(x)+1` and
+`max(y)-min(y)+1`. All required members must satisfy both bounds. A tile
+coordinate is not a slice coordinate; #64/#65 must define the exact grid,
+coordinate extraction and supported site types for each platform and
+backend. Do not compare incompatible coordinate systems or pretend a grid
+metric guarantees timing. Mixed resource groups must admit only realizable
+origins/arrangements on the heterogeneous device. No unconstrained fallback
+if a required footprint has no legal placement. Prefer unanchored groups
+rather than selecting one arbitrary permanent Pblock per component.
+
+Members refer to stable logical roles declared by the component, not raw
+Yosys/Vivado generated names, a heuristic name prefix, or all logic beneath
+an accidentally retained HDL hierarchy. Instance-qualified group IDs and
+role mappings prevent two copies of the same component from becoming one
+macro. Machine-level groups may span component interfaces when warranted.
+Platform owns the coordinate systems, legal sites and board reservations;
+component owns its local groups; machine owns cross-instance groups and
+integration/overlap policy. Groups are nonexclusive unless a separately
+expressed ownership rule says otherwise. Reject unknown/empty roles,
+invalid bounds, unsupported resource classes and inconsistent policies.
+Intersect hard requirements; do not let module merge priority silently
+weaken them. A group may be explicitly disabled or revised in the plan,
+never silently downgraded by a backend.
+
+### Backend projection and feasibility
+
+* Vivado 2024.2: Pblocks constrain an anchored area, not a freely moving
+  group; their soft/hard behavior must be set and verified explicitly. RPMs
+  use relative coordinates (RLOC and a set or `create_macro`/`update_macro`)
+  and can leave the origin movable; LOC and BEL fix placement at their
+  respective granularity. An RPM fixes a pattern and is therefore not a
+  general implementation of flexible bounded proximity. See AMD's
+  [UG903, Using Constraints (2024.2)](https://docs.amd.com/r/2024.2-English/ug903-vivado-using-constraints)
+  and [Assigning Relative Locations](https://docs.amd.com/r/2024.2-English/ug903-vivado-using-constraints/Assigning-Relative-Locations).
+  Investigate a native flexible group facility or a deterministic search
+  over legal footprint origins, using hard region constraints and allowing
+  internal placement freedom. Record the chosen origin if using that
+  adapter strategy; it is not part of the reusable component definition.
+* OpenXC7: Yosys synthesizes/maps, not places. It can preserve explicitly
+  selected identities or attributes as necessary but does not enforce
+  proximity. nextpnr has generic fixed BEL constraints, region machinery
+  (including the Python `createRectangularRegion`/`constrainCellToRegion`
+  interface where exposed), and architecture-dependent placement clusters
+  used for relative packing/placement. See upstream
+  [constraints](https://github.com/YosysHQ/nextpnr/blob/main/docs/constraints.md),
+  [netlist](https://github.com/YosysHQ/nextpnr/blob/main/docs/netlist.md) and
+  [architecture API](https://github.com/YosysHQ/nextpnr/blob/main/docs/archapi.md).
+  These are starting points, not evidence that the pinned patched XC7
+  Himbaechel backend exposes arbitrary user-defined RPMs or movable
+  flexible footprints today. Verify the exact pinned backend first:
+  region enforcement, pre/post-pack membership and architecture cluster
+  legality, including interactions with carry chains and LUT/FF packing.
+  Prefer a thin explicit constraint interface using existing placer and
+  architecture infrastructure over a new placement engine. If necessary,
+  evaluate deterministic region-origin search or a reviewed opt-in patch.
+  Do not change the production toolchain pin as part of the architecture.
+
+Each backend advertises tested capability per constraint kind, coordinate
+system, resource class and enforcement mode. An unsupported `required`
+request fails admission; a `preferred` request may use an explicitly
+recorded approximation or unsupported outcome, never masquerading as a
+satisfied hard constraint. A rigid approximation of a flexible request
+must be explicit because it reduces placement freedom. Region-search
+adapters must document their deterministic origin ordering, limits, seeds
+and failure reporting; timeout or exhausted search is not proof that no
+legal placement exists. A backend can initially remain unsupported while
+unconstrained targets continue to work. Do not claim that Yosys attributes
+or a successful nextpnr/Vivado process exit constitute placement evidence.
+
+### Stage dependencies, evidence and qualification
+
+Pure module evaluation resolves group definitions, instance-qualified role
+identities, enforcement and platform compatibility. Elaboration, mapping,
+transforms, linking and packing establish role-to-physical-cell lineage;
+record one-to-many transformations, merges and removal. For required groups,
+ambiguous/missing members or unsupported transformations fail closed unless
+an explicitly defined and reviewed role-resolution rule accounts for them.
+Do not globally turn off optimization to preserve names. If a group needs
+synthesis preservation or a packing constraint, only that necessary
+projection is an input to the affected stage. Changes to route-only bounds
+or origin preferences must reuse component maps; placement-driven PipelineC
+characterization or synthesis directives, when explicitly selected, must
+instead invalidate the affected earlier stage. Include the placement
+projection, tool/patch/device-grid identities and search policy in the
+appropriate derivation keys.
+
+Extend the stage ABI with `placement-intent.json` (normalized groups,
+role resolution and backend projection) and `placement-evidence.json`.
+Both are required when placement intent is requested and may be omitted
+for unconstrained designs. Bind both
+to the mapped/linked and final routed artifact identities in the stage and
+acceptance manifests. For each group record effective enforcement, members
+and lineage, actual site/BEL and grid coordinates, bounding box or relative
+offsets as appropriate, chosen origin if any, backend capability, conflicts,
+and pass/fail/unsupported result. Validate the final routed placement
+against the normalized request independently of the tool exit status;
+missing evidence or any hard violation prevents acceptance/packing. Soft
+outcomes remain visible in the attempt and reports. This audit does not
+replace resource, clock, hold, setup, or full-device timing acceptance.
+Reuse #49's structural/timing diagnostics for identifying candidates and
+assessing effects, never as a substitute for routed timing evidence.
+
+### Rollout and acceptance responsibilities
+
+* #57 reserves target-level typed intent/projection; #64 owns component and
+  machine group types, identity/merge validation and pure negative tests.
+  #65 generates normalized constraints and role mappings; #66/#67 retain
+  lineage through independent synthesis/linking. Keep this distinct from
+  exact physical ownership/grants under #68.
+* #52/#55 own OpenXC7 stage adapter hooks and placement reporting; #56 owns
+  acceptance integration. #62/#63 own the corresponding Vivado translation,
+  reporting and capability admission. Coordinate with #64/#65 when the
+  schema is implemented; no premature support claims. If the pinned XC7
+  backend needs a substantial patch, propose an explicitly scoped follow-up
+  for user review rather than silently expanding the production migration.
+* Before advertising a capability, run a small software-only fixture with
+  two independent instances of the same group, and a variant reserving or
+  occupying its former legal origin. Demonstrate distinct group membership,
+  relocation without source changes, satisfied bounds, reusable mapped
+  derivations for route-only intent, and unchanged functional/timing gates.
+  Test exact relative offsets separately, hard region versus soft preference,
+  impossible footprint, unsupported backend, missing/renamed/merged member,
+  and tampered final placement evidence. Use suitable homogeneous and mixed
+  resource cases, only advertising classes proven on the pinned backend.
+  No bitstream publication for failed hard cases. Retain baseline vs
+  constrained timing/resource evidence; a closer layout is not necessarily
+  faster. #61/#69–72 may adopt qualified groups based on measured need, not
+  by imposing arbitrary footprints on every component. #74 records support
+  limitations and remaining follow-ups; legacy unconstrained recipes are
+  unaffected and #73 remains gated on complete kitchen-sink qualification.
 
 ## Proprietary execution, attempts and physical boundary
 
@@ -234,6 +416,7 @@ No changes to other task branches or board state are needed here.
 | #18–20, #44, #46, #48 | Reuse provisioned Vivado, parity checks, shared backend stages and consolidated raster transforms. #51–56 own open-tool inputs and stage boundaries; #61 owns raster build migration; #62–63 own private execution integration. |
 | #21–22 (done), #23 (ready) | #23 owns promotion of the proven strict additive demonstration and its recipe/qualification evidence. #64–68 own general Nix composition and strict strategy. Coordinate the shared recipe/CLI changes with #23 before #60/#68; consume its successful evidence or explicit no-go, never duplicate the demo or relax gates. |
 | #47 (failed) | Reuse prefix source/evidence from its branch as reviewed comparative material; it is not an accepted replacement. #69–72 own new components and assembled qualification, #73 alone owns canonical alias cutover. |
+| #49 | Reuse advisory structural/timing diagnostics to identify proximity candidates and compare outcomes; never replace routed placement/timing acceptance. |
 | #34–39 | Host authorization, combined FPGA/camera resource broker and interactive human validation are existing infrastructure. No Nix-side parallel lease system. |
 
 Plan 6 sequencing (bottom-up implementation, top-down contract):
@@ -242,10 +425,10 @@ Plan 6 sequencing (bottom-up implementation, top-down contract):
 | --- | --- |
 | #51–53 | Pinned compiler/source packaging; location-independent stage scripts; host capacity adapter. Independent after #50. #51 owns any necessary nested flake change and synchronized root lock review. |
 | #54–56 | First elaboration → mapping/routing → acceptance/packing derivations and invalidation checks. #56 registers accepted bitstream exports. |
-| #57–59 | Typed target modules/registry, then peripheral/parity and video/raster/simulation recipe equivalence. Preserve canonical IDs and alias collision rules. |
+| #57–59 | Typed target modules/registry (including reserved placement intent), then peripheral/parity and video/raster/simulation recipe equivalence. Preserve canonical IDs and alias collision rules. |
 | #60–61 | CLI/attempt integration and maintained raster migration; use the merged #48 source and recipe. |
 | #62–63 | Private immutable Vivado identity and explicit execution boundary. |
-| #64–68 | Hardware contracts → generation/independent synthesis → linking → strict additive gating, using existing research. |
+| #64–68 | Hardware/placement contracts → generation/independent synthesis → linking → strict additive gating, using existing research and backend placement capability tests. |
 | #69–72 | Platform/user I/O, UART, video/mouse modules in parallel after linking; compose, validate reuse, run full qualification of the new kitchen sink. |
 | #73–74 | After #72 passes physical qualification, alias `fpgatool/kitchen-sink-demo` and existing command spellings to the one composed definition; preserve monolithic comparative source/evidence. Final coverage and retirement only after raster, Vivado and strict strategy integration. |
 
@@ -295,3 +478,16 @@ including negative contract cases. No check derivation was realized, no FPGA
 implementation or physical qualification was attempted, and neither nested
 flake was modified. Unknown-output warnings for the two custom FPGA
 attributes are expected.
+
+### #50 placement architecture review (2026-12-07)
+
+Added the requested physical proximity design from the December 6 discussion.
+This is a planned contract and capability qualification path, not a claim of
+new supported constraints. No flake exports, compiler pins or RTL are changed
+by this revision.
+
+Review validation: offline all-systems flake check (evaluation only), ABC
+machine plan evaluation, and root/nested package and development shell
+derivation identity comparisons for both Linux architectures all passed.
+Placement enforcement itself remains subject to the backend qualification
+requirements above.
