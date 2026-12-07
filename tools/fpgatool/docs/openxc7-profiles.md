@@ -129,3 +129,114 @@ identities, disconnected ports, incorrect port direction, and contradictory
 clock-free reports. The pinned final timing transcript remains the hold-verdict
 authority; connectivity validation does not turn arrival delays into hold slack.
 No fresh implementation or physical qualification was performed in this round.
+
+## Isolated native stage interface (#52)
+
+The four shared `toolchain/openxc7/*.sh` stage scripts retain their existing
+positional Podman ABI. Their additional `--isolated` mode is intended for
+independent native builders, including Nix derivations. Invoke the scripts by
+absolute path, from any working directory, with an explicit executable search
+path and optional Python dependency search path. The compiler interpreter must
+preserve the supplied PYTHONPATH (use the interpreter rather than a wrapper
+that replaces the import path).
+
+Each invocation requires `--scratch DIR --output DIR --tool-path PATH`.
+`--python-path PATH` supplies Python dependencies and design import directories
+where needed. Paths in the two search lists must be absolute. Scratch may exist
+but output must be a fresh directory with an existing parent. Neither may
+overlap the declared immutable inputs or tool implementation. The adapter
+uses a private working directory, HOME, TMPDIR and compiler cache. It ignores
+inherited configuration variables. The caller remains responsible for declaring
+and sandboxing the trusted tools and design source and for host capacity
+admission; this adapter is not a security sandbox for arbitrary design code.
+
+| Stage | Additional arguments |
+| --- | --- |
+| `elaborate.sh` | `--source-root DIR --source FILE --compiler DIR --python EXE --constraints XDC --part PART --chipdb FILE --xray-db DIR --ghdl-plugin FILE` |
+| `map.sh` | `--input ELABORATED --ghdl-plugin FILE --ghdl-prefix DIR` |
+| `route.sh` | `--input MAPPED --constraints XDC --part PART --chipdb FILE --xray-db DIR --seed INT` |
+| `pack.sh` | `--input ROUTED --constraints XDC --part PART --xray-db DIR` |
+
+Elaboration accepts `--comb`, `--fixed-only` (requires `--comb`), and
+`--prepatched` for a compiler already carrying the three board compatibility
+patches. The final-driver and final-implementation interception remain in the
+shared shell script. The pinned compiler uses whitespace-separated RTL file
+lists; the adapter uses a private temporary, whitespace-free alias for the native tool
+workspace and TMPDIR, defaulting to `/tmp` (`--alias-root DIR` overrides
+this). This also avoids Yosys/ABC whitespace-sensitive temporary filenames.
+Only the alias is created there; writable stage data stays in scratch. The final
+GHDL import and RTL inventory are converted to relative paths, preserving
+order. Mapping takes GHDL's prefix explicitly rather than sourcing a stale
+shell script. `--transforms JSON` selects the same ordered mapping passes as
+the positional interface. Route takes `--pin-audit` for the existing Basys 3
+A35T/A50T package-pin equivalence check.
+
+Every result has a `pipelinec/` subtree:
+
+- Elaborate: ordered `vhdl_files.txt` relative to `pipelinec/`, referenced RTL,
+  `top/top_yosys.ys` (run from `top/`), `clocks.py`, and available logs under
+  `reports/`. Caches and generated scratch-only scripts are not handoff inputs.
+- Map: `top/top.json`, selected transform products and diagnostic files,
+  `clocks.py`. The earlier RTL output is not modified or duplicated.
+- Route: `top/top.json`, `top/routed.json`, `top/timing.json`, `top/top.fasm`,
+  `clocks.py`, and the optional pin audit CSV. `route.log` at the result root
+  contains the full final routing transcript for the existing acceptance gate.
+- Pack: `top/top.frames`, `top/top.bit`, and the private mapped JSON/FASM copies;
+  the existing QSPI pull-up correction never changes the route result.
+
+No result directory is published on stage failure. Local publication uses a
+private sibling and rename. Nix builders should pass `--nix-output` to write
+only their designated `$out` after successful execution, with cleanup on copy
+failure and publication controlled by Nix. The output directory is not a
+qualification receipt: the later Nix stage constructors and acceptance gates
+must still bind the input identities, timing evidence, device verification and
+manifest. No change to the implementation profile, timing criteria, part
+selection, QSPI rules or existing transform algorithms is implied by this ABI.
+
+Host-only regression: `python3 -B -m unittest discover -s tests -p test_openxc7_stages.py -v` (from `tools/fpgatool`). The fixtures exercise all
+four stage entry points, arbitrary working directories and spaces, read-only
+inputs, failure before publication, Nix output mode and positional compatibility.
+
+### Qualification record (2026-12-07)
+
+- Host regression: 140 tests passed across the isolated stage fixtures,
+  transforms, OpenXC7 acceptance, raster build and timing acceptance, recipes,
+  Vivado backend, build manifest and fpgatool suites. All four shell scripts
+  passed `bash -n`; `git diff --check` passed.
+- Native software-only Blink smoke: pinned PipelineC `b5a81c9`, existing
+  offline OpenXC7 closure, Basys 3 A35T target, fixed elaboration and route
+  seed 4. The container root, source, compiler and Nix store were read-only;
+  scratch and outputs lived in a bounded 384 MiB tmpfs with a 2 GiB container
+  memory limit and networking disabled. No store provisioning or board access.
+- The isolated chain ran from an unrelated working directory with spaces in
+  scratch and output paths. Initial native mapping exposed an ABC limitation
+  with whitespace in TMPDIR; the shared private workspace alias corrected it.
+  The complete isolated and positional chains subsequently passed. Both final
+  route transcripts reported 238.66 MHz against 100 MHz and normal completion.
+- Canonical configuration frames compared byte-for-byte equal, SHA-256
+  `0b353b5daf88bc76faa649d6c31fe5dd642999a97423e30b364cbfb576587cf4`.
+  One isolated packed bitstream had SHA-256
+  `d11f3dd45f320ec2cf0e03a9f5b43f6fe18c2c782f17a1992561ffd6faa5fdc1`.
+  Temporary native artifacts were discarded with the container. This is stage
+  interoperability and configuration-equivalence evidence, not a fresh full
+  raster build, Nix derivation realization, or physical qualification receipt.
+
+Review round 1: the disposable XC7 `OPEN_TOOLS.py` overlay now shell-quotes
+both the complete Yosys executable pathname and `GHDL_PREFIX` in the pinned
+characterization/final shell template. The original compiler remains unchanged;
+the overlay checks the expected template before applying the replacement,
+including when the compiler is supplied prepatched. The focused host fixture
+executes a generated characterization shell with both paths containing spaces
+and checks the actual GHDL environment, plugin and immutable compiler contents.
+Its log redirection uses the equivalent portable syntax for the host Bash.
+
+A second native offline Blink run used the same read-only container and bounded
+scratch arrangement as above, with executable wrappers for Yosys, GHDL and
+nextpnr under `/tmp/toolchain with spaces/bin` and a GHDL library symlink under
+that installation's `lib/ghdl`. Unlike the fixed-only smoke, `--comb` without
+`--fixed-only` executed the preliminary timing sweep and produced the nonempty
+`open_tools_2d577425.log` characterization report. Elaboration, mapping, routing
+and packing all passed; final route timing was 238.66 MHz at a 100 MHz target,
+and canonical frames again had SHA-256
+`0b353b5daf88bc76faa649d6c31fe5dd642999a97423e30b364cbfb576587cf4`.
+No physical board access or persistent toolchain changes were made.

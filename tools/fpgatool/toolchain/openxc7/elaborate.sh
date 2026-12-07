@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+stage_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [ "${1:-}" = --isolated ]; then
+  shift
+  exec python3 -I "$stage_dir/stage.py" elaborate "$@"
+fi
 
 if [ "$#" -lt 6 ] || [ "$#" -gt 8 ]; then
   echo "usage: elaborate.sh PIPELINEC_DIR SOURCE OUT_DIR CONSTRAINTS PART CHIPDB_NAME [--comb] [--vivado|--fixed-only]" >&2
@@ -29,7 +34,8 @@ if $fixed && { ! $comb || $vivado; }; then
 fi
 
 : "${FPGA_TOOL_PIPELINEC_PYTHON:?missing pinned PipelineC Python from Nix shell}"
-constraints="/workspace/$constraints_rel"
+constraints="${FPGA_STAGE_SOURCE_ROOT:-/workspace}/$constraints_rel"
+[[ "$constraints_rel" != /* ]] || constraints="$constraints_rel"
 
 [ -f "$source_file" ] || { echo "design not found: $source_file" >&2; exit 1; }
 [ -f "$constraints" ] || { echo "constraints not found: $constraints" >&2; exit 1; }
@@ -57,16 +63,19 @@ mkdir -p "$compat_dir/src"
 # copy beside the patched modules as well.
 for module in pypeline.py PY_TO_LOGIC.py OPEN_TOOLS.py pypeline_sim.py AUTO_PIPELINE.py; do
   cp "$pipelinec_dir/src/$module" "$compat_dir/src/$module"
+  chmod u+w "$compat_dir/src/$module"
 done
 # Expose PipelineC's existing asynchronous-wire support to Pypeline and
 # accept clock primitives with no register-to-register characterization path.
 # Apply to disposable module copies; never modify the pinned checkout.
-patch --batch --forward -p1 -d "$compat_dir" < /workspace/toolchain/patches/pypeline-native-clock-wires.patch
+if [ "${FPGA_STAGE_PREPATCHED:-0}" != 1 ]; then
+patch --batch --forward -p1 -d "$compat_dir" < "$stage_dir/../patches/"pypeline-native-clock-wires.patch
 # Keep synthetic BoolOp truthiness comparisons distinct from real comparisons
 # that occupy the same source span.
-patch --batch --forward -p1 -d "$compat_dir" < /workspace/toolchain/patches/pypeline-boolop-instance-names.patch
+patch --batch --forward -p1 -d "$compat_dir" < "$stage_dir/../patches/"pypeline-boolop-instance-names.patch
 # Keep throughput-sweep snapshots from duplicating the compiled logic graph.
-patch --batch --forward -p1 -d "$compat_dir" < /workspace/toolchain/patches/pipelinec-timing-snapshot-memory.patch
+patch --batch --forward -p1 -d "$compat_dir" < "$stage_dir/../patches/"pipelinec-timing-snapshot-memory.patch
+fi
 export PYTHONPATH="$compat_dir/src:$pipelinec_dir/src:$pipelinec_dir/include/pypeline${PYTHONPATH:+:$PYTHONPATH}"
 
 # PipelineC currently treats @final(syn) as one-shot even though a --comb
@@ -76,6 +85,8 @@ export PYTHONPATH="$compat_dir/src:$pipelinec_dir/src:$pipelinec_dir/include/pyp
 # checkout read-only: patch only a per-build driver copy.
 pipelinec_driver="$out_dir/pipelinec-driver.py"
 cp "$pipelinec_dir/src/pipelinec" "$pipelinec_driver"
+chmod u+w "$pipelinec_driver"
+export PYTHONDONTWRITEBYTECODE=1
 "$FPGA_TOOL_PIPELINEC_PYTHON" - "$pipelinec_driver" "$vivado" <<'PYDRIVER'
 import sys
 from pathlib import Path
@@ -106,9 +117,12 @@ if $comb; then
 fi
 
 if $vivado; then
-  export PATH="/workspace/toolchain/vivado/bin:$PATH"
+  export PATH="$stage_dir/../vivado/bin:$PATH"
   cp "$pipelinec_dir/src/VIVADO.py" "$compat_dir/src/"
-  patch --batch --forward -p1 -d "$compat_dir" < /workspace/toolchain/patches/pipelinec-vivado-local-threads.patch
+  chmod u+w "$compat_dir/src/VIVADO.py"
+  if [ "${FPGA_STAGE_PREPATCHED:-0}" != 1 ]; then
+    patch --batch --forward -p1 -d "$compat_dir" < "$stage_dir/../patches/"pipelinec-vivado-local-threads.patch
+  fi
   if $comb; then
     pipelinec_args+=(--no_synth)
   fi
@@ -132,6 +146,15 @@ old = '        C_TO_LOGIC.GET_SHELL_CMD_OUTPUT(syn_imp_bash_cmd, cwd=output_dire
 new = '        if xc7_final_top:\n            print("Final synthesis inputs generated; stopping before implementation.", flush=True)\n            raise SystemExit(0)\n' + old
 if s.count(old) != 1:
     raise SystemExit('Pinned final implementation boundary changed')
+s = s.replace(old, new, 1)
+# The pinned XC7 characterization template already quotes the plugin, script,
+# nextpnr executable and database paths. Quote the two remaining tool paths
+# at shell generation time (not their Python values, which are also used for
+# filesystem probes). Match the XC7 branch precisely and fail closed on drift.
+old = 'set -e\nexport GHDL_PREFIX="""\n                    + GHDL_PREFIX\n                    + f"""\n# Elab+Syn (json is output)\n{YOSYS_BIN_PATH}/yosys'
+new = 'set -e\nexport GHDL_PREFIX="""\n                    + shlex.quote(GHDL_PREFIX)\n                    + f"""\n# Elab+Syn (json is output)\n{shlex.quote(os.path.join(YOSYS_BIN_PATH, YOSYS_EXE))}'
+if s.count(old) != 1:
+    raise SystemExit('Pinned XC7 characterization shell template changed')
 p.write_text(s.replace(old, new, 1))
 PY_SPLIT
 # Fixed-only designs retain the original zero-added-clock (or explicitly fixed

@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
+stage_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [ "${1:-}" = --isolated ]; then
+  shift
+  exec python3 -I "$stage_dir/stage.py" map "$@"
+fi
 cd "$1/pipelinec/top"
-source <(grep '^export GHDL_PREFIX=' top.sh)
-passes=/workspace/toolchain/openxc7/transforms.py
+if [ "${FPGA_STAGE_ISOLATED:-0}" != 1 ]; then
+  ghdl_export=$(grep '^export GHDL_PREFIX=' top.sh)
+  eval "$ghdl_export"
+fi
+passes="$stage_dir/transforms.py"
 if [ "$#" -eq 2 ] && python3 -c 'import json,sys; sys.exit("pad-bram-data-lanes" not in json.loads(sys.argv[1])["transforms"])' "$2"; then
   python3 "$passes" coarse "$PWD" "$2"
   yosys -Q -T -m "$PYPELINEC_YOSYS_GHDL_PLUGIN" -s fixed-coarse.ys > fixed-coarse.log 2>&1
