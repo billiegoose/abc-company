@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+stage_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [ "${1:-}" = --isolated ]; then
+  shift
+  exec python3 -I "$stage_dir/stage.py" pack "$@"
+fi
 build="$1"
-constraints="/workspace/$2"
+constraints="${FPGA_STAGE_SOURCE_ROOT:-/workspace}/$2"
+[[ "$2" != /* ]] || constraints="$2"
 part="$3"
 cd "$build/pipelinec/top"
 # Preserve the existing Basys 3 QSPI DQ1 pull-up compatibility contract.
@@ -31,3 +37,4 @@ fi
 fasm2frames --part "$part" --db-root "$db" top.fasm > top.frames
 xc7frames2bit --part_file "$db/$part/part.yaml" --part_name "$part" \
   --frm_file top.frames --output_file top.bit
+test -s top.frames && test -s top.bit
