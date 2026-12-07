@@ -146,6 +146,15 @@ old = '        C_TO_LOGIC.GET_SHELL_CMD_OUTPUT(syn_imp_bash_cmd, cwd=output_dire
 new = '        if xc7_final_top:\n            print("Final synthesis inputs generated; stopping before implementation.", flush=True)\n            raise SystemExit(0)\n' + old
 if s.count(old) != 1:
     raise SystemExit('Pinned final implementation boundary changed')
+s = s.replace(old, new, 1)
+# The pinned XC7 characterization template already quotes the plugin, script,
+# nextpnr executable and database paths. Quote the two remaining tool paths
+# at shell generation time (not their Python values, which are also used for
+# filesystem probes). Match the XC7 branch precisely and fail closed on drift.
+old = 'set -e\nexport GHDL_PREFIX="""\n                    + GHDL_PREFIX\n                    + f"""\n# Elab+Syn (json is output)\n{YOSYS_BIN_PATH}/yosys'
+new = 'set -e\nexport GHDL_PREFIX="""\n                    + shlex.quote(GHDL_PREFIX)\n                    + f"""\n# Elab+Syn (json is output)\n{shlex.quote(os.path.join(YOSYS_BIN_PATH, YOSYS_EXE))}'
+if s.count(old) != 1:
+    raise SystemExit('Pinned XC7 characterization shell template changed')
 p.write_text(s.replace(old, new, 1))
 PY_SPLIT
 # Fixed-only designs retain the original zero-added-clock (or explicitly fixed

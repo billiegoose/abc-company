@@ -220,3 +220,23 @@ inputs, failure before publication, Nix output mode and positional compatibility
   Temporary native artifacts were discarded with the container. This is stage
   interoperability and configuration-equivalence evidence, not a fresh full
   raster build, Nix derivation realization, or physical qualification receipt.
+
+Review round 1: the disposable XC7 `OPEN_TOOLS.py` overlay now shell-quotes
+both the complete Yosys executable pathname and `GHDL_PREFIX` in the pinned
+characterization/final shell template. The original compiler remains unchanged;
+the overlay checks the expected template before applying the replacement,
+including when the compiler is supplied prepatched. The focused host fixture
+executes a generated characterization shell with both paths containing spaces
+and checks the actual GHDL environment, plugin and immutable compiler contents.
+Its log redirection uses the equivalent portable syntax for the host Bash.
+
+A second native offline Blink run used the same read-only container and bounded
+scratch arrangement as above, with executable wrappers for Yosys, GHDL and
+nextpnr under `/tmp/toolchain with spaces/bin` and a GHDL library symlink under
+that installation's `lib/ghdl`. Unlike the fixed-only smoke, `--comb` without
+`--fixed-only` executed the preliminary timing sweep and produced the nonempty
+`open_tools_2d577425.log` characterization report. Elaboration, mapping, routing
+and packing all passed; final route timing was 238.66 MHz at a 100 MHz target,
+and canonical frames again had SHA-256
+`0b353b5daf88bc76faa649d6c31fe5dd642999a97423e30b364cbfb576587cf4`.
+No physical board access or persistent toolchain changes were made.

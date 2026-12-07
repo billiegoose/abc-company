@@ -39,14 +39,54 @@ class IsolatedStages(unittest.TestCase):
         self.chipdb.write_bytes(b'chipdb')
         self.plugin = self.root/'ghdl plugin.so'
         self.plugin.touch()
-        self.ghdl = self.root/'ghdl prefix'
-        self.ghdl.mkdir()
+        self.ghdl = self.root/'lib/ghdl'
+        self.ghdl.mkdir(parents=True)
         self.compiler = self.root/'compiler tree'
         src = self.compiler/'src'
         src.mkdir(parents=True)
         for name in ('pypeline.py', 'PY_TO_LOGIC.py', 'pypeline_sim.py', 'AUTO_PIPELINE.py'):
             (src/name).write_text('# prepatched fixture\n')
-        (src/'OPEN_TOOLS.py').write_text('        C_TO_LOGIC.GET_SHELL_CMD_OUTPUT(syn_imp_bash_cmd, cwd=output_directory)\n')
+        # Retain the pinned XC7 shell template verbatim at the patch boundary;
+        # the fixture executes it using a portable equivalent redirection.
+        (src/'OPEN_TOOLS.py').write_text('''import os, shlex, shutil, subprocess
+from pathlib import Path
+YOSYS_EXE = "yosys"
+YOSYS_BIN_PATH = os.path.dirname(shutil.which(YOSYS_EXE))
+GHDL_PREFIX = os.path.abspath(os.path.dirname(shutil.which("ghdl")) + "/../lib/ghdl")
+class C_TO_LOGIC:
+    @staticmethod
+    def GET_SHELL_CMD_OUTPUT(command, cwd):
+        subprocess.run(command, shell=True, cwd=cwd, check=True)
+
+def characterize(output_directory):
+    xc7_final_top = False
+    output_directory.mkdir()
+    (output_directory/'top.vhd').write_text('entity top is end;')
+    (output_directory/'top_yosys.ys').write_text('ghdl --std=08 -frelaxed top.vhd -e top\\n')
+    m_ghdl = '-m ' + shlex.quote(os.environ['PYPELINEC_YOSYS_GHDL_PLUGIN'])
+    yosys_script_arg = '-s ' + shlex.quote(str(output_directory/'top_yosys.ys'))
+    log_file_name = 'characterization.log'
+    sh_file = 'characterization.sh'
+    if True:
+        if True:
+            if True:
+                f = (output_directory/sh_file).open('w')
+                f.write(
+                    """
+#!/usr/bin/env bash
+set -e
+export GHDL_PREFIX="""
+                    + GHDL_PREFIX
+                    + f"""
+# Elab+Syn (json is output)
+{YOSYS_BIN_PATH}/yosys {m_ghdl} {yosys_script_arg} >> {shlex.quote(log_file_name)} 2>&1
+"""
+                )
+                f.close()
+        syn_imp_bash_cmd = "bash " + sh_file
+        C_TO_LOGIC.GET_SHELL_CMD_OUTPUT(syn_imp_bash_cmd, cwd=output_directory)
+    assert (output_directory/'top.json').is_file()
+''')
         (src/'pipelinec').write_text('''import os, sys
 from pathlib import Path
 # if _syn_final_hooks_ran or not src_file.endswith(".py"):
@@ -58,6 +98,9 @@ assert os.environ['OPENXC7_CHIPDB'].endswith('xc7a35tcpg236.bin')
 assert 'POISON' not in os.environ
 assert os.environ['PYTHONDONTWRITEBYTECODE'] == '1'
 assert Path(os.environ['PYPELINEC_CACHE_DIR']).parent == out.parent
+if '--no_synth' not in a:
+    import OPEN_TOOLS
+    OPEN_TOOLS.characterize(out/'characterization')
 (out/'top').mkdir()
 (out/'top/top.vhd').write_text('entity top is end;')
 (out/'vhdl_files.txt').write_text(str(out/'top/top.vhd')+' ')
@@ -65,10 +108,15 @@ assert Path(os.environ['PYPELINEC_CACHE_DIR']).parent == out.parent
 (out/'top/top.sh').write_text('exit 99\\n')
 (out/'clocks.py').write_text('ctx.addClock("clk", 100.0)\\n')
 ''')
+        self.tool('ghdl', 'pass\n')
         self.tool('yosys', '''import json, os, sys
 from pathlib import Path
 assert 'POISON' not in os.environ
 assert Path(os.environ['GHDL_PREFIX']).is_dir()
+if Path.cwd().name == 'characterization':
+    import shutil
+    assert Path(os.environ['GHDL_PREFIX']) == Path(shutil.which('ghdl')).parent.parent/'lib/ghdl'
+    print('characterization executed with exact GHDL_PREFIX and plugin path')
 assert not any(c.isspace() for c in os.environ['TMPDIR'])
 assert Path(os.environ['TMPDIR']).is_dir()
 assert Path(sys.argv[sys.argv.index('-m')+1]).is_file()
@@ -193,6 +241,14 @@ Path(sys.argv[sys.argv.index('--output_file')+1]).write_bytes(b'bitstream')
         self.stage('map', mapped, '--input', str(elab), '--ghdl-prefix', str(self.ghdl), '--ghdl-plugin', str(self.plugin), '--nix-output', '--transforms', json.dumps({'transforms': []}))
         self.assertTrue((mapped/'pipelinec/top/top.json').is_file())
         self.assertFalse((mapped/'pipelinec/top/top.vhd').exists())
+
+    def test_characterization_with_spaced_tool_installation(self):
+        output = self.root/'characterization output'
+        before = self.snapshot(self.compiler)
+        self.elaborate(output)
+        log = output/'pipelinec/reports/characterization/characterization.log'
+        self.assertIn('characterization executed with exact GHDL_PREFIX and plugin path', log.read_text())
+        self.assertEqual(self.snapshot(self.compiler), before)
 
     def test_reject_overlap_and_existing_output(self):
         elab = self.root/'elab'
