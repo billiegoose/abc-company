@@ -61,3 +61,40 @@ limit. No prepared package was realized; no FPGA build was started. The
 runtime compatibility run above used the pinned source and exact cached Linux
 interpreter/tools, not the new wrapper. Full derivation realization remains
 an explicit qualification gate before the production stage graph consumes it.
+
+
+## Resumed qualification — complete
+
+The initial storage-inventory blocker was resolved without allocating another
+persistent store or changing shared toolchain state. The existing Linux Nix
+2.35.2 container was run with networking disabled, a read-only mount of the
+existing Linux Nix store, a private copied SQLite store database, and a bounded
+RAM-backed overlay for new store objects and build scratch. The exact locked
+source NARs were imported from the host. The privileged mount operation was
+confined to the disposable container; Nix sandboxing was disabled inside that
+container. No substitute downloads or toolchain rebuilds were required.
+
+All three compiler profiles, both reusable compiler environments, and the
+compiler compatibility check realized successfully on x86_64-linux. A repeat
+realization used a corrected dry-run allowlist and private RAM-backed build
+directory; the dry-run listed only the expected new compiler derivations.
+The check ran all 11 existing compiler regression tests through the actual
+Nix simulation wrapper, without skips, in 49.591 seconds (first successful
+realization: 54.837 seconds).
+
+The realized board wrapper rejected invocation without PYPELINEC_CACHE_DIR.
+With a private cache, its compiler imports resolved inside the prepared board
+compiler tree, and the Basys 3 chipdb, Project X-Ray database, nextpnr-xilinx
+executable and GHDL plugin were verified. Representative realized paths:
+
+- Board compiler: `/nix/store/y3a18dwajbblxf3418wz8q8mslah3nkh-pipelinec-board-b5a81c92f22a`
+- Vivado compiler: `/nix/store/n8li4p155nb9ycaa3z5cqgc7xbj7rfh3-pipelinec-vivado-b5a81c92f22a`
+- Board environment: `/nix/store/d93v0idqzicshsm69kg9kwz5fs2yx4hf-pipelinec-board-environment`
+- Compatibility check: `/nix/store/77l4rasazmbdgxsrszscs9899hwsa473-pipelinec-compatibility-check`
+
+These paths are qualification identities, not promises of retained outputs:
+the disposable overlay was removed when the container exited. The original
+shared store was mounted read-only. The aarch64-linux interface was evaluated
+but not realized on that architecture. No Vivado executable, synthesis,
+place-and-route, or physical board qualification was required or performed.
+The remaining stage integration is downstream work, not a task #51 blocker.
