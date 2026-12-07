@@ -1,0 +1,16 @@
+{ lib, pkgs }:
+let
+  plans = (import ../machines { inherit lib; }).additiveFixture;
+  expected = builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
+  nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
+  root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
+  compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
+  pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
+in {
+  architecture = assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
+    assert plans.ABC.ownership == expected;
+    assert compositionTests == "additive composition tests passed";
+    pkgs.runCommand "fpga-architecture-check" {} ''
+      printf '%s\n' 'reviewed toolchain pins and composition assertions passed' > "$out"
+    '';
+}
