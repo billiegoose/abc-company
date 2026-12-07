@@ -324,10 +324,11 @@ def capacity_guard(owner_sha256):
 
     This is not automatic host-wide accounting or a grant of a reservation.
     """
-    from storage_policy import load_policy, read_capacity_owner
+    from storage_policy import load_policy, read_capacity_owner, require_no_unresolved_nix
     require(isinstance(owner_sha256, str),
             'supply the SHA-256 of the operator-held, capacity-admitted owner.txt')
     try:
+        require_no_unresolved_nix()
         read_capacity_owner(owner_sha256)
     except (OSError, ValueError) as exc:
         raise QualificationError(str(exc)) from exc

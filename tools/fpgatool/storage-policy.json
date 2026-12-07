@@ -23,6 +23,7 @@
     "shared_evidence": {
       "path_base": "$HOME/.local/share/abc-company/fpga",
       "protected_roots": [
+        "evidence/nix",
         "task21/round2.71orYxuc/partitioned.dcp",
         "task21/partitioned.Uan34Rhu/partitioned.log",
         "task22/prebound.9N3wXAXv/prepared-a/routed.dcp",

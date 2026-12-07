@@ -129,3 +129,107 @@ build passed and transparently compressed four JSON netlists. They occupied
 counts and SHA-256 digests. The contention test also confirmed that a second
 direct-source build cannot enter the occupied output directory during
 compression.
+
+## Nix stage execution and lifecycle (#53)
+
+`python3 tools/fpgatool/nix_execution.py DRV --capacity-owner-sha256 SHA
+--peak-bytes P [--seconds 900] [--protect]` is the host boundary for an already
+instantiated, trusted Linux derivation in the existing `fpgatool-nix` Podman
+volume. Evaluation/instantiation that can allocate store paths requires its own
+admission; this command deliberately does not evaluate flakes, fetch inputs,
+start a stopped VM, pull images, create volumes, use a remote builder or run GC.
+All outputs of the exact `.drv` are requested. Use the pinned image from
+`toolchain.lock.toml`. No physical resource is accessed.
+
+The capacity owner supplies the complete, fresh host-wide inventory in the
+existing admitted `owner.txt`, not a second lease or cache budget. In addition
+to the existing `decision`, `workspace`, `host_available_bytes` and `peak_bytes`,
+record the integer `protected_bytes`, `retained_and_cache_bytes`,
+`additional_retained_bytes`, `podman_backing_bytes`, the canonical
+`podman_backing_path`, `accounting_complete: true`, and
+`podman_includes_guest_nix: true`. The backing allocation is a component of
+`retained_and_cache_bytes`, not an extra charge. Include host Nix, all worktree
+and shared caches/evidence separately where not contained in that backing.
+All growth is conservatively charged as retained; no speculative reclamation
+or reuse of a high-water allocation is credited. The invocation peak is a
+separate upper bound within the lease. The shared scratch lock serializes
+adapter invocations and the existing compressor.
+
+The adapter uses read-only closure probes to distinguish a warm invocation
+from a missing/unverified output. A cold realization additionally requires
+an enforced, dedicated XFS project block **and inode** quota covering the
+complete existing guest Nix volume, a fixed-size raw Podman backing image,
+verified absence of host APFS snapshots, and a reservation covering its entire
+logical capacity plus backing overhead and diagnostic margin. The raw-image
+bound deliberately does not credit sparse holes, net guest growth, or projected
+cleanup. Do not create snapshots, clones, resize the VM, change quotas, or run
+other storage-intensive operations during the lease. An unrecognized backing
+format, quota report or snapshot state denies the writer. The adapter does not
+provision quotas or alter the host or guest filesystem configuration.
+
+On the inspected MacBook (rechecked December 7) the existing raw disk is 107,374,182,400 logical
+bytes with approximately 38.45 GB allocated and approximately 46.85 GB host space free; the XFS filesystem has project
+quota enforcement enabled but the Nix volume has project ID zero (no dedicated
+quota). This means real cold realization is **not admitted** under the current
+110.37 GB combined cap and current free space. Mocked cold-path tests are not a
+qualification of a writable host configuration. A tighter independently
+verified host allocation boundary and guest quota provisioning are required
+before cold realization is practical here. The host Data volume has no APFS
+quota; no new quota, store, VM, or filesystem was provisioned by #53. Do not bypass the check by using a
+second store, removing snapshots, raising the cap, or asserting an unverified
+smaller peak. Warm probes use the existing store read-only. The only other writable operation
+is the fixed root-registration script, which performs no realization or arbitrary
+command execution and creates at most 257 direct links plus two directories.
+
+Each phase uses a uniquely named, offline, time-limited Podman container,
+with an overall attempt deadline (plus bounded setup and cleanup),
+read-only root filesystem, bounded memory, process count, temporary mounts and console, and no
+remote builder or automatic GC. The host records derivation, outputs, image,
+volume, derivation and output closure NAR hashes, sizes, references, closure report SHA-256, and capacity observations in a unique attempt.
+Interruptions and failed commands retain their diagnostic logs and manifest.
+The stable sibling `build-capacity.nix-active.json` is created before container
+creation. A lost create acknowledgement or unverified removal leaves this
+marker in place; it blocks subsequent shared `build_reservation` and scratch
+lock admissions. Retain the capacity lease and do not start other legacy
+operations while this marker exists. Recovery requires the operator to verify
+that the named container, all its children and pending Podman API operations
+have terminated, reconcile capacity and diagnostics, and explicitly remove the
+exact marker while holding the shared scratch lock. Absence at a single point
+in time after a lost create response is insufficient. Never expire the marker
+by age or automatically release the lease.
+
+### Nix evidence and eviction
+
+- Ordinary attempts live at `tools/fpgatool/build/nix-attempts/<id>` in the
+  invoking worktree. The output store paths are reusable cache entries, not
+  qualification claims. An invocation and its downstream consumers retain the
+  shared capacity lease or arrange explicit protected custody before release.
+- Explicit `--protect` selects a unique attempt in the registered shared
+  `~/.local/share/abc-company/fpga/evidence/nix/<id>` namespace *before* creating
+  any root. It requests permanent direct roots under
+  `/nix/var/nix/gcroots/abc-company/<id>` for the exact derivation and all outputs.
+  Nix retains their transitively referenced store paths. Record intended roots
+  before writing, verify links and output existence, and retain closure evidence.
+  A partial root operation or failed qualification remains protected, not an
+  eviction candidate. This is an evidence hold, not a physical qualification.
+- Promotion is explicit: bind the protected attempt, exact store identities,
+  source and qualification evidence in the checked-in engineering record. A
+  later ordinary attempt does not supersede protected evidence automatically.
+  Until promotion is complete, hold both the original attempt and new roots.
+- No store path is eligible for ordinary eviction merely because it is old,
+  unnamed, or unrooted in an individual attempt. Under the shared lease, require
+  an exact candidate inventory, complete reference and consumer checks,
+  confirmation against **all** Nix GC roots/profiles and protected manifests,
+  and explicit operator/owner approval. Unknown state, partial root records,
+  referenced strict parents and unresolved operations fail closed. The advisory `ordinary_store_candidates` filter intersects explicitly proposed paths
+  with a caller-supplied complete, current GC-dead inventory, independently
+  excludes the registered protected closure paths, and rejects damaged or
+  incomplete protected evidence. It does not authorize deletion. The adapter
+  does not delete store paths, remove roots or invoke GC.
+- Released ordinary host attempts follow the existing seven-day success/full
+  failure limits and 30-day minimum failure diagnostics. Keep manifests,
+  closure identities, relevant logs and reproduction inputs. Protected attempts
+  and their roots require the distinct explicit retirement process above:
+  update dependent qualification records, verify any archive, record exact
+  paths and obtain authorization before removing the exact root links or
+  evidence. Do not remove a protected root merely to make admission pass.
