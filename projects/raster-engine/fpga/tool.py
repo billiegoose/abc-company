@@ -128,7 +128,9 @@ def stage(action):
     package.mkdir(parents=True, exist_ok=True)
     fonts = directory/'fonts'
     fonts.mkdir(exist_ok=True)
-    shutil.copy2(ROOT/'fonts/Anana-Regular-v2.bin', fonts/'Anana-Regular-v2.bin')
+    canonical_font = ROOT.parent/'font/exports/Anana-Regular-v2.bin'
+    shutil.copy2(canonical_font if canonical_font.is_file() else ROOT/'fonts/Anana-Regular-v2.bin',
+                 fonts/'Anana-Regular-v2.bin')
     shutil.copy2(ROOT/'scene-font-metrics.json', directory/'scene-font-metrics.json')
     # Host-side scene validation and staged tests use the same text/layout
     # helpers as the simulator, rather than depending on a sibling mount.

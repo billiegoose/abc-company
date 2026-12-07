@@ -52,12 +52,30 @@
         "type": "github"
       }
     },
+    "pipelinec": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1790569628,
+        "narHash": "sha256-Hxh0aoxw527R9OlEb/YMZbvoCtioxybCG4Rt0GXAT10=",
+        "owner": "billiegoose",
+        "repo": "PipelineC",
+        "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "billiegoose",
+        "repo": "PipelineC",
+        "rev": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "nixpkgs": [
           "toolchain",
           "nixpkgs"
         ],
+        "pipelinec": "pipelinec",
         "toolchain": "toolchain"
       }
     },

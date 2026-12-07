@@ -143,6 +143,11 @@
             doCheck = false;
             pythonImportsCheck = [ "pyrtl" ];
           };
+          simulationPython = pkgs.python312.withPackages (p: [
+            p.pycparser p.pyyaml p.textx p.simplejson p.intervaltree p.distutils
+            p.pyftdi p.pillow
+            pyrtl
+          ]);
           openxc7PythonPath = nixpkgs.lib.concatStrings [
             "${tc.prjxray}/usr/share/python3/:"
             "${fasmLite}${pyPkgPath}:"
@@ -160,13 +165,10 @@
           ];
         in {
           simulation = pkgs.mkShell {
+            passthru = { inherit simulationPython; };
             packages = [
               pkgs.yosys pkgs.ghdl pkgs.yosys-ghdl pkgs.gcc pkgs.patch
-              (pkgs.python312.withPackages (p: [
-                p.pycparser p.pyyaml p.textx p.simplejson p.intervaltree p.distutils
-                p.pyftdi p.pillow
-                pyrtl
-              ]))
+              simulationPython
             ];
             shellHook = ''
               export PYPELINEC_YOSYS_GHDL_PLUGIN=${pkgs.yosys-ghdl}/share/yosys/plugins/ghdl.so
@@ -174,6 +176,7 @@
             '';
           };
           default = pkgs.mkShell {
+            passthru = { inherit openxc7PythonPath; prjxray = tc.prjxray; };
             packages = [
               fasmLite
               nextpnrCompat
