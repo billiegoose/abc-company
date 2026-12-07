@@ -146,7 +146,7 @@ def run(stage, args):
             (work/name).mkdir()
         env = dict(PATH=args.tool_path, PYTHONPATH=args.python_path,
                    HOME=str(work/'home'), TMPDIR=str(work/'tmp'), LC_ALL='C',
-                   PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1', FPGA_STAGE_ISOLATED='1')
+                   PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1', PYTHONHASHSEED='0', FPGA_STAGE_ISOLATED='1')
         if hasattr(args, 'xray_db'):
             env['PRJXRAY_DB_DIR'] = str(args.xray_db)
         if hasattr(args, 'chipdb'):
@@ -169,6 +169,9 @@ def run(stage, args):
                 copy_file(rtl/name, payload/name)
             for log in rtl.rglob('*.log'):
                 copy_file(log, payload/'reports'/log.relative_to(rtl))
+            for name in ('sweep_history.json', 'placement_trace.json'):
+                for report in rtl.rglob(name):
+                    copy_file(report, payload/'reports'/report.relative_to(rtl))
         else:
             prior = args.input/'pipelinec'
             local = build/'pipelinec'

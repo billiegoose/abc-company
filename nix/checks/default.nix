@@ -7,6 +7,7 @@ let
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
   architecture = assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;
