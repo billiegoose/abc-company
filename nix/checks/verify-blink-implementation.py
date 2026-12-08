@@ -47,8 +47,23 @@ def check(mapped, routed, *, raw=None):
             bundle.copy(routed/'reports/package_pins.csv', top/'package_pins.csv')
         evidence = generic_route_acceptance(native, recipe)
     report = bundle.load(routed/'reports/timing.json')
-    return {'seed': r['options']['seed'], 'mapped': str(mapped), 'routed': str(routed), 'clocks': report['fmax'], 'fasm_sha256': bundle.sha(routed/'top.fasm'), 'mapped_manifest_sha256': bundle.sha(mapped/'stage-manifest.json'), 'route_manifest_sha256': bundle.sha(routed/'stage-manifest.json'), 'evidence': evidence}
+    return {'schema': 1, 'stage': 'accept', 'status': 'passed', 'device': part, 'recipe_sha256': bundle.sha(root/'tools/fpgatool/targets/blink/target.toml'), 'seed': r['options']['seed'], 'mapped': str(mapped), 'routed': str(routed), 'clocks': report['fmax'], 'fasm_sha256': bundle.sha(routed/'top.fasm'), 'mapped_manifest_sha256': bundle.sha(mapped/'stage-manifest.json'), 'route_manifest_sha256': bundle.sha(routed/'stage-manifest.json'), 'evidence': evidence}
+
+
+def publish(mapped, routed, out, receipt):
+    evidence = check(mapped, routed)
+    manifest = bundle.load(receipt)
+    manifest['inputs'] = {name: {'storePath': str(path), 'manifestSha256': bundle.sha(path/'stage-manifest.json')}
+                          for name, path in [('mapped', mapped), ('routed', routed)]}
+    out.mkdir()
+    bundle.write(out/'acceptance.json', evidence)
+    bundle.write(out/'input-receipt.json', manifest)
+    manifest.update(status='succeeded', artifacts=list(bundle.inventory(out).values()))
+    bundle.write(out/'stage-manifest.json', manifest)
 
 
 if __name__ == '__main__':
-    print(json.dumps(check(Path(sys.argv[1]), Path(sys.argv[2])), indent=2, sort_keys=True))
+    if len(sys.argv) == 5:
+        publish(*map(Path, sys.argv[1:]))
+    else:
+        print(json.dumps(check(Path(sys.argv[1]), Path(sys.argv[2])), indent=2, sort_keys=True))

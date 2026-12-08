@@ -7,6 +7,7 @@ let
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
   blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
