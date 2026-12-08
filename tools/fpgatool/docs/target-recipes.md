@@ -8,8 +8,9 @@ software/HDL and physical qualification remain separate from implementation. The
 records the maintained raster implementation evidence and timing requirements.
 
 The typed Nix module interface projects to this same v1 data contract; see
-[Nix target modules](nix-target-modules.md). TOML discovery remains unchanged
-until each target is explicitly migrated.
+[Nix target modules](nix-target-modules.md). The migrated peripheral and parity
+definitions are available through `fpgaTargets`; legacy host discovery still
+reads the unchanged TOML until the explicit CLI cutover.
 
 ## Discovery
 

@@ -1,16 +1,10 @@
 # Legacy TOML is the equivalence oracle, not a second maintained definition.
-{ lib }:
+{ lib, fpgaTargets ? import ../targets { lib = import ../lib { inherit lib; }; } }:
 let
   api = import ../lib { inherit lib; };
   read = path: builtins.fromTOML (builtins.readFile path);
-  paths = map (name: ../../tools/fpgatool/targets + "/${name}/target.toml") [
-    "blink" "blink-vivado" "pypeline-parity-auto" "pypeline-parity-registers"
-    "pypeline-parity-auto-vivado" "pypeline-parity-registers-vivado" "uart-text-capture"
-  ] ++ [ ../../projects/raster-engine/fpga-targets/runtime/target.toml ];
-  raw = map read paths;
-  flash = import ../targets/flash { inherit lib; };
-  flashProjection = name: builtins.fromJSON (builtins.readFile (../../tools/fpgatool/targets + "/${name}/target.json"));
-  blink = builtins.head raw;
+  migrated = fpgaTargets;
+  blink = read ../../tools/fpgatool/targets/blink/target.toml;
   sim = read ../../tools/fpgatool/targets/uart-text-capture/target.toml;
   raster = read ../../projects/raster-engine/fpga-targets/runtime/target.toml;
   defaults = { board = lib.mkDefault "basys3"; kind = lib.mkDefault "board"; };
@@ -19,18 +13,24 @@ let
     acceptance = removeAttrs blink.acceptance [ "clocks" "max_hold_violations" "require_device_id" ];
   };
   modules = [ defaults clocks specific ];
-  registry = api.evalTargets (map (data: [ data ]) raw);
+  registry = migrated;
   rejects = thunk: !(builtins.tryEval (builtins.deepSeq thunk true)).success;
   bad = module: rejects (api.evalTarget [ blink module ]);
   changed = attrs: api.evalTarget [ (blink // attrs) ];
 in
-assert builtins.all (data: registry.${data.id} == data) raw;
+# Full discovery equality is checked by verify-target-modules.py, including
+# any newly registered target. These independent fixtures exercise evaluation.
+assert registry.${blink.id} == blink;
+assert registry.${sim.id} == sim;
+assert registry.${raster.id} == raster;
+assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == read ../../tools/fpgatool/targets/kitchen-sink-demo/target.toml;
+assert migrated."fpgatool/kitchen-sink-demo".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
 assert api.evalTarget modules == blink;
 assert api.evalTarget [ { imports = modules; } ] == blink;
 assert api.evalTarget [ { imports = lib.reverseList modules; } ] == blink;
 assert api.evalTarget [ { board = lib.mkDefault "other"; } blink ] == blink;
 assert builtins.toJSON (api.evalTarget modules) == builtins.toJSON (api.evalTarget (lib.reverseList modules));
-assert builtins.toJSON registry == builtins.toJSON (api.evalTargets (map (data: [ data ]) (lib.reverseList raw)));
+assert builtins.toJSON registry == builtins.toJSON (api.evalTargets (map (data: [ data ]) (lib.reverseList (builtins.attrValues registry))));
 assert api.resolveTarget registry "raster-engine" == raster;
 assert api.resolveTarget registry "fpgatool/blink" == blink;
 assert rejects (api.resolveTarget registry "missing");
@@ -53,7 +53,4 @@ assert rejects (changed { physical.tests = [ (builtins.head blink.physical.tests
 assert rejects (api.evalTargets [ [ blink ] [ blink ] ]);
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ "shared" ]; }) ] [ (sim // { aliases = [ "shared" ]; }) ] ]);
 assert rejects (api.evalTarget [ (sim // { implementation = blink.implementation; }) ]);
-assert builtins.length (builtins.attrNames flash) == 5;
-assert builtins.all (id: flash.${id} == flashProjection (lib.last (lib.splitString "/" id))) (builtins.attrNames flash);
-assert builtins.all (id: !(builtins.hasAttr id registry)) (builtins.attrNames flash);
-registry // flash
+registry

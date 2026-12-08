@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -17,8 +18,8 @@ def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
     root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
     path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.toml'
-    if path.with_name('target.nix').is_file():
-        path = path.with_name('target.json')
+    if path.with_suffix('.json').is_file():
+        path = path.with_suffix('.json')
     return recipes.validate_recipe(data, path, workspace, owner, name, root)
 
 
@@ -30,6 +31,107 @@ class TargetModules(unittest.TestCase):
                 with self.subTest(target=target_id):
                     self.assertEqual(validate(data, target_id), registry.resolve(target_id))
             execute.assert_not_called()
+
+    def test_exact_legacy_fields(self):
+        registry = recipes.discover_recipes(WORKSPACE)
+        expected_ids = {recipe.id for recipe in registry.recipes}
+        self.assertEqual(set(PROJECTION), expected_ids,
+                         "Nix registry must cover every discovered target")
+        for recipe in registry.recipes:
+            with self.subTest(target=recipe.id):
+                # Typed registration work may supply a generated JSON reference.
+                raw = recipe.path.read_text()
+                legacy = json.loads(raw) if recipe.path.suffix == '.json' else tomllib.loads(raw)
+                self.assertEqual(PROJECTION[recipe.id], legacy)
+        print(f"Exact legacy fields: {len(expected_ids)} targets")
+
+    def test_video_and_font_contracts(self):
+        for mode, clocks in (("480p", {"board": 100.0}),
+                             ("600p", {"pixel": 40.0}),
+                             ("720p", {"pixel": 74.25}),
+                             ("1080p", {"pixel": 148.5})):
+            with self.subTest(mode=mode):
+                raw = PROJECTION[f"fpgatool/vga-{mode}-bars"]
+                self.assertEqual(raw["acceptance"]["clocks"], clocks)
+                self.assertEqual(raw["implementation"]["synthesis"], "auto-pipelined")
+                self.assertNotIn("route", raw["implementation"])
+                self.assertEqual([(t["id"], t["kind"], t["destructive"])
+                                  for t in raw["physical"]["tests"]],
+                                 [("monitor-pattern", "vga", False)])
+        for variant, seed, rfv2 in (("binary", 1, False), ("aa", 1, False),
+                                    ("rfv2", 1, True), ("rfv2-packed", 2, True)):
+            with self.subTest(variant=variant):
+                raw = PROJECTION[f"fpgatool/uart-font-{variant}"]
+                impl = raw["implementation"]
+                self.assertEqual(impl["route"]["seed"], seed)
+                self.assertEqual(impl["synthesis"], "explicit-registers")
+                self.assertEqual(impl["timing_model"], "rfv2-corrected" if rfv2 else "pinned-default")
+                clocks = {"pixel": 148.5}
+                if rfv2:
+                    clocks.update(jtag_drck=12.0, jtag_update=12.0)
+                self.assertEqual(raw["acceptance"]["clocks"], clocks)
+                self.assertEqual([(t["id"], t["kind"], t["destructive"])
+                                  for t in raw["physical"]["tests"]],
+                                 [("uart-stimulus", "automated", False),
+                                  ("monitor-text", "vga", False)])
+                self.assertEqual(raw["physical"]["tests"][0]["assertion"], "uart-font-stimulus")
+                self.assertEqual("projects/font/exports/Anana-Regular-v2.bin" in raw["qualification"]["fixtures"], rfv2)
+
+    def test_raster_runtime_and_simulation_boundaries(self):
+        raw = PROJECTION["raster-engine/runtime"]
+        self.assertEqual(raw["aliases"], ["raster-engine"])
+        self.assertEqual(raw["design"]["prepare"], {
+            "script": "projects/raster-engine/scripts/prepare_raster_engine.py",
+            "generated_entry": "raster-engine-source/raster_rounded.py",
+        })
+        self.assertNotIn("entry", raw["design"])
+        impl = raw["implementation"]
+        self.assertEqual(impl["route"], {"seed": 4})
+        self.assertEqual(impl["synthesis"], "explicit-registers")
+        self.assertEqual(impl["timing_model"], "rfv2-corrected")
+        self.assertIs(impl["fixed_elaboration"], True)
+        self.assertIs(impl["buffer_parity"], True)
+        self.assertEqual(impl["transforms"], ["pad-bram-data-lanes", "normalize-xc7", "buffer-bram-inputs"])
+        self.assertEqual(impl["padding"], {
+            "names": [".a_demand_fixed_banks", ".b_demand_fixed_banks", ".entry_demand_fixed_banks",
+                      ".curve_rom_demand_fixed_banks", "demand_entrant_boot", ".v_cp0_rounded_top",
+                      ".v_cp1_rounded_top", ".v_cp2_rounded_top"],
+            "marked_names": ["moving_packet_memory"], "count": 11,
+        })
+        self.assertEqual(raw["acceptance"]["clocks"], {
+            "clk_148p5": 148.5, "clk_74p25": 74.25, "jtag_drck": 12.0, "jtag_update": 12.0,
+        })
+        self.assertEqual(raw["acceptance"]["checks"], [
+            "memory-pins", "bram-transform-projection", "bram-transform-retention"])
+        cold, hot = raw["physical"]["tests"]
+        self.assertEqual((cold["id"], cold["kind"], cold["destructive"]), ("cold-boot-display", "vga", False))
+        self.assertEqual((hot["id"], hot["kind"], hot["destructive"]), ("live-asset-replacement", "vga", True))
+        self.assertEqual([(op["kind"], op["start"], op["length"]) for op in hot["operations"]],
+                         [("flash-write", 0x240000, 0x1c0000)])
+        capture = PROJECTION["fpgatool/uart-text-capture"]
+        self.assertEqual(capture["kind"], "simulation")
+        self.assertEqual(capture["backend"], "fpgatool-hdl")
+        self.assertEqual(capture["qualification"]["checks"], ["uart-text-hdl-capture"])
+        for data in PROJECTION.values():
+            if data["kind"] == "simulation":
+                self.assertTrue({"implementation", "acceptance", "physical"}.isdisjoint(data))
+
+    def test_parity_gates_and_monolithic_selection(self):
+        for mode, synthesis in (("auto", "auto-pipelined"), ("registers", "explicit-registers")):
+            for suffix, backend in (("", "fpgatool-openxc7"), ("-vivado", "fpgatool-vivado")):
+                target_id = f"fpgatool/pypeline-parity-{mode}{suffix}"
+                with self.subTest(target=target_id):
+                    raw = PROJECTION[target_id]
+                    impl = validate(raw, target_id).implementation
+                    self.assertEqual(raw["backend"], backend)
+                    self.assertEqual(impl.verify, f"parity-{mode}")
+                    self.assertEqual(impl.synthesis, synthesis)
+                    self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
+                    self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})
+        kitchen = PROJECTION["fpgatool/kitchen-sink-demo"]
+        self.assertEqual(kitchen["design"]["entry"], "tools/fpgatool/examples/kitchen_sink_demo.py")
+        self.assertEqual(kitchen["acceptance"]["clocks"], {"board": 100.0, "pixel": 148.5})
+        self.assertEqual(kitchen.get("aliases", []), [])
 
     def test_shared_semantic_rejections(self):
         blink = 'fpgatool/blink'

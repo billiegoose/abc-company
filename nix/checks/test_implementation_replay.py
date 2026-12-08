@@ -3,7 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
-import tomllib
+import os
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ class ReplayTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.raw = tomllib.loads((ROOT/'tools/fpgatool/targets/blink/target.toml').read_text())
+        self.raw = json.loads(Path(os.environ['BLINK_RECIPE_JSON']).read_text())
         self.raw['implementation'].pop('verify', None)
         self.raw['implementation'].pop('transforms', None)
         self.raw['implementation'].pop('padding', None)

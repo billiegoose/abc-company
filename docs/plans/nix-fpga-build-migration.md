@@ -48,8 +48,8 @@ host state. The module layer uses `nixpkgs.lib.evalModules` and typed options.
 
 | Flake attribute | Contract / rollout |
 | --- | --- |
-| `lib.evalMachine modules` | Present: delegates to the existing registered-sample-v1 resolver; #64 promotes and extends it. `lib` is FPGA-specific, not a nixpkgs replacement. |
-| `fpgaModules.registeredSampleV1`, `fpgaModules.target` | Present: existing composition options and typed FPGA target options. Future `component` and `machine` modules are owned by #64. |
+| `lib.evalMachine modules` | Present: maintained typed hardware resolver (plan v2); see [hardware contracts](../../tools/fpgatool/docs/nix-hardware-contracts.md). `lib` is FPGA-specific, not a nixpkgs replacement. |
+| `fpgaModules.component`, `fpgaModules.machine`, `fpgaModules.target` | Present: maintained component, machine and target options. `registeredSampleV1` remains a historical prototype export. |
 | `fpgaMachines.additiveFixture.{A,AB,ABC}` | Present: pure research plans, not executable or qualified images. Future machine IDs include `kitchen-sink` (#72). |
 | `packages.<system>.<name>` | Present: exact nested toolchain package derivations (including its default chip database). Future stage packages and accepted bitstreams; no fake placeholders. |
 | `devShells.<system>.{default,simulation}` | Present: exact nested shells for its supported Linux systems. |
@@ -213,9 +213,9 @@ Even a hard proximity group or rigid relative macro does not preserve old
 routing, confer exclusive ownership of a region, or qualify an independently
 routed component. Placement and route preservation are distinct contracts.
 
-Reserve a typed `placement.groups` option for #64, with standalone target
-projection through #57. For example, an illustrative component declaration
-(not an implemented option in the root flake yet):
+The maintained component and machine schemas expose typed `placement.groups`
+intent; backend projection and acceptance remain separate tasks. For example,
+an illustrative component declaration (with roles declared separately):
 
 ```nix
 placement.groups.pixelPipeline = {

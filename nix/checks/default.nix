@@ -1,22 +1,29 @@
-{ lib, pkgs, packages }:
+{ lib, pkgs, packages, fpgaTargets }:
 let
-  plans = (import ../machines { inherit lib; }).additiveFixture;
+  plans = (import ../machines { inherit (pkgs) lib; }).additiveFixture;
   expected = builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
   nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
   root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
-  targetProjection = import ./target-modules.nix { inherit (pkgs) lib; };
+  hardwareTests = import ./hardware-contracts.nix { inherit (pkgs) lib; };
+  generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
+  targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  machine-generation = pkgs.runCommand "fpga-machine-generation-check" { nativeBuildInputs = [ pkgs.python312 pkgs.iverilog ]; } ''
+    python3 ${./verify-machine-generation.py} ${../..} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
+    touch "$out"
+  '';
+  hardware-contracts = pkgs.writeText "fpga-hardware-contracts-check" (builtins.toJSON hardwareTests);
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
     python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)}
     touch "$out"
   '';
   blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
-  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
-  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
+  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
+  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; };
+  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;

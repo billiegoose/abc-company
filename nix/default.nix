@@ -2,20 +2,23 @@
 { toolchain, nixpkgs, pipelinec }:
 let
   lib = import ./lib { inherit (nixpkgs) lib; };
+  fpgaTargets = import ./targets { inherit lib; };
   packagesFor = system: import ./packages {
-    inherit toolchain system pipelinec;
+    inherit toolchain system pipelinec fpgaTargets;
     pkgs = import nixpkgs { inherit system; };
   };
   forSystems = nixpkgs.lib.genAttrs (builtins.attrNames toolchain.packages);
 in {
-  inherit lib;
+  inherit lib fpgaTargets;
   fpgaModules = import ./modules;
-  fpgaTargets = import ./targets/flash { inherit (nixpkgs) lib; };
-  fpgaMachines = import ./machines { inherit lib; };
+  fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
+    lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }
+  ) (import ./machines { inherit (nixpkgs) lib; }).additiveFixture;
   packages = forSystems packagesFor;
   devShells = toolchain.devShells;
   checks = forSystems (system: import ./checks {
-    inherit lib;
+    inherit lib fpgaTargets;
     packages = packagesFor system;
     pkgs = import nixpkgs { inherit system; };
   });

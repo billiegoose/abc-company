@@ -1,4 +1,4 @@
-{ toolchain, system, pipelinec, pkgs }:
+{ toolchain, system, pipelinec, pkgs, fpgaTargets }:
 # Re-export the existing derivations unchanged; add only prepared compiler inputs.
 let
   packages = toolchain.packages.${system} // (import ./pipelinec.nix {
@@ -7,4 +7,4 @@ let
     openxc7Packages = toolchain.packages.${system};
     simulationShell = toolchain.devShells.${system}.simulation;
   });
-in packages // (import ./blink.nix { inherit pkgs packages toolchain system; })
+in packages // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; })

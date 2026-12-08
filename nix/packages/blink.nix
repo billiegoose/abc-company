@@ -1,8 +1,8 @@
-{ pkgs, packages, toolchain, system }:
+{ pkgs, packages, toolchain, system, recipe }:
 let
   source = (import ../lib/sources.nix { inherit (pkgs) lib; }).blink ../..;
   board = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/boards/basys3.toml));
-  recipe = builtins.fromTOML (builtins.readFile ../../tools/fpgatool/targets/blink/target.toml);
+  recipeFile = pkgs.writeText "blink-recipe-v1.json" (builtins.toJSON recipe);
   lock = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   sim = toolchain.devShells.${system}.simulation;
   open = toolchain.devShells.${system}.default;
@@ -59,9 +59,9 @@ let
     seed = impl.route.seed or 1;
     pinAudit = impl ? verify;
   };
-  accepted = pkgs.lib.makeOverridable (import ./accept.nix) { inherit pkgs mapped routed; };
+  accepted = pkgs.lib.makeOverridable (import ./accept.nix) { inherit pkgs mapped routed recipeFile; };
   packed = pkgs.lib.makeOverridable (import ./pack.nix) {
-    inherit pkgs mapped routed accepted;
+    inherit pkgs mapped routed accepted recipeFile;
     inherit (board.fpga) part;
     inherit (open) prjxray;
     python = pkgs.python312;
