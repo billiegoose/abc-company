@@ -304,13 +304,13 @@ for mode in ('spi','dspi','qspi'):
     check = 'flash-'+mode+'-read-native'
     cls = 'test_flash_transport_qualification.FlashTransportTests'
     NATIVE[check] = ('fpgatool/flash-'+mode+'-read', ['-v', cls, 'test_flash_transport_qualification.FlashDiagnosticTests'])
-    NATIVE_METHODS[check] = {cls: ('test_spi_read','test_dspi_read','test_qspi_read','test_spi_write','test_qspi_write'), 'test_flash_transport_qualification.FlashDiagnosticTests': ('test_snapshot_serial_frame',)}
+    NATIVE_METHODS[check] = {cls: ('test_spi_read','test_dspi_read','test_qspi_read','test_spi_write','test_qspi_write','test_qspi_rejected_wren'), 'test_flash_transport_qualification.FlashDiagnosticTests': ('test_snapshot_serial_frame',)}
 for mode in ('spi','qspi'):
     check = 'flash-'+mode+'-write-native'
     cls = 'test_flash_write_demos.FlashWriteDemoTests'
     transport = 'test_flash_transport_qualification.FlashTransportTests'
     NATIVE[check] = ('fpgatool/flash-'+mode+'-write', ['-v', cls, transport, 'test_flash_transport_qualification.FlashDiagnosticTests'])
-    NATIVE_METHODS[check] = {cls: ('test_boot_save_and_error_paths','test_qualification_stimulus_is_exact_idle_and_one_shot'), transport: ('test_spi_read','test_dspi_read','test_qspi_read','test_spi_write','test_qspi_write'), 'test_flash_transport_qualification.FlashDiagnosticTests': ('test_snapshot_serial_frame',)}
+    NATIVE_METHODS[check] = {cls: ('test_boot_save_and_error_paths','test_qualification_stimulus_is_exact_idle_and_one_shot'), transport: ('test_spi_read','test_dspi_read','test_qspi_read','test_spi_write','test_qspi_write','test_qspi_rejected_wren'), 'test_flash_transport_qualification.FlashDiagnosticTests': ('test_snapshot_serial_frame',)}
 
 
 def native_ids(check):

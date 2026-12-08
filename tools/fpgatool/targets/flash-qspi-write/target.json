@@ -25,7 +25,7 @@
   "implementation": {
     "bitstream": "flash_qspi_write",
     "route": {
-      "seed": 1
+      "seed": 2
     },
     "synthesis": "explicit-registers",
     "timing_model": "pinned-default"
