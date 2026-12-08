@@ -10,7 +10,7 @@ from hardware.uart_rx import make_uart_rx
 
 
 class FlashTransportTests(unittest.TestCase):
-    def exercise(self, module, width, write=False):
+    def exercise(self, module, width, write=False, reject_wren=False):
         p.sim_reset()
         body = inspect.getclosurevars(module.flash_byte_io).nonlocals['_run_body']
         simulation = inspect.getclosurevars(body).nonlocals['sim_body_fn']
@@ -28,6 +28,8 @@ class FlashTransportTests(unittest.TestCase):
         dq = 0
         launched = False
         priming = 0
+        wel = False
+        memory = 0xff if write else payload
         with patch.dict(simulation.__globals__, timers):
             for cycle in range(20000):
                 op = 0
@@ -53,20 +55,35 @@ class FlashTransportTests(unittest.TestCase):
                     if cmd == read_command and count >= header:
                         n = count - header
                         if n < 8//width:
-                            datum = (payload >> (8-width*(n+1))) & ((1<<width)-1)
+                            datum = (memory >> (8-width*(n+1))) & ((1<<width)-1)
                             dq = datum << 1 if width == 1 else datum
                             if width == 2:
                                 self.assertTrue(out.dq0_t)
                             if width == 4:
                                 self.assertTrue(all(getattr(out,f'dq{i}_t') for i in range(4)))
                     elif cmd in (0x05,0x35) and 8 <= count < 16:
-                        value = 2 if cmd == 0x35 else 0
+                        value = 2 if cmd == 0x35 or wel else 0
                         dq = ((value >> (15-count)) & 1) << 1
                     else:
                         dq = 0
                 if not previous_cs and cs:
                     transactions.append(bits[:])
+                    if len(bits) >= 8:
+                        opcode = int(''.join(map(str,bits[:8])),2)
+                        if opcode == 0x06:
+                            wel = not reject_wren
+                        elif opcode == program_command:
+                            self.assertTrue(wel, 'program without accepted WREN')
+                            self.assertEqual(len(bits),32+8//width)
+                            data = (quad_program[-2] << 4) | quad_program[-1] if width == 4 else int(''.join(map(str,bits[32:])),2)
+                            memory &= data
+                            wel = False
                 if launched and out.done:
+                    if reject_wren:
+                        self.assertTrue(out.error)
+                        self.assertFalse(any(len(b)>=8 and int(''.join(map(str,b[:8])),2)==program_command for b in transactions))
+                        self.assertEqual(memory,0xff)
+                        return
                     self.assertFalse(out.error)
                     self.assertEqual(out.read_data,payload)
                     self.assertGreaterEqual(priming,8)
@@ -99,6 +116,7 @@ class FlashTransportTests(unittest.TestCase):
     def test_qspi_read(self): self.exercise(QSPI,4)
     def test_spi_write(self): self.exercise(SPI,1,True)
     def test_qspi_write(self): self.exercise(QSPI,4,True)
+    def test_qspi_rejected_wren(self): self.exercise(QSPI,4,True,True)
 
 
 class FlashDiagnosticTests(unittest.TestCase):

@@ -69,6 +69,8 @@ _BYTE_ST_BUS = 30
 _BYTE_ST_BUS_RX_FINISH = 31
 _BYTE_ST_BUS_TX_FINISH = 32
 _BYTE_ST_BUS_CS_HIGH = 33
+_BYTE_ST_WRITE_ENABLE_VERIFY = 34
+_BYTE_ST_WRITE_ENABLE_VERIFY_DONE = 35
 
 
 
@@ -400,11 +402,39 @@ def flash_byte_io(
         tx_quad_remaining = 0
         rx_remaining = 0
         rx_shift = 0
-        return_state = _BYTE_ST_PROGRAM
+        return_state = _BYTE_ST_WRITE_ENABLE_VERIFY
         timer = 0
         cclk = 0
         cs_n = 0
         state = _BYTE_ST_BUS
+
+    elif state == _BYTE_ST_WRITE_ENABLE_VERIFY:
+        # WREN is not evidence that the device accepted it. Check WEL before
+        # transmitting any destructive array command.
+        tx_shift = uint64_t(0x05) << 56
+        tx_remaining = 8
+        tx_quad_remaining = 0
+        rx_remaining = 8
+        rx_width = 1
+        rx_shift = 0
+        return_state = _BYTE_ST_WRITE_ENABLE_VERIFY_DONE
+        timer = 0
+        cclk = 0
+        cs_n = 0
+        state = _BYTE_ST_BUS
+
+    elif state == _BYTE_ST_WRITE_ENABLE_VERIFY_DONE:
+        status: uint8_t = rx_shift[7:0]
+        if status[0]:
+            state = _BYTE_ST_WRITE_ENABLE_VERIFY
+        elif not status[1] or status[5] or status[6]:
+            error = 1
+            done = 1
+            state = _BYTE_ST_READY
+        elif requested_op == FLASH_OP_PROGRAM:
+            state = _BYTE_ST_PROGRAM
+        else:
+            state = _BYTE_ST_ERASE
 
     elif state == _BYTE_ST_PROGRAM:
         rx_remaining = 0
@@ -436,6 +466,10 @@ def flash_byte_io(
         status: uint8_t = rx_shift[7:0]
         if status[0]:
             state = _BYTE_ST_PROGRAM_POLL
+        elif status[1] or status[5] or status[6]:
+            error = 1
+            done = 1
+            state = _BYTE_ST_READY
         else:
             state = _BYTE_ST_PROGRAM_VERIFY
 
@@ -467,7 +501,7 @@ def flash_byte_io(
         tx_quad_remaining = 0
         rx_remaining = 0
         rx_shift = 0
-        return_state = _BYTE_ST_ERASE
+        return_state = _BYTE_ST_WRITE_ENABLE_VERIFY
         timer = 0
         cclk = 0
         cs_n = 0
@@ -504,7 +538,7 @@ def flash_byte_io(
             state = _BYTE_ST_ERASE_POLL
         else:
             done = 1
-            error = 0
+            error = status[1] or status[5] or status[6]
             state = _BYTE_ST_READY
 
     elif state == _BYTE_ST_BUS:
