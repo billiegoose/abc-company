@@ -59,6 +59,12 @@ let
     placement = defaulted (import ./placement.nix { inherit lib; member = name; }) {};
     # Evidence requirements, not qualification results.
     qualification = defaulted (types.listOf text) [];
+    # Optional explicit per-output latency for integration protocols. A
+    # variable latency has a bounded mechanism described by qualification.
+    latency = defaulted (types.attrsOf (fields {
+      kind = types.enum [ "combinational" "registered" "conditional" ];
+      cycles = types.ints.unsigned;
+    })) {};
   };
 in {
   inherit types required defaulted record fields text name hdlName positive list uniqueAttrs backend direction edge reset clock initialization endpoint parameter port view component;

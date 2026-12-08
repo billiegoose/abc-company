@@ -20,11 +20,17 @@ let
     });
   };
   coordinateSystem = fields { resourceClasses = list (types.enum [ "logic" "bram" "dsp" "io" "clock" ]); };
-  pin = fields { packagePin = text; ioStandard = text; };
+  pin = t.record {
+    packagePin = required text;
+    ioStandard = required text;
+    direction = defaulted (types.nullOr (types.enum [ "input" "output" "inout" ])) null;
+  };
+  oscillator = fields { pad = name; rateHz = positive; edge = t.edge; };
+
 in {
   imports = [ ./component.nix ];
   options = {
-    platform = required (types.uniq (t.record { part = required text; pins = required (uniqueAttrs pin); coordinateSystems = defaulted (uniqueAttrs coordinateSystem) {}; }));
+    platform = required (types.uniq (t.record { part = required text; pins = required (uniqueAttrs pin); coordinateSystems = defaulted (uniqueAttrs coordinateSystem) {}; oscillators = defaulted (uniqueAttrs oscillator) {}; }));
     backend = required (types.uniq t.backend);
     domains = required (uniqueAttrs domain);
     instances = required (uniqueAttrs instance);
