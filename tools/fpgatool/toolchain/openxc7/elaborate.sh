@@ -112,6 +112,9 @@ path.write_text(text)
 PYDRIVER
 
 pipelinec_args=("$source_file" --part "$part" --out_dir "$out_dir/pipelinec")
+if [ "${FPGA_STAGE_ISOLATED:-0}" = 1 ]; then
+  pipelinec_args+=(--jobs 1)
+fi
 if $comb; then
   pipelinec_args+=(--comb)
 fi
