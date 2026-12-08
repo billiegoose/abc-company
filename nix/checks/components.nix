@@ -15,8 +15,8 @@ in assert rejects incompatible;
    assert changedInterface.drvPath != b.drvPath;
    assert lib.length (lib.unique (map (d: d.drvPath) [ a b c p ])) == 4;
    pkgs.runCommand "fpga-component-synthesis-check" { nativeBuildInputs = [ pkgs.python312 pkgs.yosys pkgs.iverilog ]; } ''
-     python3 ${./verify-components.py} ${../packages/component-netlist.py} ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v ${a.request} ${a} ${b.request} ${b} ${c.request} ${c} ${p.request} ${p}
+     python3 ${./verify-components.py} ${../packages/component-netlist.py} ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v ${a.request} ${a} ${a.elaboration} ${b.request} ${b} ${b.elaboration} ${c.request} ${c} ${c.elaboration} ${p.request} ${p} ${p.elaboration}
      mkdir "$out"
      printf '%s\n' ${a} ${b} ${c} ${p} ${a.elaboration} ${b.elaboration} ${c.elaboration} ${p.elaboration} > "$out/component-paths.txt"
-     printf '%s\n' 'mapped cycle and receipt checks passed' > "$out/result.txt"
+     printf '%s\n' 'mapped cycle, register, boundary and receipt checks passed' > "$out/result.txt"
    ''

@@ -20,7 +20,7 @@ let
       pipelinec = if isPython then toString packages.pipelinec-simulation else null;
       ghdlPlugin = if isPython then toString pkgs.yosys-ghdl else null; };
     sourceHashes = map (path: { inherit path; sha256 = builtins.hashFile "sha256" (root + "/${path}"); }) view.sources;
-    synthesis = "xc7-ooc-no-iopad-no-clkbuf-v1";
+    synthesis = "xc7-ooc-no-iopad-no-clkbuf-v2";
   };
   request = pkgs.writeText "component-${component.identity.name}-request.json" (builtins.toJSON contract);
   identifier = s: builtins.match "[A-Za-z_][A-Za-z0-9_]*" s != null;

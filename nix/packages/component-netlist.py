@@ -40,31 +40,112 @@ def interface(module, request):
     return module['ports'][clock['port']]['bits']
 
 
+def register_bits(module, register, request):
+    """Resolve a declared name, never infer identity from width or a port."""
+    name = register['name']
+    nets = module['netnames']
+    if name in nets:
+        bits = tuple(nets[name]['bits'])
+    else:
+        # GHDL preserves source register leaf names in Yosys hdlname.
+        # Accept only a unique hierarchical source name, not an arbitrary
+        # width-compatible wire or a compiler-generated numeric net ID.
+        candidates = [tuple(n['bits']) for n in nets.values()
+                      if request['sourceFormat'] == 'pipelinec'
+                      and n.get('attributes', {}).get('hdlname', '').split()[-1:] == [name]]
+        require(len(candidates) == 1, f'{name}: missing or ambiguous declared register net')
+        bits = candidates[0]
+    require(len(bits) == register['width'] and len(set(bits)) == len(bits)
+            and all(type(bit) is int for bit in bits), f'{name}: invalid register width or bits')
+    return bits
+
+
+def validate_registers(module, request, mapped=False):
+    """Prove a disjoint, exhaustive binding from ABI state to actual FFs."""
+    clock = interface(module, request)
+    clock_name, = request['clocks']
+    cells = list(module['cells'].values())
+    ff_type = 'FDRE' if mapped else '$dff'
+    sequential = [c for c in cells if c['type'] == ff_type]
+    drivers = {}
+    initial = {}
+    for cell in sequential:
+        conn = cell['connections']
+        params = cell['parameters']
+        require(conn['C' if mapped else 'CLK'] == clock, 'register clock mismatch')
+        if mapped:
+            require(conn['CE'] == ['1'] and conn['R'] == ['0']
+                    and params.get('IS_C_INVERTED', '0') in ('0', '00000000000000000000000000000000'), 'mapped register control mismatch')
+            require(len(conn['Q']) == len(conn['D']) == 1, 'invalid FDRE width')
+            initial[conn['Q'][0]] = params.get('INIT')
+        else:
+            require(int(params['CLK_POLARITY'], 2) == 1
+                    and int(params['WIDTH'], 2) == len(conn['Q']) == len(conn['D']), 'invalid register clock polarity or width')
+        for bit, data in zip(conn['Q'], conn['D']):
+            require(type(bit) is int and bit not in drivers, 'aliased sequential state drivers')
+            drivers[bit] = (cell, data)
+    if not mapped:
+        # Yosys may put init on an alias, including a GHDL-generated wire.
+        # Resolve bitwise, rejecting conflicting initializations on aliases.
+        for net in module['netnames'].values():
+            value = net.get('attributes', {}).get('init')
+            if value is None:
+                continue
+            require(len(value) == len(net['bits']), 'invalid net initialization width')
+            for bit, init in zip(net['bits'], reversed(value)):
+                if bit in drivers:
+                    require(bit not in initial or initial[bit] == init, 'conflicting register initialization')
+                    initial[bit] = init
+    bindings = {}
+    claimed = set()
+    for reg in request['registers']:
+        name = reg['name']
+        bits = register_bits(module, reg, request)
+        require(name not in bindings and not claimed.intersection(bits), f'{name}: aliased declared registers')
+        require(set(bits) <= drivers.keys(), f'{name}: declared register not driven by sequential state')
+        if not mapped:
+            require(tuple(drivers[bits[0]][0]['connections']['Q']) == bits, f'{name}: declared register is not one complete DFF')
+        init = reg['initialization']
+        require(reg['clock'] == clock_name and init['kind'] == 'power-up'
+                and len(init['bits']) == len(bits) and all(v in '01' for v in init['bits'])
+                and all(initial.get(bit) == v for bit, v in zip(bits, reversed(init['bits']))), f'{name}: register clock or initialization mismatch')
+        bindings[name] = bits
+        claimed.update(bits)
+    require(claimed == drivers.keys(), 'undeclared or missing sequential state')
+    # Check all primary bits for aliases, including two distinct outputs
+    # driven by the same actual state, or an input aliased to a clock/output.
+    primary = [bit for p in module['ports'].values() for bit in p['bits']]
+    require(all(type(b) is int for b in primary) and len(primary) == len(set(primary)), 'aliased or constant primary ports')
+    bound = set()
+    regs = {r['name']: r for r in request['registers']}
+    for name, port in request['ports'].items():
+        reg = port['register']
+        require(reg in bindings and reg not in bound and all(regs[reg][k] == port[k] for k in ('width', 'clock', 'initialization')), f'{name}: invalid or shared register binding')
+        bound.add(reg)
+        bits = tuple(module['ports'][name]['bits'])
+        q = bindings[reg]
+        if port['direction'] == 'input':
+            require(tuple(drivers[b][1] for b in q) == bits, f'{name}: no direct capture by declared register')
+            allowed = {id(drivers[b][0]) for b in q}
+            for cell in cells:
+                for pin, nets in cell['connections'].items():
+                    if cell['port_directions'][pin] == 'input' and set(bits).intersection(nets):
+                        require(id(cell) in allowed and pin == 'D', f'{name}: bypasses declared capture')
+            require(sum(c['connections']['D'].count(b) for c in sequential for b in bits) == len(bits), f'{name}: ambiguous capture')
+        else:
+            require(port['direction'] == 'output' and q == bits, f'{name}: not driven by declared launch register')
+    return {name: list(bits) for name, bits in sorted(bindings.items())}
+
+
 def validate_structure(module, request):
     """Check the flattened, unmapped design before technology mapping."""
-    clock = interface(module, request)
-    cells = list(module['cells'].values())
-    sequential = [c for c in cells if c['type'] == '$dff']
-    require(all(c['connections']['CLK'] == clock and int(c['parameters']['CLK_POLARITY'], 2) == 1 for c in sequential), 'unsupported clock')
-    require(all(c['type'] in ('$dff', '$not', '$add', '$sub', '$and', '$or', '$xor', '$mux', '$eq', '$ne', '$lt', '$le', '$gt', '$ge', '$logic_not', '$logic_and', '$logic_or', '$reduce_or', '$reduce_and', '$reduce_xor') for c in cells), 'unsupported state, global primitive or unresolved cell')
-    require(sum(len(c['connections']['Q']) for c in sequential) == sum(r['width'] for r in request['registers']), 'undeclared or missing sequential state')
-    for p in request['ports'].values():
-        require(p['register'] in {r['name'] for r in request['registers'] if r['width'] == p['width'] and r['clock'] == p['clock'] and r['initialization'] == p['initialization']}, 'invalid register binding')
-    for name, port in request['ports'].items():
-        bits = module['ports'][name]['bits']
-        if port['direction'] == 'input':
-            require(any(c['connections']['D'] == bits for c in sequential), f'{name} has no direct capture register')
-            require(sum(c['connections']['D'].count(b) for c in sequential for b in bits) == len(bits), f'{name} has ambiguous capture')
-            for c in cells:
-                for pin, nets in c['connections'].items():
-                    if c['port_directions'][pin] == 'input' and set(bits) & set(nets):
-                        require(c['type'] == '$dff' and pin == 'D' and nets == bits, f'{name} bypasses capture')
-            q = next(c['connections']['Q'] for c in sequential if c['connections']['D'] == bits)
-        else:
-            require(any(c['connections']['Q'] == bits for c in sequential), f'{name} is not registered')
-            q = bits
-        init = port['initialization']
-        require(init['kind'] == 'power-up' and any(n['bits'] == q and n.get('attributes', {}).get('init') == init['bits'] for n in module['netnames'].values()), f'{name} initialization mismatch')
+    require(all(c['type'] in ('$dff', '$not', '$add', '$sub', '$and', '$or', '$xor', '$mux', '$eq', '$ne', '$lt', '$le', '$gt', '$ge', '$logic_not', '$logic_and', '$logic_or', '$reduce_or', '$reduce_and', '$reduce_xor') for c in module['cells'].values()), 'unsupported state, global primitive or unresolved cell')
+    return validate_registers(module, request)
+
+
+def validate_mapped(module, request):
+    require(all(c['type'] in {'FDRE', 'INV', 'CARRY4', 'MUXF7', 'MUXF8', 'LUT1', 'LUT2', 'LUT3', 'LUT4', 'LUT5', 'LUT6'} for c in module['cells'].values()), 'unsupported mapped primitive')
+    return validate_registers(module, request, mapped=True)
 
 
 def literal(value):
@@ -100,11 +181,11 @@ def elaborate(request, source, out):
     # Check unresolved hierarchy before flattening; keep named initialized regs.
     commands += [f'hierarchy -check -top {top}', 'proc', 'flatten', 'delete t:$scopeinfo', 'opt_expr', 'opt_clean', 'check -assert', 'write_json coarse.json']
     yosys(commands, plugin)
-    validate_structure(load(Path('coarse.json'))['modules'][top], request)
+    bindings = validate_structure(load(Path('coarse.json'))['modules'][top], request)
     out.mkdir()
     coarse = out / 'coarse.json'
     coarse.write_bytes(Path('coarse.json').read_bytes())
-    write(out / 'receipt.json', {'request': request, 'coarseSha256': digest(coarse)})
+    write(out / 'receipt.json', {'request': request, 'coarseSha256': digest(coarse), 'registerBindings': bindings})
 
 
 def map_component(request, elaboration, out):
@@ -112,19 +193,16 @@ def map_component(request, elaboration, out):
     receipt = load(elaboration / 'receipt.json')
     coarse = elaboration / 'coarse.json'
     require(receipt['request'] == request and receipt['coarseSha256'] == digest(coarse), 'elaboration receipt mismatch')
-    validate_structure(load(coarse)['modules'][top], request)
+    require(validate_structure(load(coarse)['modules'][top], request) == receipt['registerBindings'], 'elaboration register binding mismatch')
     Path('coarse.json').write_bytes(coarse.read_bytes())
     yosys(['read_json coarse.json', f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf', 'check -assert', 'write_json mapped.json'])
     mapped = load(Path('mapped.json'))['modules'][top]
-    clock = interface(mapped, request)
+    bindings = validate_mapped(mapped, request)
     types = [c['type'] for c in mapped['cells'].values()]
-    require(all(not t.startswith(('$', 'IBUF', 'OBUF', 'IOBUF', 'BUFG', 'BUFH', 'BUFR', 'MMCME', 'PLLE')) for t in types), 'unsupported mapped cell or device boundary')
-    require(all(t in {'FDRE', 'INV', 'CARRY4', 'MUXF7', 'MUXF8', 'LUT1', 'LUT2', 'LUT3', 'LUT4', 'LUT5', 'LUT6'} for t in types), 'unsupported mapped primitive')
-    require(all(c['connections']['C'] == clock and c['connections']['CE'] == ['1'] and c['connections']['R'] == ['0'] for c in mapped['cells'].values() if c['type'] == 'FDRE'), 'mapped clock or control mismatch')
     out.mkdir()
     netlist = out / 'netlist.json'
     netlist.write_bytes(Path('mapped.json').read_bytes())
-    write(out / 'receipt.json', {'request': request, 'netlistSha256': digest(netlist), 'coarseSha256': digest(coarse), 'resources': {t: types.count(t) for t in sorted(set(types))}})
+    write(out / 'receipt.json', {'request': request, 'netlistSha256': digest(netlist), 'coarseSha256': digest(coarse), 'registerBindings': bindings, 'resources': {t: types.count(t) for t in sorted(set(types))}})
 
 
 def verify(request, artifact):
@@ -132,7 +210,7 @@ def verify(request, artifact):
     require(receipt['request'] == request, 'component request/backend/interface mismatch')
     require(receipt['netlistSha256'] == digest(artifact / 'netlist.json'), 'netlist digest mismatch')
     require(request['backend'] == 'openxc7' and request['format'] == 'yosys-json', 'unsupported backend view')
-    interface(load(artifact / 'netlist.json')['modules'][request['top']], request)
+    require(validate_mapped(load(artifact / 'netlist.json')['modules'][request['top']], request) == receipt['registerBindings'], 'mapped register binding mismatch')
     return receipt
 
 
