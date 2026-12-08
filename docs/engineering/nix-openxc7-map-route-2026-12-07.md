@@ -81,3 +81,19 @@ reusing the existing map and seed-1 route. Its protected evidence ID is
 `eeb3ac3b6a1f4967ad4b47e0cbb99aa9`, including both acceptance reports and
 capacity release receipt. Regression: five bundle tests, 33 OpenXC7 tests,
 five final-timing tests, and offline flake evaluation on both Linux systems.
+
+## Review round 1
+
+Acceptance replay now reconstructs transform evidence using the shared
+`transforms.evidence_files()` contract and restores the package-pin CSV when
+verification is enabled. The check source includes the shared transform
+modules, memory-contract checker, and canonical Basys 3 constraints. Replay
+also checks the complete mapping options, pin-audit selection, and unchanged
+clock and pin handoff. Three additional regression tests exercise the real
+acceptance logic with sealed synthetic bundles: normalization, missing or
+false normalization evidence, and optional pin verification (including missing
+CSV rejection). The updated default Blink implementation check realized in the
+bounded offline guest, with protected evidence ID
+`08e62866205d4ba5a2e1d78495d3c8fe`. All 46 focused tests and both Linux flake
+evaluations passed. No new physical or transformed-route qualification is
+claimed.
