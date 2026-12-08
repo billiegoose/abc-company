@@ -13,7 +13,7 @@ TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
 OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'fpgatool-vivado'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
-CHECKS = frozenset({'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
+CHECKS = frozenset({'flash-pins', 'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
 RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
 PRIVATE_PATH_COMPONENTS = frozenset({'build', 'out', '.cache', '__pycache__', '.fpgatool', '.git', '.venv', 'node_modules', '.pgc', '.todos', '.migration-backups'})
 

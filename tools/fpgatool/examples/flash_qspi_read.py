@@ -10,6 +10,8 @@ import fpgatool_board.basys3.leds as board_leds
 import fpgatool_board.basys3.seven_segment_display as board_seven_segment
 import hardware.QSPI as qspi_flash
 import hardware.buttons as button_hw
+import fpgatool_board.basys3.uart as board_uart
+import hardware.flash_read_diagnostics as diagnostics
 from hardware.seven_segment_glyphs import ascii_to_segments
 from hardware.seven_segment_scan import make_digit_scanner
 
@@ -45,6 +47,7 @@ class qspi_text_window_t(NamedTuple):
     char2: uint8_t
     char3: uint8_t
     position: uint16_t
+    lookahead: uint8_t
     valid: uint1_t
     busy: uint1_t
     error: uint1_t
@@ -67,6 +70,7 @@ def read_text_window(dq: uint4_t, move_left: uint1_t, move_right: uint1_t) -> qs
     valid: Reg[uint1_t] = 0
     error: Reg[uint1_t] = 0
     can_move_right: Reg[uint1_t] = 0
+    lookahead: Reg[uint8_t] = 255
 
     op: uint2_t = qspi_flash.FLASH_OP_NONE
     address: uint32_t = uint32_t(_TEXT_ADDRESS)
@@ -80,10 +84,12 @@ def read_text_window(dq: uint4_t, move_left: uint1_t, move_right: uint1_t) -> qs
         if move_left and position > 0:
             position = position - 1
             byte_index = 0
+            lookahead = 255
             state = _ST_WINDOW_READY
         elif move_right and can_move_right and position < _TEXT_LAST_POSITION:
             position = position + 1
             byte_index = 0
+            lookahead = 255
             state = _ST_WINDOW_READY
 
     elif state == _ST_WINDOW_READY:
@@ -145,6 +151,7 @@ def read_text_window(dq: uint4_t, move_left: uint1_t, move_right: uint1_t) -> qs
                     byte_index = 4
                     state = _ST_WINDOW_READY
             else:
+                lookahead = flash.read_data
                 can_move_right = flash.read_data != 255
                 byte_index = 0
                 state = _ST_READY
@@ -166,6 +173,7 @@ def read_text_window(dq: uint4_t, move_left: uint1_t, move_right: uint1_t) -> qs
         char2=char2,
         char3=char3,
         position=position,
+        lookahead=lookahead,
         valid=valid,
         busy=busy,
         error=error,
@@ -194,6 +202,10 @@ def flash_qspi_read():
     board_qspi.QspiDQ2_T = page.dq2_t
     board_qspi.QspiDQ3_O = page.dq3
     board_qspi.QspiDQ3_T = page.dq3_t
+
+    flags: uint8_t = uint8_t(page.valid) | (uint8_t(page.error) << 1) | (uint8_t(page.quad_activity) << 3) | (uint8_t(page.quad_enabled) << 4)
+    board_uart.RsTx = diagnostics.report(board_uart.RsRx, page.busy, flags, page.position,
+                                          page.char0, page.char1, page.char2, page.char3, page.lookahead)
 
     digit = _scan_digit()
     character: uint8_t = page.char3

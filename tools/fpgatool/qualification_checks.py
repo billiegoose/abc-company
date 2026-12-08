@@ -294,6 +294,25 @@ NATIVE_METHODS.update({'uart-font-legacy-binary-native': {'test_uart_rx.UartRece
                                                                             'test_conversion_deadline_blocks_publication_until_retry')}})
 
 
+FLASH_TARGETS = frozenset('fpgatool/flash-'+mode for mode in ('spi-read','dspi-read','qspi-read','spi-write','qspi-write'))
+NATIVE['flash-compiler-elaboration'] = (FLASH_TARGETS, ['-v', 'test_flash_demo_compiler.FlashDemoCompilerTests', 'test_qspi_pad_binding.QspiPadBindingTests'])
+NATIVE_METHODS['flash-compiler-elaboration'] = {
+    'test_flash_demo_compiler.FlashDemoCompilerTests': ('test_flash_demos_and_filename_reader_consumers_elaborate',),
+    'test_qspi_pad_binding.QspiPadBindingTests': ('test_rewrites_every_reader_at_any_hierarchy_depth',),
+}
+for mode in ('spi','dspi','qspi'):
+    check = 'flash-'+mode+'-read-native'
+    method = 'test_'+mode+'_read'
+    cls = 'test_flash_transport_qualification.FlashTransportTests'
+    NATIVE[check] = ('fpgatool/flash-'+mode+'-read', ['-v', cls+'.'+method, 'test_flash_transport_qualification.FlashDiagnosticTests'])
+    NATIVE_METHODS[check] = {cls: (method,), 'test_flash_transport_qualification.FlashDiagnosticTests': ('test_snapshot_serial_frame',)}
+for mode in ('spi','qspi'):
+    check = 'flash-'+mode+'-write-native'
+    cls = 'test_flash_write_demos.FlashWriteDemoTests'
+    NATIVE[check] = ('fpgatool/flash-'+mode+'-write', ['-v', cls, 'test_flash_transport_qualification.FlashTransportTests.test_'+mode+'_write'])
+    NATIVE_METHODS[check] = {cls: ('test_boot_save_and_error_paths',), 'test_flash_transport_qualification.FlashTransportTests': ('test_'+mode+'_write',)}
+
+
 def native_ids(check):
     return {cls+'.'+method for cls, methods in NATIVE_METHODS[check].items() for method in methods}
 

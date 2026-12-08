@@ -1,0 +1,49 @@
+schema = 1
+id = "fpgatool/flash-spi-write"
+kind = "board"
+class = "candidate"
+board = "basys3"
+backend = "fpgatool-openxc7"
+
+[design]
+entry = "tools/fpgatool/examples/flash_spi_write.py"
+inputs = ["tools/fpgatool/examples/flash_spi_write.py", "tools/fpgatool/examples/hardware", "tools/fpgatool/examples/fpgatool_board"]
+
+[implementation]
+timing_model = "pinned-default"
+synthesis = "explicit-registers"
+bitstream = "flash_spi_write"
+
+[implementation.route]
+seed = 1
+
+[acceptance]
+max_hold_violations = 0
+require_device_id = true
+checks = ["flash-pins"]
+
+[acceptance.clocks]
+board = 100.0
+
+[qualification]
+checks = ["flash-spi-write-native", "flash-compiler-elaboration"]
+references = ["tools/fpgatool/docs/flash-qualification.md"]
+
+[[physical.tests]]
+id = "scratch-persistence"
+kind = "manual"
+instructions = "Only in a separately authorized supervised session, audit the complete live flash and MFS1 journal, save the scratch sector, exercise the actual write firmware, independently read back the record, reload the same volatile image, and restore and verify every original flash byte."
+expected = "Exact four-byte checked record, successful readback, reload persistence, transport-specific activity and complete original array restoration."
+destructive = true
+
+[[physical.tests.operations]]
+kind = "flash-erase"
+start = 0x3f0000
+length = 0x10000
+effect = "Only the explicitly authorized and independently audited final sector; not a permanent filesystem reservation."
+
+[[physical.tests.operations]]
+kind = "flash-write"
+start = 0x3f0000
+length = 0x10000
+effect = "Exact checked record and original scratch bytes for restoration; requires separate prior authorization."

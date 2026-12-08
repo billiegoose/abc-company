@@ -66,6 +66,12 @@ VOLATILE_TARGETS.update({target: 'tools/fpgatool/examples/'+entry+'.py' for targ
 REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized conditional quad-enable register write; read-only MFS1 font verification under temporary flash grant; bounded UART stimulus; no asset writes or erases' if target in QUAD_ENABLE_TARGETS else 'volatile-only; bounded UART stimulus; no flash writes or erases') for target in FONT_TARGETS})
 
 
+FLASH_READ_TARGETS = frozenset('fpgatool/flash-'+mode+'-read' for mode in ('spi','dspi','qspi'))
+QUAD_ENABLE_TARGETS.add('fpgatool/flash-qspi-read')
+VOLATILE_TARGETS.update({target:'tools/fpgatool/examples/'+target.split('/')[-1].replace('-','_')+'.py' for target in FLASH_READ_TARGETS})
+REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized conditional quad-enable register write; read-only flash window and UART snapshot; no array writes or erases' if target in QUAD_ENABLE_TARGETS else 'volatile-only; read-only flash window and UART snapshot; no flash writes or erases') for target in FLASH_READ_TARGETS})
+
+
 def validate_firmware_review(recipe, data, qualification_sha256, review):
     """Require explicit approval of actual firmware, not just a source path."""
     from datetime import datetime, timezone
@@ -225,7 +231,8 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
         if test.kind == 'automated' and test.assertion != camera.ASSERTION:
             echo = recipe.id in ECHO_TARGETS and test.assertion == 'uart-echo'
             font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
-            if not (echo or font):
+            flash = recipe.id in FLASH_READ_TARGETS and test.assertion == 'flash-known-text'
+            if not (echo or font or flash):
                 raise QualificationError(f'unsupported physical assertion: {test.assertion}')
             if not serial or not uart_port:
                 raise QualificationError('UART test requires explicit FTDI serial and UART port')
@@ -525,7 +532,31 @@ def uart_font_stimulus(recipe, serial, port, deadline):
     return validate_font_stimulus(recipe,evidence), evidence
 
 
+def validate_flash_snapshot(recipe, evidence):
+    from flash_qualification import expected_read_frame
+    require(isinstance(evidence,dict) and set(evidence)=={'assertion','sent_hex','received_hex','baud','format'} and evidence['assertion']=='flash-known-text' and evidence['sent_hex']=='52' and evidence['baud']==UART_BAUD and evidence['format']==UART_FORMAT and isinstance(evidence['received_hex'],str) and re.fullmatch(r'(?:[0-9a-f]{2}){0,11}',evidence['received_hex']) is not None,'invalid flash UART evidence')
+    return evidence['received_hex']==expected_read_frame(recipe).hex()
+
+
+@guarded()
+def uart_flash_snapshot(recipe, serial, port, deadline):
+    from serial.tools.list_ports import comports
+    require(len([p for p in comports() if p.device==port and p.serial_number==serial and p.vid==0x0403 and p.pid==0x6010])==1,'UART does not match authorized FTDI serial')
+    deadline=min(deadline,time.monotonic()+broker_remaining())
+    require(deadline-time.monotonic()>1,'insufficient UART snapshot budget')
+    # Allow the startup sequence and first five byte reads to finish.
+    time.sleep(.25)
+    with _qualification_uart(port,timeout=.15,write_timeout=.15) as connection:
+        connection.reset_input_buffer()
+        require(connection.write(b'R')==1,'incomplete UART request')
+        received=connection.read(11)
+    evidence={'assertion':'flash-known-text','sent_hex':'52','received_hex':received.hex(),'baud':UART_BAUD,'format':UART_FORMAT}
+    return validate_flash_snapshot(recipe,evidence),evidence
+
+
 def validate_test_assertion(recipe, test, evidence):
+    if test.assertion == 'flash-known-text' and recipe.id in FLASH_READ_TARGETS:
+        return validate_flash_snapshot(recipe,evidence)
     if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return validate_uart_assertion(evidence)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
@@ -534,6 +565,8 @@ def validate_test_assertion(recipe, test, evidence):
 
 
 def run_test_assertion(recipe, test, serial, port, deadline):
+    if test.assertion == 'flash-known-text' and recipe.id in FLASH_READ_TARGETS:
+        return uart_flash_snapshot(recipe,serial,port,deadline)
     if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return uart_echo(serial,port,deadline)
     if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:

@@ -2,14 +2,16 @@
 # pyright: reportUndefinedVariable=none
 """Basys 3 persistent-number demo using the configuration flash.
 
-On boot the four-digit decimal value is read from a reserved 64 KiB block at
+On boot the four-digit decimal value is read from the final 64 KiB block at
 the end of the 32-Mbit configuration flash. BTNU increments, BTND decrements,
-and BTNC saves the current value. The save path erases only that reserved user
+and BTNC saves the current value. The save path erases only that final user
 block, programs a four-byte checked record through the generic flash interface,
 and verifies each programmed byte.
 
-Program this demo itself persistently once, save a number with BTNC, then power
-cycle/reset the board: the number is loaded from flash again at startup.
+Do not load this write-capable demo without explicit operator authorization,
+a verified complete flash backup, and a current MFS1 overlap audit. The final
+sector is not reserved by the filesystem allocator. Use volatile SRAM only
+for qualification; restore and verify the entire original flash afterward.
 """
 
 from pypeline import *

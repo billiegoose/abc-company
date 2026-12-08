@@ -63,6 +63,44 @@ def check_indicator_pads(top, board_xdc, package_pins):
     return expected
 
 
+FLASH_PINS = {'QspiCSn': 'K19', 'QspiDQ0': 'D18', 'QspiDQ1': 'D19',
+              'QspiDQ2': 'G18', 'QspiDQ3': 'F18'}
+
+
+def check_flash_pads(mapped, routed, package_pins):
+    """Require actual flash pads and fabric-driven configuration clock."""
+    sites = {}
+    rows = csv.DictReader(io.StringIO(package_pins))
+    if not {'site', 'pin'}.issubset(rows.fieldnames or ()):
+        raise TimingError('missing package pin database columns')
+    for row in rows:
+        site, pin = row['site'], row['pin']
+        if site and re.fullmatch(r'IOB_X\d+Y\d+', site):
+            if site in sites or not pin:
+                raise TimingError('ambiguous package pin database')
+            sites[site] = pin
+    result = {}
+    for name, pin in FLASH_PINS.items():
+        port = routed['ports'].get(name, {})
+        pad = routed['cells'].get(name, {})
+        attrs = pad.get('attributes', {})
+        bel = re.fullmatch(r'(IOB_X\d+Y\d+)/IOB33[MS]?\.PAD', attrs.get('NEXTPNR_BEL', ''))
+        if (pad.get('type') != 'PAD' or not bel or sites.get(bel[1]) != pin or
+                attrs.get('LOC') != pin or attrs.get('IOSTANDARD') != 'LVCMOS33' or
+                len(port.get('bits', [])) != 1 or pad.get('connections', {}).get('PAD') != port['bits'] or
+                port.get('direction') != ('output' if name == 'QspiCSn' else 'inout')):
+            raise TimingError(f'wrong routed flash pad: {name}')
+        result[name] = pin
+    startups = [c for c in mapped['cells'].values() if c['type'] == 'STARTUPE2']
+    if len(startups) != 1:
+        raise TimingError('expected exactly one mapped STARTUPE2')
+    for port in ('USRCCLKO', 'USRCCLKTS'):
+        bits = startups[0]['connections'].get(port, [])
+        if len(bits) != 1 or type(bits[0]) is not int:
+            raise TimingError(f'STARTUPE2 {port} must be fabric-driven')
+    return {'pads': result, 'startup_fabric_clock': True}
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
