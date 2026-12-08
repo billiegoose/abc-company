@@ -65,6 +65,15 @@ class NixExecutionTests(unittest.TestCase):
         result.begin()
         return result
 
+    def test_container_has_explicit_bounded_writable_shared_memory(self):
+        for readonly in (True, False):
+            argv = nx.container_command('test', 'image', 30, 'true', readonly=readonly)
+            self.assertIn('--read-only', argv)
+            self.assertIn('--read-only-tmpfs=false', argv)
+            self.assertIn('/dev/shm:rw,size=64m,mode=1777,nosuid,nodev,noexec', argv)
+            self.assertNotIn('--shm-size=64m', argv)
+            self.assertIn('fpgatool-nix:/nix:' + ('ro' if readonly else 'rw') + ',nocopy', argv)
+
     def test_missing_wrong_and_changed_lease(self):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit(owner='f'*64)

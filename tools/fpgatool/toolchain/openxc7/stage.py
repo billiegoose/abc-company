@@ -115,7 +115,10 @@ def parse():
 
 
 def run(stage, args):
-    inputs = [HERE.parent.parent, *(getattr(args, key) for key in
+    # In a checkout protect the whole fpgatool tree. The independently
+    # packaged adapter has no such parent: /nix also contains builder scratch.
+    adapter_root = HERE.parent.parent if HERE.parent.name == 'toolchain' else HERE
+    inputs = [adapter_root, *(getattr(args, key) for key in
               ('input', 'source_root', 'source', 'compiler', 'constraints', 'xray_db', 'ghdl_plugin', 'ghdl_prefix', 'python', 'chipdb')
               if hasattr(args, key))]
     for search_path in (args.tool_path, *([args.python_path] if args.python_path else [])):

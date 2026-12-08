@@ -1,6 +1,7 @@
 """Exercise the actual stage adapters with deterministic native-tool fixtures."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -249,6 +250,19 @@ Path(sys.argv[sys.argv.index('--output_file')+1]).write_bytes(b'bitstream')
         log = output/'pipelinec/reports/characterization/characterization.log'
         self.assertIn('characterization executed with exact GHDL_PREFIX and plugin path', log.read_text())
         self.assertEqual(self.snapshot(self.compiler), before)
+
+    def test_independently_packaged_elaboration_adapter(self):
+        # Nix puts this adapter in a single store object, not a checkout's
+        # toolchain directory. Its grandparent is not an immutable input.
+        packaged = self.root/'store'/'pinned-adapter'
+        packaged.mkdir(parents=True)
+        for name in ('stage.py', 'elaborate.sh'):
+            shutil.copyfile(STAGES/name, packaged/name)
+        output = self.root/'packaged result'
+        result = subprocess.run([sys.executable, str(packaged/'stage.py'), 'elaborate', '--scratch', str(self.scratch), '--output', str(output), '--tool-path', self.search, '--source-root', str(self.source), '--source', str(self.design), '--compiler', str(self.compiler), '--python', sys.executable, '--prepatched', '--ghdl-plugin', str(self.plugin), *self.board, *self.chip], cwd=self.cwd, env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        self.assertTrue((output/'pipelinec/top/top.vhd').is_file())
+        self.assertFalse((packaged/'pipelinec').exists())
 
     def test_reject_overlap_and_existing_output(self):
         elab = self.root/'elab'

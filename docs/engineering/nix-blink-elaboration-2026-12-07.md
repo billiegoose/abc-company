@@ -48,7 +48,7 @@ shell script or an invitation to run an undeclared implementation step.
   passed, including the 100 MHz clock and completed characterization record.
   This verifies the comparison machinery, not a fresh generated result.
 
-## Outstanding execution gate
+## Initial execution gate (resolved by updated main)
 
 The #53 storage admission rules prohibit cold realization on this host until
 there is a verified tighter host allocation bound and a dedicated guest Nix
@@ -82,6 +82,65 @@ check fails the derivation. Repeat the identical admitted automatic build
 and verify the warm cache path rather than inferring cache reuse from an
 identical evaluated derivation path.
 
-Until that qualification runs, successful new RTL generation, the new output's
-behavioral/HDL comparison and actual store cache reuse remain **unverified**.
-Do not treat the comparison replay or evaluation as implementation acceptance.
+The initial comparison replay and evaluation were not implementation acceptance. The resumed live qualification below supersedes this initial blocker.
+
+
+## Resumed live qualification — passed
+
+Merged main `598275c` (quota-bounded storage policy), merge `0064148`.
+The fresh shared inventory accounted for 79,472,263,168 bytes, with
+47,589,556,224 bytes free and an 8,000,000,000-byte lease. The existing
+project-quota Nix store was reused. Imported only 22 missing exact store
+paths (68,359,136 export bytes) and subsequent small adapter updates under
+the lease, with network disabled and monitored host allocation. No substitute
+fetches, second store, quota changes, or board access were needed.
+
+Two actual runtime failures exposed integration defects: a standalone Nix
+stage adapter must protect its own store object rather than treating `/nix`
+as its source root; Python multiprocessing requires writable `/dev/shm`.
+The adapter now recognizes the independent package layout, and the execution
+container explicitly mounts a bounded 64 MiB writable, non-executable tmpfs
+at `/dev/shm`. The root filesystem remains read-only; network, memory, quota,
+process and shutdown checks are unchanged. A live semaphore probe confirmed
+this mount works. Both fixes have regression tests.
+
+| Stage | Protected attempt | Realized output |
+| --- | --- | --- |
+| Automatic elaboration | `e5b51bcb893449798c2e781eb8cba618` | `/nix/store/4h060xqmbphq3lkjarhkyjjflhgh4lay-fpga-elaborate-auto-pipelined` |
+| Explicit-register elaboration | `8c453a06a7094a89a53f5df77de65629` | `/nix/store/k4j7cbizrv02zz9yfg4wnifsv81aabra-fpga-elaborate-explicit-registers` |
+| Qualification | `e5e1abd285da4931af111a3275aec6ef` | `/nix/store/392pbnsgm86jvfl5msg3llpmqlx1rpxj-blink-elaboration-check` |
+
+Protected attempt directories reside under `~/.local/share/abc-company/fpga/evidence/nix/`.
+The automatic stage manifest SHA-256 is
+`7bb64084d05ae7cc8405e3783d9c0ed0420f46cb232fdce26ddbecfc441aaa32`;
+the explicit stage manifest SHA-256 is
+`be29ea2bfb3552f4aa6d5fd7623718cc057237a400365ad51d113c75db039964`.
+The qualification closure SHA-256 is
+`f2861bd66bee13c422ced58c6adb68c2d2f8f4aaeab3828ceae1312c9dd21eff`.
+
+The cold automatic build succeeded, including actual characterization. Both
+bundles contain 12 ordered VHDL files and the 100 MHz clock. The independent
+qualification derivation verified the exact automatic RTL hashes against the
+legacy fixture, verified both manifests, successfully imported and elaborated
+both RTL closures with GHDL, and ran `test_half_period_and_repeated_toggle`
+without skips. The check produced `Blink RTL equivalence, GHDL elaboration
+and native counter boundary passed`. The explicit bundle was built by that
+cold qualification and subsequently received its own protected root.
+
+Repeating the identical automatic derivation
+`/nix/store/wga6ji8ii53rh1j6gf8nrpcs5nhs4rrq-fpga-elaborate-auto-pipelined.drv`
+produced warm attempt `510246d5397d44fe8c8fff06e589dab9` under the worktree's
+`tools/fpgatool/build/nix-attempts/`. No build phase ran. Output path and
+complete closure SHA-256 were identical to the cold attempt:
+`7cbe7d5bb5af83aff03ecf4ff14ddca70d8c0dd2529f1b50eb0359f505b3c778`.
+The cold operation high-water growth was 21,454,848 bytes; the warm operation
+high-water growth was 4,882,432 bytes. This establishes real cache reuse,
+not just stable derivation identity. The qualification was on x86_64-linux;
+aarch64-linux was evaluated but not built.
+
+Final host regression suites: 7 isolated stage tests, 25 Nix execution
+admission tests, 6 publication tests, all passed. Failed live attempts retain
+their diagnostics. An initial 1 GB root-registration reservation correctly
+failed before writing; the subsequent adequately reserved warm registration
+passed. The local semaphore-probe pre-create exception was reconciled under
+the scratch lock with exact container absence verified.

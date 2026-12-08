@@ -299,7 +299,8 @@ def container_command(name, image, seconds, *args, readonly=False):
             '--read-only', '--read-only-tmpfs=false', '--image-volume=ignore',
             '--tmpfs', '/tmp:rw,size=768m,nosuid,nodev',
             '--tmpfs', '/run:rw,size=16m',
-            '--shm-size=64m', '--env', 'HOME=/tmp', '--env', 'TMPDIR=/tmp',
+            '--tmpfs', '/dev/shm:rw,size=64m,mode=1777,nosuid,nodev,noexec',
+            '--env', 'HOME=/tmp', '--env', 'TMPDIR=/tmp',
             '-v', f'{VOLUME}:/nix:{mode},nocopy', image, *args]
 
 
