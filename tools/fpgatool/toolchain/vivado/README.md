@@ -17,6 +17,9 @@ See the [private-input engineering record](../../../../docs/engineering/vivado-p
 for receipt enrollment/verification, the bounded offline probe, capacity
 admission and the supported Nix execution boundary. This is a separate
 private-input contract; existing named builds are not yet gated by it.
+The original December 7 receipt predates the reviewed connection guard;
+retain it as historical evidence and explicitly enroll a new receipt under
+a matching capacity lease before using the revised contract.
 
 ## Build the maintained PipelineC target
 

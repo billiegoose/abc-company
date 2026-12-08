@@ -1,4 +1,6 @@
 import copy
+from contextlib import contextmanager, nullcontext, redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +9,8 @@ from unittest.mock import Mock, patch
 
 from build_manifest import digest
 from vivado_backend import VivadoContainer
-from vivado_identity import build_identity, observe, publish, settings, verify
+from vivado_identity import (build_identity, main, observe, private_session,
+                             publish, settings, verified_session, verify)
 
 
 class VivadoIdentityTests(unittest.TestCase):
@@ -55,3 +58,114 @@ class VivadoIdentityTests(unittest.TestCase):
                 publish(path, {'sha256': 'b'})
             self.assertEqual(json.loads(path.read_text()), {'sha256': 'a'})
             self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_private_sessions_reject_wrong_podman_connection(self):
+        info = {'State': 'running', 'Rootful': False, 'Name': 'local',
+                'SSHConfig': {'RemoteUsername': 'core', 'Port': 1234}}
+        connection = {'Default': True, 'IsMachine': True, 'Name': 'local',
+                      'URI': 'ssh://core@127.0.0.1:1234/run/user/1000/podman/podman.sock'}
+        cases = [(key, {key: 'override'}, info, connection) for key in
+                 ('CONTAINER_HOST', 'CONTAINER_CONNECTION', 'CONTAINER_SSHKEY')]
+        cases += [('rootful machine', {}, dict(info, Rootful=True), connection),
+                  ('rootful socket', {}, info, dict(connection, URI='ssh://core@127.0.0.1:1234/run/podman/podman.sock')),
+                  ('different machine', {}, info, dict(connection, Name='remote')),
+                  ('different port', {}, info, dict(connection, URI=connection['URI'].replace(':1234/', ':4321/'))),
+                  ('non-machine API', {}, info, dict(connection, IsMachine=False))]
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/'receipt.json'
+            identity = {'installation': {'sha256': 'a'*64}}
+            publish(path, {'identity': identity, 'sha256': digest(identity)})
+            for label, env, machine_info, api in cases:
+                for entry in (private_session, lambda guest: verified_session(guest, path)):
+                    with (self.subTest(case=label, entry=entry),
+                          patch.dict('os.environ', env, clear=True),
+                          patch('nix_execution.podman_json', side_effect=[machine_info, [api]]),
+                          patch('vivado_identity.observe') as observation):
+                        guest = Mock(bounded=True)
+                        with self.assertRaisesRegex(ValueError, 'override|rootless local machine'):
+                            with entry(guest):
+                                self.fail('wrong machine admitted')
+                        guest.session.assert_not_called()
+                        observation.assert_not_called()
+
+    def test_valid_local_connection_allows_verified_session(self):
+        info = {'State': 'running', 'Rootful': False, 'Name': 'local',
+                'SSHConfig': {'RemoteUsername': 'core', 'Port': 1234}}
+        connection = {'Default': True, 'IsMachine': True, 'Name': 'local',
+                      'URI': 'ssh://core@127.0.0.1:1234/run/user/1000/podman/podman.sock'}
+        guest = Mock(bounded=True, session=Mock(return_value=nullcontext()))
+        identity = {'installation': {'sha256': 'a'*64}}
+        receipt = {'identity': identity, 'sha256': digest(identity)}
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/'receipt.json'
+            publish(path, receipt)
+            with (patch.dict('os.environ', {}, clear=True),
+                  patch('nix_execution.podman_json', side_effect=[info, [connection]]),
+                  patch('vivado_identity.observe', return_value=receipt),
+                  patch('vivado_identity.installation_identity', return_value=identity['installation'])):
+                with verified_session(guest, path) as actual:
+                    self.assertEqual(actual, receipt)
+            guest.session.assert_called_once()
+
+    def test_cli_enrollment_creates_missing_private_parents_under_lock(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root)
+            scratch = home/'.local/share/abc-company/vivado/2024.2'
+            receipt = home/'new-private'/'nested'/'receipt.json'
+            result = {'identity': {}, 'sha256': digest({})}
+            active = False
+
+            @contextmanager
+            def lock():
+                nonlocal active
+                active = True
+                try:
+                    yield
+                finally:
+                    active = False
+
+            def check(path, required):
+                self.assertTrue(active)
+                self.assertTrue(path.is_dir())
+                self.assertGreater(required, 0)
+
+            reservation = Mock(lock_scratch=lock, check_scratch=Mock(side_effect=check))
+            guest = Mock(bounded=True, session=Mock(return_value=nullcontext()))
+            def observe_under_lock(actual):
+                self.assertTrue(active)
+                self.assertTrue(scratch.is_dir())
+                self.assertEqual(actual, guest)
+                return result
+
+            with (patch('pathlib.Path.home', return_value=home),
+                  patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(receipt)]),
+                  patch('storage_policy.build_reservation', return_value=reservation),
+                  patch('vivado_identity.verify_machine_connection') as guard,
+                  patch('vivado_backend.podman_storage', return_value=()),
+                  patch('vivado_backend.VivadoContainer', return_value=guest),
+                  patch('vivado_identity.observe', side_effect=observe_under_lock),
+                  redirect_stdout(StringIO()) as output):
+                main()
+            self.assertEqual(guard.call_count, 2)
+            self.assertEqual(json.loads(receipt.read_text()), result)
+            self.assertEqual(output.getvalue().strip(), result['sha256'])
+            for path in (receipt.parent, receipt.parent.parent, scratch, scratch.parent,
+                         scratch.parent.parent, home/'.local/share', home/'.local'):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o700, str(path))
+            self.assertEqual(list(scratch.iterdir()), [])
+
+    def test_cli_rejects_connection_before_storage_or_directory_creation(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root)
+            path = home/'new'/'receipt.json'
+            reservation = Mock(lock_scratch=Mock(return_value=nullcontext()))
+            with (patch('pathlib.Path.home', return_value=home),
+                  patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(path)]),
+                  patch('storage_policy.build_reservation', return_value=reservation),
+                  patch.dict('os.environ', {'CONTAINER_CONNECTION': 'other'}, clear=True),
+                  patch('vivado_backend.podman_storage') as storage):
+                with self.assertRaisesRegex(ValueError, 'override'):
+                    main()
+            storage.assert_not_called()
+            reservation.check_scratch.assert_not_called()
+            self.assertEqual(list(home.iterdir()), [])

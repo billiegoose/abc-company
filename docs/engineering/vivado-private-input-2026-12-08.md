@@ -42,6 +42,10 @@ again after successful execution. `build_identity` binds the receipt digest,
 actual execution settings and caller-supplied stage script identities; callers
 must supply the complete stage inputs and also bind RTL, constraints and
 other upstream artifacts. It is not a complete build key on its own.
+Before storage inspection, enrollment or a verified session, the shared
+Nix connection guard rejects explicit Podman connection overrides and
+requires the API default to match the running local rootless machine
+used for guest SSH. The guard implementation is itself receipt-covered.
 The trust boundary is the cooperating local operator, host, guest kernel,
 Podman and immutable provisioned inputs; this is not attestation against a
 malicious administrator who can modify files or mount namespaces concurrently.
@@ -83,6 +87,8 @@ Enrollment creates a new receipt without overwriting any existing one. For a
 reviewed change, explicitly choose a new private `--receipt` path; preserve
 the old receipt and update dependent identities deliberately. The existing
 shared lock, worktree ownership check and scratch lock apply to both commands.
+Missing scratch and receipt parent directories are admitted against their
+nearest existing ancestors and created privately under the scratch lock.
 Do not run either while another worktree owns capacity. The default receipt
 and proprietary image remain outside Git.
 
@@ -146,3 +152,17 @@ configuration payloads or full bitstreams. The small synthesis probe is a
 functional identity check, not a repeatability experiment. Independent
 output reproduction, normalization where applicable, and common artifact
 acceptance remain subsequent tasks.
+
+## Review round 1
+
+Reused the existing Nix Podman connection guard for CLI storage inspection
+and both private session entry points. The real local machine passed the
+read-only connection check. Added negative tests for explicit connection
+overrides, rootful mode/socket and mismatched machine/port, as well as
+CLI tests for missing private parent directories and early rejection.
+The receipt now also covers `nix_execution.py`. The December 7 receipt
+above is historical: the changed identity adapter and added guard
+fingerprint intentionally invalidate it. Preserve that receipt and enroll
+a new one using a new private `--receipt` path once a matching capacity
+lease is available. No new live synthesis or enrollment is claimed by
+this round while another task owns the shared lease.

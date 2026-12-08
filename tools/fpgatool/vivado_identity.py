@@ -10,6 +10,7 @@ import tempfile
 from uuid import uuid4
 
 from build_manifest import digest, file_identity
+from nix_execution import verify_machine_connection
 
 ROOT = Path(__file__).resolve().parent
 RECEIPT = Path.home()/'.local/share/abc-company/vivado/2024.2/private-input-v1.json'
@@ -17,7 +18,7 @@ RELEASE = '2024.2'
 BUILD = '5239630'
 PART = 'xc7a35tcpg236-1'
 DEVICE_TREE = 'Vivado/2024.2/data/parts/xilinx/artix7'
-SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'bounded_podman.py',
+SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'bounded_podman.py', 'nix_execution.py',
            'toolchain/vivado/Containerfile', 'toolchain/vivado/bin/vivado',
            'toolchain/vivado/implement.tcl', 'toolchain/vivado/bitstream.tcl',
            'toolchain/vivado/blink.xdc', 'toolchain/vivado/identity.tcl')
@@ -129,14 +130,22 @@ def verify(receipt, observed):
 
 
 @contextmanager
-def verified_session(guest, path=RECEIPT):
-    """Admit a canonical bounded private execution session, not an ordinary derivation."""
+def private_session(guest):
+    """Bind the API and SSH observations to the same running rootless machine."""
     if not guest.bounded:
         raise ValueError('private Vivado execution requires bounded scratch')
+    verify_machine_connection()
+    with guest.session():
+        yield
+
+
+@contextmanager
+def verified_session(guest, path=RECEIPT):
+    """Admit a canonical bounded private execution session, not an ordinary derivation."""
     if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
         raise ValueError('missing or non-private Vivado receipt')
     receipt = json.loads(path.read_text())
-    with guest.session():
+    with private_session(guest):
         observed = observe(guest)
         verify(receipt, observed)
         yield receipt
@@ -144,9 +153,19 @@ def verified_session(guest, path=RECEIPT):
             raise ValueError('Vivado installation changed during execution')
 
 
+def private_mkdir(path):
+    # pathlib's parents=True does not apply the requested mode to intermediate
+    # directories. Every newly created directory must be private.
+    if not path.exists():
+        private_mkdir(path.parent)
+        path.mkdir(mode=0o700, exist_ok=True)
+    if not path.is_dir():
+        raise ValueError(f'not a private input directory: {path}')
+
+
 def publish(path, receipt):
     # Explicit enrollment only; never overwrite an existing identity silently.
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    private_mkdir(path.parent)
     fd, temporary = tempfile.mkstemp(prefix='.receipt-', dir=path.parent)
     try:
         with os.fdopen(fd, 'w') as stream:
@@ -159,25 +178,32 @@ def publish(path, receipt):
 
 def main():
     from storage_policy import build_reservation
-    from vivado_backend import VivadoContainer, podman_storage
+    from vivado_backend import VivadoContainer, check_storage, podman_storage
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('enroll', 'verify'))
     parser.add_argument('--receipt', type=Path, default=RECEIPT)
     args = parser.parse_args()
     reservation = build_reservation(ROOT.parents[1])
-    reservation.check_scratch(ROOT, 1024**3)
-    with reservation.lock_scratch(), tempfile.TemporaryDirectory(
-            prefix='abc-vivado-id-', dir=Path.home()/'.local/share/abc-company/vivado/2024.2') as directory:
-        guest = VivadoContainer(reservation, Path(directory), podman_storage(), bounded=True)
+    scratch_parent = Path.home()/'.local/share/abc-company/vivado/2024.2'
+    with reservation.lock_scratch():
+        # Guard even the storage inspection; direct verified_session callers
+        # independently receive the same check before opening a guest session.
+        verify_machine_connection()
+        check_storage(reservation, 1024**3, ROOT, scratch_parent)
         if args.action == 'enroll':
-            with guest.session():
-                observed = observe(guest)
-            reservation.check_scratch(args.receipt.parent, 65536)
-            publish(args.receipt, observed)
-        else:
-            with verified_session(guest, args.receipt) as observed:
-                pass
-        print(observed['sha256'])
+            check_storage(reservation, 65536, args.receipt.parent)
+        private_mkdir(scratch_parent)
+        with tempfile.TemporaryDirectory(prefix='abc-vivado-id-', dir=scratch_parent) as directory:
+            guest = VivadoContainer(reservation, Path(directory), podman_storage(), bounded=True)
+            if args.action == 'enroll':
+                with private_session(guest):
+                    observed = observe(guest)
+                check_storage(reservation, 65536, args.receipt.parent)
+                publish(args.receipt, observed)
+            else:
+                with verified_session(guest, args.receipt) as observed:
+                    pass
+            print(observed['sha256'])
 
 
 if __name__ == '__main__':
