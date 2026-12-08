@@ -11,7 +11,7 @@ let
 in {
   inherit lib fpgaTargets;
   fpgaModules = import ./modules;
-  fpgaMachines = import ./machines { inherit lib; };
+  fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
   packages = forSystems packagesFor;
   devShells = toolchain.devShells;
   checks = forSystems (system: import ./checks {
