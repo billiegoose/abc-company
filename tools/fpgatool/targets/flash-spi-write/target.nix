@@ -8,6 +8,7 @@
   };
   implementation = {
     bitstream = "flash_spi_write";
+    route.seed = 2;
   };
   qualification = {
     checks = [ "flash-spi-write-native" "flash-compiler-elaboration" ];
