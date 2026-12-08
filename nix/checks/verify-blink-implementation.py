@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import sys
 import tempfile
-import tomllib
 from types import SimpleNamespace
 
 root = Path(__file__).resolve().parents[2]
@@ -18,9 +17,7 @@ bundle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bundle)
 
 
-def check(mapped, routed, *, raw=None):
-    if raw is None:
-        raw = tomllib.loads((root/'tools/fpgatool/targets/blink/target.toml').read_text())
+def check(mapped, routed, *, raw):
     impl = parse_implementation(raw['implementation'], raw['backend'])
     recipe = SimpleNamespace(id=raw['id'], implementation=impl, acceptance=parse_acceptance(raw['acceptance'], impl))
     part = 'xc7a35tcpg236-1'
@@ -47,11 +44,17 @@ def check(mapped, routed, *, raw=None):
             bundle.copy(routed/'reports/package_pins.csv', top/'package_pins.csv')
         evidence = generic_route_acceptance(native, recipe)
     report = bundle.load(routed/'reports/timing.json')
-    return {'schema': 1, 'stage': 'accept', 'status': 'passed', 'device': part, 'recipe_sha256': bundle.sha(root/'tools/fpgatool/targets/blink/target.toml'), 'seed': r['options']['seed'], 'mapped': str(mapped), 'routed': str(routed), 'clocks': report['fmax'], 'fasm_sha256': bundle.sha(routed/'top.fasm'), 'mapped_manifest_sha256': bundle.sha(mapped/'stage-manifest.json'), 'route_manifest_sha256': bundle.sha(routed/'stage-manifest.json'), 'evidence': evidence}
+    return {'schema': 1, 'stage': 'accept', 'status': 'passed', 'device': part, 'seed': r['options']['seed'], 'mapped': str(mapped), 'routed': str(routed), 'clocks': report['fmax'], 'fasm_sha256': bundle.sha(routed/'top.fasm'), 'mapped_manifest_sha256': bundle.sha(mapped/'stage-manifest.json'), 'route_manifest_sha256': bundle.sha(routed/'stage-manifest.json'), 'evidence': evidence}
 
 
-def publish(mapped, routed, out, receipt):
-    evidence = check(mapped, routed)
+def check_file(mapped, routed, recipe_file):
+    evidence = check(mapped, routed, raw=bundle.load(recipe_file))
+    evidence['recipe_sha256'] = bundle.sha(recipe_file)
+    return evidence
+
+
+def publish(mapped, routed, out, receipt, recipe_file):
+    evidence = check_file(mapped, routed, recipe_file)
     manifest = bundle.load(receipt)
     manifest['inputs'] = {name: {'storePath': str(path), 'manifestSha256': bundle.sha(path/'stage-manifest.json')}
                           for name, path in [('mapped', mapped), ('routed', routed)]}
@@ -63,7 +66,7 @@ def publish(mapped, routed, out, receipt):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 5:
+    if len(sys.argv) == 6:
         publish(*map(Path, sys.argv[1:]))
     else:
-        print(json.dumps(check(Path(sys.argv[1]), Path(sys.argv[2])), indent=2, sort_keys=True))
+        print(json.dumps(check_file(*map(Path, sys.argv[1:])), indent=2, sort_keys=True))

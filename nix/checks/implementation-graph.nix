@@ -1,5 +1,5 @@
 # Compare actual Linux derivation identities, not a mocked dependency graph.
-{ pkgs, packages }:
+{ pkgs, packages, recipe }:
 let
   e = packages.fpgatool--blink--elaborate;
   m = packages.fpgatool--blink--map;
@@ -17,7 +17,7 @@ let
   changedRouter = r.override { router = pkgs.writeText "alternate-router" "identity probe"; };
   changedFinalDB = r.override { timingDatabase = { model = "pinned-default"; chipdb = changedDB; }; };
   corrected = import ../packages/timing-database.nix { inherit pkgs; nextpnr = packages.nextpnr-patched; defaultChipdb = packages.basys3-chipdb; model = "rfv2-corrected"; };
-  seed = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/targets/blink/target.toml)).implementation.route.seed;
+  seed = recipe.implementation.route.seed;
   changedSeed = r.override { seed = if seed == 1 then 2 else 1; };
 in
 assert different r changedSeed;

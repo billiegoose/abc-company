@@ -77,11 +77,14 @@ evaluator never import or invoke preparation or physical adapters.
 
 ## Checks and rollout
 
-`nix/checks/target-modules.nix` evaluates representative current TOML data as
-modules to check exact v1 projection equivalence, explicit composition,
-determinism and negative cases. `verify-target-modules.py` checks that the
-actual JSON is accepted by the same host validator and yields the same
-immutable recipes, and exercises semantic rejection and nonexecution. The
+`nix/checks/target-modules.nix` exercises explicit composition, determinism and
+negative cases using the actual exported registry. `verify-target-modules.py`
+compares its complete ID set against host discovery and checks every field
+against each original TOML or generated JSON reference, including omitted
+options, list order, qualification instructions and physical operations. It
+also checks that the same host validator yields identical immutable recipes
+and exercises semantic rejection and nonexecution. New registrations must be
+represented in the explicit Nix registry; missing and additional IDs fail. The
 root flake exposes the combined software-only check as
 `checks.<system>.target-modules`.
 
@@ -97,8 +100,61 @@ python3 nix/checks/verify-target-modules.py "$PWD" "$projection" -v
 rm -f "$projection"
 ```
 
-Existing TOML remains the single maintained target definition for now. The
-fixtures read it instead of creating hand-maintained duplicate recipes.
-Subsequent migration tasks populate `fpgaTargets`, replace individual target
-definitions, and integrate discovery and execution; this task does not switch
-legacy CLI dispatch or alter qualified artifacts.
+The root flake now exports `fpgaTargets` from the ordinary, explicit registry
+in `nix/targets/default.nix`. Inspect it without building or configuring hardware:
+
+```sh
+nix eval --json .#fpgaTargets
+nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-demo"'
+```
+
+The peripheral and parity definitions cover eleven targets: Blink (OpenXC7 and Vivado),
+LED chaser, UART echo, mouse, monolithic kitchen sink, fault reporter, and
+both synthesis modes of the parity fixture on both backends. The shared
+Basys 3 and candidate modules preserve board-clock and qualification defaults.
+Only the explicitly seeded OpenXC7 candidates import the seed-1/pinned-timing
+module; parity and Vivado keep their original omitted options. Parity keeps
+its matching `implementation.verify` mode and exact GHDL fixture. The kitchen
+sink continues to select `examples/kitchen_sink_demo.py` under its original
+canonical ID; no composed-machine alias is introduced here.
+
+The video and raster migration adds ten definitions: four VGA bar patterns,
+four UART font variants, the project-owned raster runtime and the UART HDL
+capture. The VGA family keeps the 480p 100 MHz board clock separate from the
+40, 74.25 and 148.5 MHz pixel clocks of the other modes. The UART family
+preserves legacy versus RFV2 timing, the packed variant's seed 2, the two
+RFV2 JTAG clocks, the exact font fixture and distinct glyph observations.
+The raster runtime module lives in `projects/raster-engine/fpga-targets/runtime/module.nix`;
+it preserves preparation, generated entry, seed 4, corrected timing, fixed
+elaboration, ordered transforms, exact padding, all four clock roles and
+both human-observed qualification transitions including separate flash-write
+authorization. `module.nix` avoids the host discovery marker `target.nix`
+while its original TOML is still the compatibility input. The HDL capture
+has no implementation, acceptance or physical tables.
+
+The starting `main` revision `7c6d012` registered 21 targets, all covered by
+these two migrations. The five flash transports being registered in task #14
+are separately authored as typed Nix modules on that task's branch, not part
+of this starting registry; when integrated, include their module groups in
+the common registry and run the full discovery comparison. The other two
+UART capture entrypoints and filesystem probes in the source inventory are
+not yet registered recipes; this migration does not invent new qualification
+contracts. Asgard has no registered shared FPGA target and remains an
+explicitly isolated backend with its own compiler pins and historical records
+under `toolchains/asgard/` and `projects/asgard/`. Its backend is not replaced
+by these modules. Raster editor and font development environments remain
+outside the FPGA migration.
+
+Nix definitions are the maintained source for these migrated targets. The
+unchanged TOML files are temporary read-only equivalence references and remain
+inputs to the legacy host CLI until its explicit cutover. Do not independently
+edit both definitions or regenerate Nix from TOML at evaluation time. Host
+dispatch integration remains a subsequent task.
+
+The existing Nix Blink derivations and their checks consume the evaluated
+recipe. New acceptance and packing receipts bind the same immutable
+`blink-recipe-v1.json` store file (the SHA-256 of its bytes, not of legacy TOML).
+The input receipt records this file explicitly; packing rejects a mismatched
+recipe digest. Older receipts and qualified artifacts retain their original
+TOML hashes and are not rewritten. No fresh implementation or physical
+qualification is implied by the registry check.

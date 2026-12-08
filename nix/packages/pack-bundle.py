@@ -17,7 +17,7 @@ def identity(root):
     return {'storePath': str(root), 'manifestSha256': bundle.sha(root/'stage-manifest.json')}
 
 
-def gate(mapped, routed, accepted, part):
+def gate(mapped, routed, accepted, part, recipe_file):
     bundle.verify(mapped, 'map', part)
     route = bundle.verify(routed, 'route', part)
     admission = bundle.verify(accepted, 'accept', part)
@@ -25,7 +25,7 @@ def gate(mapped, routed, accepted, part):
         raise ValueError('acceptance manifest does not bind exact packing inputs')
     report = bundle.load(accepted/'acceptance.json')
     expected = dict(schema=1, stage='accept', status='passed', device=part,
-                    recipe_sha256=bundle.sha(ROOT/'tools/fpgatool/targets/blink/target.toml'),
+                    recipe_sha256=bundle.sha(recipe_file),
                     mapped=str(mapped), routed=str(routed), seed=route['options']['seed'],
                     mapped_manifest_sha256=bundle.sha(mapped/'stage-manifest.json'),
                     route_manifest_sha256=bundle.sha(routed/'stage-manifest.json'),
@@ -35,8 +35,8 @@ def gate(mapped, routed, accepted, part):
     return report
 
 
-def prepare(mapped, routed, accepted, scratch, part):
-    gate(mapped, routed, accepted, part)
+def prepare(mapped, routed, accepted, scratch, part, recipe_file):
+    gate(mapped, routed, accepted, part, recipe_file)
     top = scratch/'pipelinec/top'
     bundle.copy(mapped/'netlist.json', top/'top.json')
     bundle.copy(routed/'top.fasm', top/'top.fasm')
@@ -51,10 +51,10 @@ def configuration(data):
                 headerSha256=hashlib.sha256(header).hexdigest(), headerHex=header.hex())
 
 
-def publish(mapped, routed, accepted, native, out, receipt, log):
+def publish(mapped, routed, accepted, native, out, receipt, log, recipe_file):
     manifest = bundle.load(receipt)
     part = manifest['device']
-    gate(mapped, routed, accepted, part)
+    gate(mapped, routed, accepted, part, recipe_file)
     top = native/'pipelinec/top'
     check_device(top/'top.bit', part)
     bit = (top/'top.bit').read_bytes()
@@ -78,7 +78,7 @@ def publish(mapped, routed, accepted, native, out, receipt, log):
 if __name__ == '__main__':
     action, *args = sys.argv[1:]
     if action == 'prepare':
-        prepare(*map(Path, args[:-1]), args[-1])
+        prepare(*map(Path, args[:-2]), args[-2], Path(args[-1]))
     elif action == 'publish':
         publish(*map(Path, args))
     else:
