@@ -25,3 +25,30 @@ The QSPI write cycle used bitstream SHA-256 `91f08fbb00c493a9cf5b87fab9afe8ae53e
 Do not retry the save, power-cycle, bypass the broker, or allocate the board to another task while recovery is pending. Reconcile the stopped APPLEPIE operation through its supported operator procedure, retain exclusive access, perform a complete independent readback, and restore only the audited final sector if necessary. Refuse additional writes if any bytes outside the authorized sector differ. The verified openFPGALoader 1.1.1 SOJ v2 bridge provides an independent path: JEDEC `010215`, initial registers `0002`, and exact known scratch readback were demonstrated before mutation; the SPI restoration subsequently verified that path. No claim is made that the flash was restored after the failed QSPI operation.
 
 Diagnose the actual QSPI write failure from the readback and admitted implementation before another authorized attempt. The SPI machine-observation record is not a human attestation or a capture of each firmware-internal bus transaction. The external qualification validator currently requires a distinct raw operation transcript and human transition attestation; it has not been weakened or supplied synthetic evidence. Its firmware review scope also needs to be updated to describe the new UART stimulus. Complete those evidence-contract changes and current-source qualification before promoting baselines. Raw flash dumps and local authorization/evidence records are intentionally not committed.
+
+## Final qualification and recovery closeout — supersedes the checkpoint above
+
+Following the operator's APPLEPIE restart and explicit instruction to resume, the interrupted operation was reconciled and the stale local reservation was recovered. Independent full-array readbacks agreed with the original backup; JEDEC was `010215`, SR/CR were `00/02`, and the entire scratch sector was unchanged. No recovery mutation was necessary. Recovery evidence: `build/qualification/flash14-orphan-recovery-20261208T190137Z`.
+
+The QSPI controller now verifies WEL before destructive commands and validates command-completion status, including program/erase errors. The stateful transport test model verifies actual NOR mutations and rejects an unsuccessful write-enable operation. The precise cause of the historical physical failure was not independently established; the corrected implementation subsequently passed actual quad programming. The QSPI write route uses seed 2 without relaxing timing acceptance. Firmware review now includes both button and gated UART activation paths. The separate `flash-write-machine-v1` evidence contract binds exact firmware, authorization, device, stimulus, independent full-array readbacks, persistence and restoration without inventing human attestations or firmware-internal wire captures. Failed or incomplete machine records cannot qualify.
+
+All five software qualifications were rebuilt and independently replayed from clean source commit `15af67b`. Fresh physical tests used those exact admitted bitstreams:
+
+| Target | Build | Behavioral | Physical | Observed UART frame |
+| --- | --- | --- | --- | --- |
+| SPI read | Passed | Passed | Passed | `4601000054484520540a` |
+| DSPI read | Passed | Passed | Passed | `4605000054484520540a` |
+| QSPI read | Passed | Passed | Passed | `4619000054484520540a` |
+| SPI write | Passed | Passed | Passed | `46016824a52468b3000a` |
+| QSPI write | Passed | Passed | Passed | `46396824a52468b3000a` |
+
+The read batch is `build/physical-qualification/basys3/batch_20261208_194836_81db5ebf816d4bcdba3cfafb0e46b895/physical.json`. Independent post-read full-array verification is retained at `build/qualification/flash14-current-post-read-20261208T194906Z`.
+
+The SPI and QSPI writes both booted from the original BCD 0067 record, saved BCD 2468 using the authorized UART stimulus, passed independent exact full-array comparison, survived volatile reload, and restored the original final sector through an independent SPI bridge. Both restored arrays matched the original 4 MiB backup byte for byte (SHA-256 `2d82e496c9e857fc361f353d5cf50e9790902965ffd2eef53e7854dd605bac46`). SR/CR remained `00/02`. No outside-scratch mutation occurred.
+
+Machine evidence was independently replayed and accepted:
+
+- SPI: `build/external-physical-qualification/basys3/fpgatool_flash_spi_write_20261208_195230_7b72899f24374ccd822db33936096ede/external.json`.
+- QSPI: `build/external-physical-qualification/basys3/fpgatool_flash_qspi_write_20261208_195409_8cf7ce50f9804c5f8d3a170939b4b67d/external.json`.
+
+All five baseline promotions succeeded at the original clean source commit. Generated baseline files were held temporarily outside the checkout between promotions so that the existing clean-source guard remained effective. Ten flash safety tests and 35 general qualification tests passed. The shared build-capacity lease was released after container cleanup and guest sync; the conservative retained upper bound was 98,954,317,824 bytes. The physical board was checked in with no unresolved broker operation or residual local board lock. Raw flash contents and private execution evidence remain local rather than being committed.
