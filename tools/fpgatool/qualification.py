@@ -93,6 +93,10 @@ def build_evidence(tool, recipe, manifest_path):
     require(manifest.get('recipe_sha256') == sha256(recipe.path) and
             manifest.get('recipe') == resolved_recipe(recipe, workspace) and
             manifest.get('options') == targets.effective_options(recipe, tool), 'build recipe/options mismatch')
+    if manifest.get('engine') == 'nix':
+        from nix_targets import qualification_evidence
+        return qualification_evidence(tool, recipe, manifest_path, manifest, verify_file)
+    require(manifest.get('engine', 'legacy') == 'legacy', 'unknown build engine')
     current = source_identity(workspace, targets.source_scope(recipe))
     # Different clean commits may contain identical build inputs. Keep both
     # identities rather than rewriting the original attempt's source commit.
@@ -230,7 +234,7 @@ def aggregate(rows, empty='not-applicable'):
 
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
-                capacity_owner_sha256=None):
+                capacity_owner_sha256=None, engine='legacy', peak_bytes=None):
     workspace = tool.ROOT.parent.parent
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
@@ -250,7 +254,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                     capacity_check()
                     require(build, 'no build attempt supplied')
                     bit = targets.build_target(tool, Namespace(target=recipe.id, board=recipe.board,
-                                                                capacity_owner_sha256=capacity_owner_sha256))
+                                                                capacity_owner_sha256=capacity_owner_sha256, engine=engine, peak_bytes=peak_bytes))
                     manifest = bit.parent/'build-manifest.json'
                 else:
                     manifest = existing
@@ -337,7 +341,8 @@ def capacity_guard(owner_sha256):
 
 
 def matrix(tool, args):
-    recipes = select(discover_recipes(), args.target, args.project, args.all_targets)
+    engine = getattr(args, 'engine', 'legacy')
+    recipes = select(targets.registry_for(engine), args.target, args.project, args.all_targets)
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
     rows = []
@@ -345,7 +350,8 @@ def matrix(tool, args):
         try:
             path, result = qualify_one(tool, recipe,
                                        existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None,
-                                       capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner)
+                                       capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner,
+                                       engine=engine, peak_bytes=getattr(args, 'peak_bytes', None))
             rows.append({'target': recipe.id, 'record': str(path), 'build': result['build']['status'],
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:
@@ -634,11 +640,15 @@ def cli(tool, command, argv):
         selection.add_argument('--project', help='all recipes owned by this project')
         selection.add_argument('--all', dest='all_targets', action='store_true', help='all discovered recipes')
         parser.add_argument('--capacity-owner-sha256', required=True, help='SHA-256 of operator-held shared capacity lease owner.txt; admission and monitoring are external')
+        parser.add_argument('--engine', choices=('legacy', 'nix'), default='legacy')
+        parser.add_argument('--peak-bytes', type=tool.positive_int, help='Nix implementation operation allocation bound')
         parser.add_argument('--build-manifest', type=Path, help='explicit successful named build for one board target; never select latest implicitly')
         args = parser.parse_args(argv)
+        if args.peak_bytes is not None and (args.engine != 'nix' or args.build_manifest):
+            parser.error('--peak-bytes requires a new Nix implementation build')
         if args.build_manifest and not args.target:
             parser.error('--build-manifest requires a single --target')
-        if args.build_manifest and discover_recipes().resolve(args.target).kind != 'board':
+        if args.build_manifest and targets.registry_for(args.engine).resolve(args.target).kind != 'board':
             parser.error('--build-manifest requires a board target')
         return matrix(tool, args)
     if command == 'qualify-physical':

@@ -743,7 +743,19 @@ def cmd_shell(args: argparse.Namespace) -> None:
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    class TargetParser(argparse.ArgumentParser):
+        def parse_args(self, args=None, namespace=None):
+            result = super().parse_args(args, namespace)
+            if result.target is not None:
+                from recipes import RecipeError
+                from targets import registry_for
+                try:
+                    registry_for(result.engine).resolve(result.target)
+                except (RecipeError, OSError, subprocess.SubprocessError) as exc:
+                    self.error(str(exc))
+            return result
+
+    p = TargetParser(
         prog="fpga",
         description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
         epilog="Use fpga lease --help for APPLEPIE checkout and status.",
@@ -751,16 +763,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-promote", "qualify-record-external"))
     p.add_argument('--project', help='test or targets: select a workspace project')
     p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
-    from recipes import RecipeError, discover_recipes
-
-    def target_name(value):
-        try:
-            discover_recipes().resolve(value)
-        except RecipeError as exc:
-            raise argparse.ArgumentTypeError(str(exc)) from exc
-        return value
-
-    p.add_argument("--target", type=target_name, help="build: select a discovered target recipe by ID or alias")
+    p.add_argument("--target", help="build: select a discovered target recipe by ID or alias")
+    p.add_argument("--engine", choices=("legacy", "nix"), default="legacy",
+                   help="named targets: explicit migration engine (default legacy)")
+    p.add_argument("--capacity-owner-sha256", help="admitted capacity lease identity for named build")
+    p.add_argument("--peak-bytes", type=positive_int, help="Nix named build: operation allocation bound")
     p.add_argument("--backend", choices=("openxc7", "vivado"), help="build: select a backend (Vivado requires a reviewed recipe)")
     p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
     p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
@@ -818,6 +825,15 @@ def main() -> int:
             return 130
     p = parser()
     args = p.parse_args()
+    if args.engine == 'nix' and not (args.command in ('targets', 'describe') or
+                                     args.command == 'build' and args.target):
+        p.error('--engine nix requires targets, describe, or build --target')
+    if args.engine == 'nix' and args.backend is not None:
+        p.error('the Nix target owns its backend; omit --backend')
+    if args.peak_bytes is not None and not (args.engine == 'nix' and args.command == 'build'):
+        p.error('--peak-bytes requires a Nix named build')
+    if args.capacity_owner_sha256 is not None and not (args.command == 'build' and args.target):
+        p.error('--capacity-owner-sha256 requires a named build')
     if args.backend is not None and args.command != "build":
         p.error("--backend requires build")
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):
@@ -860,8 +876,8 @@ def main() -> int:
         from recipes import RecipeError
         from targets import list_targets, describe_target
         {
-            "targets": lambda a: list_targets(a.project),
-            "describe": lambda a: describe_target(sys.modules[__name__], a.source),
+            "targets": lambda a: list_targets(a.project, engine=a.engine),
+            "describe": lambda a: describe_target(sys.modules[__name__], a.source, engine=a.engine),
             "test": cmd_test,
             "build": cmd_build,
             "load": cmd_load,

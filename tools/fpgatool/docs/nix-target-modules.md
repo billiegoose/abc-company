@@ -158,3 +158,41 @@ The input receipt records this file explicitly; packing rejects a mismatched
 recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
+
+## Opt-in host CLI migration (#60)
+
+The default engine remains `legacy`. The explicit Nix registry uses the
+locally provisioned nixpkgs library identified by the root lock NAR hash,
+ordinary Nix module evaluation, and the shared Python validator. It requires
+exact agreement with the temporary TOML migration references. Listing and
+description do not instantiate derivations, fetch inputs, prepare designs,
+start a container, or touch the FPGA.
+
+```sh
+./fpga targets --engine nix
+./fpga describe raster-engine --engine nix
+./fpga build --engine nix --target fpgatool/blink \
+  --capacity-owner-sha256 "$OWNER" --peak-bytes "$PEAK"
+./fpga qualify --target fpgatool/blink --build-manifest "$MANIFEST" \
+  --capacity-owner-sha256 "$OWNER"
+```
+
+Only Basys 3 OpenXC7 Blink currently has a complete Nix package graph. Other
+Nix named builds fail explicitly; their legacy commands remain available.
+The Nix build requires a clean tracked checkout and an operator-held capacity
+lease for that checkout. As required by the #53 adapter, instantiate/import
+the exact evaluated Linux derivation into the existing guest store under a
+separately admitted procedure before invocation; missing inputs fail closed.
+The CLI never fetches, provisions, imports or silently substitutes another
+build. The host attempt retains the evaluated projection, stage derivation
+and output paths, execution/closure receipt, immutable stage bundle exports,
+replayed route acceptance and device-checked bitstream digest. Export is
+bounded under the shared reservation. The published host bitstream is usable
+with the existing explicit programming commands; no programming occurs during
+build or software qualification. Store paths are ordinary cache entries unless
+separately protected according to the existing retention policy.
+
+Qualification can also select `--engine nix --peak-bytes "$PEAK"` for a new
+Blink implementation, or replay an explicitly supplied Nix build manifest
+using the existing qualification path. Physical and software/HDL results are
+separate from implementation acceptance.

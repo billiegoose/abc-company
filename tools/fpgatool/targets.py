@@ -8,8 +8,15 @@ from netlist_compression import capture_reservation, compress_retained_netlists
 from recipes import WORKSPACE, RecipeError, discover_recipes, preparation_command
 
 
-def list_targets(project=None):
-    registry = discover_recipes()
+def registry_for(engine):
+    if engine == 'legacy':
+        return discover_recipes()
+    from nix_targets import discover
+    return discover(WORKSPACE)[0]
+
+
+def list_targets(project=None, *, engine='legacy'):
+    registry = registry_for(engine)
     if project is not None and not any(recipe.owner == project for recipe in registry.recipes):
         raise RecipeError(f'unknown target project: {project}')
     for recipe in registry.recipes:
@@ -44,8 +51,8 @@ def effective_options(recipe, tool):
     return options
 
 
-def describe_target(tool, selected):
-    recipe = discover_recipes().resolve(selected)
+def describe_target(tool, selected, *, engine='legacy'):
+    recipe = registry_for(engine).resolve(selected)
     print(json.dumps({'recipe': resolved_recipe(recipe, WORKSPACE),
                       'options': effective_options(recipe, tool)}, indent=2, sort_keys=True))
 
@@ -73,6 +80,9 @@ def source_scope(recipe):
 
 
 def build_target(tool, args):
+    if getattr(args, 'engine', 'legacy') == 'nix':
+        from nix_targets import build
+        return build(tool, args)
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
