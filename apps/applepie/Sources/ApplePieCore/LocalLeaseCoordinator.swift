@@ -35,6 +35,7 @@ public actor LocalLeaseCoordinator {
         let handle: CombinedResourceLeasePolicy.Operation
         let sequence: Int?
         let budget: Int
+        let pid: Int32?
     }
 
     private struct PendingCheckout {
@@ -92,7 +93,9 @@ public actor LocalLeaseCoordinator {
         if work == nil && !markerChanging { await startMarkerProbe().value }
     }
 
-    public func operatorStatus() -> OperatorLeaseStatus {
+    public func operatorStatus() async -> OperatorLeaseStatus {
+        await expireStaleWork()
+        if work == nil && markerBlocked && !markerChanging && markerLookup == nil { startMarkerProbe() }
         let status = synchronizedStatus()
         let reconciliation = captureCleanupFailed || work.map(isOverdue) == true || markerBlocked
         return OperatorLeaseStatus(
@@ -122,10 +125,12 @@ public actor LocalLeaseCoordinator {
     }
 
     func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {
+        await expireStaleWork()
         let status = synchronizedStatus()
         do {
             switch request.command {
             case .status:
+                if work == nil && markerBlocked && !markerChanging && markerLookup == nil { startMarkerProbe() }
                 var reply = CaptureResponse.leaseReply()
                 reply.leaseStatus = LeaseStatus(authorized: status.authorized, checkoutEpoch: checkoutEpoch,
                                                owner: owner?.display,
@@ -162,8 +167,8 @@ public actor LocalLeaseCoordinator {
                         return failure("invalid_request", "Supply an operation sequence and budget")
                     }
                     if let existing = work, existing.sequence == sequence {
-                        guard existing.budget == budget else {
-                            return failure("invalid_sequence", "A retry must use the original budget")
+                        guard existing.budget == budget, existing.pid == request.pid else {
+                            return failure("invalid_sequence", "A retry must use the original budget and process ID")
                         }
                         return admissionReply(existing)
                     }
@@ -173,7 +178,7 @@ public actor LocalLeaseCoordinator {
                     guard sequence > (completed?.sequence ?? 0) else {
                         return failure("invalid_sequence", "Use an increasing operation sequence within this lease")
                     }
-                    return admissionReply(try await begin(owner, sequence: sequence, budget: budget))
+                    return admissionReply(try await begin(owner, sequence: sequence, budget: budget, pid: request.pid))
                 case .finishOperation:
                     if completed?.token == request.operation { return .leaseReply() }
                     guard let work, work.sequence != nil, work.token == request.operation else {
@@ -196,7 +201,7 @@ public actor LocalLeaseCoordinator {
                         overdue = isOverdue(admitted)
                         try await finish(admitted)
                     } catch {
-                        captureCleanupFailed = true
+                        if work?.token == admitted.token { captureCleanupFailed = true }
                         throw error
                     }
                     if overdue { return failure("operation_overdue", "Capture exceeded its admitted budget") }
@@ -215,7 +220,7 @@ public actor LocalLeaseCoordinator {
             case .invalidOperationBudget: return failure("invalid_budget", "Supply a budget of one to 3600 seconds")
             }
         } catch {
-            return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+            return failure("operation_unresolved", "Previous operation is unresolved; it expires automatically 20 minutes after its budget")
         }
     }
 
@@ -292,15 +297,51 @@ public actor LocalLeaseCoordinator {
 
     private func admissionReply(_ work: Work) -> CaptureResponse {
         var reply = isOverdue(work)
-            ? failure("operation_overdue", "The budget has elapsed. Use this token only to report verified completion.")
+            ? failure("operation_overdue", "The budget has elapsed. The abandoned operation expires automatically after 20 minutes.")
             : CaptureResponse.leaseReply()
         reply.operationToken = work.token
         return reply
     }
 
+    static func processExited(_ pid: Int32?) -> Bool {
+        guard let pid, pid > 1 else { return false }
+        return Darwin.kill(pid, 0) == -1 && errno == ESRCH
+    }
+
     static func markerExists(_ marker: URL) -> Bool {
         var attributes = stat()
-        return lstat(marker.path, &attributes) == 0 || errno != ENOENT
+        guard lstat(marker.path, &attributes) == 0 else { return errno != ENOENT }
+        // New markers store the admitted deadline as mtime. Legacy empty
+        // markers use their original mtime and expire by the same rule.
+        let deadline = Double(attributes.st_mtimespec.tv_sec) + Double(attributes.st_mtimespec.tv_nsec) / 1e9
+        guard attributes.st_mode & S_IFMT == S_IFREG, attributes.st_uid == getuid(),
+              attributes.st_size <= 32 else {
+            // Old structured markers also expire by age; never follow symlinks.
+            guard attributes.st_mode & S_IFMT == S_IFREG, attributes.st_uid == getuid(), Date().timeIntervalSince1970 >= deadline + 1200 else { return true }
+            return unlink(marker.path) != 0 && errno != ENOENT
+        }
+        let pid = (try? String(contentsOf: marker, encoding: .utf8)).flatMap(Int32.init)
+        guard processExited(pid) || Date().timeIntervalSince1970 >= deadline + 1200 else { return true }
+        return unlink(marker.path) != 0 && errno != ENOENT
+    }
+
+    private func expireStaleWork() async {
+        guard let abandoned = work, !markerChanging,
+              Self.processExited(abandoned.pid) || now() >= abandoned.handle.deadline + CombinedResourceLeasePolicy.staleOperationGrace else { return }
+        markerChanging = true
+        defer { markerChanging = false }
+        do {
+            let exited = Self.processExited(abandoned.pid)
+            try await clearMarker()
+            guard policy.expireOperation(abandoned.handle, processExited: exited) else { return }
+            work = nil
+            completed = nil
+            captureCleanupFailed = false
+            _ = synchronizedStatus()
+        } catch {
+            // Retry on the next request or UI status refresh.
+            markerBlocked = true
+        }
     }
 
     @discardableResult
@@ -313,7 +354,7 @@ public actor LocalLeaseCoordinator {
                 pending.reply.resume(with: Result {
                     guard pending.revision == revocations else { throw CombinedResourceLeasePolicy.Denial.unauthorized }
                     guard !markerBlocked else {
-                        return failure("operation_unresolved", "Verify hardware is quiescent and reconcile the operation interlock")
+                        return failure("operation_unresolved", "Previous operation is unresolved; it expires automatically 20 minutes after its budget")
                     }
                     _ = synchronizedStatus()
                     return try registerCheckout(pending.request)
@@ -326,18 +367,27 @@ public actor LocalLeaseCoordinator {
         return task
     }
 
-    private func begin(_ owner: Owner, sequence: Int?, budget: Int) async throws -> Work {
+    private func begin(_ owner: Owner, sequence: Int?, budget: Int, pid: Int32? = nil) async throws -> Work {
         guard !markerChanging, markerLookup == nil else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
+        if Self.processExited(pid) { throw CombinedResourceLeasePolicy.Denial.staleLease }
         let duration = Duration.seconds(budget)
         try policy.checkOperationAdmission(using: owner.handle, budget: duration)
         guard !markerBlocked else { throw LocalSocketError.systemCall("create operation interlock", EEXIST) }
         markerChanging = true
         defer { markerChanging = false }
         do {
+            let deadline = Date().addingTimeInterval(Double(budget))
             try await interlockWorker.run { [marker] in
                 let fd = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
                 guard fd >= 0 else { throw LocalSocketError.systemCall("create operation interlock", errno) }
+                if let pid {
+                    let bytes = Array(String(pid).utf8)
+                    let written = bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+                    if written != bytes.count { Darwin.close(fd); throw LocalSocketError.systemCall("write operation interlock", EIO) }
+                }
                 Darwin.close(fd)
+                // Keep the expiry deadline across a broker restart.
+                try FileManager.default.setAttributes([.modificationDate: deadline], ofItemAtPath: marker.path)
             }
         } catch {
             markerBlocked = true
@@ -346,7 +396,7 @@ public actor LocalLeaseCoordinator {
         do {
             // Revoke, check-in or a tenure boundary may have retired the lease during the write.
             let handle = try policy.beginOperation(using: owner.handle, budget: duration)
-            let admitted = Work(handle: handle, sequence: sequence, budget: budget)
+            let admitted = Work(handle: handle, sequence: sequence, budget: budget, pid: pid)
             work = admitted
             return admitted
         } catch {
@@ -356,6 +406,7 @@ public actor LocalLeaseCoordinator {
     }
 
     private func finish(_ finished: Work) async throws {
+        guard work?.token == finished.token else { throw CombinedResourceLeasePolicy.Denial.staleLease }
         guard !markerChanging else { throw CombinedResourceLeasePolicy.Denial.operationInProgress }
         markerChanging = true
         defer { markerChanging = false }

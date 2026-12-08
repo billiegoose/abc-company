@@ -222,9 +222,9 @@ private final class TestTime: @unchecked Sendable {
     await restarted.leases.authorize()
     #expect(try a.checkout().code == "operation_unresolved")
     #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": unresolved.uuidString]).code == "stale_lease")
-    // Simulate the operator verifying physical quiescence and clearing the interlock offline.
+    // Age the persisted deadline; a restart clears the expired interlock automatically.
     restarted.stop()
-    try FileManager.default.removeItem(at: marker)
+    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-1201)], ofItemAtPath: marker.path)
     let reconciled = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
     try reconciled.start()
     defer { reconciled.stop() }
@@ -610,4 +610,51 @@ func liveFIFOTicketDefersIdleExpiryUntilAnHourAfterAbandonment() async throws {
     try Data("corrupt".utf8).write(to: store.fileURL)
     #expect(throws: DecodingError.self) { try store.load() }
     #expect(try String(contentsOf: store.fileURL, encoding: .utf8) == "corrupt")
+}
+
+@Test func abandonedOperationAutomaticallyReleasesCheckout() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let time = TestTime()
+    let server = LocalCaptureSocket(socketURL: url, now: time.now) { _, _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let lease = try #require(a.checkout().leaseToken)
+    let token = try #require(a.send("begin_operation", ["lease_token": lease.uuidString, "sequence": 1, "budget_seconds": 1, "pid": getpid()]).operationToken)
+    time.set(1200)
+    let ticket = try #require(b.checkout().ticket)
+    #expect(try b.send("status").leaseStatus?.operationUnresolved == true)
+    time.set(1201)
+    let next = try #require(b.checkout(ticket: ticket).leaseToken)
+    #expect(next != lease)
+    #expect(try a.send("finish_operation", ["lease_token": lease.uuidString, "operation_token": token.uuidString]).code == "stale_lease")
+    #expect(try b.send("status").leaseStatus?.operationUnresolved == false)
+}
+
+@Test func exitedExecutorReleasesCheckoutWithoutWaiting() async throws {
+    let dir = URL(fileURLWithPath: "/tmp/applepie-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("lab.sock")
+    let server = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
+    try server.start()
+    defer { server.stop() }
+    await server.leases.authorize()
+    let a = try TestClient(socketURL: url, session: "a")
+    let b = try TestClient(socketURL: url, session: "b")
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    child.arguments = ["60"]
+    try child.run()
+    defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
+    let lease = try #require(a.checkout().leaseToken)
+    let token = try #require(a.send("begin_operation", ["lease_token": lease.uuidString, "sequence": 1, "budget_seconds": 180, "pid": child.processIdentifier]).operationToken)
+    let ticket = try #require(b.checkout().ticket)
+    child.terminate()
+    child.waitUntilExit()
+    #expect(try b.checkout(ticket: ticket).leaseToken != nil)
+    #expect(try a.send("finish_operation", ["lease_token": lease.uuidString, "operation_token": token.uuidString]).code == "stale_lease")
 }

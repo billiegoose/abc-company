@@ -39,6 +39,7 @@ struct LeaseRequest: Sendable {
     var operation: UUID?
     var sequence: Int?
     var budget: Int?
+    var pid: Int32?
     var camera: CameraRole?
 
     static func decode(_ bytes: Data) throws -> Self {
@@ -98,16 +99,19 @@ struct LeaseRequest: Sendable {
             struct Admission: Decodable {
                 let sequence: Int
                 let budgetSeconds: Int
+                let pid: Int32?
             }
-            fields.formUnion(["sequence", "budget_seconds"])
+            fields.formUnion(["sequence", "budget_seconds", "pid"])
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             guard let admission = try? decoder.decode(Admission.self, from: bytes),
-                  admission.sequence > 0, (1...3600).contains(admission.budgetSeconds) else {
+                  admission.sequence > 0, (1...3600).contains(admission.budgetSeconds),
+                  admission.pid.map({ $0 > 1 }) ?? true else {
                 throw ProtocolError.invalidFields
             }
             request.sequence = admission.sequence
             request.budget = admission.budgetSeconds
+            request.pid = admission.pid
         case .finishOperation:
             request.operation = try credential("operation_token")
         case .capture:
