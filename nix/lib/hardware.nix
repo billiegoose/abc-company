@@ -26,6 +26,23 @@ let
     p.width == widths.${p.protocol} && (if p.protocol == "debounced-level-v1" then p.clock != null else p.clock == null)
     && (!(builtins.elem p.protocol [ "active-high-led-v1" "active-low-digit-v1" "active-low-segment-v1" ]) || p.direction == "output")
   else true;
+  # Versioned ANANA user-I/O definitions have fixed interface semantics. A
+  # protocol marker is not permission to rename their ports or claim another
+  # latency. Other integration libraries retain their extensible protocols.
+  userIoDefinitions = values (import ../hardware/user-io/components.nix);
+  validUserIo = key: c:
+    if c.identity.vendor != "anana" || c.identity.library != "user-io" then true
+    else let
+      matches = builtins.filter (expected: expected.identity == c.identity) userIoDefinitions;
+      expected = builtins.head matches;
+    in check [
+      (require (builtins.length matches == 1) "${key}: unknown versioned user-I/O component")
+      (require (c.ports == expected.ports) "${key}: unsupported user-I/O interface")
+      (require (c.latency == expected.latency) "${key}: missing or incompatible user-I/O latency contract")
+      (require (c.clocks == expected.clocks && c.registers == expected.registers &&
+        c.kind == expected.kind && c.integration == expected.integration)
+        "${key}: incompatible user-I/O clock, state or integration contract")
+    ];
   evalMachine = modules:
     let
       cfg = (lib.evalModules { modules = [ ../modules/machine.nix ] ++ modules; }).config;
@@ -38,6 +55,7 @@ let
           (require (if c.kind == "integration" then c.qualification != [] && c.integration != [] && distinct c.integration else c.integration == []) "${key}: integration requires named capabilities and qualification requirements")
           (require (if builtins.length (names c.clocks) > 1 then c.clockInteraction == "independent" || (c.clockInteraction == "integration" && builtins.elem "cdc" c.integration) else c.clockInteraction == null) "${key}: multiple clock domains require explicit independence or CDC integration")
           (require (c.views != {}) "${key}: no implementation views")
+          (validUserIo key c)
           (require (all (n: builtins.hasAttr n c.ports && c.ports.${n}.direction == "output" &&
             (if c.latency.${n}.kind == "combinational" then c.latency.${n}.cycles == 0 else c.latency.${n}.cycles > 0)) (names c.latency)) "${key}: invalid latency contract")
           (require (distinct (map (r: r.name) c.registers)) "${key}: duplicate register")
