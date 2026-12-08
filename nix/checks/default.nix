@@ -7,9 +7,11 @@ let
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
+  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; };
+    assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;
     assert compositionTests == "additive composition tests passed";
