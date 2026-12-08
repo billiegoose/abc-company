@@ -12,6 +12,9 @@ in {
   inherit lib fpgaTargets;
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
+    lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }
+  ) (import ./machines { inherit (nixpkgs) lib; }).additiveFixture;
   packages = forSystems packagesFor;
   devShells = toolchain.devShells;
   checks = forSystems (system: import ./checks {

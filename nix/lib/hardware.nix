@@ -81,6 +81,13 @@ let
            assert require (from.initialization == to.initialization) "${n}: incompatible initialization/reset contract";
            assert require (direct from || builtins.elem "protocol" (from.integration ++ to.integration)) "${n}: unsupported protocol requires an integration component";
            { inherit from to; }) links;
+      # A protocol integration marker does not establish registered feedback.
+      # Reject every cycle containing a link without the direct registered ABI.
+      reaches = target: visited: node: node == target ||
+        (!(builtins.elem node visited) && lib.any (l:
+          l.from.instance == node && reaches target (visited ++ [ node ]) l.to.instance
+        ) (values connected));
+      validCycles = all (l: direct l.from || !(reaches l.from.instance [] l.to.instance)) (values connected);
       physicalPins = mapAttrs (n: binding: let p = endpoint binding.endpoint;
         in assert require (builtins.length binding.pads == p.width) "${n}: external pin width mismatch";
            assert require (if binding.mode == "observation" then p.direction == "output" && direct p else builtins.elem "external" p.integration) "${n}: external interface requires integration component or explicit registered observation";
@@ -107,6 +114,7 @@ let
     assert check (mapAttrsToList (n: d: require (d.reset == null || (builtins.removeAttrs resetPins.${d.reset.signal} [ "pad" "port" ]) == (builtins.removeAttrs d.reset [ "signal" ])) "${n}: external reset source contract mismatch") domains);
     assert require (distinct (map (p: p.packagePin) (values platform.pins))) "duplicate platform package pin";
     assert require (all (p: builtins.hasAttr p platform.pins) pads && distinct pads && distinct topPorts) "conflicting or unknown board pin ownership";
+    assert require validCycles "feedback requires an explicit registered contract on every cycle link";
     assert require (sort (map epKey sinks) == sort inputs && distinct (registeredKeys sinks)) "each input and capture register requires exactly one driver";
     assert require (distinct (map epKey (launches ++ map (b: b.endpoint) (builtins.filter (b: b.mode == "external" && b.endpoint.direction == "output") (values physicalPins)))) && distinct (registeredKeys launches)) "fanout requires explicit integration component with separate launch registers";
     assert require (distinct (map (b: epKey b.endpoint) (values physicalPins)) && distinct (registeredKeys (map (b: b.endpoint) (values physicalPins)))) "duplicate external endpoint/register";
