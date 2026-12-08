@@ -17,6 +17,8 @@ def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
     root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
     path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.toml'
+    if path.with_name('target.nix').is_file():
+        path = path.with_name('target.json')
     return recipes.validate_recipe(data, path, workspace, owner, name, root)
 
 

@@ -8,6 +8,8 @@ let
     "pypeline-parity-auto-vivado" "pypeline-parity-registers-vivado" "uart-text-capture"
   ] ++ [ ../../projects/raster-engine/fpga-targets/runtime/target.toml ];
   raw = map read paths;
+  flash = import ../targets/flash { inherit lib; };
+  flashProjection = name: builtins.fromJSON (builtins.readFile (../../tools/fpgatool/targets + "/${name}/target.json"));
   blink = builtins.head raw;
   sim = read ../../tools/fpgatool/targets/uart-text-capture/target.toml;
   raster = read ../../projects/raster-engine/fpga-targets/runtime/target.toml;
@@ -51,4 +53,7 @@ assert rejects (changed { physical.tests = [ (builtins.head blink.physical.tests
 assert rejects (api.evalTargets [ [ blink ] [ blink ] ]);
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ "shared" ]; }) ] [ (sim // { aliases = [ "shared" ]; }) ] ]);
 assert rejects (api.evalTarget [ (sim // { implementation = blink.implementation; }) ]);
-registry
+assert builtins.length (builtins.attrNames flash) == 5;
+assert builtins.all (id: flash.${id} == flashProjection (lib.last (lib.splitString "/" id))) (builtins.attrNames flash);
+assert builtins.all (id: !(builtins.hasAttr id registry)) (builtins.attrNames flash);
+registry // flash

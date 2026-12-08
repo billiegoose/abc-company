@@ -97,8 +97,26 @@ python3 nix/checks/verify-target-modules.py "$PWD" "$projection" -v
 rm -f "$projection"
 ```
 
-Existing TOML remains the single maintained target definition for now. The
-fixtures read it instead of creating hand-maintained duplicate recipes.
-Subsequent migration tasks populate `fpgaTargets`, replace individual target
-definitions, and integrate discovery and execution; this task does not switch
-legacy CLI dispatch or alter qualified artifacts.
+Legacy targets retain their TOML definitions. The five flash transport targets
+are now authored as typed `target.nix` modules in their existing owner/name
+directories, sharing `nix/targets/flash/common.nix` and registered explicitly
+under the root flake's `fpgaTargets`. Their generated, checked-in `target.json`
+files are compatibility projections, not independent recipe sources. The
+legacy CLI reads only data, never evaluates Nix during discovery, and rejects
+missing, ambiguous, malformed or symlinked typed definitions. Build identity
+includes both the projection and its Nix source closure. The combined Nix
+check rejects projection drift and validates the evaluated modules through
+the same Python admission boundary. This transition does not grant hardware
+access or move the physical qualification into Nix.
+
+To regenerate the compatibility projections after an intentional module edit,
+from the repository root run (using the pinned nixpkgs source):
+
+```sh
+nix-instantiate --eval --strict --json --expr \
+  "import ./nix/targets/flash { lib = import $NIXPKGS/lib; }" \
+  > /tmp/fpga-flash-targets.json
+python3 -c 'import json,pathlib; d=json.load(open("/tmp/fpga-flash-targets.json")); [(pathlib.Path("tools/fpgatool/targets")/k.split("/")[1]/"target.json").write_text(json.dumps(v,sort_keys=True,indent=2)+"\n") for k,v in d.items()]'
+```
+
+Commit source and generated projections together and run the combined check.

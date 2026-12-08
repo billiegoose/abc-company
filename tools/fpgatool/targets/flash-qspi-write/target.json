@@ -1,0 +1,68 @@
+{
+  "acceptance": {
+    "checks": [
+      "flash-pins"
+    ],
+    "clocks": {
+      "board": 100.0
+    },
+    "max_hold_violations": 0,
+    "require_device_id": true
+  },
+  "backend": "fpgatool-openxc7",
+  "board": "basys3",
+  "class": "candidate",
+  "design": {
+    "entry": "tools/fpgatool/examples/flash_qspi_write.py",
+    "inputs": [
+      "tools/fpgatool/examples/flash_qspi_write.py",
+      "tools/fpgatool/examples/hardware",
+      "tools/fpgatool/examples/fpgatool_board"
+    ]
+  },
+  "id": "fpgatool/flash-qspi-write",
+  "implementation": {
+    "bitstream": "flash_qspi_write",
+    "route": {
+      "seed": 1
+    },
+    "synthesis": "explicit-registers",
+    "timing_model": "pinned-default"
+  },
+  "kind": "board",
+  "physical": {
+    "tests": [
+      {
+        "destructive": true,
+        "expected": "Exact four-byte checked record, successful readback, reload persistence, transport-specific activity and complete original array restoration.",
+        "id": "scratch-persistence",
+        "instructions": "Only in a separately authorized supervised session, audit the complete live flash and MFS1 journal, save the scratch sector, exercise the actual write firmware, independently read back the record, reload the same volatile image, and restore and verify every original flash byte.",
+        "kind": "manual",
+        "operations": [
+          {
+            "effect": "Only the explicitly authorized and independently audited final sector; not a permanent filesystem reservation.",
+            "kind": "flash-erase",
+            "length": 65536,
+            "start": 4128768
+          },
+          {
+            "effect": "Exact checked record and original scratch bytes for restoration; requires separate prior authorization.",
+            "kind": "flash-write",
+            "length": 65536,
+            "start": 4128768
+          }
+        ]
+      }
+    ]
+  },
+  "qualification": {
+    "checks": [
+      "flash-qspi-write-native",
+      "flash-compiler-elaboration"
+    ],
+    "references": [
+      "tools/fpgatool/docs/flash-qualification.md"
+    ]
+  },
+  "schema": 1
+}

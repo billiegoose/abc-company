@@ -1,0 +1,58 @@
+{
+  "acceptance": {
+    "checks": [
+      "flash-pins"
+    ],
+    "clocks": {
+      "board": 100.0
+    },
+    "max_hold_violations": 0,
+    "require_device_id": true
+  },
+  "backend": "fpgatool-openxc7",
+  "board": "basys3",
+  "class": "candidate",
+  "design": {
+    "entry": "tools/fpgatool/examples/flash_dspi_read.py",
+    "inputs": [
+      "tools/fpgatool/examples/flash_dspi_read.py",
+      "tools/fpgatool/examples/hardware",
+      "tools/fpgatool/examples/fpgatool_board"
+    ]
+  },
+  "id": "fpgatool/flash-dspi-read",
+  "implementation": {
+    "bitstream": "flash_dspi_read",
+    "route": {
+      "seed": 1
+    },
+    "synthesis": "explicit-registers",
+    "timing_model": "pinned-default"
+  },
+  "kind": "board",
+  "physical": {
+    "tests": [
+      {
+        "assertion": "flash-known-text",
+        "destructive": false,
+        "expected": "Exact known text window and lookahead, valid idle status, and the required transport activity flags; no fallback transport.",
+        "id": "known-text",
+        "instructions": "Under authorized volatile load, compare transport-specific UART diagnostic bytes against the independently verified existing text fixture; no array writes or erases.",
+        "kind": "automated"
+      }
+    ]
+  },
+  "qualification": {
+    "checks": [
+      "flash-dspi-read-native",
+      "flash-compiler-elaboration"
+    ],
+    "fixtures": [
+      "tools/fpgatool/assets/tiny_e_book.txt"
+    ],
+    "references": [
+      "tools/fpgatool/docs/flash-qualification.md"
+    ]
+  },
+  "schema": 1
+}

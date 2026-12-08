@@ -10,6 +10,7 @@ let
 in {
   inherit lib;
   fpgaModules = import ./modules;
+  fpgaTargets = import ./targets/flash { inherit (nixpkgs) lib; };
   fpgaMachines = import ./machines { inherit lib; };
   packages = forSystems packagesFor;
   devShells = toolchain.devShells;
