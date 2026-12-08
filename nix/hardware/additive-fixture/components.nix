@@ -1,4 +1,4 @@
-# The experiment's historical RTL is reused unchanged. No board pin or
+# The component-only RTL matches the historical experiment exactly. No board pin or
 # machine instance is part of these reusable definitions.
 let
   register = name: width: { inherit name width; clock = "sys_clk"; initialization = { kind = "power-up"; bits = if width == 3 then "000" else "0"; }; };
@@ -15,7 +15,7 @@ let
       views.rtl = {
         top = "layer_${name}";
         format = "verilog";
-        sources = [ "tools/fpgatool/experiments/additive/layers.v" ];
+        sources = [ "nix/hardware/additive-fixture/layers.v" ];
         backends = [ "openxc7" "vivado" ];
       };
       clocks.sys_clk = { rateHz = 100000000; port = "clk"; edge = "rising";
