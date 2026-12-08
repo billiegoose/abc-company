@@ -2,19 +2,20 @@
 { toolchain, nixpkgs, pipelinec }:
 let
   lib = import ./lib { inherit (nixpkgs) lib; };
+  fpgaTargets = import ./targets { inherit lib; };
   packagesFor = system: import ./packages {
-    inherit toolchain system pipelinec;
+    inherit toolchain system pipelinec fpgaTargets;
     pkgs = import nixpkgs { inherit system; };
   };
   forSystems = nixpkgs.lib.genAttrs (builtins.attrNames toolchain.packages);
 in {
-  inherit lib;
+  inherit lib fpgaTargets;
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit lib; };
   packages = forSystems packagesFor;
   devShells = toolchain.devShells;
   checks = forSystems (system: import ./checks {
-    inherit lib;
+    inherit lib fpgaTargets;
     packages = packagesFor system;
     pkgs = import nixpkgs { inherit system; };
   });

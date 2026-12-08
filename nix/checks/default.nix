@@ -1,4 +1,4 @@
-{ lib, pkgs, packages }:
+{ lib, pkgs, packages, fpgaTargets }:
 let
   plans = (import ../machines { inherit lib; }).additiveFixture;
   expected = builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
@@ -13,10 +13,10 @@ in {
     touch "$out"
   '';
   blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
-  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
-  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
+  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
+  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; };
+  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;

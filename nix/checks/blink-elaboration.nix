@@ -1,7 +1,7 @@
-{ lib, pkgs, packages }:
+{ lib, pkgs, packages, recipe }:
 let
   production = packages.fpgatool--blink--elaborate;
-  implementation = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/targets/blink/target.toml)).implementation;
+  implementation = recipe.implementation;
   fixedElaboration = implementation.fixed_elaboration or false;
   fixed = packages.fpgatool--blink--elaborate-explicit;
   env = packages.pipelinec-simulation-environment;

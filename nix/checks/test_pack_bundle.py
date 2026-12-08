@@ -19,6 +19,8 @@ class PackingTests(unittest.TestCase):
         bundle.write(self.mapped/'netlist.json', {'modules': {'top': self.fixture.top}})
         bundle.write(self.routed/'routed.json', self.fixture.routed)
         self.seal_pair()
+        self.recipe_file = self.root/'recipe.json'
+        bundle.write(self.recipe_file, self.raw)
         self.accepted = self.root/'accepted'
         self.receipt = self.root/'receipt.json'
         bundle.write(self.receipt, dict(schema=1, stage='accept', backend='openxc7', device='xc7a35tcpg236-1', system='x86_64-linux', tools={}, options={}))
@@ -34,29 +36,39 @@ class PackingTests(unittest.TestCase):
                     bundle.write(self.routed/'reports/timing.json', self.fixture.report)
                 self.seal_pair()
                 with self.assertRaises(ValueError):
-                    replay.publish(self.mapped, self.routed, self.accepted, self.receipt)
+                    replay.publish(self.mapped, self.routed, self.accepted, self.receipt, self.recipe_file)
                 self.assertFalse(self.accepted.exists())
                 with self.assertRaises(FileNotFoundError):
-                    pack.prepare(self.mapped, self.routed, self.accepted, self.root/'scratch', 'xc7a35tcpg236-1')
+                    pack.prepare(self.mapped, self.routed, self.accepted, self.root/'scratch', 'xc7a35tcpg236-1', self.recipe_file)
                 self.assertFalse((self.root/'scratch').exists())
 
     def test_gate_rejects_changed_route_even_if_resealed(self):
-        replay.publish(self.mapped, self.routed, self.accepted, self.receipt)
-        pack.prepare(self.mapped, self.routed, self.accepted, self.root/'scratch', 'xc7a35tcpg236-1')
+        replay.publish(self.mapped, self.routed, self.accepted, self.receipt, self.recipe_file)
+        pack.prepare(self.mapped, self.routed, self.accepted, self.root/'scratch', 'xc7a35tcpg236-1', self.recipe_file)
         (self.routed/'top.fasm').write_text('different route')
         self.seal_pair()
         with self.assertRaisesRegex(ValueError, 'does not bind exact packing inputs'):
-            pack.prepare(self.mapped, self.routed, self.accepted, self.root/'rejected', 'xc7a35tcpg236-1')
+            pack.prepare(self.mapped, self.routed, self.accepted, self.root/'rejected', 'xc7a35tcpg236-1', self.recipe_file)
+        self.assertFalse((self.root/'rejected').exists())
+
+    def test_gate_rejects_different_evaluated_recipe(self):
+        replay.publish(self.mapped, self.routed, self.accepted, self.receipt, self.recipe_file)
+        self.assertEqual(bundle.load(self.accepted/'acceptance.json')['recipe_sha256'], bundle.sha(self.recipe_file))
+        pack.prepare(self.mapped, self.routed, self.accepted, self.root/'scratch', 'xc7a35tcpg236-1', self.recipe_file)
+        changed = self.root/'changed.json'
+        bundle.write(changed, dict(self.raw, aliases=['changed']))
+        with self.assertRaisesRegex(ValueError, 'does not bind exact packing inputs'):
+            pack.prepare(self.mapped, self.routed, self.accepted, self.root/'rejected', 'xc7a35tcpg236-1', changed)
         self.assertFalse((self.root/'rejected').exists())
 
     def test_device_mismatch_blocks_publication(self):
-        replay.publish(self.mapped, self.routed, self.accepted, self.receipt)
+        replay.publish(self.mapped, self.routed, self.accepted, self.receipt, self.recipe_file)
         native = self.root/'native-pack/pipelinec/top'
         native.mkdir(parents=True)
         (native/'top.bit').write_bytes(b'wrong device')
         out = self.root/'published'
         with self.assertRaisesRegex(ValueError, 'device identity mismatch'):
-            pack.publish(self.mapped, self.routed, self.accepted, native.parents[1], out, self.receipt, self.root/'log')
+            pack.publish(self.mapped, self.routed, self.accepted, native.parents[1], out, self.receipt, self.root/'log', self.recipe_file)
         self.assertFalse(out.exists())
 
     def test_configuration_excludes_only_header(self):

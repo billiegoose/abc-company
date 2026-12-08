@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -28,6 +29,40 @@ class TargetModules(unittest.TestCase):
                 with self.subTest(target=target_id):
                     self.assertEqual(validate(data, target_id), registry.resolve(target_id))
             execute.assert_not_called()
+
+    def test_exact_legacy_fields(self):
+        expected_ids = {
+            "fpgatool/" + name for name in (
+                "blink", "blink-vivado", "led-chaser", "uart-echo", "mouse-demo",
+                "kitchen-sink-demo", "fault-reporter-demo", "pypeline-parity-auto",
+                "pypeline-parity-auto-vivado", "pypeline-parity-registers",
+                "pypeline-parity-registers-vivado", "uart-text-capture",
+            )
+        } | {"raster-engine/runtime"}
+        self.assertEqual(set(PROJECTION), expected_ids)
+        registry = recipes.discover_recipes(WORKSPACE)
+        for target_id in sorted(expected_ids):
+            with self.subTest(target=target_id):
+                legacy = tomllib.loads(registry.resolve(target_id).path.read_text())
+                self.assertEqual(PROJECTION[target_id], legacy)
+        print(f"Exact legacy fields: {len(expected_ids)} targets (11 migrated, 2 schema fixtures)")
+
+    def test_parity_gates_and_monolithic_selection(self):
+        for mode, synthesis in (("auto", "auto-pipelined"), ("registers", "explicit-registers")):
+            for suffix, backend in (("", "fpgatool-openxc7"), ("-vivado", "fpgatool-vivado")):
+                target_id = f"fpgatool/pypeline-parity-{mode}{suffix}"
+                with self.subTest(target=target_id):
+                    raw = PROJECTION[target_id]
+                    impl = validate(raw, target_id).implementation
+                    self.assertEqual(raw["backend"], backend)
+                    self.assertEqual(impl.verify, f"parity-{mode}")
+                    self.assertEqual(impl.synthesis, synthesis)
+                    self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
+                    self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})
+        kitchen = PROJECTION["fpgatool/kitchen-sink-demo"]
+        self.assertEqual(kitchen["design"]["entry"], "tools/fpgatool/examples/kitchen_sink_demo.py")
+        self.assertEqual(kitchen["acceptance"]["clocks"], {"board": 100.0, "pixel": 148.5})
+        self.assertEqual(kitchen.get("aliases", []), [])
 
     def test_shared_semantic_rejections(self):
         blink = 'fpgatool/blink'
