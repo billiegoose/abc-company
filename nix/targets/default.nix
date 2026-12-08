@@ -2,6 +2,8 @@
 { lib }:
 let
   parity = import ./fpgatool/parity.nix;
+  vga = import ./fpgatool/vga-bars.nix;
+  uartFont = import ./fpgatool/uart-font.nix;
 in lib.evalTargets ([
   [ ./fpgatool/blink.nix ]
   [ ./fpgatool/blink-vivado.nix ]
@@ -10,6 +12,10 @@ in lib.evalTargets ([
   [ ./fpgatool/mouse-demo.nix ]
   [ ./fpgatool/kitchen-sink-demo.nix ]
   [ ./fpgatool/fault-reporter-demo.nix ]
+  [ ./fpgatool/uart-text-capture.nix ]
+  [ ../../projects/raster-engine/fpga-targets/runtime/module.nix ]
 ] ++ builtins.concatMap (mode: map (backend: [ (parity { inherit mode backend; }) ]) [
   "fpgatool-openxc7" "fpgatool-vivado"
-]) [ "auto" "registers" ])
+]) [ "auto" "registers" ]
+  ++ map (mode: [ (vga { inherit mode; }) ]) [ "480p" "600p" "720p" "1080p" ]
+  ++ map (variant: [ (uartFont { inherit variant; }) ]) [ "binary" "aa" "rfv2" "rfv2-packed" ])

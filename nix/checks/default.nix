@@ -5,7 +5,7 @@ let
   nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
   root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
-  targetProjection = import ./target-modules.nix { inherit (pkgs) lib; };
+  targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
