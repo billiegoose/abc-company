@@ -5,8 +5,13 @@ let
   nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
   root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
+  targetProjection = import ./target-modules.nix { inherit (pkgs) lib; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
+    python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)}
+    touch "$out"
+  '';
   blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
   blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
