@@ -254,9 +254,9 @@ class VivadoContainer:
         self.mount = self.mount_dir + '/Xilinx'
         self.staged = build/'vivado-inputs'
 
-    def machine(self, *argv, **kwargs):
+    def machine(self, *argv, timeout=30, **kwargs):
         command = ['podman', 'machine', 'ssh', shlex.join(argv)]
-        return subprocess.run(command, check=True, timeout=30, **kwargs)
+        return subprocess.run(command, check=True, timeout=timeout, **kwargs)
 
     def check_guest_storage(self, path, required):
         if not isinstance(path, str) or not PurePosixPath(path).is_absolute():
