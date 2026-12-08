@@ -183,7 +183,7 @@ def release_flash(mailbox):
 
 
 def program_live_data(binary, program, *, reload=False, reload_timeout=3,
-                      serial=None, mailbox_factory=Mailbox, relay_factory=JtagRelay, scope=None):
+                      serial=None, mailbox_factory=Mailbox, relay_factory=JtagRelay):
     """Run a verified programmer callback under exclusive flash ownership.
 
     The caller checks board flash ranges. The device's RELOAD hook knows its
@@ -191,7 +191,7 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
     """
     if not binary.is_file() or binary.stat().st_size == 0:
         raise FPGAToolError('live upload requires a nonempty binary file')
-    with operation(owner=scope), mailbox_factory(serial) as mailbox:
+    with operation(), mailbox_factory(serial) as mailbox:
         status = mailbox.read()
         if status & GRANTED:
             raise FPGAToolError('flash is already granted to an uploader; '
@@ -209,7 +209,6 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
             # The relay must be fully closed before sending USER1 status reads.
             if failure is not None:
                 JtagSpiFlash(mailbox.engine).drain_interrupted_write(30)
-                mark_uncertain()  # idle is not affirmative payload verification
                 raise failure
             set_flash_write_pending(False)
             if reload:

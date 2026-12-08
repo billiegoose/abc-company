@@ -207,25 +207,6 @@ final class LabModel: ObservableObject {
         }
     }
 
-    func reviewRecovery(_ attempt: UUID, action: String, notes: String) {
-        guard let socket, !changingAuthorization else { return }
-        changingAuthorization = true
-        Task {
-            do {
-                switch action {
-                case "approve": try await socket.leases.approveRecovery(attemptID: attempt, drain: notes)
-                case "complete": try await socket.leases.completeRecovery(attemptID: attempt, review: notes)
-                default: try await socket.leases.rejectRecovery(attemptID: attempt, reason: notes)
-                }
-                notice = "Recovery decision recorded"
-            } catch {
-                notice = "Recovery unchanged: \(error.localizedDescription)"
-            }
-            leaseStatus = await socket.leases.operatorStatus()
-            changingAuthorization = false
-        }
-    }
-
     private func performAutomatedRequest(_ request: CaptureRequest, budget: CaptureDeadline) async throws -> CaptureResponse {
         notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
         if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {

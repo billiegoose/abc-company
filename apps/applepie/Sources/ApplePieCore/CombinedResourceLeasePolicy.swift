@@ -6,6 +6,7 @@ public final class CombinedResourceLeasePolicy {
     public static let idleTimeout: Duration = .seconds(3600)
     public static let ticketLifetime: Duration = .seconds(30)
     public static let maximumOperationBudget: Duration = .seconds(3600)
+    public static let staleOperationGrace: Duration = .seconds(1200)
 
     public struct Ticket: Equatable, Sendable {
         fileprivate let epoch: UUID
@@ -186,6 +187,19 @@ public final class CombinedResourceLeasePolicy {
         reconcile(at: time)
         guard operation == completed else { return false }
         operation = nil
+        reconcile(at: time)
+        return true
+    }
+
+    /// Retire an abandoned operation and its checkout after the grace period.
+    /// Expiry is an ownership decision, not a hardware verification result.
+    @discardableResult
+    func expireOperation(_ abandoned: Operation, processExited: Bool = false) -> Bool {
+        let time = now()
+        guard operation == abandoned, processExited || time >= abandoned.deadline + Self.staleOperationGrace else { return false }
+        operation = nil
+        owner = nil
+        releasing = false
         reconcile(at: time)
         return true
     }

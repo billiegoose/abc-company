@@ -1,6 +1,5 @@
 """Mini-filesystem format, append-only semantics, and USER1 SPI-over-JTAG."""
 import hashlib
-from contextlib import nullcontext
 from pathlib import Path
 import tempfile
 import unittest
@@ -330,8 +329,7 @@ class MiniFilesystemTests(unittest.TestCase):
                 self.assertEqual(upload.call_args.kwargs['name'], 'new.txt')
                 self.assertTrue(upload.call_args.kwargs['format_filesystem'])
 
-    @patch("applepie.operation", side_effect=lambda *a, **kw: nullcontext())
-    def test_live_upload_reload_noop_release_and_failure_cleanup(self, _operation):
+    def test_live_upload_reload_noop_release_and_failure_cleanup(self):
         from programming.mini_filesystem import program_live_file
         from examples.hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY
 

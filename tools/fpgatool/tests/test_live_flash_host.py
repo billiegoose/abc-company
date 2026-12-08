@@ -52,10 +52,10 @@ class GeneralLiveTests(unittest.TestCase):
     def setUp(self):
         self.addCleanup(patch.stopall)
         patch('applepie.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
-        patch('programming.live_flash.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
+        patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
         patch('programming.live_flash.reserve_usb', return_value=lambda: None).start()
         patch('programming.live_flash.JtagSpiFlash').start()
-        patch.object(fpgatool, 'operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
+        patch.object(fpgatool, 'operation', side_effect=contextlib.nullcontext).start()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.binary = Path(self.tmp.name) / 'arbitrary.bin'
@@ -151,7 +151,7 @@ class GeneralLiveTests(unittest.TestCase):
     def test_zero_exit_programmer_error_releases_without_reload(self):
         log = Path(self.tmp.name) / 'program.log'
         command = [sys.executable, '-c',
-                   "print('Jedec ID : ff'); print('Error: block protection is set')", "-f", "--verify", "--board", "basys3", "--file-type", "bin", "--offset", "0x220000", "--bitstream", str(self.binary)]
+                   "print('Jedec ID : ff'); print('Error: block protection is set')"]
         for verbose in (False, True):
             with self.subTest(verbose=verbose):
                 self.events.clear()
@@ -174,7 +174,7 @@ class GeneralLiveTests(unittest.TestCase):
             ('Verifying write\nReading: [====] 100.00%\n\x1b[31mSPIFlash Error: failed to disable write\x1b[0m\n', False),
         ):
             with self.subTest(transcript=transcript):
-                command = [sys.executable, '-c', f'print({transcript!r})', '-f', '--verify', '--board', 'basys3', '--file-type', 'bin', '--offset', '0x220000', '--bitstream', str(self.binary)]
+                command = [sys.executable, '-c', f'print({transcript!r})']
                 if success:
                     fpgatool.run_data_programmer(command, log_path=log)
                 else:

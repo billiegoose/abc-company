@@ -38,7 +38,7 @@ characters. T3 metadata is for display and is supplied by cooperative clients.
 | `refresh` | `ticket` | Same ticket, without claiming a lease or changing FIFO position |
 | `cancel` | `ticket` | Ticket cancelled |
 | `check_in` | `lease_token` | Lease releases after any active operation finishes |
-| `begin_operation` | `lease_token`, increasing positive integer `sequence`, `budget_seconds` (1–3600) | `operation_token` |
+| `begin_operation` | `lease_token`, increasing positive integer `sequence`, `budget_seconds` (1–3600), optional executor `pid` | `operation_token` |
 | `finish_operation` | `lease_token`, `operation_token` | Matching operation retired |
 | `capture` | `lease_token`, `camera` (`board` or `monitor`) | JPEG reference and capture metadata |
 
@@ -59,7 +59,7 @@ cannot be confirmed, the operation remains unresolved. Version 1 and 2
 capture callers receive `lease_required` and must upgrade before they can capture.
 
 Start hardware work only after admission and at most once per sequence. A
-retry of an active sequence must use the original budget and returns its
+retry of an active sequence must use the original budget and PID and returns its
 original token while the budget is valid. At the monotonic deadline, status
 reports `operation_overdue: true` and admission retries return
 `ok: false` with code `operation_overdue`. That reply includes the original
@@ -71,12 +71,14 @@ the operation and any child or device work have stopped. A lost socket,
 deadline, check-in, or authorization revocation cannot confirm quiescence.
 Persistent hardware modifications still require separate operator permission.
 
-Before acknowledging admission, the broker creates the private, durable
-`operation-unresolved` incident record beside the socket. After restart, old
+Before acknowledging admission, the broker creates the private
+`operation-unresolved` interlock containing the executor PID when supplied beside the socket. After restart, old
 credentials and authorization are gone and the interlock blocks all checkout.
-To reconcile an orphaned operation, use the supported recovery workflow in
-[hardware recovery](hardware-recovery.md). Do not remove the marker or board
-lock manually. Normal checkout remains blocked until reviewed recovery succeeds.
+Abandoned operations release automatically when the executor PID exits, or
+20 minutes after the admitted operation budget expires. The same timeout
+applies across broker restarts, including legacy markers. No operator recovery
+procedure is required. Normal checkout authorization still applies after a
+broker restart. Expiry releases ownership; it does not certify hardware state.
 
 A successful capture returns `camera`, `filename`, `captured_at`, `width`,
 `height`, `byte_count` and `sha256`. JPEG bytes stay on disk.
@@ -123,7 +125,7 @@ The Swift app and the mock socket/PGC integration compile and have automated tes
 single broker of the Basys 3 and the mapped cameras. The broker serializes calls
 and uses elapsed monotonic time. Each cooperative client supplies a stable key
 across retries. The app shows the T3 display name and thread ID of the holder
-and FIFO waiters. Lease age, the idle countdown, draining and reconciliation
+and FIFO waiters. Lease age, the idle countdown, draining and stale-operation expiry
 status update without socket traffic.
 The broker keeps lease and operation handles private when projecting status
 for other clients.
@@ -177,7 +179,7 @@ no effect on capture. If the camera cannot start at the chosen resolution, the
 app reports the failure.
 
 The lease bar uses the combined-resource broker: Authorize Checkout, Revoke,
-current thread, busy/draining and reconciliation states. Its info button shows
+current thread, busy/draining and stale-operation expiry states. Its info button shows
 full owner metadata, FIFO waiters, lease age and idle expiry. The footer’s network
 button exposes the socket status and path.
 

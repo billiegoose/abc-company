@@ -713,10 +713,3 @@ Existing direct-source commands retain their development output convention.
 ### Named qualification
 
 See [named target qualification](docs/qualification.md) for software/HDL matrices, explicit volatile physical test plans, capacity requirements, and compact baseline promotion.
-
-### Interrupted hardware operations
-
-Use `./fpga lease inspect` and `./fpga lease recover --help` rather than
-manually deleting the board reservation or APPLEPIE interlock. See the
-[hardware recovery procedure](../../apps/applepie/docs/hardware-recovery.md)
-for the transition contract, operator approval and scoped restoration.

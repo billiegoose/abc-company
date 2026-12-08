@@ -17,7 +17,6 @@ public struct LeaseStatus: Codable, Equatable, Sendable {
     public let waitingCount: Int
     public let operationUnresolved: Bool
     public let operationOverdue: Bool?
-    public var recovery: RecoveryStatus? = nil
 }
 
 struct LeaseRequest: Sendable {
@@ -28,10 +27,6 @@ struct LeaseRequest: Sendable {
         case checkIn = "check_in"
         case beginOperation = "begin_operation"
         case finishOperation = "finish_operation"
-        case failOperation = "fail_operation"
-        case recoveryRequest = "recovery_request"
-        case recoveryBegin = "recovery_begin"
-        case recoveryReport = "recovery_report"
     }
 
     let command: Command
@@ -44,12 +39,8 @@ struct LeaseRequest: Sendable {
     var operation: UUID?
     var sequence: Int?
     var budget: Int?
+    var pid: Int32?
     var camera: CameraRole?
-    var scope: String?
-    var plan: String?
-    var recoveryToken: UUID?
-    var result: String?
-    var evidence: String?
 
     static func decode(_ bytes: Data) throws -> Self {
         guard let object = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
@@ -98,46 +89,31 @@ struct LeaseRequest: Sendable {
             if object["ticket"] != nil { request.ticket = try credential("ticket") }
         case .refresh, .cancel:
             request.ticket = try credential("ticket")
-        case .checkIn, .beginOperation, .finishOperation, .failOperation, .capture:
+        case .checkIn, .beginOperation, .finishOperation, .capture:
             request.lease = try credential("lease_token")
-        case .status, .recoveryRequest:
+        case .status:
             break
-        case .recoveryBegin, .recoveryReport:
-            request.recoveryToken = try credential("recovery_token")
-        }
-        func boundedString(_ key: String, limit: Int) throws -> String {
-            fields.insert(key)
-            guard let value = object[key] as? String, !value.isEmpty, value.utf8.count <= limit,
-                  !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-                throw ProtocolError.invalidFields
-            }
-            return value
         }
         switch command {
-        case .recoveryRequest:
-            request.plan = try boundedString("plan", limit: 128)
-        case .recoveryReport:
-            request.result = try boundedString("result", limit: 16)
-            request.evidence = try boundedString("evidence", limit: 512)
-            guard ["verified", "failed"].contains(request.result) else { throw ProtocolError.invalidFields }
         case .beginOperation:
             struct Admission: Decodable {
                 let sequence: Int
                 let budgetSeconds: Int
+                let pid: Int32?
             }
-            fields.formUnion(["sequence", "budget_seconds"])
+            fields.formUnion(["sequence", "budget_seconds", "pid"])
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             guard let admission = try? decoder.decode(Admission.self, from: bytes),
-                  admission.sequence > 0, (1...3600).contains(admission.budgetSeconds) else {
+                  admission.sequence > 0, (1...3600).contains(admission.budgetSeconds),
+                  admission.pid.map({ $0 > 1 }) ?? true else {
                 throw ProtocolError.invalidFields
             }
             request.sequence = admission.sequence
             request.budget = admission.budgetSeconds
-            if object["scope"] != nil { request.scope = try boundedString("scope", limit: 2600) }
-        case .finishOperation, .failOperation:
+            request.pid = admission.pid
+        case .finishOperation:
             request.operation = try credential("operation_token")
-            if command == .failOperation { request.evidence = try boundedString("evidence", limit: 512) }
         case .capture:
             fields.insert("camera")
             guard let role = object["camera"] as? String, let camera = CameraRole(rawValue: role) else {

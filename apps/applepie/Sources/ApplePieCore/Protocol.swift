@@ -38,8 +38,6 @@ public struct CaptureResponse: Codable, Equatable, Sendable {
     public var leaseToken: UUID? = nil
     public var ticket: UUID? = nil
     public var operationToken: UUID? = nil
-    public var recoveryToken: UUID? = nil
-    public var recovery: RecoveryStatus? = nil
 
     static func leaseReply(version: Int = LeaseRequest.version) -> Self {
         Self(version: version, ok: true, camera: nil, filename: nil, capturedAt: nil,

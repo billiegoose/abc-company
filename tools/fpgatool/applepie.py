@@ -35,8 +35,7 @@ class Unavailable(LeaseError):
 class Denied(LeaseError):
     def __init__(self, code):
         self.code = code
-        hint = "; run ./fpga lease inspect and request operator recovery" if code in ("operation_unresolved", "operation_overdue", "recovery_busy", "stale_recovery") else ""
-        super().__init__(f'APPLEPIE denied the request ({code}){hint}')
+        super().__init__(f'APPLEPIE denied the request ({code})')
 
 
 def app_directory():
@@ -95,8 +94,7 @@ def request(session, command, *, timeout=5, **fields):
                  'operation_in_progress', 'operation_unresolved', 'operation_overdue',
                  'invalid_sequence', 'operation_already_completed', 'stale_checkout_epoch', 'checkout_retired',
                  'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
-                 'camera_disconnected', 'capture_busy', 'capture_failed',
-                   'recovery_busy', 'stale_recovery', 'no_incident', 'stale_operation', 'recovery_scope_denied')
+                 'camera_disconnected', 'capture_busy', 'capture_failed')
         raise Denied(code if code in known else 'request_rejected')
     return response
 
@@ -217,7 +215,6 @@ def lease_command(args):
 
 
 _ACTIVE = ContextVar('fpga_operation', default=None)
-_RECOVERY_FENCE = ContextVar('fpga_recovery_fence', default=None)
 
 
 def remaining(deadline=None, *, cleanup=False, required=False):
@@ -325,8 +322,6 @@ class BoardReservation:
     inode: int
     identity: str
     safe: bool = True
-    fence_fd: int = -1
-    scope: str = ""
 
     def owns_lock(self):
         owner_file = self.lock/'owner.txt'
@@ -347,37 +342,58 @@ class BoardReservation:
 _RESERVED = ContextVar('fpga_board_reservation', default=None)
 
 
-@contextmanager
-def controller_fence(root):
-    """Persistent inode, held across the controller AND its programmer children.
+STALE_GRACE_SECONDS = 20 * 60
 
-    Never unlink this file. An old controller's death alone is not proof of
-    device quiescence; the separate durable incident remains authoritative.
-    """
-    root.mkdir(parents=True, exist_ok=True)
-    fd = os.open(root/'basys3-controller.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+
+def process_exited(pid):
+    if type(pid) is not int or pid <= 1:
+        return False
     try:
-        private(fd, 0o600, stat.S_ISREG)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise LeaseError('Basys 3 controller is reserved; verify drain before recovery') from None
-        yield fd
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
+@contextmanager
+def reservation_mutex(root):
+    # Serialize compatibility-directory creation, expiry and release across worktrees.
+    fd = os.open(root/'basys3.lock.guard', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
     finally:
         os.close(fd)
 
 
-def scope_record(owner=None):
-    # Unclassified legacy callers are explicitly unknown, never implicitly
-    # granted restoration authority. Reviewed workflows may provide scope.
-    scope = dict(owner or {})
-    scope.setdefault('task', 'unclassified FPGA operation')
-    scope.setdefault('restoration', 'not recorded; no automatic restoration authorized')
-    encoded = json.dumps(scope, ensure_ascii=True, sort_keys=True, separators=(',', ':'))
-    if len(encoded.encode()) > 2600:
-        raise LeaseError('operation scope exceeds durable broker limit')
-    return encoded
-
+def expire_board_lock(lock):
+    if not lock.is_dir() or lock.is_symlink():
+        return False
+    owner = lock/'owner.txt'
+    try:
+        info = owner.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            return False
+        try:
+            record = json.loads(owner.read_text())
+        except (ValueError, UnicodeError):
+            record = {}
+        pid = record.get('pid') if isinstance(record, dict) else None
+        if not process_exited(pid) and time.time() < info.st_mtime + STALE_GRACE_SECONDS:
+            return False
+        if set(lock.iterdir()) != {owner}:
+            return False
+        owner.unlink()
+    except FileNotFoundError:
+        if time.time() < lock.stat().st_mtime + STALE_GRACE_SECONDS:
+            return False
+    try:
+        lock.rmdir()
+    except OSError:
+        return False
+    return True
 
 
 @contextmanager
@@ -392,36 +408,35 @@ def reserve_board(*, root=None, owner=None):
         lease = token(state['lease_token'])
         thread_id = state.get('thread_id')
     root = root if root is not None else Path.home() / '.yardmaster/resources/abc-company'
-    scope = scope_record(owner)
-    with controller_fence(root) as fence_fd:
-        lock = root/'basys3.lock'
+    root.mkdir(parents=True, exist_ok=True)
+    lock = root/'basys3.lock'
+    with reservation_mutex(root):
+        if lock.exists():
+            expire_board_lock(lock)
         try:
             lock.mkdir()
         except FileExistsError:
-            raise LeaseError(f'Basys 3 is reserved: {lock}; use ./fpga lease inspect for supported recovery') from None
+            raise LeaseError(f'Basys 3 is reserved: {lock}') from None
         record = dict(workspace=str(Path(__file__).resolve().parents[2]), task='FPGA hardware operation',
                       acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
-                      release='after confirmed hardware cleanup and broker completion')
+                      release='on cleanup, process exit, or stale timeout')
         record.update(owner or {})
         record.update(pid=os.getpid(), lease=str(uuid4()))
-        reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n', fence_fd=fence_fd, scope=scope)
+        reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n')
         owner_file = lock/'owner.txt'
-        context = _RESERVED.set(reservation)
-        try:
-            with owner_file.open('x') as stream:
-                stream.write(reservation.identity)
-                stream.flush()
-                os.fsync(stream.fileno())
-            yield reservation
-        finally:
-            _RESERVED.reset(context)
-            if reservation.safe:
-                if reservation.owns_lock():
-                    owner_file.unlink()
-                    lock.rmdir()
-            else:
-                print('FPGA operation unresolved. Run ./fpga lease inspect; request restricted recovery.',
-                      file=sys.stderr)
+        with owner_file.open('x') as stream:
+            stream.write(reservation.identity)
+    context = _RESERVED.set(reservation)
+    try:
+        yield reservation
+    finally:
+        _RESERVED.reset(context)
+        with reservation_mutex(root):
+            if reservation.safe and reservation.owns_lock():
+                owner_file.unlink()
+                lock.rmdir()
+        if not reservation.safe:
+            print('FPGA operation unresolved; the reservation will expire automatically.', file=sys.stderr)
 
 
 def capture_board(deadline):
@@ -453,13 +468,16 @@ def operation(budget=180, *, root=None, owner=None):
     active = _ACTIVE.get()
     if active is not None:
         remaining()
-        if owner is not None and scope_record(owner) != active.scope:
-            raise LeaseError('nested operation scope differs from immutable outer admission')
         yield
         return
     reservation = _RESERVED.get()
     with (nullcontext(reservation) if reservation else reserve_board(root=root, owner=owner)) as reservation:
         reservation.check()
+        # Preserve the operation budget before starting the stale timeout.
+        with reservation_mutex(reservation.lock.parent):
+            reservation.check()
+            deadline = time.time() + budget
+            os.utime(reservation.lock/'owner.txt', (deadline, deadline))
         session, lease = reservation.session, reservation.lease
         with credentials(session) as (state, save):
             if state.get('lease_token') != lease:
@@ -469,17 +487,16 @@ def operation(budget=180, *, root=None, owner=None):
                 raise LeaseError('invalid APPLEPIE operation sequence')
             state['sequence'] = sequence = previous + 1
             save()
-        admitted_scope = scope_record(owner) if owner is not None else reservation.scope
         start = time.monotonic()
         reservation.safe = False
         try:
             reply = request(session, 'begin_operation', lease_token=lease,
-                            sequence=sequence, budget_seconds=budget, scope=admitted_scope)
+                            sequence=sequence, budget_seconds=budget, pid=os.getpid())
         except Unavailable:
             reservation.safe = True
             raise
         except Denied as exc:
-            reservation.safe = exc.code not in ('operation_overdue', 'operation_unresolved', 'request_rejected')
+            reservation.safe = exc.code != 'operation_overdue'
             raise
         operation_token = token(reply.get('operation_token'))
 
@@ -491,7 +508,6 @@ def operation(budget=180, *, root=None, owner=None):
             usb_handles = 0
 
         active = Active()
-        active.scope = admitted_scope
         context = _ACTIVE.set(active)
         try:
             body_failed = False
@@ -502,17 +518,8 @@ def operation(budget=180, *, root=None, owner=None):
                 body_failed = True
                 raise
             finally:
-                if time.monotonic() >= active.deadline:
-                    active.uncertain = True
                 if (active.uncertain or active.flash_write_pending or
                         active.uart_handles or active.usb_handles):
-                    evidence = 'unconfirmed cleanup: deadline=%s, uncertainty=%s, pending_flash=%s, uart=%s, usb=%s' % (
-                        time.monotonic() >= active.deadline, active.uncertain, active.flash_write_pending,
-                        active.uart_handles, active.usb_handles)
-                    try:
-                        request(session, 'fail_operation', lease_token=lease, operation_token=operation_token, evidence=evidence)
-                    except LeaseError:
-                        pass  # The original durable admission remains quarantined.
                     if not body_failed:
                         raise LeaseError('FPGA cleanup could not be confirmed')
                 else:
@@ -552,10 +559,6 @@ def run_hardware(argv, *, deadline=None, check=True, capture_output=False,
         # its device work active. Popen may be interrupted before it returns a handle.
         with confirm_cleanup():
             try:
-                reservation = _RESERVED.get()
-                fence_fd = reservation.fence_fd if reservation is not None else _RECOVERY_FENCE.get()
-                if fence_fd is not None and fence_fd >= 0:
-                    kwargs['pass_fds'] = tuple(dict.fromkeys((*kwargs.get('pass_fds', ()), fence_fd)))
                 child = subprocess.Popen(argv, start_new_session=True, **kwargs)
             except (FileNotFoundError, PermissionError) as exc:
                 # POSIX Popen reports these after a failed exec has been reaped.

@@ -204,11 +204,10 @@ class JtagSpiFlash:
             current = self.read(pos, len(part))
             if current != b'\xff' * len(part):
                 raise FPGAToolError(f'flash at 0x{pos:06x} is not erased; refusing overwrite')
-            with confirm_cleanup():
-                if part != b'\xff' * len(part):
-                    self._mutate(b'\x02' + pos.to_bytes(3, 'big') + part, 3)
-                if self.read(pos, len(part)) != part:
-                    raise FPGAToolError(f'flash verify failed at 0x{pos:06x}')
+            if part != b'\xff' * len(part):
+                self._mutate(b'\x02' + pos.to_bytes(3, 'big') + part, 3)
+            if self.read(pos, len(part)) != part:
+                raise FPGAToolError(f'flash verify failed at 0x{pos:06x}')
             start += count
 
     def clear_bits(self, address: int, data: bytes) -> None:
@@ -218,18 +217,16 @@ class JtagSpiFlash:
         previous = self.read(address, len(data))
         if any(old & new != new for old, new in zip(previous, data)):
             raise FPGAToolError('status update would require an erase')
-        with confirm_cleanup():
-            self._mutate(b'\x02' + address.to_bytes(3, 'big') + data, 3)
-            if self.read(address, len(data)) != data:
-                raise FPGAToolError('status update readback verification failed')
+        self._mutate(b'\x02' + address.to_bytes(3, 'big') + data, 3)
+        if self.read(address, len(data)) != data:
+            raise FPGAToolError('status update readback verification failed')
 
     def erase_sector(self, address: int, sector_size: int) -> None:
         if address % sector_size:
             raise ValueError('sector erase address must be aligned')
-        with confirm_cleanup():
-            self._mutate(b'\xd8' + address.to_bytes(3, 'big'), 30)
-            if self.read(address, sector_size) != b'\xff' * sector_size:
-                raise FPGAToolError(f'sector erase verification failed at 0x{address:06x}')
+        self._mutate(b'\xd8' + address.to_bytes(3, 'big'), 30)
+        if self.read(address, sector_size) != b'\xff' * sector_size:
+            raise FPGAToolError(f'sector erase verification failed at 0x{address:06x}')
 
 
 class MiniFileSystem:
@@ -422,14 +419,7 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
     sector = int(board['flash']['erase_block_bytes'])
     if len(data) > size - start - sector:
         raise FPGAToolError('file exceeds filesystem data capacity')
-    from applepie import operation
-    scope = {'task': 'MFS1 named asset publication', 'persistent': True,
-             'board': board.get('_name', board.get('name', 'basys3')), 'fpga': board.get('fpga', {}).get('part'),
-             'serial': serial or 'board-selected; no explicit serial', 'payload_sha256': hashlib.sha256(data).hexdigest(),
-             'payload_bytes': len(data), 'name': name, 'object_type': object_type, 'format_index': format_filesystem,
-             'write_start': start, 'write_end_exclusive': size, 'erase_start': start, 'erase_end_exclusive': size,
-             'restoration': 'not authorized; allocation occurs within filesystem partition'}
-    with operation(owner=scope), Mailbox(serial) as mailbox:
+    with Mailbox(serial) as mailbox:
         status = mailbox.read()
         if status & GRANTED:
             raise FPGAToolError('flash is already granted to another uploader')

@@ -68,24 +68,13 @@ host backends. Direct third-party utilities and historical project-specific
 bench scripts that open their own USB or serial connections are outside it.
 
 The compatibility lock is `~/.yardmaster/resources/abc-company/basys3.lock`.
-Clients reserve it before asking the broker to begin and reject an existing
-reservation, even if it looks stale. Once admitted, a handoff drains the
-current operation. Additional operations need new admission. Programmer
-timeouts kill and reap the programmer group. An interrupted or
-signal-terminated programmer leaves ownership unresolved when chip activity
-cannot be confirmed.
-The client tracks UART and Mailbox USB ownership from before open through
-confirmed closure. An interrupted open with uncertain handle ownership requires
-reconciliation.
-The local work cutoff leaves a cleanup allowance inside the broker budget.
-After an interrupted USER1 write, erase, or XVC upload, the client uses that
-allowance to check the QSPI chip's write-in-progress bit before releasing the
-flash grant. Uncertain cleanup blocks further hardware work in the admission.
-A command error can still release admission after verified cleanup. In-flight
-device work or an unconfirmed cleanup leaves ownership unresolved.
+Clients reserve it before requesting broker admission. Normal cleanup releases
+it immediately. An abandoned operation and checkout are released automatically
+when the executor PID exits, or 20 minutes after the admitted operation budget
+expires. The compatibility lock follows the same rule. Older locks without a
+usable PID expire by age. No operator recovery command is required.
 
-If admission or completion is ambiguous, the client retains the compatibility
-lock and exits with an error. Before resuming, follow the APPLEPIE
-[hardware recovery procedure](../../../apps/applepie/docs/hardware-recovery.md).
-The operator needs to verify that the old client, its children and device
-activity have stopped. Use the broker's restricted recovery and operator evidence review to retire the reservation and incident together. Never manually remove the interlock or controller fence.
+Existing programmer deadlines, child cleanup, UART and USB closure, and flash
+idle checks remain in place during ordinary execution. Expiry releases
+ownership; it does not establish that independently surviving child processes
+or hardware activity have stopped, or authorize persistent modifications.

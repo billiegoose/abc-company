@@ -271,7 +271,6 @@ private struct InstrumentPanel: View {
 private struct LeaseBar: View {
     @ObservedObject var lab: LabModel
     @State private var showDetails = false
-    @State private var recoveryNotes = ""
 
     var body: some View {
         HStack(spacing: 12) {
@@ -300,7 +299,7 @@ private struct LeaseBar: View {
                 } else {
                     Button("Authorize Checkout") { lab.setCheckoutAuthorization(true) }
                         .buttonStyle(.borderedProminent)
-                        .disabled(lab.changingAuthorization || status.reconciliationRequired)
+                        .disabled(lab.changingAuthorization)
                 }
             }
         }
@@ -309,56 +308,10 @@ private struct LeaseBar: View {
 
     private var stateLabel: String {
         guard let status = lab.leaseStatus else { return "Broker unavailable" }
-        if status.reconciliationRequired { return "Hardware quarantined" }
+        if status.reconciliationRequired { return "Waiting for stale operation expiry" }
         if status.draining { return "Draining current operation" }
         if !status.authorized { return "Checkout locked" }
         return status.owner == nil ? "Ready for checkout" : "Checked out"
-    }
-
-    @ViewBuilder private func recoveryDetails(_ status: OperatorLeaseStatus) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Hardware quarantine").font(.headline).foregroundStyle(.orange)
-            if let incident = status.recovery {
-                Text("\(incident.kind) · \(incident.phase)")
-                if let failure = incident.failure { Text(failure).font(.caption).textSelection(.enabled) }
-                if let reservation = incident.reservation { Text("Reservation: " + reservation).font(.caption.monospaced()).textSelection(.enabled) }
-                Text(incident.incidentID.uuidString).font(.caption.monospaced()).textSelection(.enabled)
-                if let owner = incident.owner { Text("Original owner: \(owner.displayName) · \(owner.threadID)").font(.caption).textSelection(.enabled) }
-                if let session = incident.session { Text("Original session: \(session)").font(.caption).textSelection(.enabled) }
-                if let budget = incident.budget { Text("Budget: \(budget)s · sequence: \(incident.sequence.map(String.init) ?? "—")").font(.caption) }
-                if let damaged = incident.damagedRecord { Text("Damaged marker SHA-256: \(damaged.sha256)\nPreservation path: \(damaged.preservedPath)").font(.caption.monospaced()).textSelection(.enabled) }
-                if !incident.attempts.isEmpty {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(incident.attempts, id: \.id) { prior in
-                                Text("\(prior.requested.formatted()) · \(prior.session) · \(prior.plan)\nResult: \(prior.result ?? "not reported")\nDrain: \(prior.drain ?? "not approved")\nEvidence: \(prior.evidence ?? "none")\nReview: \(prior.review ?? "none")").font(.caption).textSelection(.enabled)
-                            }
-                        }
-                    }.frame(maxHeight: 130)
-                }
-                if let scope = incident.scope {
-                    ScrollView { Text(scope).font(.caption.monospaced()).textSelection(.enabled) }.frame(maxHeight: 90)
-                } else {
-                    Text("Prior scope is unknown; no write authority is inferred.").font(.caption)
-                }
-                if let attempt = incident.attempt {
-                    Text("Session: \(attempt.session) · plan: \(attempt.plan)").font(.caption).textSelection(.enabled)
-                    if let evidence = attempt.evidence { Text(evidence).font(.caption).textSelection(.enabled) }
-                    Text(incident.phase == "review" ? "Review independent final state, evidence and controller drain before completing." : "Verify the old controller, all descendants and device activity stopped. Review the exact recovery plan; this does not authorize unrelated operations.").font(.caption)
-                    TextField("Record verification and evidence references", text: $recoveryNotes)
-                    HStack {
-                        if incident.phase == "requested" {
-                            Button("Approve restricted recovery") { lab.reviewRecovery(attempt.id, action: "approve", notes: recoveryNotes); recoveryNotes = "" }
-                        }
-                        if incident.phase == "review" {
-                            Button("Verify and resolve") { lab.reviewRecovery(attempt.id, action: "complete", notes: recoveryNotes); recoveryNotes = "" }
-                        }
-                        Button("Reject / retry") { lab.reviewRecovery(attempt.id, action: "reject", notes: recoveryNotes); recoveryNotes = "" }
-                    }.disabled(recoveryNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || lab.changingAuthorization)
-                }
-            }
-            Text("CLI: ./fpga lease inspect; ./fpga lease recover --help").font(.caption.monospaced()).textSelection(.enabled)
-        }
     }
 
     private func details(_ status: OperatorLeaseStatus) -> some View {
@@ -373,9 +326,6 @@ private struct LeaseBar: View {
             }
             if let remaining = status.idleRemaining {
                 Text("Idle expiry in \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")
-            }
-            if status.reconciliationRequired {
-                recoveryDetails(status)
             }
             Text("Waiting · \(status.waiters.count)").font(.headline)
             ScrollView {
