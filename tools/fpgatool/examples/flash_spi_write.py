@@ -24,6 +24,7 @@ import hardware.SPI as spi_flash
 import hardware.buttons as button_hw
 import fpgatool_board.basys3.uart as board_uart
 import hardware.flash_read_diagnostics as diagnostics
+import flash_write_qualification_stimulus as qualification_stimulus
 from hardware.seven_segment_glyphs import bcd_to_segments
 from hardware.seven_segment_scan import make_digit_scanner
 
@@ -269,14 +270,21 @@ def persistent_bcd_store(
 def flash_spi_write():
     display_value: Reg[uint16_t] = 0
     boot_loaded: Reg[uint1_t] = 0
+    store_idle: Reg[uint1_t] = 0
 
     up_button = _button(board_buttons.BTNU)
     down_button = _button(board_buttons.BTND)
     center_button = _button(board_buttons.BTNC)
+    qualification_save = qualification_stimulus.save_request(board_uart.RsRx, boot_loaded and store_idle)
+    save_value: uint16_t = display_value
+    if qualification_save:
+        save_value = 0x2468
 
     flash = persistent_bcd_store(
-        board_qspi.QspiDQ1_I, center_button.pressed, display_value
+        board_qspi.QspiDQ1_I, center_button.pressed or qualification_save, save_value
     )
+
+    store_idle = not flash.busy
 
     # USRCCLKTS is active-high. Keep CCLK enabled while the flash controller is
     # busy and tri-state it when idle; importantly, this is a routed fabric

@@ -62,3 +62,7 @@ in the configuration region.
 The hardware procedure is a requirement, not a claim that physical testing
 has already occurred. Each target remains a candidate until its exact artifact
 has its own complete qualifying record.
+
+### Automated write stimulus
+
+The write demos also accept the exact UART sequence `Q14SAVE!` when boot has completed and the store is idle. It requests one save of the fixed BCD value 2468 per volatile configuration, through the same persistent store used by BTNC. Invalid sequences, busy-state requests and repeated requests cannot initiate another automated save. This is accidental-trigger mitigation, not authentication. The firmware remains destructive and requires the same explicit external authorization, independent backup and overlap audit. The resulting record must be `a5 24 68 b3`; verify the checksum, persistence after reconfiguration and complete original-array restoration.

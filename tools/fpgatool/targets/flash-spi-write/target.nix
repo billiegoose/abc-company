@@ -4,7 +4,7 @@
   id = "fpgatool/flash-spi-write";
   design = {
     entry = "tools/fpgatool/examples/flash_spi_write.py";
-    inputs = [ "tools/fpgatool/examples/flash_spi_write.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
+    inputs = [ "tools/fpgatool/examples/flash_spi_write.py" "tools/fpgatool/examples/flash_write_qualification_stimulus.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
   };
   implementation = {
     bitstream = "flash_spi_write";
