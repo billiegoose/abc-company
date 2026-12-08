@@ -1,7 +1,7 @@
 # Stage-relevant inputs only; no route seed or qualification policy.
 { pkgs, compiler, python, tools, pythonPath, chipdb, xray, ghdlPlugin
 , source, entry, constraints, board, part, chipdbName, synthesis, toolchainIdentity
-, characterizationBackend ? "openxc7" }:
+, fixedElaboration ? false, characterizationBackend ? "openxc7" }:
 let
   inherit (pkgs) lib;
   # Keep the stage source independent of unrelated repository changes.
@@ -12,11 +12,10 @@ let
   };
   publisher = ./publish-rtl.py;
   options = {
-    inherit entry synthesis board;
+    inherit entry synthesis board fixedElaboration;
     compilerBackend = "open_tools";
-    characterizationBackend = if synthesis == "auto-pipelined" then characterizationBackend else null;
-    characterizationSeed = if synthesis == "auto-pipelined" then 1 else null;
-    fixedElaboration = synthesis == "explicit-registers";
+    characterizationBackend = if !fixedElaboration then characterizationBackend else null;
+    characterizationSeed = if !fixedElaboration then 1 else null;
     jobs = 1;
     timingModel = "pinned-default";
   };
@@ -30,6 +29,8 @@ let
     tools = { inherit compiler python pythonPath chipdb xray ghdlPlugin; executables = tools; pins = toolchainIdentity; };
   });
 in assert builtins.elem synthesis [ "explicit-registers" "auto-pipelined" ];
+   assert builtins.isBool fixedElaboration;
+   assert !fixedElaboration || synthesis == "explicit-registers";
    assert characterizationBackend == "openxc7";
    pkgs.runCommand "fpga-elaborate-${synthesis}" {
      nativeBuildInputs = [ python ];
@@ -42,7 +43,7 @@ in assert builtins.elem synthesis [ "explicit-registers" "auto-pipelined" ];
        --tool-path ${lib.makeBinPath tools} --python-path ${lib.escapeShellArg pythonPath} \
        --constraints ${constraints} --part ${lib.escapeShellArg part} \
        --chipdb ${chipdb}/${chipdbName} --xray-db ${xray} --ghdl-plugin ${ghdlPlugin} \
-       ${lib.optionalString (synthesis == "explicit-registers") "--comb --fixed-only"} \
+       ${lib.concatStringsSep " " (lib.optional (synthesis == "explicit-registers") "--comb" ++ lib.optional fixedElaboration "--fixed-only")} \
        > "$TMPDIR/elaboration.log" 2>&1 || { cat "$TMPDIR/elaboration.log"; exit 1; }
      ${python}/bin/python3 -I ${publisher} "$TMPDIR/native/pipelinec" "$out" \
        ${receipt} ${source} ${constraints} ${compiler}/compiler-identity.json \

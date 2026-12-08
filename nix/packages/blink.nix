@@ -6,8 +6,8 @@ let
   lock = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   sim = toolchain.devShells.${system}.simulation;
   open = toolchain.devShells.${system}.default;
-  elaborate = synthesis: import ./elaborate.nix {
-    inherit pkgs source synthesis;
+  elaborate = synthesis: fixedElaboration: import ./elaborate.nix {
+    inherit pkgs source synthesis fixedElaboration;
     board = recipe.board;
     toolchainIdentity = {
       openxc7 = lock.openxc7.locked;
@@ -29,10 +29,9 @@ let
   };
 in assert recipe.backend == "fpgatool-openxc7";
    assert recipe.implementation.timing_model == "pinned-default";
-   assert !(recipe.implementation.fixed_elaboration or false);
    assert recipe.board == "basys3";
    {
-  fpgatool--blink--elaborate = elaborate recipe.implementation.synthesis;
+  fpgatool--blink--elaborate = elaborate recipe.implementation.synthesis (recipe.implementation.fixed_elaboration or false);
   # A software-only control, not a second maintained target definition.
-  fpgatool--blink--elaborate-explicit = elaborate "explicit-registers";
+  fpgatool--blink--elaborate-explicit = elaborate "explicit-registers" true;
 }

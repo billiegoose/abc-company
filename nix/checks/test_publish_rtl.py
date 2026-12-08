@@ -26,7 +26,7 @@ class Publish(unittest.TestCase):
         (self.adapter/'stage.py').write_text('pass\n')
         self.constraints = self.root/'pins.xdc'; self.constraints.write_text('pins\n')
         self.compiler = self.root/'compiler.json'; p.write(self.compiler, {'rev': 'pin'})
-        self.receipt = self.root/'receipt.json'; p.write(self.receipt, {'options': {'synthesis': 'explicit-registers'}, 'tools': {}})
+        self.receipt = self.root/'receipt.json'; p.write(self.receipt, {'options': {'synthesis': 'explicit-registers', 'fixedElaboration': True, 'characterizationBackend': None, 'characterizationSeed': None}, 'tools': {}})
         self.log = self.root/'log'; self.log.write_text('compiler output\n')
         self.out = self.root/'out'
 
@@ -60,7 +60,7 @@ class Publish(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_auto_requires_characterization(self):
-        p.write(self.receipt, {'options': {'synthesis': 'auto-pipelined'}, 'tools': {}})
+        p.write(self.receipt, {'options': {'synthesis': 'auto-pipelined', 'fixedElaboration': False, 'characterizationBackend': 'openxc7', 'characterizationSeed': 1}, 'tools': {}})
         with self.assertRaises(ValueError): self.publish()
         self.assertFalse(self.out.exists())
         report = self.native/'reports/top/sweep_history.json'
@@ -68,6 +68,28 @@ class Publish(unittest.TestCase):
         p.write(report, {'build_complete': True})
         self.publish()
         self.assertTrue((self.out/'reports/top/sweep_history.json').is_file())
+
+    def test_explicit_registers_characterization(self):
+        p.write(self.receipt, {'options': {'synthesis': 'explicit-registers',
+                'fixedElaboration': False, 'characterizationBackend': 'openxc7',
+                'characterizationSeed': 1}, 'tools': {}})
+        with self.assertRaises(ValueError): self.publish()
+        self.assertFalse(self.out.exists())
+        report = self.native/'reports/top/sweep_history.json'
+        report.parent.mkdir(parents=True)
+        p.write(report, {'build_complete': False})
+        with self.assertRaises(ValueError): self.publish()
+        p.write(report, {'build_complete': True, 'mains': {'blink': {'iterations': [{'action': 'comb'}]}}})
+        self.publish()
+        self.assertTrue((self.out/'reports/top/sweep_history.json').is_file())
+        self.assertFalse(json.loads((self.out/'stage-manifest.json').read_text())['options']['fixedElaboration'])
+
+    def test_reject_fixed_auto(self):
+        p.write(self.receipt, {'options': {'synthesis': 'auto-pipelined',
+                'fixedElaboration': True, 'characterizationBackend': None,
+                'characterizationSeed': None}, 'tools': {}})
+        with self.assertRaises(ValueError): self.publish()
+        self.assertFalse(self.out.exists())
 
     def test_fixed_rejects_sweep(self):
         report = self.native/'reports/top/sweep_history.json'

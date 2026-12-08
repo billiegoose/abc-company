@@ -9,7 +9,8 @@ let
 in {
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
+  architecture = assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
+    assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;
     assert compositionTests == "additive composition tests passed";
     pkgs.runCommand "fpga-architecture-check" {} ''

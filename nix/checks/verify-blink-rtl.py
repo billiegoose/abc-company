@@ -13,12 +13,15 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify(root, synthesis, reference):
+def verify(root, synthesis, fixed, reference):
     manifest = load(root/'stage-manifest.json')
     if (manifest['schema'], manifest['status'], manifest['stage'], manifest['device']) != (1, 'succeeded', 'elaborate', 'xc7a35tcpg236-1'):
         raise ValueError('unexpected stage identity')
-    if manifest['options']['synthesis'] != synthesis:
-        raise ValueError('incorrect synthesis mode')
+    options = manifest['options']
+    if options['synthesis'] != synthesis or options['fixedElaboration'] is not fixed:
+        raise ValueError('incorrect synthesis or fixed elaboration mode')
+    if (options['characterizationBackend'], options['characterizationSeed']) != ((None, None) if fixed else ('openxc7', 1)):
+        raise ValueError('incorrect characterization identity')
     if manifest['tools']['compilerIdentity']['rev'] != reference['compiler_revision']:
         raise ValueError('compiler revision drift')
     inventory = {p.relative_to(root).as_posix(): p for p in root.rglob('*') if p.is_file() and p != root/'stage-manifest.json'}
@@ -40,6 +43,7 @@ def verify(root, synthesis, reference):
         actual = [{'path': p, 'sha256': sha(root/p)} for p in files]
         if actual != reference['files']:
             raise ValueError('ordered final VHDL differs from qualified legacy reference')
+    if not fixed:
         sweep = load(root/'reports/top/sweep_history.json')
         if not sweep['build_complete'] or not sweep['mains']['blink']['final']['met']:
             raise ValueError('Blink characterization did not meet its goal')
@@ -49,7 +53,10 @@ def verify(root, synthesis, reference):
 
 
 if __name__ == '__main__':
-    auto, fixed, ref = map(Path, sys.argv[1:])
+    production, fixed, ref = map(Path, sys.argv[1:4])
+    synthesis, fixed_mode = sys.argv[4:]
+    if fixed_mode not in ('true', 'false'):
+        raise ValueError('invalid expected fixed elaboration mode')
     reference = load(ref)
-    verify(auto, 'auto-pipelined', reference)
-    verify(fixed, 'explicit-registers', reference)
+    verify(production, synthesis, fixed_mode == 'true', reference)
+    verify(fixed, 'explicit-registers', True, reference)

@@ -67,11 +67,17 @@ def publish(native, out, receipt, source, constraints, compiler, adapter, log):
     clock_info = clocks(native/'clocks.py')
     options = manifest['options']
     sweep = native/'reports/top/sweep_history.json'
-    if options['synthesis'] == 'auto-pipelined':
-        if not sweep.is_file() or not json.loads(sweep.read_text()).get('build_complete'):
-            raise ValueError('missing completed automatic characterization history')
-    elif options['synthesis'] != 'explicit-registers' or sweep.exists():
-        raise ValueError('unsupported synthesis mode or unexpected fixed-only characterization')
+    synthesis = options['synthesis']
+    fixed = options['fixedElaboration']
+    if (synthesis not in ('auto-pipelined', 'explicit-registers')
+            or type(fixed) is not bool or (fixed and synthesis != 'explicit-registers')):
+        raise ValueError('unsupported synthesis/fixed elaboration combination')
+    if fixed:
+        if sweep.exists() or options['characterizationBackend'] is not None or options['characterizationSeed'] is not None:
+            raise ValueError('unexpected fixed-only characterization')
+    elif (options['characterizationBackend'] != 'openxc7' or options['characterizationSeed'] != 1
+          or not sweep.is_file() or json.loads(sweep.read_text()).get('build_complete') is not True):
+        raise ValueError('missing or invalid completed characterization history')
     out.mkdir()
     for name in names:
         target = out/'rtl'/name

@@ -1,6 +1,8 @@
 { lib, pkgs, packages }:
 let
-  auto = packages.fpgatool--blink--elaborate;
+  production = packages.fpgatool--blink--elaborate;
+  implementation = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/targets/blink/target.toml)).implementation;
+  fixedElaboration = implementation.fixed_elaboration or false;
   fixed = packages.fpgatool--blink--elaborate-explicit;
   env = packages.pipelinec-simulation-environment;
   source = lib.sources.compilerTests ../..;
@@ -11,8 +13,8 @@ in pkgs.runCommand "blink-elaboration-check" {
   export HOME="$TMPDIR"
   export PYPELINEC_CACHE_DIR="$TMPDIR/cache"
   mkdir -p "$PYPELINEC_CACHE_DIR"
-  ${pkgs.python3}/bin/python3 -I ${./verify-blink-rtl.py} ${auto} ${fixed} ${./blink-reference.json}
-  for bundle in ${auto} ${fixed}; do
+  ${pkgs.python3}/bin/python3 -I ${./verify-blink-rtl.py} ${production} ${fixed} ${./blink-reference.json} ${pkgs.lib.escapeShellArg implementation.synthesis} ${if fixedElaboration then "true" else "false"}
+  for bundle in ${production} ${fixed}; do
     mkdir -p "$TMPDIR/ghdl-$(basename "$bundle")"
     cd "$TMPDIR/ghdl-$(basename "$bundle")"
     ${pkgs.python3}/bin/python3 - "$bundle" <<'PY'

@@ -144,3 +144,24 @@ their diagnostics. An initial 1 GB root-registration reservation correctly
 failed before writing; the subsequent adequately reserved warm registration
 passed. The local semaphore-probe pre-create exception was reconciled under
 the scratch lock with exact container absence verified.
+
+## Review round 1 — independent elaboration controls
+
+The stage constructor now takes `fixedElaboration` independently of
+`synthesis`. Production Blink projects both values from its recipe, with
+`fixed_elaboration` defaulting to false; the fixed-only comparison explicitly
+sets it true. The supported combinations are automatic synthesis with
+characterization, explicit-register synthesis with characterization (`--comb`),
+and explicit-register fixed-only elaboration (`--comb --fixed-only`). Automatic
+fixed-only elaboration is rejected. Both characterized modes record OpenXC7
+and seed 1 and require a completed history; fixed-only receipts record null
+characterization fields and reject a history. The qualification verifier also
+reads the expected production modes from the recipe.
+
+Constructor evaluation tests cover the exact command and receipt fields for all
+three legal combinations and reject the illegal combination. Publisher tests
+exercise explicit-register characterization, including absent/incomplete history,
+and reject automatic fixed-only mode. The production recipe and its executed
+command are unchanged. The revised publisher changes the store derivation
+identities: the live evidence above remains historical evidence for the
+previous identities, not a claim of a fresh realization of these review changes.
