@@ -12,6 +12,7 @@ let
   validHdlNames = attrs: all (n: builtins.match "[A-Za-z_][A-Za-z0-9_]*" n != null) (names attrs);
   validNames = attrs: all validName (names attrs);
   sourcePath = p: !builtins.hasContext p && all (part: part != "" && part != "." && part != "..") (lib.splitString "/" p);
+  validResetRelease = reset: reset.kind != "synchronous" || reset.release == "synchronous";
   validInit = init: width: clock:
     (if init.kind == "unspecified" then init.bits == null else init.bits != null && builtins.stringLength init.bits == width)
     && (init.kind != "reset" || (clock != null && clock.reset.kind != "none"));
@@ -38,8 +39,11 @@ let
           (view.format != "yosys-json" || view.backends == [ "openxc7" ]) &&
           (view.format != "vivado-dcp" || view.backends == [ "vivado" ]) &&
           (!(builtins.elem view.format [ "yosys-json" "vivado-dcp" ]) || view.parameters == {})) "${key}.${v}: empty or duplicate source/backend") c.views
-        ++ mapAttrsToList (n: clock: require (if clock.reset.kind == "none" then clock.reset.port == null && clock.reset.active == null && clock.reset.release == null else clock.reset.port != null && clock.reset.active != null && clock.reset.release != null && (clock.reset.kind != "synchronous" || clock.reset.release == "synchronous")) "${key}.${n}: incomplete reset contract") c.clocks
-        ++ map (r: require (validInit r.initialization r.width (lookup c.clocks r.clock "${key}.${r.name}")) "${key}.${r.name}: invalid register initialization") c.registers
+        ++ mapAttrsToList (n: clock: require (if clock.reset.kind == "none" then clock.reset.port == null && clock.reset.active == null && clock.reset.release == null else clock.reset.port != null && clock.reset.active != null && clock.reset.release != null && validResetRelease clock.reset) "${key}.${n}: incomplete reset contract") c.clocks
+        ++ map (r: check [
+          (require (builtins.hasAttr r.clock c.clocks) "${key}.${r.name}: unknown register clock ${r.clock}")
+          (require (validInit r.initialization r.width c.clocks.${r.clock}) "${key}.${r.name}: invalid register initialization")
+        ]) c.registers
         ++ mapAttrsToList (n: p: let
           context = "${key}.${n}";
           clk = if p.clock == null then null else lookup c.clocks p.clock context;
@@ -98,6 +102,7 @@ let
     assert require (all (cs: all (c: c == builtins.head cs) cs) (values definitions)) "conflicting component identity";
     assert check (mapAttrsToList validComponent components);
     assert require (distinct (map (d: d.reset.signal) (builtins.filter (d: d.reset != null) (values domains)))) "reset distribution across domains requires explicit integration";
+    assert check (mapAttrsToList (n: d: require (d.reset == null || validResetRelease d.reset) "${n}: incompatible reset kind and release") domains);
     assert require (names clockPins == names domains && names resetPins == sort resetSignals) "missing or extra clock/reset source pin";
     assert check (mapAttrsToList (n: d: require (d.reset == null || (builtins.removeAttrs resetPins.${d.reset.signal} [ "pad" "port" ]) == (builtins.removeAttrs d.reset [ "signal" ])) "${n}: external reset source contract mismatch") domains);
     assert require (distinct (map (p: p.packagePin) (values platform.pins))) "duplicate platform package pin";

@@ -74,7 +74,33 @@ let
   placedBoard = board // { platform = board.platform // { coordinateSystems.test-grid.resourceClasses = [ "logic" ]; }; };
   placed = [ placedBoard (sourceModule // { components.src = placedSource; }) bridgeModule sinkModule wiring ];
   crossGroup = group // { members = [ { instance = "s"; role = "launch"; } ]; };
+  # Unbound registers must name an existing clock independently of init mode.
+  internalRegister = clockName: initialization: {
+    components.src = lib.mkForce (src // {
+      registers = src.registers ++ [ { name = "internal"; width = 8; clock = clockName; inherit initialization; } ];
+    });
+  };
+  powerUpInit = { kind = "power-up"; bits = "00000000"; };
+  unspecifiedInit = { kind = "unspecified"; bits = null; };
+  # The unused domain and its pin agree; only reset semantics can reject it.
+  unusedDomain = release: {
+    platform = lib.mkForce (board.platform // { pins = board.platform.pins // {
+      c3 = { packagePin = "P6"; ioStandard = "LVCMOS33"; };
+      r3 = { packagePin = "P7"; ioStandard = "LVCMOS33"; };
+    }; });
+    domains.d3 = (domain 25000000 "r3") // { reset = reset // { signal = "r3"; inherit release; }; };
+    clockPins.d3 = { pad = "c3"; port = "clock3"; };
+    resetPins.r3 = reset // { pad = "r3"; port = "reset3"; inherit release; };
+  };
   checks = {
+    internalRegisterValid = builtins.all (initialization:
+      builtins.length (evalMachine (multi ++ [ (internalRegister "slow" initialization) ])).instances.s.registers == 2
+    ) [ powerUpInit unspecifiedInit init ];
+    unknownRegisterClockPowerUp = bad (internalRegister "missing" powerUpInit);
+    unknownRegisterClockUnspecified = bad (internalRegister "missing" unspecifiedInit);
+    unknownRegisterClockReset = bad (internalRegister "missing" init);
+    unusedDomainValid = (evalMachine (multi ++ [ (unusedDomain "synchronous") ])).domains.d3.reset.release == "synchronous";
+    unusedDomainInvalidReset = bad (unusedDomain "asynchronous");
     placementLocal = (evalMachine placed).instances.s.placement.groups.local.members == [ "launch" ];
     placementMachine = (evalMachine (placed ++ [ { placement.groups.global = crossGroup; } ])).placement.groups.global.members == crossGroup.members;
     placementOrder = evalMachine placed == evalMachine (lib.reverseList placed);
