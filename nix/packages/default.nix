@@ -7,4 +7,4 @@ let
     openxc7Packages = toolchain.packages.${system};
     simulationShell = toolchain.devShells.${system}.simulation;
   });
-in packages // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; })
+in packages // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; }) // (import ./machines.nix { inherit pkgs packages toolchain system; })
