@@ -55,7 +55,7 @@ class GeneralLiveTests(unittest.TestCase):
         patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
         patch('programming.live_flash.reserve_usb', return_value=lambda: None).start()
         patch('programming.live_flash.JtagSpiFlash').start()
-        patch.object(fpgatool, 'operation', side_effect=contextlib.nullcontext).start()
+        patch.object(fpgatool, 'operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.binary = Path(self.tmp.name) / 'arbitrary.bin'

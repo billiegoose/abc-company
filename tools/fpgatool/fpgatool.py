@@ -76,8 +76,20 @@ def run_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
     if VERBOSE:
         print("+ " + shlex.join(cmd), flush=True)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with operation(), log_path.open("w") as log:
+    persistent = '-f' in cmd or '--write-flash' in cmd
+    scope = {'task': 'native FPGA programmer', 'persistent': persistent, 'command': cmd,
+             'restoration': 'not authorized by ordinary programmer admission'}
+    with operation(owner=scope), log_path.open("w") as log:
+        if persistent:
+            from applepie import set_flash_write_pending
+            set_flash_write_pending(True)
         run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
+        if persistent:
+            # A successful process exit alone is not readback evidence.
+            log.flush()
+            text = log_path.read_text(errors='replace')
+            if not re.search(r'(?i)\b(error|fail|failed|failure)\b', text):
+                set_flash_write_pending(False)
     if VERBOSE:
         print(log_path.read_text(errors="replace"), end="", flush=True)
 
@@ -93,10 +105,14 @@ def run_data_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> Non
     transcript = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log_path.read_text(errors="replace"))
     error = re.search(r"(?im)^[^\n]*\b(?:error|fail|failed|failure)\b[^\n]*", transcript)
     if error:
+        from applepie import mark_uncertain
+        mark_uncertain()
         raise FPGAToolError(f"data programming failed: {error.group().strip()}; see {log_path}")
     verified = re.search(r"Verifying write\b.*?Reading\s*:\s*\[[^\]]*\]\s*100(?:\.0+)?%",
                          transcript, re.DOTALL | re.IGNORECASE)
     if not verified:
+        from applepie import mark_uncertain
+        mark_uncertain()
         raise FPGAToolError(f"programmer did not complete readback verification; see {log_path}")
 
 
@@ -796,10 +812,21 @@ def main() -> int:
         checkout.add_argument('--display-name', required=True)
         for action in ('status', 'check-in', 'cancel'):
             actions.add_parser(action)
+        actions.add_parser('inspect')
+        recovery = actions.add_parser('recover')
+        source = recovery.add_mutually_exclusive_group(required=True)
+        source.add_argument('--plan', type=Path, help='retained prior authorization and backup directory')
+        source.add_argument('--evidence', type=Path, help='independent operator evidence, no hardware operations')
+        recovery.add_argument('--restore', action='store_true', help='request exact previously authorized restoration only')
         try:
-            lease_command(p.parse_args(sys.argv[2:]))
+            args = p.parse_args(sys.argv[2:])
+            if args.action in ('inspect', 'recover'):
+                from recovery import cli
+                cli(args)
+            else:
+                lease_command(args)
             return 0
-        except LeaseError as exc:
+        except (LeaseError, OSError, ValueError, subprocess.SubprocessError) as exc:
             print(f'fpgatool: {exc}', file=sys.stderr)
             return 1
         except KeyboardInterrupt:

@@ -86,8 +86,6 @@ device work or an unconfirmed cleanup leaves ownership unresolved.
 
 If admission or completion is ambiguous, the client retains the compatibility
 lock and exits with an error. Before resuming, follow the APPLEPIE
-[orphaned-operation procedure](../../../apps/applepie/docs/operation.md).
+[hardware recovery procedure](../../../apps/applepie/docs/hardware-recovery.md).
 The operator needs to verify that the old client, its children and device
-activity have stopped, then reconcile the specific incident's compatibility
-lock as well as any matching APPLEPIE interlock. A new client never removes an
-unfamiliar lock.
+activity have stopped. Use the broker's restricted recovery and operator evidence review to retire the reservation and incident together. Never manually remove the interlock or controller fence.

@@ -71,13 +71,12 @@ the operation and any child or device work have stopped. A lost socket,
 deadline, check-in, or authorization revocation cannot confirm quiescence.
 Persistent hardware modifications still require separate operator permission.
 
-Before acknowledging admission, the broker creates the private, empty
-`operation-unresolved` interlock beside the socket. After restart, old
+Before acknowledging admission, the broker creates the private, durable
+`operation-unresolved` incident record beside the socket. After restart, old
 credentials and authorization are gone and the interlock blocks all checkout.
-To reconcile an orphaned operation, quit the broker and independently verify
-that the old client, any child processes, and device activity have stopped.
-Then remove only `operation-unresolved` from the app data directory, relaunch,
-and explicitly authorize again. The socket has no reconciliation command.
+To reconcile an orphaned operation, use the supported recovery workflow in
+[hardware recovery](hardware-recovery.md). Do not remove the marker or board
+lock manually. Normal checkout remains blocked until reviewed recovery succeeds.
 
 A successful capture returns `camera`, `filename`, `captured_at`, `width`,
 `height`, `byte_count` and `sha256`. JPEG bytes stay on disk.

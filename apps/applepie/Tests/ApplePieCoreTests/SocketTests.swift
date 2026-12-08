@@ -1,4 +1,5 @@
 import Darwin
+import CryptoKit
 import Foundation
 import Testing
 @testable import ApplePieCore
@@ -210,7 +211,7 @@ private final class TestTime: @unchecked Sendable {
     #expect(try b.send("begin_operation", begin).code == "operation_already_completed")
     begin["sequence"] = 2
     let unresolved = try #require(b.send("begin_operation", begin).operationToken)
-    #expect(try Data(contentsOf: marker).isEmpty)
+    #expect(try !Data(contentsOf: marker).isEmpty)
     server.stop()
 
     let restarted = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
@@ -222,15 +223,24 @@ private final class TestTime: @unchecked Sendable {
     await restarted.leases.authorize()
     #expect(try a.checkout().code == "operation_unresolved")
     #expect(try b.send("finish_operation", ["lease_token": bLease.uuidString, "operation_token": unresolved.uuidString]).code == "stale_lease")
-    // Simulate the operator verifying physical quiescence and clearing the interlock offline.
-    restarted.stop()
-    try FileManager.default.removeItem(at: marker)
-    let reconciled = LocalCaptureSocket(socketURL: url) { _, _ in .failure("unexpected", "Unexpected capture") }
-    try reconciled.start()
-    defer { reconciled.stop() }
+    // Resolve through supported recovery rather than editing the marker.
+    let evidence = Data("Synthetic independent evidence".utf8)
+    let digest = SHA256.hash(data: evidence).map { String(format: "%02x", $0) }.joined()
+    let plan = "operator-evidence:" + digest
+    let request = try b.send("recovery_request", ["plan": plan])
+    let attempt = try #require(request.recovery?.attempt?.id)
+    try await restarted.leases.approveRecovery(attemptID: attempt, drain: "Synthetic controller drained")
+    let grant = try #require(b.send("recovery_request", ["plan": plan]).recoveryToken)
+    #expect(try b.send("recovery_begin", ["recovery_token": grant.uuidString]).ok)
+    let folder = dir.appendingPathComponent("recovery-evidence").appendingPathComponent(attempt.uuidString.lowercased())
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    try evidence.write(to: folder.appendingPathComponent("operator-evidence.txt"))
+    try JSONEncoder().encode(["operator-evidence.txt": digest]).write(to: folder.appendingPathComponent("manifest.json"))
+    #expect(try b.send("recovery_report", ["recovery_token": grant.uuidString, "result": "verified", "evidence": folder.path]).ok)
+    try await restarted.leases.completeRecovery(attemptID: attempt, review: "Synthetic final state verified")
     let fresh = try TestClient(socketURL: url, session: a.session)
     #expect(try fresh.checkout().code == "unauthorized")
-    await reconciled.leases.authorize()
+    await restarted.leases.authorize()
     #expect(try a.checkout().code == "stale_checkout_epoch")
     #expect(try fresh.checkout().leaseToken != nil)
 }

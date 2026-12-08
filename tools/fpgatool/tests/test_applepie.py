@@ -313,7 +313,7 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(commands, [BEGIN, RELEASE] if confirms_idle else [BEGIN])
         finished = confirms_idle and not xvc
         self.assertEqual(self.request.call_args.args[1],
-                         'finish_operation' if finished else 'begin_operation')
+                         'finish_operation' if finished else 'fail_operation')
         self.assertEqual(self.lock.exists(), not finished)
 
     def test_erase_at_cutoff_drains_chip_before_releasing_mailbox(self):
@@ -342,7 +342,7 @@ class BrokerTests(unittest.TestCase):
                         self.load()
         self.process.assert_not_called()
         self.assertTrue(self.lock.exists())
-        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
 
     def test_lost_completion_is_reported_inside_unrelated_exception_handler(self):
         self.checkout()
@@ -447,7 +447,7 @@ class BrokerTests(unittest.TestCase):
                 with mailbox:
                     self.fail('interrupted entry must not reach the body')
         engine.close.assert_called_once_with(freeze=True)
-        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
         self.assertTrue(self.lock.exists())
 
     def test_interrupted_pending_flash_check_retains_admission(self):
@@ -605,7 +605,8 @@ class BrokerTests(unittest.TestCase):
               patch.object(applepie, '_close_fd') as closed):
             send_uart.send('/dev/mock', b'ABC', delay_ms=10)
 
-        self.assertEqual(self.process.call_args.kwargs['pass_fds'], (42,))
+        self.assertEqual(self.process.call_args.kwargs['pass_fds'][0], 42)
+        self.assertEqual(len(self.process.call_args.kwargs['pass_fds']), 2)
         self.assertEqual(self.child.communicate.call_args.kwargs['input'], b'ABC')
         self.assertGreater(self.child.communicate.call_args.kwargs['timeout'], 0)
         self.assertEqual(self.request.call_args.args[1], 'finish_operation')
@@ -621,7 +622,7 @@ class BrokerTests(unittest.TestCase):
         opened.assert_called_once()
         closed.assert_not_called()
         self.process.assert_not_called()
-        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
         self.assertTrue(self.lock.is_dir())
 
     def test_uart_reservation_survives_interruption_before_caller_cleanup(self):
@@ -631,7 +632,7 @@ class BrokerTests(unittest.TestCase):
                 with applepie.operation():
                     applepie.open_uart('/dev/mock')
                     raise KeyboardInterrupt
-        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
         self.assertTrue(self.lock.is_dir())
 
     def test_definitive_uart_open_failure_releases_admission(self):
@@ -649,7 +650,7 @@ class BrokerTests(unittest.TestCase):
             applepie.run_hardware(['loader'])
         self.process.assert_called_once()
         self.child.communicate.assert_not_called()
-        self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
         self.assertTrue(self.lock.is_dir())
 
     def test_definitive_exec_failure_releases_admission(self):
@@ -673,7 +674,7 @@ class BrokerTests(unittest.TestCase):
                     self.assertEqual(exc.exception.returncode, -signal.SIGKILL)
                 else:
                     self.assertIn('cleanup could not be confirmed', str(exc.exception))
-                self.assertEqual(self.request.call_args.args[1], 'begin_operation')
+                self.assertEqual(self.request.call_args.args[1], 'fail_operation')
                 self.assertTrue(self.lock.is_dir())
                 # This is a simulated incident in the test's temporary directory.
                 (self.lock / 'owner.txt').unlink()
