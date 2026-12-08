@@ -7,6 +7,10 @@ software/HDL and physical qualification remain separate from implementation. The
 [staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
 records the maintained raster implementation evidence and timing requirements.
 
+The typed Nix module interface projects to this same v1 data contract; see
+[Nix target modules](nix-target-modules.md). TOML discovery remains unchanged
+until each target is explicitly migrated.
+
 ## Discovery
 
 Place `target.toml` in either:
