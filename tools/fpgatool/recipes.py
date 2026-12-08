@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import json
 from pathlib import Path, PurePosixPath
 import re
 import sys
@@ -13,7 +14,7 @@ TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
 OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'fpgatool-vivado'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
-CHECKS = frozenset({'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
+CHECKS = frozenset({'flash-pins', 'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
 RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
 PRIVATE_PATH_COMPONENTS = frozenset({'build', 'out', '.cache', '__pycache__', '.fpgatool', '.git', '.venv', 'node_modules', '.pgc', '.todos', '.migration-backups'})
 
@@ -301,9 +302,22 @@ def read_recipe(path, workspace, owner, name, owner_root):
 
 def _read_recipe(path, workspace, owner, name, owner_root):
     if path.is_symlink() or not path.is_file():
-        fail('target.toml must be a regular, non-symlink file')
-    with path.open('rb') as stream:
-        data = tomllib.load(stream)
+        fail('target recipe must be a regular, non-symlink file')
+    if path.name == 'target.json':
+        module = path.with_name('target.nix')
+        if module.is_symlink() or not module.is_file():
+            fail('typed target projection requires a regular target.nix source')
+        def unique_pairs(pairs):
+            data = {}
+            for key, value in pairs:
+                if key in data:
+                    fail(f'duplicate projection field: {key}')
+                data[key] = value
+            return data
+        data = json.loads(path.read_text(), object_pairs_hook=unique_pairs)
+    else:
+        with path.open('rb') as stream:
+            data = tomllib.load(stream)
     return _validate_recipe(data, path, workspace, owner, name, owner_root)
 
 
@@ -448,7 +462,13 @@ def discover_recipes(workspace=WORKSPACE):
                 fail(f'symlink in target discovery root: {directory}')
             if not directory.is_dir():
                 continue
-            recipe = read_recipe(directory / 'target.toml', workspace, owner, directory.name, owner_root)
+            legacy = directory / 'target.toml'
+            projection = directory / 'target.json'
+            module = directory / 'target.nix'
+            typed = any(p.exists() or p.is_symlink() for p in (projection, module))
+            if typed and (legacy.exists() or legacy.is_symlink()):
+                fail(f'ambiguous typed and legacy target definitions: {directory}')
+            recipe = read_recipe(projection if typed else legacy, workspace, owner, directory.name, owner_root)
             for name in (recipe.id, *recipe.aliases):
                 if name in names:
                     fail(f'duplicate target ID or alias {name!r}: {names[name]} and {recipe.path}')

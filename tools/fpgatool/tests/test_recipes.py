@@ -92,6 +92,40 @@ class RecipeTests(unittest.TestCase):
         self.assertIsNone(self.discover().resolve('fpgatool/capture').implementation)
         self.assertEqual(self.discover().resolve('fpgatool/capture').physical_tests, ())
 
+    def test_typed_projection_discovery_is_data_only_and_fail_closed(self):
+        import json
+        import tomllib
+        path = self.workspace/self.target
+        module = path.with_name('target.nix')
+        projection = path.with_name('target.json')
+        data = tomllib.loads(BOARD)
+        path.unlink()
+        module.write_text('throw "discovery must not evaluate Nix"')
+        with self.assertRaises(recipes.RecipeError):
+            self.discover()
+        projection.write_text(json.dumps(data))
+        with mock.patch('subprocess.run') as execute:
+            recipe = self.discover().resolve('fpgatool/example')
+            self.assertEqual(recipe.path, projection)
+            execute.assert_not_called()
+        path.write_text(BOARD)
+        with self.assertRaisesRegex(recipes.RecipeError, 'ambiguous'):
+            self.discover()
+        path.unlink()
+        projection.write_text('{"schema":1,"schema":1}')
+        with self.assertRaisesRegex(recipes.RecipeError, 'duplicate projection field'):
+            self.discover()
+        projection.write_text(json.dumps({**data,'id':'fpgatool/other'}))
+        with self.assertRaisesRegex(recipes.RecipeError, 'id must match'):
+            self.discover()
+        projection.write_text(json.dumps(data))
+        module.unlink()
+        with self.assertRaisesRegex(recipes.RecipeError, 'target.nix'):
+            self.discover()
+        module.symlink_to(self.workspace/'tools/fpgatool/examples/example.py')
+        with self.assertRaisesRegex(recipes.RecipeError, 'target.nix'):
+            self.discover()
+
     def test_versions_and_unknown_fields_at_every_level(self):
         for old, new in [('schema = 1', 'schema = 2'), ('schema = 1', 'schema = true'),
                          ('schema = 1', 'schema = 1\nextra = 2'),

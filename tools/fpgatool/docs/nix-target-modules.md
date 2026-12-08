@@ -158,3 +158,5 @@ The input receipt records this file explicitly; packing rejects a mismatched
 recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
+
+The five flash transport targets use authored `target.nix` modules and checked generated `target.json` compatibility projections in their existing owner/name directories. Their shared defaults live in `nix/targets/flash/common.nix`. They participate in the full explicit `fpgaTargets` registry and exact-field comparison; ordinary legacy CLI discovery reads data only.
