@@ -39,6 +39,9 @@ def validate(tool, recipe, qualification, record, authorization, report, root, v
     Evidence and operator attestations are supplied by the existing supervised
     workflow; this function never contacts the device or executes a command.
     """
+    if report.get('schema') == 'flash-write-machine-v1':
+        from flash_qualification import validate_machine_write
+        return validate_machine_write(tool,recipe,qualification,record,authorization,report,root,verify_file)
     qhash = sha256(record)
     bit = qualification['build']['artifact']['sha256']
     require(recipe.kind == 'board' and not qualification['source']['dirty'] and not qualification['build']['source']['dirty'], 'external physical evidence requires clean board source')
@@ -182,7 +185,7 @@ def record_external(tool, record, report_path, *, confirmed):
     test, extra = validate(tool,recipe,data,record,authorization,report,source,verify_file)
     directory = reserve_attempt(tool.BUILD_ROOT/'external-physical-qualification',recipe.board,recipe.id)
     # Snapshot the actual evidence, checking each digest again after copying.
-    for row in [*report['evidence'].values(),*(op['evidence'] for op in report['operations']),*extra]:
+    for row in [*report['evidence'].values(),*(op['evidence'] for op in report.get('operations', [])),*extra]:
         src = verify_file(source,row)
         dst = directory/row['path']
         dst.parent.mkdir(parents=True,exist_ok=True)

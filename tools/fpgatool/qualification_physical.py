@@ -74,8 +74,8 @@ REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized cond
 
 FLASH_WRITE_TARGETS = frozenset({'fpgatool/flash-spi-write','fpgatool/flash-qspi-write'})
 REVIEW_EFFECTS.update({
-    'fpgatool/flash-spi-write': 'external supervised volatile load only; button-triggered final-sector erase and four checked BCD bytes; independent full-array restoration required',
-    'fpgatool/flash-qspi-write': 'external supervised volatile load only; separately authorized conditional quad-enable register write; button-triggered final-sector erase and four checked BCD bytes; independent full-array restoration required',
+    'fpgatool/flash-spi-write': 'external supervised volatile load only; button-triggered save or one-shot UART Q14SAVE! fixed BCD 2468 save when boot-loaded and idle; final-sector erase and four checked BCD bytes; independent full-array restoration required',
+    'fpgatool/flash-qspi-write': 'external supervised volatile load only; separately authorized conditional quad-enable register write; button-triggered save or one-shot UART Q14SAVE! fixed BCD 2468 save when boot-loaded and idle; final-sector erase and four checked BCD bytes; independent full-array restoration required',
 })
 
 

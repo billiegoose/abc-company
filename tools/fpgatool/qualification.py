@@ -201,7 +201,7 @@ def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
     paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
-             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'flash_qualification.py', tool.ROOT/'applepie.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
