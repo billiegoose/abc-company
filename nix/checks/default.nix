@@ -10,6 +10,7 @@ let
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  machine-linking = import ./machine-linking.nix { inherit pkgs packages; };
   component-synthesis = import ./components.nix { inherit pkgs packages; };
   machine-generation = pkgs.runCommand "fpga-machine-generation-check" { nativeBuildInputs = [ pkgs.python312 pkgs.iverilog ]; } ''
     python3 ${./verify-machine-generation.py} ${../..} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
