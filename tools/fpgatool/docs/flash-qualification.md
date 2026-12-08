@@ -13,3 +13,52 @@ may already be an indexed ebook; do not overwrite it to prepare a read test.
 QSPI boot can conditionally set nonvolatile CR[1]; that is a separate effect
 requiring prior authorization. Do not persist any qualification bitstream
 in the configuration region.
+
+## Physical procedure and evidence contract
+
+1. Obtain a bounded explicit read authorization and exclusive APPLEPIE board
+   lease. Record the initial volatile configuration, FTDI serial, IDCODE and
+   restoration plan. Use only a reviewed readback bridge. Acquire two separate
+   full 4,194,304-byte flash array dumps, and capture status/configuration
+   register bytes (0x05 and 0x35). Retain raw transcripts and device identity.
+2. Run `tools/fpgatool/.venv/bin/python tools/fpgatool/flash_qualification.py
+   backup.bin repeat.bin` from the repository root. Retain its JSON audit.
+   Reject truncated/different dumps, unsupported journal headers, invalid or
+   uncommitted records, and any committed extent (including superseded records)
+   overlapping the final sector. An unindexed byte is not permission to erase.
+3. For each read demo, load the exact qualified bitstream into volatile SRAM
+   only. Verify the independently acquired bytes at 0x3e0000 against the
+   fixture; query UART at 115200 8-N-1 with ASCII R. Expect exactly ten bytes:
+   F, flags (01 SPI, 05 DSPI, 19 QSPI), zero little-endian position, five text
+   bytes and LF. Check the actual quad/dual activity flags, not just the display.
+4. For a write demo, obtain a new explicit authorization naming the exact
+   bitstream, device, backup digest, BCD value and every concrete array operation
+   (including recovery), plus separate CR[1] permission for QSPI. No destructive
+   test is allowed through the ordinary volatile qualification adapter. Before
+   loading the write-capable firmware, recheck the backup against the live
+   array under the same lease. Do not proceed if the journal or flash differs.
+5. Under supervision, load the reviewed volatile artifact, select the agreed
+   BCD value, and trigger exactly one save. The firmware erases 0x3f0000..0x3fffff
+   then programs exactly A5, high BCD byte, low BCD byte and their XOR with 5A.
+   Capture UART save status and an independent full-array dump. Reload the same
+   volatile artifact without triggering another save; capture its exact stored
+   value, transport flags, DONE transcript and a further complete dump.
+6. Restore through the reviewed recovery bridge: erase only the same final
+   sector, program the exact non-erased bytes from the original backup, and
+   independently dump the entire array again. Require exact original array
+   equality, including the configuration and journal, and verify register
+   preservation (only explicitly authorized CR[1] may differ). If any operation
+   or verification fails, stop ordinary testing, retain backups, report the
+   uncertain state, and obtain supervised recovery authorization as necessary.
+7. Submit each separate write record with the external qualification command.
+   `initial-readback` is JSON with `backup`, `repeat`, `audit`, `registers`;
+   `final-readback` is JSON with `written`, `reloaded`, `restored`, `reload_log`,
+   `reload_uart`, `write_uart`, `registers`. Each file reference is a retained
+   digest/size/path identity; register captures contain status then configuration
+   bytes. The external validator reconstructs the permitted erase/program
+   sequence and original scratch data, independently checks full-array images
+   and UART persistence, and refuses promotion on any mismatch.
+
+The hardware procedure is a requirement, not a claim that physical testing
+has already occurred. Each target remains a candidate until its exact artifact
+has its own complete qualifying record.

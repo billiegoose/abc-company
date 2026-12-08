@@ -22,6 +22,8 @@ import fpgatool_board.basys3.leds as board_leds
 import fpgatool_board.basys3.seven_segment_display as board_seven_segment
 import hardware.SPI as spi_flash
 import hardware.buttons as button_hw
+import fpgatool_board.basys3.uart as board_uart
+import hardware.flash_read_diagnostics as diagnostics
 from hardware.seven_segment_glyphs import bcd_to_segments
 from hardware.seven_segment_scan import make_digit_scanner
 
@@ -321,6 +323,13 @@ def flash_spi_write():
     board_leds.LD13 = flash.save_error
     board_leds.LD14 = flash.valid
     board_leds.LD15 = 0
+
+    flags: uint8_t = uint8_t(flash.valid) | (uint8_t(flash.save_error) << 1)
+    hi: uint8_t = flash.value_bcd[15:8]
+    lo: uint8_t = flash.value_bcd[7:0]
+    check: uint8_t = uint8_t(0xA5) ^ hi ^ lo ^ uint8_t(0x5A)
+    board_uart.RsTx = diagnostics.report(board_uart.RsRx, flash.busy, flags,
+                                          flash.value_bcd, uint8_t(0xA5), hi, lo, check, uint8_t(0))
 
     digit = _scan_digit()
     nibble: uint4_t = display_value[3:0]

@@ -7,7 +7,7 @@ import shutil
 
 from build_manifest import file_identity, sha256, reserve_attempt, timestamp
 from qualification_checks import QualificationError
-from qualification_physical import validate_firmware_review
+from qualification_physical import validate_firmware_review, FLASH_WRITE_TARGETS, QUAD_ENABLE_SCOPE
 
 
 def require(condition, message):
@@ -43,7 +43,11 @@ def validate(tool, recipe, qualification, record, authorization, report, root, v
     bit = qualification['build']['artifact']['sha256']
     require(recipe.kind == 'board' and not qualification['source']['dirty'] and not qualification['build']['source']['dirty'], 'external physical evidence requires clean board source')
     keys = {'schema','target','test','qualification_sha256','bitstream_sha256','device','operator','authorized_at','expires_at','lease_id','operations','initial_state','expected_final_state','firmware_review'}
+    if recipe.id == 'fpgatool/flash-qspi-write':
+        keys.add('flash_register_authorization')
     require(isinstance(authorization,dict) and set(authorization) == keys and authorization['schema'] == 1, 'incomplete destructive authorization')
+    if recipe.id == 'fpgatool/flash-qspi-write':
+        require(authorization['flash_register_authorization'] == QUAD_ENABLE_SCOPE, 'separate exact quad-enable authorization required')
     require(authorization['target'] == recipe.id and authorization['qualification_sha256'] == qhash and authorization['bitstream_sha256'] == bit, 'destructive authorization artifact identity differs')
     tests = [t for t in recipe.physical_tests if t.id == authorization['test'] and t.destructive]
     require(len(tests) == 1 and tests[0].operations, 'not a declared destructive test')
@@ -158,6 +162,9 @@ def validate(tool, recipe, qualification, record, authorization, report, root, v
                         require(reconstructed[offset] & value == value, 'authorized journal write would require an unauthorized erase')
                         reconstructed[offset] = value
             require(bytes(reconstructed) == verify_file(root,final['index']).read_bytes(), 'actual journal differs from reconstruction of authorized operations')
+    if recipe.id in FLASH_WRITE_TARGETS:
+        from flash_qualification import validate_external_write
+        extra.extend(validate_external_write(recipe, report, operations, payloads, paths, root, verify_file, seen))
     # Reject the reserved record filename even for nested evidence references.
     require(all(row['path'] != 'external.json' for row in extra), 'reserved external record path')
     return test, extra

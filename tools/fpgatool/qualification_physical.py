@@ -72,6 +72,13 @@ VOLATILE_TARGETS.update({target:'tools/fpgatool/examples/'+target.split('/')[-1]
 REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized conditional quad-enable register write; read-only flash window and UART snapshot; no array writes or erases' if target in QUAD_ENABLE_TARGETS else 'volatile-only; read-only flash window and UART snapshot; no flash writes or erases') for target in FLASH_READ_TARGETS})
 
 
+FLASH_WRITE_TARGETS = frozenset({'fpgatool/flash-spi-write','fpgatool/flash-qspi-write'})
+REVIEW_EFFECTS.update({
+    'fpgatool/flash-spi-write': 'external supervised volatile load only; button-triggered final-sector erase and four checked BCD bytes; independent full-array restoration required',
+    'fpgatool/flash-qspi-write': 'external supervised volatile load only; separately authorized conditional quad-enable register write; button-triggered final-sector erase and four checked BCD bytes; independent full-array restoration required',
+})
+
+
 def validate_firmware_review(recipe, data, qualification_sha256, review):
     """Require explicit approval of actual firmware, not just a source path."""
     from datetime import datetime, timezone

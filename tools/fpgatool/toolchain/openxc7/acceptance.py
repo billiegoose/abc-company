@@ -91,14 +91,55 @@ def check_flash_pads(mapped, routed, package_pins):
                 port.get('direction') != ('output' if name == 'QspiCSn' else 'inout')):
             raise TimingError(f'wrong routed flash pad: {name}')
         result[name] = pin
-    startups = [c for c in mapped['cells'].values() if c['type'] == 'STARTUPE2']
-    if len(startups) != 1:
-        raise TimingError('expected exactly one mapped STARTUPE2')
-    for port in ('USRCCLKO', 'USRCCLKTS'):
-        bits = startups[0]['connections'].get(port, [])
-        if len(bits) != 1 or type(bits[0]) is not int:
+    startups = [(n,c) for n,c in mapped['cells'].items() if c['type'] == 'STARTUPE2']
+    routed_startups = [(n,c) for n,c in routed['cells'].items() if c['type'] == 'STARTUP_STARTUP']
+    if len(startups) != 1 or len(routed_startups) != 1:
+        raise TimingError('expected exactly one mapped and routed STARTUPE2')
+    name, startup = startups[0]
+    routed_name, physical = routed_startups[0]
+    if name != routed_name or physical.get('attributes',{}).get('X_ORIG_TYPE') != 'STARTUPE2' or physical.get('attributes',{}).get('NEXTPNR_BEL') != 'STARTUP_X0Y0/STARTUP':
+        raise TimingError('wrong routed STARTUPE2 identity')
+    def driver(top, cell, port, routed_stage):
+        bits=cell['connections'].get(port,[])
+        if len(bits)!=1 or type(bits[0]) is not int:
             raise TimingError(f'STARTUPE2 {port} must be fabric-driven')
-    return {'pads': result, 'startup_fabric_clock': True}
+        drivers=[(n,c,p) for n,c in top['cells'].items() for p,b in c.get('connections',{}).items() if c.get('port_directions',{}).get(p)=='output' and bits[0] in b]
+        if len(drivers)!=1:
+            raise TimingError(f'STARTUPE2 {port} requires a unique fabric driver')
+        n,c,p=drivers[0]
+        if routed_stage:
+            valid=c['type']=='SLICE_LUTX' and p in ('O5','O6') and bool(re.fullmatch(r'SLICE_X\d+Y\d+/[A-D][56]LUT',c.get('attributes',{}).get('NEXTPNR_BEL','')))
+        else:
+            valid=bool(re.fullmatch(r'LUT[1-6]',c['type'])) and p=='O'
+        if not valid:
+            raise TimingError(f'STARTUPE2 {port} is not driven by the reviewed fabric LUT')
+        return n
+    bindings={}
+    for port in ('USRCCLKO','USRCCLKTS'):
+        mapped_driver=driver(mapped,startup,port,False)
+        routed_driver=driver(routed,physical,port,True)
+        if mapped_driver!=routed_driver:
+            raise TimingError(f'STARTUPE2 {port} driver differs after routing')
+        bindings[port]=mapped_driver
+    if len(set(bindings.values()))!=2:
+        raise TimingError('configuration clock and tristate require distinct drivers')
+    return {'pads':result,'startup_fabric_clock':True,'startup_drivers':bindings}
+
+
+def check_flash_packed_features(fasm):
+    lines=[line.split('#',1)[0].strip() for line in fasm.splitlines()]
+    prefix='LIOB33_X0Y47.IOB_Y1.PULLTYPE.'
+    features=[line for line in lines if line.startswith(prefix)]
+    if features != [prefix+'PULLUP']:
+        raise TimingError('packed QspiDQ1 pull-up is missing, disabled or ambiguous')
+    for feature in ('CFG_CENTER_MID_X46Y32.STARTUP.USRCCLKO_CONNECTED',):
+        if lines.count(feature)!=1:
+            raise TimingError('packed STARTUPE2 clock connectivity missing or ambiguous')
+    for port in ('USRCCLKO','USRCCLKTS'):
+        if len([line for line in lines if line.startswith('CFG_CENTER_MID_X46Y32.CFG_CENTER_STARTUP_'+port+'.')])!=1:
+            raise TimingError(f'packed STARTUPE2 {port} route missing or ambiguous')
+    return {'dq1_pullup':True,'startup_clock_and_tristate':True}
+
 
 
 def unique_object(pairs):

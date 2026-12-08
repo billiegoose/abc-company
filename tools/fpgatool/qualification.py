@@ -157,7 +157,7 @@ def build_evidence(tool, recipe, manifest_path):
     else:
         required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
         if 'flash-pins' in recipe.acceptance.checks:
-            required_files.append('pipelinec/top/package_pins.csv')
+            required_files.extend(['pipelinec/top/package_pins.csv','pipelinec/top/top.fasm'])
         from transforms import evidence_files
         required_files += evidence_files(recipe.implementation)
         if recipe.preparation is not None:
