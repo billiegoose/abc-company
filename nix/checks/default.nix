@@ -12,6 +12,7 @@ in {
     python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)}
     touch "$out"
   '';
+  blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
   blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };

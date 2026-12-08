@@ -59,6 +59,15 @@ let
     seed = impl.route.seed or 1;
     pinAudit = impl ? verify;
   };
+  accepted = pkgs.lib.makeOverridable (import ./accept.nix) { inherit pkgs mapped routed; };
+  packed = pkgs.lib.makeOverridable (import ./pack.nix) {
+    inherit pkgs mapped routed accepted;
+    inherit (board.fpga) part;
+    inherit (open) prjxray;
+    python = pkgs.python312;
+    pythonPath = open.openxc7PythonPath;
+    xray = "${packages.nextpnr-patched}/share/nextpnr/external/prjxray-db";
+  };
 in assert recipe.backend == "fpgatool-openxc7";
    assert recipe.implementation.timing_model == "pinned-default";
    assert recipe.board == "basys3";
@@ -66,6 +75,9 @@ in assert recipe.backend == "fpgatool-openxc7";
   fpgatool--blink--elaborate = elaboration;
   fpgatool--blink--map = mapped;
   fpgatool--blink--route = routed;
+  fpgatool--blink--accept = accepted;
+  fpgatool--blink--bitstream = packed;
+  fpgatool--blink = packed;
   # A software-only control, not a second maintained target definition.
   fpgatool--blink--elaborate-explicit = elaborate "explicit-registers" true;
 }
