@@ -15,7 +15,7 @@ synthesis = "explicit-registers"
 bitstream = "flash_qspi_read"
 
 [implementation.route]
-seed = 1
+seed = 2
 
 [acceptance]
 max_hold_violations = 0
