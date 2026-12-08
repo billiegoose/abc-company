@@ -72,48 +72,102 @@ def run(
         )
 
 
-def run_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
+def programmer_scope(cmd: list[str], *, serial=None) -> dict:
+    def option(name, default=None):
+        return cmd[cmd.index(name)+1] if name in cmd else default
+    board_name = option('--board')
+    payload = option('--bitstream')
+    persistent = '-f' in cmd or '--write-flash' in cmd
+    if board_name is None or payload is None:
+        raise FPGAToolError('programmer scope requires explicit board and payload')
+    board = board_config(board_name)
+    data = Path(payload).read_bytes()
+    scope = {'task': 'native FPGA programmer', 'persistent': persistent,
+             'board': board_name, 'fpga': board['fpga']['part'],
+             'serial': serial or option('--ftdi-serial') or 'board-selected; no explicit serial',
+             'payload_sha256': hashlib.sha256(data).hexdigest(), 'payload_bytes': len(data),
+             'restoration': 'not authorized by ordinary programmer admission'}
+    if persistent:
+        flash = board['flash']
+        block = int(flash['erase_block_bytes'])
+        offset = int(option('--offset', '0'), 0)
+        raw = option('--file-type') == 'bin'
+        if raw:
+            validate_data_flash_write(board, Path(payload), offset)
+            end = offset + len(data)
+            erase_end = (end + block - 1) // block * block
+        else:
+            # The .bit container is not a raw array image; conservatively
+            # declare the full configuration partition, not a guessed payload range.
+            end = erase_end = int(flash['configuration_end_offset'])
+        scope.update(write_start=offset, write_end_exclusive=end,
+                     erase_start=offset // block * block, erase_end_exclusive=erase_end,
+                     payload_format='raw' if raw else 'bitstream', verification='readback-required')
+    return scope
+
+
+def verify_programmer_transcript(log_path: Path) -> None:
+    """A zero exit status is not affirmative readback evidence."""
+    transcript = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log_path.read_text(errors="replace"))
+    error = re.search(r"(?im)^[^\n]*\b(?:error|fail|failed|failure)\b[^\n]*", transcript)
+    if error:
+        raise FPGAToolError(f"programming failed: {error.group().strip()}; see {log_path}")
+    verified = re.search(r"Verifying write\b.*?Reading\s*:\s*\[[^\]]*\]\s*100(?:\.0+)?%(?![\d.])",
+                         transcript, re.DOTALL | re.IGNORECASE)
+    if not verified:
+        raise FPGAToolError(f"programmer did not complete readback verification; see {log_path}")
+
+
+def run_programmer(cmd: list[str], *, log_path: Path, on_start=None, scope=None) -> None:
+    from applepie import set_flash_write_pending, mark_uncertain
+    persistent = '-f' in cmd or '--write-flash' in cmd
+    if persistent and '--verify' not in cmd:
+        raise FPGAToolError('persistent programmer requires --verify before admission')
     if VERBOSE:
         print("+ " + shlex.join(cmd), flush=True)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    persistent = '-f' in cmd or '--write-flash' in cmd
-    scope = {'task': 'native FPGA programmer', 'persistent': persistent, 'command': cmd,
-             'restoration': 'not authorized by ordinary programmer admission'}
-    with operation(owner=scope), log_path.open("w") as log:
+    if scope is not None and '--ftdi-serial' in cmd and cmd[cmd.index('--ftdi-serial')+1] != scope.get('serial'):
+        raise FPGAToolError('programmer device differs from admitted scope')
+    actual_scope = programmer_scope(cmd, serial=scope.get('serial') if scope else None)
+    if scope is not None and actual_scope != scope:
+        raise FPGAToolError('programmer mutation differs from admitted scope')
+    with operation(owner=actual_scope):
+        # Retain pending state through child reaping, log closure and affirmative
+        # readback parsing. Any exception after launch remains unresolved.
         if persistent:
-            from applepie import set_flash_write_pending
             set_flash_write_pending(True)
-        run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
-        if persistent:
-            # A successful process exit alone is not readback evidence.
-            log.flush()
-            text = log_path.read_text(errors='replace')
-            if not re.search(r'(?i)\b(error|fail|failed|failure)\b', text):
+        try:
+            if persistent:
+                # Bind the executed payload, not just the original mutable path.
+                source = Path(cmd[cmd.index('--bitstream')+1])
+                with tempfile.TemporaryDirectory(prefix='fpga-payload-') as directory:
+                    snapshot = Path(directory) / ('payload' + source.suffix)
+                    data = source.read_bytes()
+                    if hashlib.sha256(data).hexdigest() != actual_scope['payload_sha256']:
+                        raise FPGAToolError('payload changed since admission')
+                    snapshot.write_bytes(data)
+                    snapshot.chmod(0o400)
+                    actual = list(cmd)
+                    actual[actual.index('--bitstream')+1] = str(snapshot)
+                    with log_path.open("w") as log:
+                        run_hardware(actual, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
+                    verify_programmer_transcript(log_path)
                 set_flash_write_pending(False)
+            else:
+                with log_path.open("w") as log:
+                    run_hardware(cmd, stdout=log, stderr=subprocess.STDOUT, on_start=on_start)
+        except BaseException:
+            if persistent:
+                mark_uncertain()
+            raise
     if VERBOSE:
         print(log_path.read_text(errors="replace"), end="", flush=True)
 
 
-@guarded()
-def run_data_programmer(cmd: list[str], *, log_path: Path, on_start=None) -> None:
-    """Require completed readback verification, including on a zero exit code.
-
-    openFPGALoader can print an SPI failure and still return success. Reject
-    that before requesting application activation or reporting verified data.
-    """
-    run_programmer(cmd, log_path=log_path, on_start=on_start)
-    transcript = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", log_path.read_text(errors="replace"))
-    error = re.search(r"(?im)^[^\n]*\b(?:error|fail|failed|failure)\b[^\n]*", transcript)
-    if error:
-        from applepie import mark_uncertain
-        mark_uncertain()
-        raise FPGAToolError(f"data programming failed: {error.group().strip()}; see {log_path}")
-    verified = re.search(r"Verifying write\b.*?Reading\s*:\s*\[[^\]]*\]\s*100(?:\.0+)?%",
-                         transcript, re.DOTALL | re.IGNORECASE)
-    if not verified:
-        from applepie import mark_uncertain
-        mark_uncertain()
-        raise FPGAToolError(f"programmer did not complete readback verification; see {log_path}")
+def run_data_programmer(cmd: list[str], *, log_path: Path, on_start=None, scope=None) -> None:
+    if '-f' not in cmd and '--write-flash' not in cmd:
+        raise FPGAToolError('data programmer requires persistent write command')
+    run_programmer(cmd, log_path=log_path, on_start=on_start, scope=scope)
 
 
 def output(cmd: list[str], *, cwd: Path | None = None) -> str:
@@ -487,7 +541,7 @@ def openfpgaloader_command(board: dict, bitstream: Path, *, persistent: bool) ->
     exe = require_tool("openFPGALoader")
     cmd = [exe, "--board", programmer["board"]]
     if persistent:
-        cmd.append("-f")
+        cmd.extend(["-f", "--verify"])
     cmd += ["--bitstream", str(bitstream)]
     return cmd
 
@@ -565,9 +619,10 @@ def cmd_program_data(args: argparse.Namespace) -> None:
         if live:
             from programming.live_flash import program_live_data
             serial = args.ftdi_serial
+            scope = programmer_scope(openfpgaloader_data_command(board, binary, offset, serial=serial))
             program_live_data(binary, lambda relay: run_data_programmer(openfpgaloader_data_command(
                 board, binary, offset, live=True, xvc_port=relay.port), log_path=log,
-                on_start=relay.expect_programmer), serial=serial,
+                on_start=relay.expect_programmer, scope=scope), serial=serial, scope=scope,
                 reload=reload, reload_timeout=getattr(args, 'reload_timeout', 3))
         else:
             run_data_programmer(openfpgaloader_data_command(board, binary, offset,

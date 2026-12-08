@@ -323,6 +323,19 @@ private struct LeaseBar: View {
                 if let failure = incident.failure { Text(failure).font(.caption).textSelection(.enabled) }
                 if let reservation = incident.reservation { Text("Reservation: " + reservation).font(.caption.monospaced()).textSelection(.enabled) }
                 Text(incident.incidentID.uuidString).font(.caption.monospaced()).textSelection(.enabled)
+                if let owner = incident.owner { Text("Original owner: \(owner.displayName) · \(owner.threadID)").font(.caption).textSelection(.enabled) }
+                if let session = incident.session { Text("Original session: \(session)").font(.caption).textSelection(.enabled) }
+                if let budget = incident.budget { Text("Budget: \(budget)s · sequence: \(incident.sequence.map(String.init) ?? "—")").font(.caption) }
+                if let damaged = incident.damagedRecord { Text("Damaged marker SHA-256: \(damaged.sha256)\nPreservation path: \(damaged.preservedPath)").font(.caption.monospaced()).textSelection(.enabled) }
+                if !incident.attempts.isEmpty {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(incident.attempts, id: \.id) { prior in
+                                Text("\(prior.requested.formatted()) · \(prior.session) · \(prior.plan)\nResult: \(prior.result ?? "not reported")\nDrain: \(prior.drain ?? "not approved")\nEvidence: \(prior.evidence ?? "none")\nReview: \(prior.review ?? "none")").font(.caption).textSelection(.enabled)
+                            }
+                        }
+                    }.frame(maxHeight: 130)
+                }
                 if let scope = incident.scope {
                     ScrollView { Text(scope).font(.caption.monospaced()).textSelection(.enabled) }.frame(maxHeight: 90)
                 } else {

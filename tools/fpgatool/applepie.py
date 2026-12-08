@@ -373,7 +373,7 @@ def scope_record(owner=None):
     scope = dict(owner or {})
     scope.setdefault('task', 'unclassified FPGA operation')
     scope.setdefault('restoration', 'not recorded; no automatic restoration authorized')
-    encoded = json.dumps(scope, ensure_ascii=True, separators=(',', ':'))
+    encoded = json.dumps(scope, ensure_ascii=True, sort_keys=True, separators=(',', ':'))
     if len(encoded.encode()) > 2600:
         raise LeaseError('operation scope exceeds durable broker limit')
     return encoded
@@ -453,6 +453,8 @@ def operation(budget=180, *, root=None, owner=None):
     active = _ACTIVE.get()
     if active is not None:
         remaining()
+        if owner is not None and scope_record(owner) != active.scope:
+            raise LeaseError('nested operation scope differs from immutable outer admission')
         yield
         return
     reservation = _RESERVED.get()
@@ -467,11 +469,12 @@ def operation(budget=180, *, root=None, owner=None):
                 raise LeaseError('invalid APPLEPIE operation sequence')
             state['sequence'] = sequence = previous + 1
             save()
+        admitted_scope = scope_record(owner) if owner is not None else reservation.scope
         start = time.monotonic()
         reservation.safe = False
         try:
             reply = request(session, 'begin_operation', lease_token=lease,
-                            sequence=sequence, budget_seconds=budget, scope=scope_record(owner) if owner is not None else reservation.scope)
+                            sequence=sequence, budget_seconds=budget, scope=admitted_scope)
         except Unavailable:
             reservation.safe = True
             raise
@@ -488,6 +491,7 @@ def operation(budget=180, *, root=None, owner=None):
             usb_handles = 0
 
         active = Active()
+        active.scope = admitted_scope
         context = _ACTIVE.set(active)
         try:
             body_failed = False

@@ -76,6 +76,9 @@ func check(_ condition: Bool, _ message: String) {
         let restarted = LocalCaptureSocket(socketURL:url, now: { time.now() }) { _, _ in .failure("unexpected", "no hardware") }
         try restarted.start(); defer { restarted.stop() }
         await restarted.leases.checkStartupInterlock()
+        let retained = try b.send("status").leaseStatus!.recovery!
+        check(retained.owner?.threadID == "owner" && retained.session == "owner" && retained.budget == 10 && retained.sequence == 1,"original ownership lost")
+        check(retained.scope == "exact prior scope" && retained.attempts.count == 2 && retained.attempts[0].result == "failed" && retained.attempts[0].drain != nil && retained.attempts[0].evidence == "fixture failure","attempt history lost")
         check(try b.send("status").leaseStatus!.operationUnresolved,"restart lost quarantine")
         check(try b.send("recovery_report",["recovery_token":secondGrant,"result":"verified","evidence":"stale"]).code=="stale_recovery","restart accepted old token")
         check(try c.checkout().code=="operation_unresolved","restart granted normal checkout")
@@ -97,6 +100,38 @@ func check(_ condition: Bool, _ message: String) {
         check(try c.checkout().code=="unauthorized","implicit authorization after recovery")
         await restarted.leases.authorize()
         check(try c.checkout().leaseToken != nil,"normal access not restored")
+        for (raw, mode) in [(Data("not-json".utf8), 0o600), (Data("{}".utf8), 0o644)] {
+            let isolated = dir.appendingPathComponent(UUID().uuidString.prefix(8).description)
+            try FileManager.default.createDirectory(at:isolated,withIntermediateDirectories:true)
+            let damaged = isolated.appendingPathComponent("operation-unresolved")
+            try raw.write(to:damaged)
+            try FileManager.default.setAttributes([.posixPermissions: mode],ofItemAtPath:damaged.path)
+            let socket = isolated.appendingPathComponent("lab.sock")
+            let broker = LocalCaptureSocket(socketURL:socket) { _,_ in .failure("unexpected","no hardware") }
+            try broker.start(); defer { broker.stop() }
+            await broker.leases.checkStartupInterlock()
+            let client = Client(url:socket,session:"damaged-review")
+            let inspected = try client.send("status").leaseStatus!.recovery!
+            check(inspected.kind == "damaged-record" && inspected.damagedRecord?.originalMode == UInt16(mode),"damaged marker not inspectable")
+            check(try Data(contentsOf:damaged) == raw,"inspection mutated original")
+            check(try client.send("recovery_request",["plan":"restore:"+String(repeating:"a",count:64)]).code == "recovery_scope_denied","damaged record inferred write authority")
+            let request = try client.send("recovery_request",["plan":plan]).recovery!
+            let attempt = request.attempt!.id
+            let preserved = URL(fileURLWithPath:request.damagedRecord!.preservedPath)
+            check(try Data(contentsOf:preserved)==raw,"original bytes not preserved")
+            let permissions = try FileManager.default.attributesOfItem(atPath:damaged.path)[.posixPermissions] as! NSNumber
+            check(permissions.intValue == 0o600,"replacement not private")
+            try await broker.leases.approveRecovery(attemptID:attempt,drain:"synthetic drain")
+            let grant = try client.send("recovery_request",["plan":plan]).recoveryToken!.uuidString
+            check(try client.send("recovery_begin",["recovery_token":grant]).ok,"damaged recovery begin failed")
+            let folder = isolated.appendingPathComponent("recovery-evidence").appendingPathComponent(attempt.uuidString.lowercased())
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            try evidence.write(to:folder.appendingPathComponent("operator-evidence.txt"))
+            try JSONEncoder().encode(["operator-evidence.txt":digest]).write(to:folder.appendingPathComponent("manifest.json"))
+            check(try client.send("recovery_report",["recovery_token":grant,"result":"verified","evidence":folder.path]).ok,"damaged report refused")
+            try await broker.leases.completeRecovery(attemptID:attempt,review:"synthetic independent evidence")
+            check(try !FileManager.default.fileExists(atPath:damaged.path) && Data(contentsOf:preserved) == raw,"damaged resolution lost original")
+        }
         print("Recovery socket harness passed: scope, active exclusion, deadline, controller fence, competing request, stale credentials, failed retry, restart, review, reauthorization")
     }
 }

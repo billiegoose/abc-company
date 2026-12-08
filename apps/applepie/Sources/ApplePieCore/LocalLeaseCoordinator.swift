@@ -368,13 +368,14 @@ public actor LocalLeaseCoordinator {
                 }
             }
             if markerBlocked && incident == nil {
-                if let existing = try? recoveryStore.inspect() { incident = existing }
-                else if (try? recoveryStore.isEmptyLegacyMarker()) == true {
-                    // Inspection only; do not mutate the legacy marker on startup.
-                    do {
-                        let reservation = try recoveryStore.snapshot()
-                        incident = RecoveryIncident(owner: nil, kind: "legacy", scope: nil, reservation: reservation)
-                    } catch { markerBlocked = true }
+                do {
+                    if let existing = try recoveryStore.inspect() { incident = existing }
+                    else if try recoveryStore.isEmptyLegacyMarker() {
+                        incident = RecoveryIncident(owner: nil, kind: "legacy", scope: nil, reservation: try recoveryStore.snapshot())
+                    }
+                } catch {
+                    incident = try? recoveryStore.damagedIncident(error)
+                    markerBlocked = true
                 }
             }
             // Register the batch on this actor before any resumed caller can race for a lease.
@@ -405,9 +406,7 @@ public actor LocalLeaseCoordinator {
         let record = RecoveryIncident(owner: owner.display, kind: sequence == nil ? "capture" : "fpga", scope: scope, reservation: try recoveryStore.snapshot(), session: owner.handle.client, budget: budget, sequence: sequence)
         do {
             try await interlockWorker.run { [marker, recoveryStore] in
-                let fd = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-                guard fd >= 0 else { throw LocalSocketError.systemCall("create operation interlock", errno) }
-                Darwin.close(fd)
+                guard !Self.markerExists(marker) else { throw LocalSocketError.systemCall("create operation interlock", EEXIST) }
                 try recoveryStore.save(record)
             }
         } catch {
@@ -457,7 +456,7 @@ public actor LocalLeaseCoordinator {
         guard let incident else { return nil }
         let phase = work != nil && recoveryPhase == .quarantined && !operationFailed && !captureCleanupFailed && work.map(isOverdue) != true ? "active" : recoveryPhase.rawValue
         return RecoveryStatus(incidentID: incident.id, kind: incident.kind, scope: incident.scope,
-                              reservation: incident.reservation, phase: phase, attempt: incident.attempts.last, failure: incident.failure)
+                              reservation: incident.reservation, phase: phase, attempt: incident.attempts.last, failure: incident.failure, owner: incident.owner, session: incident.session, budget: incident.budget, sequence: incident.sequence, created: incident.created, attempts: incident.attempts, damagedRecord: incident.damagedRecord)
     }
 
     private func handleRecovery(_ request: LeaseRequest) throws -> CaptureResponse {
@@ -486,19 +485,23 @@ public actor LocalLeaseCoordinator {
                 guard markerBlocked || LocalLeaseCoordinator.markerExists(marker) || reservation != nil else {
                     return failure("no_incident", "No unresolved operation or compatibility reservation")
                 }
-                let prior = try recoveryStore.inspect()
-                incident = prior ?? RecoveryIncident(owner: owner?.display, kind: "legacy", scope: nil, reservation: reservation)
+                do {
+                    let prior = try recoveryStore.inspect()
+                    incident = prior ?? RecoveryIncident(owner: owner?.display, kind: "legacy", scope: nil, reservation: reservation)
+                } catch {
+                    incident = try recoveryStore.damagedIncident(error)
+                }
             }
             guard var record = incident, let plan = request.plan else { return failure("invalid_request", "Supply a recovery plan digest") }
             guard plan.range(of: "^(diagnose|restore|operator-evidence):[0-9a-f]{64}$", options: .regularExpression) != nil else {
                 return failure("invalid_request", "Supply a recognized recovery plan identity")
             }
             // Only the specifically retained legacy incident may use this adapter.
-            if record.kind == "legacy", record.reservation?.hasSuffix(RecoveryStore.task14OwnerDigest) == true, plan.hasPrefix("operator-evidence:") {
+            if record.reservation?.hasSuffix(RecoveryStore.task14OwnerDigest) == true, plan.hasPrefix("operator-evidence:") {
                 return failure("recovery_scope_denied", "Task 14 requires the independently verified flash adapter")
             }
             if plan.hasPrefix("restore:") || plan.hasPrefix("diagnose:") {
-                guard record.kind == "legacy", record.reservation?.hasSuffix(RecoveryStore.task14OwnerDigest) == true,
+                guard ["legacy", "damaged-record"].contains(record.kind), record.reservation?.hasSuffix(RecoveryStore.task14OwnerDigest) == true,
                       plan.hasSuffix(RecoveryStore.task14AuthorizationDigest) else {
                     return failure("recovery_scope_denied", "Prior authorization is not bound to this incident")
                 }
@@ -509,6 +512,7 @@ public actor LocalLeaseCoordinator {
                 }
             } else {
                 record.attempts.append(RecoveryAttempt(id: UUID(), session: request.session, plan: plan, requested: Date()))
+                try recoveryStore.preserveDamagedRecord(record)
                 try recoveryStore.save(record)
                 incident = record
                 recoveryPhase = .requested

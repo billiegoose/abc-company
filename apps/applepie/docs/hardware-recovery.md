@@ -98,3 +98,34 @@ socket clients; actual device recovery has not been attempted. The Task #14
 incident is still quarantined. Unsupported incident types require independently
 verified operator evidence, not automatic restoration. This is a cooperative
 local safety boundary, not protection from arbitrary same-user code.
+
+### Damaged incident records and complete inspection
+
+The inspection response includes original owner, session, operation sequence,
+budget, scope, incident timestamp and the complete recovery-attempt history.
+It contains no checkout or recovery credentials. The operator's Lease details
+shows the same retained ownership and attempt evidence after a restart.
+
+A malformed or wrongly permissioned same-user regular marker is an explicit
+`damaged-record` quarantine. Inspect its original mode, hash and preservation
+path. A recovery request first copies the original bytes to a private durable
+archive; it then atomically publishes a private replacement incident. No
+mutation authority can be inferred from damaged metadata. Use an evidence-only
+request and independent operator verification; the exact Task #14 adapter
+still requires its separately verified original authorization and reservation.
+Unsafe file types, foreign-owned files and unreadable or oversized markers
+remain fail-closed rather than following or discarding an untrusted object.
+Publication writes mode 0600, fsyncs the temporary file, renames it, and fsyncs
+the containing directory. A failed publication cannot admit hardware.
+
+Persistent native programming requires `--verify`, an affirmative completed
+readback transcript, child drain and closed logs before pending-write state
+is cleared. A failure or interruption in verification is quarantined even
+if flash activity has stopped. Admission records the board/device selector,
+payload digest and length, write/erase bounds and restoration policy before
+any device access. For a bitstream the conservative bound is the configuration
+partition; MFS1 uses the filesystem partition because allocation is determined
+on-device. Live programming supplies the raw-write scope at its outermost
+admission. An incompatible nested scope is rejected before execution. The
+actual persistent programmer consumes a private digest-checked payload copy.
+Qualification records retain the prior plan digest and retained plan path.

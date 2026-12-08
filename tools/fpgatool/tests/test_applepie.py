@@ -78,6 +78,54 @@ class BrokerTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             fpgatool.load_bitstream('basys3', self.bitstream)
 
+    def test_persistent_write_requires_verification_until_completion(self):
+        for case in ('incomplete', 'interrupted', 'verified', 'missing-flag'):
+            with self.subTest(case=case):
+                self.checkout()
+                self.bitstream.write_bytes(b'fixture payload')
+                cmd = ['loader', '--board', 'basys3', '-f', '--bitstream', str(self.bitstream)]
+                if case != 'missing-flag': cmd.append('--verify')
+                log = self.home / 'program.log'
+                def execute(argv, **kwargs):
+                    kwargs['stdout'].write('Verifying write\nReading: [====] 100.00%\n' if case != 'incomplete' else 'Writing: [====] 100.00%\n')
+                self.request.reset_mock()
+                with patch.object(fpgatool, 'run_hardware', side_effect=execute) as run:
+                    if case == 'interrupted':
+                        with patch.object(fpgatool, 'verify_programmer_transcript', side_effect=KeyboardInterrupt):
+                            with self.assertRaises(KeyboardInterrupt): fpgatool.run_programmer(cmd, log_path=log)
+                    elif case == 'verified':
+                        fpgatool.run_programmer(cmd, log_path=log)
+                    else:
+                        with self.assertRaises(fpgatool.FPGAToolError): fpgatool.run_programmer(cmd, log_path=log)
+                    if case == 'missing-flag': run.assert_not_called()
+                commands = [c.args[1] for c in self.request.call_args_list]
+                if case in ('incomplete','interrupted'):
+                    self.assertIn('fail_operation', commands)
+                    self.assertNotIn('finish_operation', commands)
+                    self.assertTrue(self.lock.exists())
+                    # Synthetic fixture only: isolate the next case.
+                    (self.lock/'owner.txt').unlink(); self.lock.rmdir()
+                elif case == 'verified':
+                    self.assertIn('finish_operation', commands)
+                    self.assertFalse(self.lock.exists())
+                else: self.assertNotIn('begin_operation', commands)
+
+    def test_nested_mutation_cannot_expand_admitted_scope(self):
+        self.checkout()
+        self.bitstream.write_bytes(b'payload')
+        cmd = ['loader','--board','basys3','-f','--verify','--file-type','bin','--offset','0x220000','--bitstream',str(self.bitstream)]
+        scope = fpgatool.programmer_scope(cmd)
+        with applepie.operation(owner=scope):
+            with applepie.operation(owner=dict(scope)): pass
+            with self.assertRaisesRegex(applepie.LeaseError,'immutable outer admission'):
+                with applepie.operation(owner=dict(scope,write_start=0x230000)): pass
+            with self.assertRaisesRegex(applepie.LeaseError,'immutable outer admission'):
+                with applepie.operation(owner=dict(scope,payload_sha256='0'*64)): pass
+        begin = next(c for c in self.request.call_args_list if c.args[1]=='begin_operation')
+        retained = json.loads(begin.kwargs['scope'])
+        self.assertEqual(retained['payload_sha256'],scope['payload_sha256'])
+        self.assertEqual((retained['write_start'],retained['write_end_exclusive'],retained['erase_end_exclusive']),(0x220000,0x220007,0x230000))
+
     def test_checkout_is_private_and_session_scoped(self):
         path = self.checkout()
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
@@ -311,10 +359,9 @@ class BrokerTests(unittest.TestCase):
 
         self.assertEqual(polls, ['busy', 'idle'] if confirms_idle else ['busy', 'busy'])
         self.assertEqual(commands, [BEGIN, RELEASE] if confirms_idle else [BEGIN])
-        finished = confirms_idle and not xvc
-        self.assertEqual(self.request.call_args.args[1],
-                         'finish_operation' if finished else 'fail_operation')
-        self.assertEqual(self.lock.exists(), not finished)
+        # Idle permits releasing the device grant, not retiring an unverified mutation.
+        self.assertEqual(self.request.call_args.args[1], 'fail_operation')
+        self.assertTrue(self.lock.exists())
 
     def test_erase_at_cutoff_drains_chip_before_releasing_mailbox(self):
         self.check_flash_cleanup(confirms_idle=True)
@@ -509,14 +556,15 @@ class BrokerTests(unittest.TestCase):
         self.lock.mkdir(parents=True)
         owner = self.lock / 'owner.txt'
         owner.write_text('unfamiliar stale lock')
-        with self.assertRaisesRegex(QualificationError, 'reserved'):
+        with self.assertRaisesRegex(QualificationError, 'reserved|immutable outer admission'):
             with board_lease(Path('/other/worktree'), {'seconds': 2}):
                 self.fail('legacy lock bypassed')
         self.assertEqual(owner.read_text(), 'unfamiliar stale lock')
         owner.unlink()
         self.lock.rmdir()
         with board_lease(Path('/other/worktree'), {'seconds': 2}):
-            self.load()
+            # Qualification uses its own admitted plan and guarded raw loader.
+            applepie.run_hardware(['loader', '--detect'])
         self.assertFalse(self.lock.exists())
         self.assertEqual([c.args[1] for c in self.request.call_args_list],
                          ['status', 'checkout', 'begin_operation', 'finish_operation'])

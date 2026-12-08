@@ -447,7 +447,7 @@ def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_
               'initial_state': 'unknown', 'final_state': 'unchanged by runner', 'targets': []}
     atomic_json(path, result)
     try:
-        scope = {'operator': plan['operator'], 'plan_sha256': result['authorization_sha256'], 'seconds': plan['seconds'],
+        scope = {'operator': plan['operator'], 'serial': plan['serial'], 'board': 'basys3', 'plan_sha256': result['authorization_sha256'], 'authorization_path': str(authorization_file), 'seconds': plan['seconds'],
                  'targets': [{'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'tests': item['tests'],
                               'flash_register_authorization': item.get('flash_register_authorization'),
                               'board_camera': item.get('board_camera')} for item, recipe, *_ in prepared]}

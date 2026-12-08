@@ -16,12 +16,20 @@ public struct RecoveryIncident: Codable, Equatable, Sendable {
     public let sequence: Int?
     public var attempts: [RecoveryAttempt] = []
     public var failure: String?
+    public var damagedRecord: DamagedRecord?
 
     init(owner: LeaseDisplay?, kind: String, scope: String?, reservation: String?, session: String? = nil, budget: Int? = nil, sequence: Int? = nil) {
         id = UUID(); created = Date(); self.owner = owner; self.kind = kind
         self.scope = scope; self.reservation = reservation
         self.session = session; self.budget = budget; self.sequence = sequence
     }
+}
+
+public struct DamagedRecord: Codable, Equatable, Sendable {
+    public let identity: String
+    public let originalMode: UInt16
+    public let sha256: String
+    public let preservedPath: String
 }
 
 public struct RecoveryAttempt: Codable, Equatable, Sendable {
@@ -38,7 +46,7 @@ public struct RecoveryAttempt: Codable, Equatable, Sendable {
 public struct RecoveryStatus: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case incidentID = "incidentId"
-        case kind, scope, reservation, phase, attempt, failure
+        case kind, scope, reservation, phase, attempt, failure, owner, session, budget, sequence, created, attempts, damagedRecord
     }
     public let incidentID: UUID
     public let kind: String
@@ -47,6 +55,13 @@ public struct RecoveryStatus: Codable, Equatable, Sendable {
     public let phase: String
     public let attempt: RecoveryAttempt?
     public let failure: String?
+    public let owner: LeaseDisplay?
+    public let session: String?
+    public let budget: Int?
+    public let sequence: Int?
+    public let created: Date
+    public let attempts: [RecoveryAttempt]
+    public let damagedRecord: DamagedRecord?
 }
 
 /// All mutations are serialized by the coordinator. The existing marker is
@@ -99,14 +114,74 @@ struct RecoveryStore: Sendable {
         return nil
     }
 
-    func save(_ incident: RecoveryIncident) throws {
-        let data = try JSONEncoder().encode(incident)
-        try data.write(to: marker, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
-        let fd = Darwin.open(marker.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { throw LocalSocketError.systemCall("open incident", errno) }
-        defer { Darwin.close(fd) }
+    // Publish only a fully written, synced, private file. No chmod-after-rename window.
+    static func publish(_ data: Data, to destination: URL) throws {
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".incident-" + UUID().uuidString)
+        let fd = Darwin.open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw LocalSocketError.systemCall("create private incident", errno) }
+        defer { Darwin.close(fd); _ = unlink(temporary.path) }
+        guard fchmod(fd, 0o600) == 0 else { throw LocalSocketError.systemCall("chmod incident", errno) }
+        try data.withUnsafeBytes { bytes in
+            var offset = 0
+            while offset < bytes.count {
+                let count = Darwin.write(fd, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw LocalSocketError.systemCall("write incident", errno) }
+                offset += count
+            }
+        }
         guard fsync(fd) == 0 else { throw LocalSocketError.systemCall("sync incident", errno) }
+        guard rename(temporary.path, destination.path) == 0 else { throw LocalSocketError.systemCall("publish incident", errno) }
+        try syncDirectory(destination.deletingLastPathComponent())
+    }
+
+    static func syncDirectory(_ directory: URL) throws {
+        let fd = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw LocalSocketError.systemCall("open incident directory", errno) }
+        defer { Darwin.close(fd) }
+        guard fsync(fd) == 0 else { throw LocalSocketError.systemCall("sync incident directory", errno) }
+    }
+
+    func save(_ incident: RecoveryIncident) throws {
+        try Self.publish(JSONEncoder().encode(incident), to: marker)
+    }
+
+    // Only same-user regular files may be reconciled. Do not follow links or
+    // read arbitrary device files. Preserve exact bytes before replacement.
+    func damagedIncident(_ error: Error) throws -> RecoveryIncident {
+        let fd = Darwin.open(marker.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw LocalSocketError.systemCall("inspect damaged marker", errno) }
+        defer { Darwin.close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_size <= 16 * 1024 * 1024 else { throw LocalSocketError.occupiedByOtherFile }
+        let bytes = try FileHandle(fileDescriptor: fd, closeOnDealloc: false).readToEnd() ?? Data()
+        let digest = Self.digest(bytes)
+        let path = marker.deletingLastPathComponent().appendingPathComponent("damaged-record-" + digest + ".bin")
+        var incident = RecoveryIncident(owner: nil, kind: "damaged-record", scope: nil, reservation: try snapshot())
+        incident.failure = "Damaged incident: \(error). Original bytes must be preserved; evidence-only recovery, no destructive authority."
+        incident.damagedRecord = DamagedRecord(identity: "\(info.st_dev):\(info.st_ino):\(digest)", originalMode: UInt16(info.st_mode & 0o777), sha256: digest, preservedPath: path.path)
+        return incident
+    }
+
+    func preserveDamagedRecord(_ incident: RecoveryIncident) throws {
+        guard let damaged = incident.damagedRecord else { return }
+        // If already migrated, retain the original archive and verify its digest.
+        let archive = URL(fileURLWithPath: damaged.preservedPath)
+        if let current = try? inspect(), current.id == incident.id {
+            var info = stat()
+            guard lstat(archive.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_mode & 0o777 == 0o600, Self.digest(try Data(contentsOf: archive)) == damaged.sha256 else { throw LocalSocketError.occupiedByOtherFile }
+            return
+        }
+        let current = try damagedIncident(ProtocolError.invalidFields)
+        guard current.damagedRecord == damaged, current.reservation == incident.reservation else { throw LocalSocketError.occupiedByOtherFile }
+        let fd = Darwin.open(marker.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw LocalSocketError.systemCall("preserve damaged marker", errno) }
+        defer { Darwin.close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid() else { throw LocalSocketError.occupiedByOtherFile }
+        let bytes = try FileHandle(fileDescriptor: fd, closeOnDealloc: false).readToEnd() ?? Data()
+        guard "\(info.st_dev):\(info.st_ino):\(Self.digest(bytes))" == damaged.identity else { throw LocalSocketError.occupiedByOtherFile }
+        try Self.publish(bytes, to: archive)
     }
 
     func withDrainedController<T>(_ body: () throws -> T) throws -> T {
@@ -194,12 +269,12 @@ struct RecoveryStore: Sendable {
         guard try matches(incident) else { throw LocalSocketError.occupiedByOtherFile }
         guard let attempt = incident.attempts.last else { throw LocalSocketError.occupiedByOtherFile }
         try verifyEvidence(attempt)
+        try preserveDamagedRecord(incident)
         try save(incident)
         let archive = marker.deletingLastPathComponent().appendingPathComponent("recovery-history", isDirectory: true)
         try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let destination = archive.appendingPathComponent(incident.id.uuidString + ".json")
-        try JSONEncoder().encode(incident).write(to: destination, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        try Self.publish(JSONEncoder().encode(incident), to: destination)
         if incident.reservation != nil, try snapshot() != nil {
             let retired = retiredLock(incident)
             guard !LocalLeaseCoordinator.markerExists(retired), rename(boardLock.path, retired.path) == 0 else {
@@ -207,5 +282,6 @@ struct RecoveryStore: Sendable {
             }
         }
         guard unlink(marker.path) == 0 else { throw LocalSocketError.systemCall("retire incident", errno) }
+        try Self.syncDirectory(marker.deletingLastPathComponent())
     }
 }
