@@ -156,30 +156,71 @@ separate upper bound within the lease. The shared scratch lock serializes
 adapter invocations and the existing compressor.
 
 The adapter uses read-only closure probes to distinguish a warm invocation
-from a missing/unverified output. A cold realization additionally requires
-an enforced, dedicated XFS project block **and inode** quota covering the
-complete existing guest Nix volume, a fixed-size raw Podman backing image,
-verified absence of host APFS snapshots, and a reservation covering its entire
-logical capacity plus backing overhead and diagnostic margin. The raw-image
-bound deliberately does not credit sparse holes, net guest growth, or projected
-cleanup. Do not create snapshots, clones, resize the VM, change quotas, or run
-other storage-intensive operations during the lease. An unrecognized backing
-format, quota report or snapshot state denies the writer. The adapter does not
-provision quotas or alter the host or guest filesystem configuration.
+from a missing/unverified output. A cold realization requires an enforced,
+dedicated XFS project block **and inode** quota covering the complete existing
+guest Nix volume, a fixed-size raw Podman backing image and verified absence
+of host backing snapshots. The admission amount is the remaining hard block
+quota plus 2 GiB of host writeback/termination headroom and 256 MiB of
+transcript/metadata allowance. It is **not** the logical VM disk capacity.
+Both the block and inode quota must have headroom; guest free space must cover
+the remaining quota and diagnostic margin. The adapter validates this bound
+against the operation, the entire matching lease, the original combined
+retained/cache cap and actual host free-space reserve before starting a writer.
 
-On the inspected MacBook (rechecked December 7) the existing raw disk is 107,374,182,400 logical
-bytes with approximately 38.45 GB allocated and approximately 46.85 GB host space free; the XFS filesystem has project
-quota enforcement enabled but the Nix volume has project ID zero (no dedicated
-quota). This means real cold realization is **not admitted** under the current
-110.37 GB combined cap and current free space. Mocked cold-path tests are not a
-qualification of a writable host configuration. A tighter independently
-verified host allocation boundary and guest quota provisioning are required
-before cold realization is practical here. The host Data volume has no APFS
-quota; no new quota, store, VM, or filesystem was provisioned by #53. Do not bypass the check by using a
-second store, removing snapshots, raising the cap, or asserting an unverified
-smaller peak. Warm probes use the existing store read-only. The only other writable operation
-is the fixed root-registration script, which performs no realization or arbitrary
-command execution and creates at most 257 direct links plus two directories.
+During writing, the host checks actual raw backing allocation and free space
+approximately once per second (without blocking on guest SSH). It preserves
+the stop margin within the admission, aborts when a limit is threatened,
+removes the named container, verifies absence and flushes guest writeback
+before releasing the margin. An unconfirmed flush retains an unresolved
+marker. It does not credit observed reclamation or count guest allocation
+again. Guest quota is a hard filesystem limit on live store allocation; the
+host guard is cooperative, not an APFS hard quota or a mathematical bound on
+all writeback/churn between observations. External interference, sudden
+storage failure or a write burst exceeding the stop margin can still violate
+physical capacity assumptions. Do not run concurrent writers, create snapshots
+or clones, resize the VM or change quota while an attempt is active.
+
+The operator may provision or adjust the existing store project quota under
+the shared capacity lease, with no active store writers. Verify project-tree
+coverage, block and inode limits and enforcement before realization. Set the
+quota to measured existing allocation plus the requested additional storage;
+never enlarge the configured combined cap or reduce the reserve. No second
+store or automatic GC is needed. A warm read-only probe does not need a quota;
+protected root registration does, because it writes the existing store.
+
+### Live capacity qualification (December 7, 2026)
+
+The existing rootless Podman 5.4.2 machine retains its 100 GiB sparse raw disk.
+No VM migration, second Nix store, garbage collection, external-drive writes
+or physical FPGA access was needed. Under the shared lease the fresh
+conservative inventory was 79,306,379,264 bytes; internal free space was
+45,487,341,568 bytes; admitted additional peak and retained growth were each
+8,000,000,000 bytes. Entire worktrees were conservatively charged. The original
+110,366,486,528-byte cap and 20,000,000,000-byte reserve remain unchanged.
+
+The existing Nix volume was assigned XFS project 53001, with hard block limit
+26,904,088,576 bytes and hard inode limit 671,101. This initially allowed
+2 GiB and 65,536 additional inodes. XFS quota reporting and project-tree
+coverage were checked on the actual VM. Guest filesystem availability must
+be measured at `/var`, because `df` inside the project reports quota-limited
+availability. The pinned Podman parser does not support explicit tmpfs
+`nr_inodes` or `noswap` mount options; size, memory, no-swap guest verification,
+and process limits remain in force. The rejected container was verified
+absent, and its conservative execution marker was cleared with explicit
+operator authorization before retrying.
+
+A small offline x86_64-linux derivation was instantiated under the lease and
+realized with a 6,000,000,000-byte operation allowance. Cold admission required
+4,587,229,184 bytes, not the nominal virtual disk capacity. Its measured
+operation high-water growth was 2,727,936 bytes. The protected attempt is
+`~/.local/share/abc-company/fpga/evidence/nix/abe882a0bc04461a8aae99fd963d7418`.
+The repeat invocation `tools/fpgatool/build/nix-attempts/239011079e5b4572a3ffcd16411dbc7e`
+was warm, had no realization phase, and measured 1,077,248 bytes of operation
+growth. Both passed with verified container absence, identical output identity
+and closure SHA-256 `cec1dc61b6dd37c998974aeab6c4b7170f8be6752508e388c6d493d259ce65a9`.
+Final observed lease growth was 9,232,384 bytes and observed host free space
+48,700,760,064 bytes. This qualifies the admission and cache lifecycle on a
+small real build, not the maximum size of an arbitrary FPGA derivation.
 
 Each phase uses a uniquely named, offline, time-limited Podman container,
 with an overall attempt deadline (plus bounded setup and cleanup),

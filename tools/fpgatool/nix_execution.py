@@ -27,9 +27,11 @@ VOLUME = 'fpgatool-nix'
 ROOTS = '/nix/var/nix/gcroots/abc-company'
 # Budget for bounded transcript, manifest, container metadata and shutdown.
 MARGIN = 8 * CONSOLE_BYTES + GUEST_STATE_BYTES
-# Conservative backing-file metadata/management allowance, in addition to
-# the entire logical disk capacity. No estimate of guest net growth is used.
-BACKING_MARGIN = 1024**3
+# Cooperative host guard: keep this additional headroom inside the lease
+# for guest metadata, writeback, APFS allocation churn and termination.
+# This is not a filesystem-enforced limit on host writes.
+BACKING_MARGIN = 2 * 1024**3
+WRITE_MARGIN = BACKING_MARGIN + MARGIN
 STORE_PATH = re.compile(r'/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-[A-Za-z0-9+._?=-]+')
 NIX = ['nix', '--extra-experimental-features', 'nix-command flakes', '--store', 'local',
        '--offline', '--option', 'builders', '', '--option', 'substitute', 'false',
@@ -87,6 +89,9 @@ def provisioned_store():
                            capture_output=True).stdout.split()
     if actual_mount != ['/var', 'xfs']:
         raise ValueError('shared Nix volume is not inside the provisioned guest filesystem')
+    swaps = machine('cat', '/proc/swaps', capture_output=True).stdout.splitlines()
+    if len(swaps) != 1 or swaps[0].split() != ['Filename', 'Type', 'Size', 'Used', 'Priority']:
+        raise ValueError('guest swap must be disabled for bounded tmpfs scratch')
     return image, str(mount)
 
 
@@ -149,7 +154,9 @@ def require_guest_quota(mount):
     # Require a clean tree report; reject unfamiliar output as unverified.
     tree = quota(f'project -c -p {mount} {project}')
     lines = [line.strip() for line in tree.splitlines() if line.strip()]
-    if lines not in ([], [f'Checking project {project} (path {mount})...']):
+    header = f'Checking project {project} (path {mount})...'
+    footer = f'Processed 1 (/etc/projects and cmdline) paths for project {project} with recursion depth infinite (-1).'
+    if lines not in ([], [header], [header, footer]):
         raise ValueError('Nix project quota tree coverage unverified')
     blocks = quota_row(quota('report -p -b -n -N'), project)
     inodes = quota_row(quota('report -p -i -n -N'), project)
@@ -192,6 +199,7 @@ class Admission:
         self.observed_growth = 0
         self.operation_growth = 0
         self.initial = None
+        self.write_margin = MARGIN
         stat = self.backing.stat()
         self.backing_identity = (stat.st_dev, stat.st_ino, stat.st_size)
         self.backing_size = stat.st_size
@@ -204,7 +212,8 @@ class Admission:
         sample = self.check(self.peak)
         self.initial = (sample['host_available_bytes'], sample['podman_backing_bytes'])
 
-    def check(self, required=MARGIN):
+    def check(self, required=None):
+        required = self.write_margin if required is None else max(required, self.write_margin)
         read_capacity_owner(self.reservation.owner_sha256)
         free = shutil.disk_usage(self.home).free
         backing = allocated(self.backing)
@@ -236,21 +245,34 @@ class Admission:
                 'operation_growth_bytes': self.operation_growth}
 
     def cold_bound(self, mount):
-        # The pinned local VM uses a fixed-size raw image. Charge its entire
-        # logical capacity, not just its currently sparse holes: copy-on-write
-        # or snapshots can retain old blocks. No guest-side quota is assumed
-        # to bound the host impact of churn. Unknown formats fail closed.
+        # Quota limits guest allocation, not total writes or APFS COW churn.
+        # Reserve the full remaining quota and a separate host stop margin;
+        # monitor actual backing allocation and host free space throughout.
         if self.backing.suffix != '.raw' or self.backing_size <= 0:
-            raise ValueError('no established bound on Podman backing growth')
-        bound = self.backing_size + BACKING_MARGIN + MARGIN
-        self.check(bound)
+            raise ValueError('no established Podman backing format')
         if not snapshot_free(self.backing):
             raise ValueError('host backing snapshots or snapshot state unverified')
         quota = require_guest_quota(mount)
-        if quota['hard_bytes'] - quota['used_bytes'] + MARGIN > guest_available(mount):
+        self.check()
+        remaining = quota['hard_bytes'] - quota['used_bytes']
+        if remaining <= 0 or quota['hard_inodes'] <= quota['used_inodes']:
+            raise ValueError('Nix project quota exhausted')
+        if remaining + MARGIN > guest_available('/var'):
             raise ValueError('Nix quota exceeds available guest storage')
-        self.check(bound)  # quota and snapshot inspection may have taken time
+        bound = remaining + WRITE_MARGIN
+        self.check(bound)
+        self.write_margin = WRITE_MARGIN
         return bound, quota
+
+    def finish_writer(self):
+        # Called only after verified container termination and guest sync.
+        # Retain observed high-water usage; never credit deleted blocks.
+        self.write_margin = MARGIN
+        try:
+            self.check()
+        except BaseException:
+            self.write_margin = WRITE_MARGIN
+            raise
 
 
 def create_marker(name, attempt, phase):
@@ -275,13 +297,13 @@ def container_command(name, image, seconds, *args, readonly=False):
             '--security-opt', 'no-new-privileges',
             '--cap-drop', 'SYS_RESOURCE', '--cap-drop', 'SYS_ADMIN', '--timeout', str(seconds), '--init', '--log-driver=none',
             '--read-only', '--read-only-tmpfs=false', '--image-volume=ignore',
-            '--tmpfs', '/tmp:rw,size=768m,nr_inodes=65536,nosuid,nodev,noswap',
-            '--tmpfs', '/run:rw,size=16m,nr_inodes=4096,noswap',
+            '--tmpfs', '/tmp:rw,size=768m,nosuid,nodev',
+            '--tmpfs', '/run:rw,size=16m',
             '--shm-size=64m', '--env', 'HOME=/tmp', '--env', 'TMPDIR=/tmp',
             '-v', f'{VOLUME}:/nix:{mode},nocopy', image, *args]
 
 
-def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False):
+def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None):
     check()
     marker = create_marker(name, attempt, phase)
     created = False
@@ -289,6 +311,7 @@ def execute_container(name, image, attempt, phase, check, seconds, *args, readon
         subprocess.run(container_command(name, image, seconds, *args, readonly=readonly),
                        check=True, timeout=30, stdout=subprocess.DEVNULL)
         created = True
+        check()
         result = monitor_bounded_command(['podman', 'start', '--attach', name],
                                          attempt/(phase+'.log'), check, seconds=seconds+10)
         result.check_returncode()
@@ -301,6 +324,8 @@ def execute_container(name, image, attempt, phase, check, seconds, *args, readon
         # A lost create response is ambiguous: the server may still be
         # processing it. Keep the marker even if absence was observed once.
         if created:
+            if after_remove is not None:
+                after_remove()
             marker.unlink()
 
 
@@ -348,7 +373,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False):
         require_no_unresolved_nix()
         admission.begin()
         image, mount = provisioned_store()
-        if guest_available(mount) < MARGIN:
+        if guest_available('/var') < MARGIN:
             raise ValueError('insufficient guest storage for admitted operation')
         attempt_id = uuid.uuid4().hex
         # Protected evidence is registered by location BEFORE any GC root is
@@ -378,16 +403,31 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False):
 
         def check():
             record['capacity'] = admission.check()
-            if guest_available(mount) < MARGIN:
-                raise ValueError('guest Nix storage reserve threatened')
+
+        def finish_writer():
+            # Execute while the durable marker is still held. An uncertain
+            # flush or final accounting failure must block another admission.
+            try:
+                machine('sync', timeout=30)
+                if guest_available('/var') < MARGIN:
+                    raise ValueError('guest Nix storage reserve threatened')
+                admission.finish_writer()
+                check()
+            except BaseException as exc:
+                record['writeback_error'] = f'{type(exc).__name__}: {exc}'
+                raise
 
         def phase(label, *args, readonly=False):
             remaining = int(deadline - time.monotonic())
             if remaining < 1:
                 raise ValueError('Nix attempt deadline exceeded before '+label)
+            if guest_available('/var') < MARGIN:
+                raise ValueError('guest Nix storage reserve threatened')
+            check()
             record['phase'] = label
             save()
-            execute_container(name+'-'+label, image, attempt, label, check, remaining, *args, readonly=readonly)
+            execute_container(name+'-'+label, image, attempt, label, check, remaining, *args,
+                              readonly=readonly, after_remove=None if readonly else finish_writer)
 
         save()
         try:
@@ -407,7 +447,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False):
                 # The fixed command emits build progress to stderr and leaves
                 # result identities to the independent path-info verification.
                 bound, quota = admission.cold_bound(mount)
-                record.update(cold_backing_bound_bytes=bound, guest_quota=quota)
+                record.update(cold_admission_bytes=bound, guest_quota=quota)
                 admission.check(bound)
                 phase('build', *NIX, 'build', '--no-link', drv+'^*')
             phase('closure', *READONLY_NIX, 'path-info', '--recursive', '--json', '--json-format', '1', drv, *outputs,
@@ -431,6 +471,11 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False):
                 record['protected_root'] = root
                 record['root_paths'] = [drv, *outputs]
                 save()  # keep the identity even if only some roots are created
+                # Fixed bounded metadata writes, not realization. Still reserve
+                # host stop margin and verify guest quota before writing.
+                if admission.write_margin != WRITE_MARGIN:
+                    _, root_quota = admission.cold_bound(mount)
+                    record['root_quota'] = root_quota
                 phase('protect', 'sh', '-ec', PROTECT, 'protect', root, drv, *outputs)
                 phase('verify-roots', 'sh', '-ec', VERIFY_ROOTS, 'verify', root, drv, *outputs, readonly=True)
             check()
