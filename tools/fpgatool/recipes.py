@@ -304,6 +304,22 @@ def _read_recipe(path, workspace, owner, name, owner_root):
         fail('target.toml must be a regular, non-symlink file')
     with path.open('rb') as stream:
         data = tomllib.load(stream)
+    return _validate_recipe(data, path, workspace, owner, name, owner_root)
+
+
+def validate_recipe(data, path, workspace, owner, name, owner_root):
+    """Validate a decoded v1 recipe projection with the same gates as TOML.
+
+    The caller supplies the recipe's provenance path and expected owner/name,
+    independently of the untrusted projection. No adapter is executed.
+    """
+    try:
+        return _validate_recipe(data, path, workspace, owner, name, owner_root)
+    except (RecipeError, OSError, ValueError, RuntimeError) as exc:
+        raise RecipeError(f'{path}: {exc}') from exc
+
+
+def _validate_recipe(data, path, workspace, owner, name, owner_root):
     table(data, ('schema', 'id', 'kind', 'class', 'board', 'backend', 'design', 'qualification'),
           ('aliases', 'implementation', 'acceptance', 'physical'))
     integer(data['schema'], 1, 1)

@@ -15,16 +15,31 @@ let
     "tools/fpgatool/boards/basys3/pins.xdc"
     "tools/fpgatool/tests/test_openxc7_acceptance.py"
     "nix/checks/test_implementation_replay.py"
+    "nix/checks/test_pack_bundle.py"
+    "nix/packages/pack-bundle.py"
     "tools/fpgatool/targets/blink/target.toml"
   ];
   source = pkgs.lib.fileset.toSource {
     inherit root;
     fileset = pkgs.lib.fileset.unions (map (name: root + "/${name}") paths);
   };
-in pkgs.runCommand "blink-implementation-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
+  # These deliberately failing pack graphs are opt-in diagnostic targets,
+  # never ordinary flake checks. Their real acceptance dependency must fail.
+  rejected = mode:
+    let
+      routed = pkgs.runCommand "blink-route-rejected-${mode}" { nativeBuildInputs = [ pkgs.python312 ]; } ''
+        python3 -B ${./mutate-blink-route.py} ${../packages/implementation-bundle.py} ${packages.fpgatool--blink--route} "$out" ${mode}
+      '';
+      accepted = packages.fpgatool--blink--accept.override { inherit routed; };
+    in packages.fpgatool--blink--bitstream.override { inherit routed accepted; };
+in pkgs.runCommand "blink-implementation-check" {
+  nativeBuildInputs = [ pkgs.python312 ];
+  passthru.rejectedHold = rejected "hold";
+  passthru.rejectedClock = rejected "clock";
+} ''
   python3 -B ${source}/nix/checks/test_implementation_bundle.py
   python3 -B ${source}/nix/checks/test_implementation_replay.py
+  python3 -B ${source}/nix/checks/test_pack_bundle.py
   mkdir "$out"
-  python3 -B ${source}/nix/checks/verify-blink-implementation.py \
-    ${packages.fpgatool--blink--map} ${packages.fpgatool--blink--route} > "$out/acceptance.json"
+  cp ${packages.fpgatool--blink--accept}/acceptance.json "$out/acceptance.json"
 ''

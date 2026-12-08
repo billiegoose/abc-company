@@ -49,12 +49,12 @@ host state. The module layer uses `nixpkgs.lib.evalModules` and typed options.
 | Flake attribute | Contract / rollout |
 | --- | --- |
 | `lib.evalMachine modules` | Present: delegates to the existing registered-sample-v1 resolver; #64 promotes and extends it. `lib` is FPGA-specific, not a nixpkgs replacement. |
-| `fpgaModules.registeredSampleV1` | Present: the existing module option declaration. Future `target`, `component`, `machine` modules owned by #57/#64. |
+| `fpgaModules.registeredSampleV1`, `fpgaModules.target` | Present: existing composition options and typed FPGA target options. Future `component` and `machine` modules are owned by #64. |
 | `fpgaMachines.additiveFixture.{A,AB,ABC}` | Present: pure research plans, not executable or qualified images. Future machine IDs include `kitchen-sink` (#72). |
 | `packages.<system>.<name>` | Present: exact nested toolchain package derivations (including its default chip database). Future stage packages and accepted bitstreams; no fake placeholders. |
 | `devShells.<system>.{default,simulation}` | Present: exact nested shells for its supported Linux systems. |
 | `checks.<system>.architecture` | Present: reviewed lock and research contract assertions; a small software-only derivation. Future stage/recipe/qualification checks are explicitly registered. |
-| `lib.evalTarget modules`, `fpgaTargets."owner/target"` | Reserved for #57: fully evaluated, JSON-serializable target intent; aliases resolve through registry, not copied definitions. |
+| `lib.evalTarget modules`, `lib.evalTargets moduleGroups`, `lib.resolveTarget registry name` | Present: typed, deterministic target projections and collision-checked registry resolution. `fpgaTargets."owner/target"` is populated by subsequent target migrations, not by duplicating TOML definitions. See [target modules](../../tools/fpgatool/docs/nix-target-modules.md). |
 | `packages.<system>."owner--target--stage"` | Reserved naming for independently addressable stages (#54–56, #61, #63); use canonical target ID and stage, not aliases. `--bitstream` is only available behind acceptance. |
 
 Register new entries through the appropriate `default.nix` composition
