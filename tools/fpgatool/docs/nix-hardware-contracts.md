@@ -96,7 +96,7 @@ silently discarded by a backend.
 
 The original experiment under `tools/fpgatool/experiments/additive` remains
 unchanged, including its RTL, constraints, Nix prototype and physical audit
-evidence. The maintained definitions use the component-only RTL copied verbatim from
+evidence. The maintained definitions use the separate component-only RTL files copied verbatim from
 the historical fixture; the generation check verifies that equality. The new
 plan does not confer its qualification on a new bitstream. The legacy
 `fpgaModules.registeredSampleV1` export is for reproducing that prototype,

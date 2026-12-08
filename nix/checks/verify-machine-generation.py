@@ -27,12 +27,12 @@ def verify(root, result):
             wrappers.append(wrapper)
             assert not manifest['netlists']
             sources.update(root / ref['path'] for ref in manifest['sources'])
-        assert len(sources) == 1
-        source = next(iter(sources))
+        assert len(sources) == 3
+        sources = sorted(sources)
         original = (historical / 'layers.v').read_text().split('\nmodule a(', 1)[0].rstrip() + '\n'
-        assert source.read_text() == original
+        assert "\n".join(p.read_text() for p in sources) == original
         binary = scratch / 'simulation'
-        subprocess.run(['iverilog', '-g2012', '-s', 'layers_tb', '-o', binary, source,
+        subprocess.run(['iverilog', '-g2012', '-s', 'layers_tb', '-o', binary, *sources,
                         *wrappers, historical / 'layers_tb.v'], check=True)
         subprocess.run(['vvp', binary], check=True)
         # Compile a separate synthetic vector/reset projection against mock ABI.

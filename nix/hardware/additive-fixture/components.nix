@@ -15,7 +15,7 @@ let
       views.rtl = {
         top = "layer_${name}";
         format = "verilog";
-        sources = [ "nix/hardware/additive-fixture/layers.v" ];
+        sources = [ "nix/hardware/additive-fixture/layer_${name}.v" ];
         backends = [ "openxc7" "vivado" ];
       };
       clocks.sys_clk = { rateHz = 100000000; port = "clk"; edge = "rising";
