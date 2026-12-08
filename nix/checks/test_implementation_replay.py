@@ -99,6 +99,23 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing regular artifact'):
             replay.check(self.mapped, self.routed, raw=self.raw)
 
+    def test_hold_and_missing_clock_block_acceptance(self):
+        bundle.write(self.mapped/'netlist.json', {'modules': {'top': self.fixture.top}})
+        bundle.write(self.routed/'routed.json', self.fixture.routed)
+        self.seal_pair()
+        replay.check(self.mapped, self.routed, raw=self.raw)
+        log = self.routed/'reports/route.log'
+        log.write_text(self.fixture.log.replace('Info: Program finished', 'Info: 1 Hold/min time violations (showing 1 worst paths):\nInfo: Program finished'))
+        self.seal_pair()
+        with self.assertRaisesRegex(ValueError, 'hold timing failed'):
+            replay.check(self.mapped, self.routed, raw=self.raw)
+        log.write_text(self.fixture.log)
+        self.fixture.report['fmax'].clear()
+        bundle.write(self.routed/'reports/timing.json', self.fixture.report)
+        self.seal_pair()
+        with self.assertRaisesRegex(ValueError, 'expected exactly one match'):
+            replay.check(self.mapped, self.routed, raw=self.raw)
+
     def test_optional_pin_audit_replayed(self):
         self.raw['implementation']['verify'] = 'parity-auto'
         bundle.write(self.mapped/'netlist.json', {'modules': {'top': self.fixture.top}})
