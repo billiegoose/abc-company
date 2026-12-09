@@ -173,6 +173,9 @@ def generic_route_acceptance(build, recipe):
     log = (build/'route.log').read_text()
     routed = acceptance.read_json(top/'routed.json')
     evidence = acceptance.check_route(report, log, routed, clock_free=clock_free)
+    if 'flash-pins' in recipe.acceptance.checks:
+        evidence['flash_pins'] = acceptance.check_flash_pads(mapped, acceptance.top_module(routed), (top/'package_pins.csv').read_text())
+        evidence['flash_packed_features'] = acceptance.check_flash_packed_features((top/'top.fasm').read_text())
     if 'memory-pins' in recipe.acceptance.checks:
         from raster_memory_contract import check
         evidence['memory_pins'] = check(mapped)
@@ -280,11 +283,15 @@ def run_generic_named(tool, build, recipe, attempt, *, reservation=None, entry=N
     from transforms import config_for
     map_config = config_for(impl)
     command('map', out, *([json.dumps(map_config)] if impl.transforms else []))
-    pin_audit = (part,) if recipe.implementation.verify else ()
+    pin_audit = (part,) if recipe.implementation.verify or 'flash-pins' in recipe.acceptance.checks else ()
     command('route', out, constraints, chipdb, str(options['seed']), *pin_audit)
     top = build/'pipelinec/top'
-    record_acceptance(attempt, attempt.stage('acceptance', lambda: generic_route_acceptance(build, recipe)))
-    command('pack', out, constraints, part)
+    if 'flash-pins' in recipe.acceptance.checks:
+        command('pack', out, constraints, part)
+        record_acceptance(attempt, attempt.stage('acceptance', lambda: generic_route_acceptance(build, recipe)))
+    else:
+        record_acceptance(attempt, attempt.stage('acceptance', lambda: generic_route_acceptance(build, recipe)))
+        command('pack', out, constraints, part)
     def publish():
         bit = top/'top.bit'
         acceptance.check_device(bit, part)

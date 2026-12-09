@@ -65,7 +65,7 @@ in {
       require_device_id = defaulted (enum [ true ]) true;
       clocks = required (types.attrsOf (types.addCheck types.number (mhz: mhz > 0 && mhz <= 1000000)));
       clock_free = optional types.bool;
-      checks = optional (list (enum [ "memory-pins" "bram-transform-projection" "bram-transform-retention" ]));
+      checks = optional (list (enum [ "flash-pins" "memory-pins" "bram-transform-projection" "bram-transform-retention" ]));
     });
     qualification = required (record {
       checks = required (list token);

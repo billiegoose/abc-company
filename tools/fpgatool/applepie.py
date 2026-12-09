@@ -342,6 +342,60 @@ class BoardReservation:
 _RESERVED = ContextVar('fpga_board_reservation', default=None)
 
 
+STALE_GRACE_SECONDS = 20 * 60
+
+
+def process_exited(pid):
+    if type(pid) is not int or pid <= 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
+@contextmanager
+def reservation_mutex(root):
+    # Serialize compatibility-directory creation, expiry and release across worktrees.
+    fd = os.open(root/'basys3.lock.guard', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def expire_board_lock(lock):
+    if not lock.is_dir() or lock.is_symlink():
+        return False
+    owner = lock/'owner.txt'
+    try:
+        info = owner.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            return False
+        try:
+            record = json.loads(owner.read_text())
+        except (ValueError, UnicodeError):
+            record = {}
+        pid = record.get('pid') if isinstance(record, dict) else None
+        if not process_exited(pid) and time.time() < info.st_mtime + STALE_GRACE_SECONDS:
+            return False
+        if set(lock.iterdir()) != {owner}:
+            return False
+        owner.unlink()
+    except FileNotFoundError:
+        if time.time() < lock.stat().st_mtime + STALE_GRACE_SECONDS:
+            return False
+    try:
+        lock.rmdir()
+    except OSError:
+        return False
+    return True
+
+
 @contextmanager
 def reserve_board(*, root=None, owner=None):
     """Keep the compatibility lock across separate operations on one checkout."""
@@ -356,31 +410,33 @@ def reserve_board(*, root=None, owner=None):
     root = root if root is not None else Path.home() / '.yardmaster/resources/abc-company'
     root.mkdir(parents=True, exist_ok=True)
     lock = root/'basys3.lock'
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        raise LeaseError(f'Basys 3 is reserved: {lock}') from None
-    record = dict(workspace=str(Path(__file__).resolve().parents[2]), task='FPGA hardware operation',
-                  acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
-                  release='after confirmed hardware cleanup and broker completion')
-    record.update(owner or {})
-    record.update(pid=os.getpid(), lease=str(uuid4()))
-    reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n')
-    owner_file = lock/'owner.txt'
-    context = _RESERVED.set(reservation)
-    try:
+    with reservation_mutex(root):
+        if lock.exists():
+            expire_board_lock(lock)
+        try:
+            lock.mkdir()
+        except FileExistsError:
+            raise LeaseError(f'Basys 3 is reserved: {lock}') from None
+        record = dict(workspace=str(Path(__file__).resolve().parents[2]), task='FPGA hardware operation',
+                      acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
+                      release='on cleanup, process exit, or stale timeout')
+        record.update(owner or {})
+        record.update(pid=os.getpid(), lease=str(uuid4()))
+        reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n')
+        owner_file = lock/'owner.txt'
         with owner_file.open('x') as stream:
             stream.write(reservation.identity)
+    context = _RESERVED.set(reservation)
+    try:
         yield reservation
     finally:
         _RESERVED.reset(context)
-        if reservation.safe:
-            if reservation.owns_lock():
+        with reservation_mutex(root):
+            if reservation.safe and reservation.owns_lock():
                 owner_file.unlink()
                 lock.rmdir()
-        else:
-            print('FPGA operation unresolved. Reconcile the APPLEPIE operation and Basys 3 lock.',
-                  file=sys.stderr)
+        if not reservation.safe:
+            print('FPGA operation unresolved; the reservation will expire automatically.', file=sys.stderr)
 
 
 def capture_board(deadline):
@@ -417,6 +473,11 @@ def operation(budget=180, *, root=None, owner=None):
     reservation = _RESERVED.get()
     with (nullcontext(reservation) if reservation else reserve_board(root=root, owner=owner)) as reservation:
         reservation.check()
+        # Preserve the operation budget before starting the stale timeout.
+        with reservation_mutex(reservation.lock.parent):
+            reservation.check()
+            deadline = time.time() + budget
+            os.utime(reservation.lock/'owner.txt', (deadline, deadline))
         session, lease = reservation.session, reservation.lease
         with credentials(session) as (state, save):
             if state.get('lease_token') != lease:
@@ -430,7 +491,7 @@ def operation(budget=180, *, root=None, owner=None):
         reservation.safe = False
         try:
             reply = request(session, 'begin_operation', lease_token=lease,
-                            sequence=sequence, budget_seconds=budget)
+                            sequence=sequence, budget_seconds=budget, pid=os.getpid())
         except Unavailable:
             reservation.safe = True
             raise

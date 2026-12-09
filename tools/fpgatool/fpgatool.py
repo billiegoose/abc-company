@@ -20,6 +20,9 @@ import sys
 import tempfile
 import tomllib
 
+# CLI discovery and description must not persist Python import caches.
+sys.dont_write_bytecode = True
+
 from applepie import LeaseError, guarded, lease_command, operation, run_hardware
 
 ROOT = Path(__file__).resolve().parent

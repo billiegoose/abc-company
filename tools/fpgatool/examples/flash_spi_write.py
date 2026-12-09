@@ -2,14 +2,16 @@
 # pyright: reportUndefinedVariable=none
 """Basys 3 persistent-number demo using single-bit SPI flash access.
 
-On boot the four-digit decimal value is read from a reserved 64 KiB block at
+On boot the four-digit decimal value is read from the final 64 KiB block at
 the end of the 32-Mbit configuration flash. BTNU increments, BTND decrements,
-and BTNC saves the current value. The save path erases only that reserved user
+and BTNC saves the current value. The save path erases only that final user
 block, programs a four-byte checked record through the generic flash interface,
 and verifies each programmed byte.
 
-Program this demo itself persistently once, save a number with BTNC, then power
-cycle/reset the board: the number is loaded from flash again at startup.
+Do not load this write-capable demo without explicit operator authorization,
+a verified complete flash backup, and a current MFS1 overlap audit. The final
+sector is not reserved by the filesystem allocator. Use volatile SRAM only
+for qualification; restore and verify the entire original flash afterward.
 """
 
 from pypeline import *
@@ -20,6 +22,9 @@ import fpgatool_board.basys3.leds as board_leds
 import fpgatool_board.basys3.seven_segment_display as board_seven_segment
 import hardware.SPI as spi_flash
 import hardware.buttons as button_hw
+import fpgatool_board.basys3.uart as board_uart
+import hardware.flash_read_diagnostics as diagnostics
+import flash_write_qualification_stimulus as qualification_stimulus
 from hardware.seven_segment_glyphs import bcd_to_segments
 from hardware.seven_segment_scan import make_digit_scanner
 
@@ -265,14 +270,21 @@ def persistent_bcd_store(
 def flash_spi_write():
     display_value: Reg[uint16_t] = 0
     boot_loaded: Reg[uint1_t] = 0
+    store_idle: Reg[uint1_t] = 0
 
     up_button = _button(board_buttons.BTNU)
     down_button = _button(board_buttons.BTND)
     center_button = _button(board_buttons.BTNC)
+    qualification_save = qualification_stimulus.save_request(board_uart.RsRx, boot_loaded and store_idle)
+    save_value: uint16_t = display_value
+    if qualification_save:
+        save_value = 0x2468
 
     flash = persistent_bcd_store(
-        board_qspi.QspiDQ1_I, center_button.pressed, display_value
+        board_qspi.QspiDQ1_I, center_button.pressed or qualification_save, save_value
     )
+
+    store_idle = not flash.busy
 
     # USRCCLKTS is active-high. Keep CCLK enabled while the flash controller is
     # busy and tri-state it when idle; importantly, this is a routed fabric
@@ -319,6 +331,13 @@ def flash_spi_write():
     board_leds.LD13 = flash.save_error
     board_leds.LD14 = flash.valid
     board_leds.LD15 = 0
+
+    flags: uint8_t = uint8_t(flash.valid) | (uint8_t(flash.save_error) << 1)
+    hi: uint8_t = flash.value_bcd[15:8]
+    lo: uint8_t = flash.value_bcd[7:0]
+    check: uint8_t = uint8_t(0xA5) ^ hi ^ lo ^ uint8_t(0x5A)
+    board_uart.RsTx = diagnostics.report(board_uart.RsRx, flash.busy, flags,
+                                          flash.value_bcd, uint8_t(0xA5), hi, lo, check, uint8_t(0))
 
     digit = _scan_digit()
     nibble: uint4_t = display_value[3:0]

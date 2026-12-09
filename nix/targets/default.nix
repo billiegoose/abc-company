@@ -5,6 +5,11 @@ let
   vga = import ./fpgatool/vga-bars.nix;
   uartFont = import ./fpgatool/uart-font.nix;
 in lib.evalTargets ([
+  [ ../../tools/fpgatool/targets/flash-spi-read/target.nix ]
+  [ ../../tools/fpgatool/targets/flash-dspi-read/target.nix ]
+  [ ../../tools/fpgatool/targets/flash-qspi-read/target.nix ]
+  [ ../../tools/fpgatool/targets/flash-spi-write/target.nix ]
+  [ ../../tools/fpgatool/targets/flash-qspi-write/target.nix ]
   [ ./fpgatool/blink.nix ]
   [ ./fpgatool/blink-vivado.nix ]
   [ ./fpgatool/led-chaser.nix ]

@@ -11,6 +11,16 @@ The [engineering record](../../../../docs/engineering/vivado-local-environment-2
 documents the installation's RTL-only scope, the earlier fixture results,
 and the verified Podman cutover.
 
+## Verify the private installation identity
+
+See the [private-input engineering record](../../../../docs/engineering/vivado-private-input-2026-12-08.md)
+for receipt enrollment/verification, the bounded offline probe, capacity
+admission and the supported Nix execution boundary. This is a separate
+private-input contract; existing named builds are not yet gated by it.
+The original December 7 receipt predates the reviewed connection guard;
+retain it as historical evidence and explicitly enroll a new receipt under
+a matching capacity lease before using the revised contract.
+
 ## Build the maintained PipelineC target
 
 With a matching admitted worktree capacity record

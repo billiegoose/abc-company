@@ -19,4 +19,4 @@ if [[ ! -x "$PYTHON" ]]; then
     echo "Initialize it with: uv venv --python 3.12 '$ROOT/.venv'" >&2
     exit 1
 fi
-exec "$PYTHON" "$ROOT/fpgatool.py" "$@"
+exec "$PYTHON" -B "$ROOT/fpgatool.py" "$@"

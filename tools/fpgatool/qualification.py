@@ -160,6 +160,8 @@ def build_evidence(tool, recipe, manifest_path):
         recomputed = implementation_evidence(root, board_xdc)
     else:
         required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
+        if 'flash-pins' in recipe.acceptance.checks:
+            required_files.extend(['pipelinec/top/package_pins.csv','pipelinec/top/top.fasm'])
         from transforms import evidence_files
         required_files += evidence_files(recipe.implementation)
         if recipe.preparation is not None:
@@ -203,7 +205,7 @@ def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
     paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
-             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'flash_qualification.py', tool.ROOT/'applepie.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))

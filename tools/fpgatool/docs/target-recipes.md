@@ -204,3 +204,5 @@ recipe validation while retaining its usual FPGA toolchain mount.
 Named OpenXC7 acceptance also reconciles mapped sequential clock inputs with the
 reported domains and charges distributed RAM/SRLs against both total LUT and
 SLICEM LUT capacity. See [profile scope and exceptions](openxc7-profiles.md).
+
+The five flash transport recipes use typed `target.nix` sources with generated `target.json` v1 projections instead of TOML; see [Typed target modules](nix-target-modules.md). Discovery remains data-only.

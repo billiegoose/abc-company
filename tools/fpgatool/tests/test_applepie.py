@@ -3,6 +3,8 @@ from argparse import Namespace
 from contextlib import nullcontext, redirect_stdout, redirect_stderr
 import io
 import json
+import os
+import time
 from pathlib import Path
 import signal
 import socket
@@ -77,6 +79,34 @@ class BrokerTests(unittest.TestCase):
     def load(self):
         with redirect_stdout(io.StringIO()):
             fpgatool.load_bitstream('basys3', self.bitstream)
+
+    def test_abandoned_compatibility_lock_expires(self):
+        self.checkout()
+        self.lock.mkdir(parents=True)
+        owner = self.lock / 'owner.txt'
+        owner.write_text(json.dumps({'pid': 99999999}))
+        with applepie.reserve_board():
+            self.assertEqual(json.loads(owner.read_text())['pid'], os.getpid())
+        self.assertFalse(self.lock.exists())
+
+    def test_compatibility_lock_timeout_and_live_owner(self):
+        self.checkout()
+        self.lock.mkdir(parents=True)
+        owner = self.lock / 'owner.txt'
+        owner.write_text(json.dumps({'pid': os.getpid()}))
+        with self.assertRaisesRegex(applepie.LeaseError, 'reserved'):
+            with applepie.reserve_board(): pass
+        old = time.time() - applepie.STALE_GRACE_SECONDS - 1
+        os.utime(owner, (old, old))
+        with applepie.reserve_board():
+            self.assertEqual(json.loads(owner.read_text())['pid'], os.getpid())
+        self.assertFalse(self.lock.exists())
+
+    def test_operation_admission_carries_executor_pid(self):
+        self.checkout()
+        with applepie.operation(): pass
+        begin = next(c for c in self.request.call_args_list if c.args[1] == 'begin_operation')
+        self.assertEqual(begin.kwargs['pid'], os.getpid())
 
     def test_checkout_is_private_and_session_scoped(self):
         path = self.checkout()

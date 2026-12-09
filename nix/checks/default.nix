@@ -1,13 +1,27 @@
 { lib, pkgs, packages, fpgaTargets }:
 let
-  plans = (import ../machines { inherit lib; }).additiveFixture;
+  plans = (import ../machines { inherit (pkgs) lib; }).additiveFixture;
   expected = builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
   nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
   root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
+  hardwareTests = import ./hardware-contracts.nix { inherit (pkgs) lib; };
+  generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  video-timing = import ./video-timing.nix { inherit pkgs packages; };
+  video-hdl = import ./video-hdl.nix { inherit pkgs packages; };
+  video-contracts = pkgs.writeText "fpga-video-contracts-check" (builtins.toJSON (import ./video-contracts.nix { inherit (pkgs) lib; }));
+  uart-components = import ./uart.nix { inherit pkgs packages; };
+  user-io = import ./user-io.nix { inherit pkgs packages; };
+  machine-linking = import ./machine-linking.nix { inherit pkgs packages; };
+  component-synthesis = import ./components.nix { inherit pkgs packages; };
+  machine-generation = pkgs.runCommand "fpga-machine-generation-check" { nativeBuildInputs = [ pkgs.python312 pkgs.iverilog ]; } ''
+    python3 ${./verify-machine-generation.py} ${../..} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
+    touch "$out"
+  '';
+  hardware-contracts = pkgs.writeText "fpga-hardware-contracts-check" (builtins.toJSON hardwareTests);
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
     python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)}
     touch "$out"

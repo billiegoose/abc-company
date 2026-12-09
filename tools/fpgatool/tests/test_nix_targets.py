@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -71,6 +72,20 @@ class NixTargets(unittest.TestCase):
                 self.assertEqual(data['stages'][-1]['status'], 'failed')
                 self.assertNotIn('bitstream', data)
             realize.assert_not_called()
+
+    @unittest.skipUnless(shutil.which('nix') and shutil.which('nix-store'), 'requires local pinned Nix evaluation')
+    def test_actual_cli_discovery_does_not_persist_application_bytecode(self):
+        workspace = recipes.WORKSPACE
+        with tempfile.TemporaryDirectory() as temp:
+            cache = Path(temp)/'cache'
+            env = dict(os.environ, PYTHONPYCACHEPREFIX=str(cache))
+            env.pop('PYTHONDONTWRITEBYTECODE', None)
+            for args in (['targets', '--engine', 'nix'], ['describe', 'raster-engine', '--engine', 'nix']):
+                result = subprocess.run([sys.executable, str(tool.ROOT/'fpgatool.py'), *args],
+                                        cwd=workspace, env=env, capture_output=True, text=True, check=True)
+                self.assertIn('raster-engine', result.stdout)
+                app_cache = cache.joinpath(*tool.ROOT.parts[1:])
+                self.assertFalse(app_cache.exists(), list(app_cache.rglob('*')))
 
     @unittest.skipUnless(shutil.which('nix') and shutil.which('nix-store'), 'requires local pinned Nix evaluation')
     def test_live_readonly_registry_and_aliases(self):

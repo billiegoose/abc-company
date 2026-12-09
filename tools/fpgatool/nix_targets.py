@@ -14,13 +14,31 @@ from recipes import (RecipeError, Registry, relative_path, token, validate_recip
 
 STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
 EXPORT_BYTES = 64 * 1024**2
+# Round each copied file/directory conservatively and allow extra filesystem
+# metadata, atomic manifest replacement, and verification scratch entries.
+ALLOCATION_UNIT = 64 * 1024
+MANIFEST_MARGIN = 16 * 1024**2
+
+
+def allocation_bound(size, entries=1):
+    if type(size) is not int or type(entries) is not int or size < 0 or entries < 1:
+        raise RecipeError('invalid retained evidence allocation estimate')
+    return size + entries * 2 * ALLOCATION_UNIT
+
+
+def retained_check(admission, directory, required=0):
+    from nix_execution import MARGIN
+    # Keep the adapter's diagnostic margin in addition to all planned writes.
+    # The same Admission instance spans guest realization and host publication.
+    admission.reservation.check_scratch(directory, required + MANIFEST_MARGIN + MARGIN)
+    return admission.check(required + MANIFEST_MARGIN + MARGIN)
 
 
 def discover(workspace):
     """Evaluate only ordinary modules against the locally available pinned lib.
 
     No flake fetch, source-store copy, derivation instantiation or eval cache.
-    TOML is a migration equivalence reference, never a fallback registry.
+    The legacy data projection is an equivalence reference, never a fallback registry.
     """
     lock = json.loads((workspace/'flake.lock').read_text())
     nar = lock['nodes']['nixpkgs']['locked']['narHash']
@@ -35,15 +53,18 @@ def discover(workspace):
                                               '--json', '--expr', expr], text=True, timeout=60))
     if not isinstance(raw, dict) or not raw:
         raise RecipeError('invalid Nix registry projection')
+    from recipes import discover_recipes
+    legacy = {r.id: r for r in discover_recipes(workspace).recipes}
     rows, names = [], set()
     for key, data in sorted(raw.items()):
         owner, name = key.split('/')
         token(owner); token(name)
         root = workspace/('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-        path = root/('targets' if owner == 'fpgatool' else 'fpga-targets')/name/'target.toml'
-        if not path.is_file() or path.resolve() != path:
-            raise RecipeError(f'{key}: missing regular legacy equivalence reference')
-        if data != tomllib.loads(path.read_text()):
+        if key not in legacy:
+            raise RecipeError(f'{key}: missing legacy equivalence reference')
+        path = legacy[key].path
+        reference = json.loads(path.read_text()) if path.suffix == '.json' else tomllib.loads(path.read_text())
+        if data != reference:
             raise RecipeError(f'{key}: Nix/legacy migration reference differs')
         recipe = validate_recipe(data, path, workspace, owner, name, root)
         for alias in (recipe.id, *recipe.aliases):
@@ -51,8 +72,7 @@ def discover(workspace):
                 raise RecipeError(f'duplicate target ID or alias: {alias}')
             names.add(alias)
         rows.append(recipe)
-    from recipes import discover_recipes
-    if {r.id for r in rows} != {r.id for r in discover_recipes(workspace).recipes}:
+    if {r.id for r in rows} != set(legacy):
         raise RecipeError('Nix registry does not cover the legacy migration references')
     return Registry(tuple(rows)), raw
 
@@ -93,7 +113,8 @@ def bundle_module(workspace):
     return module
 
 
-def collect(workspace, directory, execution, graph_rows, reservation):
+def collect(workspace, directory, execution, graph_rows, admission):
+    reservation = admission.reservation
     from nix_execution import provisioned_store, store_path
     from bounded_podman import machine
     record = json.loads((execution/'attempt.json').read_text())
@@ -104,17 +125,37 @@ def collect(workspace, directory, execution, graph_rows, reservation):
         raise RecipeError('Nix execution receipt differs from evaluated graph')
     paths = [mount+'/store/'+Path(store_path(graph_rows[name]['output'])).name for name in STAGES]
     with reservation.lock_scratch():
-        reservation.check_scratch(directory, EXPORT_BYTES)
+        retained_check(admission, directory)
         sizes = machine('du', '--apparent-size', '--count-links', '-sB1', '--', *paths, capture_output=True).stdout.splitlines()
-        if len(sizes) != len(paths) or sum(int(line.split()[0]) for line in sizes) > EXPORT_BYTES:
+        if len(sizes) != len(paths):
+            raise RecipeError('incomplete Nix evidence export size inventory')
+        bounds = []
+        for path, line in zip(paths, sizes):
+            size = int(line.split()[0])
+            # Count every entry, not just payload bytes. GNU find emits one
+            # byte per entry, independent of filenames; wc avoids large logs.
+            import shlex
+            count = int(machine('bash', '-o', 'pipefail', '-ec', 'find '+shlex.quote(path)+' -printf x | wc -c',
+                                capture_output=True).stdout.strip())
+            bounds.append(allocation_bound(size, count))
+        receipts = [(execution/name, directory/'nix'/name) for name in ('attempt.json', 'closure.log')]
+        receipt_bounds = [allocation_bound(src.stat().st_size) for src, _ in receipts]
+        remaining = sum(bounds) + sum(receipt_bounds) + allocation_bound(0)
+        if remaining > EXPORT_BYTES:
             raise RecipeError('Nix evidence export exceeds admitted limit')
-        for name, path in zip(STAGES, paths):
+        retained_check(admission, directory, remaining)
+        for name, path, bound in zip(STAGES, paths, bounds):
+            retained_check(admission, directory, remaining)
             dest = directory/'nix'/name
             dest.mkdir(parents=True)
             machine('rsync', '-rtp', '--chmod=u+rwX', '--checksum', '--omit-dir-times', '--', path+'/', str(dest)+'/', timeout=90)
-        for name in ('attempt.json', 'closure.log'):
-            shutil.copyfile(execution/name, directory/'nix'/name)
-        reservation.check_scratch(directory, 0)
+            remaining -= bound
+            retained_check(admission, directory, remaining)
+        for (src, dest), bound in zip(receipts, receipt_bounds):
+            retained_check(admission, directory, remaining)
+            shutil.copyfile(src, dest)
+            remaining -= bound
+            retained_check(admission, directory, remaining)
 
 
 def verify(workspace, directory, recipe, raw, graph_rows, system, part):
@@ -221,18 +262,19 @@ def build(tool, args):
             if before['dirty']:
                 raise RecipeError('Nix named builds currently require a clean tracked worktree')
             admission = Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None))
+            admission.begin()
             return admission, graph(workspace)
         admission, (system, rows) = attempt.stage('nix-evaluate', evaluate)
         raw = projections[recipe.id]
         attempt.data['nix'] = {'system': system, 'graph': rows, 'projection': raw, 'projection_sha256': digest(raw)}
         attempt.write()
         execution = attempt.stage('nix-realize', lambda: run_build(workspace, admission.reservation.owner_sha256,
-                                  rows['pack']['drv'], admission.peak))
+                                  rows['pack']['drv'], admission.peak, admission=admission))
         attempt.data['nix']['execution'] = str(execution.relative_to(workspace))
         attempt.write()
-        attempt.stage('nix-export', lambda: collect(workspace, directory, execution, rows, admission.reservation))
+        attempt.stage('nix-export', lambda: collect(workspace, directory, execution, rows, admission))
         with admission.reservation.lock_scratch():
-            admission.reservation.check_scratch(directory, 0)
+            retained_check(admission, directory)
             metrics, bit = attempt.stage('acceptance', lambda: verify(workspace, directory, recipe, raw, rows, system, attempt.data['options']['device']['part']))
         compiler = json.loads((directory/'nix/elaborate/stage-manifest.json').read_text())['tools']['compilerIdentity']
         attempt.data['toolchain']['pipelinec_revision'] = compiler['rev']
@@ -242,9 +284,14 @@ def build(tool, args):
         def publish():
             if source_identity(workspace, paths) != before or graph(workspace) != (system, rows):
                 raise RecipeError('source or Nix graph changed during build')
-            admission.reservation.check_scratch(directory, bit.stat().st_size)
-            shutil.copyfile(bit, result)
-            return file_identity(result, directory)
+            retained_check(admission, directory, allocation_bound(bit.stat().st_size))
+            try:
+                shutil.copyfile(bit, result)
+                retained_check(admission, directory)
+                return file_identity(result, directory)
+            except BaseException:
+                result.unlink(missing_ok=True)
+                raise
         with admission.reservation.lock_scratch():
             attempt.data['bitstream'] = attempt.stage('verify-result', publish)
     except BaseException as exc:

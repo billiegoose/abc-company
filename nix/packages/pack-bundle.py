@@ -1,5 +1,6 @@
 """Bind successful route acceptance to packing and publish verified bitstream evidence."""
 import hashlib
+import re
 import importlib.util
 from pathlib import Path
 import sys
@@ -62,8 +63,11 @@ def publish(mapped, routed, accepted, native, out, receipt, log, recipe_file):
                     bitstreamBytes=len(bit), device=part, deviceIdentity='passed', physicalQualification='not-performed')
     if not (top/'top.frames').stat().st_size:
         raise ValueError('empty packed frames')
+    stem = bundle.load(recipe_file)['implementation']['bitstream']
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', stem):
+        raise ValueError('invalid bitstream name')
     out.mkdir()
-    for src, dest in [(top/'top.bit', 'blink.bit'), (top/'top.frames', 'top.frames'),
+    for src, dest in [(top/'top.bit', stem+'.bit'), (top/'top.frames', 'top.frames'),
                       (top/'top.fasm', 'packed.fasm'), (accepted/'acceptance.json', 'acceptance.json'),
                       (log, 'reports/pack.log')]:
         bundle.copy(src, out/dest)

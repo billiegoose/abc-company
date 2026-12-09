@@ -299,7 +299,7 @@ private struct LeaseBar: View {
                 } else {
                     Button("Authorize Checkout") { lab.setCheckoutAuthorization(true) }
                         .buttonStyle(.borderedProminent)
-                        .disabled(lab.changingAuthorization || status.reconciliationRequired)
+                        .disabled(lab.changingAuthorization)
                 }
             }
         }
@@ -308,7 +308,7 @@ private struct LeaseBar: View {
 
     private var stateLabel: String {
         guard let status = lab.leaseStatus else { return "Broker unavailable" }
-        if status.reconciliationRequired { return "Reconciliation required" }
+        if status.reconciliationRequired { return "Waiting for stale operation expiry" }
         if status.draining { return "Draining current operation" }
         if !status.authorized { return "Checkout locked" }
         return status.owner == nil ? "Ready for checkout" : "Checked out"

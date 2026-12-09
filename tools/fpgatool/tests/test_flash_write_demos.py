@@ -115,6 +115,22 @@ class FlashWriteDemoTests(unittest.TestCase):
                 self.assertEqual(int(rebooted.value_bcd), 0x5678)
                 self.assertEqual(operations, reads, 'reboot must not rewrite the record')
 
+    def test_qualification_stimulus_is_exact_idle_and_one_shot(self):
+        import flash_write_qualification_stimulus as stimulus
+        def send(data, ready=1):
+            return [int(p.sim_call(stimulus.accept_byte, p.uint8_t(b),
+                                   p.uint1_t(1), p.uint1_t(ready))) for b in data]
+        p.sim_reset()
+        self.assertFalse(any(send(b"RQU14SAVE!Q14SAVEX")))
+        self.assertFalse(any(send(b"Q14SAVE!", ready=0)))
+        self.assertFalse(any(send(b"Q14")))
+        self.assertFalse(any(send(b"S", ready=0)))
+        self.assertFalse(any(send(b"AVE!")))
+        self.assertEqual(send(b"Q14SAVE!"), [0]*7+[1])
+        self.assertFalse(any(send(b"Q14SAVE!")))
+        p.sim_reset()
+        self.assertEqual(send(b"Q14SAVE!"), [0]*7+[1])
+
     def test_boot_save_and_error_paths(self):
         valid = bytes([0xa5, 0x12, 0x34, 0xd9])
         for demo, transport in ((flash_spi_write, SPI), (flash_qspi_write, QSPI)):

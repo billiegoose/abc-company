@@ -159,14 +159,16 @@ recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
 
+The five flash transport targets use authored `target.nix` modules and checked generated `target.json` compatibility projections in their existing owner/name directories. Their shared defaults live in `nix/targets/flash/common.nix`. They participate in the full explicit `fpgaTargets` registry and exact-field comparison; ordinary legacy CLI discovery reads data only.
+
 ## Opt-in host CLI migration (#60)
 
 The default engine remains `legacy`. The explicit Nix registry uses the
 locally provisioned nixpkgs library identified by the root lock NAR hash,
 ordinary Nix module evaluation, and the shared Python validator. It requires
-exact agreement with the temporary TOML migration references. Listing and
+exact agreement with the legacy TOML or typed JSON migration projections. Listing and
 description do not instantiate derivations, fetch inputs, prepare designs,
-start a container, or touch the FPGA.
+start a container, write Python bytecode caches, or touch the FPGA.
 
 ```sh
 ./fpga targets --engine nix
@@ -186,8 +188,11 @@ separately admitted procedure before invocation; missing inputs fail closed.
 The CLI never fetches, provisions, imports or silently substitutes another
 build. The host attempt retains the evaluated projection, stage derivation
 and output paths, execution/closure receipt, immutable stage bundle exports,
-replayed route acceptance and device-checked bitstream digest. Export is
-bounded under the shared reservation. The published host bitstream is usable
+replayed route acceptance and device-checked bitstream digest. One Nix admission spans realization, evidence export and publication without
+resetting the operation or lease high-water marks. Both peak and retained
+growth allowances apply to the copied bundles, execution receipts, filesystem
+allocation overhead, and final publication; diagnostic and manifest margins
+remain reserved. The published host bitstream is usable
 with the existing explicit programming commands; no programming occurs during
 build or software qualification. Store paths are ordinary cache entries unless
 separately protected according to the existing retention policy.
