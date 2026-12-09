@@ -18,4 +18,6 @@ let
   expose = mode: builtins.listToAttrs (lib.concatLists (lib.mapAttrsToList (prefix: plan:
     let d = build mode prefix plan; name = "machine--${lib.toLower prefix}--${mode}";
     in [{ inherit name; value = d; }] ++ map (stage: { name = "${name}--${stage}"; value = d.${stage}; }) [ "mapped" "routed" "accepted" ]) plans));
-in expose "linked" // expose "monolithic-control"
+in expose "linked" // expose "monolithic-control" // {
+  machine--uart-echo--linked--mapped = (build "linked" "uart-echo" (import ../machines/uart-echo.nix { inherit lib; }).plan).mapped;
+}

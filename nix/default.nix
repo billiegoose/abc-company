@@ -12,6 +12,7 @@ in {
   inherit lib fpgaTargets;
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaMachineArtifacts.uartEcho = lib.generateMachine { plan = (import ./machines/uart-echo.nix { inherit (nixpkgs) lib; }).plan; top = "machine_top"; componentElaboration = true; };
   fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
     lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }
   ) (import ./machines { inherit (nixpkgs) lib; }).additiveFixture;
