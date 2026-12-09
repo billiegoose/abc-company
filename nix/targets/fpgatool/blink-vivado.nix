@@ -2,14 +2,7 @@
   imports = [ ./candidate.nix ];
   id = "fpgatool/blink-vivado";
   backend = "fpgatool-vivado";
-  design = {
-    entry = "tools/fpgatool/examples/blink.py";
-    inputs = [
-      "tools/fpgatool/examples/blink.py"
-      "tools/fpgatool/examples/hardware/blink.py"
-      "tools/fpgatool/examples/fpgatool_board"
-    ];
-  };
+  design = import ./blink-design.nix;
   implementation.synthesis = "explicit-registers";
   implementation.bitstream = "blink";
   qualification.checks = [ ];
