@@ -7,7 +7,7 @@ This is an explicitly selected, fixture-scoped strategy over the evaluated A/AB/
 From the repository root, using the provisioned pinned Nix inputs:
 
 ```sh
-nix eval --offline --json .#fpgaMachineStrategies.additiveFixture > /tmp/additive-strategy.json
+python3 -B tools/fpgatool/experiments/additive/replay_strategy.py --print-graph > /tmp/additive-strategy.json
 python3 -B tools/fpgatool/experiments/additive/replay_strategy.py /tmp/additive-strategy.json
 python3 -B tools/fpgatool/experiments/additive/replay_strategy.py /tmp/additive-strategy.json --backend openxc7
 ```
@@ -35,10 +35,16 @@ The offline Nix graph and strict assertions evaluated successfully. The actual r
 After merging local main through #72 (`7186991`), the existing rootless Podman machine was started under an exclusive 4.5 GB peak/durable-growth reservation with 25.51 GB host space available. The full decoder closure was already realized. The maintained host entry point is now:
 
 ```sh
-nix eval --offline --json .#fpgaMachineStrategies.additiveFixture > /tmp/additive-strategy.json
+python3 -B tools/fpgatool/experiments/additive/replay_strategy.py --print-graph > /tmp/additive-strategy.json
 python3 -B tools/fpgatool/experiments/additive/replay_strategy.py /tmp/additive-strategy.json --capacity-owner-sha256 "$owner" --peak-bytes 4000000000
 ```
 
 The owner must supply a valid admitted lease and the existing VM must already be running. The host evaluates the graph and decoder identity; the fresh combined auditor runs in the pinned read-only container with read-only source/evidence/store mounts, bounded scratch, disabled network, and the existing shared scratch lock and termination marker. No Nix evaluation inside the guest, closure realization, or fallback is permitted. The host compares the entire fresh audit against the reviewed historical admission. A missing environment, unsuccessful command or mismatched verdict fails closed. The retained audit and execution receipt are under the already protected `~/.local/share/abc-company/fpga/evidence/nix/strict-additive-68-*` namespace.
 
 Full replay returned `accepted-retained`: all 5,408 frames and 22 database file hashes reproduced the reviewed verdict. A-to-AB and AB-to-ABC changed 87 and 77 non-ECC configuration bits respectively, all within added tile/PIP masks, and no predecessor-owned bits changed. Historical physical qualification is `passed`, restoration is `flash_boot_unconfirmed`; no new hardware test was performed. The initial read-only guest evaluation failed because Nix attempted a source-store write; splitting host evaluation from guest decoding resolved this without making the store writable. The original protected checkpoints and audit are unchanged. The scope remains the exact historical fixture, not arbitrary continuation compilation.
+
+## Review correction — source-copy-free evaluation
+
+Both graph validation and decoder path selection import ordinary repository modules directly against the locally available fixed-output sources identified by the locks. They use offline, read-only Nix evaluation with the evaluation cache disabled. Neither operation evaluates a checkout flake reference, fetches missing inputs, realizes derivations, or copies ignored build files into the store. Missing sources or incompatible lock topology fail closed. The warm runner still acquires the shared scratch lock and establishes and checks its capacity admission before selecting the decoder. Use `--print-graph` above rather than a checkout-flake evaluation to produce the graph without a capacity reservation.
+
+The regression suite exercises both real projections with a uniquely named ignored artifact present and verifies that the Nix store acquires no new entries; it also checks command restrictions, missing-source rejection and decoder evaluation ordering. The graph and all four decoder path values match the previously fully qualified values exactly. This correction does not alter the historical checkpoint chain, configuration auditor or its qualification.

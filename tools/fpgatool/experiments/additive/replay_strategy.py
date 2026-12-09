@@ -5,10 +5,12 @@ No compilation, hardware access, artifact publication or fallback occurs here.
 The checked-in index and reviewed auditor output are the trust anchors.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 from pathlib import Path
 import subprocess
@@ -59,21 +61,77 @@ def verify_file(root, record):
     return path
 
 
+GRAPH_ATTRIBUTE = 'fpgaMachineStrategies.additiveFixture'
+DECODER_ATTRIBUTE = 'fpgaStrictAdditiveDecoder.x86_64-linux'
+
+
+def pinned_source(node):
+    # Computing the fixed-output path does not fetch or instantiate anything.
+    nar = node['locked']['narHash']
+    require(re.fullmatch(r'sha256-[A-Za-z0-9+/]{43}=', nar), 'Invalid locked source hash')
+    path = Path(subprocess.check_output(['nix-store', '--print-fixed-path', '--recursive',
+                                         'sha256', nar, 'source'], text=True, timeout=15).strip())
+    require(path.parent == Path('/nix/store') and path.is_dir(),
+            'Pinned source unavailable locally; provision separately')
+    return path
+
+
+def evaluation_expression(workspace, attribute):
+    require(attribute in (GRAPH_ATTRIBUTE, DECODER_ATTRIBUTE), 'Unsupported strict replay projection')
+    lock = json.loads((workspace/'flake.lock').read_text())
+    nodes = lock['nodes']
+    # Validate the exact follows topology used by the ordinary-module projection.
+    require(nodes[lock['root']]['inputs']['nixpkgs'] == ['toolchain', 'nixpkgs']
+            and nodes[lock['root']]['inputs']['toolchain'] == 'toolchain'
+            and nodes['toolchain']['locked'] == {'path': './tools/fpgatool/toolchain', 'type': 'path'}
+            and nodes['toolchain']['inputs'] == {'nixpkgs': ['toolchain', 'openxc7', 'nixpkgs'], 'openxc7': 'openxc7'}
+            and nodes['openxc7']['inputs'] == {'flake-utils': 'flake-utils', 'nixpkgs': 'nixpkgs'},
+            'Unsupported locked toolchain topology')
+    quote = lambda path: json.dumps(str(path))
+    nixpkgs = pinned_source(nodes['nixpkgs'])
+    expr = ('let nixpkgsPath = builtins.toPath '+quote(nixpkgs)+'; '
+            'nixpkgs = { outPath = nixpkgsPath; lib = import (nixpkgsPath + "/lib"); }; ')
+    if attribute == GRAPH_ATTRIBUTE:
+        expr += 'toolchain = null; '
+    else:
+        nested = json.loads((workspace/'tools/fpgatool/toolchain/flake.lock').read_text())
+        nested_nodes = nested['nodes']
+        require(nested_nodes[nested['root']]['inputs'] == {'nixpkgs': ['openxc7', 'nixpkgs'], 'openxc7': 'openxc7'}
+                and all(nodes[name] == nested_nodes[name] for name in ('nixpkgs', 'openxc7', 'flake-utils', 'systems'))
+                and nodes['flake-utils']['inputs'] == {'systems': 'systems'}, 'Root and toolchain locks disagree')
+        openxc7 = pinned_source(nodes['openxc7'])
+        utils = pinned_source(nodes['flake-utils'])
+        systems = pinned_source(nodes['systems'])
+        date = datetime.datetime.fromtimestamp(nodes['openxc7']['locked']['lastModified'], datetime.timezone.utc).strftime('%Y%m%d%H%M%S')
+        expr += ('flake-utils = (import (builtins.toPath '+quote(utils/'flake.nix')+')).outputs '
+                 '{ self = flake-utils; systems = builtins.toPath '+quote(systems)+'; }; '
+                 'openxc7 = (import (builtins.toPath '+quote(openxc7/'flake.nix')+')).outputs '
+                 '{ self = openxc7 // { lastModifiedDate = '+quote(date)+'; }; inherit flake-utils nixpkgs; }; '
+                 'toolchain = (import (builtins.toPath '+quote(workspace/'tools/fpgatool/toolchain/flake.nix')+')).outputs '
+                 '{ self = toolchain; inherit openxc7 nixpkgs; }; ')
+    return (expr+'f = import (builtins.toPath '+quote(workspace/'nix')+') '
+            '{ inherit toolchain nixpkgs; pipelinec = null; }; in f.'+attribute)
+
+
 def evaluate(attribute):
-    # Evaluate the checked-in graph, not a caller-supplied self-consistent receipt.
-    command = ['nix', 'eval', '--offline', '--json', '--impure', '--expr',
-               'let f = builtins.getFlake ("path:" + toString ./.); in f.' + attribute]
+    # Direct ordinary-module imports; never fetch a flake or copy the checkout.
+    # Read-only mode also forbids derivation instantiation, including decoder
+    # path calculation. A missing pinned source is a terminal failure.
+    expression = evaluation_expression(REPO, attribute)
+    command = ['nix', '--extra-experimental-features', 'nix-command', '--offline',
+               '--option', 'eval-cache', 'false', 'eval', '--read-only', '--impure',
+               '--json', '--expr', expression]
     return json.loads(subprocess.check_output(command, cwd=REPO, timeout=90))
 
 
 def expected_graph():
-    return evaluate('fpgaMachineStrategies.additiveFixture')
+    return evaluate(GRAPH_ATTRIBUTE)
 
 
 def pinned_decoder(database, expected=None):
     require(platform.system() == 'Linux' and platform.machine() == 'x86_64', 'Full replay requires the pinned x86_64-linux decoder environment')
     if expected is None:
-        expected = evaluate('fpgaStrictAdditiveDecoder.x86_64-linux')
+        expected = evaluate(DECODER_ATTRIBUTE)
     require(str(database) == expected['database'], 'Unexpected X-Ray database path')
     require(sys.executable == expected['python'], 'Unexpected decoder Python interpreter')
     require(shutil.which('bitread') == expected['bitread'], 'Unexpected bitread executable')
@@ -126,7 +184,6 @@ def replay(root, graph, expected, backend, database=None, *, full_audit=None):
     for name, value in (chain['inputs'] | reviewed['inputs']).items():
         require(digest(FIXTURE / name) == value, f'Changed historical input: {name}')
     # Ensure the current reusable RTL is the actual historical module, not merely a matching port list.
-    import re
     historical = (FIXTURE / 'layers.v').read_text()
     for layer in 'abc':
         matches = re.findall(rf'^module layer_{layer}\b.*?^endmodule$', historical, re.M | re.S)
@@ -188,7 +245,8 @@ def decode(attempt, database):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('graph', type=Path, help='JSON output of fpgaMachineStrategies.additiveFixture')
+    parser.add_argument('graph', type=Path, nargs='?', help='JSON output of fpgaMachineStrategies.additiveFixture')
+    parser.add_argument('--print-graph', action='store_true', help='Print the source-copy-free evaluated graph')
     parser.add_argument('--backend', choices=['vivado', 'openxc7'], default='vivado')
     parser.add_argument('--root', type=Path, default=Path.home() / '.local/share/abc-company/fpga')
     parser.add_argument('--database', type=Path)
@@ -196,6 +254,12 @@ def main():
     parser.add_argument('--peak-bytes', type=int)
     args = parser.parse_args()
     try:
+        if args.print_graph:
+            require(args.graph is None and args.database is None and args.capacity_owner_sha256 is None
+                    and args.peak_bytes is None, 'Graph projection cannot be combined with replay')
+            print(json.dumps(expected_graph(), indent=2, sort_keys=True))
+            return 0
+        require(args.graph is not None, 'Supply a graph or --print-graph')
         graph = json.loads(args.graph.read_text())[args.backend]
         require((args.capacity_owner_sha256 is None) == (args.peak_bytes is None), 'Supply both capacity owner and peak bytes')
         full_audit = None
