@@ -45,11 +45,11 @@ def make_uart_echo(divisor=BAUD_DIV):
                 data = request_data
                 external_seen_seq = request_seq
         step = transmit(tx_state, tx_timer, tx_bit, tx_shift, launch, data)
-        tx_state = step.state
-        tx_timer = step.timer
-        tx_bit = step.bit
-        tx_shift = step.shift
-        return uart_echo_t(tx=uart_tx_line(step.state, step.shift),
+        tx_state = step.phase_value
+        tx_timer = step.ticks_value
+        tx_bit = step.index_value
+        tx_shift = step.payload_value
+        return uart_echo_t(tx=uart_tx_line(step.phase_value, step.payload_value),
                            last_rx_byte=out_last_rx_byte, accepted_seq=out_external_seen_seq)
 
     return echo

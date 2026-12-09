@@ -50,9 +50,9 @@ def uart_transport(rx: uint1_t, request: uint16_t) -> uart_transport_t:
     if launch:
         accepted = uint8_t(sampled_request >> 8)
     step = _transmit(tx_state, tx_timer, tx_bit, tx_shift, launch, uint8_t(sampled_request))
-    tx_state = step.state
-    tx_timer = step.timer
-    tx_bit = step.bit
-    tx_shift = step.shift
+    tx_state = step.phase_value
+    tx_timer = step.ticks_value
+    tx_bit = step.index_value
+    tx_shift = step.payload_value
     sampled_request = request
     return result
