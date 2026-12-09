@@ -74,6 +74,23 @@ class NixExecutionTests(unittest.TestCase):
             self.assertNotIn('--shm-size=64m', argv)
             self.assertIn('fpgatool-nix:/nix:' + ('ro' if readonly else 'rw') + ',nocopy', argv)
 
+    def test_raster_profile_preserves_container_boundary(self):
+        args = nx.container_command('test', 'image', 30, 'true', profile='raster')
+        self.assertIn('--memory=7g', args)
+        self.assertIn('--memory-swap=7g', args)
+        self.assertIn('--network=none', args)
+        self.assertIn('--read-only', args)
+        self.assertIn('fpgatool-nix:/nix:rw,nocopy', args)
+        self.assertIn('--memory=4g', nx.container_command('test', 'image', 30, 'true', profile='raster', readonly=True))
+        with self.assertRaisesRegex(ValueError, 'unknown Nix execution profile'):
+            nx.container_command('test', 'image', 30, 'true', profile='arbitrary')
+
+    def test_raster_profile_denies_insufficient_quota_before_writer(self):
+        phases = self.fake_phases('cold')
+        with self.assertRaisesRegex(ValueError, '8 GiB remaining'):
+            nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='raster')
+        self.assertEqual([p[0] for p in phases], ['outputs', 'cache'])
+
     def test_missing_wrong_and_changed_lease(self):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit(owner='f'*64)
@@ -89,19 +106,16 @@ class NixExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit()
 
-    def test_cap_and_free_reserve_boundaries(self):
-        cap = sp.load_policy()['retained_artifact_and_cache_budget_bytes']
-        self.lease = self.write_owner(retained_and_cache_bytes=cap-GB,
+    def test_reservation_and_free_reserve_boundaries(self):
+        self.lease = self.write_owner(retained_and_cache_bytes=200*GB,
                                       peak_bytes=GB, additional_retained_bytes=GB)
         self.admit()
-        with self.assertRaisesRegex(ValueError, 'budget exceeded|admitted'):
+        with self.assertRaisesRegex(ValueError, 'admitted'):
             self.admit(GB+1)
         self.free = 21*GB-1
-        with self.assertRaisesRegex(ValueError, 'budget exceeded|reserve|admitted'):
+        with self.assertRaisesRegex(ValueError, 'reserve|admitted'):
             self.admit()
-        self.lease = self.write_owner(retained_and_cache_bytes=70*GB,
-                                      host_available_bytes=21*GB, peak_bytes=GB,
-                                      additional_retained_bytes=GB)
+        self.lease = self.write_owner(host_available_bytes=21*GB)
         self.free = 21*GB
         self.admit()
         self.free -= 1
@@ -109,9 +123,13 @@ class NixExecutionTests(unittest.TestCase):
             self.admit()
 
     def test_whole_lease_must_be_admissible(self):
-        cap = sp.load_policy()['retained_artifact_and_cache_budget_bytes']
-        self.lease = self.write_owner(retained_and_cache_bytes=cap-GB)
-        with self.assertRaisesRegex(ValueError, 'budget exceeded'):
+        self.lease = self.write_owner(retained_and_cache_bytes=200*GB,
+                                      additional_retained_bytes=11*GB)
+        with self.assertRaisesRegex(ValueError, 'incomplete|inconsistent'):
+            self.admit(GB)
+        self.lease = self.write_owner(additional_retained_bytes=10*GB,
+                                      host_available_bytes=30*GB-1)
+        with self.assertRaisesRegex(ValueError, 'invalid peak budget|reserve'):
             self.admit(GB)
 
     def test_backing_replacement_is_not_same_store_boundary(self):
@@ -231,7 +249,7 @@ class NixExecutionTests(unittest.TestCase):
         self.mock('nix_execution.guest_available', return_value=50*GB)
         self.mock('nix_execution.machine', return_value=Mock())
         phases = []
-        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None):
+        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default"):
             check()
             phases.append((phase, readonly, args))
             text = {'outputs': OUT+'\n', 'cache': cache+'\n',

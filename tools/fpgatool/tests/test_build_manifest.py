@@ -19,6 +19,30 @@ import targets
 
 
 class ManifestTests(unittest.TestCase):
+    def test_nix_artifact_inventory_covers_nested_build_and_cache_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            attempt = object.__new__(manifest.Attempt)
+            attempt.directory = root
+            attempt.path = root/'build-manifest.json'
+            attempt.data = {'engine': 'nix'}
+            paths = ['nix/prepare/tools/fpgatool/build/runtime/top.py',
+                     'nix/prepare/cache/receipt.json', 'nix/elaborate/rtl/top.vhd',
+                     'legacy/cache/memo.json', 'legacy/build/private.py']
+            for name in paths:
+                path = root/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+            attempt.collect_artifacts()
+            self.assertEqual([row['path'] for row in attempt.data['artifacts']], sorted(paths[:3]))
+            attempt.data['engine'] = 'legacy'
+            attempt.collect_artifacts()
+            self.assertEqual([row['path'] for row in attempt.data['artifacts']], [paths[2]])
+            attempt.data['engine'] = 'nix'
+            (root/'nix/prepare/link').symlink_to('/etc/passwd')
+            with self.assertRaisesRegex(manifest.ManifestError, 'symlink in exported Nix'):
+                attempt.collect_artifacts()
+
     def test_source_identity_clean_dirty_ignored_and_symlink(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

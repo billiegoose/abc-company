@@ -1,17 +1,17 @@
 # Shared FPGA storage and retention
 
-Effective 2026-12-01. Applies to every ABC Company worktree, agent, FPGA backend and shared build environment on the designated host. Extends commit `122923b` and the task 1 shared resource procedure. No deletion or hardware operation is authorized by this policy.
+Effective 2026-12-01; capacity limits revised by the operator on 2026-12-09. Applies to every ABC Company worktree, agent, FPGA backend and shared build environment on the designated host. Extends commit `122923b` and the task 1 shared resource procedure. No deletion or hardware operation is authorized by this policy.
 
 [Storage configuration](../storage-policy.json) defines the limits and initial protected-path registry. [Host inventory](../../../docs/engineering/fpga-storage-inventory-2026-12-01.md) records measured allocations. `storage_policy.py` provides a pure admission decision. Until integrated into the supported build commands, enforcement remains the mandatory cooperative procedure in `docs/engineering/yardmaster-shared-resources.md`; the helper does not acquire locks, scan storage, supervise builds or delete files.
 
 ## Limits and accounting
 
-- One combined **110,366,486,528-byte provisional retained FPGA artifact and reusable cache cap**, across all worktrees, shared storage, backends and guests. The operator revised the original 40 GB total limit on December 1: use the fixed measured baseline of 70,366,486,528 bytes plus a 40,000,000,000-byte additional allowance.
-- Independent **20,000,000,000-byte minimum actual host free-space reserve**, throughout every operation. Check each affected host backing filesystem and guest capacity. Do not sum guest and host free space or treat worktrees as independent capacity pools.
+- No fixed aggregate retained FPGA artifact and reusable cache ceiling. The operator superseded the December 1 fixed baseline-plus-allowance cap on December 9. Continue recording complete retained/cache usage, protected evidence, and separate bounded peak and retained growth for each operation.
+- Mandatory **20,000,000,000-byte minimum actual host free-space reserve**, throughout every operation. Check each affected host backing filesystem and guest capacity. Do not sum guest and host free space or treat worktrees as independent capacity pools.
 
 Use allocated KiB from `du -sk`, available KiB from `df -k`, multiplied by 1024. Count proven shared underlying objects once; conservatively charge uncertain duplication, including APFS clones. Guest usage partitions the host VM allocation for classification; do not add the entire backing image again to its contents. Sparse virtual disk capacity is not physical free space. Do not credit predicted reclamation until actual measurements confirm it; guest deletion and APFS snapshots may prevent immediate physical reclamation.
 
-| Class | Combined retention cap | Disposition |
+| Class | Retention accounting | Disposition |
 | --- | --- | --- |
 | Definitive qualification and protected historical evidence | Included | No automatic eviction. |
 | Ordinary successful attempts and retained failure diagnostics | Included | Bounded retention after owner release. |
@@ -20,7 +20,7 @@ Use allocated KiB from `du -sk`, available KiB from `df -k`, multiplied by 1024.
 | Source worktrees, Git, source handoff archives, installed toolchains/images, VM OS and installed Vivado | Excluded except contained FPGA artifacts/caches | All allocations and growth still affect host reserve. |
 | Unknown or mixed historical output | Conservatively charge potentially eligible bytes | Hold from eviction until classified; deny admission if no safe bound. |
 
-For the provisional accounting method, charge the complete allocated Podman backing store once, plus host Nix store/cache and repository generated outputs across all worktrees, as in Task 2's fixed baseline. These conservative charges include mixed infrastructure that may later be shown to fall outside the ordinary retention categories. Do not also charge the guest volume, image layers or container writable layers inside the measured backing store. Use the same scope for subsequent measurements, including newly created worktree output and new shared FPGA storage. Charge any other attributable or unidentified FPGA allocation not already covered. Do not infer that everything within a charged root is evictable. Refining classification may reduce measured usage, but does not automatically reset the fixed baseline or raise the cap. A changed baseline or accounting scope requires a documented reconciliation with the operator and active owners under the shared capacity lease; any change to the configured baseline/cap requires explicit operator approval.
+For the provisional accounting method, charge the complete allocated Podman backing store once, plus host Nix store/cache and repository generated outputs across all worktrees, as in Task 2's historical inventory. These conservative charges include mixed infrastructure that may later be shown to fall outside the ordinary retention categories. Do not also charge the guest volume, image layers or container writable layers inside the measured backing store. Use the same scope for subsequent measurements, including newly created worktree output and new shared FPGA storage. Charge any other attributable or unidentified FPGA allocation not already covered. Do not infer that everything within a charged root is evictable. Refining classification may reduce measured usage, but does not create physical free space. Changes in accounting scope require documented reconciliation under the shared capacity lease. Any change to the physical reserve requires explicit operator approval.
 
 Classification is by purpose, not file extension, age or Git ignore status. Identify actual installed Nix closures from roots and dependency closure; do not exempt the entire Nix store. Extra reusable derivations and downloaded source/build caches count. Installed container image layers are infrastructure; reusable orphaned build caches count. Inspect stopped writable layers before classification. Retained installers are caches; transient installer downloads require peak reservations. An exact model or cache needed by protected evidence is protected and counted only once.
 
@@ -50,7 +50,7 @@ Acquire the existing atomic `mkdir` capacity lease at `$HOME/.yardmaster/resourc
 
 Record owner/thread, worktree, acquisition UTC, purpose, release condition, inventory time, protected bytes, aggregate retained/cache bytes R, current host available bytes F, estimated peak additional physical bytes P and additional durable bytes D. Inventory all worktrees and external roots; measure under the lease. P includes simultaneous staging, output, downloads, decompression, test output, guest backing growth, copy/atomic-publish overlap, unavoidable concurrent allocation and safety margin. Use comparable attempts, measured phase sizes or installation requirements; final bitstream size is not a peak estimate. Unknown/unbounded growth denies admission.
 
-Admit only with complete accounting and exclusive ownership, nonnegative consistent estimates, R + D <= 110,366,486,528 and F - P >= 20,000,000,000. Check all affected backing volumes and guest capacity. Protected evidence exceeding the budget is an explicit operator conflict, never automatic deletion. Existing over-budget or low-free states deny expensive work even if D is zero. Do not credit planned cleanup; obtain approval, execute eligible cleanup under its own lease and remeasure first. No silent retry, backend change or machine switch.
+Admit only with complete accounting and exclusive ownership, nonnegative consistent estimates, D <= P, and F - P >= 20,000,000,000. There is no separate ceiling on R + D. Check all affected backing volumes and guest capacity. Existing protected evidence remains protected, irrespective of its aggregate size. Low free space denies expensive work even if D is zero. Do not credit planned cleanup; obtain approval, execute eligible cleanup under its own lease and remeasure first. No silent retry, backend change or machine switch.
 
 Recheck allocation/free space at phase boundaries and more often near limits. Stop safely before exceeding the reservation or threatening the reserve; obtain fresh admission before increasing the bound. Record failure diagnostics. On completion record actual retained bytes, peak observed growth, free space and evidence disposition; release only after children stop. The pure helper assumes real ownership and fresh totals supplied by its caller, not asserted by an unverified agent. Multiple filesystem checks remain the caller's responsibility.
 
@@ -64,7 +64,7 @@ Historical evidence deletion is distinct from cache eviction. Require explicit o
 
 Retire experiments by preserving source/unique findings and recording final outcome and owner release; only expire eligible attempts and caches. Retire backends by preserving exact pins, recipes and definitive results, including Asgard's independent backend, and checking all dependencies before reclaiming installed closures or VM images. Retire completed worktrees by verifying committed/archived source, transferring evidence custody with hash checks, updating registry references and releasing cache/active leases before authorized removal. Never remove the only copy of evidence or duplicate every cache for handoff.
 
-The original inventory exceeded the superseded 40 GB total cap. Task 2 subsequently established the operator-approved provisional fixed baseline; see the inventory addendum. The revised cap is not a rolling allowance and does not waive admission. Task 2 has a separately authorized single bounded HDL regression under the shared lease; this policy revision does not acquire that lease, admit another operation, authorize cleanup or alter the active reservation. Exact cache/install attribution remains incomplete, but conservative inclusive accounting can support bounded admissions when its coverage is established.
+Historical policy: the original 40 GB total cap was replaced by a fixed baseline plus 40 GB on December 1 (see the inventory addendum). On December 9 the operator removed the fixed aggregate ceiling in favor of the physical reserve and exclusive bounded operations. Historical evidence records retain the limits applicable at their time.
 
 ## Transparent netlist compression
 
@@ -164,8 +164,7 @@ quota plus 2 GiB of host writeback/termination headroom and 256 MiB of
 transcript/metadata allowance. It is **not** the logical VM disk capacity.
 Both the block and inode quota must have headroom; guest free space must cover
 the remaining quota and diagnostic margin. The adapter validates this bound
-against the operation, the entire matching lease, the original combined
-retained/cache cap and actual host free-space reserve before starting a writer.
+against the operation, the entire matching lease, the actual host free-space reserve before starting a writer.
 
 During writing, the host checks actual raw backing allocation and free space
 approximately once per second (without blocking on guest SSH). It preserves
@@ -180,13 +179,18 @@ storage failure or a write burst exceeding the stop margin can still violate
 physical capacity assumptions. Do not run concurrent writers, create snapshots
 or clones, resize the VM or change quota while an attempt is active.
 
-The operator may provision or adjust the existing store project quota under
-the shared capacity lease, with no active store writers. Verify project-tree
-coverage, block and inode limits and enforcement before realization. Set the
-quota to measured existing allocation plus the requested additional storage;
-never enlarge the configured combined cap or reduce the reserve. No second
-store or automatic GC is needed. A warm read-only probe does not need a quota;
-protected root registration does, because it writes the existing store.
+The operator may provision or adjust the existing store project quota under the shared capacity lease, with no active store writers. Verify project-tree coverage, block and inode limits and enforcement before realization. Size the hard quota from measured existing allocation plus requested headroom. Include the entire remaining quota and writer margin in subsequent cold-build reservations. A warm read-only probe does not need a quota; protected root registration does, because it writes the existing store. No second store or automatic GC is needed.
+
+For an explicit resize, acquire the exclusive capacity lease with `decision: maintenance-only`, the absolute current `workspace`, owner identity, purpose and release condition. Establish that all store writers have stopped, including out-of-band processes. Then run:
+
+```sh
+owner="$HOME/.yardmaster/resources/abc-company/build-capacity.lock/owner.txt"
+sha=$(shasum -a 256 "$owner" | awk '{print $1}')
+python3 tools/fpgatool/nix_quota.py --capacity-owner-sha256 "$sha" \
+  --additional-bytes 10737418240 --additional-inodes 65536
+```
+
+The example provides 10 GiB of headroom, not an additional 10 GiB on top of the previous hard limit. Select a smaller headroom for a smaller build reservation. The command verifies the matching maintenance lease, scratch exclusion, running rootless Podman machine, quiescence, backing filesystem and snapshots, project coverage, physical and guest capacity, and exact resulting hard limits. It refuses to reduce the physical reserve. If verification fails after a quota change, reconcile the actual state before releasing the lease. After successful maintenance, release that lease and acquire a fresh measured build reservation. Existing worktrees must adopt the revised policy before relying on removal of the old aggregate cap.
 
 ### Live capacity qualification (December 7, 2026)
 
