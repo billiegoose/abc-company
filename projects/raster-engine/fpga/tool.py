@@ -124,6 +124,12 @@ def stage(action):
     # Separate simulation and synthesis copies: one command must not replace
     # imported source files while the other compiler is reading them.
     directory = tool_root/'build/raster-engine-source'/action
+    stage_sources(directory)
+    return tool_root, directory
+
+
+def stage_sources(directory):
+    """Populate an explicit destination from this project's source assets."""
     package = directory/'fpga'
     package.mkdir(parents=True, exist_ok=True)
     fonts = directory/'fonts'
@@ -138,7 +144,11 @@ def stage(action):
         shutil.copy2(source, directory/source.name)
     digest=hashlib.sha256()
     for source in sorted((ROOT/'fpga').glob('*.py')):
-        shutil.copy2(source, package/source.name)
+        destination = package/source.name
+        shutil.copy2(source, destination)
+        # Nix source files are read-only; staged firmware is a writable copy
+        # that the canonical overlay may replace. Never change the input.
+        destination.chmod(destination.stat().st_mode | 0o200)
         if source.name in HARDWARE_SOURCES:
             digest.update(source.name.encode()+source.read_bytes())
     setup = ('import sys\nfrom pathlib import Path\n'
@@ -155,7 +165,6 @@ def stage(action):
                              ('raster_demand.py', 'demand_top'),
                              ('raster_demand_boot_capture.py', 'demand_boot_capture')]:
         (directory/filename).write_text(setup+f'from fpga.{module} import *\n# source: {digest.hexdigest()}\n')
-    return tool_root, directory
 
 
 def build_scene(tool_root, directory, target='raster_scene'):

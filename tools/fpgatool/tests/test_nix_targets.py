@@ -27,6 +27,84 @@ class NixTargets(unittest.TestCase):
         import tomllib
         cls.raw = tomllib.loads(cls.recipe.path.read_text())
 
+    @unittest.skipUnless(shutil.which('nix'), 'requires local NAR hashing')
+    def test_corrected_timing_database_replay_rejects_missing_modified_and_invalid_evidence(self):
+        import copy
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)/'nix'
+            db = root/nx.TIMING_DB
+            db.mkdir(parents=True)
+            binary = db/nx.DB_BINARY
+            audit = db/nx.DB_AUDIT
+            binary.write_bytes(b'corrected database')
+            valid = {'original': {'variants': 4, 'arcs': 936, 'invalid_arcs': 1,
+                                  'invalid_pins': [['clock', 'invalid']]},
+                     'corrected': {'variants': 4, 'arcs': 1512, 'invalid_arcs': 0,
+                                   'invalid_pins': []}}
+            audit.write_text(json.dumps(valid))
+            row = {'drv': '/nix/store/db.drv', 'output': '/nix/store/db'}
+            graph = {nx.TIMING_DB: row, 'route': {'drv': '/nix/store/route.drv',
+                                                  'output': '/nix/store/route'}}
+            route = {'options': {'timingModel': 'rfv2-corrected'},
+                     'tools': {'chipdb': row['output'], 'chipdbName': nx.DB_ALIAS}}
+            def fingerprint():
+                with tempfile.TemporaryDirectory() as t:
+                    d = Path(t)
+                    shutil.copyfile(binary, d/nx.DB_BINARY)
+                    shutil.copyfile(audit, d/nx.DB_AUDIT)
+                    (d/nx.DB_ALIAS).symlink_to(nx.DB_BINARY)
+                    return nx.nar_hash(d)
+            closure = {row['drv']: {'narHash': 'drv-hash', 'narSize': 1},
+                       row['output']: {'deriver': row['drv'], 'narHash': fingerprint(), 'narSize': 1},
+                       graph['route']['drv']: {'references': [row['drv']]}}
+            def replay():
+                return nx.verify_timing_database(root, graph, closure, route)
+            evidence = replay()
+            self.assertEqual(evidence['output'], row['output'])
+            self.assertEqual(evidence['narHash'], closure[row['output']]['narHash'])
+            self.assertEqual([r['path'] for r in evidence['files']],
+                             ['nix/timing-database/'+nx.DB_BINARY, 'nix/timing-database/'+nx.DB_AUDIT])
+            original = audit.read_bytes()
+            original_nar = closure[row['output']]['narHash']
+            for missing in (binary, audit):
+                content = missing.read_bytes()
+                missing.unlink()
+                with self.assertRaisesRegex(recipes.RecipeError, 'incomplete corrected timing database'):
+                    replay()
+                missing.write_bytes(content)
+            audit.write_bytes(original+b'\n')
+            with self.assertRaisesRegex(recipes.RecipeError, 'NAR identity differs'):
+                replay()
+            audit.write_bytes(original)
+            binary.write_bytes(b'substituted binary')
+            with self.assertRaisesRegex(recipes.RecipeError, 'NAR identity differs'):
+                replay()
+            binary.write_bytes(b'corrected database')
+            for changes in ({'arcs': 0}, {'invalid_arcs': 1, 'invalid_pins': [['bad', 'pin']]},
+                            {'invalid_arcs': False}, {'variants': 0}, {'invalid_pins': [['bad', 'pin']]}):
+                with self.subTest(changes=changes):
+                    invalid = copy.deepcopy(valid)
+                    invalid['corrected'].update(changes)
+                    audit.write_text(json.dumps(invalid))
+                    closure[row['output']]['narHash'] = fingerprint()
+                    with self.assertRaisesRegex(recipes.RecipeError, 'invalid corrected timing audit'):
+                        replay()
+            audit.write_bytes(original)
+            closure[row['output']]['narHash'] = original_nar
+            route['tools']['chipdb'] = '/nix/store/substitute'
+            with self.assertRaisesRegex(recipes.RecipeError, 'route dependency differs'):
+                replay()
+            route['tools']['chipdb'] = row['output']
+            closure[graph['route']['drv']]['references'] = []
+            with self.assertRaisesRegex(recipes.RecipeError, 'route dependency differs'):
+                replay()
+            closure[graph['route']['drv']]['references'] = [row['drv']]
+            (db/nx.DB_ALIAS).symlink_to(nx.DB_BINARY)
+            with self.assertRaisesRegex(recipes.RecipeError, 'incomplete corrected timing database'):
+                replay()
+            (db/nx.DB_ALIAS).unlink()
+            self.assertEqual(replay(), evidence)
+
     def test_legacy_default_and_explicit_dispatch(self):
         self.assertEqual(tool.parser().parse_args(['targets']).engine, 'legacy')
         with patch.object(nx, 'discover', return_value=(self.registry, {})) as discover:
@@ -50,7 +128,7 @@ class NixTargets(unittest.TestCase):
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
             with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
-                nx.build(tool, argparse.Namespace(target='raster-engine', board='basys3'))
+                nx.build(tool, argparse.Namespace(target='fpgatool/led-chaser', board='basys3'))
             reserve.assert_not_called()
 
     def test_denied_or_failed_attempt_is_terminal_and_unique(self):

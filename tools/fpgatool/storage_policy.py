@@ -19,14 +19,12 @@ CONFIG = Path(__file__).with_name("storage-policy.json")
 
 def load_policy():
     policy = json.loads(CONFIG.read_text(encoding="utf-8"))
-    basis = policy["budget_basis"]
-    values = (basis["baseline_bytes"], basis["additional_allowance_bytes"],
-              policy["retained_artifact_and_cache_budget_bytes"],
-              policy["minimum_host_free_bytes"])
-    if any(type(value) is not int or value < 0 for value in values):
-        raise ValueError("invalid configured storage budget")
-    if values[0] + values[1] != values[2]:
-        raise ValueError("configured cap does not match fixed baseline plus allowance")
+    reserve = policy["minimum_host_free_bytes"]
+    if (type(reserve) is not int or reserve < 20_000_000_000
+            or policy["retained_artifact_and_cache_budget_bytes"] is not None
+            or policy["budget_basis"]["aggregate_retention_cap_enabled"] is not False
+            or policy["max_concurrent_disk_intensive_operations"] != 1):
+        raise ValueError("invalid configured storage policy")
     return policy
 
 
@@ -52,7 +50,6 @@ def admission_failure(capacity: Capacity) -> str | None:
     Never subtract an expected eviction or an unverified reclamation.
     """
     policy = load_policy()
-    budget = policy["retained_artifact_and_cache_budget_bytes"]
     reserve = policy["minimum_host_free_bytes"]
     numbers = (capacity.protected_bytes, capacity.retained_and_cache_bytes,
                capacity.host_available_bytes, capacity.peak_additional_bytes,
@@ -64,12 +61,8 @@ def admission_failure(capacity: Capacity) -> str | None:
         return "inconsistent byte accounting"
     if not capacity.lease_owned or capacity.other_disk_intensive_operation:
         return "shared capacity lease unavailable or another operation active"
-    if capacity.protected_bytes > budget:
-        return "protected evidence exceeds retained/cache budget; operator decision required"
     if not capacity.accounting_complete:
         return "incomplete host storage accounting; admission denied"
-    if capacity.retained_and_cache_bytes + capacity.additional_retained_bytes > budget:
-        return "retained/cache budget exceeded; no automatic evidence deletion"
     if capacity.host_available_bytes - capacity.peak_additional_bytes < reserve:
         return "host free-space reserve would be breached"
     return None

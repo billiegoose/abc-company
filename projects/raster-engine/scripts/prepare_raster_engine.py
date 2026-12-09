@@ -13,11 +13,15 @@ import sys
 PROJECT = Path(__file__).resolve().parents[1]
 HARDWARE = PROJECT / 'firmware'
 sys.path.insert(0, str(PROJECT))
-from fpga.tool import stage
+from fpga.tool import stage, stage_sources
 
 
 def prepare_firmware(name, build, font, *, rdc2, legacy=False, reserved=False):
     _, directory = stage(name)
+    return overlay_firmware(directory, build, font, rdc2=rdc2, legacy=legacy, reserved=reserved)
+
+
+def overlay_firmware(directory, build, font, *, rdc2, legacy=False, reserved=False):
     for path in sorted((HARDWARE/'fpga').glob('*.py')):
         shutil.copy2(path, directory/'fpga'/path.name)
     source = directory/'fpga/rounded_top.py'
@@ -41,6 +45,15 @@ def prepare_firmware(name, build, font, *, rdc2, legacy=False, reserved=False):
                      'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
                      'from fpga.rounded_top import *\n')
     return directory, entry
+
+
+def prepare_immutable(directory, metadata):
+    """Same runtime overlay, without checkout-local attempt discovery."""
+    stage_sources(directory)
+    _, entry = overlay_firmware(directory, metadata, None, rdc2=True)
+    (metadata / 'staged-vbi.json').write_text('{}\n')
+    (metadata / 'runtime-font.json').write_text('{"mode":"hot"}\n')
+    return entry
 
 
 def prepare_target(name, *, reserved=False):
