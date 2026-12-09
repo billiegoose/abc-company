@@ -10,6 +10,7 @@ let
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  kitchen-sink-composed = import ./kitchen-sink.nix { inherit pkgs packages; };
   video-timing = import ./video-timing.nix { inherit pkgs packages; };
   video-hdl = import ./video-hdl.nix { inherit pkgs packages; };
   video-contracts = pkgs.writeText "fpga-video-contracts-check" (builtins.toJSON (import ./video-contracts.nix { inherit (pkgs) lib; }));

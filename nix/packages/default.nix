@@ -8,5 +8,6 @@ let
     simulationShell = toolchain.devShells.${system}.simulation;
   });
   videoPackages = import ./video.nix { inherit pkgs packages; };
-in packages // { component--user-io = import ./user-io.nix { inherit pkgs; }; } // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; }) // (import ./machines.nix { inherit pkgs packages toolchain system; })
- // videoPackages // (import ./video-machines.nix { inherit pkgs packages toolchain system videoPackages; })
+  components = packages // { component--user-io = import ./user-io.nix { inherit pkgs; }; } // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; }) // (import ./machines.nix { inherit pkgs packages toolchain system; })
+ // videoPackages // (import ./video-machines.nix { inherit pkgs packages toolchain system videoPackages; });
+in components // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })

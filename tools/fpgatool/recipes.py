@@ -187,6 +187,7 @@ class Recipe:
     acceptance: Acceptance | None
     qualification: Qualification
     physical_tests: tuple[PhysicalTest, ...]
+    machine: str | None = None
 
 
 def parse_implementation(raw, backend):
@@ -354,17 +355,22 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
         fail('unsupported board/backend combination')
     if backend != 'fpgatool-openxc7' and board != 'basys3':
         fail(f'{backend} supports basys3 only')
-    design = table(data['design'], ('inputs',), ('entry', 'prepare'))
-    if ('entry' in design) == ('prepare' in design):
-        fail('design requires exactly one direct entry or preparation script')
+    design = table(data['design'], ('inputs',), ('entry', 'prepare', 'machine'))
+    if len(set(design) & {'entry', 'prepare', 'machine'}) != 1:
+        fail('design requires exactly one direct entry, preparation script or machine')
     inputs = unique(array(design['inputs'], lambda v: existing_path(workspace, v), nonempty=True))
     unique(tuple(item.resolve() for item in inputs))
     entry = None
     preparation = None
+    machine = None
     if 'entry' in design:
         entry = existing_path(workspace, design['entry'], file=True)
         if entry.suffix != '.py' or not any(entry.resolve().is_relative_to(p.resolve()) for p in inputs):
             fail('direct entry must be a Python source covered by design.inputs')
+    elif 'machine' in design:
+        machine = token(design['machine'])
+        if (target_id, machine, kind, board, backend) != ('fpgatool/kitchen-sink-composed', 'kitchen-sink-bars', 'board', 'basys3', 'fpgatool-openxc7'):
+            fail('unsupported machine target')
     else:
         prep = table(design['prepare'], ('script', 'generated_entry'))
         script = existing_path(workspace, prep['script'], file=True)
@@ -411,7 +417,7 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
         unique(array(qual.get('fixtures', []), lambda v: existing_path(workspace, v, file=True))),
         unique(array(qual.get('references', []), lambda v: existing_path(workspace, v, file=True))))
     return Recipe(1, target_id, aliases, owner, path, kind, classification, board, backend,
-                  entry, inputs, preparation, implementation, acceptance, qualification, physical_tests)
+                  entry, inputs, preparation, implementation, acceptance, qualification, physical_tests, machine)
 
 
 @dataclass(frozen=True)
