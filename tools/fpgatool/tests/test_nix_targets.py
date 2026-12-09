@@ -36,6 +36,29 @@ class NixTargets(unittest.TestCase):
                 build.assert_called_once_with(tool, args)
             discover.assert_called_once()
 
+    def test_composed_default_dispatch_and_reviewed_physical_profile(self):
+        import qualification_physical as physical
+        recipe = self.registry.resolve(nx.MACHINE_TARGET)
+        args = tool.parser().parse_args(['build', '--target', recipe.id])
+        with patch.object(nx, 'build', return_value=Path('composed.bit')) as build:
+            self.assertEqual(targets.build_target(tool, args), Path('composed.bit'))
+            build.assert_called_once_with(tool, args)
+        physical.validate_plan(tool, recipe, recipe.physical_tests, 'ABC', '/dev/cu.usbserial-ABC')
+        with self.assertRaisesRegex(physical.QualificationError, 'requires explicit FTDI'):
+            physical.validate_plan(tool, recipe, recipe.physical_tests, 'ABC', None)
+        from dataclasses import replace
+        for forged in (replace(recipe, machine='kitchen-sink-black'), replace(recipe, backend='fpgatool-vivado')):
+            with self.assertRaisesRegex(physical.QualificationError, 'profile differs'):
+                physical.validate_plan(tool, forged, forged.physical_tests, 'ABC', None)
+        with self.assertRaisesRegex(physical.QualificationError, 'unexpected flash'):
+            physical.validate_plan(tool, recipe, recipe.physical_tests, 'ABC', None, flash_register_authorization=physical.QUAD_ENABLE_SCOPE)
+
+    def test_composed_behavior_requires_bound_successful_build(self):
+        recipe = self.registry.resolve(nx.MACHINE_TARGET)
+        for data in (None, {}, {'status':'failed'}):
+            with self.assertRaisesRegex(recipes.RecipeError, 'verified Nix build'):
+                nx.composed_behavior(tool, recipe, data)
+
     def test_bundle_replay_does_not_write_source_tree(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp)

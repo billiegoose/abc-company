@@ -48,7 +48,7 @@ for variant,artifact,m in zip(('bars','black'),(bars,black),modules):
     assert len(instances)==2
     lock=' '.join('dut.\\'+n+' .acquired=1;' for n in instances)
     # Exercise the actual pin-level machine with every subsystem instantiated.
-    # A single production-rate frame exercises the integrated wiring.
+    # A single UART byte in a short digital clock-model window exercises integrated wiring; this is not a complete VGA frame.
     # The dedicated UART regression retains the complete malformed/back-to-back fixture.
     tb='''`timescale 1ns/1ps
 module tb;
@@ -88,7 +88,7 @@ initial begin
     payload = b"A"
     segments = [(1, f.DIVISOR)] + [(v, f.DIVISOR) for v in f.frame(payload[0])] + [(1, 12*f.DIVISOR)]
     tb+='\n'.join(f"hold(1'b{v},{n});" for v,n in segments)
-    tb+='\nif(h_edges<4 || lit==0 && '+('1' if variant=='bars' else '0')+') $fatal(1,"video not scanning");\n$display("VIDEO %0d %0d",h_edges,lit); $finish; end\nendmodule\n'
+    tb+='\nif(h_edges<4 || '+('lit==0' if variant=='bars' else 'lit!=0')+') $fatal(1,"video not scanning");\n$display("VIDEO %0d %0d",h_edges,lit); $finish; end\nendmodule\n'
     Path('tb.v').write_text(tb)
     subprocess.run(['iverilog','-g2012','-s','tb','-o','sim','tb.v',variant+'.v','mmcm.v',str(cells)],check=True)
     lines=subprocess.check_output(['vvp','sim'],text=True,timeout=240).splitlines()
