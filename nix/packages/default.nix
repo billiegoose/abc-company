@@ -12,3 +12,4 @@ let
  // videoPackages // (import ./video-machines.nix { inherit pkgs packages toolchain system videoPackages; });
 in components // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })
  // (import ./raster.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."raster-engine/runtime"; })
+ // (import ./user-io-machine.nix { inherit pkgs packages toolchain system components; recipe = fpgaTargets."fpgatool/led-chaser"; })
