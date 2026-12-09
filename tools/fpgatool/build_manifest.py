@@ -164,6 +164,8 @@ def resolved_recipe(recipe, workspace):
         return value
 
     data = asdict(recipe)
+    if data.get("machine") is None:
+        data.pop("machine", None)
     if data['implementation'] and data['implementation'].get('verify') is None:
         data['implementation'].pop('verify', None)
     return convert(data)

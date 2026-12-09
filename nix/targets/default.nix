@@ -16,6 +16,7 @@ in lib.evalTargets ([
   [ ./fpgatool/uart-echo.nix ]
   [ ./fpgatool/mouse-demo.nix ]
   [ ./fpgatool/kitchen-sink-demo.nix ]
+  [ ../../tools/fpgatool/targets/kitchen-sink-composed/target.nix ]
   [ ./fpgatool/fault-reporter-demo.nix ]
   [ ./fpgatool/uart-text-capture.nix ]
   [ ../../projects/raster-engine/fpga-targets/runtime/module.nix ]

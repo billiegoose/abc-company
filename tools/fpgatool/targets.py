@@ -48,6 +48,8 @@ def effective_options(recipe, tool):
         if impl.transforms:
             options.update(padding_names=list(impl.padding_names), padding_marked_names=list(impl.padding_marked_names),
                            padding_count=impl.padding_count, buffer_parity=impl.buffer_parity)
+    if recipe.machine is not None:
+        options.update(profile='linked-machine', machine=recipe.machine)
     return options
 
 
@@ -88,6 +90,9 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
+        if recipe.machine is not None:
+            from nix_targets import build
+            return build(tool, args)
         backend = getattr(args, 'backend', None)
         if backend == 'vivado' and recipe.backend == 'fpgatool-openxc7':
             other = next((item for item in registry.recipes if item.id == recipe.id + '-vivado'), None)

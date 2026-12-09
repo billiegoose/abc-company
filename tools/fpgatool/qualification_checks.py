@@ -421,7 +421,7 @@ def capture_metrics(directory):
         return {'size': list(frame.size), 'colors': len(frame.getcolors(maxcolors=1920*1080) or []), 'blank_colors': len(control.getcolors(maxcolors=1920*1080) or []), 'changed_pixels': changed}
 
 
-def validate_evidence(tool, recipe, check, directory, row, verify_file):
+def validate_evidence(tool, recipe, check, directory, row, verify_file, *, build=None):
     """Validate the same mandatory evidence at execution and every reuse."""
     import math
     from recipes import relative_path
@@ -432,7 +432,11 @@ def validate_evidence(tool, recipe, check, directory, row, verify_file):
     text = log.read_text(errors='replace')
     successful_transcript(text)
     common = {'kind','log','argv','status'}
-    if check in NATIVE and native_target_matches(recipe, check):
+    if check == 'kitchen-sink-composed' and recipe.id == 'fpgatool/kitchen-sink-composed':
+        from nix_targets import composed_behavior
+        require(row['kind'] == 'nix-hdl' and set(row)-common == {'proof'}, 'invalid composed behavior schema')
+        require(row['argv'] == ['nix', 'verify-retained-composed-behavior'] and row['proof'] == composed_behavior(tool, recipe, build) and json.loads(text) == row['proof'], 'composed behavioral evidence differs')
+    elif check in NATIVE and native_target_matches(recipe, check):
         require(row['kind'] == 'native' and set(row) - common == {'tests'}, 'incomplete native evidence schema')
         argv, _ = native_invocation(tool, recipe, check)
         require(row['argv'] == normalized_argv(tool, argv), 'native invocation differs from registered suite')
@@ -464,12 +468,20 @@ def validate_evidence(tool, recipe, check, directory, row, verify_file):
         raise QualificationError(f'unsupported behavioral check: {recipe.id}/{check}')
 
 
-def run_check(tool, recipe, check, directory):
+def run_check(tool, recipe, check, directory, *, build=None):
     root = tool.ROOT
     workspace = root.parent.parent
     raster = workspace/'projects/raster-engine'
     log = directory/(check+'.log')
-    if check in NATIVE:
+    if check == 'kitchen-sink-composed' and recipe.id == 'fpgatool/kitchen-sink-composed':
+        from nix_targets import composed_behavior
+        proof = composed_behavior(tool, recipe, build)
+        with log.open('x') as stream:
+            json.dump(proof, stream, sort_keys=True)
+            stream.write('\n')
+        argv = ['nix', 'verify-retained-composed-behavior']
+        result = {'kind':'nix-hdl', 'proof':proof}
+    elif check in NATIVE:
         argv, cwd = native_invocation(tool, recipe, check)
         result = {'kind': 'native', **unittest_evidence(execute(argv, cwd, log), native_ids(check))}
     elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
