@@ -113,10 +113,11 @@ def monitor_command(argv, log, check, *, seconds):
                 process.wait()
 
 
-def remove_container(name):
+def remove_container(name, *, quiet=False):
     # A capacity failure leaves a limited write margin. Skip the default
     # ten-second grace period so the guest writer stops promptly.
-    subprocess.run(['podman', 'rm', '--force', '--ignore', '--time=0', name], check=True, timeout=20)
+    subprocess.run(['podman', 'rm', '--force', '--ignore', '--time=0', name], check=True, timeout=20,
+                   **({'stdout': subprocess.DEVNULL} if quiet else {}))
 
 
 def podman_storage():

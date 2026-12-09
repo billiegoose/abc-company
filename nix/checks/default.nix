@@ -38,6 +38,7 @@ in rec {
           canonical = packages."fpgatool--kitchen-sink-composed${if suffix == "" then "--bitstream" else suffix}";
       in legacy.drvPath == canonical.drvPath && legacy.outPath == canonical.outPath
     ) [ "" "--map" "--route" "--accept" "--bitstream" ];
+    assert import ./strict-additive.nix { inherit (pkgs) lib; };
     assert import ./raster-graph.nix { inherit pkgs packages; recipe = fpgaTargets."raster-engine/runtime"; };
     assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
