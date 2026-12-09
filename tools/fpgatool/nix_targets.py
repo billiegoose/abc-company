@@ -473,9 +473,9 @@ def build(tool, args):
         def evaluate():
             if before['dirty']:
                 raise RecipeError('Nix named builds currently require a clean tracked worktree')
-            from storage_reclaim import preflight
+            from storage_reclaim import prepare_admission
             if isinstance(getattr(args, 'capacity_owner_sha256', None), str) and type(getattr(args, 'peak_bytes', None)) is int:
-                preflight(workspace, args.capacity_owner_sha256, args.peak_bytes)
+                args.capacity_owner_sha256 = prepare_admission(workspace, args.capacity_owner_sha256, args.peak_bytes)
             admission = Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None))
             admission.begin()
             return admission, graph(workspace, recipe.id)

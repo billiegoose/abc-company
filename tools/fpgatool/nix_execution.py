@@ -375,6 +375,8 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
         raise ValueError('expected a derivation and a bounded duration (2–3600 seconds)')
     workspace = workspace.resolve(strict=True)
     if admission is None:
+        from storage_reclaim import prepare_admission
+        owner=prepare_admission(workspace,owner,peak)
         admission = Admission(workspace, owner, peak)
     elif (admission.workspace.resolve() != workspace or admission.reservation.owner_sha256 != owner
           or admission.peak != peak):

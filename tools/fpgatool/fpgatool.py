@@ -838,8 +838,8 @@ def main() -> int:
         p.error('the Nix target owns its backend; omit --backend')
     if args.peak_bytes is not None and not (args.engine == 'nix' and args.command == 'build'):
         p.error('--peak-bytes requires a Nix named build')
-    if args.capacity_owner_sha256 is not None and not (args.command == 'build' and args.target):
-        p.error('--capacity-owner-sha256 requires a named build')
+    if args.capacity_owner_sha256 is not None and not ((args.command == 'build' and args.target) or (args.command == 'sim' and args.sim_backend=='hdl')):
+        p.error('--capacity-owner-sha256 requires a named build or HDL simulation')
     if args.backend is not None and args.command != "build":
         p.error("--backend requires build")
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):

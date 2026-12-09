@@ -94,7 +94,8 @@ class Lifecycle(unittest.TestCase):
 
     def test_preflight_uses_measured_free(self):
         a=self.make('a')
-        with self.assertRaisesRegex(ValueError,'actual free space remains insufficient'):r.preflight(self.workspace,self.digest,21_000_000_000)
+        with patch.object(r,'clean_retired'),patch.object(r,'guest_maintenance'),patch.object(r,'native_store_reclaim'):
+            with self.assertRaisesRegex(ValueError,'actual free space remains insufficient'):r.preflight(self.workspace,self.digest,21_000_000_000)
         self.assertTrue((a/'reclamation.json').is_file())
 
     def test_native_gc_selection_never_expands_release(self):
@@ -117,6 +118,99 @@ class Lifecycle(unittest.TestCase):
         with patch.object(r,'worktrees',return_value=[other]),patch.object(r,'retired_worktree',side_effect=ValueError('active owner')),patch.object(r,'plan') as plan:
             result=r.clean_retired(self.workspace,r.sha(self.owner),pressure=True)
         plan.assert_not_called();self.assertEqual(result['reclaimed'],[]);self.assertIn('active owner',result['held'][0]['reason'])
+
+
+    def test_incomplete_protected_registration_denies_native_release(self):
+        root=self.home/'evidence';root.mkdir();directory=root/('a'*32);directory.mkdir()
+        record={'schema':1,'retention':'protected','status':'passed','cleanup':'verified-absent','attempt_id':directory.name,'derivation':'/nix/store/'+'b'*32+'-example.drv','outputs':['/nix/store/'+'c'*32+'-example']}
+        (directory/'attempt.json').write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError,'protected evidence unresolved'):r.protected_inventory(root)
+        (directory/'attempt.json').unlink()
+        with self.assertRaisesRegex(ValueError,'protected evidence unresolved'):r.protected_inventory(root)
+        directory.rmdir();self.assertEqual(r.protected_inventory(root),(set(),{},set()))
+        (root/'unknown-archive').mkdir()
+        with self.assertRaisesRegex(ValueError,'unmigrated'):r.protected_inventory(root)
+
+    def test_admitted_preflight_reclaims_project_before_denial(self):
+        from unittest.mock import Mock
+        self.make('a');measured=[40_000_000_000]
+        def recover(*args,**kwargs):measured[0]=43_000_000_000;return {'recovered':True}
+        with patch.object(r,'free',side_effect=lambda:measured[0]),patch.object(r,'clean_retired',return_value={}) as retired,patch.object(r,'guest_maintenance',side_effect=recover) as guest,patch.object(r,'native_store_reclaim') as native:
+            r.preflight(self.workspace,self.digest,21_000_000_000)
+        retired.assert_called_once();guest.assert_called_once();native.assert_not_called()
+
+    def test_complete_container_log_export_and_oversize(self):
+        import subprocess,sys
+        original=subprocess.Popen
+        path=self.home/'complete.log'
+        def process(args,**kwargs):
+            self.assertEqual(args,['podman','logs','abc'])
+            return original([sys.executable,'-c','import sys; sys.stdout.buffer.write(b"early\\n"+b"x\\n"*2000)'],**kwargs)
+        with patch.object(r.subprocess,'Popen',side_effect=process):
+            r.export_container_log('abc',path,limit=10000)
+            self.assertTrue(path.read_bytes().startswith(b'early\n'));self.assertGreater(len(path.read_bytes().splitlines()),1000)
+            with self.assertRaisesRegex(ValueError,'exceeds'):r.export_container_log('abc',self.home/'large.log',limit=100)
+        def stalled(args,**kwargs):return original([sys.executable,'-c','import time; time.sleep(30)'],**kwargs)
+        with patch.object(r.subprocess,'Popen',side_effect=stalled):
+            with self.assertRaisesRegex(ValueError,'timed out'):r.export_container_log('abc',self.home/'stalled.log',seconds=.05)
+
+    def test_vivado_generated_checkpoints_and_openxc7_frames(self):
+        a=self.make('a',options={'backend':'fpgatool-vivado'})
+        manifest=a/'build-manifest.json';record=r.read(manifest)
+        for name in ('synth.dcp','placed.dcp','pipelinec/top/top_abcdef.dcp','nix/pack/top.frames','timing.rpt','external.dcp','vivado-inputs/hdl-0001.vhd'):
+            p=a/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
+            record['artifacts'].append({'path':name,'bytes':p.stat().st_size,'sha256':r.sha(p)})
+        manifest.write_text(json.dumps(record));receipt=r.compact(a)
+        self.assertEqual(receipt['schema'],2)
+        for name in ('synth.dcp','placed.dcp','pipelinec/top/top_abcdef.dcp','nix/pack/top.frames'):self.assertFalse((a/name).exists())
+        for name in ('timing.rpt','external.dcp','vivado-inputs/hdl-0001.vhd','design.bit'):self.assertTrue((a/name).is_file())
+
+    def test_zero_bulk_does_not_claim_reclamation(self):
+        a=self.make('a');m=a/'build-manifest.json';record=r.read(m);record['artifacts']=[row for row in record['artifacts'] if not r.bulk(row['path'])];m.write_text(json.dumps(record))
+        self.assertEqual(r.plan(self.workspace,pressure=True),[])
+        with self.assertRaisesRegex(ValueError,'no classified'):r.compact(a)
+        self.assertFalse((a/'reclamation.json').exists())
+
+
+    def test_additional_retired_graph_still_holds_historical_output(self):
+        output='/nix/store/'+'a'*32+'-stage'
+        original=self.make('original',nix={'graph':{'map':{'output':output}}})
+        additional=self.make('additional',nix={'graph':{'map':{'output':output}}})
+        archive=self.home/'.local/share/abc-company/fpga/evidence/nix/raster-runtime-61-e9393b9';archive.mkdir(parents=True)
+        manifest=original/'build-manifest.json';relative=manifest.relative_to(self.workspace/'tools/fpgatool');copy=archive/relative;copy.parent.mkdir(parents=True);copy.write_bytes(manifest.read_bytes())
+        (archive/'inventory.json').write_text(json.dumps({'original_build_manifest':str(manifest),'source_workspace':str(self.workspace)}))
+        with patch.object(r,'worktrees',return_value=[self.workspace]):
+            held,released=r.worktree_store_inventory(self.workspace,{str(manifest):{output}})
+        self.assertIn(output,held);self.assertIn(output,released)
+        self.assertEqual(r.store_candidates(released,[output],held),[])
+
+    def test_terminal_direct_execution_without_historical_archive(self):
+        output='/nix/store/'+'a'*32+'-output';drv='/nix/store/'+'b'*32+'-output.drv'
+        d=self.workspace/r.BUILD/'nix-attempts'/('c'*32);d.mkdir(parents=True)
+        c=d/'closure.log';c.write_text(json.dumps({path:{'narHash':'sha256-test','narSize':1,'references':[]} for path in (output,drv)}))
+        record=dict(workspace=str(self.workspace),retention='ordinary',attempt_id=d.name,status='passed',cleanup='verified-absent',closure_sha256=r.sha(c),closure_paths=[output,drv],outputs=[output],derivation=drv)
+        (d/'attempt.json').write_text(json.dumps(record))
+        held,released=r.direct_execution_inventory(self.workspace,True,pressure=True)
+        self.assertEqual(released,{output});self.assertIn(drv,held);self.assertNotIn(output,held)
+        held,released=r.direct_execution_inventory(self.workspace,False,pressure=True)
+        self.assertFalse(released);self.assertIn(output,held)
+
+    def test_failed_qualification_no_longer_holds_generated_tree(self):
+        a=self.make('old',9);q=self.workspace/r.BUILD/'qualification/basys3/q/qualification.json';q.parent.mkdir(parents=True)
+        record={'finished_at':self.now.isoformat(),'build':{'manifest_location':str(a/'build-manifest.json')},'behavioral':{'status':'failed'},'physical':{'status':'pending','tests':{}}}
+        q.write_text(json.dumps(record));self.assertEqual(r.plan(self.workspace,now=self.now),[a])
+        r.compact(a);self.assertTrue(q.is_file());self.assertTrue((a/'design.bit').is_file())
+
+
+    def test_maintenance_transition_remeasures_and_updates_owner_identity(self):
+        backing=self.home/'guest.raw';backing.write_bytes(b'x'*4096)
+        old={'workspace':str(self.workspace),'decision':'maintenance-only','peak_bytes':21_000_000_000,'additional_retained_bytes':1_000_000,'protected_bytes':0,'retained_and_cache_bytes':1_000_000,'accounting_complete':True,'podman_includes_guest_nix':True,'podman_backing_path':str(backing)}
+        self.owner.write_text(json.dumps(old));digest=r.sha(self.owner);available=[40_000_000_000]
+        def recover(*args,**kwargs):available[0]=44_000_000_000;return []
+        with patch.object(r,'free',side_effect=lambda:available[0]),patch.object(r,'preflight',side_effect=recover),patch('vivado_backend.podman_storage',return_value=(None,backing)):
+            new=r.admit(self.workspace,digest,21_000_000_000)
+        self.assertNotEqual(new,digest);self.assertEqual(r.sha(self.owner),new);record=r.read(self.owner);self.assertEqual(record['host_available_bytes'],44_000_000_000);self.assertEqual(record['decision'],'admitted')
+        self.assertEqual(sp.build_reservation(self.workspace,new).peak_bytes,21_000_000_000)
 
 
 if __name__=='__main__':unittest.main()

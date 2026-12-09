@@ -331,7 +331,19 @@ def simulate(args, source, pipelinec):
     if not args.no_open:
         tool.require_tool('ffplay')
     try:
-        binary = build(source, pipelinec)
-        launch(binary, args, tool.build_dir(args.board, source) / 'sim')
-    except OSError as exc:
+        from storage_policy import build_reservation,read_capacity_owner
+        from storage_reclaim import prepare_admission,reclaim_attempts
+        import json
+        workspace=tool.ROOT.parent.parent
+        raw,owner=read_capacity_owner(getattr(args,'capacity_owner_sha256',None))
+        peak=json.loads(raw)['peak_bytes']
+        owner=prepare_admission(workspace,owner,peak)
+        reservation=build_reservation(workspace,owner)
+        with reservation.lock_scratch():
+            reservation.check_scratch(tool.ROOT,0)
+            binary = build(source, pipelinec)
+            launch(binary, args, tool.build_dir(args.board, source) / 'sim')
+            reservation.check_scratch(tool.ROOT,0)
+        reclaim_attempts(workspace,owner)
+    except (OSError,ValueError) as exc:
         raise tool.FPGAToolError(str(exc)) from exc
