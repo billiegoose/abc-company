@@ -304,6 +304,22 @@ class RecipeTests(unittest.TestCase):
                         recipes.read_recipe(path, recipes.WORKSPACE, 'raster-engine', 'runtime',
                                             recipes.WORKSPACE/'projects/raster-engine')
 
+    def test_kitchen_sink_cutover_remains_blocked_without_definitive_qualification(self):
+        # #72 closed the composition milestone, not the T25 promotion gate.
+        # Replace this pre-cutover assertion only alongside definitive promotion
+        # evidence and the intentional compatibility alias transition in #73.
+        registry = recipes.discover_recipes()
+        legacy = registry.resolve('fpgatool/kitchen-sink-demo')
+        composed = registry.resolve('fpgatool/kitchen-sink-composed')
+        self.assertEqual(legacy.id, 'fpgatool/kitchen-sink-demo')
+        self.assertEqual(legacy.entry, recipes.WORKSPACE/'tools/fpgatool/examples/kitchen_sink_demo.py')
+        self.assertIsNone(legacy.machine)
+        self.assertEqual(composed.id, 'fpgatool/kitchen-sink-composed')
+        self.assertEqual(composed.machine, 'kitchen-sink-bars')
+        self.assertIsNone(composed.entry)
+        self.assertNotIn(legacy.id, composed.aliases)
+        self.assertNotEqual(legacy.path, composed.path)
+
     def test_checked_in_recipes_preserve_production_contract(self):
         registry = recipes.discover_recipes()
         raster = registry.resolve('raster-engine')
