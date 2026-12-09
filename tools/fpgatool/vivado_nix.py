@@ -58,6 +58,9 @@ def graph(workspace, recipe, receipt):
         raise ValueError('invalid Vivado Nix environment identity')
     if raw['recipeSha256'] != digest(recipe) or raw['privateInputSha256'] != receipt['sha256'] or set(raw['stages']) != set(STAGES):
         raise ValueError('invalid evaluated Vivado graph')
+    expected_seconds = 1200 if recipe['implementation']['synthesis'] == 'auto-pipelined' else 600
+    if raw['batchSeconds'] != expected_seconds or ('identity' in receipt and receipt['identity']['execution']['batch_seconds'] != expected_seconds):
+        raise ValueError('private receipt does not match evaluated batch duration')
     return dict(raw, environment=env)
 
 
@@ -255,7 +258,7 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
         # Preserve the actual receipt, not any proprietary installation bytes.
         write(root/'nix/private-input.json',receipt)
         (root/'nix/private-input.json').chmod(0o600)
-        guest = VivadoContainer(guarded,root,podman_storage(),bounded=True)
+        guest = VivadoContainer(guarded,root,podman_storage(),bounded=True,batch_seconds=plan['batchSeconds'])
         with verified_session(guest,receipt_file) as verified:
             if verified != receipt: raise ValueError('private input changed after graph evaluation')
             attempt.data['toolchain']['vivado_private_input'] = verified['sha256']
