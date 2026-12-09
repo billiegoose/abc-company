@@ -181,7 +181,8 @@ start a container, write Python bytecode caches, or touch the FPGA.
 
 Basys 3 OpenXC7 Blink and raster runtime have Nix package graphs. Raster runtime
 adds explicit preparation and a bounded larger execution profile; its cold
-realization and behavioral qualification remain pending capacity admission. See
+realization, implementation acceptance and behavioral software qualification
+have passed independent replay. Physical qualification remains pending. See
 [nix-raster-runtime.md](nix-raster-runtime.md). Other Nix named builds fail
 explicitly; their legacy commands remain available.
 The Nix build requires a clean tracked checkout and an operator-held capacity

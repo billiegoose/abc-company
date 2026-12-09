@@ -16,10 +16,18 @@ STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
 EXPORT_BYTES = 64 * 1024**2
 RASTER_EXPORT_BYTES = 4 * 1024**3
 RASTER = 'raster-engine/runtime'
+TIMING_DB = 'timing-database'
+DB_BINARY = 'chipdb-xc7a50t.bin'
+DB_ALIAS = 'xc7a35tcpg236.bin'
+DB_AUDIT = 'timing-audit.json'
 SUPPORTED = frozenset({'fpgatool/blink', RASTER})
 
 def stages_for(target):
     return (('prepare',) + STAGES) if target == RASTER else STAGES
+
+def evidence_stages(target):
+    return stages_for(target) + ((TIMING_DB,) if target == RASTER else ())
+
 
 def entry_for(raw):
     design = raw['design']
@@ -107,11 +115,13 @@ def graph(workspace, target='fpgatool/blink'):
     prefix = target.replace('/', '--')
     attrs = ' '.join(f'{stage} = p.{prefix}' + ('' if stage == 'pack' else '--'+stage) + ';'
                      for stage in stages_for(target))
+    if target == RASTER:
+        attrs += f' {TIMING_DB} = p.{prefix}--route.timingDatabase.chipdb;'
     expr = 'p: builtins.mapAttrs (_: v: { drv = v.drvPath; output = v.outPath; }) { '+attrs+' }'
     rows = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes',
         '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--no-update-lock-file',
         '--json', '--apply', expr, f'.#packages.{system}'], cwd=workspace, text=True, timeout=120))
-    if set(rows) != set(stages_for(target)):
+    if set(rows) != set(evidence_stages(target)):
         raise RecipeError('incomplete Nix target graph')
     for row in rows.values():
         if set(row) != {'drv', 'output'} or not store_path(row['drv']).endswith('.drv') or store_path(row['output']).endswith('.drv'):
@@ -139,7 +149,9 @@ def collect(workspace, directory, execution, graph_rows, admission):
         raise RecipeError('Nix execution workspace or capacity identity differs')
     if record['guest_mount'] != mount or record['derivation'] != graph_rows['pack']['drv'] or record['outputs'] != [graph_rows['pack']['output']]:
         raise RecipeError('Nix execution receipt differs from evaluated graph')
-    stages = (('prepare',) + STAGES) if 'prepare' in graph_rows else STAGES
+    stages = evidence_stages(RASTER if 'prepare' in graph_rows else 'fpgatool/blink')
+    if set(graph_rows) != set(stages):
+        raise RecipeError('incomplete Nix evidence graph')
     paths = [mount+'/store/'+Path(store_path(graph_rows[name]['output'])).name for name in stages]
     with reservation.lock_scratch():
         retained_check(admission, directory)
@@ -165,7 +177,19 @@ def collect(workspace, directory, execution, graph_rows, admission):
             retained_check(admission, directory, remaining)
             dest = directory/'nix'/name
             dest.mkdir(parents=True)
-            machine('rsync', '-rtp', '--chmod=u+rwX', '--checksum', '--omit-dir-times', '--', path+'/', str(dest)+'/', timeout=300 if name == 'map' and 'prepare' in graph_rows else 90)
+            if name == TIMING_DB:
+                # Retain regular files only. The expected device alias is
+                # reconstructed during NAR replay, not followed on the host.
+                import shlex
+                machine('bash', '-ec', 'cd '+shlex.quote(path)+'; '
+                        'test -L '+DB_ALIAS+'; test "$(readlink '+DB_ALIAS+')" = '+DB_BINARY+'; '
+                        'test -f '+DB_BINARY+'; test ! -L '+DB_BINARY+'; '
+                        'test -f '+DB_AUDIT+'; test ! -L '+DB_AUDIT+'; '
+                        'test "$(find . -mindepth 1 -maxdepth 1 -printf x | wc -c)" = 3')
+                machine('rsync', '-rtp', '--chmod=u+rwX', '--checksum', '--omit-dir-times', '--',
+                        path+'/'+DB_BINARY, path+'/'+DB_AUDIT, str(dest)+'/', timeout=90)
+            else:
+                machine('rsync', '-rtp', '--chmod=u+rwX', '--checksum', '--omit-dir-times', '--', path+'/', str(dest)+'/', timeout=300 if name == 'map' and 'prepare' in graph_rows else 90)
             remaining -= bound
             retained_check(admission, directory, remaining)
         for (src, dest), bound in zip(receipts, receipt_bounds):
@@ -175,6 +199,68 @@ def collect(workspace, directory, execution, graph_rows, admission):
             retained_check(admission, directory, remaining)
 
 
+def nar_hash(path):
+    return subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command',
+        'hash', 'path', '--type', 'sha256', '--sri', str(path)], text=True, timeout=300).strip()
+
+
+def verify_timing_database(root, graph_rows, closure, route):
+    """Bind the exact corrected database and audit to the evaluated route."""
+    try:
+        db = graph_rows[TIMING_DB]
+        route_drv = closure[graph_rows['route']['drv']]
+        info = closure[db['output']]
+        drv_info = closure[db['drv']]
+        if (route['options']['timingModel'] != 'rfv2-corrected'
+                or route['tools']['chipdb'] != db['output']
+                or route['tools']['chipdbName'] != DB_ALIAS
+                or db['drv'] not in route_drv['references']
+                or info['deriver'] != db['drv']
+                or not all(isinstance(i['narHash'], str) and i['narHash']
+                           and type(i['narSize']) is int and i['narSize'] > 0
+                           for i in (info, drv_info))):
+            raise RecipeError('corrected timing database route dependency differs')
+        directory = root/TIMING_DB
+        if (directory.is_symlink() or not directory.is_dir()
+                or {p.name for p in directory.iterdir()} != {DB_BINARY, DB_AUDIT}
+                or any(p.is_symlink() or not p.is_file() or not p.stat().st_size
+                       for p in directory.iterdir())):
+            raise RecipeError('incomplete corrected timing database evidence')
+        # NAR includes the exact relative alias and executable bits. Rebuild
+        # only this fixed layout with hardlinks, never an arbitrary symlink.
+        with tempfile.TemporaryDirectory(dir=root.parent) as temp:
+            reconstructed = Path(temp)
+            for name in (DB_BINARY, DB_AUDIT):
+                (reconstructed/name).hardlink_to(directory/name)
+            (reconstructed/DB_ALIAS).symlink_to(DB_BINARY)
+            if nar_hash(reconstructed) != info['narHash']:
+                raise RecipeError('corrected timing database NAR identity differs')
+        audit = json.loads((directory/DB_AUDIT).read_text())
+        if set(audit) != {'original', 'corrected'}:
+            raise RecipeError('invalid corrected timing audit')
+        for row in audit.values():
+            if (set(row) != {'variants', 'arcs', 'invalid_arcs', 'invalid_pins'}
+                    or any(type(row[k]) is not int for k in ('variants', 'arcs', 'invalid_arcs'))
+                    or row['variants'] <= 0 or row['arcs'] <= 0
+                    or not 0 <= row['invalid_arcs'] <= row['arcs']
+                    or not isinstance(row['invalid_pins'], list)
+                    or len(row['invalid_pins']) != row['invalid_arcs']
+                    or any(not isinstance(pair, list) or len(pair) != 2
+                           or any(not isinstance(pin, str) or not pin for pin in pair)
+                           for pair in row['invalid_pins'])):
+                raise RecipeError('invalid corrected timing audit')
+        if audit['corrected']['invalid_arcs'] != 0:
+            raise RecipeError('invalid corrected timing audit')
+        return {'model': 'rfv2-corrected', 'drv': db['drv'], 'output': db['output'],
+                'narHash': info['narHash'], 'narSize': info['narSize'],
+                'alias': {'path': DB_ALIAS, 'target': DB_BINARY},
+                'files': [file_identity(directory/name, root.parent) for name in (DB_BINARY, DB_AUDIT)]}
+    except (KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        if isinstance(exc, RecipeError):
+            raise
+        raise RecipeError('invalid corrected timing database evidence') from exc
+
+
 def verify(workspace, directory, recipe, raw, graph_rows, system, part):
     """Replay the existing stage ABI and native implementation gate on exported evidence."""
     from implementation import generic_route_acceptance, check_recipe_device
@@ -182,7 +268,7 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part):
     bundle = bundle_module(workspace)
     root = directory/'nix'
     read = bundle.load
-    if recipe.id not in SUPPORTED or set(graph_rows) != set(stages_for(recipe.id)):
+    if recipe.id not in SUPPORTED or set(graph_rows) != set(evidence_stages(recipe.id)):
         raise RecipeError('unsupported Nix implementation graph')
     record = read(root/'attempt.json'); closure = read(root/'closure.log')
     if (record['status'] != 'passed' or record['cleanup'] != 'verified-absent' or
@@ -208,6 +294,8 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part):
         manifests[name] = bundle.verify(root/name, name, part)
         if manifests[name]['system'] != system:
             raise RecipeError('Nix stage system mismatch')
+    if recipe.implementation.timing_model == 'rfv2-corrected':
+        verify_timing_database(root, graph_rows, closure, manifests['route'])
     for name, prior in [('map', 'elaborate'), ('route', 'map')]:
         if manifests[name]['inputs']['upstream'] != link(prior):
             raise RecipeError('Nix stage handoff mismatch')
@@ -318,6 +406,10 @@ def build(tool, args):
         compiler = json.loads((directory/'nix/elaborate/stage-manifest.json').read_text())['tools']['compilerIdentity']
         attempt.data['toolchain']['pipelinec_revision'] = compiler['rev']
         attempt.data['toolchain']['nix_compiler_identity'] = compiler
+        if recipe.implementation.timing_model == 'rfv2-corrected':
+            attempt.data['toolchain']['timing_database'] = verify_timing_database(
+                directory/'nix', rows, json.loads((directory/'nix/closure.log').read_text()),
+                json.loads((directory/'nix/route/stage-manifest.json').read_text()))
         attempt.data['implementation_acceptance'] = metrics
         result = directory/bit.name
         def publish():
@@ -372,6 +464,11 @@ def qualification_evidence(tool, recipe, manifest_path, manifest, verify_file):
         verify_file(root, row)
     metrics, exported = verify(workspace, root, recipe, nix['projection'], nix['graph'], nix['system'],
                                manifest['options']['device']['part'])
+    if recipe.implementation.timing_model == 'rfv2-corrected':
+        timing = verify_timing_database(root/'nix', nix['graph'], json.loads((root/'nix/closure.log').read_text()),
+                                        json.loads((root/'nix/route/stage-manifest.json').read_text()))
+        if manifest['toolchain'].get('timing_database') != timing:
+            raise RecipeError('corrected timing database fingerprint differs')
     bit = verify_file(root, manifest['bitstream'])
     if (metrics != manifest['implementation_acceptance'] or bit.name != exported.name or
             manifest['bitstream'] != inventory.get(bit.name) or sha256(bit) != sha256(exported)):
