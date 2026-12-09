@@ -364,15 +364,22 @@ def output_paths(log):
     return paths
 
 
-def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False):
+def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None):
     drv = store_path(drv)
     if not drv.endswith('.drv') or type(seconds) is not int or not 2 <= seconds <= 3600:
         raise ValueError('expected a derivation and a bounded duration (2–3600 seconds)')
     workspace = workspace.resolve(strict=True)
-    admission = Admission(workspace, owner, peak)
+    if admission is None:
+        admission = Admission(workspace, owner, peak)
+    elif (admission.workspace.resolve() != workspace or admission.reservation.owner_sha256 != owner
+          or admission.peak != peak):
+        raise ValueError('Nix execution admission identity differs')
     with admission.reservation.lock_scratch():
         require_no_unresolved_nix()
-        admission.begin()
+        if admission.initial is None:
+            admission.begin()
+        else:
+            admission.check()
         image, mount = provisioned_store()
         if guest_available('/var') < MARGIN:
             raise ValueError('insufficient guest storage for admitted operation')
