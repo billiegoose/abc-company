@@ -9,6 +9,10 @@ let
     files = uart.contract.sources ++ echo.contract.sources ++ [
       "tools/fpgatool/tests/uart_serial_fixture.py"
       "tools/fpgatool/tests/test_uart_components.py"
+      "tools/fpgatool/tests/test_uart_serial_fixture.py"
+      "tools/fpgatool/tests/test_peripheral_demos.py"
+      "tools/fpgatool/examples/hardware/uart.py"
+      "tools/fpgatool/qualification_physical.py"
     ];
   };
   rejects = d: !(builtins.tryEval (builtins.deepSeq d.drvPath true)).success;
@@ -20,6 +24,7 @@ in assert rejects wrongClock; assert rejects wrongProtocol;
  pkgs.runCommand "fpga-uart-components-check" { nativeBuildInputs = [ pkgs.python312 pkgs.yosys pkgs.iverilog packages.pipelinec-simulation-environment ]; } ''
   export PYPELINEC_CACHE_DIR="$TMPDIR/cache"
   export HOME="$TMPDIR"
+  python3 -B -m unittest discover -s "${nativeSource}/tools/fpgatool/tests" -p test_uart_serial_fixture.py -v
   pipelinec-python -B -c 'import sys, unittest; sys.path.insert(0, "${nativeSource}/tools/fpgatool/tests"); suite=unittest.defaultTestLoader.loadTestsFromName("test_uart_components"); result=unittest.TextTestRunner(verbosity=2).run(suite); sys.exit(not result.wasSuccessful() or result.testsRun != 2)'
   python3 -B ${./verify-uart.py} ${bridge}/link-machine.py ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v ${../../tools/fpgatool/tests/uart_serial_fixture.py} ${linked} ${uart} ${echo} "$out"
 ''

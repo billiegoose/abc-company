@@ -19,18 +19,23 @@ def stimulus(payload=PAYLOAD):
 
 
 def verify_echo(samples, payload=PAYLOAD):
+    """Consume every sample, requiring idle-high outside complete frames."""
+    assert samples and samples[0] == 1, 'TX must start idle-high'
     starts = []
-    i = 1
-    while i + 10 * DIVISOR <= len(samples):
-        if samples[i-1] == 1 and samples[i] == 0:
-            assert len(starts) < len(payload), 'unexpected extra frame'
-            expected = [level for level in frame(payload[len(starts)]) for _ in range(DIVISOR)]
-            assert samples[i:i+len(expected)] == expected, f'frame {len(starts)} has incorrect value or bit timing'
-            starts.append(i)
-            i += len(expected)
-        else:
+    i = 0
+    while i < len(samples):
+        if samples[i] == 1:
             i += 1
+            continue
+        assert samples[i] == 0, f'invalid TX level at cycle {i}'
+        assert len(starts) < len(payload), f'unexpected TX activity at cycle {i}'
+        expected = [level for level in frame(payload[len(starts)]) for _ in range(DIVISOR)]
+        assert i + len(expected) <= len(samples), f'incomplete frame at cycle {i}'
+        assert samples[i:i+len(expected)] == expected, f'frame {len(starts)} has incorrect value or bit timing'
+        starts.append(i)
+        i += len(expected)
     assert len(starts) == len(payload), (starts, payload)
     assert all(b-a == 10*DIVISOR+1 for a,b in zip(starts, starts[1:])), starts
-    assert samples[-DIVISOR:] == [1] * DIVISOR
+    end = starts[-1] + 10*DIVISOR if starts else 0
+    assert len(samples) - end >= DIVISOR, 'insufficient trailing idle observation'
     return starts

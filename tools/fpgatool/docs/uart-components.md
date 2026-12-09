@@ -73,3 +73,17 @@ The new subsystem has not been placed/routed, packed, programmed or physically
 qualified. The asynchronous synchronizer's physical placement and timing are
 not established by the structural or HDL checks. No legacy physical evidence
 is promoted to the new component implementation.
+
+### Round 1 qualification review
+
+The shared serial oracle now consumes every observation sample: initial TX
+must be idle-high, each expected frame must be complete and bit-exact, frame
+spacing is unchanged, and all remaining observations must be idle-high with
+at least one full bit period of trailing idle. The dependency-free oracle
+suite rejects startup-low traces, incomplete frames, extra trailing pulses,
+and incorrect gaps. It also checks the fixture constants against the original
+legacy and physical qualification source definitions without altering those
+sources. The maintained Nix check runs these eight oracle tests before the
+native and mapped HDL simulations. All fourteen host-side UART/oracle tests
+and the revised Nix qualification check passed. The component and linked
+netlist derivation identities remained unchanged.
