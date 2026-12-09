@@ -74,13 +74,16 @@ def stage_record(root, plan, stage, inputs, names):
     return sha256(path/'stage-manifest.json')
 
 
-def replay_stage(root, plan, stage, inputs, names):
+def replay_stage(root, plan, stage, inputs, names, *, expected=None):
     path = root/'nix'/stage
     receipt = {'schema':1,'stage':stage,'backend':'vivado','device':'xc7a35tcpg236-1',
                'system':plan['system'],'graphSha256':digest(plan),'inputs':inputs}
     if read(path/'input-receipt.json') != receipt or read(path/'stage-manifest.json') != dict(receipt,status='succeeded',artifacts=identity(root,names)):
         raise ValueError(f'Vivado {stage} receipt or artifact identity differs')
-    return sha256(path/'stage-manifest.json')
+    actual = sha256(path/'stage-manifest.json')
+    if expected is not None and actual != expected:
+        raise ValueError(f'Vivado {stage} predecessor identity differs')
+    return actual
 
 
 def rtl_names(tool, root):
@@ -122,6 +125,62 @@ def elaboration_files(root, recipe):
 MAP_FILES = ['synth.dcp','map/version.txt','map/phases.tsv','map/clocks.rpt','map/implement.log','map/implement.jou','map-podman.log']
 ROUTE_FILES = ['opt.dcp','placed.dcp','routed.dcp','route/version.txt','route/phases.tsv','route/implement.log','route/implement.jou','route-podman.log','drc.tsv',
                'timing.tsv','pins.rpt','route.rpt','utilization.rpt','timing.rpt','coverage.rpt','drc.rpt']
+
+
+PACK_FILES = ['output.bit','bitstream.log','bitstream.jou','bitstream-podman.log']
+
+
+def execution_names(root, stage):
+    """Derive local input names from the ordered upstream closure, not a glob."""
+    if stage == 'map':
+        rtl = read(root/'rtl-files.json')['vivadoOrder']
+        return [f'hdl-{i:04d}.vhd' for i in range(len(rtl))] + ['blink.xdc', 'implement.tcl']
+    if stage == 'route':
+        return ['implement.tcl']
+    if stage == 'pack':
+        return ['bitstream.tcl']
+    raise ValueError(f'unsupported Vivado execution stage: {stage}')
+
+
+def execution_inputs(root, stage):
+    """Require exact local copies of the upstream RTL/scripts on every replay."""
+    names = execution_names(root, stage)
+    local = identity(root, [f'{stage}/{name}' for name in names])
+    upstream = identity(root, [f'vivado-inputs/{name}' for name in names])
+    if [(r['sha256'], r['bytes']) for r in local] != [(r['sha256'], r['bytes']) for r in upstream]:
+        raise ValueError(f'Vivado {stage} execution input differs from upstream')
+    # Tcl reads a glob, so an extra matching entry (even a symlink or directory)
+    # must not change the actual synthesis closure. Later stages read no HDL.
+    expected = {name for name in names if name.startswith('hdl-')}
+    actual = {p.name for p in (root/stage).glob('hdl-*.vhd')}
+    if actual != expected:
+        raise ValueError(f'unexpected Vivado {stage} RTL inputs')
+    return local
+
+
+def stage_inputs(root, stage, **dependencies):
+    return dict(dependencies, executionInputs=execution_inputs(root, stage))
+
+
+def stage_files(root, stage):
+    reports = {'map': MAP_FILES, 'route': ROUTE_FILES, 'pack': PACK_FILES}[stage]
+    return reports + [f'{stage}/{name}' for name in execution_names(root, stage)]
+
+
+def prepare_execution_inputs(root, stage):
+    names = execution_names(root, stage)
+    work = root/stage
+    work.mkdir()
+    identity(root, [f'vivado-inputs/{name}' for name in names])
+    for name in names:
+        shutil.copyfile(root/'vivado-inputs'/name, work/name)
+    execution_inputs(root, stage)
+    return work
+
+
+def check_execution_inputs(root, stage, before):
+    if execution_inputs(root, stage) != before['executionInputs']:
+        raise ValueError(f'Vivado {stage} execution inputs changed during execution')
 
 
 def acceptance(tool, root, recipe):
@@ -209,15 +268,14 @@ def verify_pipeline(tool, root, recipe, plan, source):
         raise ValueError('ordered RTL manifest differs')
     verify_compiler(tool.ROOT.parent.parent,root)
     elab = replay_stage(root,plan,'elaborate',elaborate_inputs(root,plan,source),elaboration_files(root,recipe))
-    mapped = replay_stage(root,plan,'map',{'elaborate':elab},MAP_FILES)
-    routed = replay_stage(root,plan,'route',{'map':mapped,'checkpointSha256':sha256(root/'synth.dcp')},ROUTE_FILES)
+    mapped = replay_stage(root,plan,'map',stage_inputs(root,'map',elaborate=elab),stage_files(root,'map'))
+    routed = replay_stage(root,plan,'route',stage_inputs(root,'route',map=mapped,checkpointSha256=sha256(root/'synth.dcp')),stage_files(root,'route'))
     metrics = acceptance(tool,root,recipe)
     if read(root/'acceptance.json') != metrics:
         raise ValueError('Vivado acceptance metrics differ')
     accepted = replay_stage(root,plan,'accept',{'elaborate':elab,'map':mapped,'route':routed},['acceptance.json'])
     bit = root/'output.bit'
-    replay_stage(root,plan,'pack',{'route':routed,'accept':accepted,'checkpointSha256':sha256(root/'routed.dcp')},
-                 ['output.bit','bitstream.log','bitstream.jou','bitstream-podman.log'])
+    replay_stage(root,plan,'pack',stage_inputs(root,'pack',route=routed,accept=accepted,checkpointSha256=sha256(root/'routed.dcp')),stage_files(root,'pack'))
     check_recipe_device(bit,'xc7a35tcpg236-1',recipe)
     return metrics,bit
 
@@ -279,30 +337,38 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
             source=attempt.data['source']
             elab=stage_record(root,plan,'elaborate',elaborate_inputs(root,plan,source),elaboration_files(root,recipe))
             admission.check()
+            def replay_elaboration():
+                if read(root/'rtl-files.json') != rtl_names(tool,root):
+                    raise ValueError('ordered RTL manifest differs')
+                replay_stage(root,plan,'elaborate',elaborate_inputs(root,plan,source),elaboration_files(root,recipe),expected=elab)
             def map_stage():
-                replay_stage(root,plan,'elaborate',elaborate_inputs(root,plan,source),elaboration_files(root,recipe))
-                work=root/'map'; work.mkdir()
-                for p in (root/'vivado-inputs').iterdir(): shutil.copyfile(p,work/p.name)
+                replay_elaboration()
+                work=prepare_execution_inputs(root,'map')
+                inputs=stage_inputs(root,'map',elaborate=elab)
                 guest.batch('implement',stage='map',workdir=work).check_returncode()
+                check_execution_inputs(root,'map',inputs)
                 (work/'synth.dcp').rename(root/'synth.dcp')
-                return stage_record(root,plan,'map',{'elaborate':elab},MAP_FILES)
+                return stage_record(root,plan,'map',inputs,stage_files(root,'map'))
             mapped=attempt.stage('map',map_stage)
             admission.check()
             def route_stage():
-                replay_stage(root,plan,'map',{'elaborate':elab},MAP_FILES)
+                replay_elaboration()
+                replay_stage(root,plan,'map',stage_inputs(root,'map',elaborate=elab),stage_files(root,'map'),expected=mapped)
                 checkpoint=sha256(root/'synth.dcp')
-                work=root/'route'; work.mkdir()
-                shutil.copyfile(root/'vivado-inputs/implement.tcl',work/'implement.tcl')
+                work=prepare_execution_inputs(root,'route')
+                inputs=stage_inputs(root,'route',map=mapped,checkpointSha256=checkpoint)
                 guest.batch('implement',stage='route',workdir=work,checkpoint=root/'synth.dcp').check_returncode()
+                check_execution_inputs(root,'route',inputs)
                 if sha256(root/'synth.dcp')!=checkpoint: raise ValueError('synthesis checkpoint changed')
                 for name in ROUTE_FILES:
                     if '/' not in name and name!='route-podman.log': (work/name).rename(root/name)
-                return stage_record(root,plan,'route',{'map':mapped,'checkpointSha256':checkpoint},ROUTE_FILES)
+                return stage_record(root,plan,'route',inputs,stage_files(root,'route'))
             routed=attempt.stage('route',route_stage)
             admission.check()
             def accept_stage():
-                replay_stage(root,plan,'map',{'elaborate':elab},MAP_FILES)
-                replay_stage(root,plan,'route',{'map':mapped,'checkpointSha256':sha256(root/'synth.dcp')},ROUTE_FILES)
+                replay_elaboration()
+                replay_stage(root,plan,'map',stage_inputs(root,'map',elaborate=elab),stage_files(root,'map'),expected=mapped)
+                replay_stage(root,plan,'route',stage_inputs(root,'route',map=mapped,checkpointSha256=sha256(root/'synth.dcp')),stage_files(root,'route'),expected=routed)
                 metrics=acceptance(tool,root,recipe)
                 # Acceptance report is an ordinary host artifact, not a store output.
                 write(root/'acceptance.json',metrics)
@@ -310,17 +376,19 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
             metrics,accepted=attempt.stage('acceptance',accept_stage)
             attempt.data['implementation_acceptance']=metrics
             def pack_stage():
-                replay_stage(root,plan,'accept',{'elaborate':elab,'map':mapped,'route':routed},['acceptance.json'])
+                replay_elaboration()
+                replay_stage(root,plan,'map',stage_inputs(root,'map',elaborate=elab),stage_files(root,'map'),expected=mapped)
+                replay_stage(root,plan,'accept',{'elaborate':elab,'map':mapped,'route':routed},['acceptance.json'],expected=accepted)
                 checkpoint=sha256(root/'routed.dcp')
-                replay_stage(root,plan,'route',{'map':mapped,'checkpointSha256':sha256(root/'synth.dcp')},ROUTE_FILES)
-                work=root/'pack'; work.mkdir()
-                shutil.copyfile(root/'vivado-inputs/bitstream.tcl',work/'bitstream.tcl')
+                replay_stage(root,plan,'route',stage_inputs(root,'route',map=mapped,checkpointSha256=sha256(root/'synth.dcp')),stage_files(root,'route'),expected=routed)
+                work=prepare_execution_inputs(root,'pack')
+                inputs=stage_inputs(root,'pack',route=routed,accept=accepted,checkpointSha256=checkpoint)
                 guest.batch('bitstream',workdir=work).check_returncode()
+                check_execution_inputs(root,'pack',inputs)
                 if sha256(root/'routed.dcp')!=checkpoint: raise ValueError('accepted checkpoint changed')
                 for name in ('output.bit','bitstream.log','bitstream.jou'): (work/name).rename(root/name)
                 check_recipe_device(root/'output.bit','xc7a35tcpg236-1',recipe)
-                stage_record(root,plan,'pack',{'route':routed,'accept':accepted,'checkpointSha256':checkpoint},
-                             ['output.bit','bitstream.log','bitstream.jou','bitstream-podman.log'])
+                stage_record(root,plan,'pack',inputs,stage_files(root,'pack'))
             attempt.stage('pack',pack_stage)
         admission.check()
         return verify_pipeline(tool,root,recipe,plan,attempt.data['source'])
@@ -409,7 +477,7 @@ def qualification_evidence(tool,recipe,manifest_path,manifest,verify_file):
     inventory={r['path']:r for r in manifest['artifacts']}
     if len(inventory)!=len(manifest['artifacts']): raise ValueError('duplicate artifacts')
     for row in inventory.values(): verify_file(root,row)
-    names=set(elaboration_files(root,recipe)+MAP_FILES+ROUTE_FILES+['acceptance.json','output.bit','bitstream.log','bitstream.jou','bitstream-podman.log','nix/private-input.json','nix/environment-attempt.json','nix/environment-closure.json'])
+    names=set(elaboration_files(root,recipe)+stage_files(root,'map')+stage_files(root,'route')+stage_files(root,'pack')+['acceptance.json','nix/private-input.json','nix/environment-attempt.json','nix/environment-closure.json'])
     names.update(f'nix/{stage}/{name}' for stage in STAGES for name in ('stage-manifest.json','input-receipt.json'))
     if not names <= inventory.keys(): raise ValueError('incomplete private artifact inventory')
     metrics,exported=verify_pipeline(tool,root,recipe,plan,source)

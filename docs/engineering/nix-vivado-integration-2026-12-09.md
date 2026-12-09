@@ -49,3 +49,22 @@ manifests; earlier enrollments were not overwritten.
 qualification suite, 34 tests completed successfully and one camera-evidence
 test could not run because Pillow was absent from the existing Python
 interpreter. The three real build-evidence replays passed independently.
+
+## Round 1 review hardening
+
+Map, route and pack receipts now include the ordered identities of the exact
+stage-local execution inputs. Mapping stages only the expected HDL, XDC and
+implementation Tcl; routing stages the implementation Tcl and packing stages
+the bitstream Tcl. Each local input must match its upstream artifact, is checked
+before and after execution, and is required in both the stage manifest and the
+outer qualification inventory. Unexpected glob-matching RTL entries fail closed.
+Downstream execution also compares predecessor receipts with the captured stage
+manifest hashes, not just a freshly reconstructed internally consistent receipt.
+
+The expanded Vivado suite passed all 38 tests, including a full qualification
+fixture with rehashed modified inputs, omitted inventory entries, missing files,
+and unexpected RTL. The earlier three real build results remain historical
+qualification evidence for `5f87387`; they do not qualify the revised script
+identity. Fresh private receipt enrollment and real build/replay are required
+for the revised implementation. Task #61 held the shared capacity lease during
+this review, so no vendor execution or additional capacity allocation was started.
