@@ -82,6 +82,18 @@ class QualificationTests(unittest.TestCase):
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
 
+    def test_kitchen_sink_qualification_retains_requested_identity(self):
+        alias = 'fpgatool/kitchen-sink-demo'
+        recipe = self.registry.resolve(alias)
+        with patch.object(q.targets, 'build_target', side_effect=ValueError('mock build failure')) as build, patch.object(q, 'run_check', side_effect=ValueError('mock behavioral failure')):
+            path, result = q.qualify_one(tool, recipe, requested=alias)
+        self.assertEqual(result['target'], 'fpgatool/kitchen-sink-composed')
+        self.assertEqual(result['requested_target'], alias)
+        self.assertEqual(json.loads(path.read_text())['requested_target'], alias)
+        self.assertEqual(build.call_args.args[1].target, alias)
+        self.assertEqual(result['physical']['status'], 'pending')
+        self.no_hardware.assert_not_called()
+
     def test_kitchen_sink_uses_the_existing_uart_echo_adapter(self):
         recipe = self.registry.resolve('fpgatool/kitchen-sink-demo')
         test = next(test for test in recipe.physical_tests if test.assertion == 'uart-echo')
@@ -172,18 +184,18 @@ class QualificationTests(unittest.TestCase):
             p.validate_plan(tool, self.sim, [], 'ABC123', None)
 
     def test_six_peripheral_targets_have_reviewed_bounded_adapters(self):
-        names = ('blink', 'led-chaser', 'uart-echo', 'mouse-demo', 'kitchen-sink-demo', 'fault-reporter-demo')
+        names = ('blink', 'led-chaser', 'uart-echo', 'mouse-demo', 'kitchen-sink-monolithic', 'fault-reporter-demo')
         for name in names:
             with self.subTest(target=name):
                 recipe = self.registry.resolve('fpgatool/'+name)
-                uart = name in ('uart-echo', 'kitchen-sink-demo')
+                uart = name in ('uart-echo', 'kitchen-sink-monolithic')
                 port = '/dev/cu.mock' if uart else None
                 board_camera = BOARD_CAMERA if name == 'blink' else None
                 self.assertTrue(recipe.qualification.checks)
                 for check in recipe.qualification.checks:
                     self.assertEqual(checks.NATIVE[check][0], recipe.id)
                     self.assertTrue(checks.native_ids(check))
-                self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-demo' else dict(board=100.0))
+                self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-monolithic' else dict(board=100.0))
                 self.assertEqual(recipe.implementation.seed, 1)
                 self.assertEqual(recipe.implementation.timing_model, 'pinned-default')
                 self.assertEqual(sum(t.kind == 'automated' for t in recipe.physical_tests),

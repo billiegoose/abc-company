@@ -457,7 +457,9 @@ def build(tool, args):
     if recipe.id in TARGETS and args.board == recipe.board and not getattr(args, 'backend', None):
         from vivado_nix import build as build_private
         return build_private(tool, args, recipe, projections[recipe.id])
-    if recipe.id not in SUPPORTED or args.board != recipe.board or getattr(args, 'backend', None):
+    backend = getattr(args, 'backend', None)
+    compatible_backend = backend is None or (recipe.id == MACHINE_TARGET and backend == 'openxc7' and getattr(args, 'engine', 'legacy') == 'legacy')
+    if recipe.id not in SUPPORTED or args.board != recipe.board or not compatible_backend:
         raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink, raster runtime, composed kitchen sink and Vivado indicator targets')
     directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
     attempt = Attempt(directory, workspace, recipe, args.target, effective_options(recipe, tool))

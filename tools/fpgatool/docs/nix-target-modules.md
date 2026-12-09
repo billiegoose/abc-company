@@ -105,7 +105,7 @@ in `nix/targets/default.nix`. Inspect it without building or configuring hardwar
 
 ```sh
 nix eval --json .#fpgaTargets
-nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-demo"'
+nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-composed"'
 ```
 
 The peripheral and parity definitions cover eleven targets: Blink (OpenXC7 and Vivado),

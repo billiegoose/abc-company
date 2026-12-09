@@ -32,7 +32,7 @@ in {
   options = {
     schema = defaulted (enum [ 1 ]) 1;
     id = required id;
-    aliases = optional (list token);
+    aliases = optional (list (types.either token id));
     kind = required (enum [ "board" "simulation" ]);
     class = required (enum [ "maintained" "candidate" "experimental" ]);
     board = required token;

@@ -304,6 +304,36 @@ class RecipeTests(unittest.TestCase):
                         recipes.read_recipe(path, recipes.WORKSPACE, 'raster-engine', 'runtime',
                                             recipes.WORKSPACE/'projects/raster-engine')
 
+    def test_kitchen_sink_cutover_resolves_one_canonical_recipe(self):
+        registry = recipes.discover_recipes()
+        composed = registry.resolve('fpgatool/kitchen-sink-composed')
+        for spelling in ('fpgatool/kitchen-sink-demo', 'kitchen-sink-demo',
+                         'kitchen-sink-composed', 'kitchen-sink'):
+            self.assertIs(registry.resolve(spelling), composed)
+        self.assertEqual(composed.machine, 'kitchen-sink-bars')
+        self.assertEqual(composed.classification, 'maintained')
+        self.assertIsNone(composed.entry)
+        reference = registry.resolve('fpgatool/kitchen-sink-monolithic')
+        self.assertEqual(reference.entry, recipes.WORKSPACE/'tools/fpgatool/examples/kitchen_sink_demo.py')
+        self.assertIsNone(reference.machine)
+        self.assertEqual(reference.classification, 'experimental')
+        self.assertNotIn('fpgatool/kitchen-sink-demo', [r.id for r in registry.recipes])
+
+    def test_qualified_aliases_are_direct_and_cannot_collide_or_cycle(self):
+        self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["fpgatool/old"]\nkind = "board"'))
+        self.assertEqual(self.discover().resolve('fpgatool/old').id, 'fpgatool/example')
+        for alias in ('fpgatool/example', 'fpgatool/old'):
+            with self.subTest(alias=alias):
+                self.write('tools/fpgatool/targets/capture/target.toml', SIM.replace('kind = "simulation"', f'aliases = ["{alias}"]\nkind = "simulation"'))
+                with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
+                    self.discover()
+        self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["fpgatool/capture"]\nkind = "board"'))
+        self.write('tools/fpgatool/targets/capture/target.toml', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
+        with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
+            self.discover()
+        for invalid in ('fpgatool/example/extra', 'fpgatool/../example', 'fpgatool/'):
+            self.rejected(BOARD.replace('kind = "board"', f'aliases = ["{invalid}"]\nkind = "board"'), 'invalid alias|invalid identifier|nonempty string')
+
     def test_checked_in_recipes_preserve_production_contract(self):
         registry = recipes.discover_recipes()
         raster = registry.resolve('raster-engine')

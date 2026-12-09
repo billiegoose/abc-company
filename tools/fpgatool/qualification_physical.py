@@ -27,7 +27,7 @@ FONT_TARGETS = {
     'fpgatool/uart-font-rfv2-packed': 'vga_uart_1920_1080_font_v2_packed',
 }
 QUAD_ENABLE_TARGETS = {'raster-engine/runtime', 'fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'}
-ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo', 'fpgatool/kitchen-sink-composed'})
+ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-monolithic', 'fpgatool/kitchen-sink-composed'})
 
 
 VOLATILE_TARGETS = {
@@ -36,7 +36,7 @@ VOLATILE_TARGETS = {
     'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
     'fpgatool/led-chaser': 'tools/fpgatool/examples/led_chaser.py',
     'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
-    'fpgatool/kitchen-sink-demo': 'tools/fpgatool/examples/kitchen_sink_demo.py',
+    'fpgatool/kitchen-sink-monolithic': 'tools/fpgatool/examples/kitchen_sink_demo.py',
     'fpgatool/kitchen-sink-composed': None,
     'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
@@ -53,7 +53,7 @@ REVIEW_EFFECTS = {
     'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
     'fpgatool/led-chaser': 'volatile-only; no flash writes or erases',
     'fpgatool/mouse-demo': 'volatile-only; PS/2 mouse negotiation and VGA output; no flash writes or erases',
-    'fpgatool/kitchen-sink-demo': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/kitchen-sink-monolithic': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
     'fpgatool/kitchen-sink-composed': 'volatile-only; reviewed linked bars machine, bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
     'fpgatool/fault-reporter-demo': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',

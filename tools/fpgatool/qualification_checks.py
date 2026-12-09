@@ -29,7 +29,7 @@ NATIVE = {
     'led-chaser-native': ('fpgatool/led-chaser', ['-v', 'test_peripheral_demos.ChaserTests']),
     'uart-echo-native': ('fpgatool/uart-echo', ['-v', 'test_peripheral_demos.UartEchoTests']),
     'mouse-demo-native': ('fpgatool/mouse-demo', ['-v', 'test_mouse_video.MouseVideoTests']),
-    'kitchen-sink-native': ('fpgatool/kitchen-sink-demo',
+    'kitchen-sink-native': ('fpgatool/kitchen-sink-monolithic',
      ['-v',
       'test_peripheral_demos.ChaserTests',
       'test_peripheral_demos.UartEchoTests',

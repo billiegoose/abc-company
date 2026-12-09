@@ -51,6 +51,14 @@ def token(value):
     return value
 
 
+def alias_name(value):
+    # A spelling always names a canonical recipe directly, never another alias.
+    parts = string(value).split('/')
+    if len(parts) not in (1, 2):
+        fail(f'invalid alias: {value!r}')
+    return '/'.join(token(part) for part in parts)
+
+
 def choice(value, allowed):
     if string(value) not in allowed:
         fail(f'unsupported value {value!r}; expected one of {", ".join(sorted(allowed))}')
@@ -343,7 +351,7 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
     target_id = string(data['id'])
     if target_id != f'{owner}/{name}':
         fail(f'id must match the owning project and directory: {owner}/{name}')
-    aliases = unique(array(data.get('aliases', []), token))
+    aliases = unique(array(data.get('aliases', []), alias_name))
     kind = choice(data['kind'], {'board', 'simulation'})
     classification = choice(data['class'], {'maintained', 'candidate', 'experimental'})
     board = token(data['board'])
@@ -424,6 +432,11 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
 class Registry:
     recipes: tuple[Recipe, ...]
 
+    def __post_init__(self):
+        names = [name for recipe in self.recipes for name in (recipe.id, *recipe.aliases)]
+        if len(names) != len(set(names)):
+            fail("duplicate target ID or alias")
+
     @property
     def names(self):
         return tuple(sorted(name for recipe in self.recipes for name in (recipe.id, *recipe.aliases)))
@@ -467,6 +480,13 @@ def discover_recipes(workspace=WORKSPACE):
             if directory.is_symlink():
                 fail(f'symlink in target discovery root: {directory}')
             if not directory.is_dir():
+                continue
+            # Retired recipes remain at their original provenance paths for historical replay.
+            # An explicit marker excludes them from current target selection, not from evidence retention.
+            retired = directory / 'historical-reference'
+            if retired.exists() or retired.is_symlink():
+                if retired.is_symlink() or not retired.is_file() or retired.read_text() != 'historical-only\n':
+                    fail(f'invalid historical target marker: {retired}')
                 continue
             legacy = directory / 'target.toml'
             projection = directory / 'target.json'
