@@ -14,31 +14,28 @@ module test;
   reg a,h,v,prev_h,prev_v;
   reg [11:0] color;
   reg [13:0] expected[0:2];
-  function [11:0] bars_color(input integer xx,yy);
-    integer n;
-    begin
-      bars_color=0;
-      if(xx<1920 && yy<1080) begin
-        n=0;
-        while(n<6 && xx >= (1920*(n+1)+3)/7) n=n+1;
-        case(n)
-          0:bars_color=12'hfff; 1:bars_color=12'hff0; 2:bars_color=12'h0ff;
-          3:bars_color=12'h0f0; 4:bars_color=12'hf0f; 5:bars_color=12'hf00;
-          6:bars_color=12'h00f;
-        endcase
-        if (((yy<5 || yy>=1075)&&(xx<30||xx>=1890)) ||
-            ((xx<5 || xx>=1915)&&(yy<30||yy>=1050)) ||
-            ((xx>=958&&xx<962)&&(yy<20||yy>=1060)) ||
-            ((yy>=538&&yy<542)&&(xx<20||xx>=1900)) ||
-            ((xx>=950&&xx<=970)&&(xx+540==yy+960||xx+yy==1500))) bars_color=0;
-      end
-    end
-  endfunction
+  reg [38:0] held_generator, held_black;
+  reg [13:0] held_overlay;
+  `include "geometry.vh"
   initial begin
     expected[0]=0; expected[1]=0; expected[2]=0;
     repeat(3) @(negedge clk);
     enable=1;
     for(i=0;i<(`ifdef FULL_FRAME 2475001 `else 4401 `endif);i=i+1) begin
+      if(i==31) begin
+        held_generator={x,y,active,r,g,b,hs,vs};
+        held_black={bx,by,ba,br,bg,bb,bh,bv};
+        held_overlay={rr,gg,bl,hh,vv};
+        enable=0;
+        repeat(5) begin
+          @(negedge clk);
+          if({x,y,active,r,g,b,hs,vs} !== held_generator ||
+             {bx,by,ba,br,bg,bb,bh,bv} !== held_black ||
+             {rr,gg,bl,hh,vv} !== held_overlay || {cr,dr} !== 2'b11)
+            $fatal(1,"complete output retention failed");
+        end
+        enable=1;
+      end
       // Capture the exact sample consumed on the next rising edge.
       prev_h=hs; prev_v=vs; color={r,g,b}; dx=x>960?x-960:960-x; dy=y>540?y-540:540-y;
       if(active && ((dx<=1&&dy<=7)||(dy<=1&&dx<=7))) color=0;
