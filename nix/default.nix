@@ -13,6 +13,18 @@ in {
   fpgaPlatforms.basys3 = { module = ./hardware/basys3/platform.nix; clockGeneration = import ./hardware/basys3/clock-generation.nix; };
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaStrictAdditiveDecoder = forSystems (system: let
+    shell = toolchain.devShells.${system}.default;
+    pkgs = import nixpkgs { inherit system; };
+  in {
+    bitread = "${shell.prjxray}/bin/bitread";
+    python = "${pkgs.python312}/bin/python3";
+    pythonPath = shell.openxc7PythonPath;
+    database = "${toolchain.packages.${system}.nextpnr-patched}/share/nextpnr/external/prjxray-db/artix7";
+  });
+  fpgaMachineStrategies.additiveFixture = builtins.listToAttrs (map (backend: {
+    name = backend; value = lib.evalStrictAdditive { inherit backend; plans = (import ./machines { inherit (nixpkgs) lib; }).additiveFixture; };
+  }) [ "vivado" "openxc7" ]);
   fpgaMachineArtifacts.uartEcho = lib.generateMachine { plan = (import ./machines/uart-echo.nix { inherit (nixpkgs) lib; }).plan; top = "machine_top"; componentElaboration = true; };
   fpgaMachineArtifacts.userIo = lib.generateMachine { plan = (import ./machines/user-io.nix { inherit (nixpkgs) lib; }).plan; top = "user_io"; };
   fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
