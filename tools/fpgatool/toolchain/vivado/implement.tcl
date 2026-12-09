@@ -8,7 +8,7 @@ proc phase {name body} {
     if {$status} { return -options $details $message }
 }
 
-proc implement {} {
+proc implement {stage} {
     set part xc7a35tcpg236-1
     if {[version -short] ne "2024.2" || [llength [get_parts -quiet $part]] != 1} {
         error "Vivado 2024.2 and $part are required"
@@ -17,6 +17,7 @@ proc implement {} {
     set stream [open version.txt w]
     puts $stream [version]
     close $stream
+    if {$stage eq "all" || $stage eq "map"} {
     phase synthesize {
         read_vhdl -vhdl2008 [lsort [glob hdl-*.vhd]]
         read_xdc blink.xdc
@@ -38,6 +39,9 @@ proc implement {} {
         }
         report_clocks -file clocks.rpt
     }
+    }
+    if {$stage eq "map"} { return }
+    if {$stage eq "route"} { open_checkpoint /synthesized.dcp }
     phase optimize { opt_design; write_checkpoint opt.dcp }
     phase place { place_design; write_checkpoint placed.dcp }
     phase route { route_design; write_checkpoint routed.dcp }
@@ -48,6 +52,14 @@ proc implement {} {
         report_timing_summary -delay_type min_max -report_unconstrained -file timing.rpt
         check_timing -verbose -file coverage.rpt
         report_drc -file drc.rpt
+        set stream [open drc.tsv w]
+        foreach violation [get_drc_violations -quiet] {
+            puts $stream "[get_property SEVERITY $violation]\t$violation"
+        }
+        close $stream
+        foreach violation [get_drc_violations -quiet] {
+            if {[get_property SEVERITY $violation] in {Error {Critical Warning}}} { error "Blocking DRC: $violation" }
+        }
         set stream [open timing.tsv w]
         puts $stream "routed\t[report_route_status -boolean_check ROUTED_FULLY]"
         foreach delay {max min} {
@@ -60,7 +72,9 @@ proc implement {} {
     }
 }
 
-if {[catch {implement} message details]} {
+set stage [expr {$argc == 0 ? "all" : [lindex $argv 0]}]
+if {$stage ni {all map route}} { error "Unsupported implementation stage" }
+if {[catch {implement $stage} message details]} {
     puts stderr [dict get $details -errorinfo]
     exit 1
 }

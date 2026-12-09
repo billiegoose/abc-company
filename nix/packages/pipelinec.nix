@@ -58,6 +58,13 @@ in {
   pipelinec-vivado = vivadoCompiler;
   pipelinec-simulation = simulation;
   pipelinec-simulation-environment = environment "simulation" simulation simulationShell.nativeBuildInputs "";
+  # Only redistributable execution inputs; Vivado stays outside the store.
+  pipelinec-vivado-environment = pkgs.runCommand "pipelinec-vivado-environment" {} ''
+    mkdir -p "$out"
+    ln -s ${vivadoCompiler} "$out/compiler"
+    ln -s ${simulationShell.simulationPython} "$out/python"
+    printf '%s\n' '${lib.makeBinPath (simulationShell.nativeBuildInputs ++ [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.findutils ])}' > "$out/tool-path"
+  '';
   pipelinec-board-environment = environment "board" boardCompiler
     (simulationShell.nativeBuildInputs ++ openxc7Shell.nativeBuildInputs) ''
       --set NEXTPNR_XILINX_DIR '${openxc7Packages.nextpnr-compat}' \

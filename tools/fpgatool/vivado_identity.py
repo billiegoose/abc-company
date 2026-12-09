@@ -18,7 +18,7 @@ RELEASE = '2024.2'
 BUILD = '5239630'
 PART = 'xc7a35tcpg236-1'
 DEVICE_TREE = 'Vivado/2024.2/data/parts/xilinx/artix7'
-SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'bounded_podman.py', 'nix_execution.py',
+SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'vivado_nix.py', 'bounded_podman.py', 'nix_execution.py',
            'toolchain/vivado/Containerfile', 'toolchain/vivado/bin/vivado',
            'toolchain/vivado/implement.tcl', 'toolchain/vivado/bitstream.tcl',
            'toolchain/vivado/blink.xdc', 'toolchain/vivado/identity.tcl')

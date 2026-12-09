@@ -247,8 +247,12 @@ def build(tool, args):
     workspace = tool.ROOT.parent.parent
     registry, projections = discover(workspace)
     recipe = registry.resolve(args.target)
+    from vivado_nix import TARGETS
+    if recipe.id in TARGETS and args.board == recipe.board and not getattr(args, 'backend', None):
+        from vivado_nix import build as build_private
+        return build_private(tool, args, recipe, projections[recipe.id])
     if recipe.id != 'fpgatool/blink' or args.board != recipe.board or getattr(args, 'backend', None):
-        raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink target')
+        raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink and Vivado indicator targets')
     directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
     attempt = Attempt(directory, workspace, recipe, args.target, effective_options(recipe, tool))
     attempt.data['engine'] = 'nix'
@@ -306,6 +310,9 @@ def build(tool, args):
 
 def qualification_evidence(tool, recipe, manifest_path, manifest, verify_file):
     """Consume the normal host attempt without claiming any physical result."""
+    if recipe.backend == 'fpgatool-vivado':
+        from vivado_nix import qualification_evidence as private_evidence
+        return private_evidence(tool, recipe, manifest_path, manifest, verify_file)
     workspace = tool.ROOT.parent.parent
     root = manifest_path.parent
     current = source_identity(workspace, scope(workspace, recipe))
