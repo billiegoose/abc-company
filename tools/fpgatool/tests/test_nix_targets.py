@@ -114,6 +114,29 @@ class NixTargets(unittest.TestCase):
                 build.assert_called_once_with(tool, args)
             discover.assert_called_once()
 
+    def test_kitchen_sink_compatibility_dispatch(self):
+        for name in ('fpgatool/kitchen-sink-demo', 'kitchen-sink-demo', 'kitchen-sink-composed', 'kitchen-sink', nx.MACHINE_TARGET):
+            for engine in ('legacy', 'nix'):
+                with self.subTest(name=name, engine=engine), patch.object(nx, 'build', return_value='composed.bit') as build:
+                    args = argparse.Namespace(target=name, board='basys3', engine=engine)
+                    self.assertEqual(targets.build_target(tool, args), 'composed.bit')
+                    build.assert_called_once_with(tool, args)
+                    self.assertEqual(self.registry.resolve(name).id, nx.MACHINE_TARGET)
+
+    def test_compatibility_explicit_backend_is_not_a_monolithic_fallback(self):
+        recipe = self.registry.resolve(nx.MACHINE_TARGET)
+        with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('canonical graph selected')) as reserve:
+            args = tool.parser().parse_args(['build', '--target', 'fpgatool/kitchen-sink-demo', '--backend', 'openxc7'])
+            with self.assertRaisesRegex(RuntimeError, 'canonical graph selected'):
+                nx.build(tool, args)
+            reserve.assert_called_once()
+            self.assertEqual(reserve.call_args.args[-1], recipe.id)
+            reserve.reset_mock()
+            args.backend = 'vivado'
+            with self.assertRaises(recipes.RecipeError):
+                nx.build(tool, args)
+            reserve.assert_not_called()
+
     def test_composed_default_dispatch_and_reviewed_physical_profile(self):
         import qualification_physical as physical
         recipe = self.registry.resolve(nx.MACHINE_TARGET)

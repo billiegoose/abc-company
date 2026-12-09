@@ -23,8 +23,12 @@ in
 assert registry.${blink.id} == blink;
 assert registry.${sim.id} == sim;
 assert registry.${raster.id} == raster;
-assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == read ../../tools/fpgatool/targets/kitchen-sink-demo/target.toml;
-assert migrated."fpgatool/kitchen-sink-demo".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
+assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == migrated."fpgatool/kitchen-sink-composed";
+assert api.resolveTarget registry "kitchen-sink-demo" == migrated."fpgatool/kitchen-sink-composed";
+assert !(registry ? "fpgatool/kitchen-sink-demo");
+assert migrated."fpgatool/kitchen-sink-monolithic".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
+assert rejects (api.evalTargets [ [ (blink // { aliases = [ sim.id ]; }) ] [ (sim // { aliases = [ blink.id ]; }) ] ]);
+assert rejects (api.evalTargets [ [ (blink // { aliases = [ "fpgatool/old" ]; }) ] [ (sim // { aliases = [ "fpgatool/old" ]; }) ] ]);
 assert api.evalTarget modules == blink;
 assert api.evalTarget [ { imports = modules; } ] == blink;
 assert api.evalTarget [ { imports = lib.reverseList modules; } ] == blink;

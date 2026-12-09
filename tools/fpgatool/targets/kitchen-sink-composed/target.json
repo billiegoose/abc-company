@@ -7,9 +7,15 @@
         "max_hold_violations": 0,
         "require_device_id": true
     },
+    "aliases": [
+        "fpgatool/kitchen-sink-demo",
+        "kitchen-sink-demo",
+        "kitchen-sink-composed",
+        "kitchen-sink"
+    ],
     "backend": "fpgatool-openxc7",
     "board": "basys3",
-    "class": "candidate",
+    "class": "maintained",
     "design": {
         "inputs": [
             "flake.nix",

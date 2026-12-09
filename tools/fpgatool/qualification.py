@@ -236,12 +236,14 @@ def aggregate(rows, empty='not-applicable'):
 
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
-                capacity_owner_sha256=None, engine='legacy', peak_bytes=None):
+                capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None):
+    requested = recipe.id if requested is None else requested
+    require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
     workspace = tool.ROOT.parent.parent
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
     data = {'schema': 1, 'attempt_id': directory.name, 'target': recipe.id,
-            'recipe_sha256': sha256(recipe.path), 'recipe': resolved_recipe(recipe, workspace),
+            'requested_target': requested, 'recipe_sha256': sha256(recipe.path), 'recipe': resolved_recipe(recipe, workspace),
             'started_at': timestamp(), 'source': None, 'source_files': [], 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
             'behavioral': {'status': 'pending', 'checks': {}},
             'physical': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}}
@@ -255,7 +257,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                 if existing is None:
                     capacity_check()
                     require(build, 'no build attempt supplied')
-                    bit = targets.build_target(tool, Namespace(target=recipe.id, board=recipe.board,
+                    bit = targets.build_target(tool, Namespace(target=requested, board=recipe.board,
                                                                 capacity_owner_sha256=capacity_owner_sha256, engine=engine, peak_bytes=peak_bytes))
                     manifest = bit.parent/'build-manifest.json'
                 else:
@@ -299,6 +301,7 @@ def software_passed(data):
 def verify_qualification(tool, recipe, path):
     data = read_json(path)
     require(data.get('schema') == 1 and data.get('attempt_id') == path.parent.name and data.get('target') == recipe.id and software_passed(data), 'qualification software gates have not passed')
+    require(data.get('requested_target', recipe.id) in (recipe.id, *recipe.aliases), 'qualification requested target differs')
     require(data['recipe_sha256'] == sha256(recipe.path) and data['recipe'] == resolved_recipe(recipe, tool.ROOT.parent.parent), 'qualification recipe differs')
     current = identity(tool, recipe)
     require(data['source']['input_sha256'] == digest(data['source_files']) == current['input_sha256'] and data['source_files'] == current['files'], 'qualification source inputs differ')
@@ -355,7 +358,8 @@ def matrix(tool, args):
             path, result = qualify_one(tool, recipe,
                                        existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None,
                                        capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner,
-                                       engine=engine, peak_bytes=getattr(args, 'peak_bytes', None))
+                                       engine=engine, peak_bytes=getattr(args, 'peak_bytes', None),
+                                       requested=args.target)
             rows.append({'target': recipe.id, 'record': str(path), 'build': result['build']['status'],
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:

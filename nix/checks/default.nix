@@ -33,7 +33,12 @@ in rec {
   blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert import ./raster-graph.nix { inherit pkgs packages; recipe = fpgaTargets."raster-engine/runtime"; };
+  architecture = assert builtins.all (suffix:
+      let legacy = packages."fpgatool--kitchen-sink-demo${suffix}";
+          canonical = packages."fpgatool--kitchen-sink-composed${if suffix == "" then "--bitstream" else suffix}";
+      in legacy.drvPath == canonical.drvPath && legacy.outPath == canonical.outPath
+    ) [ "" "--map" "--route" "--accept" "--bitstream" ];
+    assert import ./raster-graph.nix { inherit pkgs packages; recipe = fpgaTargets."raster-engine/runtime"; };
     assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;

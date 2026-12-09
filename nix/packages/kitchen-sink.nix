@@ -46,5 +46,10 @@ let
     fpgatool--kitchen-sink-composed--route = routed;
     fpgatool--kitchen-sink-composed--accept = accepted;
     fpgatool--kitchen-sink-composed--bitstream = packed;
+    fpgatool--kitchen-sink-demo--map = mapped;
+    fpgatool--kitchen-sink-demo--route = routed;
+    fpgatool--kitchen-sink-demo--accept = accepted;
+    fpgatool--kitchen-sink-demo--bitstream = packed;
+    fpgatool--kitchen-sink-demo = packed;
   };
 in build "bars" // build "black"

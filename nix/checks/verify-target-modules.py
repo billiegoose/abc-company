@@ -128,10 +128,14 @@ class TargetModules(unittest.TestCase):
                     self.assertEqual(impl.synthesis, synthesis)
                     self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
                     self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})
-        kitchen = PROJECTION["fpgatool/kitchen-sink-demo"]
+        kitchen = PROJECTION["fpgatool/kitchen-sink-monolithic"]
         self.assertEqual(kitchen["design"]["entry"], "tools/fpgatool/examples/kitchen_sink_demo.py")
         self.assertEqual(kitchen["acceptance"]["clocks"], {"board": 100.0, "pixel": 148.5})
         self.assertEqual(kitchen.get("aliases", []), [])
+        composed = PROJECTION["fpgatool/kitchen-sink-composed"]
+        self.assertEqual(composed["design"]["machine"], "kitchen-sink-bars")
+        self.assertIn("fpgatool/kitchen-sink-demo", composed["aliases"])
+        self.assertNotIn("fpgatool/kitchen-sink-demo", PROJECTION)
 
     def test_shared_semantic_rejections(self):
         blink = 'fpgatool/blink'
