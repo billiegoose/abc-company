@@ -5,7 +5,9 @@
     entry = "tools/fpgatool/examples/uart_echo.py";
     inputs = [
       "tools/fpgatool/examples/uart_echo.py"
-      "tools/fpgatool/examples/hardware/uart.py"
+      "tools/fpgatool/examples/hardware/uart_mailbox.py"
+      "tools/fpgatool/examples/hardware/uart_rx.py"
+      "tools/fpgatool/examples/hardware/uart_tx.py"
       "tools/fpgatool/examples/fpgatool_board"
       "tools/fpgatool/examples/hardware/__init__.py"
     ];

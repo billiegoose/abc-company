@@ -9,10 +9,9 @@ from recipes import WORKSPACE, RecipeError, discover_recipes, preparation_comman
 
 
 def registry_for(engine):
-    if engine == 'legacy':
-        return discover_recipes()
-    from nix_targets import discover
-    return discover(WORKSPACE)[0]
+    if engine not in ('legacy', 'nix'):
+        raise RecipeError(f'unknown implementation engine: {engine}')
+    return discover_recipes()
 
 
 def list_targets(project=None, *, engine='legacy'):
@@ -65,7 +64,13 @@ def source_scope(recipe):
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'storage-policy.json', root/'examples']
-    if recipe.path.name == 'target.json':
+    if recipe.projection_sha256 is not None:
+        paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/modules/target.nix',
+                      WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
+                      root/'nix_targets.py'))
+        if recipe.id == 'raster-engine/runtime':
+            paths.append(recipe.path.with_name('module.nix'))
+    elif recipe.path.name == 'target.json':
         paths.extend((recipe.path.with_name('target.nix'), WORKSPACE/'nix/targets/flash', WORKSPACE/'nix/modules/target.nix', WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock'))
     if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')

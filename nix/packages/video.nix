@@ -29,7 +29,7 @@ let
     export PYPELINEC_CACHE_DIR="$TMPDIR/cache"
     export GHDL_PREFIX=${pkgs.ghdl}/lib/ghdl
     export PYPELINE_SIM_SOFT_OPS=none
-    pipelinec-python ${if isMouse then ./video-mouse-component.py else ./video-component.py} ${request} ${source} "$out"${lib.optionalString isMouse " ${./video-pixel-enable.py}"} || { cat synthesis.log 2>/dev/null || true; exit 1; }
+    pipelinec-python ${./video-component.py} ${request} ${source} "$out"${lib.optionalString isMouse " ${./video-pixel-enable.py}"} || { cat synthesis.log 2>/dev/null || true; exit 1; }
   '';
   bars = build video.plans.bars.components.generator;
   black = build video.plans.black.components.generator;

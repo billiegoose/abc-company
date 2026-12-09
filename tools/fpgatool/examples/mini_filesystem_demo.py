@@ -18,7 +18,7 @@ import fpgatool_board.basys3.leds as board_leds
 import fpgatool_board.basys3.live_flash as board_live_flash
 from hardware.live_flash import live_flash_application_t
 from hardware.uart_rx import make_uart_rx, uart_rx_t
-import hardware.uart as uart_hw
+import hardware.uart_mailbox as uart_hw
 import hardware.QSPI as qspi_hw
 
 uint256_t = make_uint_t(256)

@@ -1,4 +1,4 @@
-"""Elaborate a video integration boundary without relaxing the strict linker ABI."""
+"""Shared pixel-generator and mouse component synthesis; preserve both mapping profiles."""
 import hashlib
 import json
 import os
@@ -11,8 +11,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main(request_file, source, output):
+def main(request_file, source, output, enable_transform=None):
     request = json.loads(request_file.read_text())
+    is_mouse = request['top'] == 'mouse_video'
+    if is_mouse:
+        if enable_transform is None or digest(enable_transform) != request.get('pixelEnableTransformSha256'):
+            raise ValueError('missing or incorrect pixel enable transform')
+    elif enable_transform is not None or 'pixelEnableTransformSha256' in request:
+        raise ValueError('unexpected pixel enable transform')
     for item in request['sourceHashes']:
         if digest(source / item['path']) != item['sha256']:
             raise ValueError('video source digest mismatch')
@@ -33,17 +39,26 @@ def main(request_file, source, output):
         raise ValueError('invalid video generated HDL list')
     top = request['top']
     script = Path('video.ys')
-    script.write_text('\n'.join([
+    commands = [
         'ghdl --std=08 -frelaxed ' + ' '.join(map(str, files)) + ' -e top',
         'cd top', 'rename clk_148p5 clk', 'cd ..', f'rename top {top}',
         f'hierarchy -check -top {top}', 'proc', 'flatten', 'delete t:$scopeinfo',
         'setattr -unset keep', 'setattr -unset syn_keep', 'setattr -unset dont_touch',
-        'opt', 'check -assert', 'write_json coarse.json', 'write_verilog -noattr coarse.v',
-        f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf',
-        'delete t:$scopeinfo', 'check -assert', 'write_json mapped.json', 'write_verilog -noattr mapped.v',
-    ]) + '\n')
+        'opt',
+    ]
     with open('synthesis.log', 'w') as log:
-        subprocess.run(['yosys', '-Q', '-T', '-m', os.environ['PYPELINEC_YOSYS_GHDL_PLUGIN'], '-s', str(script)], stdout=log, stderr=subprocess.STDOUT, check=True)
+        def run_yosys(commands):
+            script.write_text('\n'.join(commands) + '\n')
+            subprocess.run(['yosys', '-Q', '-T', '-m', os.environ['PYPELINEC_YOSYS_GHDL_PLUGIN'], '-s', str(script)], stdout=log, stderr=subprocess.STDOUT, check=True)
+        if is_mouse:
+            run_yosys(commands + ['dffunmap', 'write_json ungated.json'])
+            subprocess.run([sys.executable, str(enable_transform), 'ungated.json', 'gated.json'], stdout=log, stderr=subprocess.STDOUT, check=True)
+            commands = ['read_json gated.json', 'opt']
+        run_yosys(commands + [
+            'check -assert', 'write_json coarse.json', 'write_verilog -noattr coarse.v',
+            f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf' + (' -nosrl' if is_mouse else ''),
+            'delete t:$scopeinfo', 'check -assert', 'write_json mapped.json', 'write_verilog -noattr mapped.v',
+        ])
     expected = {'clk': ('input', 1)} | {name: (p['direction'], p['width']) for name, p in request['ports'].items()}
     resources = {}
     for filename in ('coarse.json', 'mapped.json'):

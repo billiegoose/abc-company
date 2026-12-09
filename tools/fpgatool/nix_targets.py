@@ -1,12 +1,12 @@
 """Pure registry projection and admitted Nix target builds with replayable evidence."""
 import importlib.util
+from dataclasses import replace
 import json
 from pathlib import Path
 import platform
 import shutil
 import subprocess
 import tempfile
-import tomllib
 
 from build_manifest import (Attempt, digest, file_identity, reserve_attempt,
                             sha256, source_files, source_identity)
@@ -70,7 +70,7 @@ def discover(workspace):
     """Evaluate only ordinary modules against the locally available pinned lib.
 
     No flake fetch, source-store copy, derivation instantiation or eval cache.
-    The legacy data projection is an equivalence reference, never a fallback registry.
+    Frozen TOML/JSON references are neither consulted nor required.
     """
     lock = json.loads((workspace/'flake.lock').read_text())
     nar = lock['nodes']['nixpkgs']['locked']['narHash']
@@ -85,28 +85,29 @@ def discover(workspace):
                                               '--json', '--expr', expr], text=True, timeout=60))
     if not isinstance(raw, dict) or not raw:
         raise RecipeError('invalid Nix registry projection')
-    from recipes import discover_recipes
-    legacy = {r.id: r for r in discover_recipes(workspace).recipes}
-    rows, names = [], set()
+    return validate_projection(workspace, raw), raw
+
+
+def validate_projection(workspace, raw):
+    """Admit live data against the regular, per-target Nix source entrypoint."""
+    workspace = Path(workspace).resolve()
+    if not isinstance(raw, dict) or not raw:
+        raise RecipeError('invalid Nix registry projection')
+    rows = []
     for key, data in sorted(raw.items()):
-        owner, name = key.split('/')
-        token(owner); token(name)
+        parts = key.split('/')
+        if len(parts) != 2:
+            raise RecipeError(f'invalid Nix target ID: {key}')
+        owner, name = map(token, parts)
         root = workspace/('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-        if key not in legacy:
-            raise RecipeError(f'{key}: missing legacy equivalence reference')
-        path = legacy[key].path
-        reference = json.loads(path.read_text()) if path.suffix == '.json' else tomllib.loads(path.read_text())
-        if data != reference:
-            raise RecipeError(f'{key}: Nix/legacy migration reference differs')
+        path = root/('targets' if owner == 'fpgatool' else 'fpga-targets')/name/'target.nix'
+        if path.resolve() != path or not path.is_file():
+            raise RecipeError(f'{key}: missing regular Nix registration')
+        if (path.parent/'historical-reference').exists() or (path.parent/'historical-reference').is_symlink():
+            raise RecipeError(f'{key}: historical target cannot be registered')
         recipe = validate_recipe(data, path, workspace, owner, name, root)
-        for alias in (recipe.id, *recipe.aliases):
-            if alias in names:
-                raise RecipeError(f'duplicate target ID or alias: {alias}')
-            names.add(alias)
-        rows.append(recipe)
-    if {r.id for r in rows} != set(legacy):
-        raise RecipeError('Nix registry does not cover the legacy migration references')
-    return Registry(tuple(rows)), raw
+        rows.append(replace(recipe, projection_sha256=digest(data)))
+    return Registry(tuple(rows))
 
 
 def scope(workspace, recipe):

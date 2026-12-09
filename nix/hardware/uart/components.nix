@@ -27,7 +27,7 @@ let
     qualification = [ "uart-echo-native" "uart.${name}.hdl" ];
   };
 in {
-  uart = (base "uart-115200" "uart_transport" [ "hardware/__init__.py" "hardware/uart_rx.py" "hardware/uart_transport.py" "uart_transport_component.py" ] {
+  uart = (base "uart-115200" "uart_transport" [ "hardware/__init__.py" "hardware/uart_rx.py" "hardware/uart_tx.py" "hardware/uart_transport.py" "uart_transport_component.py" ] {
     rx = (port "input" meta) // { protocol = "async-pin-v1"; };
     tx = port "output" tx;
     request = port "input" r;

@@ -16,7 +16,7 @@ from build_manifest import (digest, file_identity, reserve_attempt, resolved_rec
 from qualification_checks import QualificationError, run_check, validate_evidence
 import qualification_camera as camera
 import qualification_physical as physical
-from recipes import discover_recipes
+from recipes import discover_recipes, recipe_digest
 import targets
 
 
@@ -90,7 +90,7 @@ def build_evidence(tool, recipe, manifest_path):
             manifest.get('failure') is None and manifest.get('finished_at') and
             manifest.get('attempt_id') == root.name and manifest.get('target') == recipe.id,
             'not a successful named build for this target')
-    require(manifest.get('recipe_sha256') == sha256(recipe.path) and
+    require(manifest.get('recipe_sha256') == recipe_digest(recipe) and
             manifest.get('recipe') == resolved_recipe(recipe, workspace) and
             manifest.get('options') == targets.effective_options(recipe, tool), 'build recipe/options mismatch')
     if manifest.get('engine') == 'nix':
@@ -243,7 +243,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
     data = {'schema': 1, 'attempt_id': directory.name, 'target': recipe.id,
-            'requested_target': requested, 'recipe_sha256': sha256(recipe.path), 'recipe': resolved_recipe(recipe, workspace),
+            'requested_target': requested, 'recipe_sha256': recipe_digest(recipe), 'recipe': resolved_recipe(recipe, workspace),
             'started_at': timestamp(), 'source': None, 'source_files': [], 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
             'behavioral': {'status': 'pending', 'checks': {}},
             'physical': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}}
@@ -302,7 +302,7 @@ def verify_qualification(tool, recipe, path):
     data = read_json(path)
     require(data.get('schema') == 1 and data.get('attempt_id') == path.parent.name and data.get('target') == recipe.id and software_passed(data), 'qualification software gates have not passed')
     require(data.get('requested_target', recipe.id) in (recipe.id, *recipe.aliases), 'qualification requested target differs')
-    require(data['recipe_sha256'] == sha256(recipe.path) and data['recipe'] == resolved_recipe(recipe, tool.ROOT.parent.parent), 'qualification recipe differs')
+    require(data['recipe_sha256'] == recipe_digest(recipe) and data['recipe'] == resolved_recipe(recipe, tool.ROOT.parent.parent), 'qualification recipe differs')
     current = identity(tool, recipe)
     require(data['source']['input_sha256'] == digest(data['source_files']) == current['input_sha256'] and data['source_files'] == current['files'], 'qualification source inputs differ')
     expected_physical = {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}

@@ -72,7 +72,7 @@ class RecipeTests(unittest.TestCase):
         return path
 
     def discover(self):
-        return recipes.discover_recipes(self.workspace)
+        return recipes.discover_historical_recipes(self.workspace)
 
     def rejected(self, content, match):
         self.write(self.target, content)
@@ -290,7 +290,7 @@ class RecipeTests(unittest.TestCase):
 
     def test_raster_requires_all_four_clock_roles_at_correct_frequencies(self):
         recipe = recipes.discover_recipes().resolve('raster-engine')
-        original = recipe.path.read_text()
+        original = recipe.path.with_name('target.toml').read_text()
         self.assertEqual(dict(recipe.acceptance.clocks), dict(recipes.RASTER_CLOCKS))
         # Validate modified copies using the real workspace's source inputs,
         # without changing the checked-in recipe or executing preparation.

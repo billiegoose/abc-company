@@ -9,12 +9,14 @@ sequences wrap naturally. No automatic echo or board pin knowledge.
 """
 from pypeline import *
 from hardware.uart_rx import make_uart_rx
+from hardware.uart_tx import make_uart_tx_step, uart_tx_line
 
 CLOCK_HZ = 100_000_000
 BAUD = 115200
 BAUD_DIV = round(CLOCK_HZ / BAUD)
 
 _receive = make_uart_rx(CLOCK_HZ / 1_000_000, BAUD)
+_transmit = make_uart_tx_step(BAUD_DIV)
 
 
 @struct
@@ -42,42 +44,15 @@ def uart_transport(rx: uint1_t, request: uint16_t) -> uart_transport_t:
         sequence: uint8_t = uint8_t(received >> 8) + 1
         received = (uint16_t(sequence) << 8) | uint16_t(incoming.data)
 
-    # Same idle/start/data/stop state machine and divisor as the legacy echo.
-    # Register the serial launch, preserving exactly 868 clocks per bit.
-    tx_line = 1
-    if tx_state == 1:
-        tx_line = 0
-    elif tx_state == 2:
-        tx_line = tx_shift[0]
-
-    if tx_state == 0:
-        if uint8_t(sampled_request >> 8) != accepted:
-            tx_shift = uint8_t(sampled_request)
-            tx_bit = 0
-            tx_timer = 0
-            tx_state = 1
-            accepted = uint8_t(sampled_request >> 8)
-    elif tx_state == 1:
-        if tx_timer >= BAUD_DIV - 1:
-            tx_timer = 0
-            tx_state = 2
-        else:
-            tx_timer = tx_timer + 1
-    elif tx_state == 2:
-        if tx_timer >= BAUD_DIV - 1:
-            tx_timer = 0
-            tx_shift = tx_shift >> 1
-            if tx_bit == 7:
-                tx_state = 3
-            else:
-                tx_bit = tx_bit + 1
-        else:
-            tx_timer = tx_timer + 1
-    else:
-        if tx_timer >= BAUD_DIV - 1:
-            tx_timer = 0
-            tx_state = 0
-        else:
-            tx_timer = tx_timer + 1
+    # Preserve the registered launch and sampled-request ABI.
+    tx_line = uart_tx_line(tx_state, tx_shift)
+    launch: uint1_t = (tx_state == 0) & (uint8_t(sampled_request >> 8) != accepted)
+    if launch:
+        accepted = uint8_t(sampled_request >> 8)
+    step = _transmit(tx_state, tx_timer, tx_bit, tx_shift, launch, uint8_t(sampled_request))
+    tx_state = step.state
+    tx_timer = step.timer
+    tx_bit = step.bit
+    tx_shift = step.shift
     sampled_request = request
     return result

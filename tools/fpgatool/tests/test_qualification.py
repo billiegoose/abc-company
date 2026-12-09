@@ -17,7 +17,7 @@ import qualification as q
 import qualification_checks as checks
 import qualification_physical as p
 from build_manifest import file_identity, sha256
-from recipes import discover_recipes
+from recipes import discover_recipes, recipe_digest
 
 BOARD_CAMERA = {'role': 'board', 'size': [32, 16],
                 'ld0_region': [0, 0, 8, 8], 'reference_region': [16, 0, 24, 8]}
@@ -66,7 +66,7 @@ class QualificationTests(unittest.TestCase):
         return {'kind': 'native', 'tests': len(identities), 'argv':checks.normalized_argv(tool,argv), 'log': file_identity(log, directory)}
 
     def review(self, recipe, record, bit):
-        data={'source':{'dirty':False},'recipe_sha256':sha256(recipe.path),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
+        data={'source':{'dirty':False},'recipe_sha256':recipe_digest(recipe),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
         review=dict(target=recipe.id,qualification_sha256=sha256(record),build_manifest_sha256='b'*64,build_input_sha256='a'*64,recipe_sha256=data['recipe_sha256'],bitstream_sha256=sha256(bit),permitted_effects=p.REVIEW_EFFECTS[recipe.id],reviewer='fixture reviewer',reviewed_at='2026-12-01T00:00:00Z',observation='mock review only')
         return data,review
 
@@ -502,7 +502,7 @@ class QualificationTests(unittest.TestCase):
         pins = tool.lock_config()
         manifest.write_text(json.dumps(dict(
             schema=1, status='succeeded', failure=None, finished_at='test', attempt_id=self.root.name,
-            target=recipe.id, recipe_sha256=sha256(recipe.path), recipe=q.resolved_recipe(recipe, workspace),
+            target=recipe.id, recipe_sha256=recipe_digest(recipe), recipe=q.resolved_recipe(recipe, workspace),
             options=q.targets.effective_options(recipe, tool), source=source,
             stages=[dict(name=name, status='passed') for name in names] + phase_records(phases),
             implementation_acceptance={}, bitstream=file_identity(bit, self.root),

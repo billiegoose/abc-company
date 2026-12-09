@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -196,6 +197,7 @@ class Recipe:
     qualification: Qualification
     physical_tests: tuple[PhysicalTest, ...]
     machine: str | None = None
+    projection_sha256: str | None = None
 
 
 def parse_implementation(raw, backend):
@@ -448,8 +450,8 @@ class Registry:
         fail(f'unknown target: {name}')
 
 
-def discover_recipes(workspace=WORKSPACE):
-    """Scan only explicit, one-level target directories in the workspace."""
+def discover_historical_recipes(workspace=WORKSPACE):
+    """Read frozen data recipes for migration tests and historical interpretation only."""
     workspace = Path(workspace).resolve()
     tool = workspace / 'tools/fpgatool'
     projects = workspace / 'projects'
@@ -491,7 +493,7 @@ def discover_recipes(workspace=WORKSPACE):
             legacy = directory / 'target.toml'
             projection = directory / 'target.json'
             module = directory / 'target.nix'
-            typed = any(p.exists() or p.is_symlink() for p in (projection, module))
+            typed = projection.exists() or projection.is_symlink()
             if typed and (legacy.exists() or legacy.is_symlink()):
                 fail(f'ambiguous typed and legacy target definitions: {directory}')
             recipe = read_recipe(projection if typed else legacy, workspace, owner, directory.name, owner_root)
@@ -501,6 +503,20 @@ def discover_recipes(workspace=WORKSPACE):
                 names[name] = recipe.path
             recipes.append(recipe)
     return Registry(tuple(sorted(recipes, key=lambda recipe: recipe.id)))
+
+
+def discover_recipes(workspace=WORKSPACE):
+    """Evaluate the explicit live Nix registry, with no data-recipe fallback."""
+    from nix_targets import discover
+    return discover(Path(workspace).resolve())[0]
+
+
+def recipe_digest(recipe):
+    """Hash the evaluated recipe for live targets, original bytes for historical data."""
+    if recipe.projection_sha256 is not None:
+        return recipe.projection_sha256
+    with recipe.path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def preparation_command(registry, selected, *, trusted, attempt):

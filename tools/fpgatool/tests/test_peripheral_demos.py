@@ -8,7 +8,6 @@ import pypeline as p
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
 from hardware.blink import blink_1hz
 from hardware.led_chaser import led_chaser
-from hardware.uart import uart_echo, BAUD_DIV
 
 
 class BlinkTests(unittest.TestCase):
@@ -74,6 +73,7 @@ class ChaserTests(unittest.TestCase):
 
 class UartEchoTests(unittest.TestCase):
     def test_serial_echo_production_divisor(self):
+        from hardware.uart_mailbox import uart_echo, BAUD_DIV
         p.sim_reset()
         self.assertEqual(BAUD_DIV, 868)
         samples = []

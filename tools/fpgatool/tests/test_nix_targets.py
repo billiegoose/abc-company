@@ -24,8 +24,7 @@ class NixTargets(unittest.TestCase):
     def setUpClass(cls):
         cls.registry = recipes.discover_recipes()
         cls.recipe = cls.registry.resolve('fpgatool/blink')
-        import tomllib
-        cls.raw = tomllib.loads(cls.recipe.path.read_text())
+        cls.raw = nx.discover(recipes.WORKSPACE)[1][cls.recipe.id]
 
     @unittest.skipUnless(shutil.which('nix'), 'requires local NAR hashing')
     def test_corrected_timing_database_replay_rejects_missing_modified_and_invalid_evidence(self):
@@ -104,6 +103,23 @@ class NixTargets(unittest.TestCase):
                 replay()
             (db/nx.DB_ALIAS).unlink()
             self.assertEqual(replay(), evidence)
+
+    def test_live_registry_is_independent_of_historical_data(self):
+        import copy
+        with patch.object(recipes, 'discover_historical_recipes', side_effect=AssertionError('historical discovery invoked')):
+            registry, projection = nx.discover(recipes.WORKSPACE)
+            self.assertEqual(registry, self.registry)
+            raw = copy.deepcopy(projection[self.recipe.id])
+            raw['physical']['tests'][0]['expected'] += ' Reviewed change.'
+            updated = nx.validate_projection(recipes.WORKSPACE, {self.recipe.id: raw}).resolve(self.recipe.id)
+            self.assertNotEqual(recipes.recipe_digest(updated), recipes.recipe_digest(self.recipe))
+            self.assertNotEqual(updated.physical_tests, self.recipe.physical_tests)
+        self.assertEqual(recipes.recipe_digest(self.recipe), nx.digest(projection[self.recipe.id]))
+        for key in ('fpgatool/unknown', 'fpgatool/kitchen-sink-demo', '../blink', 'invalid'):
+            bad = copy.deepcopy(projection[self.recipe.id])
+            bad['id'] = key
+            with self.subTest(key=key), self.assertRaises(recipes.RecipeError):
+                nx.validate_projection(recipes.WORKSPACE, {key: bad})
 
     def test_legacy_default_and_explicit_dispatch(self):
         self.assertEqual(tool.parser().parse_args(['targets']).engine, 'legacy')
