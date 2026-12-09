@@ -13,6 +13,39 @@ import vivado_nix as v
 
 
 class VivadoNixTests(unittest.TestCase):
+    def test_environment_receipt_binds_live_context_but_allows_historical_replay(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            (root/'nix').mkdir()
+            drv = '/nix/store/'+'0'*32+'-environment.drv'
+            out = '/nix/store/'+'1'*32+'-environment'
+            plan = {'environment': {'drv': drv, 'output': out}}
+            closure = {drv: {'narHash': 'fixture-drv', 'narSize': 10, 'references': []},
+                       out: {'narHash': 'fixture-output', 'narSize': 20, 'references': [], 'deriver': drv}}
+            closure_path = root/'nix/environment-closure.json'
+            receipt_path = root/'nix/environment-attempt.json'
+            v.write(closure_path, closure)
+            context = {'workspace': '/original/worktree', 'lease_sha256': 'a'*64,
+                       'guest_mount': '/original/guest/nix'}
+            receipt = dict(context, status='passed', cleanup='verified-absent', derivation=drv,
+                           outputs=[out], closure_sha256=v.sha256(closure_path), closure_paths=list(closure))
+            v.write(receipt_path, receipt)
+            self.assertEqual(v.environment_receipt(root, plan, context=context), v.digest(closure))
+            self.assertEqual(v.environment_receipt(root, plan), v.digest(closure))
+            for key, wrong in [('workspace', '/other/worktree'), ('lease_sha256', 'b'*64),
+                               ('guest_mount', '/other/guest/nix')]:
+                with self.subTest(key=key):
+                    v.write(receipt_path, dict(receipt, **{key: wrong}))
+                    with self.assertRaisesRegex(ValueError, 'execution context differs'):
+                        v.environment_receipt(root, plan, context=context)
+                    # Replay checks the archived closure, not today's execution context.
+                    self.assertEqual(v.environment_receipt(root, plan), v.digest(closure))
+                    v.write(receipt_path, {k: value for k, value in receipt.items() if k != key})
+                    with self.assertRaisesRegex(ValueError, 'execution context differs'):
+                        v.environment_receipt(root, plan, context=context)
+            v.write(receipt_path, receipt)
+            self.assertEqual(v.environment_receipt(root, plan, context=context), v.digest(closure))
+
     def test_stage_handoff_rejects_changed_artifacts_and_inputs(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

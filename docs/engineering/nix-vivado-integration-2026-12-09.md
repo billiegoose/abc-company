@@ -89,3 +89,17 @@ were not modified. Fresh evidence for all three targets, including exact input
 receipts and private local checkpoint files, is retained at
 `~/.local/share/abc-company/fpga/evidence/nix/vivado-nix-63-4b83177`, with a
 hash-verified retention inventory. No physical operation was performed.
+
+## Public environment context hardening
+
+Before consuming a realized public Nix environment, the private executor now
+requires its retained execution receipt to match the current resolved worktree,
+capacity owner digest and independently discovered guest store mount. Historical
+closure replay deliberately does not depend on today's lease or mount. This does
+not relax the existing exact-source and private-receipt identity requirements.
+Focused regression coverage rejects mismatches and missing context fields;
+all three previously protected environment receipts also pass the closure
+validator with and without their recorded context. The real vendor builds
+remain qualified evidence for `4b83177`; this validation-only change was tested
+without vendor execution. A subsequent build must use a fresh enrolled receipt
+covering the revised script bytes.

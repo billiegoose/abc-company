@@ -207,9 +207,15 @@ def acceptance(tool, root, recipe):
     return evidence
 
 
-def environment_receipt(root, plan):
+def environment_receipt(root, plan, *, context=None):
+    """Validate retained closure evidence, and bind live consumption to its admission."""
     from nix_execution import store_path
     record = read(root/'nix/environment-attempt.json')
+    # Historical replay has no active guest or lease. Only live consumption
+    # supplies the independently established execution context.
+    if context is not None and {key: record.get(key) for key in
+            ('workspace', 'lease_sha256', 'guest_mount')} != context:
+        raise ValueError('Vivado public Nix environment execution context differs')
     closure = read(root/'nix/environment-closure.json')
     env = plan['environment']
     if (record['status'] != 'passed' or record['cleanup'] != 'verified-absent' or
@@ -300,8 +306,10 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
         (root/'nix').mkdir()
         shutil.copyfile(execution/'attempt.json',root/'nix/environment-attempt.json')
         shutil.copyfile(execution/'closure.log',root/'nix/environment-closure.json')
-        environment_receipt(root,plan)
         _,mount = provisioned_store()
+        environment_receipt(root,plan,context={'workspace':str(workspace.resolve()),
+                                               'lease_sha256':reservation.owner_sha256,
+                                               'guest_mount':mount})
         envpath = mount+'/store/'+Path(env['output']).name
         from nix_execution import store_path
         compiler_store = store_path(machine('readlink',envpath+'/compiler',capture_output=True).stdout.strip())
