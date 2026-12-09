@@ -186,7 +186,13 @@ class NixTargets(unittest.TestCase):
                                         cwd=workspace, env=env, capture_output=True, text=True, check=True)
                 self.assertIn('raster-engine', result.stdout)
                 app_cache = cache.joinpath(*tool.ROOT.parts[1:])
-                self.assertFalse(app_cache.exists(), list(app_cache.rglob('*')))
+                # Python initializes site-packages before the application can
+                # disable bytecode writes. An in-tree virtualenv is installed
+                # interpreter infrastructure, not application source.
+                env_cache = cache.joinpath(*Path(sys.prefix).resolve().parts[1:])
+                cached = [p for p in app_cache.rglob('*.pyc')
+                          if not (sys.prefix != sys.base_prefix and p.is_relative_to(env_cache))]
+                self.assertEqual(cached, [])
 
     @unittest.skipUnless(shutil.which('nix') and shutil.which('nix-store'), 'requires local pinned Nix evaluation')
     def test_live_readonly_registry_and_aliases(self):
