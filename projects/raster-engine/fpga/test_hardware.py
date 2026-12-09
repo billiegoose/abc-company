@@ -12,7 +12,6 @@ try:
     from fpga.loader import load_image, load_t
     from fpga.scanout import make_scanout
     from fpga.diagnostics import debug_t, report
-    import hardware.uart as uart
     from operators.soft import register_sw_lib_replacements
     register_sw_lib_replacements()
 except ImportError:
@@ -169,13 +168,8 @@ class HardwareTests(unittest.TestCase):
 
     def test_uart_packet_decodes_from_the_actual_serial_bitstream(self):
         from fpga.debug import packets
-        from pypeline import hw_func
-        for name, value in (('BAUD_DIV', 4), ('HALF_BAUD_DIV', 2)):
-            self.addCleanup(setattr, uart, name, getattr(uart, name))
-            setattr(uart, name, value)
-        # Native Reg simulation snapshots globals when @hw_func decorates.
-        self.addCleanup(setattr, uart, 'uart_echo', uart.uart_echo)
-        uart.uart_echo = hw_func(uart.uart_echo.__wrapped__)
+        from fpga.diagnostics import make_report
+        report = make_report(4)
         load = load_t(request=0, address=0, ready=1, error=0, run_count=1,
                       palette_write=0, row_write=0, run_write=0, index=0, data=0)
         debug = debug_t(reason=2, x=777, y=10, row=11, word=(777 << 6) | 3,
