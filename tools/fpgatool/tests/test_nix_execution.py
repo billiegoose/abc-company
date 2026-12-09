@@ -74,6 +74,23 @@ class NixExecutionTests(unittest.TestCase):
             self.assertNotIn('--shm-size=64m', argv)
             self.assertIn('fpgatool-nix:/nix:' + ('ro' if readonly else 'rw') + ',nocopy', argv)
 
+    def test_raster_profile_preserves_container_boundary(self):
+        args = nx.container_command('test', 'image', 30, 'true', profile='raster')
+        self.assertIn('--memory=7g', args)
+        self.assertIn('--memory-swap=7g', args)
+        self.assertIn('--network=none', args)
+        self.assertIn('--read-only', args)
+        self.assertIn('fpgatool-nix:/nix:rw,nocopy', args)
+        self.assertIn('--memory=4g', nx.container_command('test', 'image', 30, 'true', profile='raster', readonly=True))
+        with self.assertRaisesRegex(ValueError, 'unknown Nix execution profile'):
+            nx.container_command('test', 'image', 30, 'true', profile='arbitrary')
+
+    def test_raster_profile_denies_insufficient_quota_before_writer(self):
+        phases = self.fake_phases('cold')
+        with self.assertRaisesRegex(ValueError, '8 GiB remaining'):
+            nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='raster')
+        self.assertEqual([p[0] for p in phases], ['outputs', 'cache'])
+
     def test_missing_wrong_and_changed_lease(self):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit(owner='f'*64)
@@ -231,7 +248,7 @@ class NixExecutionTests(unittest.TestCase):
         self.mock('nix_execution.guest_available', return_value=50*GB)
         self.mock('nix_execution.machine', return_value=Mock())
         phases = []
-        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None):
+        def execute(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default"):
             check()
             phases.append((phase, readonly, args))
             text = {'outputs': OUT+'\n', 'cache': cache+'\n',

@@ -179,8 +179,11 @@ start a container, write Python bytecode caches, or touch the FPGA.
   --capacity-owner-sha256 "$OWNER"
 ```
 
-Only Basys 3 OpenXC7 Blink currently has a complete Nix package graph. Other
-Nix named builds fail explicitly; their legacy commands remain available.
+Basys 3 OpenXC7 Blink and raster runtime have Nix package graphs. Raster runtime
+adds explicit preparation and a bounded larger execution profile; its cold
+realization and behavioral qualification remain pending capacity admission. See
+[nix-raster-runtime.md](nix-raster-runtime.md). Other Nix named builds fail
+explicitly; their legacy commands remain available.
 The Nix build requires a clean tracked checkout and an operator-held capacity
 lease for that checkout. As required by the #53 adapter, instantiate/import
 the exact evaluated Linux derivation into the existing guest store under a

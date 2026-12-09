@@ -10,3 +10,5 @@ let
   videoPackages = import ./video.nix { inherit pkgs packages; };
 in packages // { component--user-io = import ./user-io.nix { inherit pkgs; }; } // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; }) // (import ./machines.nix { inherit pkgs packages toolchain system; })
  // videoPackages // (import ./video-machines.nix { inherit pkgs packages toolchain system videoPackages; })
+
+ // (import ./raster.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."raster-engine/runtime"; })

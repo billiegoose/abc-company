@@ -69,7 +69,7 @@ def check(mapped, routed, *, raw):
     if r['inputs']['upstream'] != {'storePath': str(mapped), 'manifestSha256': bundle.sha(mapped/'stage-manifest.json')}:
         raise ValueError('route does not bind the supplied mapped bundle')
     expected_map = json.loads(json.dumps(config_for(impl)))
-    if m['options'] != expected_map or r['options']['timingModel'] != impl.timing_model or r['options']['pinAudit'] != bool(impl.verify):
+    if m['options'] != expected_map or r['options']['timingModel'] != impl.timing_model or r['options']['seed'] != (impl.seed or 1) or r['options']['pinAudit'] != bool(impl.verify or 'flash-pins' in recipe.acceptance.checks):
         raise ValueError('unexpected implementation options')
     for name in ('pins.xdc', 'clocks.py', 'clocks.json'):
         if bundle.sha(mapped/name) != bundle.sha(routed/name):
