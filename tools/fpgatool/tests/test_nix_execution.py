@@ -106,19 +106,16 @@ class NixExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit()
 
-    def test_cap_and_free_reserve_boundaries(self):
-        cap = sp.load_policy()['retained_artifact_and_cache_budget_bytes']
-        self.lease = self.write_owner(retained_and_cache_bytes=cap-GB,
+    def test_reservation_and_free_reserve_boundaries(self):
+        self.lease = self.write_owner(retained_and_cache_bytes=200*GB,
                                       peak_bytes=GB, additional_retained_bytes=GB)
         self.admit()
-        with self.assertRaisesRegex(ValueError, 'budget exceeded|admitted'):
+        with self.assertRaisesRegex(ValueError, 'admitted'):
             self.admit(GB+1)
         self.free = 21*GB-1
-        with self.assertRaisesRegex(ValueError, 'budget exceeded|reserve|admitted'):
+        with self.assertRaisesRegex(ValueError, 'reserve|admitted'):
             self.admit()
-        self.lease = self.write_owner(retained_and_cache_bytes=70*GB,
-                                      host_available_bytes=21*GB, peak_bytes=GB,
-                                      additional_retained_bytes=GB)
+        self.lease = self.write_owner(host_available_bytes=21*GB)
         self.free = 21*GB
         self.admit()
         self.free -= 1
@@ -126,9 +123,13 @@ class NixExecutionTests(unittest.TestCase):
             self.admit()
 
     def test_whole_lease_must_be_admissible(self):
-        cap = sp.load_policy()['retained_artifact_and_cache_budget_bytes']
-        self.lease = self.write_owner(retained_and_cache_bytes=cap-GB)
-        with self.assertRaisesRegex(ValueError, 'budget exceeded'):
+        self.lease = self.write_owner(retained_and_cache_bytes=200*GB,
+                                      additional_retained_bytes=11*GB)
+        with self.assertRaisesRegex(ValueError, 'incomplete|inconsistent'):
+            self.admit(GB)
+        self.lease = self.write_owner(additional_retained_bytes=10*GB,
+                                      host_available_bytes=30*GB-1)
+        with self.assertRaisesRegex(ValueError, 'invalid peak budget|reserve'):
             self.admit(GB)
 
     def test_backing_replacement_is_not_same_store_boundary(self):
