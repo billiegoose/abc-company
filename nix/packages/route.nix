@@ -13,7 +13,10 @@ let
 in assert builtins.isInt seed && seed >= 1 && seed <= 2147483647;
    assert builtins.elem timingDatabase.model [ "pinned-default" "rfv2-corrected" ];
    assert builtins.isBool pinAudit;
-   pkgs.runCommand "fpga-route-openxc7" { nativeBuildInputs = [ python ]; } ''
+   pkgs.runCommand "fpga-route-openxc7" {
+     nativeBuildInputs = [ python ];
+     passthru = { inherit timingDatabase; };
+   } ''
      ${python}/bin/python3 -I ${bridge} prepare route ${mapped} "$TMPDIR/input" ${lib.escapeShellArg part}
      ${python}/bin/python3 -I ${adapter}/toolchain/openxc7/stage.py route \
        --scratch "$TMPDIR/scratch" --output "$TMPDIR/native" --input "$TMPDIR/input" \

@@ -333,10 +333,14 @@ class VivadoContainer:
                 f'exec timeout -k 10 {self.batch_seconds} "$@"',
                 'vivado-batch']
 
-    def batch(self, name, *, workdir=None):
+    def batch(self, name, *, workdir=None, stage=None, checkpoint=None):
         checkpoint_mount = (['-v', f'{self.build/"routed.dcp"}:/accepted.dcp:ro']
                             if name == 'bitstream' else [])
-        container_name = f'abc-vivado-{self.build.name}-{name}'
+        if stage == "route":
+            if checkpoint is None:
+                raise ValueError("route requires a verified synthesis checkpoint")
+            checkpoint_mount = ["-v", f"{checkpoint}:/synthesized.dcp:ro"]
+        container_name = f'abc-vivado-{self.build.name}-{stage or name}'
         workspace = self.staged if workdir is None else workdir
         if self.bounded:
             from bounded_podman import BoundedWorkspace
@@ -350,7 +354,9 @@ class VivadoContainer:
                 '-log', f'{name}.log', '-journal', f'{name}.jou']
         if name == 'bitstream':
             argv.extend(['-tclargs', '/accepted.dcp'])
-        log = self.build/(name+'-podman.log')
+        if stage is not None:
+            argv.extend(['-tclargs', stage])
+        log = self.build/((stage or name)+'-podman.log')
         if self.bounded:
             return self.run_bounded(argv, log, scratch, container_name)
         return self.run_container(argv, log, container_name)

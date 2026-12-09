@@ -18,7 +18,7 @@ RELEASE = '2024.2'
 BUILD = '5239630'
 PART = 'xc7a35tcpg236-1'
 DEVICE_TREE = 'Vivado/2024.2/data/parts/xilinx/artix7'
-SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'bounded_podman.py', 'nix_execution.py',
+SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'vivado_nix.py', 'bounded_podman.py', 'nix_execution.py',
            'toolchain/vivado/Containerfile', 'toolchain/vivado/bin/vivado',
            'toolchain/vivado/implement.tcl', 'toolchain/vivado/bitstream.tcl',
            'toolchain/vivado/blink.xdc', 'toolchain/vivado/identity.tcl')
@@ -182,6 +182,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('enroll', 'verify'))
     parser.add_argument('--receipt', type=Path, default=RECEIPT)
+    parser.add_argument('--batch-seconds', type=int, choices=(600, 1200), default=600)
     args = parser.parse_args()
     reservation = build_reservation(ROOT.parents[1])
     scratch_parent = Path.home()/'.local/share/abc-company/vivado/2024.2'
@@ -194,7 +195,7 @@ def main():
             check_storage(reservation, 65536, args.receipt.parent)
         private_mkdir(scratch_parent)
         with tempfile.TemporaryDirectory(prefix='abc-vivado-id-', dir=scratch_parent) as directory:
-            guest = VivadoContainer(reservation, Path(directory), podman_storage(), bounded=True)
+            guest = VivadoContainer(reservation, Path(directory), podman_storage(), bounded=True, batch_seconds=args.batch_seconds)
             if args.action == 'enroll':
                 with private_session(guest):
                     observed = observe(guest)

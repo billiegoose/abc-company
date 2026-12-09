@@ -1,14 +1,8 @@
 {
   imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/blink";
-  design = {
-    entry = "tools/fpgatool/examples/blink.py";
-    inputs = [
-      "tools/fpgatool/examples/blink.py"
-      "tools/fpgatool/examples/hardware/blink.py"
-      "tools/fpgatool/examples/fpgatool_board"
-      "tools/fpgatool/examples/hardware/__init__.py"
-    ];
+  design = import ./blink-design.nix // {
+    inputs = (import ./blink-design.nix).inputs ++ [ "tools/fpgatool/examples/hardware/__init__.py" ];
   };
   implementation.bitstream = "blink";
   qualification.checks = [ "blink-native" ];

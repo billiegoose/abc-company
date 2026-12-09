@@ -1,7 +1,7 @@
 # Stage-relevant inputs only; no route seed or qualification policy.
 { pkgs, compiler, python, tools, pythonPath, chipdb, xray, ghdlPlugin
 , source, entry, constraints, board, part, chipdbName, synthesis, toolchainIdentity
-, fixedElaboration ? false, characterizationBackend ? "openxc7" }:
+, fixedElaboration ? false, characterizationBackend ? "openxc7", preparedSource ? false }:
 let
   inherit (pkgs) lib;
   # Keep the stage source independent of unrelated repository changes.
@@ -19,7 +19,7 @@ let
     jobs = 1;
     timingModel = "pinned-default";
   };
-  receipt = pkgs.writeText "elaboration-inputs.json" (builtins.toJSON {
+  receipt = pkgs.writeText "elaboration-inputs.json" (builtins.toJSON ({
     schema = 1;
     stage = "elaborate";
     backend = "openxc7";
@@ -27,7 +27,7 @@ let
     device = part;
     inherit options;
     tools = { inherit compiler python pythonPath chipdb xray ghdlPlugin; executables = tools; pins = toolchainIdentity; };
-  });
+  } // lib.optionalAttrs preparedSource { preparation = { storePath = source; }; }));
 in assert builtins.elem synthesis [ "explicit-registers" "auto-pipelined" ];
    assert builtins.isBool fixedElaboration;
    assert !fixedElaboration || synthesis == "explicit-registers";

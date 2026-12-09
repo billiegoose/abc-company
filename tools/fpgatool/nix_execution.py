@@ -290,10 +290,13 @@ def verify_absent(name):
         raise ValueError(f'cannot verify termination of {name}')
 
 
-def container_command(name, image, seconds, *args, readonly=False):
+def container_command(name, image, seconds, *args, readonly=False, profile="default"):
+    if profile not in ("default", "raster"):
+        raise ValueError("unknown Nix execution profile")
+    memory = "7g" if profile == "raster" and not readonly else "4g"
     mode = 'ro' if readonly else 'rw'
     return ['podman', 'create', '--name', name, '--pull=never', '--network=none',
-            '--restart=no', '--pids-limit=512', '--memory=4g', '--memory-swap=4g',
+            '--restart=no', '--pids-limit=512', '--memory='+memory, '--memory-swap='+memory,
             '--security-opt', 'no-new-privileges',
             '--cap-drop', 'SYS_RESOURCE', '--cap-drop', 'SYS_ADMIN', '--timeout', str(seconds), '--init', '--log-driver=none',
             '--read-only', '--read-only-tmpfs=false', '--image-volume=ignore',
@@ -304,12 +307,12 @@ def container_command(name, image, seconds, *args, readonly=False):
             '-v', f'{VOLUME}:/nix:{mode},nocopy', image, *args]
 
 
-def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None):
+def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default"):
     check()
     marker = create_marker(name, attempt, phase)
     created = False
     try:
-        subprocess.run(container_command(name, image, seconds, *args, readonly=readonly),
+        subprocess.run(container_command(name, image, seconds, *args, readonly=readonly, profile=profile),
                        check=True, timeout=30, stdout=subprocess.DEVNULL)
         created = True
         check()
@@ -364,7 +367,9 @@ def output_paths(log):
     return paths
 
 
-def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None):
+def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None, profile="default"):
+    if profile not in ("default", "raster"):
+        raise ValueError("unknown Nix execution profile")
     drv = store_path(drv)
     if not drv.endswith('.drv') or type(seconds) is not int or not 2 <= seconds <= 3600:
         raise ValueError('expected a derivation and a bounded duration (2–3600 seconds)')
@@ -401,7 +406,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
         record = {'schema': 1, 'retention': 'protected' if protect else 'ordinary', 'attempt_id': attempt_id, 'container_prefix': name,
                   'lease_sha256': admission.reservation.owner_sha256, 'derivation': drv,
                   'image': image, 'volume': VOLUME, 'guest_mount': mount,
-                  'workspace': str(workspace), 'peak_bytes': peak, 'status': 'running', 'protected_root': None}
+                  'workspace': str(workspace), 'peak_bytes': peak, 'profile': profile, 'status': 'running', 'protected_root': None}
         manifest = attempt/'attempt.json'
 
         def save():
@@ -435,7 +440,8 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
             record['phase'] = label
             save()
             execute_container(name+'-'+label, image, attempt, label, check, remaining, *args,
-                              readonly=readonly, after_remove=None if readonly else finish_writer)
+                              readonly=readonly, after_remove=None if readonly else finish_writer,
+                              **({"profile": profile} if profile != "default" else {}))
 
         save()
         try:
@@ -455,9 +461,18 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                 # The fixed command emits build progress to stderr and leaves
                 # result identities to the independent path-info verification.
                 bound, quota = admission.cold_bound(mount)
+                if profile == 'raster':
+                    # Large native artifacts and temporary copies must fit in
+                    # the existing quota, not an unaccounted writable mount.
+                    if quota['hard_bytes'] - quota['used_bytes'] < 8 * 1024**3:
+                        raise ValueError('raster profile requires at least 8 GiB remaining enforced guest quota')
+                    meminfo = machine('cat', '/proc/meminfo', capture_output=True).stdout
+                    available = re.search(r'^MemAvailable:\s+(\d+) kB$', meminfo, re.M)
+                    if not available or int(available[1])*1024 < 7*1024**3:
+                        raise ValueError('raster profile requires at least 7 GiB available guest memory')
                 record.update(cold_admission_bytes=bound, guest_quota=quota)
                 admission.check(bound)
-                phase('build', *NIX, 'build', '--no-link', drv+'^*')
+                phase('build', *NIX, *(['--option', 'build-dir', '/nix/var/nix/builds'] if profile == 'raster' else []), 'build', '--no-link', drv+'^*')
             phase('closure', *READONLY_NIX, 'path-info', '--recursive', '--json', '--json-format', '1', drv, *outputs,
                   readonly=True)
             closure = json.loads((attempt/'closure.log').read_text())
@@ -544,13 +559,14 @@ def main():
     parser.add_argument('--peak-bytes', required=True, type=int)
     parser.add_argument('--seconds', type=int, default=900)
     parser.add_argument('--protect', action='store_true')
+    parser.add_argument('--profile', choices=('default', 'raster'), default='default')
     args = parser.parse_args()
     def interrupt(signum, frame):
         raise KeyboardInterrupt(f'signal {signum}')
     signal.signal(signal.SIGTERM, interrupt)
     try:
         print(run_build(ROOT, args.capacity_owner_sha256, args.derivation,
-                        args.peak_bytes, seconds=args.seconds, protect=args.protect))
+                        args.peak_bytes, seconds=args.seconds, protect=args.protect, profile=args.profile))
     except (OSError, ValueError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
         parser.exit(1, f'Nix execution failed: {exc}\n')
 

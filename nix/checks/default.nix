@@ -12,6 +12,7 @@ let
 in rec {
   kitchen-sink-composed = import ./kitchen-sink.nix { inherit pkgs packages; };
   kitchen-sink-evidence = import ./kitchen-sink-evidence.nix { inherit pkgs packages; smoke = kitchen-sink-composed; userIo = user-io; uart = uart-components; video = video-hdl; };
+  raster-preparation = import ./raster-preparation.nix { inherit pkgs packages; };
   video-timing = import ./video-timing.nix { inherit pkgs packages; };
   video-hdl = import ./video-hdl.nix { inherit pkgs packages; };
   video-contracts = pkgs.writeText "fpga-video-contracts-check" (builtins.toJSON (import ./video-contracts.nix { inherit (pkgs) lib; }));
@@ -32,7 +33,8 @@ in rec {
   blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
-  architecture = assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
+  architecture = assert import ./raster-graph.nix { inherit pkgs packages; recipe = fpgaTargets."raster-engine/runtime"; };
+    assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;

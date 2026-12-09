@@ -255,16 +255,28 @@ class Attempt:
         # Retain evidence files, not transient compiler memoization/cache state.
         # Symlinked outputs are never followed or represented as owned files.
         rows = []
+        nix_root = self.directory/'nix' if self.data.get('engine') == 'nix' else None
         for root, dirs, files in os.walk(self.directory, followlinks=False):
             root = Path(root)
-            dirs[:] = sorted(name for name in dirs if name != 'cache' and not excluded(Path(name))
-                             and not (root/name).is_symlink())
+            # Exported immutable bundles are evidence, not checkout source
+            # scopes. A nested build/ directory can be a required stage input.
+            complete = nix_root is not None and root.is_relative_to(nix_root)
+            if complete and any((root/name).is_symlink() for name in dirs + files):
+                raise ManifestError('symlink in exported Nix artifact bundle')
+            if nix_root is not None and root == self.directory and nix_root.is_symlink():
+                raise ManifestError('symlinked Nix artifact bundle')
+            dirs[:] = sorted(name for name in dirs if not (root/name).is_symlink()
+                             and (complete or (name != 'cache' and not excluded(Path(name)))))
             for name in sorted(files):
                 path = root/name
-                if path == self.path or name.startswith('.manifest-') or excluded(Path(name)) or path.is_symlink():
+                if path == self.path or path.is_symlink():
+                    continue
+                if not complete and (name.startswith('.manifest-') or excluded(Path(name))):
                     continue
                 if path.is_file():
                     rows.append(file_identity(path, self.directory))
+                elif complete:
+                    raise ManifestError('non-regular file in exported Nix artifact bundle')
         self.data['artifacts'] = sorted(rows, key=lambda row: row['path'])
 
     def finish(self, error=None):
