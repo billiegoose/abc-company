@@ -60,7 +60,7 @@ def warm_audit(attempt, owner, peak):
                         output/'fresh-audit.json', lambda: admission.check(WRITE_MARGIN), seconds=130)
             result.check_returncode()
         finally:
-            remove_container(name)
+            remove_container(name, quiet=True)
             verify_absent(name)
             if created:
                 admission.check(WRITE_MARGIN)
