@@ -60,13 +60,21 @@ def register_bits(module, register, request):
     return bits
 
 
+def uart_profile(request):
+    identity = request['identity']
+    return (request['synthesis'] == 'xc7-ooc-uart-stateful-v1'
+            and identity['vendor'] == 'anana' and identity['library'] == 'uart'
+            and identity['version'] == '1' and identity['name'] in ('uart-115200', 'echo-policy'))
+
+
 def validate_registers(module, request, mapped=False):
     """Prove a disjoint, exhaustive binding from ABI state to actual FFs."""
     clock = interface(module, request)
     clock_name, = request['clocks']
     cells = list(module['cells'].values())
     ff_type = 'FDRE' if mapped else '$dff'
-    sequential = [c for c in cells if c['type'] == ff_type]
+    stateful = uart_profile(request)
+    sequential = [c for c in cells if c['type'] == ff_type or (mapped and stateful and c['type'] == 'FDSE')]
     drivers = {}
     initial = {}
     for cell in sequential:
@@ -74,8 +82,13 @@ def validate_registers(module, request, mapped=False):
         params = cell['parameters']
         require(conn['C' if mapped else 'CLK'] == clock, 'register clock mismatch')
         if mapped:
-            require(conn['CE'] == ['1'] and conn['R'] == ['0']
-                    and params.get('IS_C_INVERTED', '0') in ('0', '00000000000000000000000000000000'), 'mapped register control mismatch')
+            control = 'S' if cell['type'] == 'FDSE' else 'R'
+            if stateful:
+                require(set(params) == {'INIT'} and params['INIT'] in ('0', '1')
+                        and all(len(conn[k]) == 1 and (type(conn[k][0]) is int or conn[k][0] in ('0','1')) for k in ('CE', control)), 'invalid UART register control')
+            else:
+                require(conn['CE'] == ['1'] and conn['R'] == ['0']
+                        and params.get('IS_C_INVERTED', '0') in ('0', '00000000000000000000000000000000'), 'mapped register control mismatch')
             require(len(conn['Q']) == len(conn['D']) == 1, 'invalid FDRE width')
             initial[conn['Q'][0]] = params.get('INIT')
         else:
@@ -126,6 +139,8 @@ def validate_registers(module, request, mapped=False):
         q = bindings[reg]
         if port['direction'] == 'input':
             require(tuple(drivers[b][1] for b in q) == bits, f'{name}: no direct capture by declared register')
+            if mapped and stateful:
+                require(all(drivers[b][0]['connections']['CE'] == ['1'] and drivers[b][0]['connections']['S' if drivers[b][0]['type'] == 'FDSE' else 'R'] == ['0'] for b in q), f'{name}: conditional input capture')
             allowed = {id(drivers[b][0]) for b in q}
             for cell in cells:
                 for pin, nets in cell['connections'].items():
@@ -134,6 +149,15 @@ def validate_registers(module, request, mapped=False):
             require(sum(c['connections']['D'].count(b) for c in sequential for b in bits) == len(bits), f'{name}: ambiguous capture')
         else:
             require(port['direction'] == 'output' and q == bits, f'{name}: not driven by declared launch register')
+    if stateful and request['identity']['name'] == 'uart-115200':
+        meta, = bindings['meta']; sync, = bindings['sync']
+        require(drivers[sync][1] == meta, 'UART synchronizer second stage not directly captured')
+        sinks = [(c,p) for c in cells for p,bits in c['connections'].items()
+                 if c['port_directions'][p] == 'input' and meta in bits]
+        require(len(sinks) == 1 and sinks[0][0] is drivers[sync][0] and sinks[0][1] == 'D', 'UART synchronizer first stage bypass')
+        if mapped:
+            c = drivers[sync][0]; conn = c['connections']
+            require(conn['CE'] == ['1'] and conn['S' if c['type'] == 'FDSE' else 'R'] == ['0'], 'UART synchronizer conditional capture')
     return {name: list(bits) for name, bits in sorted(bindings.items())}
 
 
@@ -144,7 +168,9 @@ def validate_structure(module, request):
 
 
 def validate_mapped(module, request):
-    require(all(c['type'] in {'FDRE', 'INV', 'CARRY4', 'MUXF7', 'MUXF8', 'LUT1', 'LUT2', 'LUT3', 'LUT4', 'LUT5', 'LUT6'} for c in module['cells'].values()), 'unsupported mapped primitive')
+    allowed = {'FDRE', 'INV', 'CARRY4', 'MUXF7', 'MUXF8', 'LUT1', 'LUT2', 'LUT3', 'LUT4', 'LUT5', 'LUT6'}
+    if uart_profile(request): allowed.add('FDSE')
+    require(all(c['type'] in allowed for c in module['cells'].values()), 'unsupported mapped primitive')
     return validate_registers(module, request, mapped=True)
 
 
@@ -195,7 +221,7 @@ def map_component(request, elaboration, out):
     require(receipt['request'] == request and receipt['coarseSha256'] == digest(coarse), 'elaboration receipt mismatch')
     require(validate_structure(load(coarse)['modules'][top], request) == receipt['registerBindings'], 'elaboration register binding mismatch')
     Path('coarse.json').write_bytes(coarse.read_bytes())
-    yosys(['read_json coarse.json', f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf', 'check -assert', 'write_json mapped.json'])
+    yosys(['read_json coarse.json', f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf' + (' -nosrl' if uart_profile(request) else ''), 'check -assert', 'write_json mapped.json'])
     mapped = load(Path('mapped.json'))['modules'][top]
     bindings = validate_mapped(mapped, request)
     types = [c['type'] for c in mapped['cells'].values()]

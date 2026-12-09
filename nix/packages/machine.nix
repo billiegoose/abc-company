@@ -4,7 +4,7 @@
 let
   inherit (pkgs) lib;
   inherit (import ../lib { inherit lib; }) generateMachine;
-  generated = generateMachine { inherit plan; top = "machine_top"; };
+  generated = generateMachine { inherit plan; top = "machine_top"; componentElaboration = mode == "linked"; };
   artifact = file: pkgs.writeText file generated.files.${file};
   component = i: import ./component.nix {
     inherit pkgs packages;

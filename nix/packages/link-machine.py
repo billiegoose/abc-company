@@ -29,7 +29,7 @@ PART = 'xc7a35tcpg236-1'
 PROFILE = 'xc7-ooc-no-iopad-no-clkbuf-v2'
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 # Exact primitive directions and widths, not untrusted netlist declarations.
-PRIMITIVES = {'FDRE': ('C CE D R', 'Q'), 'INV': ('I', 'O'),
+PRIMITIVES = {'FDRE': ('C CE D R', 'Q'), 'FDSE': ('C CE D S', 'Q'), 'INV': ('I', 'O'),
               'CARRY4': ('CI CYINIT DI:4 S:4', 'CO:4 O:4'),
               'MUXF7': ('I0 I1 S', 'O'), 'MUXF8': ('I0 I1 S', 'O'),
               **{f'LUT{i}': (' '.join(f'I{j}' for j in range(i)), 'O') for i in range(1, 7)}}
@@ -90,11 +90,14 @@ def wiring(m, xdc, package_pins):
     def port(ref):
         i, p = ref
         return instances[i]['ports'][p]
-    observed = {}; pins = {}
+    observed = {}; external_inputs = {}; pins = {}
     for name, binding in m['pinBindings'].items():
         ep = endpoint(binding['endpoint']); p = port(ep)
-        require(ep not in observed and name not in expected_ports and binding['mode'] == 'observation' and p['direction'] == 'output', 'invalid pin ownership')
-        observed[ep] = name
+        i = instances[ep[0]]
+        uart = i['identity'] == {'vendor':'anana','library':'uart','name':'uart-115200','version':'1'} and i['kind'] == 'integration' and i['integration'] == ['external','cdc']
+        uart_pin = uart and binding['mode'] == 'external' and p['width'] == 1 and ((ep[1], name, p['direction'], p['protocol'], binding['pads']) in [('rx','RsRx','input','async-pin-v1',['RsRx']), ('tx','RsTx','output','registered-vector-v1',['RsTx'])])
+        require(ep not in observed and ep not in external_inputs and name not in expected_ports and (uart_pin or (binding['mode'] == 'observation' and p['direction'] == 'output')), 'invalid pin ownership')
+        (external_inputs if p['direction'] == 'input' else observed)[ep] = name
         require(len(binding['pads']) == p['width'], 'pin width mismatch')
         expected_ports[name] = {k: p[k] for k in ('direction', 'width')}
         for i, pad in enumerate(binding['pads']):
@@ -105,7 +108,7 @@ def wiring(m, xdc, package_pins):
         ep = endpoint(net['source']); name = net['name']
         require(ep not in output_nets and name not in nets and name not in instances and IDENTIFIER.fullmatch(name) and port(ep)['direction'] == 'output' and port(ep)['width'] == net['width'], 'net namespace or ownership collision')
         output_nets[ep] = name; nets[name] = {'width': net['width']}
-    inputs = {}; launches = set()
+    inputs = dict(external_inputs); launches = set()
     for link in m['links'].values():
         src, dst = endpoint(link['from']), endpoint(link['to'])
         a, b = port(src), port(dst)
@@ -123,6 +126,8 @@ def wiring(m, xdc, package_pins):
         require(pin in valid_pins and p['ioStandard'] == 'LVCMOS33' and (name == clock['port'] or pins[name] == p['pad']), 'invalid package pin or ownership')
         if name == clock['port']:
             require(pin == 'W5', 'unsupported Basys 3 clock pin')
+        if name in ('RsRx','RsTx'):
+            require(pin == {'RsRx':'B18','RsTx':'A18'}[name], 'incorrect Basys 3 UART pin')
         selector = '{'+name+'}' if '[' in name else name
         lines.extend([f'set_property PACKAGE_PIN {pin} [get_ports {selector}]', f'set_property IOSTANDARD LVCMOS33 [get_ports {selector}]'])
     actual = xdc.splitlines()
@@ -155,8 +160,12 @@ def link(m, xdc, package_pins, specs):
         pad = allocate(p['width']); net(name, pad); net('machine.fabric.'+name, bits)
         top['ports'][name] = {'direction': p['direction'], 'bits': pad}
         if p['direction'] == 'input':
-            ib = allocate(1); net('machine.clock.input', ib)
-            cell('machine.ibuf', 'IBUF', {'I': pad, 'O': ib}); cell('machine.bufg', 'BUFG', {'I': ib, 'O': bits})
+            if name == clock['port']:
+                ib = allocate(1); net('machine.clock.input', ib)
+                cell('machine.ibuf', 'IBUF', {'I': pad, 'O': ib}); cell('machine.bufg', 'BUFG', {'I': ib, 'O': bits})
+            else:
+                for j,(a,b) in enumerate(zip(pad,bits)):
+                    cell(f'machine.ibuf.{name}.{j}', 'IBUF', {'I':[a], 'O':[b]})
         else:
             for i, (a,b) in enumerate(zip(bits,pad)):
                 cell(f'machine.obuf.{name}.{i}', 'OBUF', {'I':[a], 'O':[b]})
@@ -165,9 +174,10 @@ def link(m, xdc, package_pins, specs):
         request_path, artifact = map(Path, specs[name]); request = load(request_path)
         view = m['views'][name]
         require(view == i['selectedView'] | {'component': i['component'], 'identity': i['identity']}, 'selected view mismatch')
-        require(request['schema'] == 1 and request['synthesis'] == PROFILE and request['part'] == m['part'] and request['backend'] == m['backend'] and request['viewName'] == i['view'], 'incompatible component profile or device')
+        require(request['schema'] == 1 and (request['synthesis'] == PROFILE or component.uart_profile(request)) and request['part'] == m['part'] and request['backend'] == m['backend'] and request['viewName'] == i['view'], 'incompatible component profile or device')
         require(all(request[k] == i[k] for k in ('identity','ports','registers')) and all(request[k] == view[k] for k in ('top','sources','parameters')) and request['sourceFormat'] == view['format'], 'component identity or interface mismatch')
-        require(i['kind'] == 'logic' and not i['integration'] and i['clockInteraction'] is None and len(request['clocks']) == 1, 'unsupported component integration')
+        uart_transport = component.uart_profile(request) and request['identity']['name'] == 'uart-115200'
+        require((i['kind'] == 'integration' and i['integration'] == ['external','cdc'] if uart_transport else i['kind'] == 'logic' and not i['integration']) and i['clockInteraction'] is None and len(request['clocks']) == 1, 'unsupported component integration')
         local, c = next(iter(request['clocks'].items()))
         require(i['clocks'] == {local: next(iter(m['clocks']))} and c['rateHz'] == clock['rateHz'] and c['edge'] == 'rising' and c['reset']['kind'] == 'none', 'component clock mismatch')
         expected = {c['port']: clock['port']} | {p: endpoints[name,p] for p in i['ports']}
@@ -193,6 +203,13 @@ def link(m, xdc, package_pins, specs):
             return result
         for n, v in sorted(original['netnames'].items()):
             require(set(v.get('attributes', {})) <= ATTRIBUTES, f'unsupported net ownership claim: {n}')
+            # The GHDL/PipelineC view retains unused intermediate aliases
+            # containing don't-care bits after mapping. Never translate them
+            # into functional constants or discard an ABI register/port.
+            if component.uart_profile(request) and any(b in ('x','z') for b in v['bits']):
+                require(not any(set(v['bits']) == set(bits) for bits in receipt['registerBindings'].values())
+                        and n not in original['ports'] and 'init' not in v['attributes'], 'undefined ABI state or port')
+                continue
             net(f'{name}.{n}', translate(v['bits']), v.get('attributes'))
         for n, v in sorted(original['cells'].items()):
             key = f'{name}.{n}'
@@ -202,7 +219,7 @@ def link(m, xdc, package_pins, specs):
         evidence[name] = {'identity': i['identity'], 'artifact': str(artifact), 'requestSha256': bundle.sha(request_path), 'receiptSha256': bundle.sha(artifact/'receipt.json'), 'netlistSha256': receipt['netlistSha256'], 'resources': dict(counts), 'registerBindings': {r: translate(bs) for r,bs in receipt['registerBindings'].items()}, 'cells': sorted(f'{name}.{n}' for n in original['cells'])}
     graph(top, PRIMITIVES | INFRA)
     # Conservative independent charges (INV and carry logic cannot be free).
-    require(sum(totals[f'LUT{i}'] for i in range(1,7))+totals['INV']+4*totals['CARRY4'] <= 20800 and totals['FDRE'] <= 41600 and totals['CARRY4'] <= 5200 and totals['MUXF7'] <= 10400 and totals['MUXF8'] <= 5200, 'XC7A35T resource contract exceeded')
+    require(sum(totals[f'LUT{i}'] for i in range(1,7))+totals['INV']+4*totals['CARRY4'] <= 20800 and totals['FDRE'] + totals['FDSE'] <= 41600 and totals['CARRY4'] <= 5200 and totals['MUXF7'] <= 10400 and totals['MUXF8'] <= 5200, 'XC7A35T resource contract exceeded')
     return top, evidence
 
 

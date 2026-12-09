@@ -20,13 +20,16 @@ let
       pipelinec = if isPython then toString packages.pipelinec-simulation else null;
       ghdlPlugin = if isPython then toString pkgs.yosys-ghdl else null; };
     sourceHashes = map (path: { inherit path; sha256 = builtins.hashFile "sha256" (root + "/${path}"); }) view.sources;
-    synthesis = "xc7-ooc-no-iopad-no-clkbuf-v2";
+    synthesis = if uartFamily then "xc7-ooc-uart-stateful-v1" else "xc7-ooc-no-iopad-no-clkbuf-v2";
   };
   request = pkgs.writeText "component-${component.identity.name}-request.json" (builtins.toJSON contract);
   identifier = s: builtins.match "[A-Za-z_][A-Za-z0-9_]*" s != null;
   registers = builtins.listToAttrs (map (r: { name = r.name; value = r; }) component.registers);
   validRegister = r: identifier r.name && r.clock == builtins.head (builtins.attrNames component.clocks) && r.width > 0 && r.initialization.kind == "power-up" && builtins.match "[01]+" r.initialization.bits != null && builtins.stringLength r.initialization.bits == r.width;
-  validPort = p: builtins.elem p.protocol [ "registered-sample-v1" "registered-vector-v1" ] && p.clock == builtins.head (builtins.attrNames component.clocks) && p.register != null && builtins.hasAttr p.register registers && p.width == registers.${p.register}.width && p.initialization == registers.${p.register}.initialization && (p.protocol != "registered-sample-v1" || (p.width == 1 && p.initialization.bits == "0"));
+  uartFamily = component.identity.vendor == "anana" && component.identity.library == "uart" && builtins.elem component.identity.name [ "uart-115200" "echo-policy" ] && component.identity.version == "1";
+  uartDefinition = (import ../hardware/uart/components.nix).${if uart then "uart" else "echo"};
+  uart = component.identity.vendor == "anana" && component.identity.library == "uart" && component.identity.name == "uart-115200" && component.identity.version == "1";
+  validPort = p: (builtins.elem p.protocol [ "registered-sample-v1" "registered-vector-v1" ] || (uart && p.protocol == "async-pin-v1" && p.direction == "input" && p.width == 1 && p.register == "meta")) && p.clock == builtins.head (builtins.attrNames component.clocks) && p.register != null && builtins.hasAttr p.register registers && p.width == registers.${p.register}.width && p.initialization == registers.${p.register}.initialization && (p.protocol != "registered-sample-v1" || (p.width == 1 && p.initialization.bits == "0"));
   elaboration = pkgs.runCommand "fpga-component-${component.identity.name}-elaborate" {
   nativeBuildInputs = [ pkgs.python312 pkgs.yosys ] ++ lib.optionals isPython [ pkgs.ghdl pkgs.yosys-ghdl packages.pipelinec-simulation-environment ];
 } ''
@@ -39,9 +42,10 @@ let
   python3 ${./component-netlist.py} elaborate ${request} ${source} "$out"
 '';
 in
+assert !uartFamily || (component.identity == uartDefinition.identity && component.ports == uartDefinition.ports && component.clocks == uartDefinition.clocks && component.registers == uartDefinition.registers && view.format == "pipelinec" && effective == {});
 assert backend == "openxc7" && builtins.elem backend view.backends;
 assert builtins.match "xc7[a-z0-9]+-[123]" part != null;
-assert component.kind == "logic" && component.integration == [] && component.clockInteraction == null;
+assert (if uart then component.kind == "integration" && component.integration == [ "external" "cdc" ] else component.kind == "logic" && component.integration == []) && component.clockInteraction == null;
 assert builtins.length (builtins.attrNames component.clocks) == 1 && clock.edge == "rising" && clock.reset.kind == "none";
 assert builtins.length component.registers == builtins.length (builtins.attrNames registers) && builtins.all validRegister component.registers;
 assert builtins.length (builtins.attrValues component.ports) == builtins.length (lib.unique (map (p: p.register) (builtins.attrValues component.ports)));

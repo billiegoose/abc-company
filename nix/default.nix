@@ -13,6 +13,7 @@ in {
   fpgaPlatforms.basys3 = { module = ./hardware/basys3/platform.nix; clockGeneration = import ./hardware/basys3/clock-generation.nix; };
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaMachineArtifacts.uartEcho = lib.generateMachine { plan = (import ./machines/uart-echo.nix { inherit (nixpkgs) lib; }).plan; top = "machine_top"; componentElaboration = true; };
   fpgaMachineArtifacts.userIo = lib.generateMachine { plan = (import ./machines/user-io.nix { inherit (nixpkgs) lib; }).plan; top = "user_io"; };
   fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
     lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }

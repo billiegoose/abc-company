@@ -10,6 +10,7 @@ let
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in {
+  uart-components = import ./uart.nix { inherit pkgs packages; };
   user-io = import ./user-io.nix { inherit pkgs packages; };
   machine-linking = import ./machine-linking.nix { inherit pkgs packages; };
   component-synthesis = import ./components.nix { inherit pkgs packages; };
