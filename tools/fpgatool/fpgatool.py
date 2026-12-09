@@ -798,6 +798,9 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     global VERBOSE
+    if sys.argv[1:2] == ['storage']:
+        from storage_reclaim import main as storage_main
+        return storage_main(sys.argv[2:])
     if sys.argv[1:2] == ['lease']:
         p = argparse.ArgumentParser(prog='fpga lease')
         actions = p.add_subparsers(dest='action', required=True)

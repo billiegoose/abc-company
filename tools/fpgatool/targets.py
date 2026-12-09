@@ -186,6 +186,9 @@ def build_target(tool, args):
         raise
     attempt.finish()
     compress_retained_netlists(directory, reservation)
+    if reservation is not None:
+        from storage_reclaim import completion
+        completion(WORKSPACE, reservation.owner_sha256, directory)
     print(f'✓ Built {result}', flush=True)
     return result
 
