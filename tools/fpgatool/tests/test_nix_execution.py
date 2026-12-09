@@ -133,6 +133,39 @@ class NixExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'own peak'):
             admission.check()
 
+    def test_named_export_retains_realization_high_water(self):
+        from nix_targets import retained_check, allocation_bound
+        self.lease = self.write_owner(peak_bytes=4*GB, additional_retained_bytes=800_000_000)
+        admission = self.admit(700_000_000)
+        self.fake_phases()
+        nx.run_build(self.workspace, self.lease, DRV, admission.peak, admission=admission)
+        self.assertIsNotNone(admission.initial)
+        self.free -= 400_000_000
+        admission.check()
+        self.free += 400_000_000
+        with self.assertRaisesRegex(ValueError, 'own peak'):
+            retained_check(admission, self.workspace, allocation_bound(64*1024**2))
+        self.assertEqual(admission.operation_growth, 400_000_000)
+
+    def test_named_export_retained_limit_distinct_from_peak(self):
+        from nix_targets import retained_check, allocation_bound
+        self.lease = self.write_owner(peak_bytes=4*GB, additional_retained_bytes=600_000_000)
+        admission = self.admit(500_000_000)
+        self.free -= 300_000_000
+        # The old scratch-only boundary would admit this export.
+        admission.reservation.check_scratch(self.workspace, 64*1024**2)
+        with self.assertRaisesRegex(ValueError, 'own peak|retained growth'):
+            retained_check(admission, self.workspace, allocation_bound(64*1024**2))
+        # Before begin, lease-wide retained growth is independently enforced.
+        # Once begin reserves the full operation peak, the operation bound can
+        # be tighter than retained growth; both checks must remain in force.
+        self.free += 300_000_000
+        admission = nx.Admission(self.workspace, self.lease, 500_000_000)
+        self.free -= 250_000_000
+        admission.reservation.check_scratch(self.workspace, 64*1024**2)
+        with self.assertRaisesRegex(ValueError, 'retained growth'):
+            retained_check(admission, self.workspace, allocation_bound(64*1024**2, 80))
+
     def test_shared_backing_is_counted_once_and_inventory_required(self):
         admission = self.admit(2*GB)
         self.allocation += GB

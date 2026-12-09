@@ -552,6 +552,7 @@ class FPGAToolTests(unittest.TestCase):
         names = sorted(
             p.name for p in examples.iterdir()
             if p.is_file() and p.name.startswith("flash_")
+            and p.name != "flash_write_qualification_stimulus.py"  # shared helper, not a board demo
         )
         self.assertEqual(
             names,
