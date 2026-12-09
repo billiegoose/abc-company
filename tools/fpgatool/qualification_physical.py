@@ -27,7 +27,7 @@ FONT_TARGETS = {
     'fpgatool/uart-font-rfv2-packed': 'vga_uart_1920_1080_font_v2_packed',
 }
 QUAD_ENABLE_TARGETS = {'raster-engine/runtime', 'fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'}
-ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo'})
+ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-demo', 'fpgatool/kitchen-sink-composed'})
 
 
 VOLATILE_TARGETS = {
@@ -37,6 +37,7 @@ VOLATILE_TARGETS = {
     'fpgatool/led-chaser': 'tools/fpgatool/examples/led_chaser.py',
     'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
     'fpgatool/kitchen-sink-demo': 'tools/fpgatool/examples/kitchen_sink_demo.py',
+    'fpgatool/kitchen-sink-composed': None,
     'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
     'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
     'fpgatool/blink-vivado': 'tools/fpgatool/examples/blink.py',
@@ -53,6 +54,7 @@ REVIEW_EFFECTS = {
     'fpgatool/led-chaser': 'volatile-only; no flash writes or erases',
     'fpgatool/mouse-demo': 'volatile-only; PS/2 mouse negotiation and VGA output; no flash writes or erases',
     'fpgatool/kitchen-sink-demo': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
+    'fpgatool/kitchen-sink-composed': 'volatile-only; reviewed linked bars machine, bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
     'fpgatool/fault-reporter-demo': 'volatile-only; no flash writes or erases',
     'fpgatool/blink': 'volatile-only; no flash writes or erases',
     'fpgatool/blink-vivado': 'volatile-only; no flash writes or erases',
@@ -147,6 +149,8 @@ def validate_authorized_target(tool, recipe, data, item, plan, *, authorize_flas
     require(data['build']['artifact']['sha256'] == item['bitstream_sha256'], 'authorization bitstream digest mismatch')
     require(confirm_firmware_review is True, 'explicit firmware safety review confirmation required')
     validate_firmware_review(recipe,data,item['qualification_sha256'],item['firmware_review'])
+    if recipe.id == 'fpgatool/kitchen-sink-composed':
+        require(data['build'].get('nix', {}).get('machine', {}).get('variant') == 'bars' and data['behavioral']['status'] == 'passed', 'missing accepted composed machine and behavioral evidence')
     selected = [test for test in recipe.physical_tests if test.id in item['tests']]
     require(len(selected) == len(item['tests']), 'unknown physical test ID')
     camera_scope = item.get('board_camera')
@@ -215,6 +219,9 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     if recipe.board != 'basys3' or recipe.id not in VOLATILE_TARGETS:
         raise QualificationError('no reviewed volatile-load adapter for this target')
     entry = VOLATILE_TARGETS[recipe.id]
+    if recipe.id == 'fpgatool/kitchen-sink-composed':
+        require(recipe.machine == 'kitchen-sink-bars' and recipe.backend == 'fpgatool-openxc7' and recipe.entry is None and recipe.preparation is None and recipe.implementation.bitstream == 'kitchen_sink_composed_bars' and dict(recipe.acceptance.clocks) == {'board': 100.0, 'pixel': 148.5}, 'composed physical profile differs from reviewed machine')
+        require(all(t.id in ('echo-bytes', 'controls', 'video-and-mouse') and t in recipe.physical_tests for t in tests), 'unreviewed composed physical stimulus')
     if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
         raise QualificationError('raster preparation differs from reviewed target')
     backend = 'fpgatool-vivado' if recipe.id == 'fpgatool/blink-vivado' else 'fpgatool-openxc7'

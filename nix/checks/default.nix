@@ -9,7 +9,9 @@ let
   generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
-in {
+in rec {
+  kitchen-sink-composed = import ./kitchen-sink.nix { inherit pkgs packages; };
+  kitchen-sink-evidence = import ./kitchen-sink-evidence.nix { inherit pkgs packages; smoke = kitchen-sink-composed; userIo = user-io; uart = uart-components; video = video-hdl; };
   raster-preparation = import ./raster-preparation.nix { inherit pkgs packages; };
   video-timing = import ./video-timing.nix { inherit pkgs packages; };
   video-hdl = import ./video-hdl.nix { inherit pkgs packages; };

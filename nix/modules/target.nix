@@ -40,6 +40,7 @@ in {
     design = required (record {
       inputs = required (list text);
       entry = optional text;
+      machine = optional token;
       prepare = optional (record {
         script = required text;
         generated_entry = required text;
