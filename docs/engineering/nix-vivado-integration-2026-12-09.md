@@ -68,3 +68,24 @@ qualification evidence for `5f87387`; they do not qualify the revised script
 identity. Fresh private receipt enrollment and real build/replay are required
 for the revised implementation. Task #61 held the shared capacity lease during
 this review, so no vendor execution or additional capacity allocation was started.
+
+## Round 2 — merged-source requalification
+
+Merged local main at `d07549c` into the task branch, resolving the single
+`nix_targets.py` conflict by retaining both raster and private Vivado target
+dispatch. All three real targets rebuilt and independently replayed successfully
+at merge commit `4b83177`, using fresh private input enrollment for the 600-
+and 1200-second profiles. The earlier receipt identities remain unchanged.
+The merged storage policy preserves the 20 GB host reserve; the existing
+rootless Podman machine was restarted and the builds used an admitted warm-only
+reservation (5.5 GB lease, 4 GB per operation). No quota change was necessary.
+
+The actual Blink evidence was copied to a temporary fixture and replayed with
+five distinct stage-local inputs individually modified and their outer hashes
+recomputed, omitted from the inventory, and removed along with their inventory
+entries. All 15 probes were rejected, as was an additional unexpected RTL file.
+Both unmodified and restored real evidence passed. The protected originals
+were not modified. Fresh evidence for all three targets, including exact input
+receipts and private local checkpoint files, is retained at
+`~/.local/share/abc-company/fpga/evidence/nix/vivado-nix-63-4b83177`, with a
+hash-verified retention inventory. No physical operation was performed.
