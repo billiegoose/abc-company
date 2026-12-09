@@ -21,6 +21,9 @@ def check(source, prepared):
     entry = prepared/receipt['entry']
     staged = entry.parent
     project = source/'projects/raster-engine'
+    # This check must actually exercise immutable store inputs.
+    for p in (project/'fpga').glob('*.py'):
+        assert p.stat().st_mode & 0o222 == 0, p
     for p in (project/'firmware/fpga').glob('*.py'):
         assert p.read_bytes() == (staged/'fpga'/p.name).read_bytes(), p.name
     assert (project/'scene-font-metrics.json').read_bytes() == (staged/'scene-font-metrics.json').read_bytes()

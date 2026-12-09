@@ -144,7 +144,11 @@ def stage_sources(directory):
         shutil.copy2(source, directory/source.name)
     digest=hashlib.sha256()
     for source in sorted((ROOT/'fpga').glob('*.py')):
-        shutil.copy2(source, package/source.name)
+        destination = package/source.name
+        shutil.copy2(source, destination)
+        # Nix source files are read-only; staged firmware is a writable copy
+        # that the canonical overlay may replace. Never change the input.
+        destination.chmod(destination.stat().st_mode | 0o200)
         if source.name in HARDWARE_SOURCES:
             digest.update(source.name.encode()+source.read_bytes())
     setup = ('import sys\nfrom pathlib import Path\n'
