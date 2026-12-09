@@ -194,6 +194,9 @@ def compact(directory, *, check=lambda: None):
         prior = read(receipt)
         if prior['manifest_sha256'] != identity or prior['removed'] != rows:
             raise ValueError('reclamation receipt differs from original manifest')
+        for row in record['artifacts']:
+            if row not in rows:verified_row(directory,row)
+        if record.get('bitstream'):verified_row(directory,record['bitstream'])
         if prior['status'] == 'complete': return prior
         if prior['status'] != 'pending': raise ValueError('invalid reclamation state')
     else:
@@ -234,6 +237,29 @@ def verified_inventory(root, digest):
         raise ValueError('duplicate inventory entries')
     return index
 
+
+
+def verify_raster61():
+    """Verify both historical inventories, resolving retired bytes in place."""
+    shared=Path.home()/'.local/share/abc-company/fpga/evidence/nix'
+    old=shared/'raster-runtime-61-0995556';new=shared/'raster-runtime-61-e9393b9'
+    old_rows=verified_inventory(old,'7f393535893f2b37a5384b080d5af3fd06741047198634fbd4e28e18fb1c15c2')
+    new_rows=verified_inventory(new,'de1350a06df12835f5e256a83ab911926c7024bbebf0490298082948c0b102f1')
+    for row in new_rows.values():verified_row(new,row)
+    receipt=read(old/'retired-bulk.json')
+    if (receipt.get('status')!='complete' or receipt.get('schema')!=1 or receipt.get('source')!=str(old) or receipt.get('canonical')!=str(new)):
+        raise ValueError('invalid historical relocation receipt')
+    moved={}
+    for move in receipt['moves']:
+        row=move['source'];name=row['path'];dest=new_rows[move['canonical_path']]
+        if name in moved or old_rows.get(name)!=row or (row['bytes'],row['sha256'])!=(dest['bytes'],dest['sha256']):
+            raise ValueError('historical relocation identity differs')
+        if safe(old,name).exists():raise ValueError('retired historical path reappeared')
+        moved[name]=dest
+    for name,row in old_rows.items():
+        if name in moved:verified_row(new,moved[name])
+        else:verified_row(old,row)
+    return {'status':'verified','canonical_files':len(new_rows),'historical_files':len(old_rows),'relocated_files':len(moved),'canonical':str(new),'historical':str(old)}
 
 def retire_duplicates(source, canonical, source_rows, canonical_rows, receipt, *, check=lambda: None):
     """Retire exact redundant files, keeping original inventory and provenance.
@@ -457,18 +483,29 @@ def guest_maintenance(workspace, owner):
             paths = [Path(m['Source']) for m in mounts if m.get('Type')=='bind']
             if not any(p==workspace or p.is_relative_to(workspace) for p in paths): continue
             guard(); read_capacity_owner(owner)
-            log = audit/(cid+'.log')
+            log = audit/(cid+'-'+uuid.uuid4().hex+'.log')
             # Bound diagnostic export; retain containers with larger logs.
             with log.open('xb') as out:
+                import selectors,time
                 proc = subprocess.Popen(['podman','logs','--tail','1000',cid],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
                 try:
-                    data = proc.stdout.read(MARGIN//2+1)
-                    if len(data)>MARGIN//2: raise ValueError('container log exceeds compact diagnostic bound')
-                    if proc.wait(timeout=15): raise ValueError('container log collection failed')
-                    out.write(data);out.flush();os.fsync(out.fileno())
+                    deadline=time.monotonic()+15; total=0
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(proc.stdout,selectors.EVENT_READ)
+                        while True:
+                            remaining=deadline-time.monotonic()
+                            if remaining<=0 or not selector.select(remaining):raise ValueError('container log collection timed out')
+                            data=os.read(proc.stdout.fileno(),65536)
+                            if not data:break
+                            total+=len(data)
+                            if total>MARGIN//2:raise ValueError('container log exceeds compact diagnostic bound')
+                            out.write(data)
+                    if proc.wait(timeout=max(0.1,deadline-time.monotonic())):raise ValueError('container log collection failed')
+                    out.flush();os.fsync(out.fileno())
                 finally:
-                    if proc.poll() is None: proc.kill();proc.wait()
-            result['removed_containers'].append({'id':cid,'inspect':info[0],'log_sha256':sha(log),'status':'pending'})
+                    if proc.poll() is None:proc.kill();proc.wait()
+                    proc.stdout.close()
+            result['removed_containers'].append({'id':cid,'inspect':info[0],'log_path':str(log),'log_sha256':sha(log),'status':'pending'})
             atomic(receipt,result)
             subprocess.run(['podman','rm',cid],check=True,timeout=30)
             result['removed_containers'][-1]['status']='removed';atomic(receipt,result)
@@ -503,6 +540,29 @@ def released_store_paths(workspace):
     return sorted(store_path(graph[stage]['output']) for stage in ('elaborate','map','route','accept','pack'))
 
 
+
+def ordinary_released_graph(directory):
+    """Derive release from a completed, identity-bound compaction receipt.
+
+    Keep exact output and diagnostic identities even when Nix objects expire.
+    This does not release the source, prepare or timing database inputs.
+    """
+    from nix_execution import store_path
+    manifest=directory/'build-manifest.json'; receipt=directory/'reclamation.json'
+    if not receipt.is_file() or receipt.is_symlink():return set()
+    record=read(manifest); state=read(receipt)
+    if (state.get('schema')!=1 or state.get('status')!='complete' or state.get('manifest_sha256')!=sha(manifest) or not attempt_key(record) or record.get('status')!='succeeded' or record.get('qualification',{}).get('physical')!='not-run'):
+        return set()
+    rows=[r for r in record['artifacts'] if bulk(r['path'])]
+    if state.get('removed')!=rows or not rows:return set()
+    for row in rows:
+        if safe(directory,row['path']).exists():raise ValueError('compacted output reappeared')
+    for row in record['artifacts']:
+        if row not in rows:verified_row(directory,row)
+    verified_row(directory,record['bitstream'])
+    graph=record.get('nix',{}).get('graph',{})
+    return {store_path(graph[stage]['output']) for stage in ('elaborate','map','route','accept','pack') if stage in graph}
+
 def store_candidates(released, dead, held):
     # Nix itself enforces reachability again during deletion. Never expand a
     # release to dependencies, referrers or other otherwise dead paths.
@@ -517,7 +577,7 @@ def native_store_reclaim(workspace,owner):
         if podman_json('ps','--format','json'):
             raise ValueError('running containers prevent native reclamation')
         image,_ = provisioned_store()
-        released = released_store_paths(workspace)
+        released = set(released_store_paths(workspace))
         # Historical protected closure records remain additional holds even
         # when a root is incomplete. No guessing based on names or age.
         held = set()
@@ -538,11 +598,21 @@ def native_store_reclaim(workspace,owner):
             if not line.startswith('worktree '): continue
             other=Path(line[9:]);
             if other==retired: continue
+            eligible=(other==workspace)
+            if not eligible:
+                try: retired_worktree(other);eligible=True
+                except (ValueError,OSError,subprocess.SubprocessError):pass
+            holds=qualification_holds(other)
             for manifest in (other/BUILD/'basys3').glob('*/build-manifest.json'):
                 graph=read(manifest).get('nix',{}).get('graph',{})
+                released_here=set()
+                if eligible and manifest.parent not in holds and not protected(other,manifest.parent):
+                    released_here=ordinary_released_graph(manifest.parent)
+                    released.update(released_here)
                 for row in graph.values():
                     if isinstance(row,dict) and 'output' in row:
-                        held.add(store_path(row['output']))
+                        output=store_path(row['output'])
+                        if output not in released_here:held.add(output)
         audit=capacity_lease_path().parent/'reclamation';audit.mkdir(exist_ok=True)
         attempt=audit/('store-'+uuid.uuid4().hex);attempt.mkdir()
         _,backing=podman_storage()
@@ -559,7 +629,7 @@ def native_store_reclaim(workspace,owner):
             if line.startswith('/nix/store/'):
                 dead.add(store_path(line))
         candidates=store_candidates(released,dead,held)
-        result={'schema':1,'status':'pending','released':released,'selected':candidates,'held':sorted(set(released)&held),'host_available_before':before,'backing_before':allocated}
+        result={'schema':1,'status':'pending','released':sorted(released),'selected':candidates,'held':sorted(set(released)&held),'host_available_before':before,'backing_before':allocated}
         atomic(attempt/'reclamation.json',result)
         if candidates:
             # No ignore-liveness, no broad GC. An unselected referrer causes
@@ -576,6 +646,46 @@ def native_store_reclaim(workspace,owner):
         atomic(attempt/'reclamation.json',result)
         return result
 
+
+def retire_duplicate_roots(workspace,owner):
+    """Remove redundant root links, not objects or original evidence records."""
+    from nix_execution import provisioned_store,execute_container,podman_json,store_path
+    root=Path.home()/'.local/share/abc-company/fpga/evidence/nix'
+    prefix='/nix/var/nix/gcroots/abc-company/'
+    with ownership(workspace,owner,maintenance=True):
+        if podman_json('ps','--format','json'):raise ValueError('running containers prevent root retirement')
+        image,_=provisioned_store();groups={}
+        for directory in sorted(root.iterdir()):
+            if not re.fullmatch(r'[0-9a-f]{32}',directory.name) or directory.resolve()!=directory:continue
+            record=read(directory/'attempt.json')
+            if record.get('status')!='passed' or record.get('retention')!='protected' or record.get('protected_root')!=prefix+directory.name:continue
+            closure=directory/'closure.log';digest=record.get('closure_sha256')
+            if sha(closure)!=digest:raise ValueError('protected closure digest differs')
+            paths=tuple(sorted(store_path(p) for p in record['root_paths']))
+            if set(read(closure))!=set(record['closure_paths']) or not set(paths)<=set(record['closure_paths']):raise ValueError('protected closure differs')
+            groups.setdefault((digest,paths),[]).append(directory)
+        audit=capacity_lease_path().parent/'reclamation';audit.mkdir(exist_ok=True)
+        retired=[]
+        script='set -eu\ncanonical="$1"; duplicate="$2"; shift 2\ntest -d "$canonical"; test ! -L "$canonical"\nfor path do\n test "$(readlink "$canonical/${path##*/}")" = "$path"\n test -e "$path"\ndone\nif test -d "$duplicate"; then\n test ! -L "$duplicate"\n for entry in "$duplicate"/*; do\n  test -e "$entry" || test -L "$entry" || continue\n  found=false\n  for path do\n   if test "$entry" = "$duplicate/${path##*/}" && test "$(readlink "$entry")" = "$path"; then found=true; fi\n  done\n  test "$found" = true\n done\n for path do\n  entry="$duplicate/${path##*/}"\n  if test -L "$entry"; then rm -- "$entry"; fi\n done\n rmdir "$duplicate"\nfi\n'
+        for (digest,paths),directories in groups.items():
+            canonical=next((d for d in directories if not (d/'root-retirement.json').exists()),None)
+            if canonical is None:raise ValueError('duplicate root group has no surviving canonical root')
+            for duplicate in directories:
+                if duplicate==canonical:continue
+                receipt=duplicate/'root-retirement.json'
+                identity={'schema':1,'canonical':canonical.name,'retired':duplicate.name,'closure_sha256':digest,'root_paths':list(paths)}
+                if receipt.exists():
+                    state=read(receipt)
+                    if any(state.get(k)!=v for k,v in identity.items()) or state.get('status') not in ('pending','complete'):raise ValueError('root retirement receipt differs')
+                    if state['status']=='complete':continue
+                else:
+                    state=dict(identity,status='pending');atomic(receipt,state)
+                attempt=audit/('roots-'+uuid.uuid4().hex);attempt.mkdir()
+                def check():read_capacity_owner(owner);guard()
+                execute_container('abc-'+attempt.name,image,attempt,'retire',check,90,'sh','-ec',script,'retire',prefix+canonical.name,prefix+duplicate.name,*paths)
+                check();state['status']='complete';atomic(receipt,state);retired.append(state)
+        return {'retired_roots':retired,'host_available_after':free()}
+
 def preflight(workspace,owner,peak):
     if type(peak) is not int or peak<0: raise ValueError('invalid reclamation peak')
     floor = load_policy()['minimum_host_free_bytes']
@@ -584,6 +694,7 @@ def preflight(workspace,owner,peak):
     if json.loads(raw).get('decision')=='maintenance-only' and free()-peak<floor:
         result.append(clean_retired(workspace,digest,pressure=True))
         if free()-peak<floor: result.append(guest_maintenance(workspace,digest))
+        if free()-peak<floor: result.append(retire_duplicate_roots(workspace,digest))
         if free()-peak<floor: result.append(native_store_reclaim(workspace,digest))
     if free()-peak<floor:
         raise ValueError('actual free space remains insufficient; run project storage maintenance before admission')
@@ -591,13 +702,17 @@ def preflight(workspace,owner,peak):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='fpga storage')
-    parser.add_argument('action',choices=['reclaim','plan','retire-raster61','guest','preflight','store','retired'])
+    parser.add_argument('action',choices=['reclaim','plan','retire-raster61','guest','preflight','store','retired','verify-raster61','roots'])
     parser.add_argument('--capacity-owner-sha256',required=True)
     parser.add_argument('--pressure',action='store_true',help='evict released ordinary cache even before expiry')
     parser.add_argument('--peak-bytes',type=int,default=0)
     args = parser.parse_args(argv)
     try:
-        if args.action == 'retired':
+        if args.action == 'verify-raster61':
+            with ownership(ROOT,args.capacity_owner_sha256):result=verify_raster61()
+        elif args.action == 'roots':
+            result=retire_duplicate_roots(ROOT,args.capacity_owner_sha256)
+        elif args.action == 'retired':
             result = clean_retired(ROOT,args.capacity_owner_sha256,pressure=args.pressure)
         elif args.action == 'store':
             result = native_store_reclaim(ROOT,args.capacity_owner_sha256)
