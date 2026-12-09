@@ -18,6 +18,31 @@ let
     && (init.kind != "reset" || (clock != null && clock.reset.kind != "none"));
   placement = import ./placement.nix { inherit lib; };
   direct = p: builtins.elem p.protocol [ "registered-sample-v1" "registered-vector-v1" ];
+  userIoProtocol = p: let
+    widths = { "switch-mask-v1" = 16; "debounced-level-v1" = 1;
+      "display-pattern-v1" = 32; "active-high-led-v1" = 16;
+      "active-low-digit-v1" = 4; "active-low-segment-v1" = 8; };
+  in if builtins.hasAttr p.protocol widths then
+    p.width == widths.${p.protocol} && (if p.protocol == "debounced-level-v1" then p.clock != null else p.clock == null)
+    && (!(builtins.elem p.protocol [ "active-high-led-v1" "active-low-digit-v1" "active-low-segment-v1" ]) || p.direction == "output")
+  else true;
+  # Versioned ANANA user-I/O definitions have fixed interface semantics. A
+  # protocol marker is not permission to rename their ports or claim another
+  # latency. Other integration libraries retain their extensible protocols.
+  userIoDefinitions = values (import ../hardware/user-io/components.nix);
+  validUserIo = key: c:
+    if c.identity.vendor != "anana" || c.identity.library != "user-io" then true
+    else let
+      matches = builtins.filter (expected: expected.identity == c.identity) userIoDefinitions;
+      expected = builtins.head matches;
+    in check [
+      (require (builtins.length matches == 1) "${key}: unknown versioned user-I/O component")
+      (require (c.ports == expected.ports) "${key}: unsupported user-I/O interface")
+      (require (c.latency == expected.latency) "${key}: missing or incompatible user-I/O latency contract")
+      (require (c.clocks == expected.clocks && c.registers == expected.registers &&
+        c.kind == expected.kind && c.integration == expected.integration)
+        "${key}: incompatible user-I/O clock, state or integration contract")
+    ];
   evalMachine = modules:
     let
       cfg = (lib.evalModules { modules = [ ../modules/machine.nix ] ++ modules; }).config;
@@ -30,6 +55,9 @@ let
           (require (if c.kind == "integration" then c.qualification != [] && c.integration != [] && distinct c.integration else c.integration == []) "${key}: integration requires named capabilities and qualification requirements")
           (require (if builtins.length (names c.clocks) > 1 then c.clockInteraction == "independent" || (c.clockInteraction == "integration" && builtins.elem "cdc" c.integration) else c.clockInteraction == null) "${key}: multiple clock domains require explicit independence or CDC integration")
           (require (c.views != {}) "${key}: no implementation views")
+          (validUserIo key c)
+          (require (all (n: builtins.hasAttr n c.ports && c.ports.${n}.direction == "output" &&
+            (if c.latency.${n}.kind == "combinational" then c.latency.${n}.cycles == 0 else c.latency.${n}.cycles > 0)) (names c.latency)) "${key}: invalid latency contract")
           (require (distinct (map (r: r.name) c.registers)) "${key}: duplicate register")
           (require (distinct (map (p: p.register) (builtins.filter (p: p.register != null) (values c.ports)))) "${key}: multiple ports bind one register")
           (require (distinct (map (clock: clock.port) (values c.clocks) ++
@@ -50,6 +78,7 @@ let
           reg = if p.register == null then null else lookup registers p.register context;
           init = p.initialization;
         in check [
+          (require (userIoProtocol p) "${context}: unsupported user-I/O interface")
           (require (p.clock == null || builtins.hasAttr p.clock c.clocks) "${context}: unknown clock")
           (require (if reg == null then init.kind == "unspecified" else reg.width == p.width && reg.clock == p.clock && reg.initialization == init) "${context}: incompatible register binding")
           (require (!direct p || (p.clock != null && p.register != null)) "${context}: registered port requires clock and register")
@@ -68,7 +97,7 @@ let
            assert check (mapAttrsToList compatible component.clocks);
            assert require (builtins.elem cfg.backend view.backends) "${n}: incompatible backend view";
            assert require (all (p: builtins.hasAttr p view.parameters && builtins.typeOf instance.parameters.${p} == builtins.typeOf view.parameters.${p}) (names instance.parameters)) "${n}: unknown or mistyped elaboration parameter";
-           instance // { inherit (component) identity kind integration clockInteraction ports registers qualification placementRoles placement; selectedView = view // { parameters = view.parameters // instance.parameters; }; }
+           instance // { inherit (component) identity kind integration clockInteraction ports registers qualification placementRoles placement; selectedView = view // { parameters = view.parameters // instance.parameters; }; } // lib.optionalAttrs (component.latency != {}) { inherit (component) latency; }
       ) instances;
       endpoint = ref: let i = lookup resolved ref.instance "endpoint"; p = lookup i.ports ref.port ref.instance;
         in p // { inherit (ref) instance port; integration = i.integration; domain = if p.clock == null then null else i.clocks.${p.clock}; };
@@ -89,7 +118,8 @@ let
         ) (values connected));
       validCycles = all (l: direct l.from || !(reaches l.from.instance [] l.to.instance)) (values connected);
       physicalPins = mapAttrs (n: binding: let p = endpoint binding.endpoint;
-        in assert require (builtins.length binding.pads == p.width) "${n}: external pin width mismatch";
+        in assert require (all (pad: let pin = lookup platform.pins pad n; in pin.direction == null || pin.direction == p.direction) binding.pads) "${n}: unsupported external pin direction";
+           assert require (builtins.length binding.pads == p.width) "${n}: external pin width mismatch";
            assert require (if binding.mode == "observation" then p.direction == "output" && direct p else builtins.elem "external" p.integration) "${n}: external interface requires integration component or explicit registered observation";
            { endpoint = p; inherit (binding) pads mode; }) pinBindings;
       pinInputs = map (b: b.endpoint) (builtins.filter (b: b.endpoint.direction == "input") (values physicalPins));
@@ -112,6 +142,10 @@ let
     assert check (mapAttrsToList (n: d: require (d.reset == null || validResetRelease d.reset) "${n}: incompatible reset kind and release") domains);
     assert require (names clockPins == names domains && names resetPins == sort resetSignals) "missing or extra clock/reset source pin";
     assert check (mapAttrsToList (n: d: require (d.reset == null || (builtins.removeAttrs resetPins.${d.reset.signal} [ "pad" "port" ]) == (builtins.removeAttrs d.reset [ "signal" ])) "${n}: external reset source contract mismatch") domains);
+    assert require (platform.oscillators == {} || (names domains == names platform.oscillators &&
+      all (n: let o = platform.oscillators.${n}; d = domains.${n}; in
+        clockPins.${n}.pad == o.pad && d.rateHz == o.rateHz && d.edge == o.edge && d.reset == null &&
+        platform.pins.${o.pad}.direction == "input") (names domains))) "unsupported platform clock source or generation";
     assert require (distinct (map (p: p.packagePin) (values platform.pins))) "duplicate platform package pin";
     assert require (all (p: builtins.hasAttr p platform.pins) pads && distinct pads && distinct topPorts) "conflicting or unknown board pin ownership";
     assert require validCycles "feedback requires an explicit registered contract on every cycle link";

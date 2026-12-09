@@ -10,8 +10,10 @@ let
   forSystems = nixpkgs.lib.genAttrs (builtins.attrNames toolchain.packages);
 in {
   inherit lib fpgaTargets;
+  fpgaPlatforms.basys3 = { module = ./hardware/basys3/platform.nix; clockGeneration = import ./hardware/basys3/clock-generation.nix; };
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
+  fpgaMachineArtifacts.userIo = lib.generateMachine { plan = (import ./machines/user-io.nix { inherit (nixpkgs) lib; }).plan; top = "user_io"; };
   fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
     lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }
   ) (import ./machines { inherit (nixpkgs) lib; }).additiveFixture;
