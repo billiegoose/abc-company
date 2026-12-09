@@ -1,6 +1,6 @@
 # Pure, versioned logical integration projection. No tools or physical claims.
 { lib }:
-{ plan, top }:
+{ plan, top, componentElaboration ? false }:
 let
   inherit (lib) concatMap mapAttrs mapAttrsToList unique;
   inherit (builtins) attrNames attrValues;
@@ -111,7 +111,7 @@ assert require (builtins.match "[A-Za-z_][A-Za-z0-9_]*" top != null) "invalid to
 assert require (lib.all (n: !(builtins.hasAttr n topPorts)) (attrNames instances)) "instance collides with top-level port";
 assert require (!(builtins.elem top (map (v: v.top) (attrValues views)))) "top collides with component module";
 assert require compatibleModules "conflicting definitions for a selected module name";
-assert require (lib.all (v: builtins.elem v.format (rtlFormats ++ netlistFormats)) (attrValues views)) "view needs an explicit elaboration adapter";
+assert require (lib.all (v: builtins.elem v.format (rtlFormats ++ netlistFormats ++ lib.optional componentElaboration "pipelinec")) (attrValues views)) "view needs an explicit elaboration adapter";
 assert require (builtins.length (unique (map (r: r.path) allRefs)) == builtins.length allRefs) "one source has incompatible formats";
 assert require (lib.all (p: safeToken p.packagePin && safeToken p.ioStandard) pins) "unsafe XDC pin property";
 builtins.deepSeq files { inherit manifest files; }
