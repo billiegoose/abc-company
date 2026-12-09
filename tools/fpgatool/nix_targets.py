@@ -86,7 +86,10 @@ def graph(workspace):
 def bundle_module(workspace):
     spec = importlib.util.spec_from_file_location('nix_stage_bundle', workspace/'nix/packages/implementation-bundle.py')
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Execute the checked-in source directly: importing via SourceFileLoader
+    # would create __pycache__ in the tracked Nix source tree during replay.
+    source = Path(spec.origin)
+    exec(compile(source.read_bytes(), str(source), 'exec'), module.__dict__)
     return module
 
 

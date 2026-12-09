@@ -35,6 +35,17 @@ class NixTargets(unittest.TestCase):
                 build.assert_called_once_with(tool, args)
             discover.assert_called_once()
 
+    def test_bundle_replay_does_not_write_source_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            source = workspace/'nix/packages/implementation-bundle.py'
+            source.parent.mkdir(parents=True)
+            shutil.copyfile(recipes.WORKSPACE/'nix/packages/implementation-bundle.py', source)
+            with patch.object(sys, 'dont_write_bytecode', False):
+                bundle = nx.bundle_module(workspace)
+            self.assertTrue(callable(bundle.verify))
+            self.assertEqual(list(source.parent.iterdir()), [source])
+
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
             with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
