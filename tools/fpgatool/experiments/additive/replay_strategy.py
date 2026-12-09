@@ -70,9 +70,10 @@ def expected_graph():
     return evaluate('fpgaMachineStrategies.additiveFixture')
 
 
-def pinned_decoder(database):
+def pinned_decoder(database, expected=None):
     require(platform.system() == 'Linux' and platform.machine() == 'x86_64', 'Full replay requires the pinned x86_64-linux decoder environment')
-    expected = evaluate('fpgaStrictAdditiveDecoder.x86_64-linux')
+    if expected is None:
+        expected = evaluate('fpgaStrictAdditiveDecoder.x86_64-linux')
     require(str(database) == expected['database'], 'Unexpected X-Ray database path')
     require(sys.executable == expected['python'], 'Unexpected decoder Python interpreter')
     require(shutil.which('bitread') == expected['bitread'], 'Unexpected bitread executable')
@@ -99,7 +100,7 @@ def validate_graph(graph, expected, backend):
         parent = stage
 
 
-def replay(root, graph, expected, backend, database=None):
+def replay(root, graph, expected, backend, database=None, *, full_audit=None):
     root = root.resolve(strict=True)
     validate_graph(graph, expected, backend)
     index_path = FIXTURE / 'sequential-evidence.json'
@@ -158,19 +159,31 @@ def replay(root, graph, expected, backend, database=None):
             attachments = native['attachments']
             require(not attachments['unbound_taps'] and not attachments['unverified_branches'] and len(attachments['verified_attachments']) == 2, 'Attachment grants failed')
         previous = m
-    # Without the real pinned decoder and database, never claim a fresh full admission.
-    if database is None:
+    # The host owns graph admission; the directly invoked, pinned guest owns frame decoding.
+    if database is None and full_audit is None:
         return {'status': 'pending-full-replay', 'historicalAdmission': 'passed', 'nativeReplay': 'passed', 'fallback': None, 'reason': 'Pinned X-Ray decoder/database not supplied'}
-    decoder = pinned_decoder(database)
+    if full_audit is None:
+        decoder = pinned_decoder(database)
+        fresh = decode(attempt, database)
+    else:
+        require(database is None, 'Ambiguous decoder selection')
+        decoder, fresh = full_audit(attempt)
+    validate_full_admission(fresh, archived)
+    return {'status': 'accepted-retained', 'physicalPreservation': True, 'decoder': decoder, 'physicalQualification': chain['physical']['volatile_test'], 'restoration': chain['physical']['restoration'], 'stages': {p: graph['stages'][p]['manifestSha256'] for p in PREFIXES}, 'fallback': None}
+
+
+def validate_full_admission(fresh, archived):
+    require(json.loads(json.dumps(fresh)) == archived and fresh['strict_software_admission'] == 'passed', 'Full admission or decoder/database identity differs from reviewed evidence')
+
+
+def decode(attempt, database):
     from prjxray.util import get_fabric_for_part
     from audit_sequence_frames import PART, XrayFields
     from admit_sequence import admit
     db = XrayFields(database, get_fabric_for_part(str(database), PART))
     for name in ('mapping/parts.yaml', 'mapping/devices.yaml', f'{PART}/part.yaml'):
         db.read(name)
-    fresh = admit(attempt, db)
-    require(json.loads(json.dumps(fresh)) == archived and fresh['strict_software_admission'] == 'passed', 'Full admission or decoder/database identity differs from reviewed evidence')
-    return {'status': 'accepted-retained', 'physicalPreservation': True, 'decoder': decoder, 'physicalQualification': chain['physical']['volatile_test'], 'restoration': chain['physical']['restoration'], 'stages': {p: graph['stages'][p]['manifestSha256'] for p in PREFIXES}, 'fallback': None}
+    return admit(attempt, db)
 
 
 def main():
@@ -179,10 +192,18 @@ def main():
     parser.add_argument('--backend', choices=['vivado', 'openxc7'], default='vivado')
     parser.add_argument('--root', type=Path, default=Path.home() / '.local/share/abc-company/fpga')
     parser.add_argument('--database', type=Path)
+    parser.add_argument('--capacity-owner-sha256')
+    parser.add_argument('--peak-bytes', type=int)
     args = parser.parse_args()
     try:
         graph = json.loads(args.graph.read_text())[args.backend]
-        result = replay(args.root, graph, expected_graph(), args.backend, args.database)
+        require((args.capacity_owner_sha256 is None) == (args.peak_bytes is None), 'Supply both capacity owner and peak bytes')
+        full_audit = None
+        if args.capacity_owner_sha256 is not None:
+            require(args.backend == 'vivado' and args.database is None, 'Warm replay is exclusive to Vivado and selects its own decoder')
+            from replay_warm import warm_audit
+            full_audit = lambda attempt: warm_audit(attempt, args.capacity_owner_sha256, args.peak_bytes)
+        result = replay(args.root, graph, expected_graph(), args.backend, args.database, full_audit=full_audit)
     except (OSError, ValueError, KeyError, TypeError, ImportError, subprocess.SubprocessError) as error:
         result = {'status': 'rejected', 'reason': str(error), 'fallback': None}
     print(json.dumps(result, indent=2, sort_keys=True))

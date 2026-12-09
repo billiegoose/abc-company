@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from replay_strategy import canonical_hash, validate_graph, verify_file
+from replay_strategy import canonical_hash, validate_full_admission, validate_graph, verify_file
 
 
 class StrategyTests(unittest.TestCase):
@@ -70,3 +70,17 @@ class StrategyTests(unittest.TestCase):
         altered['fallback'] = 'linked'
         with self.assertRaises(ValueError):
             validate_graph(altered, {'vivado': altered}, 'vivado')
+
+
+class FullAdmissionTests(unittest.TestCase):
+    def test_exact_fresh_result_required(self):
+        reviewed = {'strict_software_admission': 'passed', 'configuration': {'database_files_sha256': {'db': 'expected'}, 'transitions': {'AB': {'protected_changes': []}}}}
+        validate_full_admission(copy.deepcopy(reviewed), reviewed)
+        for fresh in ({}, {'strict_software_admission': 'passed'},
+                      {'strict_software_admission': 'passed', 'configuration': {'database_files_sha256': {'db': 'other'}, 'transitions': {'AB': {'protected_changes': []}}}},
+                      {'strict_software_admission': 'passed', 'configuration': {'database_files_sha256': {'db': 'expected'}, 'transitions': {'AB': {'protected_changes': ['changed']}}}}):
+            with self.subTest(fresh=fresh), self.assertRaisesRegex(ValueError, 'Full admission'):
+                validate_full_admission(fresh, reviewed)
+        rejected = {'strict_software_admission': 'unresolved'}
+        with self.assertRaisesRegex(ValueError, 'Full admission'):
+            validate_full_admission(rejected, rejected)

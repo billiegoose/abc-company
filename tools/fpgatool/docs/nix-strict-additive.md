@@ -26,6 +26,19 @@ All referenced retained checkpoint paths are already protected by the existing s
 
 This strategy only supports replay of the historical preplanned fixture. A fresh continuation executor or arbitrary machine admission is not exposed: it must consume the exact immediate predecessor and provide equivalent native and frame evidence through the maintained recipe and auditors, including any #23 integration when available. Conventional whole-device linking has no strict physical preservation claim. The OpenXC7 AB-to-ABC failure remains terminal; routing success cannot override it.
 
-## Verification on the host
+## Initial verification on the host (superseded by round 2 below)
 
 The offline Nix graph and strict assertions evaluated successfully. The actual retained Vivado evidence passed native replay through ABC; the five rehashed actual-graph mutations (parent manifest, implementation, attachment grants, protected sites and configuration ownership) were rejected. The historical OpenXC7 rejection was replayed from its verified frame-audit record. All 34 additive auditor tests passed. The Podman machine was stopped and the host had approximately 25.7 GB actual free space; no guest startup or closure realization was attempted without an established capacity bound. Consequently fresh pinned-decoder replay was not executed and this task does not claim a newly accepted strict implementation.
+
+## Round 2 — admitted warm-only full replay
+
+After merging local main through #72 (`7186991`), the existing rootless Podman machine was started under an exclusive 4.5 GB peak/durable-growth reservation with 25.51 GB host space available. The full decoder closure was already realized. The maintained host entry point is now:
+
+```sh
+nix eval --offline --json .#fpgaMachineStrategies.additiveFixture > /tmp/additive-strategy.json
+python3 -B tools/fpgatool/experiments/additive/replay_strategy.py /tmp/additive-strategy.json --capacity-owner-sha256 "$owner" --peak-bytes 4000000000
+```
+
+The owner must supply a valid admitted lease and the existing VM must already be running. The host evaluates the graph and decoder identity; the fresh combined auditor runs in the pinned read-only container with read-only source/evidence/store mounts, bounded scratch, disabled network, and the existing shared scratch lock and termination marker. No Nix evaluation inside the guest, closure realization, or fallback is permitted. The host compares the entire fresh audit against the reviewed historical admission. A missing environment, unsuccessful command or mismatched verdict fails closed. The retained audit and execution receipt are under the already protected `~/.local/share/abc-company/fpga/evidence/nix/strict-additive-68-*` namespace.
+
+Full replay returned `accepted-retained`: all 5,408 frames and 22 database file hashes reproduced the reviewed verdict. A-to-AB and AB-to-ABC changed 87 and 77 non-ECC configuration bits respectively, all within added tile/PIP masks, and no predecessor-owned bits changed. Historical physical qualification is `passed`, restoration is `flash_boot_unconfirmed`; no new hardware test was performed. The initial read-only guest evaluation failed because Nix attempted a source-store write; splitting host evaluation from guest decoding resolved this without making the store writable. The original protected checkpoints and audit are unchanged. The scope remains the exact historical fixture, not arbitrary continuation compilation.
