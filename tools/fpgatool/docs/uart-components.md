@@ -27,9 +27,8 @@ legacy targets, source manifests and physical qualification records are unchange
   the legacy transmitter's one idle clock between frames are not a guarantee of
   lossless operation for arbitrarily long continuous streams.
 - `fpgaMachines.uartEcho` connects the two components; its integration module
-  owns Basys 3 W5 (clock), B18 (RsRx), and A18 (RsTx), all LVCMOS33. The local
-  three-pin platform projection is compatible with the independently developed
-  #69 platform names; use the shared platform when that work is integrated.
+  owns Basys 3 W5 (clock), B18 (RsRx), and A18 (RsTx), all LVCMOS33. The shared #69 Basys 3 platform owns the oscillator and package pin
+  definitions; this machine binds only its three required pins.
   `fpgaMachineArtifacts.uartEcho` exposes the deterministic logical wiring and
   constraints, and `machine--uart-echo--linked--mapped` links the independently
   synthesized artifacts without resynthesizing their RTL together.
@@ -87,3 +86,16 @@ sources. The maintained Nix check runs these eight oracle tests before the
 native and mapped HDL simulations. All fourteen host-side UART/oracle tests
 and the revised Nix qualification check passed. The component and linked
 netlist derivation identities remained unchanged.
+
+### Integration with #69
+
+The UART machine now imports the shared Basys 3 platform module. Both UART
+and user-I/O machine, artifact, and check exports are retained. The resolved
+clock and three UART pins, component derivations, linked mapped derivation,
+and UART qualification derivation are identical to the previous revision.
+After merging, fourteen native UART/oracle tests passed; the user-I/O native
+and RTL oracle passed 1,536 vectors and debounce boundaries; all 68 platform
+pads and 50 projected user-I/O pads matched the board XDC. The 25 generation
+assertions and historical HDL oracle also passed. The retained exact UART
+qualification output was verified again. A fresh pinned Nix realization was
+not attempted while another task held the shared build-capacity lease.

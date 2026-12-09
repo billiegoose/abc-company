@@ -19,12 +19,5 @@ let
     };
     qualification = [ "uart.echo-bytes" ];
   };
-  # Use the common platform once #69 lands; this minimal projection owns only
-  # the UART demo's three pins. No physical operation is implied.
-  platform = {
-    platform = { part = "xc7a35tcpg236-1"; pins = lib.mapAttrs (_: packagePin: { inherit packagePin; ioStandard = "LVCMOS33"; }) { oscillator = "W5"; RsRx = "B18"; RsTx = "A18"; }; };
-    domains.sys_clk = { rateHz = 100000000; edge = "rising"; reset = null; };
-    clockPins.sys_clk = { pad = "oscillator"; port = "clk"; };
-  };
-  modules = [ platform wiring ];
+  modules = [ ../hardware/basys3/platform.nix wiring ];
 in { inherit modules; plan = evalMachine modules; }

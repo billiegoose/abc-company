@@ -1,4 +1,5 @@
 {
+  basys3 = ../hardware/basys3/platform.nix;
   target = ./target.nix;
   component = ./component.nix;
   machine = ./machine.nix;
