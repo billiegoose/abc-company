@@ -120,7 +120,7 @@ class ManifestTests(unittest.TestCase):
             git('add', '.')
             git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                 'commit', '-qm', 'baseline')
-            template = targets.discover_recipes().resolve('fpgatool/blink')
+            template = targets.discover_recipes().resolve('examples/blink')
             recipe = replace(template, path=recipe_path, entry=source, inputs=(source,), projection_sha256=None,
                              qualification=replace(template.qualification, fixtures=()))
             with mock.patch.object(targets, 'WORKSPACE', root):
@@ -170,18 +170,18 @@ class ManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             with ThreadPoolExecutor(max_workers=8) as pool:
-                attempts = list(pool.map(lambda _: manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink'), range(32)))
+                attempts = list(pool.map(lambda _: manifest.reserve_attempt(root, 'basys3', 'examples/blink'), range(32)))
             self.assertEqual(len(set(attempts)), 32)
             with mock.patch.object(manifest, 'uuid4', return_value=mock.Mock(hex='fixed')), mock.patch.object(manifest, 'datetime') as clock:
                 clock.now.return_value.strftime.return_value = 'same_'
-                first = manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink')
+                first = manifest.reserve_attempt(root, 'basys3', 'examples/blink')
                 (first/'old.bit').write_bytes(b'old')
                 with self.assertRaises(FileExistsError):
-                    manifest.reserve_attempt(root, 'basys3', 'fpgatool/blink')
+                    manifest.reserve_attempt(root, 'basys3', 'examples/blink')
                 self.assertEqual((first/'old.bit').read_bytes(), b'old')
 
     def test_failure_record_and_finalization(self):
-        recipe = targets.discover_recipes().resolve('fpgatool/blink')
+        recipe = targets.discover_recipes().resolve('examples/blink')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             attempt = manifest.Attempt(root, targets.WORKSPACE, recipe, recipe.id, {})
@@ -206,7 +206,7 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(saved, attempt.path.read_bytes())
 
     def test_generic_dispatch_and_failed_attempt_preserves_previous(self):
-        args = argparse.Namespace(target='fpgatool/blink', board='basys3')
+        args = argparse.Namespace(target='examples/blink', board='basys3')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             def implement(tool, build, recipe, attempt):
@@ -230,10 +230,10 @@ class ManifestTests(unittest.TestCase):
     def test_list_and_describe_cli_are_data_only(self):
         cli = [sys.executable, str(ROOT/'fpgatool.py')]
         text = subprocess.check_output(cli + ['targets'], text=True)
-        self.assertIn('fpgatool/blink', text)
+        self.assertIn('examples/blink', text)
         self.assertIn('raster-engine/runtime', text)
         only = subprocess.check_output(cli + ['targets', '--project', 'raster-engine'], text=True)
-        self.assertNotIn('fpgatool/blink', only)
+        self.assertNotIn('examples/blink', only)
         desc = json.loads(subprocess.check_output(cli + ['describe', 'raster-engine'], text=True))
         self.assertEqual(desc['recipe']['id'], 'raster-engine/runtime')
         self.assertEqual(desc['options']['seed'], 4)

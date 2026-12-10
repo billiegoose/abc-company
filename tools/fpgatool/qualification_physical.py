@@ -37,8 +37,8 @@ VOLATILE_TARGETS = {
     'fpgatool/kitchen-sink-monolithic': 'tools/fpgatool/examples/kitchen_sink_demo.py',
     'fpgatool/kitchen-sink-composed': None,
     'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
-    'fpgatool/blink': 'tools/fpgatool/examples/blink.py',
-    'fpgatool/blink-vivado': 'tools/fpgatool/examples/blink.py',
+    'examples/blink': 'tools/fpgatool/examples/blink.py',
+    'examples/blink-vivado': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
     'fpgatool/vga-1080p-bars': 'tools/fpgatool/examples/vga_1920_1080_test_bars.py',
     'raster-engine/runtime': None,
@@ -82,7 +82,7 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
         require(all(t.id in ('echo-bytes', 'controls', 'video-and-mouse') and t in recipe.physical_tests for t in tests), 'unreviewed composed physical stimulus')
     if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
         raise QualificationError('raster preparation differs from reviewed target')
-    backend = 'fpgatool-vivado' if recipe.id == 'fpgatool/blink-vivado' else 'fpgatool-openxc7'
+    backend = 'fpgatool-vivado' if recipe.id == 'examples/blink-vivado' else 'fpgatool-openxc7'
     if entry is not None and (recipe.backend != backend or recipe.entry != tool.ROOT.parent.parent/entry):
         raise QualificationError('physical entry differs from reviewed target')
     if not tests or any(test.destructive or test.operations for test in tests):

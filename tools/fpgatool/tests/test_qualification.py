@@ -25,7 +25,7 @@ class QualificationTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
         self.registry = discover_recipes()
-        self.blink = self.registry.resolve('fpgatool/blink')
+        self.blink = self.registry.resolve('examples/blink')
         self.uart = self.registry.resolve('fpgatool/uart-echo')
         self.bars = self.registry.resolve('fpgatool/vga-1080p-bars')
         self.sim = self.registry.resolve('fpgatool/uart-text-capture')
@@ -159,7 +159,7 @@ class QualificationTests(unittest.TestCase):
     def test_podman_vivado_build_qualifies_without_legacy_transfer(self):
         from vivado_backend import PHASES, REPORTS, phase_records
 
-        recipe = self.registry.resolve('fpgatool/blink-vivado')
+        recipe = self.registry.resolve('examples/blink-vivado')
         workspace = tool.ROOT.parent.parent
         phases = ''.join(f'{name}\t0\t1\n' for name in PHASES)
         logs = ('implement-podman.log', 'bitstream-podman.log')
@@ -210,6 +210,17 @@ class QualificationTests(unittest.TestCase):
             transcript.assert_called_once()
         with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),('Done\n',{})]), self.assertRaisesRegex(q.QualificationError,'DONE evidence'):
             p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
+
+    def test_blink_variants_share_qualification_contract(self):
+        vivado = self.registry.resolve('examples/blink-vivado')
+        self.assertEqual(vivado.qualification, self.blink.qualification)
+        self.assertEqual(vivado.physical_tests, self.blink.physical_tests)
+        self.assertIn('blink-native', vivado.qualification.checks)
+        self.assertEqual(checks.native_invocation(tool, vivado, 'blink-native'),
+                         checks.native_invocation(tool, self.blink, 'blink-native'))
+        with self.assertRaises(checks.QualificationError):
+            checks.native_invocation(tool, self.registry.resolve('fpgatool/led-chaser'), 'blink-native')
+        p.validate_plan(tool, vivado, vivado.physical_tests, 'TEST', None)
 
     def test_vga_adapters_are_scoped_to_four_exact_targets(self):
         for name in checks.VGA_TARGETS:

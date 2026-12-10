@@ -53,7 +53,7 @@ class VivadoBackendTests(unittest.TestCase):
             phase_records('route\t0\t50\n')
 
     def test_blink_backend_selection_requires_admission(self):
-        args = argparse.Namespace(target='fpgatool/blink', board='basys3', backend='vivado')
+        args = argparse.Namespace(target='examples/blink', board='basys3', backend='vivado')
         with patch('storage_policy.build_reservation', side_effect=ValueError('missing lease')) as admission:
             with self.assertRaisesRegex(fpgatool.FPGAToolError, 'missing lease'):
                 targets.build_target(fpgatool, args)
@@ -259,7 +259,7 @@ class VivadoBackendTests(unittest.TestCase):
             self.assertTrue((backend.staged/'unlisted').exists())
 
     def test_setup_and_elaboration_are_preflighted(self):
-        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        recipe = targets.discover_recipes().resolve('examples/blink-vivado')
         for stage in ('ensure_podman', 'ensure_pipelinec', 'elaborate'):
             with self.subTest(stage=stage):
                 tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str, NIX_VOLUME='nix',
@@ -282,7 +282,7 @@ class VivadoBackendTests(unittest.TestCase):
                     run.assert_not_called()
 
     def test_missing_nix_volume_or_profile_cannot_enter_elaboration(self):
-        recipe = targets.discover_recipes().resolve('fpgatool/blink-vivado')
+        recipe = targets.discover_recipes().resolve('examples/blink-vivado')
         for exists in (False, True):
             with self.subTest(volume_exists=exists):
                 attempt = Mock()

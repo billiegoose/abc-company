@@ -7,7 +7,7 @@ Qualification answers four questions: can we reproduce the build, did implementa
 Acquire the normal [capacity lease](../../../docs/engineering/yardmaster-shared-resources.md), then run:
 
 ```sh
-./fpga qualify --target fpgatool/blink --engine nix --capacity-owner-sha256 "$lease"
+./fpga qualify --target examples/blink --engine nix --capacity-owner-sha256 "$lease"
 ```
 
 Use `--build-manifest /absolute/path/build-manifest.json` to qualify a specific existing implementation instead of rebuilding. It must match the selected target and current inputs. `--project` and `--all` run multiple targets. Implementation acceptance remains mandatory: pinned tools and inputs, accepted routing and timing, correct device, and the exact published bitstream. Behavioral checks execute the target's declared test suites; simulations never count as board tests.

@@ -1,11 +1,11 @@
 # Change only derivation identity to force independent stage execution.
 { pkgs, packages }:
 let
-  e = packages.fpgatool--blink--elaborate;
-  m = packages.fpgatool--blink--map;
-  r = packages.fpgatool--blink--route;
-  a = packages.fpgatool--blink--accept;
-  b = packages.fpgatool--blink--bitstream;
+  e = packages.examples--blink--elaborate;
+  m = packages.examples--blink--map;
+  r = packages.examples--blink--route;
+  a = packages.examples--blink--accept;
+  b = packages.examples--blink--bitstream;
   e2 = e.overrideAttrs (old: { name = old.name + "-independent-replay"; });
   m2 = m.override { elaboration = e2; };
   r2 = r.override { mapped = m2; };

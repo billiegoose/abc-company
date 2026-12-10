@@ -32,8 +32,8 @@ spelling below uses the same reviewed recipes and gates.
 ./fpga build tools/fpgatool/examples/pypeline_parity_auto.py --backend vivado
 ```
 
-For the existing paths, run `./fpga build --target fpgatool/blink --backend openxc7`,
-`./fpga build --target fpgatool/blink --backend vivado`, and `./fpga test`.
+For the existing paths, run `./fpga build --target examples/blink --backend openxc7`,
+`./fpga build --target examples/blink --backend vivado`, and `./fpga test`.
 OpenXC7 is the default for Blink and the production raster recipe.
 The native Vivado profile has a 100 MHz single-clock indicator pin contract.
 Other devices, clocks and interfaces need their own reviewed recipes and

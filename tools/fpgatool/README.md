@@ -19,7 +19,7 @@ apply across all worktrees; the former fixed aggregate retention cap is disabled
 ## Interactive Nix development (Intel macOS)
 
 ```sh
-./fpga build .#packages.x86_64-linux.fpgatool--blink--elaborate
+./fpga build .#packages.x86_64-linux.examples--blink--elaborate
 ./fpga build .#checks.x86_64-linux.blink-elaboration
 ```
 

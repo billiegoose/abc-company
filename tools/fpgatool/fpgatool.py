@@ -823,7 +823,7 @@ def parser() -> argparse.ArgumentParser:
             build.usage += "\n       %(prog)s .#packages.x86_64-linux.NAME [developer options]\n       %(prog)s .#checks.x86_64-linux.NAME [developer options]"
 
     build_options(command('build', 'Build a Linux Nix stage or check for development (legacy source/target syntax retained).',
-                          epilog='For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.fpgatool--blink--elaborate.'), True)
+                          epilog='For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.examples--blink--elaborate.'), True)
     build_options(command('build-prod', 'Build a named release or legacy source bitstream without programming hardware.',
                           epilog='Existing source and named-target build semantics. Use fpga targets to discover recipes.'), False)
 

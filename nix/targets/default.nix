@@ -1,8 +1,8 @@
 # Explicit live registry; historical data files are not evaluation inputs.
 { lib }:
 lib.evalTargets [
-  [ ./fpgatool/blink.nix ]
-  [ ./fpgatool/blink-vivado.nix ]
+  [ ./examples/blink/default.nix ]
+  [ ./examples/blink/blink-vivado.nix ]
   [ ./fpgatool/fault-reporter-demo.nix ]
   [ ./fpgatool/flash-dspi-read.nix ]
   [ ./fpgatool/flash-qspi-read.nix ]

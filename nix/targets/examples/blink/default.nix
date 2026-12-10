@@ -1,5 +1,5 @@
 {
-  id = "fpgatool/blink";
+  id = "examples/blink";
   kind = "board";
   board = "basys3";
   backend = "fpgatool-openxc7";

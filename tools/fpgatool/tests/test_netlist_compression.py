@@ -151,7 +151,7 @@ class NetlistCompressionTests(unittest.TestCase):
               patch.object(targets, 'source_identity', return_value={'dirty': False}),
               patch.object(implementation, 'run_generic_named', side_effect=build),
               contextlib.redirect_stderr(io.StringIO()) as stderr):
-            args = Namespace(target='fpgatool/blink', board='basys3')
+            args = Namespace(target='examples/blink', board='basys3')
             owner.write_text(json.dumps(admitted))
             compressed = targets.build_target(fpgatool, args).parent/'pipelinec/top/top.json'
             self.assertTrue(compressed.stat().st_flags & compression.COMPRESSED)

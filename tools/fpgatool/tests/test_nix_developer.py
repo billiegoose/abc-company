@@ -15,7 +15,7 @@ import nix_execution as nx
 import storage_policy as sp
 from bounded_podman import monitor_bounded_command
 
-BLINK = '.#packages.x86_64-linux.fpgatool--blink--elaborate'
+BLINK = '.#packages.x86_64-linux.examples--blink--elaborate'
 DRV = '/nix/store/'+'a'*32+'-blink.drv'
 SRC = '/nix/store/'+'b'*32+'-source'
 

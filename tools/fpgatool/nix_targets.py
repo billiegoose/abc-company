@@ -35,7 +35,7 @@ TIMING_DB = 'timing-database'
 DB_BINARY = 'chipdb-xc7a50t.bin'
 DB_ALIAS = 'xc7a35tcpg236.bin'
 DB_AUDIT = 'timing-audit.json'
-SUPPORTED = frozenset({'fpgatool/blink', RASTER}) | MACHINE_TARGETS
+SUPPORTED = frozenset({'examples/blink', RASTER}) | MACHINE_TARGETS
 
 def stages_for(target):
     if target in MACHINE_TARGETS:
@@ -89,6 +89,16 @@ def discover(workspace):
     return validate_projection(workspace, raw, projection['boards']), raw
 
 
+def registration_path(workspace, owner, name):
+    """Canonical authored module, including explicitly grouped examples."""
+    root = workspace / 'nix/targets' / owner
+    if owner == 'examples' and name == 'blink':
+        return root / 'blink/default.nix'
+    if owner == 'examples' and name == 'blink-vivado':
+        return root / 'blink/blink-vivado.nix'
+    return root / f'{name}.nix'
+
+
 def validate_projection(workspace, raw, boards=None):
     """Admit live data against its canonical, directly authored Nix module."""
     workspace = Path(workspace).resolve()
@@ -106,11 +116,11 @@ def validate_projection(workspace, raw, boards=None):
         if len(parts) != 2:
             raise RecipeError(f'invalid Nix target ID: {key}')
         owner, name = map(token, parts)
-        root = workspace/('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-        path = workspace/'nix/targets'/owner/f'{name}.nix'
+        root = workspace/('tools/fpgatool' if owner in ('fpgatool', 'examples') else f'projects/{owner}')
+        path = registration_path(workspace, owner, name)
         if path.resolve() != path or not path.is_file():
             raise RecipeError(f'{key}: missing regular Nix registration')
-        historical = root/('targets' if owner == 'fpgatool' else 'fpga-targets')/name/'historical-reference'
+        historical = root/('targets' if owner in ('fpgatool', 'examples') else 'fpga-targets')/name/'historical-reference'
         if historical.exists() or historical.is_symlink():
             raise RecipeError(f'{key}: historical target cannot be registered')
         recipe = validate_recipe(data, path, workspace, owner, name, root, boards)
@@ -124,7 +134,7 @@ def scope(workspace, recipe):
             workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py']
 
 
-def graph(workspace, target='fpgatool/blink'):
+def graph(workspace, target='examples/blink'):
     if target not in SUPPORTED:
         raise RecipeError('unsupported Nix implementation graph')
     from nix_execution import store_path
@@ -229,7 +239,7 @@ def collect(workspace, directory, execution, graph_rows, admission, *, primary="
         raise RecipeError('Nix execution workspace or capacity identity differs')
     if record['guest_mount'] != mount or record['derivation'] != graph_rows[primary]['drv'] or record['outputs'] != [graph_rows[primary]['output']]:
         raise RecipeError('Nix execution receipt differs from evaluated graph')
-    stages = ('behavior',) if primary == 'behavior' else evidence_stages(RASTER if 'prepare' in graph_rows else MACHINE_TARGET if 'elaborate' not in graph_rows else 'fpgatool/blink')
+    stages = ('behavior',) if primary == 'behavior' else evidence_stages(RASTER if 'prepare' in graph_rows else MACHINE_TARGET if 'elaborate' not in graph_rows else 'examples/blink')
     if set(graph_rows) != set(stages):
         raise RecipeError('incomplete Nix evidence graph')
     paths = [mount+'/store/'+Path(store_path(graph_rows[name]['output'])).name for name in stages]

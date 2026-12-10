@@ -26,7 +26,7 @@ NATIVE = {
     'vga-compiler-elaboration': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_vga_compiler.py', '-v']),
     'vga-pixel-clock-native': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_pixel_clock.py', '-v']),
     'vga-test-bars-native': (VGA_TARGETS, ['discover', '-s', 'tests', '-p', 'test_vga_test_bars.py', '-v']),
-    'blink-native': ('fpgatool/blink', ['-v', 'test_peripheral_demos.BlinkTests']),
+    'blink-native': (frozenset({'examples/blink', 'examples/blink-vivado'}), ['-v', 'test_peripheral_demos.BlinkTests']),
     'led-chaser-native': ('fpgatool/led-chaser', ['-v', 'test_peripheral_demos.ChaserTests']),
     'uart-echo-native': ('fpgatool/uart-echo', ['-v', 'test_peripheral_demos.UartEchoTests']),
     'mouse-demo-native': ('fpgatool/mouse-demo', ['-v', 'test_mouse_video.MouseVideoTests']),
@@ -72,7 +72,7 @@ def native_invocation(tool, recipe, check):
     target, names = NATIVE[check]
     require(native_target_matches(recipe, check), f'{check} is not registered for {recipe.id}')
     root = tool.ROOT
-    if recipe.owner == 'fpgatool':
+    if recipe.owner in ('fpgatool', 'examples'):
         return [str(root/'test.sh'), *names], root
     raster = root.parent.parent/'projects/raster-engine'
     argv = [sys.executable, str(raster/'scripts/test.py'), '--hardware']

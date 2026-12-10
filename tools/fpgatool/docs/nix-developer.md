@@ -4,7 +4,7 @@ The development loop is intentionally different from a clean named release or
 qualification. From the repository root (including a fresh Git worktree):
 
 ```sh
-./fpga build .#packages.x86_64-linux.fpgatool--blink--elaborate
+./fpga build .#packages.x86_64-linux.examples--blink--elaborate
 ./fpga build .#checks.x86_64-linux.blink-elaboration
 ```
 
@@ -41,7 +41,7 @@ an explicit `--peak-bytes BYTES`; this is a total additional allocation bound,
 not an estimate of a stage's output size. For example:
 
 ```sh
-./fpga build .#packages.x86_64-linux.fpgatool--blink--map \
+./fpga build .#packages.x86_64-linux.examples--blink--map \
   --peak-bytes 12000000000
 ```
 

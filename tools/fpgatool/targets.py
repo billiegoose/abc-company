@@ -127,7 +127,7 @@ def build_target(tool, args):
         options = effective_options(recipe, tool)
         if vivado:
             from vivado_backend import check_profile
-            if recipe.id == 'fpgatool/blink-vivado' and recipe.entry != tool.ROOT/'examples/blink.py':
+            if recipe.id == 'examples/blink-vivado' and recipe.entry != tool.ROOT/'examples/blink.py':
                 raise RecipeError('Vivado Blink requires its reviewed design entry')
             check_profile(recipe, options['device']['part'])
         from storage_reclaim import prepare_admission

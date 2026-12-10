@@ -1,9 +1,9 @@
 { lib, pkgs, packages, recipe }:
 let
-  production = packages.fpgatool--blink--elaborate;
+  production = packages.examples--blink--elaborate;
   implementation = recipe.implementation;
   fixedElaboration = implementation.fixed_elaboration or false;
-  fixed = packages.fpgatool--blink--elaborate-explicit;
+  fixed = packages.examples--blink--elaborate-explicit;
   env = packages.pipelinec-simulation-environment;
   source = lib.sources.compilerTests ../..;
   test = ../../tools/fpgatool/tests/test_peripheral_demos.py;

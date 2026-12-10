@@ -2,7 +2,7 @@
 # derivation names force independent packing, not an upstream rebuild.
 { pkgs, packages }:
 let
-  first = packages.fpgatool--blink--bitstream;
+  first = packages.examples--blink--bitstream;
   second = first.overrideAttrs (old: { name = old.name + "-independent-pack"; });
 in assert first.drvPath != second.drvPath;
    pkgs.runCommand "openxc7-pack-reproducibility-check" {

@@ -7,11 +7,11 @@ let
     name = "blink";
   }) elaborate elaboration mapped routed accepted packed;
 in assert recipe.implementation.timing_model == "pinned-default"; {
-  fpgatool--blink--elaborate = elaboration;
-  fpgatool--blink--map = mapped;
-  fpgatool--blink--route = routed;
-  fpgatool--blink--accept = accepted;
-  fpgatool--blink--bitstream = packed;
-  fpgatool--blink = packed;
-  fpgatool--blink--elaborate-explicit = elaborate "explicit-registers" true;
+  examples--blink--elaborate = elaboration;
+  examples--blink--map = mapped;
+  examples--blink--route = routed;
+  examples--blink--accept = accepted;
+  examples--blink--bitstream = packed;
+  examples--blink = packed;
+  examples--blink--elaborate-explicit = elaborate "explicit-registers" true;
 }

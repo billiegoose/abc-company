@@ -19,8 +19,8 @@ from python_source_closure import discover
 
 def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
-    root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-    path = workspace / 'nix/targets' / owner / f'{name}.nix'
+    root = workspace / ('tools/fpgatool' if owner in ('fpgatool', 'examples') else f'projects/{owner}')
+    path = nix_targets.registration_path(workspace, owner, name)
     return recipes.validate_recipe(data, path, workspace, owner, name, root, BOARDS)
 
 
@@ -34,7 +34,7 @@ class TargetModules(unittest.TestCase):
         self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
         self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
         for target_id in expected_ids:
-            path = WORKSPACE / 'nix/targets' / f'{target_id}.nix'
+            path = nix_targets.registration_path(WORKSPACE, *target_id.split('/'))
             self.assertTrue(path.is_file() and path.resolve() == path, target_id)
         with patch('subprocess.run') as execute:
             registry = nix_targets.validate_projection(WORKSPACE, PROJECTION, BOARDS)
@@ -46,8 +46,8 @@ class TargetModules(unittest.TestCase):
         print(f'Validated {len(expected_ids)} live Nix registrations')
 
     def test_blink_exact_static_import_closure(self):
-        design = PROJECTION['fpgatool/blink']['design']
-        self.assertEqual(design, PROJECTION['fpgatool/blink-vivado']['design'])
+        design = PROJECTION['examples/blink']['design']
+        self.assertEqual(design, PROJECTION['examples/blink-vivado']['design'])
         entry = Path(design['entry'])
         root = entry.parent
         self.assertEqual(design['inputs'], [
@@ -147,9 +147,9 @@ class TargetModules(unittest.TestCase):
         self.assertNotIn("fpgatool/kitchen-sink-demo", PROJECTION)
 
     def test_shared_semantic_rejections(self):
-        blink = 'fpgatool/blink'
+        blink = 'examples/blink'
         raster = 'raster-engine/runtime'
-        vivado = 'fpgatool/blink-vivado'
+        vivado = 'examples/blink-vivado'
         cases = [
             (blink, lambda d: d.update(id='fpgatool/other')),
             (blink, lambda d: d['acceptance'].update(clocks={})),
@@ -178,12 +178,12 @@ class TargetModules(unittest.TestCase):
             script.parent.mkdir(parents=True)
             marker = workspace / 'executed'
             script.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
-            data = copy.deepcopy(PROJECTION['fpgatool/blink'])
+            data = copy.deepcopy(PROJECTION['examples/blink'])
             data['design'] = {'inputs': ['tools/fpgatool/prepare.py'], 'prepare': {
                 'script': 'tools/fpgatool/prepare.py', 'generated_entry': 'staged/top.py'}}
             data['qualification'] = {'checks': []}
             with patch('subprocess.run') as execute:
-                result = validate(data, 'fpgatool/blink', workspace)
+                result = validate(data, 'examples/blink', workspace)
                 self.assertEqual(result.preparation.script, script)
                 self.assertTrue(result.physical_tests)
                 execute.assert_not_called()

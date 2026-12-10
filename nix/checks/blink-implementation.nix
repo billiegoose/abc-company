@@ -27,10 +27,10 @@ let
   rejected = mode:
     let
       routed = pkgs.runCommand "blink-route-rejected-${mode}" { nativeBuildInputs = [ pkgs.python312 ]; } ''
-        python3 -B ${./mutate-blink-route.py} ${../packages/implementation-bundle.py} ${packages.fpgatool--blink--route} "$out" ${mode}
+        python3 -B ${./mutate-blink-route.py} ${../packages/implementation-bundle.py} ${packages.examples--blink--route} "$out" ${mode}
       '';
-      accepted = packages.fpgatool--blink--accept.override { inherit routed; };
-    in packages.fpgatool--blink--bitstream.override { inherit routed accepted; };
+      accepted = packages.examples--blink--accept.override { inherit routed; };
+    in packages.examples--blink--bitstream.override { inherit routed accepted; };
 in pkgs.runCommand "blink-implementation-check" {
   nativeBuildInputs = [ pkgs.python312 ];
   passthru.rejectedHold = rejected "hold";
@@ -41,5 +41,5 @@ in pkgs.runCommand "blink-implementation-check" {
   python3 -B ${source}/nix/checks/test_implementation_replay.py
   python3 -B ${source}/nix/checks/test_pack_bundle.py
   mkdir "$out"
-  cp ${packages.fpgatool--blink--accept}/acceptance.json "$out/acceptance.json"
+  cp ${packages.examples--blink--accept}/acceptance.json "$out/acceptance.json"
 ''

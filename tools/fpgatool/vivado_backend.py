@@ -393,9 +393,9 @@ def check_profile(recipe, part):
         raise ValueError('Vivado board builds currently support Basys 3 xc7a35tcpg236-1')
     if dict(recipe.acceptance.clocks) != {'board': 100.0}:
         raise ValueError('Vivado board builds require the single 100 MHz board clock contract')
-    if recipe.id != 'fpgatool/blink-vivado' and not recipe.implementation.verify:
+    if recipe.id != 'examples/blink-vivado' and not recipe.implementation.verify:
         raise ValueError('Vivado requires the Blink or Pypeline parity implementation profile')
-    if recipe.id == 'fpgatool/blink-vivado' and recipe.implementation.synthesis != 'explicit-registers':
+    if recipe.id == 'examples/blink-vivado' and recipe.implementation.synthesis != 'explicit-registers':
         raise ValueError('Vivado Blink uses its existing explicit-register implementation')
 
 

@@ -10,7 +10,7 @@ from vivado_backend import (PROFILE, GENERIC, PHASES, VivadoContainer,
 from vivado_identity import RECEIPT, build_identity, verified_session, verify
 
 STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
-TARGETS = frozenset(('fpgatool/blink-vivado', 'fpgatool/pypeline-parity-registers-vivado',
+TARGETS = frozenset(('examples/blink-vivado', 'fpgatool/pypeline-parity-registers-vivado',
                      'fpgatool/pypeline-parity-auto-vivado'))
 
 

@@ -34,8 +34,8 @@ HOST_NIX = ['nix', '--extra-experimental-features', 'nix-command flakes',
             '--option', 'max-jobs', '0', '--option', 'eval-cache', 'false',
             '--option', 'allow-import-from-derivation', 'false',
             '--option', 'flake-registry', '', '--option', 'accept-flake-config', 'false']
-SMALL = {'.#packages.x86_64-linux.fpgatool--blink--elaborate',
-         '.#packages.x86_64-linux.fpgatool--blink--elaborate-explicit',
+SMALL = {'.#packages.x86_64-linux.examples--blink--elaborate',
+         '.#packages.x86_64-linux.examples--blink--elaborate-explicit',
          '.#checks.x86_64-linux.blink-elaboration'}
 INSTALLABLE = re.compile(r'\.#(?:packages|checks)\.x86_64-linux\.[A-Za-z0-9_-]+')
 

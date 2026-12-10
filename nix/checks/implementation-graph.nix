@@ -1,11 +1,11 @@
 # Compare actual Linux derivation identities, not a mocked dependency graph.
 { pkgs, packages, recipe }:
 let
-  e = packages.fpgatool--blink--elaborate;
-  m = packages.fpgatool--blink--map;
-  r = packages.fpgatool--blink--route;
-  a = packages.fpgatool--blink--accept;
-  b = packages.fpgatool--blink--bitstream;
+  e = packages.examples--blink--elaborate;
+  m = packages.examples--blink--map;
+  r = packages.examples--blink--route;
+  a = packages.examples--blink--accept;
+  b = packages.examples--blink--bitstream;
   changedAcceptance = a.override { routed = changedSeed; };
   different = a: b: a.drvPath != b.drvPath;
   mapFrom = elaboration: m.override { inherit elaboration; };
@@ -24,7 +24,7 @@ assert different r changedSeed;
 assert different a changedAcceptance;
 assert different b (b.override { accepted = changedAcceptance; });
 assert different b (b.override { routed = changedSeed; });
-assert b.drvPath == packages.fpgatool--blink.drvPath;
+assert b.drvPath == packages.examples--blink.drvPath;
 assert different m changedMap && different r (routeFrom changedMap);
 assert different e changedCompiler && different m (mapFrom changedCompiler) && different r (routeFrom (mapFrom changedCompiler));
 assert different e changedCharacterizationDB && different m (mapFrom changedCharacterizationDB) && different r (routeFrom (mapFrom changedCharacterizationDB));

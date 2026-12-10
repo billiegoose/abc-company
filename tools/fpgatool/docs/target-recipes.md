@@ -7,7 +7,7 @@ See [Nix target modules](nix-target-modules.md).
 
 ## Registration
 
-Create a regular Nix module at `nix/targets/<owner>/<target>.nix`. For example, Blink is `nix/targets/fpgatool/blink.nix`. The original project directories retain historical evidence, not live registrations.
+Create a regular Nix module under `nix/targets/<owner>/`. Related Blink variants are grouped in `nix/targets/examples/blink/`, with `default.nix` defining the OpenXC7 target and `blink-vivado.nix` overriding its implementation. Both share the same design and qualification contract. The original project directories retain historical evidence, not live registrations.
 
 Add its module group to `nix/targets/default.nix`. The registry is explicit,
 not recursively discovered. A canonical ID is `<owner>/<target>` and must match
@@ -21,7 +21,7 @@ optional workspace argument supports isolated test fixtures. The CLI resolves
 `--target` through this registry. An explicit `--backend` on a supported
 direct source can also select its reviewed recipe.
 
-The registered peripheral targets are `fpgatool/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+The registered peripheral targets are `examples/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
 one. Named build dispatch now selects the adapter from the resolved recipe. All OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)

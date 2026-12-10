@@ -139,7 +139,7 @@ class VivadoNixTests(unittest.TestCase):
         from contextlib import ExitStack
         from qualification import verify_file
         from vivado_identity import SCRIPTS
-        recipe = recipes.discover_recipes().resolve('fpgatool/blink-vivado')
+        recipe = recipes.discover_recipes().resolve('examples/blink-vivado')
         with tempfile.TemporaryDirectory() as temp, ExitStack() as mocks:
             root = Path(temp).resolve()
             (root/'pipelinec/top').mkdir(parents=True)
@@ -225,7 +225,7 @@ class VivadoNixTests(unittest.TestCase):
 
     def test_missing_receipt_records_terminal_failure_before_realization(self):
         registry=recipes.discover_recipes()
-        recipe=registry.resolve('fpgatool/blink-vivado')
+        recipe=registry.resolve('examples/blink-vivado')
         with tempfile.TemporaryDirectory() as temp, patch.object(tool,'BUILD_ROOT',Path(temp).resolve()), \
              patch.object(v,'receipt_path',return_value=Path(temp).resolve()/'missing'), \
              patch('build_manifest.source_identity',return_value={'dirty':False}), \

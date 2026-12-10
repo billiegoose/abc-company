@@ -138,9 +138,9 @@ start a container, write Python bytecode caches, or touch the FPGA.
 ```sh
 ./fpga targets --engine nix
 ./fpga describe raster-engine --engine nix
-./fpga build --engine nix --target fpgatool/blink \
+./fpga build --engine nix --target examples/blink \
   --capacity-owner-sha256 "$OWNER" --peak-bytes "$PEAK"
-./fpga qualify --target fpgatool/blink --build-manifest "$MANIFEST" \
+./fpga qualify --target examples/blink --build-manifest "$MANIFEST" \
   --capacity-owner-sha256 "$OWNER"
 ```
 

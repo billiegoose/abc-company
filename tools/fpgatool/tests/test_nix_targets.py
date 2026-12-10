@@ -23,7 +23,7 @@ class NixTargets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.registry = recipes.discover_recipes()
-        cls.recipe = cls.registry.resolve('fpgatool/blink')
+        cls.recipe = cls.registry.resolve('examples/blink')
         cls.raw = nx.discover(recipes.WORKSPACE)[1][cls.recipe.id]
 
     @unittest.skipUnless(shutil.which('nix'), 'requires local NAR hashing')

@@ -35,8 +35,8 @@ in rec {
   '';
   pack-reproducibility = import ./pack-reproducibility.nix { inherit pkgs packages; };
   blink-reproducibility = import ./blink-reproducibility.nix { inherit pkgs packages; };
-  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
-  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
+  blink-implementation = import ./blink-implementation.nix { inherit pkgs packages; recipe = fpgaTargets."examples/blink"; };
+  blink-elaboration = import ./blink-elaboration.nix { inherit lib pkgs packages; recipe = fpgaTargets."examples/blink"; };
   compiler-compatibility = import ./compiler.nix { inherit lib pkgs packages; };
   architecture = assert builtins.all (suffix:
       let legacy = packages."fpgatool--kitchen-sink-demo${suffix}";
@@ -45,7 +45,7 @@ in rec {
     ) [ "" "--map" "--route" "--accept" "--bitstream" ];
     assert import ./strict-additive.nix { inherit (pkgs) lib; };
     assert import ./raster-graph.nix { inherit pkgs packages; recipe = fpgaTargets."raster-engine/runtime"; };
-    assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."fpgatool/blink"; };
+    assert import ./implementation-graph.nix { inherit pkgs packages; recipe = fpgaTargets."examples/blink"; };
     assert import ./elaboration-modes.nix { inherit (pkgs) lib; };
     assert builtins.all (name: root.${name}.locked == nested.${name}.locked) pins;
     assert plans.ABC.ownership == expected;

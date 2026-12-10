@@ -27,10 +27,10 @@ With a matching admitted worktree capacity record
 (see [storage retention](../../docs/storage-retention.md)), run:
 
 ```sh
-./fpga build --target fpgatool/blink --backend vivado
+./fpga build --target examples/blink --backend vivado
 ```
 
-The same recipe is directly selectable as `fpgatool/blink-vivado`. The
+The same recipe is directly selectable as `examples/blink-vivado`. The
 ordinary Blink recipe defaults to OpenXC7. PipelineC elaborates in the pinned
 Podman/Nix environment. Vivado synthesizes the ordered VHDL closure and
 implements it with the reviewed Basys 3 XDC. Routing, timing coverage,
