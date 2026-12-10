@@ -123,6 +123,32 @@ class NixExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'admitted|reserve'):
             self.admit()
 
+    def test_external_backing_independent_reserve_and_growth(self):
+        import os
+        original_stat = Path.stat
+        external_free = [40*GB]
+        def stat(path, *args, **kwargs):
+            value = original_stat(path, *args, **kwargs)
+            if path == self.backing:
+                fields = list(value)
+                fields[2] += 1
+                return os.stat_result(fields)
+            return value
+        with patch.object(Path, 'stat', autospec=True, side_effect=stat), patch.object(
+                nx.shutil, 'disk_usage', side_effect=lambda path: SimpleNamespace(
+                    free=external_free[0] if path == self.backing else self.free)):
+            admission = self.admit(5*GB)
+            self.assertTrue(admission.external_backing)
+            self.free -= GB
+            self.allocation += GB
+            external_free[0] -= GB
+            sample = admission.check()
+            self.assertEqual(sample['operation_growth_bytes'], 2*GB)
+            self.assertEqual(sample['external_available_bytes'], 39*GB)
+            external_free[0] = 20*GB
+            with self.assertRaisesRegex(ValueError, 'external backing free-space reserve'):
+                admission.check()
+
     def test_whole_lease_must_be_admissible(self):
         self.lease = self.write_owner(retained_and_cache_bytes=200*GB,
                                       additional_retained_bytes=11*GB)

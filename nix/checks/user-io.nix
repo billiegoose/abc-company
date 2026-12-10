@@ -17,7 +17,7 @@ in pkgs.runCommand "fpga-user-io-check" {
   mkdir -p "$PYPELINEC_CACHE_DIR"
   export PYPELINE_SIM_SOFT_OPS=none
   pipelinec-python ${./user-io-native.py} ${reference} > vectors.txt
-  iverilog -g2012 -s user_io_tb -o sim ${lib.concatStringsSep " " rtl} ${mapped}/integration.v ${./user-io-tb.v}
+  iverilog -g2012 -s user_io_tb -o sim ${mapped}/button.v ${lib.concatStringsSep " " rtl} ${mapped}/integration.v ${./user-io-tb.v}
   vvp sim
   python3 ${./verify-user-io-pins.py} ${planFile} ${mapped}/integration.json ${../../tools/fpgatool/boards/basys3/pins.xdc}
   mkdir "$out"

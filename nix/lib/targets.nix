@@ -19,7 +19,7 @@ let
     in
     assert require (distinct aliases) "duplicate alias in ${cfg.id}";
     assert require (builtins.length (builtins.filter (v: v != null) [ cfg.design.entry cfg.design.prepare cfg.design.machine ]) == 1) "${cfg.id}: exactly one entry, preparation or machine required";
-    assert require (cfg.design.machine == null || (board && cfg.backend == "fpgatool-openxc7" && cfg.design.machine == "kitchen-sink-bars" && cfg.id == "fpgatool/kitchen-sink-composed")) "${cfg.id}: unsupported machine target";
+    assert require (cfg.design.machine == null || (board && cfg.backend == "fpgatool-openxc7" && ((cfg.design.machine == "kitchen-sink-bars" && cfg.id == "fpgatool/kitchen-sink-composed") || (cfg.design.machine == "user-io" && cfg.id == "fpgatool/led-chaser")))) "${cfg.id}: unsupported machine target";
     assert require (cfg.design.inputs != []) "${cfg.id}: empty source closure";
     assert require (if board then builtins.all (v: v != null) boardFields else builtins.all (v: v == null) boardFields) "${cfg.id}: incompatible board/simulation fields";
     assert require (board == builtins.elem cfg.backend [ "fpgatool-openxc7" "fpgatool-vivado" ]) "${cfg.id}: incompatible backend";

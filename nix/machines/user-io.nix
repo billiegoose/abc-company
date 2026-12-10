@@ -2,7 +2,7 @@
 let
   components = import ../hardware/user-io/components.nix;
   inherit (import ../lib/hardware.nix { inherit lib; }) evalMachine;
-  instance = component: { inherit component; view = "rtl"; clocks = builtins.mapAttrs (n: _: n) components.${component}.clocks; };
+  instance = component: { inherit component; view = if component == "buttonInput" then "pypeline" else "rtl"; clocks = builtins.mapAttrs (n: _: n) components.${component}.clocks; };
   endpoint = instance: port: { inherit instance port; };
   link = a: p: b: q: { from = endpoint a p; to = endpoint b q; };
   binding = instance: port: pads: { inherit pads; endpoint = endpoint instance port; mode = "external"; };

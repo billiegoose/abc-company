@@ -42,13 +42,22 @@ for controls in range(32):
         for counter in (0, period-2, period-1, 19_999_999):
             for direction in (0, 1):
                 vector(position, counter, direction, 3, 24_999, 0x5aa5, controls)
-# Native reference debounce uses same-call assignments (no actual synchronizer).
+# Native authoritative button: observe the current registered state before
+# each edge. Two independently sampled synchronization stages precede debounce.
 p.sim_reset()
 button = make_button()
-assert not int(p.sim_call(button, p.uint1_t(1)).level)
+assert tuple(map(int, p.sim_call(button, p.uint1_t(1)))) == (0, 0, 0, 0)
 b = next(iter(p._sim_reg_state.values()))
+assert (int(b['sync_meta']), int(b['sync_value']), int(b['count'])) == (1, 0, 0)
+assert not int(p.sim_call(button, p.uint1_t(1)).level)
+assert (int(b['sync_meta']), int(b['sync_value']), int(b['count'])) == (1, 1, 0)
 b['count'] = 1_999_998
 assert not int(p.sim_call(button, p.uint1_t(1)).level)
-assert int(p.sim_call(button, p.uint1_t(1)).level)
+assert int(b['count']) == 1_999_999
+assert not int(p.sim_call(button, p.uint1_t(1)).level)
+assert tuple(map(int, p.sim_call(button, p.uint1_t(1)))) == (1, 1, 0, 1)
+assert tuple(map(int, p.sim_call(button, p.uint1_t(0)))) == (1, 0, 0, 0)
+assert tuple(map(int, p.sim_call(button, p.uint1_t(0)))) == (1, 0, 0, 0)
 b['count'] = 1_999_999
-assert not int(p.sim_call(button, p.uint1_t(0)).level)
+assert int(p.sim_call(button, p.uint1_t(0)).level)
+assert tuple(map(int, p.sim_call(button, p.uint1_t(0)))) == (0, 0, 1, 0)

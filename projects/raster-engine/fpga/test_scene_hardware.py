@@ -273,16 +273,10 @@ class SceneHardwareTests(unittest.TestCase):
         self.assertEqual(int(failure.status) & 15, 9)  # old font READY plus ERROR
 
     def test_scene_uart_packet_decodes_from_the_serial_bits(self):
-        from pypeline import hw_func
-        import hardware.uart as uart
-        from fpga.scene_diagnostics import report_scene
+        from fpga.scene_diagnostics import make_scene_report
         from fpga.scene_dynamic import scene_output_t
         from fpga.debug import scene_packets
-        for name, value in (('BAUD_DIV', 4), ('HALF_BAUD_DIV', 2)):
-            self.addCleanup(setattr, uart, name, getattr(uart, name))
-            setattr(uart, name, value)
-        self.addCleanup(setattr, uart, 'uart_echo', uart.uart_echo)
-        uart.uart_echo = hw_func(uart.uart_echo.__wrapped__)
+        report_scene = make_scene_report(4)
         assets = sim_zero(assets_t)._replace(ready=1, event_count=443, font_count=1440)
         state = sim_zero(scene_output_t)._replace(ready=1, deadline=1)
         previous, start, bit, value = 1, None, 0, 0

@@ -13,7 +13,7 @@ in pkgs.runCommand "blink-elaboration-check" {
   export HOME="$TMPDIR"
   export PYPELINEC_CACHE_DIR="$TMPDIR/cache"
   mkdir -p "$PYPELINEC_CACHE_DIR"
-  ${pkgs.python3}/bin/python3 -I ${./verify-blink-rtl.py} ${production} ${fixed} ${./blink-reference.json} ${pkgs.lib.escapeShellArg implementation.synthesis} ${if fixedElaboration then "true" else "false"}
+  ${pkgs.python3}/bin/python3 -I ${./verify-blink-rtl.py} ${production} ${fixed} ${./blink-parameterized-reference.json} ${pkgs.lib.escapeShellArg implementation.synthesis} ${if fixedElaboration then "true" else "false"}
   for bundle in ${production} ${fixed}; do
     mkdir -p "$TMPDIR/ghdl-$(basename "$bundle")"
     cd "$TMPDIR/ghdl-$(basename "$bundle")"
@@ -34,8 +34,8 @@ in pkgs.runCommand "blink-elaboration-check" {
   spec.loader.exec_module(module)
   suite = unittest.defaultTestLoader.loadTestsFromTestCase(module.BlinkTests)
   result = unittest.TextTestRunner(verbosity=2).run(suite)
-  if not result.wasSuccessful() or result.skipped or result.testsRun != 1:
+  if not result.wasSuccessful() or result.skipped or result.testsRun != 2:
       sys.exit(1)
   PY
-  printf '%s\n' 'Blink RTL equivalence, GHDL elaboration and native counter boundary passed' > "$out"
+  printf '%s\n' 'Parameterized Blink RTL identity, GHDL elaboration and native counter boundary passed' > "$out"
 ''

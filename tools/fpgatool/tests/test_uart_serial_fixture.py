@@ -81,7 +81,7 @@ class UartSerialFixtureTests(unittest.TestCase):
             self.assertEqual(len(matches), 1, name)
             return matches[0]
 
-        legacy = parse('examples/hardware/uart.py')
+        legacy = parse('tests/reference/uart.py')
         self.assertEqual(DIVISOR, ast.literal_eval(assignment(legacy.body, 'BAUD_DIV')))
         tests = parse('tests/test_peripheral_demos.py')
         suite = definition(tests.body, ast.ClassDef, 'UartEchoTests')

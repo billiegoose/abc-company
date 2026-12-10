@@ -3,7 +3,7 @@
 """115200-baud UART echo on the Basys 3 USB-UART bridge.
 
 Top-level examples own board pins and clocks. Reusable UART hardware lives in
-`examples/hardware/uart.py` and knows nothing about the Basys 3 pinout.
+`examples/hardware/uart_mailbox.py` and knows nothing about the Basys 3 pinout.
 """
 
 from pypeline import *
@@ -11,7 +11,7 @@ import fpgatool_board.basys3.part35t
 import fpgatool_board.basys3.uart as board_uart
 import fpgatool_board.basys3.leds as board_leds
 import fpgatool_board.basys3.seven_segment as board_seven_segment
-import hardware.uart as uart
+import hardware.uart_mailbox as uart
 
 
 @MAIN(100.0)

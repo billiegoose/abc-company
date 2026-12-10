@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 from uuid import uuid4
 
-from recipes import PRIVATE_PATH_COMPONENTS
+from recipes import PRIVATE_PATH_COMPONENTS, recipe_digest
 
 
 class ManifestError(ValueError):
@@ -164,6 +164,7 @@ def resolved_recipe(recipe, workspace):
         return value
 
     data = asdict(recipe)
+    data.pop('projection_sha256', None)  # separately bound by recipe_sha256
     if data.get("machine") is None:
         data.pop("machine", None)
     if data['implementation'] and data['implementation'].get('verify') is None:
@@ -194,7 +195,7 @@ class Attempt:
             raise ManifestError('attempt manifest already exists')
         self.data = {'schema': 1, 'attempt_id': directory.name, 'target': recipe.id,
                      'requested_target': requested, 'status': 'running', 'started_at': timestamp(),
-                     'recipe': resolved_recipe(recipe, workspace), 'recipe_sha256': sha256(recipe.path),
+                     'recipe': resolved_recipe(recipe, workspace), 'recipe_sha256': recipe_digest(recipe),
                      'options': options, 'host_platform': platform.platform(),
                      'worktree_id': hashlib.sha256(os.fsencode(workspace.resolve())).hexdigest(),
                      'source': None, 'staged_source': [], 'toolchain': {}, 'stages': [],

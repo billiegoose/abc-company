@@ -121,7 +121,7 @@ class ManifestTests(unittest.TestCase):
             git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                 'commit', '-qm', 'baseline')
             template = targets.discover_recipes().resolve('fpgatool/blink')
-            recipe = replace(template, path=recipe_path, entry=source, inputs=(source,),
+            recipe = replace(template, path=recipe_path, entry=source, inputs=(source,), projection_sha256=None,
                              qualification=replace(template.qualification, fixtures=()))
             with mock.patch.object(targets, 'WORKSPACE', root):
                 baseline = manifest.source_identity(root, targets.source_scope(recipe))

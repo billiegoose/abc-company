@@ -10,7 +10,10 @@ class uart_rx_t(NamedTuple):
 
 
 def make_uart_rx(clock_mhz, baud=115200):
-    divisor = round(clock_mhz * 1_000_000 / baud)
+    return make_uart_rx_divisor(round(clock_mhz * 1_000_000 / baud))
+
+
+def make_uart_rx_divisor(divisor, *, legacy_phase=False):
     if not 4 <= divisor <= 65535:
         raise ValueError('UART divisor must fit 16 bits and allow start verification')
     half = divisor // 2
@@ -24,6 +27,10 @@ def make_uart_rx(clock_mhz, baud=115200):
         bit: Reg[uint3_t] = 0
         shift: Reg[uint8_t] = 0
         valid: uint1_t = 0
+        # The original queued echo consumes the newly assigned sync value.
+        if legacy_phase:
+            sync = meta
+            meta = rx
         if state == 0:
             if sync == 0:
                 state = 1
@@ -57,8 +64,9 @@ def make_uart_rx(clock_mhz, baud=115200):
             else:
                 timer = timer + 1
         result = uart_rx_t(data=shift, valid=valid)
-        sync = meta
-        meta = rx
+        if not legacy_phase:
+            sync = meta
+            meta = rx
         return result
 
     return receive

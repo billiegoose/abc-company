@@ -3,7 +3,7 @@ let
   inherit (import ../lib { inherit lib; }) evalMachine generateMachine;
   io = import ../machines/user-io.nix { inherit lib; };
   plan = io.plan;
-  generated = generateMachine { inherit plan; top = "user_io"; };
+  generated = generateMachine { inherit plan; top = "user_io"; componentElaboration = true; };
   # Construct one complete authored module for each probe. Appending a nested
   # override to a types.uniq option would test duplicate definitions instead
   # of the semantic admission rule we intend to exercise.

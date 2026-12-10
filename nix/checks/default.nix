@@ -16,6 +16,7 @@ in rec {
   video-timing = import ./video-timing.nix { inherit pkgs packages; };
   video-hdl = import ./video-hdl.nix { inherit pkgs packages; };
   video-contracts = pkgs.writeText "fpga-video-contracts-check" (builtins.toJSON (import ./video-contracts.nix { inherit (pkgs) lib; }));
+  peripheral-libraries = import ./peripheral-libraries.nix { inherit pkgs packages; };
   uart-components = import ./uart.nix { inherit pkgs packages; };
   user-io = import ./user-io.nix { inherit pkgs packages; };
   machine-linking = import ./machine-linking.nix { inherit pkgs packages; };

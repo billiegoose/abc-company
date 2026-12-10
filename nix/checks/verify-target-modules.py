@@ -1,5 +1,6 @@
 """Exercise the real host validator on evaluated recipe JSON, without adapters."""
 import copy
+from dataclasses import replace
 import json
 from pathlib import Path
 import sys
@@ -12,6 +13,23 @@ WORKSPACE = Path(sys.argv.pop(1)).resolve()
 PROJECTION = json.loads(Path(sys.argv.pop(1)).read_text())
 sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
 import recipes
+import nix_targets
+
+
+def migrated_reference(raw):
+    raw = copy.deepcopy(raw)
+    if raw['id'] in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-monolithic'):
+        inputs = raw['design']['inputs']
+        index = inputs.index('tools/fpgatool/examples/hardware/uart.py')
+        inputs[index:index+1] = ['tools/fpgatool/examples/hardware/' + name + '.py'
+                                  for name in ('uart_mailbox', 'uart_rx', 'uart_tx')]
+    if raw['id'] == 'fpgatool/led-chaser':
+        raw['design'] = {'machine': 'user-io', 'inputs': [
+            'flake.nix', 'flake.lock', 'nix', 'tools/fpgatool/examples/hardware',
+            'tools/fpgatool/boards', 'tools/fpgatool/toolchain']}
+        raw['implementation']['synthesis'] = 'explicit-registers'
+        raw['qualification']['checks'] = ['user-io-linked']
+    return raw
 
 
 def validate(data, target_id, workspace=WORKSPACE):
@@ -25,15 +43,21 @@ def validate(data, target_id, workspace=WORKSPACE):
 
 class TargetModules(unittest.TestCase):
     def test_projection_matches_discovery(self):
-        registry = recipes.discover_recipes(WORKSPACE)
+        registry = recipes.discover_historical_recipes(WORKSPACE)
         with patch('subprocess.run') as execute:
             for target_id, data in PROJECTION.items():
                 with self.subTest(target=target_id):
-                    self.assertEqual(validate(data, target_id), registry.resolve(target_id))
+                    historical = registry.resolve(target_id)
+                    raw = historical.path.read_text()
+                    reference = migrated_reference(json.loads(raw) if historical.path.suffix == '.json' else tomllib.loads(raw))
+                    expected = validate(reference, target_id)
+                    self.assertEqual(validate(data, target_id), expected)
+                    live = nix_targets.validate_projection(WORKSPACE, PROJECTION).resolve(target_id)
+                    self.assertEqual(replace(live, path=historical.path, projection_sha256=None), expected)
             execute.assert_not_called()
 
     def test_exact_legacy_fields(self):
-        registry = recipes.discover_recipes(WORKSPACE)
+        registry = recipes.discover_historical_recipes(WORKSPACE)
         expected_ids = {recipe.id for recipe in registry.recipes}
         self.assertEqual(set(PROJECTION), expected_ids,
                          "Nix registry must cover every discovered target")
@@ -42,8 +66,8 @@ class TargetModules(unittest.TestCase):
                 # Typed registration work may supply a generated JSON reference.
                 raw = recipe.path.read_text()
                 legacy = json.loads(raw) if recipe.path.suffix == '.json' else tomllib.loads(raw)
-                self.assertEqual(PROJECTION[recipe.id], legacy)
-        print(f"Exact legacy fields: {len(expected_ids)} targets")
+                self.assertEqual(PROJECTION[recipe.id], migrated_reference(legacy))
+        print(f"Historical fields plus enumerated implementation changes: {len(expected_ids)} targets")
 
     def test_video_and_font_contracts(self):
         for mode, clocks in (("480p", {"board": 100.0}),

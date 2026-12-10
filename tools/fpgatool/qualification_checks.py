@@ -68,7 +68,7 @@ NATIVE.update({'uart-font-legacy-binary-native': ('fpgatool/uart-font-binary',
 NATIVE_METHODS = {
     'vga-compiler-elaboration': {'test_vga_compiler.VgaCompilerTests': ('test_all_pattern_consumers_elaborate',)},
     'vga-pixel-clock-native': {'test_pixel_clock.PixelClockTests': ('test_hardware_proven_1080p_ratios', 'test_720p_60hz_pixel_clock', 'test_other_integer_pixel_rates', 'test_invalid_input_frequencies', 'test_empty_chain_rejected', 'test_invalid_dividers_rejected', 'test_invalid_vco_rejected', 'test_stage_two_is_validated_against_stage_one_output', 'test_output_too_fast_rejected', 'test_phase_detector_too_fast_rejected')},
-    'blink-native': {'test_peripheral_demos.BlinkTests': ('test_half_period_and_repeated_toggle',)},
+    'blink-native': {'test_peripheral_demos.BlinkTests': ('test_half_period_and_repeated_toggle', 'test_parameterized_periods')},
     'led-chaser-native': {'test_peripheral_demos.ChaserTests': ('test_led_switch_xor_and_direction_wrap',
                                            'test_speed_pause_and_scan_boundaries')},
     'uart-echo-native': {'test_peripheral_demos.UartEchoTests': ('test_serial_echo_production_divisor',)},
@@ -432,10 +432,10 @@ def validate_evidence(tool, recipe, check, directory, row, verify_file, *, build
     text = log.read_text(errors='replace')
     successful_transcript(text)
     common = {'kind','log','argv','status'}
-    if check == 'kitchen-sink-composed' and recipe.id == 'fpgatool/kitchen-sink-composed':
-        from nix_targets import composed_behavior
+    if (check, recipe.id) in {('kitchen-sink-composed', 'fpgatool/kitchen-sink-composed'), ('user-io-linked', 'fpgatool/led-chaser')}:
+        from nix_targets import machine_behavior
         require(row['kind'] == 'nix-hdl' and set(row)-common == {'proof'}, 'invalid composed behavior schema')
-        require(row['argv'] == ['nix', 'verify-retained-composed-behavior'] and row['proof'] == composed_behavior(tool, recipe, build) and json.loads(text) == row['proof'], 'composed behavioral evidence differs')
+        require(row['argv'] == ['nix', 'verify-retained-composed-behavior' if check == 'kitchen-sink-composed' else 'verify-retained-user-io-behavior'] and row['proof'] == machine_behavior(tool, recipe, build) and json.loads(text) == row['proof'], 'composed behavioral evidence differs')
     elif check in NATIVE and native_target_matches(recipe, check):
         require(row['kind'] == 'native' and set(row) - common == {'tests'}, 'incomplete native evidence schema')
         argv, _ = native_invocation(tool, recipe, check)
@@ -473,13 +473,13 @@ def run_check(tool, recipe, check, directory, *, build=None):
     workspace = root.parent.parent
     raster = workspace/'projects/raster-engine'
     log = directory/(check+'.log')
-    if check == 'kitchen-sink-composed' and recipe.id == 'fpgatool/kitchen-sink-composed':
-        from nix_targets import composed_behavior
-        proof = composed_behavior(tool, recipe, build)
+    if (check, recipe.id) in {('kitchen-sink-composed', 'fpgatool/kitchen-sink-composed'), ('user-io-linked', 'fpgatool/led-chaser')}:
+        from nix_targets import machine_behavior
+        proof = machine_behavior(tool, recipe, build)
         with log.open('x') as stream:
             json.dump(proof, stream, sort_keys=True)
             stream.write('\n')
-        argv = ['nix', 'verify-retained-composed-behavior']
+        argv = ['nix', 'verify-retained-composed-behavior' if check == 'kitchen-sink-composed' else 'verify-retained-user-io-behavior']
         result = {'kind':'nix-hdl', 'proof':proof}
     elif check in NATIVE:
         argv, cwd = native_invocation(tool, recipe, check)

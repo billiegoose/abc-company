@@ -34,7 +34,7 @@ VOLATILE_TARGETS = {
     'fpgatool/vga-480p-bars': 'tools/fpgatool/examples/vga_test_bars.py',
     'fpgatool/vga-600p-bars': 'tools/fpgatool/examples/vga_800_600_test_bars.py',
     'fpgatool/vga-720p-bars': 'tools/fpgatool/examples/vga_1280_720_test_bars.py',
-    'fpgatool/led-chaser': 'tools/fpgatool/examples/led_chaser.py',
+    'fpgatool/led-chaser': None,
     'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
     'fpgatool/kitchen-sink-monolithic': 'tools/fpgatool/examples/kitchen_sink_demo.py',
     'fpgatool/kitchen-sink-composed': None,
@@ -219,6 +219,9 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     if recipe.board != 'basys3' or recipe.id not in VOLATILE_TARGETS:
         raise QualificationError('no reviewed volatile-load adapter for this target')
     entry = VOLATILE_TARGETS[recipe.id]
+    if recipe.id == 'fpgatool/led-chaser':
+        require(recipe.machine == 'user-io' and recipe.backend == 'fpgatool-openxc7' and recipe.entry is None and recipe.preparation is None and recipe.implementation.bitstream == 'led_chaser' and dict(recipe.acceptance.clocks) == {'board': 100.0}, 'user IO physical profile differs from reviewed machine')
+        require(all(t.id == 'controls' and t in recipe.physical_tests for t in tests), 'unreviewed user IO physical stimulus')
     if recipe.id == 'fpgatool/kitchen-sink-composed':
         require(recipe.machine == 'kitchen-sink-bars' and recipe.backend == 'fpgatool-openxc7' and recipe.entry is None and recipe.preparation is None and recipe.implementation.bitstream == 'kitchen_sink_composed_bars' and dict(recipe.acceptance.clocks) == {'board': 100.0, 'pixel': 148.5}, 'composed physical profile differs from reviewed machine')
         require(all(t.id in ('echo-bytes', 'controls', 'video-and-mouse') and t in recipe.physical_tests for t in tests), 'unreviewed composed physical stimulus')

@@ -129,7 +129,7 @@ it preserves preparation, generated entry, seed 4, corrected timing, fixed
 elaboration, ordered transforms, exact padding, all four clock roles and
 both human-observed qualification transitions including separate flash-write
 authorization. `module.nix` avoids the host discovery marker `target.nix`
-while its original TOML is still the compatibility input. The HDL capture
+while its original TOML is retained as a historical comparison input. The HDL capture
 has no implementation, acceptance or physical tables.
 
 The starting `main` revision `7c6d012` registered 21 targets, all covered by
@@ -146,9 +146,9 @@ by these modules. Raster editor and font development environments remain
 outside the FPGA migration.
 
 Nix definitions are the maintained source for these migrated targets. The
-unchanged TOML files are temporary read-only equivalence references and remain
-inputs to the legacy host CLI until its explicit cutover. Do not independently
-edit both definitions or regenerate Nix from TOML at evaluation time. Host
+unchanged TOML files are read-only migration references. Since #74, both host
+CLI engines obtain named target intent from the explicit Nix registry. Do not
+edit historical definitions or regenerate Nix from TOML at evaluation time. Host
 dispatch integration remains a subsequent task.
 
 The existing Nix Blink derivations and their checks consume the evaluated
@@ -159,14 +159,15 @@ recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
 
-The five flash transport targets use authored `target.nix` modules and checked generated `target.json` compatibility projections in their existing owner/name directories. Their shared defaults live in `nix/targets/flash/common.nix`. They participate in the full explicit `fpgaTargets` registry and exact-field comparison; ordinary legacy CLI discovery reads data only.
+The five flash transport targets use authored `target.nix` modules and checked generated `target.json` compatibility projections in their existing owner/name directories. Their shared defaults live in `nix/targets/flash/common.nix`. They participate in the full explicit `fpgaTargets` registry and exact-field comparison; both CLI engines evaluate the same authored Nix registry.
 
 ## Opt-in host CLI migration (#60)
 
 The default engine remains `legacy`. The explicit Nix registry uses the
 locally provisioned nixpkgs library identified by the root lock NAR hash,
 ordinary Nix module evaluation, and the shared Python validator. It requires
-exact agreement with the legacy TOML or typed JSON migration projections. Listing and
+the shared semantic validator and regular per-target Nix registration. Historical
+TOML and typed JSON projections are not required for live discovery. Listing and
 description do not instantiate derivations, fetch inputs, prepare designs,
 start a container, write Python bytecode caches, or touch the FPGA.
 
@@ -205,3 +206,17 @@ Qualification can also select `--engine nix --peak-bytes "$PEAK"` for a new
 Blink implementation, or replay an explicitly supplied Nix build manifest
 using the existing qualification path. Physical and software/HDL results are
 separate from implementation acceptance.
+
+## Task #74 registry authority
+
+All 27 canonical registrations have explicit owner-local `target.nix`
+entrypoints. Both CLI engine spellings use one evaluated registry, and live
+manifest recipe identities hash the canonical JSON projection. The legacy
+engine still selects the previous implementation execution path where
+applicable; it does not select an alternative recipe definition. Historical
+TOML/JSON files and their original byte hashes remain unchanged. Replay
+historical evidence at the recorded source revision rather than rebinding it
+to a new projection digest. The migration comparison test enumerates the
+standalone UART source closure substitution; intentional future recipe changes
+require an explicit reviewed migration-comparison update, not edits to frozen
+references. See [#74 closeout](nix-consolidation-74.md).

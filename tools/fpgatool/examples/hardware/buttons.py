@@ -62,15 +62,20 @@ def make_button(
         count: Reg[debounce_count_t] = 0
         repeat_count: Reg[repeat_count_t] = 0
         repeating: Reg[uint1_t] = 0
+        pressed_event: Reg[uint1_t] = 0
+        released_event: Reg[uint1_t] = 0
+        repeat_event: Reg[uint1_t] = 0
+
+        # Expose the current registered state, not combinational next state.
+        result = button_t(level=stable, pressed=pressed_event,
+                          released=released_event, repeat=repeat_event)
 
         pressed: uint1_t = 0
         released: uint1_t = 0
         repeat: uint1_t = 0
 
-        # Two-register clock-domain synchronizer before the debounce state machine.
-        sync_meta = raw
-        sync_value = sync_meta
-
+        # Consume the previously captured second-stage sample. Capture both
+        # synchronizer registers only after all downstream state calculations.
         if sync_value == stable:
             count = 0
         elif count >= (DEBOUNCE_CYCLES - 1):
@@ -107,11 +112,11 @@ def make_button(
             else:
                 repeat_count = repeat_count + 1
 
-        return button_t(
-            level=stable,
-            pressed=pressed,
-            released=released,
-            repeat=repeat,
-        )
+        pressed_event = pressed
+        released_event = released
+        repeat_event = repeat
+        sync_value = sync_meta
+        sync_meta = raw
+        return result
 
     return button

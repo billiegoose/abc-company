@@ -17,7 +17,7 @@ import qualification as q
 import qualification_checks as checks
 import qualification_physical as p
 from build_manifest import file_identity, sha256
-from recipes import discover_recipes
+from recipes import discover_recipes, recipe_digest
 
 BOARD_CAMERA = {'role': 'board', 'size': [32, 16],
                 'ld0_region': [0, 0, 8, 8], 'reference_region': [16, 0, 24, 8]}
@@ -66,7 +66,7 @@ class QualificationTests(unittest.TestCase):
         return {'kind': 'native', 'tests': len(identities), 'argv':checks.normalized_argv(tool,argv), 'log': file_identity(log, directory)}
 
     def review(self, recipe, record, bit):
-        data={'source':{'dirty':False},'recipe_sha256':sha256(recipe.path),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
+        data={'source':{'dirty':False},'recipe_sha256':recipe_digest(recipe),'build':{'source':{'dirty':False,'input_sha256':'a'*64},'manifest':{'sha256':'b'*64},'artifact':{'sha256':sha256(bit)}}}
         review=dict(target=recipe.id,qualification_sha256=sha256(record),build_manifest_sha256='b'*64,build_input_sha256='a'*64,recipe_sha256=data['recipe_sha256'],bitstream_sha256=sha256(bit),permitted_effects=p.REVIEW_EFFECTS[recipe.id],reviewer='fixture reviewer',reviewed_at='2026-12-01T00:00:00Z',observation='mock review only')
         return data,review
 
@@ -205,8 +205,13 @@ class QualificationTests(unittest.TestCase):
                 board_camera = BOARD_CAMERA if name == 'blink' else None
                 self.assertTrue(recipe.qualification.checks)
                 for check in recipe.qualification.checks:
-                    self.assertEqual(checks.NATIVE[check][0], recipe.id)
-                    self.assertTrue(checks.native_ids(check))
+                    if name == 'led-chaser':
+                        self.assertEqual(check, 'user-io-linked')
+                        self.assertEqual(recipe.machine, 'user-io')
+                        self.assertNotIn(check, checks.NATIVE)
+                    else:
+                        self.assertEqual(checks.NATIVE[check][0], recipe.id)
+                        self.assertTrue(checks.native_ids(check))
                 self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-monolithic' else dict(board=100.0))
                 self.assertEqual(recipe.implementation.seed, 1)
                 self.assertEqual(recipe.implementation.timing_model, 'pinned-default')
@@ -214,7 +219,7 @@ class QualificationTests(unittest.TestCase):
                                  int(uart or board_camera is not None))
                 self.assertTrue(all(not t.destructive and not t.operations for t in recipe.physical_tests))
                 p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, board_camera=board_camera)
-                with self.assertRaisesRegex(q.QualificationError, 'physical entry'):
+                with self.assertRaisesRegex(q.QualificationError, 'physical entry|user IO physical profile'):
                     p.validate_plan(tool, replace(recipe, entry=ROOT/'examples/flash_spi_write.py'), recipe.physical_tests, 'ABC123', port)
                 with self.assertRaisesRegex(q.QualificationError, 'flash register'):
                     p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, flash_register_authorization=p.QUAD_ENABLE_SCOPE, authorize_flash_register=True)
@@ -222,7 +227,7 @@ class QualificationTests(unittest.TestCase):
                     with self.assertRaisesRegex(q.QualificationError, 'UART'):
                         p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', None)
                 wrong = replace(recipe.physical_tests[0], kind='automated', assertion='unknown')
-                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion|unreviewed user IO physical stimulus'):
                     p.validate_plan(tool, recipe, [wrong], 'ABC123', port)
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
@@ -514,7 +519,7 @@ class QualificationTests(unittest.TestCase):
         pins = tool.lock_config()
         manifest.write_text(json.dumps(dict(
             schema=1, status='succeeded', failure=None, finished_at='test', attempt_id=self.root.name,
-            target=recipe.id, recipe_sha256=sha256(recipe.path), recipe=q.resolved_recipe(recipe, workspace),
+            target=recipe.id, recipe_sha256=recipe_digest(recipe), recipe=q.resolved_recipe(recipe, workspace),
             options=q.targets.effective_options(recipe, tool), source=source,
             stages=[dict(name=name, status='passed') for name in names] + phase_records(phases),
             implementation_acceptance={}, bitstream=file_identity(bit, self.root),

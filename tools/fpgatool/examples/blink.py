@@ -9,9 +9,13 @@ import fpgatool_board.basys3.seven_segment as board_seven_segment
 import hardware.blink as hw
 
 
-@MAIN(100.0)
+CLOCK_HZ = 100_000_000
+_blink = hw.make_blink(clock_hz=CLOCK_HZ, period_seconds=1)
+
+
+@MAIN(CLOCK_HZ / 1_000_000)
 def blink():
-    board_leds.LD0 = hw.blink_1hz()
+    board_leds.LD0 = _blink()
     board_leds.LD1 = 0
     board_leds.LD2 = 0
     board_leds.LD3 = 0
