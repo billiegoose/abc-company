@@ -1,4 +1,4 @@
-"""Compare independent implementations, excluding only packer header metadata."""
+"""Compare independent implementations, including the entire bitstream."""
 import hashlib
 import json
 from pathlib import Path
@@ -51,6 +51,8 @@ def compare(left, right):
         payloads.append(payload)
     if payloads[0] != payloads[1]:
         raise ValueError('independent configuration packet streams differ')
+    if bits[0] != bits[1]:
+        raise ValueError('independent full bitstreams differ')
     return dict(schema=1,status='passed',stages=[{k:str(v) for k,v in x.items()} for x in (left,right)],artifacts=result,configurationSha256=sha(payloads[0]),configurationBytes=len(payloads[0]),fullBitstreamSha256=[sha(x) for x in bits],fullBitstreamEqual=bits[0]==bits[1],headers=headers)
 
 
