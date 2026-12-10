@@ -10,5 +10,6 @@ let
   videoPackages = import ./video.nix { inherit pkgs packages; };
   components = packages // { component--user-io = import ./user-io.nix { inherit pkgs; }; } // (import ./blink.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."fpgatool/blink"; }) // (import ./components.nix { inherit pkgs packages; }) // (import ./machines.nix { inherit pkgs packages toolchain system; })
  // videoPackages // (import ./video-machines.nix { inherit pkgs packages toolchain system videoPackages; });
-in components // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })
+in components // (import ./user-io-machine.nix { inherit pkgs packages toolchain system components; recipe = fpgaTargets."fpgatool/led-chaser"; })
+ // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })
  // (import ./raster.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."raster-engine/runtime"; })
