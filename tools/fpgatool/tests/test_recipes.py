@@ -69,16 +69,15 @@ class RecipeTests(unittest.TestCase):
         self.boards = dict(self.board_projection)
         self.write('tools/fpgatool/examples/example.py', 'raise RuntimeError("must never import during discovery")\n')
         self.write('docs/evidence.md', '# Historical evidence only\n')
-        self.target = 'tools/fpgatool/targets/example/target.nix'
+        self.target = 'nix/targets/fpgatool/example.nix'
         self.projection = {}
         self.write(self.target, BOARD)
 
     def write(self, relative, content):
         path = self.workspace / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.name == 'target.nix':
-            owner = 'fpgatool' if path.is_relative_to(self.workspace/'tools/fpgatool') else path.parents[2].name
-            key = f'{owner}/{path.parent.name}'
+        if path.is_relative_to(self.workspace/'nix/targets') and path.suffix == '.nix':
+            key = path.relative_to(self.workspace/'nix/targets').with_suffix('').as_posix()
             # The compact fixture syntax is test-only. Production accepts the
             # evaluated dictionary, never reads a TOML target definition.
             self.projection[key] = content
@@ -100,8 +99,8 @@ class RecipeTests(unittest.TestCase):
             self.discover()
 
     def test_projection_validation_for_both_roots(self):
-        self.write('tools/fpgatool/targets/capture/target.nix', SIM)
-        self.write('projects/new-project/fpga-targets/other/target.nix', BOARD.replace('id = "fpgatool/example"', 'id = "new-project/other"'))
+        self.write('nix/targets/fpgatool/capture.nix', SIM)
+        self.write('nix/targets/new-project/other.nix', BOARD.replace('id = "fpgatool/example"', 'id = "new-project/other"'))
         self.write('tools/fpgatool/targets/unregistered/README.md', 'not a target')
         with mock.patch('subprocess.run') as execute:
             registry = self.discover()
@@ -130,7 +129,7 @@ class RecipeTests(unittest.TestCase):
         self.rejected(BOARD.replace('fpgatool/example', '../example'), 'id must match')
         self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["legacy"]\nkind = "board"'))
         self.assertEqual(self.discover().resolve('legacy').id, 'fpgatool/example')
-        self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', 'aliases = ["legacy"]\nkind = "simulation"'))
+        self.write('nix/targets/fpgatool/capture.nix', SIM.replace('kind = "simulation"', 'aliases = ["legacy"]\nkind = "simulation"'))
         with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
             self.discover()
 
@@ -145,7 +144,7 @@ class RecipeTests(unittest.TestCase):
             self.discover()
         path.unlink()
         original.rename(path)
-        self.write(str(path.parent.relative_to(self.workspace)/'historical-reference'), 'historical-only\n')
+        self.write('tools/fpgatool/targets/example/historical-reference', 'historical-only\n')
         with self.assertRaisesRegex(recipes.RecipeError, 'historical target'):
             self.discover()
 
@@ -236,7 +235,7 @@ class RecipeTests(unittest.TestCase):
         prepared = BOARD.replace('entry = "tools/fpgatool/examples/example.py"\ninputs = ["tools/fpgatool/examples"]',
             'inputs = ["tools/fpgatool/targets/example/prepare.py"]\n[design.prepare]\nscript = "tools/fpgatool/targets/example/prepare.py"\ngenerated_entry = "staged/example.py"')
         self.write(self.target, prepared)
-        self.write('tools/fpgatool/targets/capture/target.nix', SIM)
+        self.write('nix/targets/fpgatool/capture.nix', SIM)
         with mock.patch.object(subprocess, 'run') as run:
             registry = self.discover()
             self.assertFalse(marker.exists())
@@ -306,11 +305,11 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(self.discover().resolve('fpgatool/old').id, 'fpgatool/example')
         for alias in ('fpgatool/example', 'fpgatool/old'):
             with self.subTest(alias=alias):
-                self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', f'aliases = ["{alias}"]\nkind = "simulation"'))
+                self.write('nix/targets/fpgatool/capture.nix', SIM.replace('kind = "simulation"', f'aliases = ["{alias}"]\nkind = "simulation"'))
                 with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
                     self.discover()
         self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["fpgatool/capture"]\nkind = "board"'))
-        self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
+        self.write('nix/targets/fpgatool/capture.nix', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
         with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
             self.discover()
         for invalid in ('fpgatool/example/extra', 'fpgatool/../example', 'fpgatool/'):

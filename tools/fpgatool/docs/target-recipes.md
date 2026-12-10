@@ -7,14 +7,11 @@ See [Nix target modules](nix-target-modules.md).
 
 ## Registration
 
-Create a regular `target.nix` registration in either:
-
-- `tools/fpgatool/targets/<target>/` (owner `fpgatool`), or
-- `projects/<project>/fpga-targets/<target>/` (owner `<project>`).
+Create a regular Nix module at `nix/targets/<owner>/<target>.nix`. For example, Blink is `nix/targets/fpgatool/blink.nix`. The original project directories retain historical evidence, not live registrations.
 
 Add its module group to `nix/targets/default.nix`. The registry is explicit,
 not recursively discovered. A canonical ID is `<owner>/<target>` and must match
-its registration directory. IDs and aliases are globally unique. Unknown fields,
+its module path. IDs and aliases are globally unique. Unknown fields,
 unsupported versions and malformed registrations fail closed. Neither historical
 TOML nor generated JSON target files are required or maintained.
 
@@ -192,4 +189,4 @@ Named OpenXC7 acceptance also reconciles mapped sequential clock inputs with the
 reported domains and charges distributed RAM/SRLs against both total LUT and
 SLICEM LUT capacity. See [profile scope and exceptions](openxc7-profiles.md).
 
-The five flash transport recipes use typed `target.nix` sources; see [Typed target modules](nix-target-modules.md). Their evaluated projections are validated without executing design or preparation code.
+The five flash transport recipes use typed Nix modules under `nix/targets/fpgatool/`; see [Typed target modules](nix-target-modules.md). Their evaluated projections are validated without executing design or preparation code.

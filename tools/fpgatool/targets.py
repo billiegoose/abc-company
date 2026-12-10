@@ -70,8 +70,6 @@ def source_scope(recipe):
                       WORKSPACE/'nix/boards.nix', WORKSPACE/'nix/modules/board.nix',
                       WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'nix/hardware/basys3/board.nix',
                       root/'nix_targets.py'))
-        if recipe.id == 'raster-engine/runtime':
-            paths.append(recipe.path.with_name('module.nix'))
     if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')
     if recipe.implementation and recipe.implementation.verify:

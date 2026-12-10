@@ -20,20 +20,22 @@ from python_source_closure import discover
 def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
     root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-    path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.nix'
+    path = workspace / 'nix/targets' / owner / f'{name}.nix'
     return recipes.validate_recipe(data, path, workspace, owner, name, root, BOARDS)
 
 
 class TargetModules(unittest.TestCase):
     def test_live_registration_coverage_and_validation(self):
         from build_manifest import digest
-        paths = list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix'))
-        paths += list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix'))
-        expected_ids = set()
-        for path in paths:
-            owner = 'fpgatool' if path.is_relative_to(WORKSPACE / 'tools/fpgatool') else path.parents[2].name
-            expected_ids.add(f'{owner}/{path.parent.name}')
-        self.assertEqual(set(PROJECTION), expected_ids)
+        # The explicit registry is authoritative; each ID has a canonical
+        # authored module. Shared parameterized modules are not registrations.
+        expected_ids = set(PROJECTION)
+        self.assertEqual(len(expected_ids), 27)
+        self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
+        self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
+        for target_id in expected_ids:
+            path = WORKSPACE / 'nix/targets' / f'{target_id}.nix'
+            self.assertTrue(path.is_file() and path.resolve() == path, target_id)
         with patch('subprocess.run') as execute:
             registry = nix_targets.validate_projection(WORKSPACE, PROJECTION, BOARDS)
             for target_id, data in PROJECTION.items():

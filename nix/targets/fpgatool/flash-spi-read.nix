@@ -1,16 +1,16 @@
 { ... }:
 {
-  imports = [ ../../../../nix/targets/flash/common.nix ];
-  id = "fpgatool/flash-dspi-read";
+  imports = [ ../flash/common.nix ];
+  id = "fpgatool/flash-spi-read";
   design = {
-    entry = "tools/fpgatool/examples/flash_dspi_read.py";
-    inputs = [ "tools/fpgatool/examples/flash_dspi_read.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
+    entry = "tools/fpgatool/examples/flash_spi_read.py";
+    inputs = [ "tools/fpgatool/examples/flash_spi_read.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
   };
   implementation = {
-    bitstream = "flash_dspi_read";
+    bitstream = "flash_spi_read";
   };
   qualification = {
-    checks = [ "flash-dspi-read-native" "flash-compiler-elaboration" ];
+    checks = [ "flash-spi-read-native" "flash-compiler-elaboration" ];
     fixtures = [ "tools/fpgatool/assets/tiny_e_book.txt" ];
   };
   physical = {

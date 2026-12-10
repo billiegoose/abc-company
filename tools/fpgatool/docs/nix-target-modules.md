@@ -107,8 +107,7 @@ nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-composed"'
 ```
 
 All 27 current targets use this registry. Both CLI engines evaluate the same
-Nix definitions. The raster runtime retains its project-owned implementation
-module; the kitchen-sink compatibility aliases select the composed machine.
+Nix definitions. The raster runtime is defined directly in `nix/targets/raster-engine/runtime.nix`; the kitchen-sink compatibility aliases select the composed machine.
 Asgard remains an isolated backend.
 
 Historical TOML and JSON target definitions were retired after migration.
@@ -123,7 +122,7 @@ recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
 
-The five flash transport targets use authored `target.nix` registrations and
+The five flash transport targets use authored modules under `nix/targets/fpgatool/` and
 shared defaults in `nix/targets/flash/common.nix`. No checked-in compatibility
 projection is required.
 
@@ -175,7 +174,7 @@ separate from implementation acceptance.
 
 ## Task #74 registry authority
 
-All 27 canonical registrations have explicit owner-local `target.nix`
+All 27 canonical registrations have explicit `nix/targets/<owner>/<target>.nix`
 entrypoints. Both CLI engine spellings use one evaluated registry, and live
 manifest recipe identities hash the canonical JSON projection. The legacy
 engine still selects the previous implementation execution path where

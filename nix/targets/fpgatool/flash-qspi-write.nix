@@ -1,17 +1,16 @@
 { ... }:
 {
-  imports = [ ../../../../nix/targets/flash/common.nix ];
-  id = "fpgatool/flash-spi-write";
+  imports = [ ../flash/common.nix ];
+  id = "fpgatool/flash-qspi-write";
   design = {
-    entry = "tools/fpgatool/examples/flash_spi_write.py";
-    inputs = [ "tools/fpgatool/examples/flash_spi_write.py" "tools/fpgatool/examples/flash_write_qualification_stimulus.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
+    entry = "tools/fpgatool/examples/flash_qspi_write.py";
+    inputs = [ "tools/fpgatool/examples/flash_qspi_write.py" "tools/fpgatool/examples/flash_write_qualification_stimulus.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
   };
   implementation = {
-    bitstream = "flash_spi_write";
-    route.seed = 2;
+    bitstream = "flash_qspi_write";
   };
   qualification = {
-    checks = [ "flash-spi-write-native" "flash-compiler-elaboration" ];
+    checks = [ "flash-qspi-write-native" "flash-compiler-elaboration" ];
   };
   physical = {
     tests = [
@@ -38,4 +37,5 @@
       }
     ];
   };
+  implementation.route.seed = 2;
 }

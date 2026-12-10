@@ -1,7 +1,7 @@
 { lib, ... }:
-let original = import ../../../../nix/targets/fpgatool/kitchen-sink-demo.nix;
+let original = import ./kitchen-sink-demo.nix;
 in {
-  imports = [ ../../../../nix/targets/fpgatool/openxc7-candidate.nix ];
+  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/kitchen-sink-composed";
   aliases = [ "fpgatool/kitchen-sink-demo" "kitchen-sink-demo" "kitchen-sink-composed" "kitchen-sink" ];
   class = lib.mkForce "maintained";

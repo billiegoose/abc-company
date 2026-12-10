@@ -90,7 +90,7 @@ def discover(workspace):
 
 
 def validate_projection(workspace, raw, boards=None):
-    """Admit live data against the regular, per-target Nix source entrypoint."""
+    """Admit live data against its canonical, directly authored Nix module."""
     workspace = Path(workspace).resolve()
     if not isinstance(raw, dict) or not raw:
         raise RecipeError('invalid Nix registry projection')
@@ -107,10 +107,11 @@ def validate_projection(workspace, raw, boards=None):
             raise RecipeError(f'invalid Nix target ID: {key}')
         owner, name = map(token, parts)
         root = workspace/('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-        path = root/('targets' if owner == 'fpgatool' else 'fpga-targets')/name/'target.nix'
+        path = workspace/'nix/targets'/owner/f'{name}.nix'
         if path.resolve() != path or not path.is_file():
             raise RecipeError(f'{key}: missing regular Nix registration')
-        if (path.parent/'historical-reference').exists() or (path.parent/'historical-reference').is_symlink():
+        historical = root/('targets' if owner == 'fpgatool' else 'fpga-targets')/name/'historical-reference'
+        if historical.exists() or historical.is_symlink():
             raise RecipeError(f'{key}: historical target cannot be registered')
         recipe = validate_recipe(data, path, workspace, owner, name, root, boards)
         rows.append(replace(recipe, projection_sha256=digest(data)))
@@ -120,7 +121,6 @@ def validate_projection(workspace, raw, boards=None):
 def scope(workspace, recipe):
     from targets import source_scope
     return [*source_scope(recipe), workspace/'nix', workspace/'flake.nix', workspace/'flake.lock',
-            workspace/'projects/raster-engine/fpga-targets/runtime/module.nix',
             workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py']
 
 
