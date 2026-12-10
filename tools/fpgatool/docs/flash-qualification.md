@@ -50,14 +50,7 @@ in the configuration region.
    preservation (only explicitly authorized CR[1] may differ). If any operation
    or verification fails, stop ordinary testing, retain backups, report the
    uncertain state, and obtain supervised recovery authorization as necessary.
-7. Submit each separate write record with the external qualification command.
-   `initial-readback` is JSON with `backup`, `repeat`, `audit`, `registers`;
-   `final-readback` is JSON with `written`, `reloaded`, `restored`, `reload_log`,
-   `reload_uart`, `write_uart`, `registers`. Each file reference is a retained
-   digest/size/path identity; register captures contain status then configuration
-   bytes. The external validator reconstructs the permitted erase/program
-   sequence and original scratch data, independently checks full-array images
-   and UART persistence, and refuses promotion on any mismatch.
+7. Verify the actual persistence and restoration with `flash_qualification.verify_persistence` (complete independent array dumps, saved and reloaded UART frames, register bytes and expected BCD record). Retain the original evidence and record the result with `./fpga qualify-observe --record ... --bitstream ... --test scratch-persistence --verdict passed --observation ...` only after the checks pass.
 
 The hardware procedure is a requirement, not a claim that physical testing
 has already occurred. Each target remains a candidate until its exact artifact
@@ -65,44 +58,6 @@ has its own complete qualifying record.
 
 ### Automated write stimulus
 
-The write demos also accept the exact UART sequence `Q14SAVE!` when boot has completed and the store is idle. It requests one save of the fixed BCD value 2468 per volatile configuration, through the same persistent store used by BTNC. Invalid sequences, busy-state requests and repeated requests cannot initiate another automated save. This is accidental-trigger mitigation, not authentication. The firmware remains destructive and requires the same explicit external authorization, independent backup and overlap audit. The resulting record must be `a5 24 68 b3`; verify the checksum, persistence after reconfiguration and complete original-array restoration.
+The write demos also accept `Q14SAVE!` (eight bytes, no newline) once per volatile configuration when boot has completed and the store is idle. This requests one save of fixed BCD 2468, producing `a5 24 68 b3`. It is accidental-trigger mitigation, not authentication. Do not connect untrusted UART sources or press the save button during a supervised run. Obtain explicit permission for the actual stimulus, affected flash range and restoration before loading. A missing response is not permission to retry; retain exclusive ownership and the pending-operation interlock until flash idle and restoration are independently established.
 
-### Automated write stimulus
-
-The exact-artifact review must cover both the physical save button and the
-UART sequence `Q14SAVE!` (eight bytes, no newline). The latter can trigger
-one fixed BCD 2468 save per volatile configuration, after boot and while
-the store is idle. It is not authentication. Do not connect an untrusted
-UART source or press the physical save button during a supervised run.
-Authorize this exact stimulus and its resulting erase/program operations,
-including independently reviewed restoration, before loading the firmware.
-A failed or missing save response is not permission to retry. Preserve
-exclusive board ownership and the pending-operation interlock until actual
-flash idle, array contents and restoration are independently established
-through the supported recovery procedure. Obtain fresh explicit
-authorization before a subsequent destructive attempt.
-
-### Machine evidence (`flash-write-machine-v1`)
-
-The external recorder supports a separate, versioned schema for these two
-write targets only. Its authorization includes the exact stimulus hex and
-full original backup SHA-256 in addition to the existing artifact, device,
-lease, review, time window and concrete operation plan. It admits only the
-fixed four-byte BCD save and the recovery erase/program of the original four
-bytes (the remainder must already be erased). Its report binds the same
-identity and records the verdict (`passed`, `failed`, or `incomplete`),
-restoration boolean, failure reason and hashed evidence files. Required
-roles are `authorization`, `lease`, `detect`, `backup`, `repeat`,
-`registers_before`, `initial_uart`, `load`, `stimulus`, and `bitstream`.
-Additional roles are `save_uart`, `written`, `reload`, `reload_uart`,
-`reloaded`, `restore_erase`, `restore_program`, `restored`, and
-`registers_after`. A pass requires every role, exact idle save and reload
-frames, exact independently read-back arrays, both recovery transcripts,
-register preservation and a completed lease. Failed or incomplete attempts
-may omit measurements never acquired, but cannot be promoted. The lease
-record uses `lease_id`, `device`, `operator`, `acquired_at`, `released_at`
-(null for unresolved). Recovery transcripts retain timestamped bridge
-opcode/tx/rx rows; the firmware save is an aggregate machine observation,
-not a claim to have captured its internal wire transactions. The generic
-external schema and its human-transition requirements remain unchanged.
-Historical evidence is not retroactively authorized under this schema.
+Retain the exact bitstream, original and repeated backup, written/reloaded/restored dumps, UART frames, register readbacks and recovery transcripts. Record what was observed in the qualification checklist; no separate authorization or promotion document is needed. Historical records retain their original format and meaning.

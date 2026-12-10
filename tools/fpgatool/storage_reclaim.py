@@ -145,12 +145,32 @@ def producer_bulk_v3(record,relative):
         if re.fullmatch(r'pipelinec/(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_]+_[0-9a-f]{8}\.(?:json|il)',relative):return True
     return False
 
-def local_qualification_holds(workspace):
-    """Keep full evidence needed for live replay; retire only obsolete failures.
+def completed_checklist(record, manifest):
+    """A completed schema-2 software result needs the published artifact, not bulk replay."""
+    if (type(record.get('schema')) is not int or record['schema'] != 2 or
+            not record.get('finished_at') or record.get('build', {}).get('status') != 'passed' or
+            record.get('behavioral', {}).get('status') not in ('passed', 'not-applicable')):
+        return False
+    try:
+        build = record['build']
+        published = read(manifest)
+        identity = build['manifest']
+        return (manifest.name == 'build-manifest.json' and manifest.resolve() == manifest.absolute() and
+                identity == {'path': manifest.name, 'bytes': manifest.stat().st_size, 'sha256': sha(manifest)} and
+                published.get('schema') == 1 and published.get('status') == 'succeeded' and
+                published.get('failure') is None and published.get('finished_at') and
+                published.get('attempt_id') == manifest.parent.name and published.get('target') == record['target'] and
+                published.get('bitstream') == build['artifact'] and build['artifact'] in published['artifacts'])
+    except (OSError, ValueError, KeyError, TypeError):
+        # Unrecognized or inconsistent evidence remains held.
+        return False
 
-    Successful qualification records continue to require replay of the original
-    implementation tree. A failed, finished qualification with no physical
-    observations is a diagnostic record, not a live implementation reference.
+
+def local_qualification_holds(workspace):
+    """Hold live consumers and historical replay records, not completed checklists.
+
+    Ordinary compaction retains the manifest, bitstream and reports. Explicit
+    protected registrations and all existing producer safeguards still apply.
     """
     held=set()
     for path in (workspace/BUILD/'qualification').glob('*/**/qualification.json'):
@@ -160,7 +180,7 @@ def local_qualification_holds(workspace):
             p=Path(location)
             if not p.is_absolute():p=workspace/p
             terminal_failure=(record.get('finished_at') and behavior.get('status')=='failed' and record.get('physical',{}).get('status') in ('pending','not-applicable') and not any(row.get('status')=='passed' for row in record.get('physical',{}).get('tests',{}).values()))
-            if not terminal_failure:held.add(p.resolve().parent)
+            if not terminal_failure and not completed_checklist(record,p):held.add(p.resolve().parent)
     return held
 
 

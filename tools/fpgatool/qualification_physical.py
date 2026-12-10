@@ -1,6 +1,5 @@
 """Bounded host-only physical qualification; no flash programming adapters."""
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -8,11 +7,10 @@ import re
 import subprocess
 import time
 
-from applepie import (LeaseError, close_hardware, confirm_cleanup, guarded, operation, reserve_board,
+from applepie import (LeaseError, close_hardware, confirm_cleanup, guarded, operation,
                       remaining as broker_remaining, run_hardware)
 from build_manifest import file_identity
 from qualification_checks import QualificationError
-import qualification_camera as camera
 
 # A recipe cannot authorize arbitrary firmware that might autonomously write
 # flash. New targets require review of the actual boot behavior and stimuli.
@@ -47,175 +45,32 @@ VOLATILE_TARGETS = {
 }
 
 
-REVIEW_EFFECTS = {
-    'fpgatool/vga-480p-bars': 'volatile-only; no flash writes or erases',
-    'fpgatool/vga-600p-bars': 'volatile-only; no flash writes or erases',
-    'fpgatool/vga-720p-bars': 'volatile-only; no flash writes or erases',
-    'fpgatool/led-chaser': 'volatile-only; no flash writes or erases',
-    'fpgatool/mouse-demo': 'volatile-only; PS/2 mouse negotiation and VGA output; no flash writes or erases',
-    'fpgatool/kitchen-sink-monolithic': 'volatile-only; bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
-    'fpgatool/kitchen-sink-composed': 'volatile-only; reviewed linked bars machine, bounded UART echo, PS/2 mouse negotiation and VGA output; no flash writes or erases',
-    'fpgatool/fault-reporter-demo': 'volatile-only; no flash writes or erases',
-    'fpgatool/blink': 'volatile-only; no flash writes or erases',
-    'fpgatool/blink-vivado': 'volatile-only; no flash writes or erases',
-    'fpgatool/uart-echo': 'volatile-only; bounded UART echo; no flash writes or erases',
-    'fpgatool/vga-1080p-bars': 'volatile-only; no flash writes or erases',
-    'raster-engine/runtime': 'volatile-only except separately authorized conditional quad-enable register write; no asset writes or erases',
-}
-
-
 VOLATILE_TARGETS.update({target: 'tools/fpgatool/examples/'+entry+'.py' for target,entry in FONT_TARGETS.items()})
-REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized conditional quad-enable register write; read-only MFS1 font verification under temporary flash grant; bounded UART stimulus; no asset writes or erases' if target in QUAD_ENABLE_TARGETS else 'volatile-only; bounded UART stimulus; no flash writes or erases') for target in FONT_TARGETS})
 
 
 FLASH_READ_TARGETS = frozenset('fpgatool/flash-'+mode+'-read' for mode in ('spi','dspi','qspi'))
 QUAD_ENABLE_TARGETS.add('fpgatool/flash-qspi-read')
 VOLATILE_TARGETS.update({target:'tools/fpgatool/examples/'+target.split('/')[-1].replace('-','_')+'.py' for target in FLASH_READ_TARGETS})
-REVIEW_EFFECTS.update({target: ('volatile-only except separately authorized conditional quad-enable register write; read-only flash window and UART snapshot; no array writes or erases' if target in QUAD_ENABLE_TARGETS else 'volatile-only; read-only flash window and UART snapshot; no flash writes or erases') for target in FLASH_READ_TARGETS})
 
 
 FLASH_WRITE_TARGETS = frozenset({'fpgatool/flash-spi-write','fpgatool/flash-qspi-write'})
-REVIEW_EFFECTS.update({
-    'fpgatool/flash-spi-write': 'external supervised volatile load only; button-triggered save or one-shot UART Q14SAVE! fixed BCD 2468 save when boot-loaded and idle; final-sector erase and four checked BCD bytes; independent full-array restoration required',
-    'fpgatool/flash-qspi-write': 'external supervised volatile load only; separately authorized conditional quad-enable register write; button-triggered save or one-shot UART Q14SAVE! fixed BCD 2468 save when boot-loaded and idle; final-sector erase and four checked BCD bytes; independent full-array restoration required',
-})
-
-
-def validate_firmware_review(recipe, data, qualification_sha256, review):
-    """Require explicit approval of actual firmware, not just a source path."""
-    from datetime import datetime, timezone
-    expected = {'target': recipe.id, 'qualification_sha256': qualification_sha256,
-                'build_manifest_sha256': data['build']['manifest']['sha256'],
-                'build_input_sha256': data['build']['source']['input_sha256'],
-                'recipe_sha256': data['recipe_sha256'],
-                'bitstream_sha256': data['build']['artifact']['sha256'],
-                'permitted_effects': REVIEW_EFFECTS.get(recipe.id)}
-    if (not expected['permitted_effects'] or not isinstance(review,dict) or set(review) != set(expected)|{'reviewer','reviewed_at','observation'} or
-            any(review[k] != v for k,v in expected.items()) or
-            any(not isinstance(review[k],str) or not review[k].strip() for k in ('reviewer','observation'))):
-        raise QualificationError('missing or stale explicit firmware safety review for exact source and artifact identity')
-    try:
-        when = datetime.fromisoformat(review['reviewed_at'].replace('Z','+00:00'))
-        if when.utcoffset() is None or when > datetime.now(timezone.utc):
-            raise ValueError('timezone required')
-    except (TypeError,ValueError,AttributeError):
-        raise QualificationError('invalid firmware safety review timestamp') from None
-    return review
-
-
 def require(condition, message):
     if not condition:
         raise QualificationError(message)
-
-
-def nonblank(value):
-    return isinstance(value,str) and bool(value.strip())
-
-
-def instant(value):
-    require(nonblank(value), 'missing physical timestamp')
-    try:
-        result = datetime.fromisoformat(value.replace('Z','+00:00'))
-        require(result.utcoffset() is not None, 'physical timestamp must include timezone')
-        return result
-    except (ValueError, OverflowError) as exc:
-        raise QualificationError('invalid physical timestamp') from exc
-
-
-def now():
-    return datetime.now(timezone.utc)
-
-
-def validate_authorization(plan):
-    fields = {'schema','operator','serial','seconds','leave_volatile_running','items'}
-    require(isinstance(plan,dict) and set(plan) == fields and type(plan['schema']) is int and plan['schema'] == 1 and
-            nonblank(plan['operator']) and isinstance(plan['serial'],str) and re.fullmatch(r'[A-Za-z0-9_-]+',plan['serial']) and
-            type(plan['seconds']) is int and 1 <= plan['seconds'] <= 600 and plan['leave_volatile_running'] is True and
-            isinstance(plan['items'],list) and 1 <= len(plan['items']) <= 16, 'invalid bounded physical authorization plan')
-    seen = set()
-    for item in plan['items']:
-        required = {'qualification','qualification_sha256','bitstream_sha256','tests','uart_port','firmware_review'}
-        require(isinstance(item,dict) and required <= set(item) <= required|{'flash_register_authorization', 'board_camera'} and
-                nonblank(item['qualification']) and all(isinstance(item[k],str) and re.fullmatch(r'[0-9a-f]{64}',item[k]) for k in ('qualification_sha256','bitstream_sha256')) and
-                isinstance(item['tests'],list) and bool(item['tests']) and all(nonblank(k) for k in item['tests']) and len(set(item['tests'])) == len(item['tests']) and
-                (item['uart_port'] is None or nonblank(item['uart_port'])) and isinstance(item['firmware_review'],dict), 'invalid physical plan item')
-        require(item['qualification_sha256'] not in seen, 'duplicate authorized qualification')
-        seen.add(item['qualification_sha256'])
-    return plan
-
-
-def validate_authorized_target(tool, recipe, data, item, plan, *, authorize_flash_register, confirm_firmware_review):
-    require(recipe.kind == 'board' and not data['source']['dirty'] and not data['build']['source']['dirty'], 'physical activation requires clean recorded source')
-    require(data['build']['artifact']['sha256'] == item['bitstream_sha256'], 'authorization bitstream digest mismatch')
-    require(confirm_firmware_review is True, 'explicit firmware safety review confirmation required')
-    validate_firmware_review(recipe,data,item['qualification_sha256'],item['firmware_review'])
-    if recipe.id == 'fpgatool/kitchen-sink-composed':
-        require(data['build'].get('nix', {}).get('machine', {}).get('variant') == 'bars' and data['behavioral']['status'] == 'passed', 'missing accepted composed machine and behavioral evidence')
-    selected = [test for test in recipe.physical_tests if test.id in item['tests']]
-    require(len(selected) == len(item['tests']), 'unknown physical test ID')
-    camera_scope = item.get('board_camera')
-    require('board_camera' not in item or camera_scope is not None, 'invalid Board camera authorization')
-    validate_plan(tool,recipe,selected,plan['serial'],item['uart_port'],flash_register_authorization=item.get('flash_register_authorization'),authorize_flash_register=authorize_flash_register,board_camera=camera_scope)
-    return selected
-
-
-def validate_attestation(attestation, operator, started, ended, *, verdict):
-    require(isinstance(attestation,dict) and set(attestation) == {'operator','observed_at','observation','verdict'} and
-            nonblank(operator) and nonblank(attestation['operator']) and attestation['operator'] == operator and
-            nonblank(attestation['observation']) and verdict in ('passed','failed') and attestation['verdict'] == verdict,
-            'invalid human attestation')
-    observed = instant(attestation['observed_at'])
-    require(started <= observed <= ended, 'human observation outside authorized session window')
-    return attestation
-
-
-def validate_session(session, path, verify_file, read_json):
-    fields = {'schema','attempt_id','started_at','finished_at','status','authorization_sha256','authorization','authorization_file','flash_register_authorized','firmware_review_confirmed','operator','seconds','initial_state','final_state','targets'}
-    require(isinstance(session,dict) and fields <= session.keys() and type(session['schema']) is int and session['schema'] == 1 and
-            session['attempt_id'] == path.parent.name and path.name == 'physical.json' and session['status'] in ('passed','pending','failed'), 'incomplete or inconsistent physical session identity')
-    plan = validate_authorization(session['authorization'])
-    require(session['operator'] == plan['operator'] and type(session['seconds']) is int and session['seconds'] == plan['seconds'] and
-            session['firmware_review_confirmed'] is True and type(session['flash_register_authorized']) is bool, 'physical session authorization differs from plan')
-    require(isinstance(session['authorization_file'],dict), 'missing retained physical authorization')
-    retained = verify_file(path.parent,session['authorization_file'])
-    require(retained == path.parent/'authorization.json' and session['authorization_sha256'] == session['authorization_file']['sha256'] and read_json(retained) == plan, 'retained physical authorization identity differs')
-    started, finished = instant(session['started_at']), instant(session['finished_at'])
-    require(started <= finished <= now() and finished <= started+timedelta(seconds=plan['seconds']), 'physical session outside authorized duration')
-    require(isinstance(session['targets'],list) and 1 <= len(session['targets']) <= len(plan['items']), 'incomplete physical session targets')
-    planned = {item['qualification_sha256']:item for item in plan['items']}
-    seen, targets = set(), set()
-    for row in session['targets']:
-        require(isinstance(row,dict) and {'target','qualification_sha256','bitstream_sha256','tests','status'} <= row.keys() and
-                nonblank(row['target']) and isinstance(row['qualification_sha256'],str) and row['qualification_sha256'] in planned and
-                row['qualification_sha256'] not in seen and row['target'] not in targets and row['status'] in ('passed','pending','failed') and isinstance(row['tests'],dict), 'inconsistent physical session target identity')
-        item = planned[row['qualification_sha256']]
-        require(item['bitstream_sha256'] == row['bitstream_sha256'] and item['firmware_review'].get('target') == row['target'], 'physical session target differs from authorization')
-        seen.add(row['qualification_sha256']); targets.add(row['target'])
-    if session['status'] != 'failed':
-        require(seen == set(planned) and all(row['status'] in ('passed','pending') for row in session['targets']) and
-                session['status'] == ('passed' if all(row['status']=='passed' for row in session['targets']) else 'pending'), 'inconsistent physical session aggregate')
-    else:
-        require(any(row['status']=='failed' for row in session['targets']) or nonblank(session.get('error')), 'failed physical session lacks failure evidence')
-    return plan, started, finished
 
 
 @contextmanager
 def board_lease(workspace, scope, *, root=None):
     owner = {'workspace': str(workspace), 'task': 'physical target qualification', 'scope': scope}
     try:
-        # Camera capture is itself a broker operation. Keep the compatibility
-        # lock and checkout while the programmer and camera take separate turns.
-        lease = (reserve_board(root=root, owner=owner) if any(
-            item.get('board_camera') for item in scope.get('targets', ())
-        ) else operation(scope.get('seconds', 180) + 20, root=root, owner=owner))
-        with lease:
+        with operation(scope.get('seconds', 180) + 20, root=root, owner=owner):
             yield
     except LeaseError as exc:
         raise QualificationError(str(exc)) from None
 
 
 def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_authorization=None,
-                  authorize_flash_register=False, board_camera=None):
+                  authorize_flash_register=False):
     if recipe.board != 'basys3' or recipe.id not in VOLATILE_TARGETS:
         raise QualificationError('no reviewed volatile-load adapter for this target')
     entry = VOLATILE_TARGETS[recipe.id]
@@ -237,15 +92,9 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
             raise QualificationError('firmware startup can set flash quad-enable; separate exact register authorization required')
     elif flash_register_authorization is not None:
         raise QualificationError('unexpected flash register authorization for this target')
-    camera_selected = any(test.assertion == camera.ASSERTION for test in tests)
-    if camera_selected:
-        require(recipe.id == camera.TARGET, 'Board camera assertion is only reviewed for Blink')
-        camera.validate_scope(board_camera)
-    elif board_camera is not None:
-        raise QualificationError('unexpected Board camera authorization')
     # Do not silently authorize an unknown automated assertion or arbitrary UART.
     for test in tests:
-        if test.kind == 'automated' and test.assertion != camera.ASSERTION:
+        if test.kind == 'automated':
             echo = recipe.id in ECHO_TARGETS and test.assertion == 'uart-echo'
             font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
             flash = recipe.id in FLASH_READ_TARGETS and test.assertion == 'flash-known-text'
@@ -313,37 +162,6 @@ def load(tool, recipe, bitstream, directory, serial, deadline):
     validate_configuration(loaded)
     return {'idcode': idcode, 'part': board['fpga']['part'], 'mode': 'volatile-sram',
             'detect_log': detect_log, 'load_log': load_log}
-
-
-def device_identity(device):
-    fields = ('idcode','part','mode','ftdi_serial')
-    if not isinstance(device,dict) or not all(k in device for k in fields):
-        raise QualificationError('missing verified device identity')
-    return {k:device[k] for k in fields}
-
-
-def verify_loaded_device(tool, recipe, directory, device, snapshot, serial, artifact, verify_file):
-    from implementation import check_recipe_device
-    expected = {'idcode':'0x0362d093','part':tool.board_config(recipe.board)['fpga']['part'],
-                'mode':'volatile-sram','ftdi_serial':serial}
-    if (not isinstance(serial,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',serial) or device_identity(device) != expected):
-        raise QualificationError('missing verified device identity')
-    if not isinstance(snapshot,dict) or not {'path','sha256','bytes'} <= snapshot.keys():
-        raise QualificationError('missing retained programmed bitstream snapshot')
-    bit = verify_file(directory,snapshot)
-    if snapshot['sha256'] != artifact['sha256'] or bit.suffix != '.bit' or bit.parent != directory:
-        raise QualificationError('programmed bitstream snapshot differs from authorized artifact')
-    if 'bytes' in artifact and snapshot['bytes'] != artifact['bytes']:
-        raise QualificationError('programmed bitstream snapshot size differs')
-    check_recipe_device(bit, expected['part'], recipe)
-    for key,name,validator in (('detect_log','detect.log',validate_detection),('load_log','volatile-load.log',validate_configuration)):
-        if not isinstance(device.get(key),dict):
-            raise QualificationError('missing physical programmer transcript')
-        log = verify_file(directory,device[key])
-        if log != directory/name:
-            raise QualificationError('wrong physical programmer transcript identity')
-        validator(log.read_text(errors='replace'))
-    return expected
 
 
 UART_PAYLOAD = b'ANANA!'

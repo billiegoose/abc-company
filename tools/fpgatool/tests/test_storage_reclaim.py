@@ -53,6 +53,35 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue((failed/'design.bit').is_file())
         self.assertTrue((failed/'nix/route/reports/timing.json').is_file())
 
+    def test_completed_checklist_releases_only_bulk_not_exact_artifact(self):
+        from build_manifest import file_identity
+        a=self.make('old',9,schema=1,failure=None)
+        manifest=a/'build-manifest.json'
+        published=r.read(manifest)
+        q=self.workspace/r.BUILD/'qualification/basys3/q/qualification.json'
+        q.parent.mkdir(parents=True)
+        record={'schema':2,'target':'demo','finished_at':self.now.isoformat(),
+                'build':{'status':'passed','manifest_location':str(manifest),'manifest':file_identity(manifest,a),'artifact':published['bitstream']},
+                'behavioral':{'status':'passed'},'physical':{'status':'passed','tests':{'visible':{'status':'passed','observation':'actual result'}}}}
+        for change in ({'schema':1},{'finished_at':None},{'target':'wrong'}):
+            q.write_text(json.dumps(dict(record,**change)))
+            self.assertEqual(r.plan(self.workspace,now=self.now),[])
+        mismatched=dict(record,build=dict(record['build'],artifact=published['artifacts'][0]))
+        q.write_text(json.dumps(mismatched));self.assertEqual(r.plan(self.workspace,now=self.now),[])
+        for status in ('pending','passed'):
+            record['physical']['status']=status
+            q.write_text(json.dumps(record));self.assertEqual(r.plan(self.workspace,now=self.now),[a])
+        original=q.read_bytes();original_manifest=manifest.read_bytes();original_bit=(a/'design.bit').read_bytes()
+        with patch.object(r,'protected',return_value=True):
+            self.assertEqual(r.plan(self.workspace,now=self.now),[])
+        r.reclaim_attempts(self.workspace,self.digest,pressure=True)
+        self.assertEqual(q.read_bytes(),original)
+        self.assertEqual(manifest.read_bytes(),original_manifest)
+        self.assertEqual((a/'design.bit').read_bytes(),original_bit)
+        self.assertTrue((a/'nix/route/reports/timing.json').is_file())
+        self.assertTrue((a/'build.log').is_file())
+        self.assertFalse((a/'nix/map/netlist.json').exists())
+
     def test_interruption_recovers_without_crediting_logical_bytes(self):
         a=self.make('a');count=0
         def interrupted():

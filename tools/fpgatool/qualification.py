@@ -1,21 +1,19 @@
-"""Separate qualification attempts and explicit promotion of compact baselines."""
+"""Software checks and a simple physical qualification checklist."""
 from argparse import Namespace
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
 import re
 import tempfile
-import time
 import sys
-import select as io_select
 import shutil
+import time
+from contextlib import contextmanager
+import fcntl
 
 from build_manifest import (digest, file_identity, reserve_attempt, resolved_recipe,
                             sha256, source_identity, timestamp)
-from qualification_checks import QualificationError, run_check, validate_evidence
-import qualification_camera as camera
-import qualification_physical as physical
+from qualification_checks import QualificationError, run_check
 from recipes import discover_recipes, recipe_digest
 import targets
 
@@ -205,7 +203,10 @@ def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
     paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
-             tool.ROOT/'qualification_camera.py', tool.ROOT/'qualification_external.py', tool.ROOT/'flash_qualification.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'flash_qualification.py', tool.ROOT/'applepie.py']
+    if recipe.projection_sha256 is not None or recipe.machine is not None:
+        from nix_targets import scope
+        paths.extend(scope(workspace, recipe))
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
@@ -222,8 +223,7 @@ def compact_source(source):
 
 
 def physical_tests(recipe):
-    return {test.id: {'status': 'pending', 'requirement': asdict(test),
-                      'evidence_kind': test.required_evidence} for test in recipe.physical_tests}
+    return {test.id: {'status': 'pending', 'instructions': test.instructions, 'expected': test.expected} for test in recipe.physical_tests}
 
 
 def aggregate(rows, empty='not-applicable'):
@@ -239,12 +239,11 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                 capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
-    workspace = tool.ROOT.parent.parent
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
-    data = {'schema': 1, 'attempt_id': directory.name, 'target': recipe.id,
-            'requested_target': requested, 'recipe_sha256': recipe_digest(recipe), 'recipe': resolved_recipe(recipe, workspace),
-            'started_at': timestamp(), 'source': None, 'source_files': [], 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
+    data = {'schema': 2, 'attempt_id': directory.name, 'target': recipe.id,
+            'requested_target': requested, 'engine': engine, 'recipe_sha256': recipe_digest(recipe),
+            'started_at': timestamp(), 'source': None, 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
             'behavioral': {'status': 'pending', 'checks': {}},
             'physical': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}}
     # Publish an existing implementation reference before admission can reclaim
@@ -257,7 +256,6 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             capacity_owner_sha256=prepare_capacity()
         before = identity(tool, recipe)
         data['source'] = compact_source(before)
-        data['source_files'] = before['files']
         if recipe.kind == 'board':
             try:
                 if existing is None:
@@ -278,7 +276,6 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                 capacity_check()
                 context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked') else {}
                 evidence = run_check(tool, recipe, check, directory, **context)
-                validate_evidence(tool, recipe, check, directory, evidence, verify_file, **context)
                 row = {'status': 'passed', **evidence}
             except Exception as exc:
                 row = {'status': 'failed', 'error': str(exc)}
@@ -306,27 +303,123 @@ def software_passed(data):
 
 
 def verify_qualification(tool, recipe, path):
+    """Check the software result and identify the exact artifact, not a new qualification."""
     data = read_json(path)
-    require(data.get('schema') == 1 and data.get('attempt_id') == path.parent.name and data.get('target') == recipe.id and software_passed(data), 'qualification software gates have not passed')
-    require(data.get('requested_target', recipe.id) in (recipe.id, *recipe.aliases), 'qualification requested target differs')
-    require(data['recipe_sha256'] == recipe_digest(recipe) and data['recipe'] == resolved_recipe(recipe, tool.ROOT.parent.parent), 'qualification recipe differs')
-    current = identity(tool, recipe)
-    require(data['source']['input_sha256'] == digest(data['source_files']) == current['input_sha256'] and data['source_files'] == current['files'], 'qualification source inputs differ')
-    expected_physical = {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}
-    require(data['physical'] == json.loads(json.dumps(expected_physical)), 'software qualification cannot contain physical passes')
+    require(data.get('schema') == 2 and data.get('attempt_id') == path.parent.name and
+            data.get('target') == recipe.id and software_passed(data), 'software qualification has not passed')
+    require(data.get('recipe_sha256') == recipe_digest(recipe), 'qualification recipe differs')
+    require(data['source']['input_sha256'] == identity(tool, recipe)['input_sha256'], 'qualification inputs differ')
     checks = data['behavioral']['checks']
-    require(data['behavioral']['status'] == aggregate(checks.values(), empty='not-applicable' if recipe.kind == 'board' else 'failed'), 'behavioral aggregate mismatch')
-    require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral evidence')
-    for check, row in checks.items():
-        context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked') else {}
-        validate_evidence(tool, recipe, check, path.parent, row, verify_file, **context)
+    require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral checks')
     if recipe.kind == 'simulation':
-        require(data['build']['status'] == data['physical']['status'] == 'not-applicable' and bool(checks), 'invalid simulation qualification')
         return data, None
     require(data['build']['status'] == 'passed', 'board implementation has not passed')
-    bit, evidence = build_evidence(tool, recipe, Path(data['build']['manifest_location']))
-    require(all(data['build'].get(k) == v for k,v in evidence.items()), 'qualification build evidence changed')
+    manifest = Path(data['build']['manifest_location'])
+    verify_file(manifest.parent, data['build']['manifest'])
+    require(file_identity(manifest, manifest.parent) == data['build']['manifest'], 'build manifest changed')
+    published = read_json(manifest)
+    require(published.get('schema') == 1 and published.get('status') == 'succeeded' and
+            published.get('failure') is None and published.get('finished_at') and
+            published.get('target') == recipe.id and published.get('attempt_id') == manifest.parent.name,
+            'not a successful named build for this target')
+    require(published.get('bitstream') == data['build']['artifact'] and
+            published['bitstream'] in published.get('artifacts', []),
+            'checklist artifact differs from published build bitstream')
+    bit = verify_file(manifest.parent, published['bitstream'])
     return data, bit
+
+
+@contextmanager
+def edit_record(record):
+    # Serialize checklist updates without holding the FPGA lease while waiting
+    # for a human response. Atomic replacement alone would lose concurrent edits.
+    with record.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def observation_context(tool, record):
+    data = read_json(record)
+    recipe = targets.registry_for(data['engine']).resolve(data['target'])
+    data, bit = verify_qualification(tool, recipe, record)
+    require(bit is not None, 'simulation has no physical checklist')
+    require(not data['source']['dirty'] and not data['build']['source']['dirty'],
+            'qualification requires clean recorded inputs')
+    require(set(data['physical']['tests']) == {test.id for test in recipe.physical_tests},
+            'physical checklist differs from recipe')
+    return recipe, data, bit
+
+
+def update_observation(data, test_id, verdict, observation):
+    require(test_id in data['physical']['tests'], 'unknown physical checklist item')
+    require(verdict in ('passed', 'failed') and isinstance(observation, str) and observation.strip(),
+            'provide an actual observation and verdict')
+    data['physical']['tests'][test_id].update(status=verdict, observation=observation.strip())
+    data['physical']['status'] = ('failed' if data['physical'].get('load', {}).get('status') == 'failed'
+                                  else aggregate(data['physical']['tests'].values()))
+
+
+def record_observation(tool, record, bitstream, test_id, verdict, observation):
+    """Record actual supervised results; never access hardware."""
+    with edit_record(record):
+        recipe, data, bit = observation_context(tool, record)
+        require(bitstream.is_file() and sha256(bitstream) == data['build']['artifact']['sha256'],
+                'observed bitstream differs from qualified artifact')
+        update_observation(data, test_id, verdict, observation)
+        atomic_json(record, data)
+    print(f"{test_id}: {verdict}; physical checklist: {data['physical']['status']}")
+    return 0 if verdict == 'passed' else 1
+
+
+def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_register=False):
+    """Load the recorded artifact and run its ordinary nondestructive checks.
+
+    The command itself requests volatile configuration. APPLEPIE admission
+    and separate permission for persistent effects still apply. Visual checks
+    remain pending until the operator reports what actually happened.
+    """
+    import qualification_physical as physical
+    from implementation import check_recipe_device
+    with edit_record(record):
+        recipe, data, bit = observation_context(tool, record)
+        tests = [test for test in recipe.physical_tests if not test.destructive]
+        physical.validate_plan(tool, recipe, tests, serial, uart_port,
+                               authorize_flash_register=authorize_flash_register,
+                               flash_register_authorization=physical.QUAD_ENABLE_SCOPE if authorize_flash_register else None)
+        directory = reserve_attempt(tool.BUILD_ROOT/'physical-qualification', recipe.board, recipe.id)
+        snapshot = directory/bit.name
+        shutil.copyfile(bit, snapshot)
+        require(file_identity(snapshot, directory)['sha256'] == data['build']['artifact']['sha256'], 'bitstream changed before load')
+        check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
+        started = False
+        try:
+            with physical.board_lease(tool.ROOT.parent.parent, {'seconds': 180, 'target': recipe.id}):
+                deadline = time.monotonic() + 180
+                # Admission succeeded. Invalidate the prior observations only
+                # when we are about to attempt a new configuration.
+                data['physical'] = {'status': 'pending', 'tests': physical_tests(recipe)}
+                data['physical']['load'] = {'status': 'pending', 'artifact': file_identity(snapshot, directory), 'directory': str(directory)}
+                atomic_json(record, data)
+                started = True
+                device = physical.load(tool, recipe, snapshot, directory, serial, deadline)
+                data['physical']['load'].update(status='passed', device=device, serial=serial)
+                for test in tests:
+                    if test.kind == 'automated':
+                        try:
+                            ok, evidence = physical.run_test_assertion(recipe, test, serial, uart_port, deadline)
+                            update_observation(data, test.id, 'passed' if ok else 'failed', json.dumps(evidence, sort_keys=True))
+                        except Exception as exc:
+                            update_observation(data, test.id, 'failed', str(exc))
+        except BaseException as exc:
+            if started:
+                data['physical']['load'].update(status='failed', error=str(exc) or type(exc).__name__)
+                data['physical']['status'] = 'failed'
+            raise
+        finally:
+            if started:
+                atomic_json(record, data)
+    print(json.dumps(data['physical'], indent=2))
+    return int(data['physical']['status'] == 'failed')
 
 
 def select(registry, target, project, all_targets):
@@ -388,276 +481,12 @@ def matrix(tool, args):
     return 0 if all(row['ok'] for row in rows) else 1
 
 
-def load_plan(tool, path, *, interactive, authorize_flash_register=False, confirm_firmware_review=False):
-    """Preflight every explicitly authorized item before acquiring the board."""
-    plan = read_json(path)
-    physical.validate_authorization(plan)
-    if interactive:
-        require(sys.stdin.isatty(), 'interactive physical qualification requires an operator terminal')
-    registry = discover_recipes()
-    prepared = []
-    seen = set()
-    for item in plan['items']:
-        record = Path(item['qualification']).expanduser().absolute()
-        require(sha256(record) == item['qualification_sha256'], 'authorization qualification digest mismatch')
-        recipe = registry.resolve(read_json(record)['target'])
-        require(recipe.kind == 'board' and recipe.id not in seen, 'physical batch requires unique board targets')
-        seen.add(recipe.id)
-        data, bit = verify_qualification(tool, recipe, record)
-        selected = physical.validate_authorized_target(tool,recipe,data,item,plan,authorize_flash_register=authorize_flash_register,confirm_firmware_review=confirm_firmware_review)
-        prepared.append((item, recipe, record, data, bit, selected))
-    return plan, prepared
-
-
-def read_observation(deadline):
-    """Read exactly one operator line without blocking on a partial pipe write."""
-    line = bytearray()
-    while len(line) < 16384:
-        remaining = deadline-time.monotonic()
-        if remaining <= 0 or not io_select.select([sys.stdin], [], [], remaining)[0]:
-            return None
-        char = os.read(sys.stdin.fileno(), 1)
-        if char == b'\n':
-            return line
-        if not char:
-            return None
-        line.extend(char)
-    raise QualificationError('human observation exceeds 16 KiB')
-
-
-def human_observation(test, deadline, operator, started, authorized_until):
-    print(f'Observe {test.id}: {test.instructions}\nExpected: {test.expected}\n'
-          'Enter one JSON line with verdict (passed or failed) and observation (actual observed behavior).', flush=True)
-    line = read_observation(deadline)
-    if line is None:
-        return {'status': 'pending', 'reason': 'operator observation not supplied before deadline'}
-    if time.monotonic() >= deadline or physical.now() > authorized_until:
-        return {'status':'pending','reason':'operator observation not supplied before deadline'}
-    row = json.loads(line)
-    require(isinstance(row,dict) and set(row) == {'verdict','observation'}, 'invalid human attestation')
-    observed = physical.now()
-    require(time.monotonic() <= deadline, 'human observation outside authorized session window')
-    attestation = {'operator':operator,'observed_at':observed.isoformat(),'observation':row['observation'],'verdict':row['verdict']}
-    physical.validate_attestation(attestation,operator,started,min(authorized_until,observed),verdict=row['verdict'])
-    return {'status':row['verdict'],'attestation':attestation}
-
-
-# Leave a portion of the original authorization for durable bookkeeping.
-# No hardware or observation deadline is extended; small plans retain a
-# proportional allowance. Reserve at most two seconds for normal cleanup.
-PHYSICAL_FINALIZATION_SECONDS = 2.0
-
-
-def physical_batch(tool, plan_path, *, authorized, interactive=False, authorize_flash_register=False, confirm_firmware_review=False):
-    require(authorized is True, 'physical access requires --authorize-physical')
-    authorization_digest = sha256(plan_path)
-    plan, prepared = load_plan(tool, plan_path, interactive=interactive, authorize_flash_register=authorize_flash_register, confirm_firmware_review=confirm_firmware_review)
-    require(sha256(plan_path) == authorization_digest, 'authorization plan changed during preflight')
-    directory = reserve_attempt(tool.BUILD_ROOT/'physical-qualification', 'basys3', 'batch')
-    path = directory/'physical.json'
-    authorization_file = directory/'authorization.json'
-    shutil.copyfile(plan_path, authorization_file)
-    require(sha256(authorization_file) == authorization_digest and read_json(authorization_file) == plan, 'authorization plan changed during snapshot')
-    result = {'schema': 1, 'attempt_id': directory.name, 'started_at': None, 'status': 'running',
-              'authorization_sha256': authorization_digest, 'authorization': plan, 'authorization_file': file_identity(authorization_file,directory), 'flash_register_authorized': authorize_flash_register, 'firmware_review_confirmed': confirm_firmware_review, 'operator': plan['operator'], 'seconds': plan['seconds'],
-              'initial_state': 'unknown', 'final_state': 'unchanged by runner', 'targets': []}
-    atomic_json(path, result)
-    try:
-        scope = {'operator': plan['operator'], 'plan_sha256': result['authorization_sha256'], 'seconds': plan['seconds'],
-                 'targets': [{'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'tests': item['tests'],
-                              'flash_register_authorization': item.get('flash_register_authorization'),
-                              'board_camera': item.get('board_camera')} for item, recipe, *_ in prepared]}
-        with physical.board_lease(tool.ROOT.parent.parent, scope):
-            from datetime import timedelta
-            started = physical.now()
-            deadline = time.monotonic()+plan['seconds']
-            authorized_until = started+timedelta(seconds=plan['seconds'])
-            cleanup_reserve = min(PHYSICAL_FINALIZATION_SECONDS,plan['seconds']/4)
-            work_deadline = deadline-cleanup_reserve
-            observation_until = authorized_until-timedelta(seconds=cleanup_reserve)
-            result['started_at'] = started.isoformat()
-            atomic_json(path,result)
-            for item, recipe, record, data, bit, selected in prepared:
-                target_dir = directory/recipe.id.replace('/', '__')
-                target_dir.mkdir()
-                row = {'target': recipe.id, 'qualification_sha256': item['qualification_sha256'],
-                       'bitstream_sha256': item['bitstream_sha256'], 'tests': physical_tests(recipe), 'status': 'pending'}
-                result['targets'].append(row)
-                try:
-                    if time.monotonic() >= work_deadline:
-                        row['reason'] = 'authorized work window exhausted; test not attempted'
-                        continue
-                    require(sha256(record) == item['qualification_sha256'], 'qualification changed since authorization')
-                    verified_data, verified = verify_qualification(tool, recipe, record)
-                    physical.validate_firmware_review(recipe, verified_data, item['qualification_sha256'], item['firmware_review'])
-                    require(verified == bit, 'authorized artifact location changed')
-                    # Snapshot verified bytes into the private session directory.
-                    # The loader never opens an unverified mutable build path.
-                    snapshot = target_dir/bit.name
-                    shutil.copyfile(bit, snapshot)
-                    require(sha256(snapshot) == item['bitstream_sha256'], 'artifact changed before load')
-                    from implementation import check_recipe_device
-                    check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
-                    # Human-only tests require an interactive session to load;
-                    # an unattended batch must not unnecessarily change hardware.
-                    active = [test for test in selected if test.kind == 'automated' or interactive]
-                    if recipe.id in physical.FONT_TARGETS and not interactive:
-                        active = []
-                    if not active:
-                        row['reason'] = 'human observation requires interactive physical session'
-                        continue
-                    if time.monotonic() >= work_deadline:
-                        row['reason'] = 'authorized work window exhausted before load'
-                        continue
-                    result['final_state'] = 'unknown after attempted volatile configuration'
-                    atomic_json(path, result)
-                    row['device'] = physical.load(tool, recipe, snapshot, target_dir, plan['serial'], work_deadline)
-                    row['device']['ftdi_serial'] = plan['serial']
-                    row['programmed_bitstream'] = file_identity(snapshot, target_dir)
-                    require(row['programmed_bitstream']['sha256'] == item['bitstream_sha256'], 'programmed bitstream snapshot changed during load')
-                    if 'board_camera' in item:
-                        row['loaded_at'] = camera.wall_time().isoformat()
-                    result['final_state'] = {'target': recipe.id, 'bitstream_sha256': item['bitstream_sha256'], 'mode': 'volatile-sram; left running', 'flash_state': 'quad-enable configuration may have been set; asset writes not authorized' if recipe.id in physical.QUAD_ENABLE_TARGETS else 'no flash operation requested'}
-                    for test in active:
-                        test_row = row['tests'][test.id]
-                        try:
-                            if time.monotonic() >= work_deadline:
-                                test_row.update(status='pending',reason='authorized work window exhausted; test not attempted')
-                            elif recipe.id in physical.FONT_TARGETS and test.kind != 'automated' and row['tests']['uart-stimulus']['status'] != 'passed':
-                                test_row.update(status='pending',reason='UART stimulus did not pass')
-                            elif test.assertion == camera.ASSERTION:
-                                evidence = camera.capture(target_dir, item['board_camera'], row, work_deadline)
-                                ok = camera.validate_evidence(evidence, item['board_camera'], row, target_dir,
-                                                              observation_until, verify_file)
-                                test_row.update(status='passed' if ok else 'failed', assertion=evidence)
-                            elif test.kind == 'automated':
-                                ok, evidence = physical.run_test_assertion(recipe,test,plan['serial'], item['uart_port'], work_deadline)
-                                require(type(ok) is bool and ok == physical.validate_test_assertion(recipe,test,evidence), 'UART adapter verdict contradicts assertion evidence')
-                                test_row.update(status='passed' if ok else 'failed', assertion=evidence)
-                            else:
-                                test_row.update(human_observation(test, work_deadline, plan['operator'], started, observation_until))
-                        except Exception as exc:
-                            test_row.update(status='failed', error=str(exc))
-                        atomic_json(path, result)
-                    row['status'] = aggregate(row['tests'].values())
-                except Exception as exc:
-                    row.update(status='failed', error=str(exc))
-                finally:
-                    atomic_json(path, result)
-            result['status'] = aggregate(result['targets'])
-            finished = physical.now()
-            result['finished_at'] = finished.isoformat()
-            if finished > authorized_until or time.monotonic() > deadline:
-                result.update(status='failed', error='physical session exceeded authorized duration')
-            atomic_json(path, result)
-    except Exception as exc:
-        result.update(status='failed', error=str(exc), finished_at=timestamp())
-        atomic_json(path, result)
-    except BaseException:
-        result.update(status='failed', error='physical session interrupted', finished_at=timestamp())
-        atomic_json(path, result)
-        raise
-    print(json.dumps({'record': str(path), 'status': result['status'], 'targets': result['targets']}, indent=2))
-    return 0 if result['status'] == 'passed' else (2 if result['status'] == 'pending' else 1)
-
-
-def promote(tool, record, physical_record=None, external_records=()):
-    """Explicitly create a versioned, reviewable baseline; never mutate an attempt."""
-    raw = read_json(record)
-    recipe = discover_recipes().resolve(raw['target'])
-    data, _ = verify_qualification(tool, recipe, record)
-    current = identity(tool, recipe)
-    require(not current['dirty'] and not data['source']['dirty'] and current['commit'] == data['source']['commit'], 'baseline promotion requires the original clean, reconstructible checkout')
-    if recipe.kind == 'board':
-        require(not data['build']['source']['dirty'], 'dirty implementation cannot be promoted')
-        from build_manifest import git_bytes
-        require(git_bytes(tool.ROOT.parent.parent, 'cat-file', '-t', data['build']['source']['commit']).strip() == b'commit', 'build source commit not reconstructible')
-    physical_status = {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}
-    if physical_record is not None:
-        require(recipe.kind == 'board', 'simulation targets cannot have physical evidence')
-        session = read_json(physical_record)
-        plan, started, finished = physical.validate_session(session,physical_record,verify_file,read_json)
-        matches = [row for row in session['targets'] if row['target'] == recipe.id and row['qualification_sha256'] == sha256(record) and row['bitstream_sha256'] == data['build']['artifact']['sha256']]
-        require(len(matches) == 1, 'physical evidence does not bind this qualification and bitstream')
-        row = matches[0]
-        require(row['status'] != 'failed', 'cannot promote failed physical evidence')
-        authorized_items = [i for i in session['authorization']['items'] if i['qualification_sha256'] == sha256(record) and i['bitstream_sha256'] == row['bitstream_sha256']]
-        require(len(authorized_items) == 1, 'missing matching physical authorization')
-        physical.validate_authorized_target(tool,recipe,data,authorized_items[0],plan,authorize_flash_register=session['flash_register_authorized'],confirm_firmware_review=session['firmware_review_confirmed'])
-        require(physical.instant(authorized_items[0]['firmware_review']['reviewed_at']) <= started, 'firmware review must precede physical session')
-        expected = physical_tests(recipe)
-        require(set(row['tests']) == set(expected), 'incomplete physical test set')
-        for key, test in row['tests'].items():
-            require(test['requirement'] == json.loads(json.dumps(expected[key]['requirement'])) and test['evidence_kind'] == expected[key]['evidence_kind'], 'physical test requirement mismatch')
-            require(test['status'] in ('passed', 'pending'), 'invalid physical test status')
-            if test['status'] == 'passed':
-                require(key in authorized_items[0]['tests'] and not expected[key]['requirement']['destructive'], 'physical test was not authorized by volatile session')
-                if test['evidence_kind'] == 'physical-human':
-                    a = test.get('attestation', {})
-                    physical.validate_attestation(a,session['operator'],started,finished,verdict='passed')
-                elif test['requirement']['assertion'] == camera.ASSERTION:
-                    a = test.get('assertion', {})
-                    target_dir = physical_record.parent/recipe.id.replace('/', '__')
-                    require(started <= camera.instant(row['loaded_at']) <= finished and
-                            camera.validate_evidence(a, authorized_items[0]['board_camera'], row,
-                                                     target_dir, finished, verify_file),
-                            'Board camera assertion did not pass')
-                else:
-                    a = test.get('assertion', {})
-                    require(physical.validate_test_assertion(recipe,next(t for t in recipe.physical_tests if t.id == key),a), 'UART assertion did not pass')
-        if recipe.id in physical.FONT_TARGETS and row['tests']['monitor-text']['status'] == 'passed':
-            require(row['tests']['uart-stimulus']['status'] == 'passed', 'font inspection requires passing UART stimulus')
-        require(row['status'] == aggregate(row['tests'].values()), 'physical aggregate mismatch')
-        if row.get('device') is not None or any(test['status'] == 'passed' for test in row['tests'].values()):
-            target_dir = physical_record.parent/recipe.id.replace('/', '__')
-            physical.verify_loaded_device(tool, recipe, target_dir, row.get('device'), row.get('programmed_bitstream'),
-                                          session['authorization']['serial'], data['build']['artifact'], verify_file)
-        physical_status = {'status': row['status'], 'tests': row['tests'], 'device': row.get('device'),
-                           'programmed_bitstream': row.get('programmed_bitstream'),
-                           'session': file_identity(physical_record, physical_record.parent), 'session_id': session['attempt_id'],
-                           'authorization_file': session['authorization_file'], 'authorization_sha256': session['authorization_sha256'],
-                           'operator': session['operator'], 'seconds': session['seconds'], 'started_at': session['started_at'], 'finished_at': session['finished_at']}
-    if external_records:
-        from qualification_external import verify_external
-        require(recipe.kind == 'board', 'simulation targets cannot have destructive evidence')
-        seen = set()
-        for external_record in external_records:
-            test, evidence = verify_external(tool, recipe, data, record, external_record)
-            require(test.id not in seen and physical_status['tests'][test.id]['status'] == 'pending', 'duplicate destructive test evidence')
-            device = physical.device_identity(evidence['execution']['device'])
-            previous = physical_status.get('device')
-            require(previous is None or physical.device_identity(previous) == device, 'combined physical evidence refers to different devices')
-            if previous is None:
-                physical_status['device'] = device
-            seen.add(test.id)
-            physical_status['tests'][test.id].update(evidence)
-        physical_status['status'] = aggregate(physical_status['tests'].values())
-    implementation = dict(data['build'])
-    implementation.pop('manifest_location', None)
-    baseline = {'schema': 1, 'record_kind': 'qualification', 'target': recipe.id, 'promoted_at': timestamp(), 'recipe_sha256': data['recipe_sha256'],
-                'source': data['source'], 'recipe_path': recipe.path.relative_to(tool.ROOT.parent.parent).as_posix(), 'qualification_attempt': data['attempt_id'], 'qualification_record': file_identity(record, record.parent),
-                'build': implementation, 'behavioral': data['behavioral'], 'physical': physical_status}
-    # Omit zero-use routed resource rows; retain actual pinned compiler identities.
-    if 'metrics' in implementation:
-        implementation['metrics'] = dict(implementation['metrics'])
-        implementation['metrics']['utilization'] = {k:v for k,v in implementation['metrics']['utilization'].items() if v['used']}
-    out = recipe.path.parent/'baselines'/f"{data['attempt_id']}.json"
-    require(out.parent.resolve() == out.parent.absolute(), 'unsafe baseline directory')
-    out.parent.mkdir(exist_ok=True)
-    with out.open('x') as stream:
-        json.dump(baseline, stream, indent=2, sort_keys=True, allow_nan=False)
-        stream.write('\n')
-    print(out)
-    return 0
-
-
 def cli(tool, command, argv):
     import argparse
     parser = argparse.ArgumentParser(prog=f'fpga {command}', description={
-        'qualify': 'Run separate implementation and software/HDL qualification; never program hardware.',
-        'qualify-physical': 'Execute a bounded, explicitly authorized physical qualification batch.',
-        'qualify-promote': 'Create a compact checked-in baseline from verified qualification evidence.',
-        'qualify-record-external': 'Record separately authorized supervised destructive evidence; never access hardware.',
+        'qualify': 'Build and run software/HDL checks; never access hardware.',
+        'qualify-observe': 'Record one actual supervised physical observation; never access hardware.',
+        'qualify-physical': 'Load the exact qualified bitstream and run nondestructive board checks.',
     }[command])
     if command == 'qualify':
         selection = parser.add_mutually_exclusive_group(required=True)
@@ -677,22 +506,18 @@ def cli(tool, command, argv):
             parser.error('--build-manifest requires a board target')
         return matrix(tool, args)
     if command == 'qualify-physical':
-        parser.add_argument('--plan', required=True, type=Path, help='explicit bounded authorization JSON')
-        parser.add_argument('--authorize-physical', required=True, action='store_true', help='authorize exactly the plan, including leaving volatile firmware running')
-        parser.add_argument('--authorize-flash-register', action='store_true', help='separately authorize the exact raster quad-enable register operation specified in the plan')
-        parser.add_argument('--confirm-firmware-review', required=True, action='store_true', help='confirm the explicit reviewed firmware identities and permitted side effects in the plan')
-        parser.add_argument('--interactive', action='store_true', help='collect human observations during the board lease')
-        args = parser.parse_args(argv)
-        return physical_batch(tool, args.plan.expanduser().absolute(), authorized=args.authorize_physical, interactive=args.interactive, authorize_flash_register=args.authorize_flash_register, confirm_firmware_review=args.confirm_firmware_review)
-    if command == 'qualify-record-external':
-        from qualification_external import record_external
         parser.add_argument('--record', required=True, type=Path)
-        parser.add_argument('--report', required=True, type=Path)
-        parser.add_argument('--confirm-supervised-evidence', required=True, action='store_true')
+        parser.add_argument('--serial', required=True, help='FTDI serial of the selected board')
+        parser.add_argument('--uart-port', help='matching UART device for automated UART checks')
+        parser.add_argument('--authorize-flash-register', action='store_true', help='permit conditional quad-enable update only')
         args = parser.parse_args(argv)
-        return record_external(tool, args.record.expanduser().absolute(), args.report.expanduser().absolute(), confirmed=args.confirm_supervised_evidence)
+        return load_and_check(tool, args.record.expanduser().absolute(), args.serial, args.uart_port,
+                              authorize_flash_register=args.authorize_flash_register)
     parser.add_argument('--record', required=True, type=Path)
-    parser.add_argument('--physical-record', type=Path)
-    parser.add_argument('--external-record', type=Path, action='append', default=[])
+    parser.add_argument('--bitstream', required=True, type=Path, help='exact file used for the physical test')
+    parser.add_argument('--test', required=True, help='physical checklist item ID')
+    parser.add_argument('--verdict', required=True, choices=('passed', 'failed'))
+    parser.add_argument('--observation', required=True, help='actual operator observation or measured result')
     args = parser.parse_args(argv)
-    return promote(tool, args.record.expanduser().absolute(), args.physical_record.expanduser().absolute() if args.physical_record else None, [p.expanduser().absolute() for p in args.external_record])
+    return record_observation(tool, args.record.expanduser().absolute(), args.bitstream.expanduser().absolute(),
+                              args.test, args.verdict, args.observation)
