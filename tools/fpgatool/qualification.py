@@ -236,7 +236,7 @@ def aggregate(rows, empty='not-applicable'):
 
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
-                capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None):
+                capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
     workspace = tool.ROOT.parent.parent
@@ -247,8 +247,14 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             'started_at': timestamp(), 'source': None, 'source_files': [], 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
             'behavioral': {'status': 'pending', 'checks': {}},
             'physical': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}}
+    # Publish an existing implementation reference before admission can reclaim
+    # any ordinary attempt. The pending record is a shared consumer hold.
+    if existing is not None:
+        data['build']['manifest_location']=str(existing.resolve())
     atomic_json(path, data)
     try:
+        if prepare_capacity is not None:
+            capacity_owner_sha256=prepare_capacity()
         before = identity(tool, recipe)
         data['source'] = compact_source(before)
         data['source_files'] = before['files']
@@ -266,6 +272,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                 data['build'] = {'status': 'passed', 'manifest_location': str(manifest), **evidence}
             except Exception as exc:
                 data['build'] = {'status': 'failed', 'error': str(exc)}
+            atomic_json(path,data)
         for check in recipe.qualification.checks:
             try:
                 capacity_check()
@@ -352,6 +359,16 @@ def matrix(tool, args):
     recipes = select(targets.registry_for(engine), args.target, args.project, args.all_targets)
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
+    def prepare_capacity():
+        nonlocal owner
+        from storage_policy import read_capacity_owner
+        from storage_reclaim import prepare_admission
+        raw,digest=read_capacity_owner(owner)
+        record=json.loads(raw)
+        if record.get('decision')=='maintenance-only':
+            owner=prepare_admission(tool.ROOT.parent.parent,digest,record['peak_bytes'])
+        capacity_guard(owner)
+        return owner
     rows = []
     for recipe in recipes:
         try:
@@ -359,7 +376,7 @@ def matrix(tool, args):
                                        existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None,
                                        capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner,
                                        engine=engine, peak_bytes=getattr(args, 'peak_bytes', None),
-                                       requested=args.target)
+                                       requested=args.target, prepare_capacity=prepare_capacity)
             rows.append({'target': recipe.id, 'record': str(path), 'build': result['build']['status'],
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:

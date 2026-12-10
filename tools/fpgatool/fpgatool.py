@@ -656,11 +656,11 @@ def cmd_sim(args: argparse.Namespace) -> None:
         raise FPGAToolError("sim expects a Pypeline .py design")
     if args.board != "basys3":
         raise FPGAToolError("VGA simulation currently supports the basys3 board")
-    pipelinec = ensure_pipelinec()
     if args.sim_backend == "hdl":
         from simulation.compiled import simulate
-        simulate(args, source, pipelinec)
+        simulate(args, source, None)
         return
+    pipelinec = ensure_pipelinec()
     if getattr(args, "uart_file", None):
         raise FPGAToolError("--uart-file requires the HDL simulation backend")
     compat = prepare_native_runtime(pipelinec)
@@ -798,6 +798,9 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     global VERBOSE
+    if sys.argv[1:2] == ['storage']:
+        from storage_reclaim import main as storage_main
+        return storage_main(sys.argv[2:])
     if sys.argv[1:2] == ['lease']:
         p = argparse.ArgumentParser(prog='fpga lease')
         actions = p.add_subparsers(dest='action', required=True)
@@ -835,8 +838,8 @@ def main() -> int:
         p.error('the Nix target owns its backend; omit --backend')
     if args.peak_bytes is not None and not (args.engine == 'nix' and args.command == 'build'):
         p.error('--peak-bytes requires a Nix named build')
-    if args.capacity_owner_sha256 is not None and not (args.command == 'build' and args.target):
-        p.error('--capacity-owner-sha256 requires a named build')
+    if args.capacity_owner_sha256 is not None and not ((args.command == 'build' and args.target) or (args.command == 'sim' and args.sim_backend=='hdl')):
+        p.error('--capacity-owner-sha256 requires a named build or HDL simulation')
     if args.backend is not None and args.command != "build":
         p.error("--backend requires build")
     if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):

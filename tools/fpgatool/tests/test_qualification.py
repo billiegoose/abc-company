@@ -158,6 +158,18 @@ class QualificationTests(unittest.TestCase):
         matrix = next((self.root/'build'/'qualification-matrices').rglob('matrix.json'))
         self.assertEqual(len(json.loads(matrix.read_text())['targets']), 2)
 
+    def test_matrix_maintenance_transition_propagates_to_behavior_and_publication(self):
+        old,new='a'*64,'b'*64
+        owners=[]
+        def guard(owner):owners.append(owner)
+        def consumer(tool,recipe,check,directory,**context):
+            self.assertEqual(owners[-1],new)
+            return self.check(tool,recipe,check,directory)
+        with patch.object(q,'capacity_guard',side_effect=guard),patch.object(q,'select',return_value=[self.sim,self.sim]),patch('storage_policy.read_capacity_owner',side_effect=[(json.dumps({'decision':'maintenance-only','peak_bytes':4_000_000_000}),old),(json.dumps({'decision':'admitted'}),new)]),patch('storage_reclaim.prepare_admission',return_value=new) as prepare,patch.object(q,'run_check',side_effect=consumer):
+            self.assertEqual(q.matrix(tool,Namespace(target=None,project='fpgatool',all_targets=False,build_manifest=None,capacity_owner_sha256=old)),0)
+        self.assertEqual(prepare.call_count,1)
+        self.assertEqual(owners[0],old);self.assertTrue(all(x==new for x in owners[1:]))
+
     def test_unknown_checks_and_skips_fail(self):
         with self.assertRaisesRegex(q.QualificationError, 'unsupported behavioral'):
             checks.run_check(tool, self.sim, 'unknown', self.root)

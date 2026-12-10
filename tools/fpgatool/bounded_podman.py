@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import PurePosixPath
 import select
+import signal
 import shlex
 import subprocess
 import time
@@ -38,10 +39,10 @@ def check_guest_space():
             raise ValueError(f'Podman guest {path} needs {GUEST_STATE_BYTES} free bytes')
 
 
-def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES):
+def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES, process_group=False):
     """Cap the attached transcript before writing each chunk to disk."""
     with log.open('xb') as stream, subprocess.Popen(
-            argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=process_group) as process:
         deadline = time.monotonic() + seconds
         next_check = 0
         remaining = log_limit
@@ -66,9 +67,12 @@ def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTE
                 stream.write(chunk)
                 remaining -= len(chunk)
         finally:
-            if process.poll() is None:
+            if process_group:
+                try:os.killpg(process.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+            elif process.poll() is None:
                 process.kill()
-                process.wait()
+            process.wait()
 
 
 class BoundedWorkspace:
