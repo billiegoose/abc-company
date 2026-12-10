@@ -76,7 +76,7 @@ def discover(workspace):
     """Evaluate only ordinary modules against the locally available pinned lib.
 
     No flake fetch, source-store copy, derivation instantiation or eval cache.
-    Frozen TOML/JSON references are neither consulted nor required.
+    Nix registrations are the sole source of target intent.
     """
     lock = json.loads((workspace/'flake.lock').read_text())
     nar = lock['nodes']['nixpkgs']['locked']['narHash']

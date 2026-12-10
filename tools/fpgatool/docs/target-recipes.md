@@ -1,35 +1,22 @@
 # FPGA target recipe schema v1
 
 A target recipe describes checked-in **intent**, not an execution result or a
-qualification attestation. It is deliberately data-only TOML parsed by Python's
-standard library. It is not a build language. Named dispatch, attempt manifests and implementation profiles are supported;
-software/HDL and physical qualification remain separate from implementation. The tracked
-[staged-VBI qualification record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md)
-records the maintained raster implementation evidence and timing requirements.
+qualification attestation. The sole maintained definitions are typed Nix modules,
+projected into schema-v1 data and admitted by the shared Python validator.
+See [Nix target modules](nix-target-modules.md).
 
-The typed Nix module interface projects to this same v1 data contract; see
-[Nix target modules](nix-target-modules.md). The migrated peripheral and parity
-definitions are available through `fpgaTargets`; legacy host discovery still
-reads the unchanged TOML until the explicit CLI cutover.
+## Registration
 
-## Discovery
-
-Place `target.toml` in either:
+Create a regular `target.nix` registration in either:
 
 - `tools/fpgatool/targets/<target>/` (owner `fpgatool`), or
 - `projects/<project>/fpga-targets/<target>/` (owner `<project>`).
 
-Discovery scans only those explicit roots and their immediate non-hidden target
-directories. It neither recursively searches the repository nor imports Python.
-Each target directory must contain its own regular `target.toml`. Symlinked
-discovery roots, target directories and recipe files are rejected. A canonical
-ID is `<owner>/<target>`; both components are lowercase letters/digits with
-optional hyphens, beginning with a letter. IDs must match their directory and
-owner, not their implementation filename. Renaming a directory changes its ID
-and must be treated as an intentional compatibility change. Optional unqualified
-aliases follow the same component syntax. IDs and aliases are globally unique;
-collisions, malformed TOML, unknown fields and unsupported schema versions fail
-rather than silently dropping a target.
+Add its module group to `nix/targets/default.nix`. The registry is explicit,
+not recursively discovered. A canonical ID is `<owner>/<target>` and must match
+its registration directory. IDs and aliases are globally unique. Unknown fields,
+unsupported versions and malformed registrations fail closed. Neither historical
+TOML nor generated JSON target files are required or maintained.
 
 The `recipes.discover_recipes()` API returns an immutable, deterministically
 ordered `Registry` with `recipes`, `names` and `resolve(id_or_alias)`. The
@@ -120,7 +107,7 @@ The padding pass takes explicit `names`, optional `marked_names`, and an
 exact `count` in `[implementation.padding]`; `buffer_parity = true` includes
 packed parity data lanes. The transforms are independent of target identity.
 See [OpenXC7 profiles](openxc7-profiles.md) for pass semantics and acceptance.
-No arbitrary shell fragments or executable plugin paths are accepted in TOML.
+No arbitrary shell fragments or executable plugin paths are accepted in the projected recipe.
 Do not apply the corrected timing model globally or substitute it for Asgard's backend.
 
 `[acceptance]` requires `max_hold_violations = 0`, `require_device_id = true`,
@@ -205,4 +192,4 @@ Named OpenXC7 acceptance also reconciles mapped sequential clock inputs with the
 reported domains and charges distributed RAM/SRLs against both total LUT and
 SLICEM LUT capacity. See [profile scope and exceptions](openxc7-profiles.md).
 
-The five flash transport recipes use typed `target.nix` sources with generated `target.json` v1 projections instead of TOML; see [Typed target modules](nix-target-modules.md). Discovery remains data-only.
+The five flash transport recipes use typed `target.nix` sources; see [Typed target modules](nix-target-modules.md). Their evaluated projections are validated without executing design or preparation code.

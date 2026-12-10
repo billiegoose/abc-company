@@ -9,6 +9,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import recipes
+import nix_targets
+import tomllib
 
 
 BOARD = '''schema = 1
@@ -62,69 +64,49 @@ class RecipeTests(unittest.TestCase):
         self.write('tools/fpgatool/boards/basys3.toml', (ROOT/'boards/basys3.toml').read_text())
         self.write('tools/fpgatool/examples/example.py', 'raise RuntimeError("must never import during discovery")\n')
         self.write('docs/evidence.md', '# Historical evidence only\n')
-        self.target = 'tools/fpgatool/targets/example/target.toml'
+        self.target = 'tools/fpgatool/targets/example/target.nix'
+        self.projection = {}
         self.write(self.target, BOARD)
 
     def write(self, relative, content):
         path = self.workspace / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        if path.name == 'target.nix':
+            owner = 'fpgatool' if path.is_relative_to(self.workspace/'tools/fpgatool') else path.parents[2].name
+            key = f'{owner}/{path.parent.name}'
+            # The compact fixture syntax is test-only. Production accepts the
+            # evaluated dictionary, never reads a TOML target definition.
+            self.projection[key] = content
+            path.write_text('# synthetic Nix registration\n')
+        else:
+            path.write_text(content)
         return path
 
     def discover(self):
-        return recipes.discover_historical_recipes(self.workspace)
+        try:
+            raw = {key: tomllib.loads(value) for key, value in self.projection.items()}
+        except ValueError as exc:
+            raise recipes.RecipeError(f'target.nix fixture: {exc}') from exc
+        return nix_targets.validate_projection(self.workspace, raw)
 
     def rejected(self, content, match):
         self.write(self.target, content)
-        with self.assertRaisesRegex(recipes.RecipeError, match) as error:
+        with self.assertRaisesRegex(recipes.RecipeError, match):
             self.discover()
-        self.assertIn('target.toml', str(error.exception))
 
-    def test_discovery_is_sorted_and_automatic_for_both_roots(self):
-        self.write('tools/fpgatool/targets/capture/target.toml', SIM)
-        project = BOARD.replace('id = "fpgatool/example"', 'id = "new-project/other"')
-        self.write('projects/new-project/fpga-targets/other/target.toml', project)
-        self.write('projects/new-project/unrelated/target.toml', 'not valid toml')
-        self.write('tools/fpgatool/targets/README.md', 'not a target')
-        self.assertEqual(self.discover().names, ('fpgatool/capture', 'fpgatool/example', 'new-project/other'))
-        self.assertEqual(self.discover().resolve('new-project/other').owner, 'new-project')
-        self.assertEqual(self.discover().resolve('fpgatool/capture').kind, 'simulation')
-        self.assertIsNone(self.discover().resolve('fpgatool/capture').implementation)
-        self.assertEqual(self.discover().resolve('fpgatool/capture').physical_tests, ())
-
-    def test_typed_projection_discovery_is_data_only_and_fail_closed(self):
-        import json
-        import tomllib
-        path = self.workspace/self.target
-        module = path.with_name('target.nix')
-        projection = path.with_name('target.json')
-        data = tomllib.loads(BOARD)
-        path.unlink()
-        module.write_text('throw "discovery must not evaluate Nix"')
-        with self.assertRaises(recipes.RecipeError):
-            self.discover()
-        projection.write_text(json.dumps(data))
+    def test_projection_validation_for_both_roots(self):
+        self.write('tools/fpgatool/targets/capture/target.nix', SIM)
+        self.write('projects/new-project/fpga-targets/other/target.nix', BOARD.replace('id = "fpgatool/example"', 'id = "new-project/other"'))
+        self.write('tools/fpgatool/targets/unregistered/README.md', 'not a target')
         with mock.patch('subprocess.run') as execute:
-            recipe = self.discover().resolve('fpgatool/example')
-            self.assertEqual(recipe.path, projection)
+            registry = self.discover()
             execute.assert_not_called()
-        path.write_text(BOARD)
-        with self.assertRaisesRegex(recipes.RecipeError, 'ambiguous'):
-            self.discover()
-        path.unlink()
-        projection.write_text('{"schema":1,"schema":1}')
-        with self.assertRaisesRegex(recipes.RecipeError, 'duplicate projection field'):
-            self.discover()
-        projection.write_text(json.dumps({**data,'id':'fpgatool/other'}))
-        with self.assertRaisesRegex(recipes.RecipeError, 'id must match'):
-            self.discover()
-        projection.write_text(json.dumps(data))
-        module.unlink()
-        with self.assertRaisesRegex(recipes.RecipeError, 'target.nix'):
-            self.discover()
-        module.symlink_to(self.workspace/'tools/fpgatool/examples/example.py')
-        with self.assertRaisesRegex(recipes.RecipeError, 'target.nix'):
-            self.discover()
+        self.assertEqual(registry.names, ('fpgatool/capture', 'fpgatool/example', 'new-project/other'))
+        self.assertEqual(registry.resolve('new-project/other').owner, 'new-project')
+        capture = registry.resolve('fpgatool/capture')
+        self.assertEqual(capture.kind, 'simulation')
+        self.assertIsNone(capture.implementation)
+        self.assertEqual(capture.physical_tests, ())
 
     def test_versions_and_unknown_fields_at_every_level(self):
         for old, new in [('schema = 1', 'schema = 2'), ('schema = 1', 'schema = true'),
@@ -143,29 +125,23 @@ class RecipeTests(unittest.TestCase):
         self.rejected(BOARD.replace('fpgatool/example', '../example'), 'id must match')
         self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["legacy"]\nkind = "board"'))
         self.assertEqual(self.discover().resolve('legacy').id, 'fpgatool/example')
-        self.write('projects/fpgatool/fpga-targets/example/target.toml', BOARD)
-        with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID'):
-            self.discover()
-        (self.workspace/'projects/fpgatool/fpga-targets/example/target.toml').unlink()
-        (self.workspace/'projects/fpgatool/fpga-targets/example').rmdir()
-        self.write('tools/fpgatool/targets/capture/target.toml', SIM.replace('kind = "simulation"', 'aliases = ["legacy"]\nkind = "simulation"'))
+        self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', 'aliases = ["legacy"]\nkind = "simulation"'))
         with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
             self.discover()
 
-    def test_reject_missing_recipe_and_symlink_discovery(self):
-        directory = self.workspace/'tools/fpgatool/targets/incomplete'
-        directory.mkdir()
-        with self.assertRaisesRegex(recipes.RecipeError, 'target.toml'):
-            self.discover()
-        directory.rmdir()
-        directory.symlink_to(self.workspace/'tools/fpgatool/targets/example', target_is_directory=True)
-        with self.assertRaisesRegex(recipes.RecipeError, 'symlink'):
-            self.discover()
-        directory.unlink()
+    def test_reject_missing_registration_and_symlinks(self):
         path = self.workspace/self.target
-        path.rename(path.with_name('other.toml'))
-        path.symlink_to(path.with_name('other.toml'))
-        with self.assertRaisesRegex(recipes.RecipeError, 'non-symlink'):
+        original = path.with_name('other.nix')
+        path.rename(original)
+        with self.assertRaisesRegex(recipes.RecipeError, 'missing regular Nix registration'):
+            self.discover()
+        path.symlink_to(original)
+        with self.assertRaisesRegex(recipes.RecipeError, 'missing regular Nix registration'):
+            self.discover()
+        path.unlink()
+        original.rename(path)
+        self.write(str(path.parent.relative_to(self.workspace)/'historical-reference'), 'historical-only\n')
+        with self.assertRaisesRegex(recipes.RecipeError, 'historical target'):
             self.discover()
 
     def test_paths_are_existing_portable_and_confined(self):
@@ -255,7 +231,7 @@ class RecipeTests(unittest.TestCase):
         prepared = BOARD.replace('entry = "tools/fpgatool/examples/example.py"\ninputs = ["tools/fpgatool/examples"]',
             'inputs = ["tools/fpgatool/targets/example/prepare.py"]\n[design.prepare]\nscript = "tools/fpgatool/targets/example/prepare.py"\ngenerated_entry = "staged/example.py"')
         self.write(self.target, prepared)
-        self.write('tools/fpgatool/targets/capture/target.toml', SIM)
+        self.write('tools/fpgatool/targets/capture/target.nix', SIM)
         with mock.patch.object(subprocess, 'run') as run:
             registry = self.discover()
             self.assertFalse(marker.exists())
@@ -289,20 +265,21 @@ class RecipeTests(unittest.TestCase):
                 alias.unlink()
 
     def test_raster_requires_all_four_clock_roles_at_correct_frequencies(self):
-        recipe = recipes.discover_recipes().resolve('raster-engine')
-        original = recipe.path.with_name('target.toml').read_text()
+        import copy
+        registry, projection = nix_targets.discover(recipes.WORKSPACE)
+        recipe = registry.resolve('raster-engine')
         self.assertEqual(dict(recipe.acceptance.clocks), dict(recipes.RASTER_CLOCKS))
-        # Validate modified copies using the real workspace's source inputs,
-        # without changing the checked-in recipe or executing preparation.
         for role, mhz in recipes.RASTER_CLOCKS:
-            for replacement in ('', f'{role} = {mhz + 1}'):
+            for replacement in (None, mhz + 1):
                 with self.subTest(role=role, replacement=replacement):
-                    lines = original.splitlines()
-                    text = '\n'.join(replacement if line.startswith(role + ' =') else line for line in lines)
-                    path = self.write('raster-test.toml', text)
+                    raw = copy.deepcopy(projection[recipe.id])
+                    clocks = raw['acceptance']['clocks']
+                    if replacement is None:
+                        del clocks[role]
+                    else:
+                        clocks[role] = replacement
                     with self.assertRaisesRegex(recipes.RecipeError, 'JTAG DRCK 12 MHz'):
-                        recipes.read_recipe(path, recipes.WORKSPACE, 'raster-engine', 'runtime',
-                                            recipes.WORKSPACE/'projects/raster-engine')
+                        nix_targets.validate_projection(recipes.WORKSPACE, {recipe.id: raw})
 
     def test_kitchen_sink_cutover_resolves_one_canonical_recipe(self):
         registry = recipes.discover_recipes()
@@ -324,11 +301,11 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(self.discover().resolve('fpgatool/old').id, 'fpgatool/example')
         for alias in ('fpgatool/example', 'fpgatool/old'):
             with self.subTest(alias=alias):
-                self.write('tools/fpgatool/targets/capture/target.toml', SIM.replace('kind = "simulation"', f'aliases = ["{alias}"]\nkind = "simulation"'))
+                self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', f'aliases = ["{alias}"]\nkind = "simulation"'))
                 with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
                     self.discover()
         self.write(self.target, BOARD.replace('kind = "board"', 'aliases = ["fpgatool/capture"]\nkind = "board"'))
-        self.write('tools/fpgatool/targets/capture/target.toml', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
+        self.write('tools/fpgatool/targets/capture/target.nix', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
         with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
             self.discover()
         for invalid in ('fpgatool/example/extra', 'fpgatool/../example', 'fpgatool/'):

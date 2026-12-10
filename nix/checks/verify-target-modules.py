@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import sys
 import tempfile
-import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -17,64 +16,40 @@ import nix_targets
 from python_source_closure import discover
 
 
-def migrated_reference(raw):
-    raw = copy.deepcopy(raw)
-    if raw['id'] in ('fpgatool/blink', 'fpgatool/blink-vivado'):
-        entry = Path(raw['design']['entry'])
-        root = entry.parent
-        raw['design']['inputs'] = [
-            (root / name).as_posix() for name in discover(
-                WORKSPACE / root, entry.name, external=('pypeline', 'fractions'))]
-    if raw['id'] in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-monolithic'):
-        inputs = raw['design']['inputs']
-        index = inputs.index('tools/fpgatool/examples/hardware/uart.py')
-        inputs[index:index+1] = ['tools/fpgatool/examples/hardware/' + name + '.py'
-                                  for name in ('uart_mailbox', 'uart_rx', 'uart_tx')]
-    if raw['id'] == 'fpgatool/led-chaser':
-        raw['design'] = {'machine': 'user-io', 'inputs': [
-            'flake.nix', 'flake.lock', 'nix', 'tools/fpgatool/examples/hardware',
-            'tools/fpgatool/boards', 'tools/fpgatool/toolchain']}
-        raw['implementation']['synthesis'] = 'explicit-registers'
-        raw['qualification']['checks'] = ['user-io-linked']
-    return raw
-
-
 def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
     root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
-    path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.toml'
-    if path.with_suffix('.json').is_file():
-        path = path.with_suffix('.json')
+    path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.nix'
     return recipes.validate_recipe(data, path, workspace, owner, name, root)
 
 
 class TargetModules(unittest.TestCase):
-    def test_projection_matches_discovery(self):
-        registry = recipes.discover_historical_recipes(WORKSPACE)
+    def test_live_registration_coverage_and_validation(self):
+        from build_manifest import digest
+        paths = list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix'))
+        paths += list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix'))
+        expected_ids = set()
+        for path in paths:
+            owner = 'fpgatool' if path.is_relative_to(WORKSPACE / 'tools/fpgatool') else path.parents[2].name
+            expected_ids.add(f'{owner}/{path.parent.name}')
+        self.assertEqual(set(PROJECTION), expected_ids)
         with patch('subprocess.run') as execute:
+            registry = nix_targets.validate_projection(WORKSPACE, PROJECTION)
             for target_id, data in PROJECTION.items():
                 with self.subTest(target=target_id):
-                    historical = registry.resolve(target_id)
-                    raw = historical.path.read_text()
-                    reference = migrated_reference(json.loads(raw) if historical.path.suffix == '.json' else tomllib.loads(raw))
-                    expected = validate(reference, target_id)
-                    self.assertEqual(validate(data, target_id), expected)
-                    live = nix_targets.validate_projection(WORKSPACE, PROJECTION).resolve(target_id)
-                    self.assertEqual(replace(live, path=historical.path, projection_sha256=None), expected)
+                    live = registry.resolve(target_id)
+                    self.assertEqual(live, replace(validate(data, target_id), projection_sha256=digest(data)))
             execute.assert_not_called()
+        print(f'Validated {len(expected_ids)} live Nix registrations')
 
-    def test_exact_legacy_fields(self):
-        registry = recipes.discover_historical_recipes(WORKSPACE)
-        expected_ids = {recipe.id for recipe in registry.recipes}
-        self.assertEqual(set(PROJECTION), expected_ids,
-                         "Nix registry must cover every discovered target")
-        for recipe in registry.recipes:
-            with self.subTest(target=recipe.id):
-                # Typed registration work may supply a generated JSON reference.
-                raw = recipe.path.read_text()
-                legacy = json.loads(raw) if recipe.path.suffix == '.json' else tomllib.loads(raw)
-                self.assertEqual(PROJECTION[recipe.id], migrated_reference(legacy))
-        print(f"Historical fields plus enumerated implementation changes: {len(expected_ids)} targets")
+    def test_blink_exact_static_import_closure(self):
+        design = PROJECTION['fpgatool/blink']['design']
+        self.assertEqual(design, PROJECTION['fpgatool/blink-vivado']['design'])
+        entry = Path(design['entry'])
+        root = entry.parent
+        self.assertEqual(design['inputs'], [
+            (root / name).as_posix() for name in discover(
+                WORKSPACE / root, entry.name, external=('pypeline', 'fractions'))])
 
     def test_video_and_font_contracts(self):
         for mode, clocks in (("480p", {"board": 100.0}),

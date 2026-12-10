@@ -1,2 +1,2 @@
-# Live typed registration; target.toml is retained historical data.
+# Live typed target registration.
 import ../../../../nix/targets/fpgatool/parity.nix { mode = "auto"; backend = "fpgatool-vivado"; }

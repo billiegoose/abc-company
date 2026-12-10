@@ -1,36 +1,32 @@
-# Legacy TOML is the equivalence oracle, not a second maintained definition.
+# Check live typed target contracts and module composition.
 { lib, fpgaTargets ? import ../targets { lib = import ../lib { inherit lib; }; } }:
 let
   api = import ../lib { inherit lib; };
-  read = path: builtins.fromTOML (builtins.readFile path);
-  migrated = fpgaTargets;
-  blinkCurrent = blink // { design = import ../targets/fpgatool/blink-design.nix; };
-  blink = read ../../tools/fpgatool/targets/blink/target.toml;
-  sim = read ../../tools/fpgatool/targets/uart-text-capture/target.toml;
-  raster = read ../../projects/raster-engine/fpga-targets/runtime/target.toml;
+  registry = fpgaTargets;
+  blink = registry."fpgatool/blink";
+  sim = registry."fpgatool/uart-text-capture";
+  raster = registry."raster-engine/runtime";
   defaults = { board = lib.mkDefault "basys3"; kind = lib.mkDefault "board"; };
   clocks = { acceptance.clocks.board = 100.0; };
   specific = (removeAttrs blink [ "board" "kind" "schema" "acceptance" ]) // {
     acceptance = removeAttrs blink.acceptance [ "clocks" "max_hold_violations" "require_device_id" ];
   };
   modules = [ defaults clocks specific ];
-  registry = migrated;
   rejects = thunk: !(builtins.tryEval (builtins.deepSeq thunk true)).success;
   bad = module: rejects (api.evalTarget [ blink module ]);
   changed = attrs: api.evalTarget [ (blink // attrs) ];
 in
-# Full discovery equality is checked by verify-target-modules.py, including
-# any newly registered target. These independent fixtures exercise evaluation.
-# Blink now uses one exact, shared design closure rather than a directory
-# approximation. The Python projection check independently verifies imports.
-assert registry.${blink.id} == blinkCurrent;
-assert registry."fpgatool/blink-vivado".design == registry.${blink.id}.design;
-assert registry.${sim.id} == sim;
-assert registry.${raster.id} == raster;
-assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == migrated."fpgatool/kitchen-sink-composed";
-assert api.resolveTarget registry "kitchen-sink-demo" == migrated."fpgatool/kitchen-sink-composed";
+# Independent contract assertions, not duplicate target definitions.
+assert blink.design.entry == "tools/fpgatool/examples/blink.py";
+assert blink.acceptance.clocks.board == 100.0;
+assert blink.backend == "fpgatool-openxc7";
+assert registry."fpgatool/blink-vivado".design == blink.design;
+assert sim.kind == "simulation";
+assert raster.design.prepare.script == "projects/raster-engine/scripts/prepare_raster_engine.py";
+assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
+assert api.resolveTarget registry "kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
 assert !(registry ? "fpgatool/kitchen-sink-demo");
-assert migrated."fpgatool/kitchen-sink-monolithic".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
+assert registry."fpgatool/kitchen-sink-monolithic".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ sim.id ]; }) ] [ (sim // { aliases = [ blink.id ]; }) ] ]);
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ "fpgatool/old" ]; }) ] [ (sim // { aliases = [ "fpgatool/old" ]; }) ] ]);
 assert api.evalTarget modules == blink;
@@ -40,7 +36,7 @@ assert api.evalTarget [ { board = lib.mkDefault "other"; } blink ] == blink;
 assert builtins.toJSON (api.evalTarget modules) == builtins.toJSON (api.evalTarget (lib.reverseList modules));
 assert builtins.toJSON registry == builtins.toJSON (api.evalTargets (map (data: [ data ]) (lib.reverseList (builtins.attrValues registry))));
 assert api.resolveTarget registry "raster-engine" == raster;
-assert api.resolveTarget registry "fpgatool/blink" == blinkCurrent;
+assert api.resolveTarget registry "fpgatool/blink" == blink;
 assert rejects (api.resolveTarget registry "missing");
 assert (api.evalTarget [ (sim // { backend = "fpgatool-python"; }) ]).backend == "fpgatool-python";
 assert bad { extra = true; };

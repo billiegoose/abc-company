@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import hashlib
-import json
 from pathlib import Path, PurePosixPath
 import re
 import sys
@@ -304,36 +303,8 @@ def parse_physical(raw, board_config):
     return tests
 
 
-def read_recipe(path, workspace, owner, name, owner_root):
-    try:
-        return _read_recipe(path, workspace, owner, name, owner_root)
-    except (RecipeError, OSError, ValueError, RuntimeError) as exc:
-        raise RecipeError(f'{path}: {exc}') from exc
-
-
-def _read_recipe(path, workspace, owner, name, owner_root):
-    if path.is_symlink() or not path.is_file():
-        fail('target recipe must be a regular, non-symlink file')
-    if path.name == 'target.json':
-        module = path.with_name('target.nix')
-        if module.is_symlink() or not module.is_file():
-            fail('typed target projection requires a regular target.nix source')
-        def unique_pairs(pairs):
-            data = {}
-            for key, value in pairs:
-                if key in data:
-                    fail(f'duplicate projection field: {key}')
-                data[key] = value
-            return data
-        data = json.loads(path.read_text(), object_pairs_hook=unique_pairs)
-    else:
-        with path.open('rb') as stream:
-            data = tomllib.load(stream)
-    return _validate_recipe(data, path, workspace, owner, name, owner_root)
-
-
 def validate_recipe(data, path, workspace, owner, name, owner_root):
-    """Validate a decoded v1 recipe projection with the same gates as TOML.
+    """Validate a decoded v1 recipe projection against the shared semantic contract.
 
     The caller supplies the recipe's provenance path and expected owner/name,
     independently of the untrusted projection. No adapter is executed.
@@ -450,61 +421,6 @@ class Registry:
         fail(f'unknown target: {name}')
 
 
-def discover_historical_recipes(workspace=WORKSPACE):
-    """Read frozen data recipes for migration tests and historical interpretation only."""
-    workspace = Path(workspace).resolve()
-    tool = workspace / 'tools/fpgatool'
-    projects = workspace / 'projects'
-    roots = [('fpgatool', tool, tool / 'targets')]
-    if projects.is_symlink() or tool.resolve() != tool:
-        fail('discovery roots must not be symlinks')
-    if projects.is_dir():
-        for project in sorted(projects.iterdir()):
-            if project.name.startswith('.') or not project.is_dir():
-                continue
-            root = project / 'fpga-targets'
-            if root.exists() or root.is_symlink():
-                if project.is_symlink():
-                    fail(f'project discovery root is a symlink: {project}')
-                roots.append((project.name, project, root))
-    recipes = []
-    names = {}
-    for owner, owner_root, root in roots:
-        if root.is_symlink():
-            fail(f'target discovery root is a symlink: {root}')
-        if not root.exists():
-            continue
-        if not root.is_dir():
-            fail(f'target discovery root is not a directory: {root}')
-        for directory in sorted(root.iterdir()):
-            if directory.name.startswith('.'):
-                continue
-            if directory.is_symlink():
-                fail(f'symlink in target discovery root: {directory}')
-            if not directory.is_dir():
-                continue
-            # Retired recipes remain at their original provenance paths for historical replay.
-            # An explicit marker excludes them from current target selection, not from evidence retention.
-            retired = directory / 'historical-reference'
-            if retired.exists() or retired.is_symlink():
-                if retired.is_symlink() or not retired.is_file() or retired.read_text() != 'historical-only\n':
-                    fail(f'invalid historical target marker: {retired}')
-                continue
-            legacy = directory / 'target.toml'
-            projection = directory / 'target.json'
-            module = directory / 'target.nix'
-            typed = projection.exists() or projection.is_symlink()
-            if typed and (legacy.exists() or legacy.is_symlink()):
-                fail(f'ambiguous typed and legacy target definitions: {directory}')
-            recipe = read_recipe(projection if typed else legacy, workspace, owner, directory.name, owner_root)
-            for name in (recipe.id, *recipe.aliases):
-                if name in names:
-                    fail(f'duplicate target ID or alias {name!r}: {names[name]} and {recipe.path}')
-                names[name] = recipe.path
-            recipes.append(recipe)
-    return Registry(tuple(sorted(recipes, key=lambda recipe: recipe.id)))
-
-
 def discover_recipes(workspace=WORKSPACE):
     """Evaluate the explicit live Nix registry, with no data-recipe fallback."""
     from nix_targets import discover
@@ -522,7 +438,7 @@ def recipe_digest(recipe):
 def preparation_command(registry, selected, *, trusted, attempt):
     """Return argv only for an explicitly selected and caller-trusted recipe.
 
-    Trust is a runner decision, never a self-authorizing TOML field. The script
+    Trust is a runner decision, never a self-authorizing recipe field. The script
     is ordinary host Python, not sandboxed. Listing/validation cannot run it.
     """
     recipe = registry.resolve(selected)

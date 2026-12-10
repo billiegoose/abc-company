@@ -70,8 +70,6 @@ def source_scope(recipe):
                       root/'nix_targets.py'))
         if recipe.id == 'raster-engine/runtime':
             paths.append(recipe.path.with_name('module.nix'))
-    elif recipe.path.name == 'target.json':
-        paths.extend((recipe.path.with_name('target.nix'), WORKSPACE/'nix/targets/flash', WORKSPACE/'nix/modules/target.nix', WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock'))
     if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')
     if recipe.implementation and recipe.implementation.verify:

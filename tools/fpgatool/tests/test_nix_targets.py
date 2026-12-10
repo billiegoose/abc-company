@@ -106,14 +106,13 @@ class NixTargets(unittest.TestCase):
 
     def test_live_registry_is_independent_of_historical_data(self):
         import copy
-        with patch.object(recipes, 'discover_historical_recipes', side_effect=AssertionError('historical discovery invoked')):
-            registry, projection = nx.discover(recipes.WORKSPACE)
-            self.assertEqual(registry, self.registry)
-            raw = copy.deepcopy(projection[self.recipe.id])
-            raw['physical']['tests'][0]['expected'] += ' Reviewed change.'
-            updated = nx.validate_projection(recipes.WORKSPACE, {self.recipe.id: raw}).resolve(self.recipe.id)
-            self.assertNotEqual(recipes.recipe_digest(updated), recipes.recipe_digest(self.recipe))
-            self.assertNotEqual(updated.physical_tests, self.recipe.physical_tests)
+        registry, projection = nx.discover(recipes.WORKSPACE)
+        self.assertEqual(registry, self.registry)
+        raw = copy.deepcopy(projection[self.recipe.id])
+        raw['physical']['tests'][0]['expected'] += ' Reviewed change.'
+        updated = nx.validate_projection(recipes.WORKSPACE, {self.recipe.id: raw}).resolve(self.recipe.id)
+        self.assertNotEqual(recipes.recipe_digest(updated), recipes.recipe_digest(self.recipe))
+        self.assertNotEqual(updated.physical_tests, self.recipe.physical_tests)
         self.assertEqual(recipes.recipe_digest(self.recipe), nx.digest(projection[self.recipe.id]))
         for key in ('fpgatool/unknown', 'fpgatool/kitchen-sink-demo', '../blink', 'invalid'):
             bad = copy.deepcopy(projection[self.recipe.id])

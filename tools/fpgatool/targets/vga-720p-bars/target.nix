@@ -1,2 +1,2 @@
-# Live typed registration; target.toml is retained historical data.
+# Live typed target registration.
 import ../../../../nix/targets/fpgatool/vga-bars.nix { mode = "720p"; }
