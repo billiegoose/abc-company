@@ -23,6 +23,7 @@ class Lifecycle(unittest.TestCase):
         self.owner=sp.capacity_lease_path()/'owner.txt';self.owner.parent.mkdir(parents=True)
         self.owner.write_text(json.dumps({'workspace':str(self.workspace),'decision':'admitted'}))
         self.digest=r.sha(self.owner)
+        p=patch.object(r,'worktrees',return_value=[self.workspace]);p.start();self.addCleanup(p.stop)
 
     def make(self,name,days=0,**changes):
         directory=self.workspace/r.BUILD/'basys3'/name;directory.mkdir(parents=True)
@@ -161,7 +162,7 @@ class Lifecycle(unittest.TestCase):
             p=a/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
             record['artifacts'].append({'path':name,'bytes':p.stat().st_size,'sha256':r.sha(p)})
         manifest.write_text(json.dumps(record));receipt=r.compact(a)
-        self.assertEqual(receipt['schema'],2)
+        self.assertEqual(receipt['schema'],3)
         for name in ('synth.dcp','placed.dcp','pipelinec/top/top_abcdef.dcp','nix/pack/top.frames'):self.assertFalse((a/name).exists())
         for name in ('timing.rpt','external.dcp','vivado-inputs/hdl-0001.vhd','design.bit'):self.assertTrue((a/name).is_file())
 
@@ -211,6 +212,37 @@ class Lifecycle(unittest.TestCase):
             new=r.admit(self.workspace,digest,21_000_000_000)
         self.assertNotEqual(new,digest);self.assertEqual(r.sha(self.owner),new);record=r.read(self.owner);self.assertEqual(record['host_available_bytes'],44_000_000_000);self.assertEqual(record['decision'],'admitted')
         self.assertEqual(sp.build_reservation(self.workspace,new).peak_bytes,21_000_000_000)
+
+
+    def test_active_qualification_holds_retired_worktree_build(self):
+        a=self.make('retired',9,nix={'graph':{'map':{'output':'/nix/store/'+'a'*32+'-map'}}})
+        other=self.home/'active';other.mkdir();q=other/r.BUILD/'qualification/basys3/q/qualification.json';q.parent.mkdir(parents=True)
+        q.write_text(json.dumps({'build':{'manifest_location':str(a/'build-manifest.json')},'behavioral':{'status':'passed'}}))
+        with patch.object(r,'worktrees',return_value=[self.workspace,other]),patch.object(r,'retired_worktree',side_effect=ValueError('active owner')):
+            self.assertEqual(r.plan(self.workspace,pressure=True),[])
+            held,released=r.worktree_store_inventory(self.workspace,{})
+        self.assertIn('/nix/store/'+'a'*32+'-map',held);self.assertFalse(released)
+
+    def test_legacy_raster_generated_classification(self):
+        record={'options':{'backend':'raster-openxc7'}}
+        for name in ('pipelinec/top/fixed-coarse.il','pipelinec/top/fixed-route-input-unbuffered.json','pipelinec/top/fixed-60-routed.json','pipelinec/top/fixed-60.frames','pipelinec/foo/foo_12345678.json'):
+            self.assertTrue(r.producer_bulk_v3(record,name),name)
+        for name in ('pipelinec/top/fixed-60-timing.json','pipelinec/top/fixed-coarse.log','pipelinec/top/top.bit','pipelinec/foo/foo_12345678.vhd'):
+            self.assertFalse(r.producer_bulk_v3(record,name),name)
+
+
+    def test_healthy_preflight_runs_expired_retired_and_native_releases(self):
+        output='/nix/store/'+'a'*32+'-expired'
+        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}) as retired,patch.object(r,'worktree_store_inventory',return_value=(set(),{output})),patch.object(r,'native_store_reclaim',return_value={}) as native:
+            r.preflight(self.workspace,self.digest,1000000)
+        retired.assert_called_once_with(self.workspace,self.digest,pressure=False)
+        native.assert_called_once_with(self.workspace,self.digest,pressure=False)
+
+
+    def test_healthy_preflight_denies_native_deletion_for_unknown_inventory(self):
+        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}),patch.object(r,'worktree_store_inventory',side_effect=ValueError('missing receipt')),patch.object(r,'native_store_reclaim') as native:
+            result=r.preflight(self.workspace,self.digest,1000000)
+        self.assertEqual(result[-1],{'status':'held','reason':'missing receipt'});native.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

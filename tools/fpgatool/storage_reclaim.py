@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import uuid
 
 from storage_policy import (capacity_lease_path, load_policy, read_capacity_owner,
@@ -131,10 +132,20 @@ def producer_bulk(record,relative):
     return False
 
 
-def compact_rows(record,version=2):
-    return [row for row in record['artifacts'] if (bulk(row['path']) if version==1 else producer_bulk(record,row['path']))]
+def compact_rows(record,version=3):
+    return [row for row in record['artifacts'] if (bulk(row['path']) if version==1 else producer_bulk(record,row['path']) if version==2 else producer_bulk_v3(record,row['path']))]
 
-def qualification_holds(workspace):
+
+def producer_bulk_v3(record,relative):
+    if producer_bulk(record,relative):return True
+    backend=record.get('options',{}).get('backend')
+    if backend in ('raster-openxc7','fpgatool-openxc7'):
+        if re.fullmatch(r'pipelinec/top/(?:fixed-(?:coarse|padded|mapped|route-input|route-input-unbuffered)\.(?:json|il)|fixed-[0-9]+(?:-routed\.json|\.(?:fasm|frames)))',relative):return True
+        # PipelineC per-module synthesis output, not HDL, inputs or reports.
+        if re.fullmatch(r'pipelinec/(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_]+_[0-9a-f]{8}\.(?:json|il)',relative):return True
+    return False
+
+def local_qualification_holds(workspace):
     """Keep full evidence needed for live replay; retire only obsolete failures.
 
     Successful qualification records continue to require replay of the original
@@ -150,6 +161,19 @@ def qualification_holds(workspace):
             if not p.is_absolute():p=workspace/p
             terminal_failure=(record.get('finished_at') and behavior.get('status')=='failed' and record.get('physical',{}).get('status') in ('pending','not-applicable') and not any(row.get('status')=='passed' for row in record.get('physical',{}).get('tests',{}).values()))
             if not terminal_failure:held.add(p.resolve().parent)
+    return held
+
+
+def qualification_holds(workspace):
+    """All registered worktrees share qualification consumers.
+
+    A reference may point to another checkout. Never infer that an absent
+    local consumer makes a build disposable. Git inventory failure is fatal.
+    """
+    held=set()
+    for other in worktrees(workspace):
+        if not other.is_dir() or other.resolve()!=other:raise ValueError('unavailable registered qualification workspace')
+        held.update(local_qualification_holds(other))
     return held
 
 def plan(workspace, *, current=None, now=None, pressure=False):
@@ -211,8 +235,8 @@ def compact(directory, *, check=lambda: None):
     if record.get('artifact_inventory_error'):
         raise ValueError('incomplete artifact inventory')
     receipt = directory/'reclamation.json'
-    version=read(receipt).get('schema') if receipt.exists() else 2
-    if version not in (1,2):raise ValueError('unknown reclamation receipt version')
+    version=read(receipt).get('schema') if receipt.exists() else 3
+    if version not in (1,2,3):raise ValueError('unknown reclamation receipt version')
     rows=compact_rows(record,version)
     if not rows:raise ValueError('no classified generated artifacts; attempt remains held')
     identity = sha(manifest)
@@ -244,7 +268,10 @@ def compact(directory, *, check=lambda: None):
 def reclaim_attempts(workspace, owner, *, current=None, pressure=False):
     with ownership(workspace, owner) as digest:
         check=lambda:read_capacity_owner(digest)
-        result=[compact(p,check=check) for p in plan(workspace,current=current,pressure=pressure)]
+        def check_build(p):
+            check()
+            if p in qualification_holds(workspace):raise ValueError('qualification consumer holds implementation')
+        result=[compact(p,check=lambda:check_build(p)) for p in plan(workspace,current=current,pressure=pressure)]
         result.extend(compact_simulation(p,check=check) for p in simulation_cache_plan(workspace,pressure=pressure))
         return result
 
@@ -433,6 +460,7 @@ def clean_retired(workspace, owner, *, pressure=False):
                     if state.get('status')=='complete':continue
                 def check():
                     read_capacity_owner(owner);retired_worktree(other)
+                    if directory in qualification_holds(workspace):raise ValueError('qualification consumer holds implementation')
                 try:
                     result=compact(directory,check=check)
                 except ValueError as exc:
@@ -694,7 +722,7 @@ def ordinary_released_graph(directory):
     manifest=directory/'build-manifest.json'; receipt=directory/'reclamation.json'
     if not receipt.is_file() or receipt.is_symlink():return set()
     record=read(manifest); state=read(receipt)
-    if (state.get('schema') not in (1,2) or state.get('status')!='complete' or state.get('manifest_sha256')!=sha(manifest) or not attempt_key(record) or record.get('status')!='succeeded' or record.get('qualification',{}).get('physical')!='not-run'):
+    if (state.get('schema') not in (1,2,3) or state.get('status')!='complete' or state.get('manifest_sha256')!=sha(manifest) or not attempt_key(record) or record.get('status')!='succeeded' or record.get('qualification',{}).get('physical')!='not-run'):
         return set()
     rows=compact_rows(record,state['schema'])
     if state.get('removed')!=rows or not rows:return set()
@@ -741,6 +769,7 @@ def store_candidates(released, dead, held):
 def worktree_store_inventory(workspace,historical_refs,*,pressure=False):
     from nix_execution import store_path
     held=set();released=set()
+    holds=qualification_holds(workspace)
     for other in worktrees(workspace):
         eligible=(other==workspace)
         if not eligible:
@@ -748,10 +777,9 @@ def worktree_store_inventory(workspace,historical_refs,*,pressure=False):
             except (ValueError,OSError,subprocess.SubprocessError):pass
         direct_held,direct_released=direct_execution_inventory(other,eligible,pressure=pressure)
         held.update(direct_held);released.update(direct_released)
-        holds=qualification_holds(other)
         for manifest in (other/BUILD/'basys3').glob('*/build-manifest.json'):
             graph=read(manifest).get('nix',{}).get('graph',{})
-            released_here=historical_refs.get(str(manifest),set()) if eligible else set()
+            released_here=historical_refs.get(str(manifest),set()) if eligible and manifest.parent not in holds else set()
             if released_here:
                 archive=Path.home()/'.local/share/abc-company/fpga/evidence/nix/raster-runtime-61-e9393b9'
                 inv=read(archive/'inventory.json')
@@ -761,6 +789,7 @@ def worktree_store_inventory(workspace,historical_refs,*,pressure=False):
             if eligible and manifest.parent not in holds and not protected(other,manifest.parent):
                 released_here=released_here|ordinary_released_graph(manifest.parent)
                 released.update(released_here)
+            held.update(store_references(graph)-released_here)
             for row in graph.values():
                 if isinstance(row,dict) and 'output' in row:
                     output=store_path(row['output'])
@@ -858,6 +887,19 @@ def preflight(workspace,owner,peak):
     floor = load_policy()['minimum_host_free_bytes']
     raw,digest=read_capacity_owner(owner)
     result = reclaim_attempts(workspace,digest,pressure=free()-peak<floor)
+    # Expiry is independent of pressure. Only probe native deletion if the
+    # ordinary graph inventory contains a release not held by another consumer.
+    if free()-peak>=floor:
+        try:
+            result.append(clean_retired(workspace,digest,pressure=False))
+            held,released=worktree_store_inventory(workspace,{},pressure=False)
+            if released-held:
+                result.append(native_store_reclaim(workspace,digest,pressure=False))
+        except (ValueError,OSError,subprocess.SubprocessError) as exc:
+            require_no_unresolved_nix()
+            # Unknown evidence blocks deletion, not unrelated safe builds.
+            result.append({'status':'held','reason':str(exc)})
+            print('Routine reclamation held: '+str(exc),file=sys.stderr)
     if free()-peak<floor:
         blockers=[]
         for action in (lambda:clean_retired(workspace,digest,pressure=True),lambda:guest_maintenance(workspace,digest),lambda:native_store_reclaim(workspace,digest,pressure=True)):

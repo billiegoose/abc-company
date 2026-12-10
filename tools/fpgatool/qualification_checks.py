@@ -526,11 +526,12 @@ if __name__ == '__main__':
     recipe = discover_recipes().resolve('fpgatool/uart-text-capture')
     args = Namespace(source=str(recipe.entry), no_open=True, frames=4, cycles=100_000_000,
                      uart_file=str(recipe.qualification.fixtures[0]), uart_baud=115200, screenshot=None)
-    binary = compiled.build(recipe.entry, tool.ensure_pipelinec())
-    compiled.launch(binary, args, Path(sys.argv[2]))
-    control = Namespace(**vars(args))
-    control.uart_file = None
-    compiled.launch(binary, control, Path(sys.argv[2])/'control')
+    with compiled.operation() as admission:
+        binary = compiled.build(recipe.entry, compiled.pinned_pipelinec(), admission=admission)
+        compiled.launch(binary, args, Path(sys.argv[2]), admission=admission)
+        control = Namespace(**vars(args))
+        control.uart_file = None
+        compiled.launch(binary, control, Path(sys.argv[2])/'control', admission=admission)
 
     directory = Path(sys.argv[2])
     (directory/'pixel-check.json').write_text(json.dumps(capture_metrics(directory)))

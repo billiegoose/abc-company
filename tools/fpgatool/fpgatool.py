@@ -656,11 +656,11 @@ def cmd_sim(args: argparse.Namespace) -> None:
         raise FPGAToolError("sim expects a Pypeline .py design")
     if args.board != "basys3":
         raise FPGAToolError("VGA simulation currently supports the basys3 board")
-    pipelinec = ensure_pipelinec()
     if args.sim_backend == "hdl":
         from simulation.compiled import simulate
-        simulate(args, source, pipelinec)
+        simulate(args, source, None)
         return
+    pipelinec = ensure_pipelinec()
     if getattr(args, "uart_file", None):
         raise FPGAToolError("--uart-file requires the HDL simulation backend")
     compat = prepare_native_runtime(pipelinec)

@@ -1,4 +1,5 @@
 """Cached HDL compilation and live VGA playback; no Python gate simulation."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -7,6 +8,8 @@ import queue
 import re
 import shutil
 import socket
+import signal
+import uuid
 import subprocess
 import threading
 import time
@@ -120,7 +123,75 @@ int main(int argc,char** argv) {{
 '''
 
 
-def build(source, pipelinec):
+
+@contextmanager
+def operation(owner=None):
+    """One admitted producer boundary for compile and every capture consumer."""
+    import fpgatool as tool
+    from nix_execution import Admission, WRITE_MARGIN
+    from storage_policy import read_capacity_owner
+    from storage_reclaim import prepare_admission,reclaim_attempts
+    workspace=tool.ROOT.parent.parent
+    raw,digest=read_capacity_owner(owner)
+    peak=json.loads(raw)['peak_bytes']
+    digest=prepare_admission(workspace,digest,peak)
+    admission=Admission(workspace,digest,peak)
+    with admission.reservation.lock_scratch():
+        admission.begin()
+        admission.check(WRITE_MARGIN)
+        yield admission
+        admission.check()
+    reclaim_attempts(workspace,digest)
+
+
+def pinned_pipelinec():
+    import fpgatool as tool
+    pin=tool.lock_config()['pipelinec']
+    for path in (tool.ADJACENT_PIPELINEC_DIR,tool.PIPELINEC_DIR):
+        if tool.checkout_matches_pipelinec_pin(path,pin['repo'],pin['rev']):return path
+    raise tool.FPGAToolError('HDL simulation requires an already provisioned pinned PipelineC checkout')
+
+
+def monitored_native(argv, log, admission):
+    from bounded_podman import monitor_bounded_command
+    from nix_execution import WRITE_MARGIN
+    log.unlink(missing_ok=True)
+    result=monitor_bounded_command(argv,log,lambda:admission.check(WRITE_MARGIN),seconds=900,process_group=True)
+    result.check_returncode()
+
+
+def elaborate(source,pipelinec,out,admission):
+    from bounded_podman import BoundedWorkspace, COLLECTION_BYTES, monitor_bounded_command, machine
+    from nix_execution import provisioned_store, create_marker, verify_absent, guest_available, MARGIN, WRITE_MARGIN
+    from vivado_backend import remove_container
+    import fpgatool as tool
+    image,mount=provisioned_store()
+    bound,_=admission.cold_bound(mount)
+    admission.check(bound+COLLECTION_BYTES)
+    name='abc-hdl-sim-'+uuid.uuid4().hex
+    scratch=BoundedWorkspace(out,name)
+    log=out/'build.log';log.unlink(missing_ok=True)
+    container_out='/workspace/'+out.relative_to(tool.ROOT).as_posix()
+    cmd=['podman','run','--rm','--name',name,'--pull=never','--network=none','--restart=no','--timeout=900','--init','--log-driver=none','--read-only','--read-only-tmpfs=false','--memory=4g','--memory-swap=4g','--pids-limit=512','--cap-drop=SYS_ADMIN','--cap-drop=SYS_RESOURCE','--security-opt=no-new-privileges','-e','HOME=/tmp','-e','TMPDIR=/tmp','-v',tool.NIX_VOLUME+':/nix:rw,nocopy','-v',str(tool.ROOT)+':/workspace:ro','-v',str(pipelinec)+':/opt/PipelineC:ro','-w','/workspace',*scratch.mounts(container_out)]
+    for env in ELABORATION_ENV:
+        if env in os.environ:cmd.extend(['-e',env+'='+os.environ[env]])
+    cmd.extend([image,'nix','--extra-experimental-features','nix-command flakes','develop','--offline','--option','substitute','false','--option','builders','','path:/workspace/toolchain#simulation','--command','bash','/workspace/simulation/build-hdl.sh','/opt/PipelineC',tool.container_design_path(source),container_out])
+    def check():
+        admission.check(WRITE_MARGIN+COLLECTION_BYTES)
+    with scratch.session(log):
+        marker=create_marker(name,out,'hdl-simulation')
+        try:
+            result=monitor_bounded_command(cmd,log,check,seconds=910)
+            result.check_returncode()
+        finally:
+            remove_container(name);verify_absent(name)
+            machine('sync',timeout=30)
+            if guest_available('/var')<MARGIN:raise ValueError('guest storage reserve threatened')
+            admission.finish_writer()
+        admission.check(COLLECTION_BYTES);scratch.collect(log);admission.check()
+    marker.unlink()
+
+def build(source, pipelinec, *, admission):
     import fpgatool as tool
     verilator = tool.require_tool('verilator')
     tool.require_tool('make')
@@ -135,38 +206,27 @@ def build(source, pipelinec):
     if binary.is_file() and (out / 'ready').is_file():
         print('Using cached hardware simulation.', flush=True)
         return binary
-    tool.ensure_podman()
-    tool.ensure_nix_volume()
+    admission.check()
     out.mkdir(parents=True, exist_ok=True)
-    container_out = '/workspace/' + out.relative_to(tool.ROOT).as_posix()
-    log = out / 'build.log'
     print('Compiling the design’s VHDL for simulation (first run or changed design)...', flush=True)
-    container = tool.podman_base(pipelinec_dir=pipelinec)
-    for name in ELABORATION_ENV:
-        if name in os.environ:
-            container[-1:-1] = ['-e', f'{name}={os.environ[name]}']
-    cmd = container + [
-        'nix', '--extra-experimental-features', 'nix-command flakes',
-        'develop', 'path:/workspace/toolchain#simulation', '--command',
-        'bash', '/workspace/simulation/build-hdl.sh', '/opt/PipelineC',
-        tool.container_design_path(source), container_out]
     try:
-        tool.run(cmd, log_path=log)
+        elaborate(source,pipelinec,out,admission)
         driver = out / 'driver.cpp'
         driver.write_text(driver_source((out / 'top.v').read_text()))
         print('Building the fast simulator...', flush=True)
         # Rebuild from scratch after failure, avoiding a stale generated makefile.
         shutil.rmtree(out / 'obj', ignore_errors=True)
-        tool.run(compiler + ['--cc', '--exe', '--top-module', 'top', '--Mdir',
+        monitored_native(compiler + ['--cc', '--exe', '--top-module', 'top', '--Mdir',
                  str(out / 'obj'), '-Wno-fatal', '-O3', '-CFLAGS', '-O3 -std=c++14',
                  str(out / 'top.v'), str(driver),
                  str(tool.ROOT / 'simulation/vendor/vga-monitor-sim/vga_monitor.cpp')],
-                 log_path=out / 'verilator.log')
-        tool.run(['make', '-C', str(out / 'obj'), '-f', 'Vtop.mk', '-j',
-                  str(min(os.cpu_count() or 2, 4))], log_path=out / 'make.log')
+                 out / 'verilator.log',admission)
+        monitored_native(['make', '-C', str(out / 'obj'), '-f', 'Vtop.mk', '-j',
+                  str(min(os.cpu_count() or 2, 4))], out / 'make.log',admission)
     except (subprocess.CalledProcessError, ValueError) as exc:
         detail = str(exc) if isinstance(exc, ValueError) else 'Hardware simulation compilation failed'
         raise tool.FPGAToolError(f'{detail}; see build.log, verilator.log and make.log in {out}. For native simulation use --sim-backend python') from exc
+    admission.check()
     (out / 'ready').write_text(key + '\n')
     return binary
 
@@ -212,8 +272,18 @@ def stop(process):
             process.wait()
 
 
-def launch(binary, args, out):
+def launch(binary, args, out, *, admission):
     import fpgatool as tool
+    from nix_execution import WRITE_MARGIN
+    def check():
+        admission.check(WRITE_MARGIN)
+        for path in (out/'receiver.log',out/'viewer.log'):
+            if path.exists() and path.stat().st_size>16*1024**2:raise ValueError('simulation diagnostic log exceeds bound')
+    def save(frame,path):
+        path=Path(path).resolve()
+        admission.reservation.check_scratch(path.parent,frame.width*frame.height*4+65536)
+        check();frame.save(path);check()
+    check()
     ffplay = None if args.no_open else tool.require_tool('ffplay')
     out.mkdir(parents=True, exist_ok=True)
     for path in [out / 'frame.png', out / 'capture.json', *out.glob('frame-[0-9][0-9][0-9][0-9].png')]:
@@ -240,6 +310,7 @@ def launch(binary, args, out):
         env.pop('FPGATOOL_SIM_UART_BAUD', None)
     simulator = viewer = connection = None
     last = None
+    completed=False
     count = 0
     start = time.monotonic()
     frames = queue.Queue(maxsize=2)
@@ -250,6 +321,7 @@ def launch(binary, args, out):
             simulator = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=log)
             deadline = time.monotonic() + 10
             while connection is None:
+                check()
                 try:
                     connection = socket.create_connection(('127.0.0.1', port), timeout=.2)
                     connection.settimeout(None)
@@ -263,8 +335,11 @@ def launch(binary, args, out):
                     '-probesize', '32', '-analyzeduration', '0', '-window_title', f'fpgatool VGA — {Path(args.source).stem}',
                     '-f', 'image2pipe', '-vcodec', 'ppm', '-framerate', '60', '-i', 'pipe:0'],
                     stdin=subprocess.PIPE, stdout=vlog, stderr=vlog)
+                os.set_blocking(viewer.stdin.fileno(),False)
             last_received = time.monotonic()
             while limit is None or count < limit:
+                check()
+                if time.monotonic()-start>1800:raise ValueError('simulation deadline exceeded')
                 if viewer and viewer.poll() is not None:
                     if count == 0:
                         raise tool.FPGAToolError(f'VGA viewer exited before displaying a frame; see {out / "viewer.log"}')
@@ -285,14 +360,23 @@ def launch(binary, args, out):
                 last_received = time.monotonic()
                 if viewer:
                     try:
-                        viewer.stdin.write(ppm)
-                        viewer.stdin.flush()
+                        import select
+                        remaining=memoryview(ppm)
+                        while remaining:
+                            check()
+                            if viewer.poll() is not None:raise BrokenPipeError()
+                            if time.monotonic()-start>1800:raise ValueError('simulation deadline exceeded')
+                            if not select.select([], [viewer.stdin], [], .1)[1]:continue
+                            try:n=os.write(viewer.stdin.fileno(),remaining[:65536])
+                            except BlockingIOError:continue
+                            remaining=remaining[n:]
                     except BrokenPipeError:
                         break
                 if args.no_open:
-                    last.save(out / f'frame-{count:04d}.png')
+                    save(last,out / f'frame-{count:04d}.png')
                 if count == 1:
                     print(f'VGA locked: {last.width} × {last.height}', flush=True)
+            completed=True
     finally:
         cancelled.set()
         stop(simulator)
@@ -314,10 +398,10 @@ def launch(binary, args, out):
             except OSError:
                 pass
             connection.close()
-        if last:
-            last.save(out / 'frame.png')
+        if completed and last:
+            save(last,out / 'frame.png')
             if args.screenshot:
-                last.save(Path(args.screenshot).expanduser().resolve())
+                save(last,Path(args.screenshot).expanduser().resolve())
             (out / 'capture.json').write_text(json.dumps(dict(
                 backend='hdl', width=last.width, height=last.height, frames=count,
                 elapsed_seconds=time.monotonic() - start), indent=2) + '\n')
@@ -331,19 +415,8 @@ def simulate(args, source, pipelinec):
     if not args.no_open:
         tool.require_tool('ffplay')
     try:
-        from storage_policy import build_reservation,read_capacity_owner
-        from storage_reclaim import prepare_admission,reclaim_attempts
-        import json
-        workspace=tool.ROOT.parent.parent
-        raw,owner=read_capacity_owner(getattr(args,'capacity_owner_sha256',None))
-        peak=json.loads(raw)['peak_bytes']
-        owner=prepare_admission(workspace,owner,peak)
-        reservation=build_reservation(workspace,owner)
-        with reservation.lock_scratch():
-            reservation.check_scratch(tool.ROOT,0)
-            binary = build(source, pipelinec)
-            launch(binary, args, tool.build_dir(args.board, source) / 'sim')
-            reservation.check_scratch(tool.ROOT,0)
-        reclaim_attempts(workspace,owner)
+        with operation(getattr(args,'capacity_owner_sha256',None)) as admission:
+            binary=build(source,pipelinec or pinned_pipelinec(),admission=admission)
+            launch(binary,args,tool.build_dir(args.board,source)/'sim',admission=admission)
     except (OSError,ValueError) as exc:
         raise tool.FPGAToolError(str(exc)) from exc

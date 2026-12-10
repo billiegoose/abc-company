@@ -9,6 +9,32 @@ from simulation.compiled import cache_key, driver_source, read_stream
 
 
 class CompiledSimTests(unittest.TestCase):
+    def test_native_monitor_stops_on_reserve_exhaustion(self):
+        import sys,time
+        from bounded_podman import monitor_bounded_command
+        with tempfile.TemporaryDirectory() as tmp:
+            checks=[]
+            def check():
+                checks.append(1)
+                if len(checks)>1:raise ValueError('reserve exhausted')
+            start=time.monotonic()
+            with self.assertRaisesRegex(ValueError,'reserve exhausted'):
+                monitor_bounded_command([sys.executable,'-c','import time; time.sleep(60)'],Path(tmp)/'log',check,seconds=20,process_group=True)
+            self.assertLess(time.monotonic()-start,5)
+
+    def test_native_monitor_interrupts_process_group(self):
+        import sys
+        from bounded_podman import monitor_bounded_command
+        with tempfile.TemporaryDirectory() as tmp:
+            def check():raise KeyboardInterrupt
+            with self.assertRaises(KeyboardInterrupt):
+                monitor_bounded_command([sys.executable,'-c','import time; time.sleep(60)'],Path(tmp)/'log',check,seconds=20,process_group=True)
+
+    def test_direct_compilation_and_capture_require_admission(self):
+        from simulation import compiled
+        with self.assertRaises(TypeError):compiled.build(None,None)
+        with self.assertRaises(TypeError):compiled.launch(None,None,None)
+
     def test_ppm_reader_handles_fragmented_frames_and_eof(self):
         reader, writer = socket.socketpair()
         frames = queue.Queue()
