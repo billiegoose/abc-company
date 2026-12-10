@@ -18,9 +18,9 @@ the queue. After a stale or retired checkout response, invoke checkout again
 for a fresh request. Checkout does not run a programmer. The holder still
 needs independent operator permission for any persistent effects. Configuration
 flash programming, user-data writes, filesystem updates and index formatting
-retain their existing explicit commands and options. Qualification still requires
-its authorized plan, `--authorize-physical`, exact firmware review and separate
-flash-register authorization where specified by that plan.
+retain their existing explicit commands and options. Physical qualification requires explicit permission to load the bitstream and
+separate permission for any persistent effects. The observation recorder does
+not access hardware and needs no additional authorization.
 
 ## PGC adapter contract
 
@@ -60,7 +60,7 @@ subprocess arguments, logs, model-visible results and screenshots.
 | Asgard live Basys 3 runner | One admission covers volatile loading and the UART session. The 600-second budget includes cleanup. |
 | UART test stimulus (`scripts/send_uart.py`) and Raster UART fault capture (`fpga/debug.py`) | Admission precedes UART open and configuration. The sender bounds writes and drain with one worker. The capture bounds reads and restores terminal settings before closing. |
 | Raster editor asset publication | A single admission surrounds device detection, mailbox access and any explicitly authorized cold restart. |
-| `qualify-physical` | `qualification_physical.board_lease` takes the shared reservation for the authorized batch. In a camera batch, the programmer and Board captures use separate broker operations under the same checkout and compatibility lock. Shared physical adapters also guard direct use. |
+| `qualify-physical` | Acquires the shared reservation for volatile configuration and automated board checks. Human observations are recorded separately with `qualify-observe`, which does not access hardware. |
 | Build, simulation, software qualification and qualification evidence review | No board access or lease. |
 
 This is a cooperative boundary for the supported workspace commands and shared
