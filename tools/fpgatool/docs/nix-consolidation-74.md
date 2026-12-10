@@ -1,4 +1,4 @@
-# Task #74 — consolidation checkpoint (qualification blocked)
+# Task #74 — consolidation checkpoint and qualification evidence
 
 Baseline: merged dependency revision `029480487026775b754a8379cc1861f0427135ae`.
 This is a partial implementation checkpoint, not definitive qualification or
@@ -32,8 +32,8 @@ tests. The UART historical comparison includes 145,813 production cycles
 with zero mismatches, plus false starts, framing errors, contention, rollover
 and the 1289-cycle pixel-clock mailbox divisor. Offline all-system flake
 evaluation passed; that is not synthesis, route, packing or physical evidence.
-No new physical access, destructive flash operation, baseline promotion,
-compiler pin change, timing-model change or store cleanup was performed.
+No destructive flash operation, baseline promotion, compiler pin change,
+timing-model change or Nix store garbage collection was performed.
 
 Verified without changing the retained artifacts: eight definitive bitstream
 hashes, 1072 raster protected inventory files, 63 composed software files,
@@ -48,19 +48,90 @@ to a new artifact. Raster #61 candidate
 `1c16123ea62971b18fa535c4007809181d9fe00f45d24d315c06e707347a6b72`
 also remains physically pending; the original production bitstream is retained.
 
-Fresh build admission failed before realization with `Podman API is not the
-running rootless local machine`. Host available storage was approximately
-25.2 GB, only 5.2 GB above the 20 GB reserve. The previously measured raster
-cold realization requires approximately 11.92 GB growth, excluding any extra
-headroom required by the current hard quota. No cold or warm timing/reuse
-benchmark is claimed for this revision. Do not bypass the adapter, provision
-a new VM, or delete protected evidence to fit the build.
+### Realized implementation and supervised qualification
+
+After operator-authorized cache cleanup (9,638,428,672 bytes reclaimed from
+npm and uv), the existing rootless Podman machine was started. The existing
+Nix store was retained. The guest hard quota was increased with operator
+authorization to 39,968,030,720 bytes; the 20 GB host reserve was unchanged.
+Missing NARs were verified by size and hash on import. A mapped UART register
+name collision was corrected without weakening the register audit.
+
+| Realization | Result |
+| --- | --- |
+| UART mapped ABI and video HDL checks | Passed |
+| User-I/O check | Passed |
+| OpenXC7 Blink | Packed successfully |
+| Composed bars and black | Routed, accepted and packed |
+| Composed behavioral proof | Passed |
+| Raster runtime | Cold implementation and warm canonical export passed |
+| Raster native font and scene tests | 12 passed |
+| Raster exact HDL replay | Incomplete: simulator compilation exceeded the 1800 s command timeout |
+| Fresh private Vivado representative build | Not performed; existing 2024.2 image confirmed present |
+
+The composed bars bitstream `1bedfdc8543768b1e82ecbca94bae87f5d64237dfd2c1ca12463f08f8037f539`
+was built at `4f7fe1b6a5ea988df758b2b194336d72f7f87b20` and its software
+qualification independently replayed. Modeled system/pixel clocks were
+202.388/191.388 MHz, with zero hold violations, 682 LUTs and 598 FFs.
+The black configuration was separately accepted and packed; full bitstream
+SHA-256 `bff3ce297d57eedc500747ea493c80683c6a03de0f99e075a9ab67dda3922eec`.
+These are modeled OpenXC7 results, not vendor signoff.
+
+Under APPLEPIE authorization the exact bars bitstream was loaded into
+volatile SRAM, device and DONE verified, and the UART returned the exact
+six stimulus bytes (`414e414e4121`) at 115200 baud, 8-N-1. The operator
+confirmed all nine manual observations covering switches, LEDs, display,
+buttons, video, mouse motion and clicks. All three physical test groups
+passed. This is a separate supervised record, not a fabricated interactive
+CLI qualification receipt. Original production raster SHA-256
+`de4af5aec4acc95be1b27c010c3532db666c79c3bbbf102c78301ecc566fd1c2`
+was restored, DONE verified. The operator reported a blank display both before
+and after the test. Raster display functionality and quad-enable register
+state were not independently verified. No asset writes or erases were
+performed; check-in was requested with no unresolved operation.
+
+The raster runtime artifact SHA-256
+`bb13510274b1db747a23a21d26d683cf2d15269746abda98d48970c5b7edcec0`
+was reproduced across cold implementation and canonical warm export.
+Compared with the protected #61 artifact, the mapped and routed netlists,
+FASM, packed frames and configuration digest
+`b8669dedf7e3bc46c0b68fe098f860e2e6f821501eff8c7e3a3e0c17cfc7ac75`
+are identical. Exactly five header bytes differ; all 2,191,960 configuration
+bytes agree. Modeled pixel/renderer clocks 171.438/76.505 MHz, zero hold
+violations, 9144 LUTs, 8932 FFs, 44 BRAM18 equivalents, zero DSPs.
+This establishes configuration reproducibility, not a new behavioral or
+physical pass. Both diagnostic packet-specific native tests also passed.
+
+Protected roots below `$HOME/.local/share/abc-company/fpga/evidence/`:
+
+| Root | Files | Inventory SHA-256 |
+| --- | ---: | --- |
+| kitchen-sink-composed-74-4f7fe1b | 64 | `ad4b587d17c48b17d35a8fd213c3b31aaf461fd3d1501aa99d25670b2873543e` |
+| kitchen-sink-composed-74-physical-4f7fe1b | 7 | `9bb330e8ad60bc77fc70fb2908385df58cc0f6e43023bcb057bea1b39032e001` |
+| raster-runtime-74-2327966 | 1060 | `ffdba74af28c116da5db061a220538ac052f79c0cb8c07f9b93be593eda7f862` |
+
+Supervised physical record SHA-256:
+`4d66f8e65b42e869cca6cf46f45cb45cef491f2f646c69979544b20a7832fa09`.
+Composed software qualification SHA-256:
+`326c97afe19becb3af9d279705c7492d389573fd05dcd91a1325a733b9df38aa`.
+The standalone shared user-I/O binding experiment was evaluated but never
+realized or cut over. Commit `2327966` was explicitly reverted by `171f832`,
+restoring the exact physically qualified source tree before this documentation
+update. The raster evidence retains its actual build revision, not a rewritten
+identity. No new standalone target or parallel binding implementation remains.
+
+Remaining host free space measured 22,522,621,952 bytes after evidence
+protection, only 2,522,621,952 bytes above reserve. The current guest quota
+and measured cold writer bounds are incompatible with another cold build.
+Do not bypass admission, delete protected evidence, or infer physical passes
+from an unchanged implementation. No definitive baseline promotion, complete
+cold/warm/replacement timing benchmark, or fresh private Vivado pass is claimed.
 
 ## Remaining duplication and retirement conditions
 
 | Area | Remaining implementation | Retirement gate |
 | --- | --- | --- |
-| UART | Historical UART, raster diagnostics and scene diagnostics; registered transport and queued policy have intentionally distinct handoff contracts | Migrate active raster diagnostic consumers with explicit divisor; native packet, generated HDL, timing, byte identity or authorized physical requalification; keep frozen T25 oracle |
+| UART | Historical UART for the frozen comparison; registered transport and queued policy have intentionally distinct handoff contracts | Complete raster exact HDL replay; inventory remaining historical consumers, retain frozen T25 oracle; do not erase distinct protocols |
 | User I/O | Pypeline button/chaser/scan and Verilog button/chaser/scan; Pypeline pressed/released/repeat has additional behavior used by flash and raster consumers | Preserve all distinct event contracts, compare actual generated cycles and mapped CDC, then qualify shared source; retain independent test oracle |
 | VGA/mouse | Legacy board wrappers, shared generator/cursor functions, and platform wrapper; separate video-machine integration adapter | Preserve alternate modes, lock release, pixel enable, open-drain PS/2 and frame alignment; qualify mapped and routed outputs before deleting wrappers |
 | Build | Legacy execution for most named targets, generic Nix stages, private Vivado adapter, component linker and specialized video/kitchen-sink integration | Route each remaining target through equivalent stage ABI and verify acceptance, parity, destructive flash boundaries, CLI and simulation behavior before retiring old execution |
@@ -73,33 +144,21 @@ physical preservation is not claimed.
 
 ## Resume and rollback
 
-Establish the authorized running rootless Podman connection, measure the
-complete host/guest inventory and enforce a matching capacity lease. Realize
-UART mapped ABI and video HDL checks, current composed bars and black route/
-accept/pack, representative OpenXC7 and private Vivado builds, then raster
-production replay. Verify unchanged component identities and measure cold,
-warm and replacement cases within the admitted quota. Acquire explicit
-physical authorization and the board lease only after the exact candidate
-passes its software gates. Record echo, controls, video/mouse, raster display
-and separately authorized asset replacement as applicable; restore the
-qualified board configuration, protect exact evidence and promote only after
-all applicable requirements pass. Never infer success from older evidence.
+Resume with a new measured capacity admission. The existing Podman machine
+and private Vivado image can be reused. First complete exact raster HDL replay,
+then representative private Vivado realization and the remaining actual source
+retirement gates. The current composed physical observations are scoped to the
+exact recorded artifact. Re-run affected checks after each integration change;
+require fresh physical authorization for changed configuration or any flash
+asset replacement. Preserve the current and historical evidence and keep the
+20 GB host reserve. Compare component receipts for reuse and measure bounded
+cold/warm/replacement cases before claiming a performance improvement.
 Rollback by selecting the recorded source revision and protected bitstream
 under the normal authorization procedure; no in-place evidence rewrite.
 
 ## Measured source inventory
 
 Tracked files under `nix`, `tools/fpgatool`, and `projects/raster-engine`;
-physical lines including blanks and comments. Hardware covers HDL/Pypeline and
-machine contracts; tests are classified first; build counts include recipe data
-and scripts but exclude raster experiments. Documentation includes this table.
-
-| Category | Files before | Files after | Lines before | Lines after | Delta |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Build and supporting code/data | 270 | 290 | 48125 | 48125 | +0 |
-| Documentation | 47 | 48 | 7535 | 7655 | +120 |
-| Hardware | 228 | 230 | 34407 | 34509 | +102 |
-| Tests | 178 | 179 | 22776 | 22865 | +89 |
-
-The increase in hardware lines reflects the retained historical UART plus the
-new shared mechanism. No net source reduction is claimed.
+physical lines including comments and blanks. The inventory excludes ignored
+build artifacts. Net tracked source change includes the retained historical
+implementations; no net reduction or complete retirement is claimed.
