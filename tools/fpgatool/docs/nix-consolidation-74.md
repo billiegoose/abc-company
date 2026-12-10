@@ -162,3 +162,58 @@ Tracked files under `nix`, `tools/fpgatool`, and `projects/raster-engine`;
 physical lines including comments and blanks. The inventory excludes ignored
 build artifacts. Net tracked source change includes the retained historical
 implementations; no net reduction or complete retirement is claimed.
+
+
+Measured against merged main `46cb708`, at task commit `25043ea` (before
+this documentation update), using `git diff --no-renames --numstat`:
+
+| Category | Changed files | Added lines | Removed lines | Net |
+|---|---:|---:|---:|---:|
+| Hardware implementation | 9 | 310 | 194 | +116 |
+| Tooling/configuration | 39 | 373 | 234 | +139 |
+| Tests/checks | 10 | 123 | 35 | +88 |
+| Documentation | 2 | 185 | 6 | +179 |
+| Total | 60 | 991 | 469 | +522 |
+
+The only deleted tracked file in this scope is
+`nix/packages/video-mouse-component.py`. Against the original task baseline
+`029480487026775b754a8379cc1861f0427135ae`, the net increases are 116 hardware,
+1259 tooling, 375 tests and -60 documentation lines; that comparison also
+includes intervening main-branch changes and is not attributed solely to #74.
+
+### Standalone user-I/O consolidation after #76
+
+The maintained `fpgatool/led-chaser` recipe now consumes the exact OOC user-I/O
+component also linked into the kitchen sink. Both public engine selections
+dispatch through the linked Nix machine adapter. The historical native entry
+remains an explicit direct-source/reference path, not the named implementation.
+All 27 registry entries match their historical fields plus enumerated migrations.
+The standalone map, route, acceptance, pack and retained behavioral proof
+passed end-to-end named software qualification at `9a0c8aa`. Modeled system
+clock 205.4653778076172 MHz against 100 MHz, zero hold violations; 1536 reference
+vectors and production debounce/pin checks bind to the shared component.
+Exact standalone bitstream SHA-256:
+`3b58b1b928f1d04d02b1cb2df7eeec5730a46475e7f86ef219d6f3bc60475343`.
+Build manifest SHA-256:
+`4f71ab0d1066b1fb5cb92d4b1b67961561ebf665ee4105e10b7b3d4b5c9ebde1`.
+Software qualification SHA-256:
+`66d7c4f0548e83b2f3de72d6f437206f7f74f2507906433b9cd462e30dedaa54`.
+Physical observation of this standalone configuration remains pending.
+
+The shared binding refactor rebuilt composed bars and its behavioral proof.
+Mapped netlist, routed netlist, FASM and configuration frames are byte-identical
+with the physically reviewed composed artifact. The full file SHA changes
+from `1bedfdc8543768b1e82ecbca94bae87f5d64237dfd2c1ca12463f08f8037f539`
+to `bd8576b2acc6cace3da055b96b4a185793671fa43709ddf1afb8ba456fe025ec`;
+only the date/time header differs. All 2191964 bytes beginning with the sync
+word match (SHA-256 `12c474b1a4f52af2523ef044f79ec1d0d44f0638eb28e6eb24804a60c3612e44`).
+The previous physical receipt is not rewritten or reassigned to the new file.
+Deterministic serialization is deferred to a separate task per operator.
+
+Current host capacity is approximately 44.6 GB free. The raster profile is
+still gated on enforced guest quota headroom; host space alone is insufficient.
+Routine reclamation also holds on a historical fault-injection directory
+without attempt.json. No quota guard was bypassed and no protected evidence
+was removed. Fresh private Vivado, exact raster HDL qualification, and standalone
+physical observation remain outstanding. The Blink camera host regression
+requires Pillow, absent from the current Python environment.
