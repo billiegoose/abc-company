@@ -5,13 +5,14 @@ let
   t = import ../modules/hardware-types.nix { inherit lib; };
   inherit (t) types required fields;
   definitions = import ../hardware/video/components.nix;
-  platform = (import ../hardware/basys3/machine.nix { inherit lib; }).platform;
+  boards = import ../boards.nix { inherit lib; };
   generation = (import ../hardware/basys3/clock-generation.nix).generated.pixel;
   endpoint = instance: port: { inherit instance port; };
   fieldsToLink = [ "x" "y" "active" "r" "g" "b" "hs" "vs" ];
   authored = generator: {
     components = { generator = definitions.${generator}; mouse = definitions.mouse; };
     inherit generator;
+    board = "basys3";
     backend = "openxc7";
     pixel = { owner = "platform"; source = generation.source; inherit (generation) rateHz stages lockRelease; };
     lockBehavior = "pause-state-release-ps2-v1";
@@ -29,6 +30,7 @@ let
   schema = { ... }: {
     imports = [ ../modules/component.nix ];
     options = {
+      board = required (types.enum (builtins.attrNames boards));
       generator = required (types.enum [ "bars" "black" ]);
       backend = required t.backend;
       pixel = required (fields { owner = t.name; source = t.name; rateHz = t.positive;
@@ -46,13 +48,15 @@ let
   evalVideo = modules: let
     cfg = resolve modules;
     expected = resolve [ (authored cfg.generator) ];
-    plan = cfg // { version = 1; profile = "video-1080p-v1"; inherit platform;
+    platform = ((import ../lib/boards.nix { inherit lib; }).machineBoard boards.${cfg.board}).platform;
+    plan = (removeAttrs cfg [ "board" ]) // { version = 1; profile = "video-1080p-v1"; inherit platform;
       domains = { sys_clk = { rateHz = 100000000; owner = "platform-oscillator"; }; pixel = { rateHz = 148500000; owner = "platform-mmcm-chain"; }; };
       cdc = { lock = "asynchronous-assert-two-edge-release"; ps2 = "two-stage-synchronizers-in-mouse"; pixelData = "none-single-domain"; };
       timing = { width = 1920; height = 1080; totalWidth = 2200; totalHeight = 1125; pixelHz = 148500000; };
       alignment = { generatorCycles = 1; overlayCycles = 3; unit = "enabled-pixel-edge"; };
     };
-  in assert require (cfg.backend == expected.backend) "unsupported backend";
+  in assert require (cfg.board == expected.board) "unsupported video board";
+     assert require (cfg.backend == expected.backend) "unsupported backend";
      assert require (cfg.pixel == expected.pixel && cfg.lockBehavior == expected.lockBehavior) "unsupported clock generation or lock contract";
      assert require (cfg.instances == expected.instances) "unsupported domain or instance binding (no direct CDC)";
      assert require (cfg.components == expected.components) "incompatible versioned component interface, clock, view, or latency";

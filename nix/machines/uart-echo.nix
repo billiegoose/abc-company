@@ -5,6 +5,7 @@ let
   endpoint = instance: port: { inherit instance port; };
   link = a: p: b: q: { from = endpoint a p; to = endpoint b q; };
   wiring = {
+    board = "basys3";
     backend = "openxc7";
     inherit components;
     instances = lib.mapAttrs (component: _: { inherit component; view = "pypeline"; clocks.sys_clk = "sys_clk"; }) components;
@@ -19,5 +20,5 @@ let
     };
     qualification = [ "uart.echo-bytes" ];
   };
-  modules = [ ../hardware/basys3/machine.nix wiring ];
+  modules = [ wiring ];
 in { inherit modules; plan = evalMachine modules; }

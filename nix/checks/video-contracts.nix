@@ -9,6 +9,7 @@ let
     bars = admit authored;
     black = admit (video.authored "black");
     equivalent = video.evalVideo [ authored ] == video.plans.bars;
+    unknownBoard = reject { board = "unknown"; };
     wrongClock = reject { pixel.rateHz = 100000000; };
     falseClockOwner = reject { pixel.owner = "generator"; };
     crossDomain = reject { instances.mouse.domain = "sys_clk"; };

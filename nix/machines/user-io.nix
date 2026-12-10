@@ -9,6 +9,7 @@ let
   pins = prefix: n: builtins.genList (i: "${prefix}${toString i}") n;
   controls = { left = "BTNL"; right = "BTNR"; up = "BTNU"; down = "BTND"; center = "BTNC"; };
   wiring = {
+    board = "basys3";
     backend = "openxc7";
     inherit components;
     instances = { switches = instance "switchInput";
@@ -22,5 +23,5 @@ let
       seg = binding "display" "segments" [ "CA" "CB" "CC" "CD" "CE" "CF" "CG" "DP" ];
     } // lib.mapAttrs (n: pad: binding (lib.removePrefix "btn_" n) "raw" [ pad ]) (lib.mapAttrs' (n: pad: { name = "btn_${n}"; value = pad; }) controls);
   };
-  modules = [ ../hardware/basys3/machine.nix wiring ];
+  modules = [ wiring ];
 in { inherit modules; plan = evalMachine modules; }

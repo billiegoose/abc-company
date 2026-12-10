@@ -7,7 +7,8 @@ let
   # Construct one complete authored module for each probe. Appending a nested
   # override to a types.uniq option would test duplicate definitions instead
   # of the semantic admission rule we intend to exercise.
-  authored = (import (builtins.head io.modules) { inherit lib; }) // builtins.elemAt io.modules 1;
+  authored = builtins.head io.modules;
+  explicitClock = authored // { inherit (plan) domains clockPins; };
   evaluate = config: evalMachine [ config ];
   admit = config: (builtins.tryEval (builtins.deepSeq (evaluate config) true)).success;
   reject = config: !(admit config);
@@ -22,8 +23,8 @@ let
     components.demoChaser.ports.mask.protocol = protocol;
   };
   externalProtocol = protocol: mutate { components.switchInput.ports.raw.protocol = protocol; };
-  rate = hz: mutate { domains.sys_clk.rateHz = hz; };
-  oscillator = pad: mutate { clockPins.sys_clk.pad = pad; };
+  rate = hz: lib.recursiveUpdate explicitClock { domains.sys_clk.rateHz = hz; };
+  oscillator = pad: lib.recursiveUpdate explicitClock { clockPins.sys_clk.pad = pad; };
   pads = name: value: mutate { pinBindings.${name}.pads = value; };
   latency = kind: cycles: mutate { components.buttonInput.latency.level = { inherit kind cycles; }; };
   unrelated = lib.recursiveUpdate (maskProtocol "unrecognized-v1") {
@@ -36,6 +37,12 @@ let
   checks = {
     # Positive controls use the same construction paths as the bad probes.
     authoredEquivalent = evaluate authored == plan;
+    explicitClockEquivalent = evaluate explicitClock == plan;
+    customClockPort = (evaluate (lib.recursiveUpdate explicitClock { clockPins.sys_clk.port = "custom_clk"; })).clockPins.sys_clk.port == "custom_clk";
+    unknownBoard = reject (mutate { board = "unknown"; });
+    missingBoard = reject (removeAttrs authored [ "board" ]);
+    conflictingPlatform = reject (authored // { inherit (plan) platform; });
+    forgedBoardPin = reject (authored // { platform = plan.platform // { pins = plan.platform.pins // { BTNL = plan.platform.pins.BTNL // { packagePin = "Z99"; }; }; }; });
     validRate = admit (rate 100000000);
     validOscillator = admit (oscillator "oscillator");
     validPin = admit (pads "btn_left" [ "BTNL" ]);
@@ -48,7 +55,7 @@ let
     unrelatedIntegrationProtocols = admit unrelated;
     wrongRate = reject (rate 50000000);
     wrongOscillator = reject (oscillator "SW0");
-    inventedClock = reject (mutate { domains.pixel = { rateHz = 148500000; edge = "rising"; reset = null; }; clockPins.pixel = { pad = "RsRx"; port = "pixel_clk"; }; });
+    inventedClock = reject (lib.recursiveUpdate explicitClock { domains.pixel = { rateHz = 148500000; edge = "rising"; reset = null; }; clockPins.pixel = { pad = "RsRx"; port = "pixel_clk"; }; });
     conflict = reject (pads "btn_left" [ "BTNR" ]);
     wrongDirection = reject (pads "btn_left" [ "LD0" ]);
     unknownPin = reject (pads "btn_left" [ "UNKNOWN" ]);

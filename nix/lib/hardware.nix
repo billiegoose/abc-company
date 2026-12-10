@@ -46,7 +46,10 @@ let
   evalMachine = modules:
     let
       cfg = (lib.evalModules { modules = [ ../modules/machine.nix ] ++ modules; }).config;
-      inherit (cfg) components domains instances links platform pinBindings clockPins resetPins;
+      inherit (cfg) components domains instances links pinBindings clockPins resetPins;
+      platform = if cfg.board == null then cfg.platform else
+        let board = (import ../boards.nix { inherit lib; }).${cfg.board};
+        in ((import ./boards.nix { inherit lib; }).machineBoard board).platform // { coordinateSystems = {}; };
       definitions = lib.groupBy (c: builtins.toJSON c.identity) (values components);
       validComponent = key: c: let
         registers = builtins.listToAttrs (map (r: { inherit (r) name; value = r; }) c.registers);
@@ -130,9 +133,10 @@ let
       pads = concatMap (b: b.pads) (values physicalPins) ++ map (b: b.pad) (values clockPins ++ values resetPins);
       topPorts = names physicalPins ++ map (b: b.port) (values clockPins ++ values resetPins);
       resetSignals = unique (map (d: d.reset.signal) (builtins.filter (d: d.reset != null) (values domains)));
-      plan = { version = 2; inherit (cfg) backend platform domains components links pinBindings clockPins resetPins placement; instances = resolved;
+      plan = { version = 2; inherit platform; inherit (cfg) backend domains components links pinBindings clockPins resetPins placement; instances = resolved;
         qualification = sort (unique (cfg.qualification ++ concatMap (i: i.qualification) (values resolved))); };
     in
+    assert require ((cfg.board == null) != (cfg.platform == null)) "select exactly one registered board or explicit platform";
     assert require (all validNames [ components domains links platform.pins clockPins resetPins ] && all validHdlNames [ instances pinBindings ]) "invalid machine identifier";
     assert check (mapAttrsToList (n: g: placement.validate platform false (ref: lookup (lookup resolved ref.instance n).placementRoles ref.role n) n g) cfg.placement.groups);
     assert require (instances != {}) "empty machine";
