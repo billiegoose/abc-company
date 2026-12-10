@@ -21,17 +21,24 @@ in {
     inputs = [ entry "${examples}/hardware/vga_test_bars.py" "${examples}/fpgatool_board" ]
       ++ (if mode == "480p" then [] else [ "${examples}/hardware/xilinx7_clock.py" ]);
   };
-  implementation = { synthesis = "auto-pipelined"; bitstream = cfg.stem; };
-  acceptance.clocks = cfg.clocks;
+  implementation = {
+    synthesis = "auto-pipelined";
+    bitstream = cfg.stem;
+  };
+  acceptance = {
+    clocks = cfg.clocks;
+  };
   qualification = {
     checks = [ "vga-test-bars-native" "vga-compiler-elaboration" "vga-pixel-clock-native" ];
     references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   };
-  physical.tests = [ {
-    id = "monitor-pattern";
-    kind = "vga";
-    instructions = "After authorized volatile configuration, inspect the actual monitor and its reported input resolution/refresh; observe several seconds of stable output, every color bar, four corners, edge-center ticks and center X. Report any cropping, distortion, flicker or loss of sync.";
-    expected = "Stable ${cfg.resolution} at approximately ${cfg.refresh} Hz, seven near-equal vertical bars (white, yellow, cyan, green, magenta, red, blue), black geometry markers at all corners and edge centers, and a centered X without distortion.";
-    destructive = false;
-  } ];
+  physical = {
+    tests = [ {
+      id = "monitor-pattern";
+      kind = "vga";
+      instructions = "After authorized volatile configuration, inspect the actual monitor and its reported input resolution/refresh; observe several seconds of stable output, every color bar, four corners, edge-center ticks and center X. Report any cropping, distortion, flicker or loss of sync.";
+      expected = "Stable ${cfg.resolution} at approximately ${cfg.refresh} Hz, seven near-equal vertical bars (white, yellow, cyan, green, magenta, red, blue), black geometry markers at all corners and edge centers, and a centered X without distortion.";
+      destructive = false;
+    } ];
+  };
 }

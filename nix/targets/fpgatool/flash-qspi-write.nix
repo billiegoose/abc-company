@@ -7,6 +7,7 @@
     inputs = [ "tools/fpgatool/examples/flash_qspi_write.py" "tools/fpgatool/examples/flash_write_qualification_stimulus.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
   };
   implementation = {
+    route.seed = 2;
     bitstream = "flash_qspi_write";
   };
   qualification = {
@@ -37,5 +38,4 @@
       }
     ];
   };
-  implementation.route.seed = 2;
 }

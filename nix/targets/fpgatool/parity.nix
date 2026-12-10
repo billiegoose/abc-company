@@ -8,7 +8,6 @@ in {
   id = "fpgatool/${name}${suffix}";
   kind = "board";
   board = "basys3";
-  acceptance.clocks.board = 100.0;
 
   inherit backend;
   design = {
@@ -24,15 +23,20 @@ in {
     bitstream = "${name}${suffix}";
     verify = "parity-${mode}";
   };
+  acceptance = {
+    clocks.board = 100.0;
+  };
   qualification = {
     checks = [];
     fixtures = [ "tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd" ];
   };
-  physical.tests = [ {
-    id = "parity-output";
-    kind = "manual";
-    instructions = "After authorized volatile configuration, observe the Basys 3 indicators.";
-    expected = "The seven-segment display stays dark. Verify cycle-level output with the recipe's GHDL fixture.";
-    destructive = false;
-  } ];
+  physical = {
+    tests = [ {
+      id = "parity-output";
+      kind = "manual";
+      instructions = "After authorized volatile configuration, observe the Basys 3 indicators.";
+      expected = "The seven-segment display stays dark. Verify cycle-level output with the recipe's GHDL fixture.";
+      destructive = false;
+    } ];
+  };
 }

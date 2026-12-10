@@ -13,5 +13,7 @@
     clocks.board = 100.0;
     checks = [ "flash-pins" ];
   };
-  qualification.references = [ "tools/fpgatool/docs/flash-qualification.md" ];
+  qualification = {
+    references = [ "tools/fpgatool/docs/flash-qualification.md" ];
+  };
 }

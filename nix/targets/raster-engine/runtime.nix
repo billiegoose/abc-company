@@ -60,26 +60,28 @@
       "docs/engineering/raster-staged-vbi-qualification-2026-11-30.md"
     ];
   };
-  physical.tests = [
-    {
-      id = "cold-boot-display";
-      kind = "vga";
-      instructions = "With authorized volatile configuration and a preloaded compatible RFV2 font and RDC2 scene, observe the physical 1080p60 monitor after cold boot. Do not write flash for this test.";
-      expected = "The intended scene and all text are visible without a fault indication. Human visual confirmation is required.";
-      destructive = false;
-    }
-    {
-      id = "live-asset-replacement";
-      kind = "vga";
-      instructions = "After separate authorization of the actual filesystem write plan, replace the scene and layout-compatible font independently and restore the original assets. Observe the monitor after each replacement.";
-      expected = "Both replacements are acknowledged without FPGA reset; the intended scene and font changes and restorations are visible.";
-      destructive = true;
-      operations = [ {
-        kind = "flash-write";
-        start = 2359296; # 0x240000
-        length = 1835008; # 0x1c0000
-        effect = "Maximum possible MFS1 journal and asset allocation extent; actual write addresses, content and restoration must be separately authorized.";
-      } ];
-    }
-  ];
+  physical = {
+    tests = [
+      {
+        id = "cold-boot-display";
+        kind = "vga";
+        instructions = "With authorized volatile configuration and a preloaded compatible RFV2 font and RDC2 scene, observe the physical 1080p60 monitor after cold boot. Do not write flash for this test.";
+        expected = "The intended scene and all text are visible without a fault indication. Human visual confirmation is required.";
+        destructive = false;
+      }
+      {
+        id = "live-asset-replacement";
+        kind = "vga";
+        instructions = "After separate authorization of the actual filesystem write plan, replace the scene and layout-compatible font independently and restore the original assets. Observe the monitor after each replacement.";
+        expected = "Both replacements are acknowledged without FPGA reset; the intended scene and font changes and restorations are visible.";
+        destructive = true;
+        operations = [ {
+          kind = "flash-write";
+          start = 2359296; # 0x240000
+          length = 1835008; # 0x1c0000
+          effect = "Maximum possible MFS1 journal and asset allocation extent; actual write addresses, content and restoration must be separately authorized.";
+        } ];
+      }
+    ];
+  };
 }

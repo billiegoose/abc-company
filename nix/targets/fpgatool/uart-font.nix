@@ -31,7 +31,9 @@ in {
     timing_model = if cfg.rfv2 then "rfv2-corrected" else "pinned-default";
     route.seed = cfg.seed;
   };
-  acceptance.clocks = { pixel = 148.5; } // (if cfg.rfv2 then { jtag_drck = 12.0; jtag_update = 12.0; } else {});
+  acceptance = {
+    clocks = { pixel = 148.5; } // (if cfg.rfv2 then { jtag_drck = 12.0; jtag_update = 12.0; } else {});
+  };
   qualification = {
     checks = [ "uart-font-${cfg.check}-native" ];
     fixtures = [ "tools/fpgatool/assets/uart-font-qualification.txt" ] ++ (if cfg.rfv2 then [ font ] else []);
@@ -40,23 +42,25 @@ in {
       "docs/migrations/fpgatool-basys3-hardware-validation.md"
     ];
   };
-  physical.tests = [
-    {
-      id = "uart-stimulus";
-      kind = "automated";
-      assertion = "uart-font-stimulus";
-      instructions = if cfg.rfv2 then "Verify exact indexed RFV2 font bytes under a temporary read-only flash grant, release ownership without reload, then ${transmit}" else
-        "Send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line.";
-      expected = if cfg.rfv2 then "Exact RFV2 fixture read back and READY restored; all specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception." else
-        "All specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception.";
-      destructive = false;
-    }
-    {
-      id = "monitor-text";
-      kind = "vga";
-      instructions = "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off).";
-      expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; ${thirdLine} ${cfg.glyphs} Seven-segment value 2D0A; decimal point off.";
-      destructive = false;
-    }
-  ];
+  physical = {
+    tests = [
+      {
+        id = "uart-stimulus";
+        kind = "automated";
+        assertion = "uart-font-stimulus";
+        instructions = if cfg.rfv2 then "Verify exact indexed RFV2 font bytes under a temporary read-only flash grant, release ownership without reload, then ${transmit}" else
+          "Send the checked-in UART specimen at 115200 baud, 8-N-1 on the authorized adapter; verify complete host transmission and idle receive line.";
+        expected = if cfg.rfv2 then "Exact RFV2 fixture read back and READY restored; all specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception." else
+          "All specimen bytes transmitted; no unexpected UART response. This does not assert rendering or reception.";
+        destructive = false;
+      }
+      {
+        id = "monitor-text";
+        kind = "vga";
+        instructions = "Inspect the physical 1080p monitor, seven-segment byte counter and last-byte display after the specimen. Confirm lines, edits, glyph style, stability and no underflow (decimal point off).";
+        expected = "Stable 1920x1080 text. First line ANANA ABC 0123456789; second line EDIT OK; ${thirdLine} ${cfg.glyphs} Seven-segment value 2D0A; decimal point off.";
+        destructive = false;
+      }
+    ];
+  };
 }
