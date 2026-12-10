@@ -9,6 +9,7 @@ let
     backend = "openxc7"; part = "xc7a35tcpg236-1";
   };
 in {
+  component--button = build (import ../hardware/user-io/button-component.nix) "pypeline";
   component--uart = build uart.uart "pypeline";
   component--uart-echo-policy = build uart.echo "pypeline";
   component--fixture-a = build fixture.a "rtl";

@@ -67,13 +67,23 @@ def uart_profile(request):
             and identity['version'] == '1' and identity['name'] in ('uart-115200', 'echo-policy'))
 
 
+def button_profile(request):
+    return (request['synthesis'] == 'xc7-ooc-button-stateful-v1'
+            and request['identity'] == {'vendor': 'anana', 'library': 'button',
+                                        'name': 'button-events', 'version': '1'})
+
+
+def stateful_profile(request):
+    return uart_profile(request) or button_profile(request)
+
+
 def validate_registers(module, request, mapped=False):
     """Prove a disjoint, exhaustive binding from ABI state to actual FFs."""
     clock = interface(module, request)
     clock_name, = request['clocks']
     cells = list(module['cells'].values())
     ff_type = 'FDRE' if mapped else '$dff'
-    stateful = uart_profile(request)
+    stateful = stateful_profile(request)
     sequential = [c for c in cells if c['type'] == ff_type or (mapped and stateful and c['type'] == 'FDSE')]
     drivers = {}
     initial = {}
@@ -149,15 +159,16 @@ def validate_registers(module, request, mapped=False):
             require(sum(c['connections']['D'].count(b) for c in sequential for b in bits) == len(bits), f'{name}: ambiguous capture')
         else:
             require(port['direction'] == 'output' and q == bits, f'{name}: not driven by declared launch register')
-    if stateful and request['identity']['name'] == 'uart-115200':
-        meta, = bindings['meta']; sync, = bindings['sync']
-        require(drivers[sync][1] == meta, 'UART synchronizer second stage not directly captured')
+    if button_profile(request) or (stateful and request['identity']['name'] == 'uart-115200'):
+        first, second = ('sync_meta', 'sync_value') if button_profile(request) else ('meta', 'sync')
+        meta, = bindings[first]; sync, = bindings[second]
+        require(drivers[sync][1] == meta, 'CDC synchronizer second stage not directly captured')
         sinks = [(c,p) for c in cells for p,bits in c['connections'].items()
                  if c['port_directions'][p] == 'input' and meta in bits]
-        require(len(sinks) == 1 and sinks[0][0] is drivers[sync][0] and sinks[0][1] == 'D', 'UART synchronizer first stage bypass')
+        require(len(sinks) == 1 and sinks[0][0] is drivers[sync][0] and sinks[0][1] == 'D', 'CDC synchronizer first stage bypass')
         if mapped:
             c = drivers[sync][0]; conn = c['connections']
-            require(conn['CE'] == ['1'] and conn['S' if c['type'] == 'FDSE' else 'R'] == ['0'], 'UART synchronizer conditional capture')
+            require(conn['CE'] == ['1'] and conn['S' if c['type'] == 'FDSE' else 'R'] == ['0'], 'CDC synchronizer conditional capture')
     return {name: list(bits) for name, bits in sorted(bindings.items())}
 
 
@@ -169,7 +180,7 @@ def validate_structure(module, request):
 
 def validate_mapped(module, request):
     allowed = {'FDRE', 'INV', 'CARRY4', 'MUXF7', 'MUXF8', 'LUT1', 'LUT2', 'LUT3', 'LUT4', 'LUT5', 'LUT6'}
-    if uart_profile(request): allowed.add('FDSE')
+    if stateful_profile(request): allowed.add('FDSE')
     require(all(c['type'] in allowed for c in module['cells'].values()), 'unsupported mapped primitive')
     return validate_registers(module, request, mapped=True)
 
@@ -221,7 +232,7 @@ def map_component(request, elaboration, out):
     require(receipt['request'] == request and receipt['coarseSha256'] == digest(coarse), 'elaboration receipt mismatch')
     require(validate_structure(load(coarse)['modules'][top], request) == receipt['registerBindings'], 'elaboration register binding mismatch')
     Path('coarse.json').write_bytes(coarse.read_bytes())
-    yosys(['read_json coarse.json', f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf' + (' -nosrl' if uart_profile(request) else ''), 'check -assert', 'write_json mapped.json'])
+    yosys(['read_json coarse.json', f'synth_xilinx -flatten -abc9 -family xc7 -top {top} -noiopad -noclkbuf' + (' -nosrl' if stateful_profile(request) else ''), 'check -assert', 'write_json mapped.json'])
     mapped = load(Path('mapped.json'))['modules'][top]
     bindings = validate_mapped(mapped, request)
     types = [c['type'] for c in mapped['cells'].values()]

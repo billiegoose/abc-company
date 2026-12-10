@@ -17,7 +17,7 @@ module user_io_tb;
   endtask
   initial begin
     #1;
-    if (led !== 16'h0001 || an !== 4'he || seg !== 8'hff) $fatal(1,"power-up");
+    if (led !== 16'h0001 || an !== 4'he || seg !== 8'hff) $fatal(1,"power-up: led=%h an=%h seg=%h levels=%b%b%b%b%b meta=%b sampled=%b",led,an,seg,dut.left.level,dut.right.level,dut.up.level,dut.down.level,dut.center.level,dut.left.meta,dut.left.sampled);
     f=$fopen("vectors.txt","r");
     if (!f) $fatal(1,"missing native vectors");
     while (!$feof(f)) begin
@@ -29,11 +29,11 @@ module user_io_tb;
       dut.chaser.direction=direction;
       dut.display.digit=digit;
       dut.display.count=scan;
-      dut.left.debounce.level=controls[0];
-      dut.right.debounce.level=controls[1];
-      dut.up.debounce.level=controls[2];
-      dut.down.debounce.level=controls[3];
-      dut.center.debounce.level=controls[4];
+      force dut.chaser.left=controls[0];
+      force dut.chaser.right=controls[1];
+      force dut.chaser.up=controls[2];
+      force dut.chaser.down=controls[3];
+      force dut.chaser.center=controls[4];
       sw=mask;
       #1;
       if (led !== el[15:0] || an !== ea[3:0] || seg !== es[7:0])
@@ -42,27 +42,16 @@ module user_io_tb;
       if (dut.chaser.motion.position !== ep[4:0] || dut.chaser.motion.count !== ec[24:0] ||
           dut.chaser.direction !== ed[0] || dut.display.digit !== e_digit[1:0] || dut.display.count !== e_scan[14:0])
         $fatal(1,"state mismatch vector %d",vectors);
+      release dut.chaser.left;
+      release dut.chaser.right;
+      release dut.chaser.up;
+      release dut.chaser.down;
+      release dut.chaser.center;
       vectors=vectors+1;
     end
     $fclose(f);
     if (vectors != 1536) $fatal(1,"vector coverage %d",vectors);
-    // Explicit production debounce threshold, bounce cancellation, and two-stage CDC.
-    dut.left.debounce.level=0; dut.left.debounce.count=0;
-    dut.left.meta=0; dut.left.sampled=0;
-    raw=1; edge_tick;
-    if (dut.left.sampled || dut.left.debounce.count != 0) $fatal(1,"first CDC edge");
-    edge_tick;
-    if (!dut.left.sampled || dut.left.debounce.count != 0) $fatal(1,"second CDC edge");
-    edge_tick;
-    if (dut.left.debounce.count != 1) $fatal(1,"first stable sample");
-    dut.left.debounce.count=1999998; edge_tick;
-    if (dut.left.level || dut.left.debounce.count != 1999999) $fatal(1,"early press");
-    edge_tick;
-    if (!dut.left.level || dut.left.debounce.count != 0) $fatal(1,"accepted press");
-    raw=0; edge_tick; edge_tick;
-    dut.left.debounce.count=1999999; edge_tick;
-    if (dut.left.level) $fatal(1,"accepted release");
-    $display("PASS: %0d exact reference vectors and production debounce boundaries",vectors);
+    $display("PASS: %0d exact reference vectors and four-state power-up",vectors);
     $finish;
   end
 endmodule

@@ -26,11 +26,18 @@ in {
     raw = input 16 "async-pin-v1" null;
     mask = output 16 "switch-mask-v1" null;
   } [] [ "external" "protocol" ]) // { latency.mask = comb; };
-  buttonInput = (component "button-input" "button_input" "button_debounce" sys {
-    raw = input 1 "async-pin-v1" null;
-    level = output 1 "debounced-level-v1" "sys_clk";
-  } [ (reg "meta" 1 "0") (reg "sampled" 1 "0") (reg "level" 1 "0")
-      (reg "count" 21 (zeros 21)) ] [ "external" "cdc" "protocol" ]) // { latency.level = { kind = "conditional"; cycles = 2000002; }; };
+  buttonInput = let button = import ./button-component.nix; in button // {
+    identity = { vendor = "anana"; library = "user-io"; name = "button-input"; version = "2"; };
+    # The existing subsystem consumes a level, not a capture-register ABI.
+    # Its generated implementation is still checked against the full button contract.
+    ports = button.ports // { level = output 1 "debounced-level-v1" "sys_clk"; };
+    latency = {
+      level = { kind = "conditional"; cycles = 2000002; };
+      pressed = { kind = "conditional"; cycles = 2000002; };
+      released = { kind = "conditional"; cycles = 2000002; };
+      repeat = { kind = "conditional"; cycles = 2000002; };
+    };
+  };
   demoChaser = (component "demo-chaser" "demo_chaser" "chaser" sys {
     mask = input 16 "switch-mask-v1" null;
     left = input 1 "debounced-level-v1" "sys_clk";
