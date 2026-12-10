@@ -951,7 +951,12 @@ def admit(workspace,owner,peak):
     preflight(workspace,digest,peak)
     with ownership(workspace,digest,maintenance=True):
         _,backing=podman_storage()
-        if str(backing)!=record.get('podman_backing_path') or backing.stat().st_dev!=Path.home().stat().st_dev:raise ValueError('admission backing identity differs')
+        if str(backing)!=record.get('podman_backing_path'):raise ValueError('admission backing identity differs')
+        if backing.stat().st_dev!=Path.home().stat().st_dev:
+            external_free=shutil.disk_usage(backing).free
+            if type(record.get('external_available_bytes')) is not int or external_free-peak<load_policy()['minimum_host_free_bytes']:
+                raise ValueError('external backing free-space reserve would be breached')
+            record['external_available_bytes']=external_free
         allocated=backing.stat().st_blocks*512
         if allocated>retained:raise ValueError('inventory omits current backing allocation')
         available=free()
