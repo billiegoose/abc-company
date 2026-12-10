@@ -79,13 +79,30 @@ class TargetModules(unittest.TestCase):
                 self.assertEqual(any(p.endswith('/flash_write_qualification_stimulus.py') for p in design['inputs']), variant.endswith('-write'))
                 self.assertNotIn(f'fpgatool/flash-{variant}', PROJECTION)
 
+    def test_vga_exact_static_import_closures(self):
+        from generate_inputs import GENERATED_TARGETS
+        for mode in ('480p', '600p', '720p', '1080p'):
+            with self.subTest(mode=mode):
+                target = f'examples/vga-{mode}-bars'
+                design = PROJECTION[target]['design']
+                path = nix_targets.registration_path(WORKSPACE, *target.split('/'))
+                self.assertEqual(path, WORKSPACE / 'nix/targets/examples/vga' / mode / 'default.nix')
+                external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
+                entry = Path(design['entry'])
+                self.assertEqual(path.with_name('_inputs.nix').read_text(),
+                                 render_nix_inputs(WORKSPACE, entry, external=external))
+                self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
+                    for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+                self.assertEqual(any(p.endswith('/hardware/xilinx7_clock.py') for p in design['inputs']), mode != '480p')
+                self.assertNotIn(f'fpgatool/vga-{mode}-bars', PROJECTION)
+
     def test_video_and_font_contracts(self):
         for mode, clocks in (("480p", {"board": 100.0}),
                              ("600p", {"pixel": 40.0}),
                              ("720p", {"pixel": 74.25}),
                              ("1080p", {"pixel": 148.5})):
             with self.subTest(mode=mode):
-                raw = PROJECTION[f"fpgatool/vga-{mode}-bars"]
+                raw = PROJECTION[f"examples/vga-{mode}-bars"]
                 self.assertEqual(raw["acceptance"]["clocks"], clocks)
                 self.assertEqual(raw["implementation"]["synthesis"], "auto-pipelined")
                 self.assertNotIn("route", raw["implementation"])

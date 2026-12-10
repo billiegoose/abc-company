@@ -331,7 +331,7 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(registry.resolve('fpgatool/uart-text-capture').kind, 'simulation')
         for name, clock in (('480p', ('board', 100.0)), ('600p', ('pixel', 40.0)),
                             ('720p', ('pixel', 74.25)), ('1080p', ('pixel', 148.5))):
-            recipe = registry.resolve(f'fpgatool/vga-{name}-bars')
+            recipe = registry.resolve(f'examples/vga-{name}-bars')
 
             self.assertEqual(dict(recipe.acceptance.clocks), dict([clock]))
             self.assertEqual(recipe.physical_tests[0].required_evidence, 'physical-human')

@@ -50,10 +50,13 @@ def generate(workspace, target, *, external=(), check=False):
 # Reviewed generators needed by the live target registry. Regenerate before
 # registry evaluation, which may otherwise fail on a missing generated file.
 FLASH_EXTERNAL = ('pypeline', 'fractions', 'os', 're', 'pathlib')
+VGA_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math')
 GENERATED_TARGETS = (
     ('nix/targets/examples/blink/default.nix', ('pypeline', 'fractions')),
     *((f'nix/targets/examples/flash-memory/{variant}/default.nix', FLASH_EXTERNAL)
       for variant in ('dspi-read', 'qspi-read', 'qspi-write', 'spi-read', 'spi-write')),
+    *((f'nix/targets/examples/vga/{mode}/default.nix', VGA_EXTERNAL)
+      for mode in ('480p', '600p', '720p', '1080p')),
 )
 
 

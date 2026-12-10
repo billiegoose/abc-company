@@ -21,7 +21,7 @@ optional workspace argument supports isolated test fixtures. The CLI resolves
 `--target` through this registry. An explicit `--backend` on a supported
 direct source can also select its reviewed recipe.
 
-The registered peripheral targets are `examples/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+The registered peripheral targets are `examples/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `examples/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
 one. Named build dispatch now selects the adapter from the resolved recipe. All OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
@@ -191,7 +191,7 @@ The five flash transport recipes use typed Nix modules under `nix/targets/exampl
 
 ### Generated Python source inputs
 
-For Blink and the five flash demos, `design.entry` in each `default.nix` is authored intent. Its `_inputs.nix` is generated and checked into Git; both Blink backends share the same list. Regenerate after changing static local Python imports, from the repository root:
+For Blink, the five flash demos, and the four VGA demos, `design.entry` in each `default.nix` is authored intent. Its `_inputs.nix` is generated and checked into Git; both Blink backends share the same list. Regenerate after changing static local Python imports, from the repository root:
 
 ```sh
 python3 -B tools/fpgatool/generate_inputs.py nix/targets/examples/blink/default.nix --external pypeline --external fractions
@@ -200,5 +200,7 @@ python3 -B tools/fpgatool/generate_inputs.py nix/targets/examples/blink/default.
 Named `./fpga build --target ...` builds (both engines), backend-selected source builds, and `./fpga build .#packages.x86_64-linux...` or `.#checks.x86_64-linux...` automatically refresh registered generated input lists before evaluating the registry or Nix build graph. Named and backend-selected `./fpga build-prod` builds verify freshness instead and refuse missing or stale generated inputs without modifying the checkout. Raw source builds without a backend selection do not consume the target registry. Direct `nix build` consumes the checked-in inputs without regenerating them. Review and commit generated changes; add newly imported source files to Git before a Nix build, since untracked files are excluded from the Git flake snapshot. The build commands never stage files automatically.
 
 For a flash demo, substitute `nix/targets/examples/flash-memory/spi-read/default.nix` (or another variant) and append `--external os --external re --external pathlib` to the command above.
+
+For a VGA demo, substitute `nix/targets/examples/vga/1080p/default.nix` (or another mode) and append `--external vga --external dataclasses --external math` to the Blink command above. Each mode has a standalone recipe; the `vga` Python package is supplied by the pinned compiler environment.
 
 Add `--check` to check freshness without modifying files. The `target-modules` check independently checks every registered generated file and evaluated source list. The analyzer does not execute the design, and deliberately rejects unresolved or dynamic imports; non-Python assets need explicit declarations. Other targets retain their existing source declarations.

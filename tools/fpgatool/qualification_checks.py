@@ -15,10 +15,10 @@ class QualificationError(ValueError):
 
 
 VGA_TARGETS = frozenset({
-    'fpgatool/vga-480p-bars',
-    'fpgatool/vga-600p-bars',
-    'fpgatool/vga-720p-bars',
-    'fpgatool/vga-1080p-bars',
+    'examples/vga-480p-bars',
+    'examples/vga-600p-bars',
+    'examples/vga-720p-bars',
+    'examples/vga-1080p-bars',
 })
 
 

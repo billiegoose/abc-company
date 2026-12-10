@@ -27,7 +27,7 @@ class QualificationTests(unittest.TestCase):
         self.registry = discover_recipes()
         self.blink = self.registry.resolve('examples/blink')
         self.uart = self.registry.resolve('fpgatool/uart-echo')
-        self.bars = self.registry.resolve('fpgatool/vga-1080p-bars')
+        self.bars = self.registry.resolve('examples/vga-1080p-bars')
         self.sim = self.registry.resolve('fpgatool/uart-text-capture')
         self.raster = self.registry.resolve('raster-engine/runtime')
         self.addCleanup(patch.stopall)
