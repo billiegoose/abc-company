@@ -205,8 +205,13 @@ class QualificationTests(unittest.TestCase):
                 board_camera = BOARD_CAMERA if name == 'blink' else None
                 self.assertTrue(recipe.qualification.checks)
                 for check in recipe.qualification.checks:
-                    self.assertEqual(checks.NATIVE[check][0], recipe.id)
-                    self.assertTrue(checks.native_ids(check))
+                    if name == 'led-chaser':
+                        self.assertEqual(check, 'user-io-linked')
+                        self.assertEqual(recipe.machine, 'user-io')
+                        self.assertNotIn(check, checks.NATIVE)
+                    else:
+                        self.assertEqual(checks.NATIVE[check][0], recipe.id)
+                        self.assertTrue(checks.native_ids(check))
                 self.assertEqual(dict(recipe.acceptance.clocks), dict(board=100.0, pixel=148.5) if name == 'kitchen-sink-monolithic' else dict(board=100.0))
                 self.assertEqual(recipe.implementation.seed, 1)
                 self.assertEqual(recipe.implementation.timing_model, 'pinned-default')
@@ -222,7 +227,7 @@ class QualificationTests(unittest.TestCase):
                     with self.assertRaisesRegex(q.QualificationError, 'UART'):
                         p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', None)
                 wrong = replace(recipe.physical_tests[0], kind='automated', assertion='unknown')
-                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion'):
+                with self.assertRaisesRegex(q.QualificationError, 'unsupported physical assertion|unreviewed user IO physical stimulus'):
                     p.validate_plan(tool, recipe, [wrong], 'ABC123', port)
         self.no_hardware.assert_not_called()
         self.no_uart.assert_not_called()
