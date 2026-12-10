@@ -253,3 +253,17 @@ current ordered RTL identity, fixed-mode GHDL elaboration and native counter
 checks passed. These new artifacts have not been physically qualified, and
 prior physical receipts remain bound to their original artifacts. Raster
 quota admission and the changed private Vivado receipt remain unresolved.
+
+## Consolidated peripheral physical verification — 2026-12-09
+
+The exact implementation artifacts built from the clean consolidation source at `758c145` were loaded into Basys 3 volatile SRAM (XC7A35T, IDCODE `0x0362d093`) under APPLEPIE admission. The operator confirmed each observation. No persistent flash or asset writes were performed. Kitchen sink remained running at check-in.
+
+| Target | Programmed bitstream SHA-256 | Supervised result |
+| --- | --- | --- |
+| Blink | `bbdab44a9708a7e8f921a658a33cc5312fd614dde8057513a20e94165667e459` | PASS: steady 0.5 s on / 0.5 s off |
+| LED chaser | `92c950046d69515cd9ba20db82085986d22fa800307782974110bc3265ec073c` | PASS: LED and segment motion, switch inversion, direction, speed, pause and resume |
+| Composed kitchen sink (bars) | `f83b6df2f4fd2b4d5a2c81c2c2e99f93d6150300ec5e50c5b25bd49267947093` | PASS: stable 1080p bars and geometry, mouse movement and click colors, concurrent board controls; UART exact `414e414e4121` at 115200 8N1 |
+
+Protected evidence: `$HOME/.local/share/abc-company/fpga/evidence/task74-consolidated-peripherals-758c145-physical`, 15 files, 6,584,373 bytes; inventory SHA-256 `cfb95f0d9e238e985757106997440db22bca271d7d3239404434d45833747ec3`. This includes the actual programmed bitstreams, detection and load transcripts, authorization records and operator observations. Supervised record digests in table order: `cfb58ca7f4a8ba6b6f4832cdcd8ad07e9187075341ec9e83f501a657a8c6c030`, `92bb6320e1e9bebd1e633b35a95e0f640785303101cc6f97c0d691a8a3d20517`, `f703ba9b632e75c4d90c16dd315f776badb7a5f2afcbea0dccf49a150363a929`.
+
+Fresh named Nix builds passed implementation acceptance for all three targets. Named behavioral qualification passed for LED chaser (`8faa82fadf47c9674fbd549e2b1047c5501db563b67896f8573f5d6b6be54b2f`) and composed kitchen sink (`dff26f8fde53c30d5fea67a6706f850150c987c1bd96f2f3ee336a39b6f3d0c6`). Blink's named behavioral wrapper exited 127; the independent native and generated RTL checks passed earlier. This is supervised physical evidence, not a promoted standard qualification bundle; no camera-based Blink qualification or automatic promotion is claimed. Existing raster capacity and private Vivado enrollment blockers remain unchanged. The operator-approved deferral of the redundant production-duration button HDL replay remains recorded; the actual consolidated buttons passed physical testing in both machines.
