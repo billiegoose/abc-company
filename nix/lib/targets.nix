@@ -11,7 +11,7 @@ let
   require = condition: message: if condition then true else throw "FPGA target: ${message}";
   evalTarget = modules:
     let
-      cfg = (lib.evalModules { modules = [ ../modules/target.nix ] ++ modules; }).config;
+      cfg = (lib.evalModules { modules = [ ../schemas/target.nix ] ++ modules; }).config;
       data = project cfg;
       board = cfg.kind == "board";
       boardFields = [ cfg.implementation cfg.acceptance cfg.physical ];

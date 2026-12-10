@@ -2,7 +2,7 @@
 let
   evalBoard = modules:
     let
-      board = (lib.evalModules { modules = [ ../modules/board.nix ] ++ modules; }).config;
+      board = (lib.evalModules { modules = [ ../schemas/board.nix ] ++ modules; }).config;
       f = board.flash;
       aligned = n: lib.mod n f.erase_block_bytes == 0;
       pins = map (pin: pin.packagePin) (builtins.attrValues board.pins);

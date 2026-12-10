@@ -2,7 +2,7 @@
 # linker, this profile explicitly describes generated clocks and split inout IO.
 { lib }:
 let
-  t = import ../modules/hardware-types.nix { inherit lib; };
+  t = import ../schemas/hardware-types.nix { inherit lib; };
   inherit (t) types required fields;
   definitions = import ../hardware/video/components.nix;
   boards = import ../boards.nix { inherit lib; };
@@ -28,7 +28,7 @@ let
     }; }) [ "r" "g" "b" "hs" "vs" ]);
   };
   schema = { ... }: {
-    imports = [ ../modules/component.nix ];
+    imports = [ ../schemas/component.nix ];
     options = {
       board = required (types.enum (builtins.attrNames boards));
       generator = required (types.enum [ "bars" "black" ]);

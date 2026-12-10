@@ -45,7 +45,7 @@ let
     ];
   evalMachine = modules:
     let
-      cfg = (lib.evalModules { modules = [ ../modules/machine.nix ] ++ modules; }).config;
+      cfg = (lib.evalModules { modules = [ ../schemas/machine.nix ] ++ modules; }).config;
       inherit (cfg) components domains instances links pinBindings clockPins resetPins;
       platform = if cfg.board == null then cfg.platform else
         let board = (import ../boards.nix { inherit lib; }).${cfg.board};

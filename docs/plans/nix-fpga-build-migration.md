@@ -39,7 +39,7 @@ host state. The module layer uses `nixpkgs.lib.evalModules` and typed options.
 | Path | Responsibility |
 | --- | --- |
 | `nix/lib/` | Pure resolution, source selection, registry, machine and stage interfaces. |
-| `nix/modules/` | Typed target and hardware option declarations, defaults, validation. |
+| `nix/schemas/` | Typed target and hardware option declarations, defaults, validation. |
 | `nix/targets/`, project `fpga-targets/` | Target-owned configurations; one authoritative definition per migrated target. |
 | `nix/hardware/` | Platform, component and integration modules, independent of the flake. |
 | `nix/machines/` | Explicit machine assemblies selecting platform, instances, links and strategy. |
