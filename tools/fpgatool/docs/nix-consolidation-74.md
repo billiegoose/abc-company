@@ -217,3 +217,39 @@ without attempt.json. No quota guard was bypassed and no protected evidence
 was removed. Fresh private Vivado, exact raster HDL qualification, and standalone
 physical observation remain outstanding. The Blink camera host regression
 requires Pillow, absent from the current Python environment.
+
+### Authoritative peripheral libraries (superseding the earlier candidate evidence)
+
+At `f24f950` Blink became a compile-time factory accepting clock frequency
+and full period, rejecting fractional or zero half-period cycles. UART framing
+is shared by the transport and queued-mailbox policies; the previous complete
+UART implementation is retained only as a test oracle. The old import path
+is a compatibility re-export. The queued policy still selects its historical
+receive sampling phase; this is not evidence of identical CDC semantics to
+the independently verified transport. Retiring that compatibility phase
+requires explicit raster and monolithic behavior requalification.
+
+At `d4aaaf9` the handwritten `button_debounce.v` was deleted. The user-I/O
+machine consumes the elaborated Pypeline button component, with the existing
+level-only consumer contract and independently verified two-stage CDC.
+The generated full-event component also supports press, release and repeat.
+Native button tests, all 1536 chaser/display HDL vectors, four-state power-up,
+and mapped synchronizer/pin checks passed. The redundant full-duration HDL
+simulation was abandoned after simulator/toolchain overhead; no passing
+result is claimed for it. The native library suite passed all seven tests.
+
+The following newly built artifacts passed implementation acceptance:
+
+| Target | Full bitstream SHA-256 | Modeled clocks (MHz) |
+|---|---|---|
+| LED chaser | `92c950046d69515cd9ba20db82085986d22fa800307782974110bc3265ec073c` | sys 206.740 |
+| Composed bars | `f83b6df2f4fd2b4d5a2c81c2c2e99f93d6150300ec5e50c5b25bd49267947093` | sys 189.143, pixel 195.427 |
+| Blink | `bbdab44a9708a7e8f921a658a33cc5312fd614dde8057513a20e94165667e459` | sys 261.849 |
+
+The composed behavior proof and UART component checks passed. Registry,
+recipe and UART serial fixture host suites passed 36 tests. The parameterized
+Blink reference is separate from the historical fixed implementation;
+current ordered RTL identity, fixed-mode GHDL elaboration and native counter
+checks passed. These new artifacts have not been physically qualified, and
+prior physical receipts remain bound to their original artifacts. Raster
+quota admission and the changed private Vivado receipt remain unresolved.

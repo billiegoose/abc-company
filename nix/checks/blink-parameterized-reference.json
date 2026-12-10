@@ -1,0 +1,59 @@
+{
+  "attempt": "/nix/store/shv6pjqcgsci24gpv2gv7l6m0j4fwq1r-fpga-elaborate-auto-pipelined",
+  "clocks": {
+    "clk_100p0": 100.0
+  },
+  "compiler_revision": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+  "files": [
+    {
+      "path": "rtl/built_in/pipelinec_fifo_fwft.vhd",
+      "sha256": "2dec640ba6051c83feb062f81ab7479c52cdccb0bc946c1a582b3601ee1edf5f"
+    },
+    {
+      "path": "rtl/built_in/pipelinec_async_fifo_fwft.vhd",
+      "sha256": "08c7cedc27d1df17a8c77b20794d9578cab842cf94966be96b9f529ae9be5b30"
+    },
+    {
+      "path": "rtl/c_structs_pkg.pkg.vhd",
+      "sha256": "c2c0fea69ddbef6710ec3724b4ce9157b86e274bc3dab533a862bd4c02a283cf"
+    },
+    {
+      "path": "rtl/global_wires_pkg.pkg.vhd",
+      "sha256": "0cfd19e3ac6d30ef5be3a51e1129cf6a07583d7f7d001adc09c6a36db7f343f4"
+    },
+    {
+      "path": "rtl/top/top.vhd",
+      "sha256": "ae2a8ba7ab846bbef7bec4e326c55fbea991b06061faef0682a736def80a737a"
+    },
+    {
+      "path": "rtl/blink/blink_0CLK_ce7621c9.vhd",
+      "sha256": "53956b88fe565b74c4c7bb518e7432fde012b35d2acf2732d1015634a3cbbbbd"
+    },
+    {
+      "path": "rtl/blink_from_hardware_blink_clock_hz_100000000_period_seconds_1/blink_from_hardware_blink_clock_hz_100000000_period_seconds_1_0CLK_fe2a2c9c.vhd",
+      "sha256": "d4e7964cac6d8d79c90899cdb0444c7d5f8a84e4705f758d598a189f1f3e59a1"
+    },
+    {
+      "path": "rtl/built_in/BIN_OP_EQ_uint26_t_uint26_t/BIN_OP_EQ_uint26_t_uint26_t_0CLK_de264c78.vhd",
+      "sha256": "7034b0e65057b0b9a6c6cc07b4a4ccde7e563c19f31acc28a2f20da07bd20f98"
+    },
+    {
+      "path": "rtl/built_in/BIN_OP_PLUS_uint26_t_uint1_t/BIN_OP_PLUS_uint26_t_uint1_t_0CLK_de264c78.vhd",
+      "sha256": "3f75c04fd8b63909ce885881492c574d12abb2f8422d256f5478e60965632e60"
+    },
+    {
+      "path": "rtl/built_in/MUX_uint1_t/MUX_uint1_t_0CLK_de264c78.vhd",
+      "sha256": "85ca5675c1b94c9ad548e93b1956d96db81677a4f99b8e3a11f012b29f2104af"
+    },
+    {
+      "path": "rtl/built_in/MUX_uint26_t/MUX_uint26_t_0CLK_de264c78.vhd",
+      "sha256": "188b745d266bfd096d6accd8fbb1a2c79a5e32c2a5da53aa6aa72bb942507e5b"
+    },
+    {
+      "path": "rtl/built_in/UNARY_OP_NOT_uint1_t/UNARY_OP_NOT_uint1_t_0CLK_de264c78.vhd",
+      "sha256": "95addf11d2b437b49fdd2dcf31d29b36efd94c2446c0509abc7e56b0e1bd4623"
+    }
+  ],
+  "manifest_sha256": "f5aaa5687f2a92e9e661167a447b9623bc9f789b44262799318ca81d08ca80c9",
+  "schema": 1
+}

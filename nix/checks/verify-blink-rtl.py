@@ -1,4 +1,4 @@
-"""Check the published Blink artifacts against the qualified legacy attempt."""
+"""Check the published Blink artifacts against the selected versioned elaboration reference."""
 import hashlib
 import json
 from pathlib import Path
@@ -42,7 +42,7 @@ def verify(root, synthesis, fixed, reference):
     if synthesis == 'auto-pipelined':
         actual = [{'path': p, 'sha256': sha(root/p)} for p in files]
         if actual != reference['files']:
-            raise ValueError('ordered final VHDL differs from qualified legacy reference')
+            raise ValueError('ordered final VHDL differs from selected versioned reference')
     if not fixed:
         sweep = load(root/'reports/top/sweep_history.json')
         if not sweep['build_complete'] or not sweep['mains']['blink']['final']['met']:
