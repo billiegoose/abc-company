@@ -23,6 +23,11 @@ def migrated_reference(raw):
         index = inputs.index('tools/fpgatool/examples/hardware/uart.py')
         inputs[index:index+1] = ['tools/fpgatool/examples/hardware/' + name + '.py'
                                   for name in ('uart_mailbox', 'uart_rx', 'uart_tx')]
+    if raw['id'] == 'fpgatool/led-chaser':
+        raw['design'] = {'machine': 'user-io', 'inputs': [
+            'flake.nix', 'flake.lock', 'nix', 'tools/fpgatool/examples/hardware',
+            'tools/fpgatool/boards', 'tools/fpgatool/toolchain']}
+        raw['implementation']['synthesis'] = 'explicit-registers'
     return raw
 
 

@@ -214,7 +214,7 @@ class QualificationTests(unittest.TestCase):
                                  int(uart or board_camera is not None))
                 self.assertTrue(all(not t.destructive and not t.operations for t in recipe.physical_tests))
                 p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, board_camera=board_camera)
-                with self.assertRaisesRegex(q.QualificationError, 'physical entry'):
+                with self.assertRaisesRegex(q.QualificationError, 'physical entry|user IO physical profile'):
                     p.validate_plan(tool, replace(recipe, entry=ROOT/'examples/flash_spi_write.py'), recipe.physical_tests, 'ABC123', port)
                 with self.assertRaisesRegex(q.QualificationError, 'flash register'):
                     p.validate_plan(tool, recipe, recipe.physical_tests, 'ABC123', port, flash_register_authorization=p.QUAD_ENABLE_SCOPE, authorize_flash_register=True)

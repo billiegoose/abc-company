@@ -379,7 +379,7 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
             fail('direct entry must be a Python source covered by design.inputs')
     elif 'machine' in design:
         machine = token(design['machine'])
-        if (target_id, machine, kind, board, backend) != ('fpgatool/kitchen-sink-composed', 'kitchen-sink-bars', 'board', 'basys3', 'fpgatool-openxc7'):
+        if (target_id, machine) not in {('fpgatool/kitchen-sink-composed', 'kitchen-sink-bars'), ('fpgatool/led-chaser', 'user-io')} or (kind, board, backend) != ('board', 'basys3', 'fpgatool-openxc7'):
             fail('unsupported machine target')
     else:
         prep = table(design['prepare'], ('script', 'generated_entry'))

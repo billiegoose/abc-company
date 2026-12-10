@@ -1,17 +1,12 @@
+{ lib, ... }:
 {
   imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/led-chaser";
   design = {
-    entry = "tools/fpgatool/examples/led_chaser.py";
-    inputs = [
-      "tools/fpgatool/examples/led_chaser.py"
-      "tools/fpgatool/examples/hardware/__init__.py"
-      "tools/fpgatool/examples/fpgatool_board"
-      "tools/fpgatool/examples/hardware/led_chaser.py"
-      "tools/fpgatool/examples/hardware/buttons.py"
-    ];
+    machine = "user-io";
+    inputs = [ "flake.nix" "flake.lock" "nix" "tools/fpgatool/examples/hardware" "tools/fpgatool/boards" "tools/fpgatool/toolchain" ];
   };
-  implementation.bitstream = "led_chaser";
+  implementation = { synthesis = lib.mkForce "explicit-registers"; bitstream = "led_chaser"; route.seed = 1; };
   qualification.checks = [ "led-chaser-native" ];
   physical.tests = [
     {

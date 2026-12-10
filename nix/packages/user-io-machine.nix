@@ -28,7 +28,7 @@ let
   });
   mapped = pkgs.runCommand "fpga-led-chaser-map" {
     nativeBuildInputs = [ pkgs.yosys pkgs.python312 ];
-    passthru = { inherit user planFile; };
+    passthru = { inherit user planFile plan; };
   } ''
     python3 -B ${bridge}/kitchen-sink.py user-io ${planFile} ${user} ${receipt} ${packagePins} ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v "$out" || { cat map.log 2>/dev/null || true; exit 1; }
   '';
@@ -51,4 +51,9 @@ in {
   machine--user-io--routed = routed;
   machine--user-io--accepted = accepted;
   machine--user-io = packed;
+  fpgatool--led-chaser--map = mapped;
+  fpgatool--led-chaser--route = routed;
+  fpgatool--led-chaser--accept = accepted;
+  fpgatool--led-chaser--bitstream = packed;
+  fpgatool--led-chaser = packed;
 }

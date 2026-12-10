@@ -14,10 +14,16 @@ from recipes import (RecipeError, Registry, relative_path, token, validate_recip
 
 STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
 MACHINE_TARGET = 'fpgatool/kitchen-sink-composed'
+USER_IO_TARGET = 'fpgatool/led-chaser'
+MACHINE_TARGETS = frozenset({MACHINE_TARGET, USER_IO_TARGET})
 MACHINE_STAGES = STAGES[1:]
 
-def evaluated_machine(workspace):
-    return json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', '.#fpgaMachines.kitchenSink.bars'], cwd=workspace, text=True, timeout=120))
+def evaluated_machine(workspace, target=MACHINE_TARGET):
+    if target not in MACHINE_TARGETS:
+        raise RecipeError('unsupported machine target')
+    system = {'x86_64': 'x86_64-linux', 'arm64': 'aarch64-linux', 'aarch64': 'aarch64-linux'}.get(platform.machine())
+    attr = '.#fpgaMachines.kitchenSink.bars' if target == MACHINE_TARGET else f'.#packages.{system}.fpgatool--led-chaser--map.plan'
+    return json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', attr], cwd=workspace, text=True, timeout=120))
 
 def machine_recipe(raw, machine):
     return {k: raw[k] for k in ('id','backend','implementation','acceptance')} | {'machine': {'mode':'linked','integration':machine}}
@@ -29,10 +35,10 @@ TIMING_DB = 'timing-database'
 DB_BINARY = 'chipdb-xc7a50t.bin'
 DB_ALIAS = 'xc7a35tcpg236.bin'
 DB_AUDIT = 'timing-audit.json'
-SUPPORTED = frozenset({'fpgatool/blink', RASTER, MACHINE_TARGET})
+SUPPORTED = frozenset({'fpgatool/blink', RASTER}) | MACHINE_TARGETS
 
 def stages_for(target):
-    if target == MACHINE_TARGET:
+    if target in MACHINE_TARGETS:
         return MACHINE_STAGES
     return (('prepare',) + STAGES) if target == RASTER else STAGES
 
@@ -125,7 +131,7 @@ def graph(workspace, target='fpgatool/blink'):
     if system is None:
         raise RecipeError('unsupported Nix host architecture')
     prefix = target.replace('/', '--')
-    attrs = ' '.join(f'{stage} = p.{prefix}' + (('--bitstream' if target == MACHINE_TARGET else '') if stage == 'pack' else '--'+stage) + ';'
+    attrs = ' '.join(f'{stage} = p.{prefix}' + (('--bitstream' if target in MACHINE_TARGETS else '') if stage == 'pack' else '--'+stage) + ';'
                      for stage in stages_for(target))
     if target == RASTER:
         attrs += f' {TIMING_DB} = p.{prefix}--route.timingDatabase.chipdb;'
@@ -141,15 +147,16 @@ def graph(workspace, target='fpgatool/blink'):
     return system, rows
 
 
-def behavior_graph(workspace, system):
+def behavior_graph(workspace, system, target=MACHINE_TARGET):
+    check = {MACHINE_TARGET: 'kitchen-sink-evidence', USER_IO_TARGET: 'user-io'}[target]
     from nix_execution import store_path
-    row = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', '--apply', 'v: { drv = v.drvPath; output = v.outPath; }', f'.#checks.{system}.kitchen-sink-evidence'], cwd=workspace, text=True, timeout=120))
+    row = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', '--apply', 'v: { drv = v.drvPath; output = v.outPath; }', f'.#checks.{system}.{check}'], cwd=workspace, text=True, timeout=120))
     if set(row) != {'drv','output'} or not store_path(row['drv']).endswith('.drv') or store_path(row['output']).endswith('.drv'):
         raise RecipeError('invalid composed behavioral graph')
     return row
 
 
-def verify_behavior(workspace, directory, graph_row, map_row):
+def verify_behavior(workspace, directory, graph_row, map_row, target=MACHINE_TARGET):
     from nix_execution import store_path
     import runpy
     root = directory/'nix'
@@ -165,6 +172,18 @@ def verify_behavior(workspace, directory, graph_row, map_row):
     actual = subprocess.check_output(['nix','--extra-experimental-features','nix-command','hash','path','--type','sha256','--sri',str(proof)], text=True, timeout=30).strip()
     if actual != closure[graph_row['output']]['narHash']:
         raise RecipeError('exported behavioral proof NAR differs')
+    if target == USER_IO_TARGET:
+        link = json.loads((root/'map/link-receipt.json').read_text())
+        component = link['components']['userIo']
+        artifact = store_path(component['artifact'])
+        if ((proof/'mapped-path.txt').read_text().strip() != artifact or artifact not in closure or
+                sha256(proof/'receipt.json') != component['receiptSha256']):
+            raise RecipeError('user IO behavioral proof does not bind mapped component')
+        vectors = proof/'vectors.txt'
+        if len(vectors.read_text().splitlines()) != 1536:
+            raise RecipeError('unexpected user IO vector count')
+        return {'component': artifact, 'receipt_sha256': sha256(proof/'receipt.json'),
+                'vectors_sha256': sha256(vectors), 'vectors': 1536}
     inputs = json.loads((proof/'inputs.json').read_text())
     if inputs['maps']['bars'] != map_row['output'] or not set([*inputs['maps'].values(), *inputs['checks'].values(), *inputs['components'].values(), inputs['uartLinked']]) <= set(closure):
         raise RecipeError('behavioral proof closure does not bind the implemented map and test inputs')
@@ -323,7 +342,7 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
     bundle = bundle_module(workspace)
     root = directory/'nix'
     read = bundle.load
-    machine_build = recipe.id == MACHINE_TARGET
+    machine_build = recipe.id in MACHINE_TARGETS
     stages = stages_for(recipe.id)
     if recipe.id not in SUPPORTED or set(graph_rows) != set(evidence_stages(recipe.id)) or (machine_build != (machine is not None)):
         raise RecipeError('unsupported Nix implementation graph')
@@ -380,7 +399,7 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
         if len({sha256(root/name/filename) for name in constraint_stages}) != 1:
             raise RecipeError('Nix constraints handoff differs')
     if machine_build:
-        if machine != evaluated_machine(workspace) or machine != read(root/'map/integration.json'):
+        if machine != evaluated_machine(workspace, recipe.id) or machine != read(root/'map/integration.json'):
             raise RecipeError('evaluated machine differs from mapped integration')
         link_receipt = read(root/'map/link-receipt.json')
         if link_receipt['components'] != manifests['map']['inputs']['components']:
@@ -459,7 +478,7 @@ def build(tool, args):
         from vivado_nix import build as build_private
         return build_private(tool, args, recipe, projections[recipe.id])
     backend = getattr(args, 'backend', None)
-    compatible_backend = backend is None or (recipe.id == MACHINE_TARGET and backend == 'openxc7' and getattr(args, 'engine', 'legacy') == 'legacy')
+    compatible_backend = backend is None or (recipe.id in MACHINE_TARGETS and backend == 'openxc7' and getattr(args, 'engine', 'legacy') == 'legacy')
     if recipe.id not in SUPPORTED or args.board != recipe.board or not compatible_backend:
         raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink, raster runtime, composed kitchen sink and Vivado indicator targets')
     directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
@@ -483,7 +502,7 @@ def build(tool, args):
         admission, (system, rows) = attempt.stage('nix-evaluate', evaluate)
         raw = projections[recipe.id]
         attempt.data['nix'] = {'system': system, 'graph': rows, 'projection': raw, 'projection_sha256': digest(raw)}
-        machine = evaluated_machine(workspace) if recipe.id == MACHINE_TARGET else None
+        machine = evaluated_machine(workspace, recipe.id) if recipe.id in MACHINE_TARGETS else None
         if machine is not None:
             attempt.data['nix']['machine'] = machine
             attempt.data['nix']['machine_sha256'] = digest(machine)
@@ -496,11 +515,11 @@ def build(tool, args):
         def export():
             collect(workspace, directory, execution, rows, admission)
             if machine is not None:
-                proof_graph = behavior_graph(workspace, system)
+                proof_graph = behavior_graph(workspace, system, recipe.id)
                 proof_execution = run_build(workspace, admission.reservation.owner_sha256, proof_graph['drv'], admission.peak, admission=admission)
                 collect(workspace, directory, proof_execution, {'behavior':proof_graph}, admission, primary='behavior', receipt_prefix='behavior-')
                 attempt.data['nix']['behavior_graph'] = proof_graph
-                attempt.data['nix']['behavior_result'] = verify_behavior(workspace, directory, proof_graph, rows['map'])
+                attempt.data['nix']['behavior_result'] = verify_behavior(workspace, directory, proof_graph, rows['map'], recipe.id)
         attempt.stage('nix-export', export)
         with admission.reservation.lock_scratch():
             retained_check(admission, directory)
@@ -516,7 +535,7 @@ def build(tool, args):
         attempt.data['implementation_acceptance'] = metrics
         result = directory/bit.name
         def publish():
-            if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (machine is not None and behavior_graph(workspace, system) != attempt.data['nix']['behavior_graph']):
+            if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (machine is not None and behavior_graph(workspace, system, recipe.id) != attempt.data['nix']['behavior_graph']):
                 raise RecipeError('source or Nix graph changed during build')
             retained_check(admission, directory, allocation_bound(bit.stat().st_size))
             try:
@@ -571,12 +590,12 @@ def qualification_evidence(tool, recipe, manifest_path, manifest, verify_file):
     for row in reports:
         verify_file(root, row)
     machine = nix.get('machine')
-    if recipe.id == MACHINE_TARGET and (machine is None or nix.get('machine_sha256') != digest(machine)):
+    if recipe.id in MACHINE_TARGETS and (machine is None or nix.get('machine_sha256') != digest(machine)):
         raise RecipeError('missing evaluated machine identity')
     metrics, exported = verify(workspace, root, recipe, nix['projection'], nix['graph'], nix['system'],
                                manifest['options']['device']['part'], machine)
     if machine is not None:
-        if nix.get('behavior_graph') != behavior_graph(workspace, nix['system']) or nix.get('behavior_result') != verify_behavior(workspace, root, nix['behavior_graph'], nix['graph']['map']):
+        if nix.get('behavior_graph') != behavior_graph(workspace, nix['system'], recipe.id) or nix.get('behavior_result') != verify_behavior(workspace, root, nix['behavior_graph'], nix['graph']['map'], recipe.id):
             raise RecipeError('composed behavioral proof differs')
     if recipe.implementation.timing_model == 'rfv2-corrected':
         timing = verify_timing_database(root/'nix', nix['graph'], json.loads((root/'nix/closure.log').read_text()),

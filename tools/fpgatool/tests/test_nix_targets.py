@@ -190,7 +190,7 @@ class NixTargets(unittest.TestCase):
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
             with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
-                nx.build(tool, argparse.Namespace(target='fpgatool/led-chaser', board='basys3'))
+                nx.build(tool, argparse.Namespace(target='fpgatool/uart-echo', board='basys3'))
             reserve.assert_not_called()
 
     def test_denied_or_failed_attempt_is_terminal_and_unique(self):
