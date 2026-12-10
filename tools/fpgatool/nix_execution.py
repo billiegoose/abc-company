@@ -203,14 +203,18 @@ class Admission:
         stat = self.backing.stat()
         self.backing_identity = (stat.st_dev, stat.st_ino, stat.st_size)
         self.backing_size = stat.st_size
-        for path in (workspace, self.config, self.backing):
+        for path in (workspace, self.config):
             if path.stat().st_dev != self.home.stat().st_dev:
                 raise ValueError('unaccounted host backing filesystem')
+        self.external_backing = stat.st_dev != self.home.stat().st_dev
+        self.external_initial_free = (shutil.disk_usage(self.backing).free
+                                      if self.external_backing else None)
         self.check(peak)
 
     def begin(self):
         sample = self.check(self.peak)
-        self.initial = (sample['host_available_bytes'], sample['podman_backing_bytes'])
+        self.initial = (sample['host_available_bytes'], sample['podman_backing_bytes'],
+                        sample.get('external_available_bytes'))
 
     def check(self, required=None):
         required = self.write_margin if required is None else max(required, self.write_margin)
@@ -225,13 +229,26 @@ class Admission:
         # fall in allocation nor an unrelated increase in free space credits
         # reclamation. Keep a separate operation high-water mark relative to
         # its own starting sample, not a difference of lease high-water marks.
-        growth = max(self.observed_growth, backing-self.baseline,
-                     self.reservation.host_available_bytes-free)
+        host_loss = max(0, self.reservation.host_available_bytes-free)
+        external_free = None
+        if self.external_backing:
+            external_free = shutil.disk_usage(self.backing).free
+            if external_free-required < self.reservation.minimum_free_bytes:
+                raise ValueError('external backing free-space reserve would be breached')
+            external_loss = max(0, backing-self.baseline,
+                                self.external_initial_free-external_free)
+            growth = max(self.observed_growth, host_loss+external_loss)
+        else:
+            growth = max(self.observed_growth, backing-self.baseline, host_loss)
         self.observed_growth = growth
         if self.initial is not None:
-            start_free, start_backing = self.initial
-            self.operation_growth = max(self.operation_growth, start_free-free,
-                                        backing-start_backing)
+            start_free, start_backing, start_external = self.initial
+            if self.external_backing:
+                operation_loss = (max(0, start_free-free) +
+                                  max(0, backing-start_backing, start_external-external_free))
+            else:
+                operation_loss = max(start_free-free, backing-start_backing)
+            self.operation_growth = max(self.operation_growth, operation_loss)
             if self.operation_growth + required > self.peak:
                 raise ValueError('operation exceeds its own peak bound')
         if growth + required > min(self.reservation.peak_bytes, self.durable):
@@ -240,9 +257,12 @@ class Admission:
                                              required, required, True, True))
         if failure:
             raise ValueError(failure)
-        return {'host_available_bytes': free, 'podman_backing_bytes': backing,
-                'observed_growth_bytes': growth,
-                'operation_growth_bytes': self.operation_growth}
+        sample = {'host_available_bytes': free, 'podman_backing_bytes': backing,
+                  'observed_growth_bytes': growth,
+                  'operation_growth_bytes': self.operation_growth}
+        if self.external_backing:
+            sample['external_available_bytes'] = external_free
+        return sample
 
     def cold_bound(self, mount):
         # Quota limits guest allocation, not total writes or APFS COW churn.
