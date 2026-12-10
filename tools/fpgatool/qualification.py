@@ -315,8 +315,17 @@ def verify_qualification(tool, recipe, path):
         return data, None
     require(data['build']['status'] == 'passed', 'board implementation has not passed')
     manifest = Path(data['build']['manifest_location'])
+    verify_file(manifest.parent, data['build']['manifest'])
     require(file_identity(manifest, manifest.parent) == data['build']['manifest'], 'build manifest changed')
-    bit = verify_file(manifest.parent, data['build']['artifact'])
+    published = read_json(manifest)
+    require(published.get('schema') == 1 and published.get('status') == 'succeeded' and
+            published.get('failure') is None and published.get('finished_at') and
+            published.get('target') == recipe.id and published.get('attempt_id') == manifest.parent.name,
+            'not a successful named build for this target')
+    require(published.get('bitstream') == data['build']['artifact'] and
+            published['bitstream'] in published.get('artifacts', []),
+            'checklist artifact differs from published build bitstream')
+    bit = verify_file(manifest.parent, published['bitstream'])
     return data, bit
 
 
@@ -370,6 +379,7 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
     remain pending until the operator reports what actually happened.
     """
     import qualification_physical as physical
+    from implementation import check_recipe_device
     with edit_record(record):
         recipe, data, bit = observation_context(tool, record)
         tests = [test for test in recipe.physical_tests if not test.destructive]
@@ -380,13 +390,17 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
         snapshot = directory/bit.name
         shutil.copyfile(bit, snapshot)
         require(file_identity(snapshot, directory)['sha256'] == data['build']['artifact']['sha256'], 'bitstream changed before load')
-        # A fresh configuration invalidates observations from the previous run.
-        data['physical'] = {'status': 'pending', 'tests': physical_tests(recipe)}
-        data['physical']['load'] = {'status': 'pending', 'artifact': file_identity(snapshot, directory), 'directory': str(directory)}
-        atomic_json(record, data)
+        check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
+        started = False
         try:
             with physical.board_lease(tool.ROOT.parent.parent, {'seconds': 180, 'target': recipe.id}):
                 deadline = time.monotonic() + 180
+                # Admission succeeded. Invalidate the prior observations only
+                # when we are about to attempt a new configuration.
+                data['physical'] = {'status': 'pending', 'tests': physical_tests(recipe)}
+                data['physical']['load'] = {'status': 'pending', 'artifact': file_identity(snapshot, directory), 'directory': str(directory)}
+                atomic_json(record, data)
+                started = True
                 device = physical.load(tool, recipe, snapshot, directory, serial, deadline)
                 data['physical']['load'].update(status='passed', device=device, serial=serial)
                 for test in tests:
@@ -397,11 +411,13 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
                         except Exception as exc:
                             update_observation(data, test.id, 'failed', str(exc))
         except BaseException as exc:
-            data['physical']['load'].update(status='failed', error=str(exc) or type(exc).__name__)
-            data['physical']['status'] = 'failed'
+            if started:
+                data['physical']['load'].update(status='failed', error=str(exc) or type(exc).__name__)
+                data['physical']['status'] = 'failed'
             raise
         finally:
-            atomic_json(record, data)
+            if started:
+                atomic_json(record, data)
     print(json.dumps(data['physical'], indent=2))
     return int(data['physical']['status'] == 'failed')
 

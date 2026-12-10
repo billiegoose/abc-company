@@ -227,13 +227,14 @@ class QualificationTests(unittest.TestCase):
 
 
 
-    def ready_record(self, recipe):
+    def ready_record(self, recipe, *, valid_device=True):
         directory = self.root/'implementation'
         directory.mkdir()
         bit = directory/'test.bit'
-        bit.write_bytes(b'exact fixture artifact')
+        bit.write_bytes(b'xc7a35tcpg236-1' + bytes.fromhex('aa995566300180010362d093') if valid_device else b'wrong device')
         manifest = directory/'build-manifest.json'
-        manifest.write_text('{}')
+        artifact = file_identity(bit,directory)
+        manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact])))
         source = dict(commit='fixture', dirty=False, input_sha256='a'*64, files=[])
         evidence = dict(source=source, artifact=file_identity(bit,directory), manifest=file_identity(manifest,directory))
         patch.object(q,'identity',return_value=source).start()
@@ -286,3 +287,43 @@ class QualificationTests(unittest.TestCase):
         with patch.object(p,'board_lease',return_value=nullcontext()):
             self.assertEqual(q.load_and_check(tool,record,'ABC123','/dev/cu.mock'),1)
         self.assertEqual(q.read_json(record)['physical']['status'],'failed')
+
+    def test_substituted_checklist_artifact_rejected_before_hardware(self):
+        record, bit = self.ready_record(self.blink)
+        wrong = bit.parent/'other.bit'
+        wrong.write_bytes(bit.read_bytes()+b'unrelated design')
+        data = q.read_json(record)
+        data['build']['artifact'] = file_identity(wrong,bit.parent)
+        q.atomic_json(record,data)
+        with patch.object(p,'board_lease') as lease:
+            with self.assertRaisesRegex(q.QualificationError,'differs from published'):
+                q.load_and_check(tool,record,'ABC123')
+            with self.assertRaisesRegex(q.QualificationError,'differs from published'):
+                q.record_observation(tool,record,wrong,'blink-visible','passed','observed')
+        lease.assert_not_called()
+        self.no_hardware.assert_not_called()
+
+    def test_wrong_device_snapshot_rejected_before_hardware(self):
+        from implementation import acceptance
+        record, bit = self.ready_record(self.blink,valid_device=False)
+        original = record.read_bytes()
+        with patch.object(p,'board_lease') as lease, self.assertRaisesRegex(acceptance.TimingError,'device identity mismatch'):
+            q.load_and_check(tool,record,'ABC123')
+        self.assertEqual(record.read_bytes(),original)
+        lease.assert_not_called()
+        self.no_hardware.assert_not_called()
+
+    def test_denied_board_admission_preserves_previous_observations(self):
+        from contextlib import contextmanager
+        record, bit = self.ready_record(self.raster)
+        for test in self.raster.physical_tests:
+            q.record_observation(tool,record,bit,test.id,'passed','prior supervised result')
+        original = record.read_bytes()
+        @contextmanager
+        def denied(*args, **kwargs):
+            raise q.QualificationError('board occupied')
+            yield
+        with patch.object(p,'board_lease',denied), self.assertRaisesRegex(q.QualificationError,'board occupied'):
+            q.load_and_check(tool,record,'ABC123',authorize_flash_register=True)
+        self.assertEqual(record.read_bytes(),original)
+        self.no_hardware.assert_not_called()
