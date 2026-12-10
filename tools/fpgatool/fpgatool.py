@@ -801,26 +801,33 @@ def parser() -> argparse.ArgumentParser:
                       default='fpgatool', help='project to test (default: fpgatool; anana-regular is an alias for font)')
     verbose(test)
 
-    build = command('build', 'Build a bitstream without programming hardware.',
-                    epilog='Examples: fpga build examples/blink.py; fpga build --target raster-engine. '
-                           'Use fpga targets to discover named recipes.')
-    # argparse renders an optional positional in a mutually exclusive group
-    # as optional in the generated usage, even when the group is required.
-    build.usage = "%(prog)s SOURCE [options]\n       %(prog)s --target ID [options]"
-    selection = build.add_mutually_exclusive_group(required=True)
-    selection.add_argument('source', nargs='?', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
-    selection.add_argument('--target', metavar='ID', help='named build recipe ID or alias; owns its implementation settings')
-    source_options = build.add_argument_group('source build options')
-    comb(source_options)
-    named_options = build.add_argument_group('named target options')
-    engine(named_options)
-    capacity(named_options)
-    named_options.add_argument('--peak-bytes', type=positive_int, metavar='BYTES',
-                               help='operation allocation bound for a Nix named build')
-    build.add_argument('--backend', choices=('openxc7', 'vivado'),
-                       help='select a legacy backend (Vivado requires a reviewed recipe; omit for Nix)')
-    board(build)
-    verbose(build)
+    def build_options(build, developer):
+        # argparse renders an optional positional in a mutually exclusive group
+        # as optional in the generated usage, even when the group is required.
+        build.usage = "%(prog)s SOURCE [options]\n       %(prog)s --target ID [options]"
+        selection = build.add_mutually_exclusive_group(required=True)
+        selection.add_argument('source', nargs='?', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
+        selection.add_argument('--target', metavar='ID', help='named build recipe ID or alias; owns its implementation settings')
+        source_options = build.add_argument_group('source build options')
+        comb(source_options)
+        named_options = build.add_argument_group('named target options')
+        engine(named_options)
+        capacity(named_options)
+        named_options.add_argument('--peak-bytes', type=positive_int, metavar='BYTES',
+                                   help='operation allocation bound for a Nix named build')
+        build.add_argument('--backend', choices=('openxc7', 'vivado'),
+                           help='select a legacy backend (Vivado requires a reviewed recipe; omit for Nix)')
+        board(build)
+        verbose(build)
+        if developer:
+            from nix_developer import configure_options
+            configure_options(build)
+            build.usage += "\n       %(prog)s .#packages.x86_64-linux.NAME [developer options]\n       %(prog)s .#checks.x86_64-linux.NAME [developer options]"
+
+    build_options(command('build', 'Build a Linux Nix stage or check for development (legacy source/target syntax retained).',
+                          epilog='For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.fpgatool--blink--elaborate.'), True)
+    build_options(command('build-prod', 'Build a named release or legacy source bitstream without programming hardware.',
+                          epilog='Existing source and named-target build semantics. Use fpga targets to discover recipes.'), False)
 
     sim = command('sim', 'Simulate a Pypeline design and capture VGA frames.')
     sim.add_argument('source', metavar='SOURCE', help='Pypeline .py design')
@@ -917,7 +924,18 @@ def parser() -> argparse.ArgumentParser:
 
 def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> None:
     """Validate dependencies between options before discovery or execution."""
-    if args.command == 'build':
+    if args.command in ('build', 'build-prod'):
+        if args.command == 'build' and args.source and args.source.startswith('.#'):
+            from nix_developer import validate_installable
+            try: validate_installable(args.source)
+            except ValueError as exc: p.error(str(exc))
+            if args.target or args.engine != 'legacy' or args.backend or args.capacity_owner_sha256 or args.comb or args.board != DEFAULT_BOARD or args.verbose:
+                p.error('Nix development uses only developer options; see fpga build --help')
+            return
+        if any(getattr(args, name, None) is not None for name in ('seconds', 'profile', 'no_link', 'print_build_logs', 'no_export')):
+            p.error('developer options require a local Linux flake installable')
+        if args.command == 'build-prod' and args.source and args.source.startswith('.#'):
+            p.error('use fpga build for a Nix flake installable')
         if args.engine == 'nix' and not args.target:
             p.error('--engine nix requires --target')
         if args.engine == 'nix' and args.backend is not None:
@@ -962,6 +980,9 @@ def main() -> int:
     if args.command is None:
         p.print_help()
         return 0
+    if args.command == 'build' and args.source and args.source.startswith('.#'):
+        from nix_developer import run_cli
+        return run_cli(args, args.source)
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])
@@ -992,6 +1013,7 @@ def main() -> int:
             "describe": lambda a: describe_target(sys.modules[__name__], a.source, engine=a.engine),
             "test": cmd_test,
             "build": cmd_build,
+            "build-prod": cmd_build,
             "load": cmd_load,
             "run": cmd_run,
             "sim": cmd_sim,

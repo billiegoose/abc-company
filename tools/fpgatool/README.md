@@ -13,9 +13,24 @@ programming stays on the host so USB/JTAG passthrough is not part of the build
 contract. Existing toolchain pins and flash safety boundaries are unchanged.
 
 Before disk-intensive builds, setup or cleanup, follow the [shared FPGA storage
-and retention policy](docs/storage-retention.md). Its fixed measured baseline
-plus 40 GB combined artifact/cache allowance and 20 GB host free-space reserve
-apply across all worktrees.
+and retention policy](docs/storage-retention.md). The current 20 GB host free-space reserve and exclusive capacity lease
+apply across all worktrees; the former fixed aggregate retention cap is disabled.
+
+## Interactive Nix development (Intel macOS)
+
+```sh
+./fpga build .#packages.x86_64-linux.fpgatool--blink--elaborate
+./fpga build .#checks.x86_64-linux.blink-elaboration
+```
+
+The developer command automatically handles the shared capacity lease, exact
+missing-input transport, Linux realization and host artifact export. It accepts
+tracked working-tree edits and does not produce a qualified release. For the
+existing named release workflow, use `./fpga build-prod --target ID --engine nix`
+with its normal clean-source and capacity requirements. Existing `fpga build
+SOURCE` and `fpga build --target ID` invocations retain their old semantics.
+See [interactive Nix development](docs/nix-developer.md) for bounds, examples,
+logs, recovery and the qualification boundary.
 
 ## Quick start
 

@@ -1,5 +1,5 @@
 """Bound the writes of a parity phase independently of storage polling."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import PurePosixPath
@@ -39,37 +39,53 @@ def check_guest_space():
             raise ValueError(f'Podman guest {path} needs {GUEST_STATE_BYTES} free bytes')
 
 
-def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES, process_group=False):
-    """Cap the attached transcript before writing each chunk to disk."""
-    with log.open('xb') as stream, subprocess.Popen(
-            argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=process_group) as process:
+def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES,
+                            process_group=False, input_path=None, stderr_log=None, keep_group_on_success=False):
+    """Cap each attached transcript; optionally preserve binary stdout separately."""
+    with (input_path.open('rb') if input_path is not None else nullcontext(subprocess.DEVNULL)) as source, \
+            log.open('xb') as stream, \
+            (stderr_log.open('xb') if stderr_log is not None else nullcontext(None)) as errors, \
+            subprocess.Popen(argv, stdin=source, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE if errors is not None else subprocess.STDOUT,
+                             start_new_session=process_group) as process:
         deadline = time.monotonic() + seconds
         next_check = 0
-        remaining = log_limit
+        pipes = {process.stdout: (stream, log_limit)}
+        if errors is not None:
+            pipes[process.stderr] = (errors, CONSOLE_BYTES)
+        completed = False
         try:
-            while True:
+            while pipes:
                 now = time.monotonic()
                 if now >= deadline:
                     raise ValueError(f'FPGA command timed out; see {log}')
                 if now >= next_check:
                     check()
                     next_check = now + 1
-                ready, _, _ = select.select([process.stdout], [], [], max(0, min(next_check, deadline)-now))
-                if not ready:
-                    continue
-                chunk = os.read(process.stdout.fileno(), min(65536, remaining+1))
-                if not chunk:
-                    code = process.wait(timeout=max(0, deadline-time.monotonic()))
-                    check()
-                    return subprocess.CompletedProcess(argv, code)
-                if len(chunk) > remaining:
-                    raise ValueError(f'FPGA console exceeded its {log_limit}-byte limit; see {log}')
-                stream.write(chunk)
-                remaining -= len(chunk)
+                ready, _, _ = select.select(list(pipes), [], [], max(0, min(next_check, deadline)-now))
+                for pipe in ready:
+                    destination, remaining = pipes[pipe]
+                    chunk = os.read(pipe.fileno(), min(65536, remaining+1))
+                    if not chunk:
+                        del pipes[pipe]
+                        continue
+                    if len(chunk) > remaining:
+                        raise ValueError(f'FPGA console exceeded its byte limit; see {log}')
+                    destination.write(chunk)
+                    destination.flush()
+                    pipes[pipe] = (destination, remaining-len(chunk))
+            while process.poll() is None:
+                if time.monotonic() >= deadline:
+                    raise ValueError(f'FPGA command timed out; see {log}')
+                check()
+                time.sleep(0.1)
+            check()
+            completed = True
+            return subprocess.CompletedProcess(argv, process.returncode)
         finally:
-            if process_group:
-                try:os.killpg(process.pid,signal.SIGKILL)
-                except ProcessLookupError:pass
+            if process_group and (not completed or not keep_group_on_success):
+                try: os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError: pass
             elif process.poll() is None:
                 process.kill()
             process.wait()

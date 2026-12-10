@@ -310,12 +310,12 @@ def verify_absent(name):
         raise ValueError(f'cannot verify termination of {name}')
 
 
-def container_command(name, image, seconds, *args, readonly=False, profile="default"):
+def container_command(name, image, seconds, *args, readonly=False, profile="default", stdin=False):
     if profile not in ("default", "raster"):
         raise ValueError("unknown Nix execution profile")
     memory = "7g" if profile == "raster" and not readonly else "4g"
     mode = 'ro' if readonly else 'rw'
-    return ['podman', 'create', '--name', name, '--pull=never', '--network=none',
+    return ['podman', 'create', *(['-i'] if stdin else []), '--name', name, '--pull=never', '--network=none',
             '--restart=no', '--pids-limit=512', '--memory='+memory, '--memory-swap='+memory,
             '--security-opt', 'no-new-privileges',
             '--cap-drop', 'SYS_RESOURCE', '--cap-drop', 'SYS_ADMIN', '--timeout', str(seconds), '--init', '--log-driver=none',
@@ -327,17 +327,20 @@ def container_command(name, image, seconds, *args, readonly=False, profile="defa
             '-v', f'{VOLUME}:/nix:{mode},nocopy', image, *args]
 
 
-def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default"):
+def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default", input_path=None, log_limit=None, stderr_log=None):
     check()
     marker = create_marker(name, attempt, phase)
     created = False
     try:
-        subprocess.run(container_command(name, image, seconds, *args, readonly=readonly, profile=profile),
+        subprocess.run(container_command(name, image, seconds, *args, readonly=readonly, profile=profile, **({"stdin": True} if input_path is not None else {})),
                        check=True, timeout=30, stdout=subprocess.DEVNULL)
         created = True
         check()
-        result = monitor_bounded_command(['podman', 'start', '--attach', name],
-                                         attempt/(phase+'.log'), check, seconds=seconds+10)
+        result = monitor_bounded_command(['podman', 'start', '--attach', *(['--interactive'] if input_path is not None else []), name],
+                                         attempt/(phase+'.log'), check, seconds=seconds+10,
+                                         **({'input_path': input_path} if input_path is not None else {}),
+                                         **({'log_limit': log_limit} if log_limit is not None else {}),
+                                         **({'stderr_log': stderr_log} if stderr_log is not None else {}))
         result.check_returncode()
     finally:
         # Killing only the Podman client does not terminate the remote builder.
@@ -387,7 +390,7 @@ def output_paths(log):
     return paths
 
 
-def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None, profile="default"):
+def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None, profile="default", prepare=None, live_logs=False):
     if profile not in ("default", "raster"):
         raise ValueError("unknown Nix execution profile")
     drv = store_path(drv)
@@ -452,7 +455,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                 record['writeback_error'] = f'{type(exc).__name__}: {exc}'
                 raise
 
-        def phase(label, *args, readonly=False):
+        def phase(label, *args, readonly=False, input_path=None):
             remaining = int(deadline - time.monotonic())
             if remaining < 1:
                 raise ValueError('Nix attempt deadline exceeded before '+label)
@@ -463,10 +466,13 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
             save()
             execute_container(name+'-'+label, image, attempt, label, check, remaining, *args,
                               readonly=readonly, after_remove=None if readonly else finish_writer,
-                              **({"profile": profile} if profile != "default" else {}))
+                              **({"profile": profile} if profile != "default" else {}),
+                              **({"input_path": input_path} if input_path is not None else {}))
 
         save()
         try:
+            if prepare is not None:
+                prepare(phase, admission, attempt, image, mount, record)
             phase('outputs', 'sh', '-ec', PROBE, 'probe', drv, readonly=True)
             outputs = output_paths(attempt/'outputs.log')
             record['outputs'] = outputs
@@ -494,7 +500,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                         raise ValueError('raster profile requires at least 7 GiB available guest memory')
                 record.update(cold_admission_bytes=bound, guest_quota=quota)
                 admission.check(bound)
-                phase('build', *NIX, *(['--option', 'build-dir', '/nix/var/nix/builds'] if profile == 'raster' else []), 'build', '--no-link', drv+'^*')
+                phase('build', *NIX, *(['--print-build-logs'] if live_logs else []), *(['--option', 'build-dir', '/nix/var/nix/builds'] if profile == 'raster' else []), 'build', '--no-link', drv+'^*')
             phase('closure', *READONLY_NIX, 'path-info', '--recursive', '--json', '--json-format', '1', drv, *outputs,
                   readonly=True)
             closure = json.loads((attempt/'closure.log').read_text())

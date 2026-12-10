@@ -13,6 +13,18 @@ while [[ -L "$SOURCE" ]]; do
     fi
 done
 ROOT="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+# Developer installables only need the standard library; fresh task worktrees
+# need not duplicate the historical Python simulation environment.
+if [[ "${1:-}" == build ]]; then
+    for arg in "$@"; do
+        if [[ "$arg" == .\#* ]]; then
+            exec python3 -B "$ROOT/fpgatool.py" "$@"
+        fi
+    done
+fi
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" || ( "${1:-}" == build && ( "${2:-}" == "--help" || "${2:-}" == "-h" ) ) ]]; then
+    exec python3 -B "$ROOT/fpgatool.py" "$@"
+fi
 PYTHON="$ROOT/.venv/bin/python"
 if [[ ! -x "$PYTHON" ]]; then
     echo "fpgatool: missing virtual environment: $PYTHON" >&2
