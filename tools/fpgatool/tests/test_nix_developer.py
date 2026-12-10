@@ -53,6 +53,17 @@ class DeveloperTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 parser.parse_args(argv)
 
+    def test_generated_inputs_precede_developer_snapshot(self):
+        from generate_inputs import ClosureError
+        args = fpgatool.parser().parse_args(['build', BLINK])
+        order = Mock()
+        with patch('generate_inputs.prepare_build_inputs', order.prepare), patch.object(dev, 'build', order.build):
+            self.assertEqual(dev.run_cli(args, BLINK), 0)
+        self.assertEqual([call[0] for call in order.mock_calls], ['prepare', 'build'])
+        with patch('generate_inputs.prepare_build_inputs', side_effect=ClosureError('unresolved import')), patch.object(dev, 'build') as build:
+            self.assertEqual(dev.run_cli(args, BLINK), 1)
+            build.assert_not_called()
+
     def test_explicit_bound_required_for_uncharacterized_package(self):
         ref = '.#packages.x86_64-linux.arbitrary-stage'
         args = fpgatool.parser().parse_args(['build', ref])

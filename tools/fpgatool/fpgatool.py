@@ -823,9 +823,9 @@ def parser() -> argparse.ArgumentParser:
             build.usage += "\n       %(prog)s .#packages.x86_64-linux.NAME [developer options]\n       %(prog)s .#checks.x86_64-linux.NAME [developer options]"
 
     build_options(command('build', 'Build a Linux Nix stage or check for development (legacy source/target syntax retained).',
-                          epilog='For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.examples--blink--elaborate.'), True)
+                          epilog='Refresh generated target inputs for development. For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.examples--blink--elaborate.'), True)
     build_options(command('build-prod', 'Build a named release or legacy source bitstream without programming hardware.',
-                          epilog='Existing source and named-target build semantics. Use fpga targets to discover recipes.'), False)
+                          epilog='Reject stale generated target inputs without modifying them. Use fpga targets to discover recipes.'), False)
 
     sim = command('sim', 'Simulate a Pypeline design and capture VGA frames.')
     sim.add_argument('source', metavar='SOURCE', help='Pypeline .py design')
@@ -942,9 +942,17 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
             p.error('--peak-bytes requires a Nix named build')
         if args.capacity_owner_sha256 is not None and not args.target:
             p.error('--capacity-owner-sha256 requires --target')
+        if args.target is not None and args.comb:
+            p.error('--comb requires a source build; the target owns its implementation recipe')
+        # Named and backend-selected source builds read the entire live registry.
+        # Do not run this for help, malformed arguments, or raw source builds.
+        if args.target is not None or args.backend is not None:
+            from generate_inputs import ClosureError, prepare_build_inputs
+            try:
+                prepare_build_inputs(ROOT.parent.parent, check=args.command == 'build-prod')
+            except (ClosureError, OSError, subprocess.SubprocessError) as exc:
+                p.error(str(exc))
         if args.target is not None:
-            if args.comb:
-                p.error('--comb requires a source build; the target owns its implementation recipe')
             from recipes import RecipeError
             from targets import registry_for
             try:

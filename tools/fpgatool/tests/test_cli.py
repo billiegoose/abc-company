@@ -3,8 +3,9 @@ import contextlib
 import io
 from pathlib import Path
 import sys
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import fpgatool
 import qualification
@@ -112,6 +113,66 @@ class CommandLineTests(unittest.TestCase):
         args = self.parse('program-data', '--live', '--reload', 'data.bin', '--reload-timeout', '8')
         self.assertEqual(args.reload_timeout, 8)
         self.assertEqual(self.parse('program-file', 'data.bin').type, 'text')
+
+    def test_generated_inputs_are_prepared_before_registry_discovery(self):
+        from generate_inputs import ClosureError
+        for command, check in (('build', False), ('build-prod', True)):
+            for engine in ('legacy', 'nix'):
+                for target in ('examples/blink', 'examples/blink-vivado'):
+                    with self.subTest(command=command, engine=engine, target=target):
+                        order = Mock()
+                        with patch('generate_inputs.prepare_build_inputs', order.prepare), \
+                             patch('targets.registry_for', order.registry):
+                            self.parse(command, '--target', target, '--engine', engine)
+                        self.assertEqual(order.mock_calls[0].kwargs, {'check': check})
+                        self.assertEqual(order.mock_calls[1].args, (engine,))
+                        self.assertEqual(order.mock_calls[2].args, (target,))
+        with patch('generate_inputs.prepare_build_inputs', side_effect=ClosureError('stale generated inputs')), \
+             patch('targets.registry_for') as registry:
+            self.rejected('build-prod', '--target', 'examples/blink')
+            registry.assert_not_called()
+        with patch('generate_inputs.prepare_build_inputs') as prepare:
+            self.help('build')
+            self.help('build-prod')
+            self.rejected('build', '--target', 'examples/blink', '--comb')
+            self.parse('build', 'blink.py')
+            prepare.assert_not_called()
+            self.parse('build-prod', 'examples/blink.py', '--backend', 'vivado')
+            prepare.assert_called_once_with(fpgatool.ROOT.parent.parent, check=True)
+
+    def test_build_regenerates_and_production_rejects_stale_or_missing_inputs(self):
+        import generate_inputs as generated
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp).resolve()
+            target = workspace / generated.GENERATED_TARGETS[0][0]
+            target.parent.mkdir(parents=True)
+            target.write_text('{ design.entry = "entry.py"; }\n')
+            (workspace / 'entry.py').write_text('import local\n')
+            (workspace / 'local.py').write_text('')
+            output = target.with_name('_inputs.nix')
+            with patch.object(fpgatool, 'ROOT', workspace / 'tools/fpgatool'), \
+                 patch('generate_inputs.subprocess.check_output', return_value='entry.py'), \
+                 patch('targets.registry_for') as registry, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.rejected('build-prod', '--target', 'examples/blink')
+                self.assertFalse(output.exists())
+                registry.assert_not_called()
+                self.parse('build', '--target', 'examples/blink')
+                self.assertIn(b'local.py', output.read_bytes())
+                original = output.read_bytes()
+                stamp = output.stat().st_mtime_ns
+                self.parse('build-prod', '--target', 'examples/blink-vivado')
+                self.assertEqual(output.stat().st_mtime_ns, stamp)
+                (workspace / 'entry.py').write_text('import extra\n')
+                (workspace / 'extra.py').write_text('')
+                registry.reset_mock()
+                self.rejected('build-prod', '--target', 'examples/blink-vivado')
+                self.assertEqual(output.read_bytes(), original)
+                registry.assert_not_called()
+                self.parse('build', '--target', 'examples/blink-vivado')
+                self.assertIn(b'extra.py', output.read_bytes())
+                self.assertNotIn(b'local.py', output.read_bytes())
+                self.parse('build-prod', '--target', 'examples/blink')
 
     def test_nested_and_qualification_dispatch(self):
         with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout', '--thread-id', 'thread', '--display-name', 'Title']), patch.object(fpgatool, 'lease_command') as lease:

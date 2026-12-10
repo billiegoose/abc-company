@@ -47,6 +47,24 @@ def generate(workspace, target, *, external=(), check=False):
     return output
 
 
+# Reviewed generators needed by the live target registry. Regenerate before
+# registry evaluation, which may otherwise fail on a missing generated file.
+GENERATED_TARGETS = (
+    ('nix/targets/examples/blink/default.nix', ('pypeline', 'fractions')),
+)
+
+
+def prepare_build_inputs(workspace, *, check=False):
+    """Refresh generated registry inputs, or verify them without writing."""
+    for target, external in GENERATED_TARGETS:
+        output = workspace / target
+        output = output.with_name('_inputs.nix')
+        before = output.read_bytes() if output.is_file() and not output.is_symlink() else None
+        generated = generate(workspace, target, external=external, check=check)
+        if not check and generated.read_bytes() != before:
+            print(f'Regenerated {generated.relative_to(workspace)}', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', type=Path, help='repository-relative path to a target default.nix')

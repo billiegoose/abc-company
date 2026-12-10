@@ -197,4 +197,6 @@ For Blink, `design.entry` in `nix/targets/examples/blink/default.nix` is authore
 python3 -B tools/fpgatool/generate_inputs.py nix/targets/examples/blink/default.nix --external pypeline --external fractions
 ```
 
+Named `./fpga build --target ...` builds (both engines), backend-selected source builds, and `./fpga build .#packages.x86_64-linux...` or `.#checks.x86_64-linux...` automatically refresh registered generated input lists before evaluating the registry or Nix build graph. Named and backend-selected `./fpga build-prod` builds verify freshness instead and refuse missing or stale generated inputs without modifying the checkout. Raw source builds without a backend selection do not consume the target registry. Direct `nix build` consumes the checked-in inputs without regenerating them. Review and commit generated changes; add newly imported source files to Git before a Nix build, since untracked files are excluded from the Git flake snapshot. The build commands never stage files automatically.
+
 Add `--check` to check freshness without modifying files. The `target-modules` check independently checks both the generated file and evaluated source list. The analyzer does not execute the design, and deliberately rejects unresolved or dynamic imports; non-Python assets need explicit declarations. Other targets retain their existing source declarations.

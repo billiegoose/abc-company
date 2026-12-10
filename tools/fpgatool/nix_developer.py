@@ -429,6 +429,8 @@ def run_cli(args, installable):
             peak = DEFAULT_PEAK
         if peak < nx.WRITE_MARGIN + ADMISSION_CUSHION or not 2 <= seconds <= 3600:
             raise ValueError('invalid peak or execution deadline')
+        from generate_inputs import prepare_build_inputs
+        prepare_build_inputs(ROOT)
         build(ROOT, installable, peak, seconds, profile, export=not args.no_export)
         return 0
     except KeyboardInterrupt as exc:
