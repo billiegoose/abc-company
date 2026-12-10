@@ -1,12 +1,15 @@
-{ lib, ... }:
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/led-chaser";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   design = {
     machine = "user-io";
     inputs = [ "flake.nix" "flake.lock" "nix" "tools/fpgatool/examples/hardware" "tools/fpgatool/boards" "tools/fpgatool/toolchain" ];
   };
-  implementation = { synthesis = lib.mkForce "explicit-registers"; bitstream = "led_chaser"; route.seed = 1; };
+  implementation = { timing_model = "pinned-default"; synthesis = "explicit-registers"; bitstream = "led_chaser"; route.seed = 1; };
   qualification.checks = [ "user-io-linked" ];
   physical.tests = [
     {

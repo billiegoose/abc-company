@@ -1,6 +1,10 @@
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/kitchen-sink-demo";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   # Original monolithic implementation; alias cutover is a later task.
   design = {
     entry = "tools/fpgatool/examples/kitchen_sink_demo.py";
@@ -19,6 +23,9 @@
       "tools/fpgatool/examples/hardware/xilinx7_clock.py"
     ];
   };
+  implementation.synthesis = "auto-pipelined";
+  implementation.timing_model = "pinned-default";
+  implementation.route.seed = 1;
   implementation.bitstream = "kitchen_sink_demo";
   acceptance.clocks.pixel = 148.5;
   qualification.checks = [ "kitchen-sink-native" ];

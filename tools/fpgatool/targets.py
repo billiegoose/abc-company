@@ -21,7 +21,7 @@ def list_targets(project=None, *, engine='legacy'):
     for recipe in registry.recipes:
         if project is None or recipe.owner == project:
             aliases = ', '.join(recipe.aliases) or '-'
-            print(f'{recipe.id}\t{recipe.kind}\t{recipe.classification}\t{recipe.board}\t{recipe.backend}\t{aliases}')
+            print(f'{recipe.id}\t{recipe.kind}\t{recipe.board}\t{recipe.backend}\t{aliases}')
 
 
 def effective_options(recipe, tool):

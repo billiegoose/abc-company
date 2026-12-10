@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   kind = "board";
-  class = "candidate";
+
   board = "basys3";
   backend = "fpgatool-openxc7";
   implementation = {

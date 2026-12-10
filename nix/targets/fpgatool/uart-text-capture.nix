@@ -2,7 +2,7 @@
 {
   id = "fpgatool/uart-text-capture";
   kind = "simulation";
-  class = "candidate";
+
   board = "basys3";
   backend = "fpgatool-hdl";
   design = {

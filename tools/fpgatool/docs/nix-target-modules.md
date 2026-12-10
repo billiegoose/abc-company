@@ -13,7 +13,6 @@ let
   target = { imports = [ common ];
     id = "fpgatool/example";
     kind = "simulation";
-    class = "candidate";
     backend = "fpgatool-python";
     design = {
       entry = "tools/fpgatool/examples/blink.py";

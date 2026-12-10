@@ -1,6 +1,10 @@
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/mouse-demo";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   design = {
     entry = "tools/fpgatool/examples/mouse_demo.py";
     inputs = [
@@ -11,6 +15,9 @@
       "tools/fpgatool/examples/hardware/mouse_cursor.py"
     ];
   };
+  implementation.synthesis = "auto-pipelined";
+  implementation.timing_model = "pinned-default";
+  implementation.route.seed = 1;
   implementation.bitstream = "mouse_demo";
   qualification.checks = [ "mouse-demo-native" ];
   physical.tests = [

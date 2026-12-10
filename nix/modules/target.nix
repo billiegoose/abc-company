@@ -34,7 +34,6 @@ in {
     id = required id;
     aliases = optional (list (types.either token id));
     kind = required (enum [ "board" "simulation" ]);
-    class = required (enum [ "maintained" "candidate" "experimental" ]);
     board = required token;
     backend = required (enum [ "fpgatool-openxc7" "fpgatool-vivado" "fpgatool-hdl" "fpgatool-python" ]);
     design = required (record {

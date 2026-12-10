@@ -1,6 +1,9 @@
 {
-  imports = [ ./candidate.nix ];
   id = "fpgatool/blink-vivado";
+  kind = "board";
+  board = "basys3";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   backend = "fpgatool-vivado";
   design = import ./blink-design.nix;
   implementation.synthesis = "explicit-registers";

@@ -184,7 +184,6 @@ class Recipe:
     owner: str
     path: Path
     kind: str
-    classification: str
     board: str
     backend: str
     entry: Path | None
@@ -315,7 +314,7 @@ def validate_recipe(data, path, workspace, owner, name, owner_root, boards):
 
 
 def _validate_recipe(data, path, workspace, owner, name, owner_root, boards):
-    table(data, ('schema', 'id', 'kind', 'class', 'board', 'backend', 'design', 'qualification'),
+    table(data, ('schema', 'id', 'kind', 'board', 'backend', 'design', 'qualification'),
           ('aliases', 'implementation', 'acceptance', 'physical'))
     integer(data['schema'], 1, 1)
     token(owner)
@@ -325,7 +324,6 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root, boards):
         fail(f'id must match the owning project and directory: {owner}/{name}')
     aliases = unique(array(data.get('aliases', []), alias_name))
     kind = choice(data['kind'], {'board', 'simulation'})
-    classification = choice(data['class'], {'maintained', 'candidate', 'experimental'})
     board = token(data['board'])
     if board not in boards:
         fail(f'board does not resolve: {board}')
@@ -396,7 +394,7 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root, boards):
     qualification = Qualification(unique(array(qual['checks'], token)),
         unique(array(qual.get('fixtures', []), lambda v: existing_path(workspace, v, file=True))),
         unique(array(qual.get('references', []), lambda v: existing_path(workspace, v, file=True))))
-    return Recipe(1, target_id, aliases, owner, path, kind, classification, board, backend,
+    return Recipe(1, target_id, aliases, owner, path, kind, board, backend,
                   entry, inputs, preparation, implementation, acceptance, qualification, physical_tests, machine)
 
 

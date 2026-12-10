@@ -13,7 +13,7 @@ let
 in {
   id = "fpgatool/vga-${mode}-bars";
   kind = "board";
-  class = "maintained";
+
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {

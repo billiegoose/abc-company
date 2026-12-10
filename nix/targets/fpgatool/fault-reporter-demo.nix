@@ -1,6 +1,9 @@
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/fault-reporter-demo";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
   design = {
     entry = "tools/fpgatool/examples/fault_reporter_demo.py";
     inputs = [
@@ -15,6 +18,8 @@
     ];
   };
   implementation.synthesis = "explicit-registers";
+  implementation.timing_model = "pinned-default";
+  implementation.route.seed = 1;
   implementation.bitstream = "fault_reporter_demo";
   qualification.checks = [ "fault-reporter-native" ];
   qualification.references = [ "docs/engineering/yardmaster-task-1-baseline-2026-12-01.md" ];

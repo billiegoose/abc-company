@@ -1,6 +1,10 @@
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/uart-echo";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   design = {
     entry = "tools/fpgatool/examples/uart_echo.py";
     inputs = [
@@ -12,6 +16,9 @@
       "tools/fpgatool/examples/hardware/__init__.py"
     ];
   };
+  implementation.synthesis = "auto-pipelined";
+  implementation.timing_model = "pinned-default";
+  implementation.route.seed = 1;
   implementation.bitstream = "uart_echo";
   qualification.checks = [ "uart-echo-native" ];
   physical.tests = [

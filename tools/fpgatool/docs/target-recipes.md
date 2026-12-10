@@ -21,12 +21,11 @@ optional workspace argument supports isolated test fixtures. The CLI resolves
 `--target` through this registry. An explicit `--backend` on a supported
 direct source can also select its reviewed recipe.
 
-The registered peripheral candidates are `fpgatool/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+The registered peripheral targets are `fpgatool/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `fpgatool/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
-one. Named build dispatch now selects the adapter from the resolved recipe. All maintained OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
+one. Named build dispatch now selects the adapter from the resolved recipe. All OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
-for the command and evidence contract. No candidate is represented as newly
-qualified.
+for the command and evidence contract. Qualification is established by evidence for an exact artifact, not a target maturity label.
 
 ## Schema
 
@@ -38,7 +37,6 @@ Every recipe declares:
 | `id` | Canonical project-qualified ID. |
 | `aliases` | Optional array of unique unqualified compatibility names. |
 | `kind` | `board` or `simulation`. |
-| `class` | `maintained`, `candidate` or `experimental`; not a pass/fail status. |
 | `board` | Existing board profile ID (currently `basys3`). Simulation uses its interface/timing context, not a physical test claim. |
 | `backend` | A supported typed backend/profile ID, compatible with `kind` and board. |
 | `[design]` | Direct source or preparation script, plus source inputs. |

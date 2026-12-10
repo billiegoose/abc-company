@@ -17,7 +17,6 @@ import tomllib
 BOARD = '''schema = 1
 id = "fpgatool/example"
 kind = "board"
-class = "candidate"
 board = "basys3"
 backend = "fpgatool-openxc7"
 [design]
@@ -45,7 +44,6 @@ destructive = false
 SIM = '''schema = 1
 id = "fpgatool/capture"
 kind = "simulation"
-class = "candidate"
 board = "basys3"
 backend = "fpgatool-hdl"
 [design]
@@ -115,6 +113,7 @@ class RecipeTests(unittest.TestCase):
     def test_versions_and_unknown_fields_at_every_level(self):
         for old, new in [('schema = 1', 'schema = 2'), ('schema = 1', 'schema = true'),
                          ('schema = 1', 'schema = 1\nextra = 2'),
+                         ('schema = 1', 'schema = 1\nclass = \"candidate\"'),
                          ('[design]', '[design]\ncommand = "anything"'),
                          ('[implementation]', '[implementation]\nextra = 1'),
                          ('[acceptance]', '[acceptance]\nallow_failure = true'),
@@ -285,6 +284,9 @@ class RecipeTests(unittest.TestCase):
                     with self.assertRaisesRegex(recipes.RecipeError, 'JTAG DRCK 12 MHz'):
                         nix_targets.validate_projection(recipes.WORKSPACE, {recipe.id: raw})
 
+    def test_removed_class_is_not_a_live_recipe_field(self):
+        self.rejected(BOARD.replace('kind = "board"', 'kind = "board"\nclass = "candidate"'), 'unknown fields: class')
+
     def test_kitchen_sink_cutover_resolves_one_canonical_recipe(self):
         registry = recipes.discover_recipes()
         composed = registry.resolve('fpgatool/kitchen-sink-composed')
@@ -292,12 +294,12 @@ class RecipeTests(unittest.TestCase):
                          'kitchen-sink-composed', 'kitchen-sink'):
             self.assertIs(registry.resolve(spelling), composed)
         self.assertEqual(composed.machine, 'kitchen-sink-bars')
-        self.assertEqual(composed.classification, 'maintained')
+
         self.assertIsNone(composed.entry)
         reference = registry.resolve('fpgatool/kitchen-sink-monolithic')
         self.assertEqual(reference.entry, recipes.WORKSPACE/'tools/fpgatool/examples/kitchen_sink_demo.py')
         self.assertIsNone(reference.machine)
-        self.assertEqual(reference.classification, 'experimental')
+
         self.assertNotIn('fpgatool/kitchen-sink-demo', [r.id for r in registry.recipes])
 
     def test_qualified_aliases_are_direct_and_cannot_collide_or_cycle(self):
@@ -330,7 +332,7 @@ class RecipeTests(unittest.TestCase):
         for name, clock in (('480p', ('board', 100.0)), ('600p', ('pixel', 40.0)),
                             ('720p', ('pixel', 74.25)), ('1080p', ('pixel', 148.5))):
             recipe = registry.resolve(f'fpgatool/vga-{name}-bars')
-            self.assertEqual(recipe.classification, 'maintained')
+
             self.assertEqual(dict(recipe.acceptance.clocks), dict([clock]))
             self.assertEqual(recipe.physical_tests[0].required_evidence, 'physical-human')
             self.assertFalse(recipe.physical_tests[0].destructive)

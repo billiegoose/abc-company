@@ -18,7 +18,7 @@ let
 in {
   id = "fpgatool/uart-font-${variant}";
   kind = "board";
-  class = "candidate";
+
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {

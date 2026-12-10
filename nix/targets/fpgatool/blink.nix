@@ -1,7 +1,14 @@
 {
-  imports = [ ./openxc7-candidate.nix ];
   id = "fpgatool/blink";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  acceptance.clocks.board = 100.0;
+  qualification.references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];
   design = import ./blink-design.nix;
+  implementation.synthesis = "auto-pipelined";
+  implementation.timing_model = "pinned-default";
+  implementation.route.seed = 1;
   implementation.bitstream = "blink";
   qualification.checks = [ "blink-native" ];
   physical.tests = [

@@ -3,7 +3,7 @@
   id = "raster-engine/runtime";
   aliases = [ "raster-engine" ];
   kind = "board";
-  class = "maintained";
+
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {

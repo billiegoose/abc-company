@@ -5,9 +5,11 @@ let
   suffix = if backend == "fpgatool-vivado" then "-vivado" else "";
   entry = "tools/fpgatool/examples/pypeline_parity_${mode}.py";
 in {
-  imports = [ ./basys3.nix ];
   id = "fpgatool/${name}${suffix}";
-  class = "experimental";
+  kind = "board";
+  board = "basys3";
+  acceptance.clocks.board = 100.0;
+
   inherit backend;
   design = {
     inherit entry;
