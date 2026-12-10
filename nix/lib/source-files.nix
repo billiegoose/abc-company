@@ -71,7 +71,6 @@ let
     "tools/fpgatool/examples/hardware/xilinx7_clock.py"
   ];
   boardConfig = [
-    "tools/fpgatool/boards/basys3.toml"
     "tools/fpgatool/boards/basys3/pins.xdc"
   ];
 in {

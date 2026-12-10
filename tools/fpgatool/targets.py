@@ -62,11 +62,13 @@ def source_scope(recipe):
     root = WORKSPACE / 'tools/fpgatool'
     paths = [*recipe.inputs, recipe.path, root/'boards', root/'toolchain', root/'toolchain.lock.toml',
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
-             root/'implementation.py', root/'build_manifest.py', root/'netlist_compression.py',
+             root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'storage-policy.json', root/'examples']
     if recipe.projection_sha256 is not None:
         paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/modules/target.nix',
                       WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
+                      WORKSPACE/'nix/boards.nix', WORKSPACE/'nix/modules/board.nix',
+                      WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'nix/hardware/basys3/board.nix',
                       root/'nix_targets.py'))
         if recipe.id == 'raster-engine/runtime':
             paths.append(recipe.path.with_name('module.nix'))

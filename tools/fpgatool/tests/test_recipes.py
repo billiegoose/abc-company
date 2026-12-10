@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import recipes
 import nix_targets
+import nix_boards
 import tomllib
 
 
@@ -57,11 +58,15 @@ fixtures = ["docs/evidence.md"]
 
 
 class RecipeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.board_projection = nix_boards.discover(ROOT.parent.parent)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.workspace = Path(temp.name).resolve()
-        self.write('tools/fpgatool/boards/basys3.toml', (ROOT/'boards/basys3.toml').read_text())
+        self.boards = dict(self.board_projection)
         self.write('tools/fpgatool/examples/example.py', 'raise RuntimeError("must never import during discovery")\n')
         self.write('docs/evidence.md', '# Historical evidence only\n')
         self.target = 'tools/fpgatool/targets/example/target.nix'
@@ -87,7 +92,7 @@ class RecipeTests(unittest.TestCase):
             raw = {key: tomllib.loads(value) for key, value in self.projection.items()}
         except ValueError as exc:
             raise recipes.RecipeError(f'target.nix fixture: {exc}') from exc
-        return nix_targets.validate_projection(self.workspace, raw)
+        return nix_targets.validate_projection(self.workspace, raw, self.boards)
 
     def rejected(self, content, match):
         self.write(self.target, content)
@@ -166,7 +171,7 @@ class RecipeTests(unittest.TestCase):
         self.rejected(BOARD.replace('kind = "board"', 'kind = "simulation"'), 'unsupported value')
         self.rejected(BOARD.replace('backend = "fpgatool-openxc7"', 'backend = "fpgatool-hdl"'), 'unsupported value')
         self.rejected(BOARD.replace('board = "basys3"', 'board = "unknown"'), 'does not resolve')
-        self.write('tools/fpgatool/boards/other.toml', '[backend]\ntype = "vivado"\n')
+        self.boards['other'] = {'backend': {'type': 'vivado'}}
         self.rejected(BOARD.replace('board = "basys3"', 'board = "other"'), 'unsupported board/backend')
         self.rejected(BOARD.replace('kind = "board"', 'kind = "simulation"').replace('backend = "fpgatool-openxc7"', 'backend = "fpgatool-hdl"'), 'simulation recipes cannot')
         self.rejected(BOARD.split('[[physical.tests]]')[0], 'board target requires physical')

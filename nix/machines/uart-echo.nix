@@ -19,5 +19,5 @@ let
     };
     qualification = [ "uart.echo-bytes" ];
   };
-  modules = [ ../hardware/basys3/platform.nix wiring ];
+  modules = [ ../hardware/basys3/machine.nix wiring ];
 in { inherit modules; plan = evalMachine modules; }

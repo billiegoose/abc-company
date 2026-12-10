@@ -34,11 +34,9 @@ let
        };
   # The audited file lists deliberately do not discover newly created files.
   # Update them when adding an actual design dependency.
-  boardDesignFiles = root: recipe:
-    let
-      boardFile = "tools/fpgatool/boards/${recipe.board}.toml";
-      board = builtins.fromTOML (builtins.readFile (root + "/${boardFile}"));
-    in recipe.design.inputs ++ [ boardFile "tools/fpgatool/${board.backend.constraints}" ];
+  boardDesignFiles = _root: recipe:
+    let board = (import ../boards.nix { inherit lib; }).${recipe.board};
+    in recipe.design.inputs ++ [ "tools/fpgatool/${board.backend.constraints}" ];
   boardDesign = root: recipe: select {
     inherit root;
     files = boardDesignFiles root recipe;

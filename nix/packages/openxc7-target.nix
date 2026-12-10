@@ -1,6 +1,6 @@
 { pkgs, packages, toolchain, system, recipe, source, entry, name }:
 let
-  board = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/boards/basys3.toml));
+  board = (import ../boards.nix { inherit (pkgs) lib; }).${recipe.board};
   recipeFile = pkgs.writeText "${name}-recipe-v1.json" (builtins.toJSON recipe);
   lock = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   sim = toolchain.devShells.${system}.simulation;

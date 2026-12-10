@@ -117,13 +117,11 @@ def lock_config() -> dict:
 
 
 def board_config(name: str) -> dict:
-    path = ROOT / "boards" / f"{name}.toml"
-    if not path.is_file():
-        known = ", ".join(sorted(p.stem for p in (ROOT / "boards").glob("*.toml"))) or "none"
-        raise FPGAToolError(f"unknown board {name!r}; available boards: {known}")
-    cfg = load_toml(path)
-    cfg["_name"] = name
-    return cfg
+    from nix_boards import BoardError, board_config as evaluate_board
+    try:
+        return evaluate_board(ROOT.parent.parent, name)
+    except BoardError as exc:
+        raise FPGAToolError(str(exc)) from exc
 
 
 def require_tool(name: str) -> str:

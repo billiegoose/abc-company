@@ -10,7 +10,8 @@ let
   forSystems = nixpkgs.lib.genAttrs (builtins.attrNames toolchain.packages);
 in {
   inherit lib fpgaTargets;
-  fpgaPlatforms.basys3 = { module = ./hardware/basys3/platform.nix; clockGeneration = import ./hardware/basys3/clock-generation.nix; };
+  fpgaBoards = import ./boards.nix { inherit (nixpkgs) lib; };
+  fpgaPlatforms.basys3 = { module = ./hardware/basys3/machine.nix; clockGeneration = import ./hardware/basys3/clock-generation.nix; };
   fpgaModules = import ./modules;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
   fpgaStrictAdditiveDecoder = forSystems (system: let

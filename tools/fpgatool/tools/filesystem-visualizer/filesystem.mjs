@@ -2,7 +2,7 @@
 export const START = 0x220000;
 export const END = 0x400000;
 export const SECTOR = 0x10000;
-// boards/basys3.toml: user_data_offset and filesystem_index_offset are distinct.
+// nix/hardware/basys3/board.nix: user_data_offset and filesystem_index_offset are distinct.
 export const INDEX_START = 0x240000;
 export const INDEX_OFFSET = INDEX_START - START;
 export const DATA_START = INDEX_START + SECTOR;

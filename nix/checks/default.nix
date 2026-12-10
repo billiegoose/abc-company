@@ -8,6 +8,7 @@ let
   hardwareTests = import ./hardware-contracts.nix { inherit (pkgs) lib; };
   generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
+  boardProjection = builtins.mapAttrs (_: lib.hostBoard) (import ../boards.nix { inherit (pkgs) lib; });
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in rec {
   kitchen-sink-composed = import ./kitchen-sink.nix { inherit pkgs packages; };
@@ -25,10 +26,11 @@ in rec {
     python3 ${./verify-machine-generation.py} ${../..} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
     touch "$out"
   '';
+  board-contracts = pkgs.writeText "fpga-board-contracts-check" (builtins.toJSON (import ./board-contracts.nix { inherit (pkgs) lib; }));
   hardware-contracts = pkgs.writeText "fpga-hardware-contracts-check" (builtins.toJSON hardwareTests);
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
     python3 -B ${../..}/tools/fpgatool/tests/test_python_source_closure.py
-    python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)}
+    python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)} ${pkgs.writeText "fpga-board-projection.json" (builtins.toJSON boardProjection)}
     touch "$out"
   '';
   pack-reproducibility = import ./pack-reproducibility.nix { inherit pkgs packages; };

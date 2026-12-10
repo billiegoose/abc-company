@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 WORKSPACE = Path(sys.argv.pop(1)).resolve()
 PROJECTION = json.loads(Path(sys.argv.pop(1)).read_text())
+BOARDS = json.loads(Path(sys.argv.pop(1)).read_text())
 sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
 import recipes
 import nix_targets
@@ -20,7 +21,7 @@ def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.split('/')
     root = workspace / ('tools/fpgatool' if owner == 'fpgatool' else f'projects/{owner}')
     path = root / ('targets' if owner == 'fpgatool' else 'fpga-targets') / name / 'target.nix'
-    return recipes.validate_recipe(data, path, workspace, owner, name, root)
+    return recipes.validate_recipe(data, path, workspace, owner, name, root, BOARDS)
 
 
 class TargetModules(unittest.TestCase):
@@ -34,7 +35,7 @@ class TargetModules(unittest.TestCase):
             expected_ids.add(f'{owner}/{path.parent.name}')
         self.assertEqual(set(PROJECTION), expected_ids)
         with patch('subprocess.run') as execute:
-            registry = nix_targets.validate_projection(WORKSPACE, PROJECTION)
+            registry = nix_targets.validate_projection(WORKSPACE, PROJECTION, BOARDS)
             for target_id, data in PROJECTION.items():
                 with self.subTest(target=target_id):
                     live = registry.resolve(target_id)
@@ -171,10 +172,8 @@ class TargetModules(unittest.TestCase):
     def test_preparation_and_physical_are_data_only(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp).resolve()
-            board = workspace / 'tools/fpgatool/boards/basys3.toml'
-            board.parent.mkdir(parents=True)
-            board.write_bytes((WORKSPACE / 'tools/fpgatool/boards/basys3.toml').read_bytes())
-            script = board.parent.parent / 'prepare.py'
+            script = workspace / 'tools/fpgatool/prepare.py'
+            script.parent.mkdir(parents=True)
             marker = workspace / 'executed'
             script.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
             data = copy.deepcopy(PROJECTION['fpgatool/blink'])

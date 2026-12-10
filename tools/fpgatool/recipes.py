@@ -7,7 +7,6 @@ import hashlib
 from pathlib import Path, PurePosixPath
 import re
 import sys
-import tomllib
 
 WORKSPACE = Path(__file__).resolve().parent.parent.parent
 TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
@@ -303,19 +302,19 @@ def parse_physical(raw, board_config):
     return tests
 
 
-def validate_recipe(data, path, workspace, owner, name, owner_root):
+def validate_recipe(data, path, workspace, owner, name, owner_root, boards):
     """Validate a decoded v1 recipe projection against the shared semantic contract.
 
     The caller supplies the recipe's provenance path and expected owner/name,
     independently of the untrusted projection. No adapter is executed.
     """
     try:
-        return _validate_recipe(data, path, workspace, owner, name, owner_root)
+        return _validate_recipe(data, path, workspace, owner, name, owner_root, boards)
     except (RecipeError, OSError, ValueError, RuntimeError) as exc:
         raise RecipeError(f'{path}: {exc}') from exc
 
 
-def _validate_recipe(data, path, workspace, owner, name, owner_root):
+def _validate_recipe(data, path, workspace, owner, name, owner_root, boards):
     table(data, ('schema', 'id', 'kind', 'class', 'board', 'backend', 'design', 'qualification'),
           ('aliases', 'implementation', 'acceptance', 'physical'))
     integer(data['schema'], 1, 1)
@@ -328,9 +327,9 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root):
     kind = choice(data['kind'], {'board', 'simulation'})
     classification = choice(data['class'], {'maintained', 'candidate', 'experimental'})
     board = token(data['board'])
-    board_path = existing_path(workspace, f'tools/fpgatool/boards/{board}.toml', file=True)
-    with board_path.open('rb') as stream:
-        board_config = tomllib.load(stream)
+    if board not in boards:
+        fail(f'board does not resolve: {board}')
+    board_config = boards[board]
     backend = choice(data['backend'], BOARD_BACKENDS if kind == 'board' else SIM_BACKENDS)
     if board_config.get('backend', {}).get('type') != 'pipelinec-openxc7':
         fail('unsupported board/backend combination')

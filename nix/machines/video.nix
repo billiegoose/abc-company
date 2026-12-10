@@ -5,7 +5,7 @@ let
   t = import ../modules/hardware-types.nix { inherit lib; };
   inherit (t) types required fields;
   definitions = import ../hardware/video/components.nix;
-  platform = (import ../hardware/basys3/platform.nix { inherit lib; }).platform;
+  platform = (import ../hardware/basys3/machine.nix { inherit lib; }).platform;
   generation = (import ../hardware/basys3/clock-generation.nix).generated.pixel;
   endpoint = instance: port: { inherit instance port; };
   fieldsToLink = [ "x" "y" "active" "r" "g" "b" "hs" "vs" ];

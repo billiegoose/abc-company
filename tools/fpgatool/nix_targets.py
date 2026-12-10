@@ -78,27 +78,28 @@ def discover(workspace):
     No flake fetch, source-store copy, derivation instantiation or eval cache.
     Nix registrations are the sole source of target intent.
     """
-    lock = json.loads((workspace/'flake.lock').read_text())
-    nar = lock['nodes']['nixpkgs']['locked']['narHash']
-    pinned = Path(subprocess.check_output(['nix-store', '--print-fixed-path', '--recursive',
-                                           'sha256', nar, 'source'], text=True, timeout=15).strip())
-    if not (pinned/'lib/default.nix').is_file():
-        raise RecipeError('pinned nixpkgs library unavailable locally; provision separately')
-    expr = ('let lib = import (builtins.toPath '+json.dumps(str(pinned/'lib'))+'); '
-            'fpga = import (builtins.toPath '+json.dumps(str(workspace/'nix/lib'))+') { inherit lib; }; '
-            'in import (builtins.toPath '+json.dumps(str(workspace/'nix/targets'))+') { lib = fpga; }')
-    raw = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--impure',
-                                              '--json', '--expr', expr], text=True, timeout=60))
-    if not isinstance(raw, dict) or not raw:
-        raise RecipeError('invalid Nix registry projection')
-    return validate_projection(workspace, raw), raw
+    from nix_boards import BoardError, evaluate
+    try:
+        projection = evaluate(workspace, '''{ inherit boards; targets = import (root + "/nix/targets") {
+          lib = import (root + "/nix/lib") { inherit lib; };
+        }; }''')
+    except BoardError as exc:
+        raise RecipeError(str(exc)) from exc
+    raw = projection['targets']
+    return validate_projection(workspace, raw, projection['boards']), raw
 
 
-def validate_projection(workspace, raw):
+def validate_projection(workspace, raw, boards=None):
     """Admit live data against the regular, per-target Nix source entrypoint."""
     workspace = Path(workspace).resolve()
     if not isinstance(raw, dict) or not raw:
         raise RecipeError('invalid Nix registry projection')
+    if boards is None:
+        from nix_boards import BoardError, discover as discover_boards
+        try:
+            boards = discover_boards(workspace)
+        except BoardError as exc:
+            raise RecipeError(str(exc)) from exc
     rows = []
     for key, data in sorted(raw.items()):
         parts = key.split('/')
@@ -111,7 +112,7 @@ def validate_projection(workspace, raw):
             raise RecipeError(f'{key}: missing regular Nix registration')
         if (path.parent/'historical-reference').exists() or (path.parent/'historical-reference').is_symlink():
             raise RecipeError(f'{key}: historical target cannot be registered')
-        recipe = validate_recipe(data, path, workspace, owner, name, root)
+        recipe = validate_recipe(data, path, workspace, owner, name, root, boards)
         rows.append(replace(recipe, projection_sha256=digest(data)))
     return Registry(tuple(rows))
 

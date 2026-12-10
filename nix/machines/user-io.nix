@@ -22,5 +22,5 @@ let
       seg = binding "display" "segments" [ "CA" "CB" "CC" "CD" "CE" "CF" "CG" "DP" ];
     } // lib.mapAttrs (n: pad: binding (lib.removePrefix "btn_" n) "raw" [ pad ]) (lib.mapAttrs' (n: pad: { name = "btn_${n}"; value = pad; }) controls);
   };
-  modules = [ ../hardware/basys3/platform.nix wiring ];
+  modules = [ ../hardware/basys3/machine.nix wiring ];
 in { inherit modules; plan = evalMachine modules; }

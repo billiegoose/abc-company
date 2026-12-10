@@ -26,9 +26,15 @@ test('browser fixture matches the actual Python host writer', () => {
   assert.equal(fs.nextSlot, 30);
 });
 test('index location matches the board profile and preserves the two legacy sectors', () => {
-  const board = readFileSync(new URL('../../boards/basys3.toml', import.meta.url), 'utf8');
-  const indexAddress = Number(board.match(/^filesystem_index_offset\s*=\s*(0x[\da-f]+)/mi)[1]);
-  assert.equal(INDEX_START, indexAddress);
+  const result = spawnSync('python3', ['-B', '-c',
+    "import sys,json; sys.path.insert(0, sys.argv[1]); import fpgatool; print(json.dumps(fpgatool.board_config('basys3')['flash']))",
+    fileURLToPath(new URL('../..', import.meta.url))], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr);
+  const flash = JSON.parse(result.stdout);
+  assert.equal(INDEX_START, flash.filesystem_index_offset);
+  assert.equal(START, flash.user_data_offset);
+  assert.equal(END, flash.size_bytes);
+  assert.equal(SECTOR, flash.erase_block_bytes);
   const fs = parseImage(demo());
   assert.deepEqual(fs.sectors.slice(0, 4).map(s => s.kind), ['legacy', 'legacy', 'index', 'data']);
   assert.equal(fs.records[0].indexAddress, 0x240100);
