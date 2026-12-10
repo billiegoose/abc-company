@@ -4,6 +4,7 @@ let
   api = import ../lib { inherit lib; };
   read = path: builtins.fromTOML (builtins.readFile path);
   migrated = fpgaTargets;
+  blinkCurrent = blink // { design = import ../targets/fpgatool/blink-design.nix; };
   blink = read ../../tools/fpgatool/targets/blink/target.toml;
   sim = read ../../tools/fpgatool/targets/uart-text-capture/target.toml;
   raster = read ../../projects/raster-engine/fpga-targets/runtime/target.toml;
@@ -20,7 +21,10 @@ let
 in
 # Full discovery equality is checked by verify-target-modules.py, including
 # any newly registered target. These independent fixtures exercise evaluation.
-assert registry.${blink.id} == blink;
+# Blink now uses one exact, shared design closure rather than a directory
+# approximation. The Python projection check independently verifies imports.
+assert registry.${blink.id} == blinkCurrent;
+assert registry."fpgatool/blink-vivado".design == registry.${blink.id}.design;
 assert registry.${sim.id} == sim;
 assert registry.${raster.id} == raster;
 assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == migrated."fpgatool/kitchen-sink-composed";
@@ -36,7 +40,7 @@ assert api.evalTarget [ { board = lib.mkDefault "other"; } blink ] == blink;
 assert builtins.toJSON (api.evalTarget modules) == builtins.toJSON (api.evalTarget (lib.reverseList modules));
 assert builtins.toJSON registry == builtins.toJSON (api.evalTargets (map (data: [ data ]) (lib.reverseList (builtins.attrValues registry))));
 assert api.resolveTarget registry "raster-engine" == raster;
-assert api.resolveTarget registry "fpgatool/blink" == blink;
+assert api.resolveTarget registry "fpgatool/blink" == blinkCurrent;
 assert rejects (api.resolveTarget registry "missing");
 assert (api.evalTarget [ (sim // { backend = "fpgatool-python"; }) ]).backend == "fpgatool-python";
 assert bad { extra = true; };

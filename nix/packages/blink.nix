@@ -1,6 +1,6 @@
 { pkgs, packages, toolchain, system, recipe }:
 let
-  source = (import ../lib/sources.nix { inherit (pkgs) lib; }).blink ../..;
+  source = (import ../lib/sources.nix { inherit (pkgs) lib; }).boardDesign ../.. recipe;
   inherit (import ./openxc7-target.nix {
     inherit pkgs packages toolchain system recipe source;
     entry = recipe.design.entry;

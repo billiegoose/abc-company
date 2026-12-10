@@ -34,10 +34,20 @@ let
        };
   # The audited file lists deliberately do not discover newly created files.
   # Update them when adding an actual design dependency.
-  manifests = import ./source-files.nix;
+  boardDesignFiles = root: recipe:
+    let
+      boardFile = "tools/fpgatool/boards/${recipe.board}.toml";
+      board = builtins.fromTOML (builtins.readFile (root + "/${boardFile}"));
+    in recipe.design.inputs ++ [ boardFile "tools/fpgatool/${board.backend.constraints}" ];
+  boardDesign = root: recipe: select {
+    inherit root;
+    files = boardDesignFiles root recipe;
+  };
+  blinkRecipe = { board = "basys3"; design = import ../targets/fpgatool/blink-design.nix; };
+  manifests = (import ./source-files.nix) // { blink = boardDesignFiles ../.. blinkRecipe; };
 in {
-  inherit select manifests;
-  blink = root: select { inherit root; files = manifests.blink; };
+  inherit select manifests boardDesign boardDesignFiles;
+  blink = root: boardDesign root blinkRecipe;
   raster = root: select { inherit root; files = manifests.raster; };
   compilerTests = root: select { inherit root; files = manifests.compilerTests; };
 }

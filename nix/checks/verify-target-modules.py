@@ -14,10 +14,17 @@ PROJECTION = json.loads(Path(sys.argv.pop(1)).read_text())
 sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
 import recipes
 import nix_targets
+from python_source_closure import discover
 
 
 def migrated_reference(raw):
     raw = copy.deepcopy(raw)
+    if raw['id'] in ('fpgatool/blink', 'fpgatool/blink-vivado'):
+        entry = Path(raw['design']['entry'])
+        root = entry.parent
+        raw['design']['inputs'] = [
+            (root / name).as_posix() for name in discover(
+                WORKSPACE / root, entry.name, external=('pypeline', 'fractions'))]
     if raw['id'] in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-monolithic'):
         inputs = raw['design']['inputs']
         index = inputs.index('tools/fpgatool/examples/hardware/uart.py')

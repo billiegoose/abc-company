@@ -75,11 +75,6 @@ let
     "tools/fpgatool/boards/basys3/pins.xdc"
   ];
 in {
-  blink = boardModules ++ boardConfig ++ [
-    "tools/fpgatool/examples/blink.py"
-    "tools/fpgatool/examples/hardware/__init__.py"
-    "tools/fpgatool/examples/hardware/blink.py"
-  ];
   raster = boardModules ++ hardware ++ boardConfig ++ [
     "projects/font/exports/Anana-Regular-v2.bin"
     "projects/raster-engine/anana_font_data.py"

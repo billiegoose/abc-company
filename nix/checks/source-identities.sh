@@ -19,7 +19,7 @@ for dest in ('a', 'b', 'excluded', 'included'):
         shutil.copy2(rel, target)
 PY
   source_id() {
-    nix eval --offline --no-write-lock-file --no-eval-cache --raw --impure --expr "toString ((builtins.getFlake \"$root\").lib.sources.$name (builtins.toPath \"$scratch/$1\"))"
+    nix eval --offline --no-write-lock-file --no-eval-cache --raw --impure --expr "toString ((builtins.getFlake \"git+file://$root\").lib.sources.$name (builtins.toPath \"$scratch/$1\"))"
   }
   a=$(source_id a); b=$(source_id b)
   test "$a" = "$b"
