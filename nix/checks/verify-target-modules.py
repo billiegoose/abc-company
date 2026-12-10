@@ -28,6 +28,7 @@ def migrated_reference(raw):
             'flake.nix', 'flake.lock', 'nix', 'tools/fpgatool/examples/hardware',
             'tools/fpgatool/boards', 'tools/fpgatool/toolchain']}
         raw['implementation']['synthesis'] = 'explicit-registers'
+        raw['qualification']['checks'] = ['user-io-linked']
     return raw
 
 

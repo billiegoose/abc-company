@@ -191,15 +191,21 @@ def verify_behavior(workspace, directory, graph_row, map_row, target=MACHINE_TAR
     return verifier['verify'](proof, root/'map')
 
 
-def composed_behavior(tool, recipe, build):
-    if recipe.id != MACHINE_TARGET or not isinstance(build,dict) or build.get('status') != 'passed':
-        raise RecipeError('composed behavior requires a verified Nix build')
+def machine_behavior(tool, recipe, build):
+    if recipe.id not in MACHINE_TARGETS or not isinstance(build,dict) or build.get('status') != 'passed':
+        raise RecipeError('machine behavior requires a verified Nix build')
     from qualification import build_evidence
     path = Path(build['manifest_location'])
     _, verified = build_evidence(tool, recipe, path)
     if any(build.get(k) != v for k,v in verified.items()):
         raise RecipeError('behavioral build evidence differs from qualification')
     return verified['nix']['behavior_result']
+
+
+def composed_behavior(tool, recipe, build):
+    if recipe.id != MACHINE_TARGET:
+        raise RecipeError('composed behavior requires a verified Nix build')
+    return machine_behavior(tool, recipe, build)
 
 
 def bundle_module(workspace):

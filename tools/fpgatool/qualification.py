@@ -276,7 +276,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
         for check in recipe.qualification.checks:
             try:
                 capacity_check()
-                context = {'build': data['build']} if check == 'kitchen-sink-composed' else {}
+                context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked') else {}
                 evidence = run_check(tool, recipe, check, directory, **context)
                 validate_evidence(tool, recipe, check, directory, evidence, verify_file, **context)
                 row = {'status': 'passed', **evidence}
@@ -318,7 +318,7 @@ def verify_qualification(tool, recipe, path):
     require(data['behavioral']['status'] == aggregate(checks.values(), empty='not-applicable' if recipe.kind == 'board' else 'failed'), 'behavioral aggregate mismatch')
     require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral evidence')
     for check, row in checks.items():
-        context = {'build': data['build']} if check == 'kitchen-sink-composed' else {}
+        context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked') else {}
         validate_evidence(tool, recipe, check, path.parent, row, verify_file, **context)
     if recipe.kind == 'simulation':
         require(data['build']['status'] == data['physical']['status'] == 'not-applicable' and bool(checks), 'invalid simulation qualification')

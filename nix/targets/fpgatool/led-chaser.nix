@@ -7,7 +7,7 @@
     inputs = [ "flake.nix" "flake.lock" "nix" "tools/fpgatool/examples/hardware" "tools/fpgatool/boards" "tools/fpgatool/toolchain" ];
   };
   implementation = { synthesis = lib.mkForce "explicit-registers"; bitstream = "led_chaser"; route.seed = 1; };
-  qualification.checks = [ "led-chaser-native" ];
+  qualification.checks = [ "user-io-linked" ];
   physical.tests = [
     {
       id = "controls";
