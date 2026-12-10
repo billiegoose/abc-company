@@ -1,0 +1,25 @@
+{
+  "lsp": {
+    "nixd": {
+      "settings": {
+        "nixpkgs": {
+          "expr": "let locked = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked; src = builtins.fetchTree { inherit (locked) type url narHash; }; in import src.outPath { system = \"x86_64-linux\"; }"
+        },
+        "options": {
+          "target": {
+            "expr": "import ./nix/editor-options.nix { schema = \"target\"; }"
+          },
+          "board": {
+            "expr": "import ./nix/editor-options.nix { schema = \"board\"; }"
+          },
+          "component": {
+            "expr": "import ./nix/editor-options.nix { schema = \"component\"; }"
+          },
+          "machine": {
+            "expr": "import ./nix/editor-options.nix { schema = \"machine\"; }"
+          }
+        }
+      }
+    }
+  }
+}
