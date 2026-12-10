@@ -188,3 +188,13 @@ reported domains and charges distributed RAM/SRLs against both total LUT and
 SLICEM LUT capacity. See [profile scope and exceptions](openxc7-profiles.md).
 
 The five flash transport recipes use typed Nix modules under `nix/targets/fpgatool/`; see [Typed target modules](nix-target-modules.md). Their evaluated projections are validated without executing design or preparation code.
+
+### Generated Python source inputs
+
+For Blink, `design.entry` in `nix/targets/examples/blink/default.nix` is authored intent. Its `_inputs.nix` is generated, checked into Git, and shared by both backends. Regenerate after changing static local Python imports, from the repository root:
+
+```sh
+python3 -B tools/fpgatool/generate_inputs.py nix/targets/examples/blink/default.nix --external pypeline --external fractions
+```
+
+Add `--check` to check freshness without modifying files. The `target-modules` check independently checks both the generated file and evaluated source list. The analyzer does not execute the design, and deliberately rejects unresolved or dynamic imports; non-Python assets need explicit declarations. Other targets retain their existing source declarations.

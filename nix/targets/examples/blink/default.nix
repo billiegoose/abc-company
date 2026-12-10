@@ -3,7 +3,10 @@
   kind = "board";
   board = "basys3";
   backend = "fpgatool-openxc7";
-  design = import ./blink-design.nix;
+  design = {
+    entry = "tools/fpgatool/examples/blink.py";
+    inputs = import ./_inputs.nix;
+  };
   implementation = {
     synthesis = "auto-pipelined";
     timing_model = "pinned-default";

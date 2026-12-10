@@ -14,7 +14,7 @@ BOARDS = json.loads(Path(sys.argv.pop(1)).read_text())
 sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
 import recipes
 import nix_targets
-from python_source_closure import discover
+from python_source_closure import discover, render_nix_inputs
 
 
 def validate(data, target_id, workspace=WORKSPACE):
@@ -49,6 +49,10 @@ class TargetModules(unittest.TestCase):
         design = PROJECTION['examples/blink']['design']
         self.assertEqual(design, PROJECTION['examples/blink-vivado']['design'])
         entry = Path(design['entry'])
+        generated = WORKSPACE / 'nix/targets/examples/blink/_inputs.nix'
+        self.assertEqual(generated.read_text(), render_nix_inputs(
+            WORKSPACE, entry, external=('pypeline', 'fractions')),
+            'Regenerate Blink inputs with tools/fpgatool/generate_inputs.py')
         root = entry.parent
         self.assertEqual(design['inputs'], [
             (root / name).as_posix() for name in discover(

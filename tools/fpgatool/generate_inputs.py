@@ -1,0 +1,64 @@
+"""Regenerate a target's checked-in static Python source inputs from design.entry."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+from python_source_closure import ClosureError, render_nix_inputs
+
+
+WORKSPACE = Path(__file__).resolve().parents[2]
+
+
+def generate(workspace, target, *, external=(), check=False):
+    workspace = Path(workspace).resolve(strict=True)
+    target = workspace / target
+    if (target.resolve() != target or not target.is_file()
+            or not target.is_relative_to(workspace / 'nix/targets')
+            or target.name != 'default.nix'):
+        raise ClosureError('target must be a regular default.nix under nix/targets')
+    # Nix is lazy: this reads only the authored entry, even if _inputs.nix
+    # is missing or stale. No flake evaluation, toolchain fetch or build.
+    entry = subprocess.check_output([
+        'nix', '--extra-experimental-features', 'nix-command', 'eval',
+        '--offline', '--read-only', '--raw', '--file', str(target),
+        'design.entry',
+    ], cwd=workspace, text=True, timeout=30)
+    content = render_nix_inputs(workspace, entry, external=external).encode()
+    output = target.with_name('_inputs.nix')
+    if output.is_symlink() or (output.exists() and not output.is_file()):
+        raise ClosureError(f'not a regular generated file: {output}')
+    if output.exists() and output.read_bytes() == content:
+        return output
+    if check:
+        raise ClosureError(f'stale generated inputs: {output.relative_to(workspace)}; regenerate with generate_inputs.py')
+    # Do not truncate the previous list if dependency discovery fails.
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as f:
+            temp = Path(f.name)
+            f.write(content)
+        temp.chmod(0o644)
+        os.replace(temp, output)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    return output
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('target', type=Path, help='repository-relative path to a target default.nix')
+    parser.add_argument('--external', action='append', default=[], help='import supplied by the pinned environment; repeat as needed')
+    parser.add_argument('--check', action='store_true', help='fail if generated inputs are missing or stale')
+    args = parser.parse_args()
+    try:
+        output = generate(WORKSPACE, args.target, external=args.external, check=args.check)
+    except (ClosureError, OSError, subprocess.SubprocessError) as exc:
+        parser.exit(1, f'{exc}\n')
+    print(output.relative_to(WORKSPACE))
+
+
+if __name__ == '__main__':
+    main()

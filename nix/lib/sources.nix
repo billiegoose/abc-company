@@ -41,7 +41,7 @@ let
     inherit root;
     files = boardDesignFiles root recipe;
   };
-  blinkRecipe = { board = "basys3"; design = import ../targets/examples/blink/blink-design.nix; };
+  blinkRecipe = import ../targets/examples/blink;
   manifests = (import ./source-files.nix) // { blink = boardDesignFiles ../.. blinkRecipe; };
 in {
   inherit select manifests boardDesign boardDesignFiles;
