@@ -180,9 +180,9 @@ entrypoints. Both CLI engine spellings use one evaluated registry, and live
 manifest recipe identities hash the canonical JSON projection. The legacy
 engine still selects the previous implementation execution path where
 applicable; it does not select an alternative recipe definition. Historical
-TOML/JSON files and their original byte hashes remain unchanged. Replay
-historical evidence at the recorded source revision rather than rebinding it
-to a new projection digest. The migration comparison test enumerates the
-standalone UART source closure substitution; intentional future recipe changes
-require an explicit reviewed migration-comparison update, not edits to frozen
-references. See [#74 closeout](nix-consolidation-74.md).
+TOML/JSON target definitions have been removed from the current checkout;
+their original bytes remain available at their recorded Git revisions.
+Replay historical evidence at the recorded source revision rather than
+rebinding it to a new projection digest. Intentional future recipe changes
+require only the Nix definitions and any affected behavioral contract tests
+to be updated. No migration-comparison fixtures remain. See [#74 closeout](nix-consolidation-74.md).
