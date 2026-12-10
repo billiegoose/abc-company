@@ -48,12 +48,12 @@ VOLATILE_TARGETS = {
 VOLATILE_TARGETS.update({target: 'tools/fpgatool/examples/'+entry+'.py' for target,entry in FONT_TARGETS.items()})
 
 
-FLASH_READ_TARGETS = frozenset('fpgatool/flash-'+mode+'-read' for mode in ('spi','dspi','qspi'))
-QUAD_ENABLE_TARGETS.add('fpgatool/flash-qspi-read')
+FLASH_READ_TARGETS = frozenset('examples/flash-'+mode+'-read' for mode in ('spi','dspi','qspi'))
+QUAD_ENABLE_TARGETS.add('examples/flash-qspi-read')
 VOLATILE_TARGETS.update({target:'tools/fpgatool/examples/'+target.split('/')[-1].replace('-','_')+'.py' for target in FLASH_READ_TARGETS})
 
 
-FLASH_WRITE_TARGETS = frozenset({'fpgatool/flash-spi-write','fpgatool/flash-qspi-write'})
+FLASH_WRITE_TARGETS = frozenset({'examples/flash-spi-write','examples/flash-qspi-write'})
 def require(condition, message):
     if not condition:
         raise QualificationError(message)

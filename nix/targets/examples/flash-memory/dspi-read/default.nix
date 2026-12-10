@@ -1,16 +1,25 @@
-{ ... }:
 {
-  imports = [ ../flash/common.nix ];
-  id = "fpgatool/flash-spi-read";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  id = "examples/flash-dspi-read";
   design = {
-    entry = "tools/fpgatool/examples/flash_spi_read.py";
-    inputs = [ "tools/fpgatool/examples/flash_spi_read.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
+    entry = "tools/fpgatool/examples/flash_dspi_read.py";
+    inputs = import ./_inputs.nix;
   };
   implementation = {
-    bitstream = "flash_spi_read";
+    timing_model = "pinned-default";
+    synthesis = "explicit-registers";
+    route.seed = 1;
+    bitstream = "flash_dspi_read";
+  };
+  acceptance = {
+    clocks.board = 100.0;
+    checks = [ "flash-pins" ];
   };
   qualification = {
-    checks = [ "flash-spi-read-native" "flash-compiler-elaboration" ];
+    references = [ "tools/fpgatool/docs/flash-qualification.md" ];
+    checks = [ "flash-dspi-read-native" "flash-compiler-elaboration" ];
     fixtures = [ "tools/fpgatool/assets/tiny_e_book.txt" ];
   };
   physical = {

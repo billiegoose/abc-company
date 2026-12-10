@@ -58,6 +58,27 @@ class TargetModules(unittest.TestCase):
             (root / name).as_posix() for name in discover(
                 WORKSPACE / root, entry.name, external=('pypeline', 'fractions'))])
 
+    def test_flash_exact_static_import_closures(self):
+        from generate_inputs import GENERATED_TARGETS
+        for variant in ('dspi-read', 'qspi-read', 'qspi-write', 'spi-read', 'spi-write'):
+            with self.subTest(variant=variant):
+                target = f'examples/flash-{variant}'
+                design = PROJECTION[target]['design']
+                path = nix_targets.registration_path(WORKSPACE, *target.split('/'))
+                self.assertEqual(path, WORKSPACE / 'nix/targets/examples/flash-memory' / variant / 'default.nix')
+                external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
+                entry = Path(design['entry'])
+                self.assertEqual(path.with_name('_inputs.nix').read_text(),
+                                 render_nix_inputs(WORKSPACE, entry, external=external))
+                self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
+                    for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+                self.assertEqual(PROJECTION[target]['acceptance']['checks'], ['flash-pins'])
+                self.assertEqual(PROJECTION[target]['implementation']['route']['seed'],
+                                 2 if variant.startswith('qspi-') or variant.endswith('-write') else 1)
+                self.assertEqual(PROJECTION[target]['physical']['tests'][0]['destructive'], variant.endswith('-write'))
+                self.assertEqual(any(p.endswith('/flash_write_qualification_stimulus.py') for p in design['inputs']), variant.endswith('-write'))
+                self.assertNotIn(f'fpgatool/flash-{variant}', PROJECTION)
+
     def test_video_and_font_contracts(self):
         for mode, clocks in (("480p", {"board": 100.0}),
                              ("600p", {"pixel": 40.0}),

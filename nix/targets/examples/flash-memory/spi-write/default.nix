@@ -1,16 +1,24 @@
-{ ... }:
 {
-  imports = [ ../flash/common.nix ];
-  id = "fpgatool/flash-spi-write";
+  kind = "board";
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  id = "examples/flash-spi-write";
   design = {
     entry = "tools/fpgatool/examples/flash_spi_write.py";
-    inputs = [ "tools/fpgatool/examples/flash_spi_write.py" "tools/fpgatool/examples/flash_write_qualification_stimulus.py" "tools/fpgatool/examples/hardware" "tools/fpgatool/examples/fpgatool_board" ];
+    inputs = import ./_inputs.nix;
   };
   implementation = {
+    timing_model = "pinned-default";
+    synthesis = "explicit-registers";
     bitstream = "flash_spi_write";
     route.seed = 2;
   };
+  acceptance = {
+    clocks.board = 100.0;
+    checks = [ "flash-pins" ];
+  };
   qualification = {
+    references = [ "tools/fpgatool/docs/flash-qualification.md" ];
     checks = [ "flash-spi-write-native" "flash-compiler-elaboration" ];
   };
   physical = {

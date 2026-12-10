@@ -121,9 +121,7 @@ recipe digest. Older receipts and qualified artifacts retain their original
 TOML hashes and are not rewritten. No fresh implementation or physical
 qualification is implied by the registry check.
 
-The five flash transport targets use authored modules under `nix/targets/fpgatool/` and
-shared defaults in `nix/targets/flash/common.nix`. No checked-in compatibility
-projection is required.
+The five flash transport targets use self-contained authored `default.nix` modules under `nix/targets/examples/flash-memory/<variant>/`, with generated `_inputs.nix` lists. Target IDs are `examples/flash-<variant>`. There is no separate flash defaults module or compatibility projection.
 
 ## Opt-in host CLI migration (#60)
 

@@ -51,7 +51,7 @@ def verify_write_cycle(before, written, restored, record):
 
 
 def expected_read_frame(recipe):
-    flags = {'fpgatool/flash-spi-read':1,'fpgatool/flash-dspi-read':5,'fpgatool/flash-qspi-read':25}[recipe.id]
+    flags = {'examples/flash-spi-read':1,'examples/flash-dspi-read':5,'examples/flash-qspi-read':25}[recipe.id]
     require(len(recipe.qualification.fixtures)==1,'expected one known text fixture')
     data = recipe.qualification.fixtures[0].read_bytes()
     require(len(data)>=5 and b'\xff' not in data[:5],'invalid known text fixture')

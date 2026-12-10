@@ -151,6 +151,7 @@ class CommandLineTests(unittest.TestCase):
             (workspace / 'local.py').write_text('')
             output = target.with_name('_inputs.nix')
             with patch.object(fpgatool, 'ROOT', workspace / 'tools/fpgatool'), \
+                 patch.object(generated, 'GENERATED_TARGETS', generated.GENERATED_TARGETS[:1]), \
                  patch('generate_inputs.subprocess.check_output', return_value='entry.py'), \
                  patch('targets.registry_for') as registry, \
                  contextlib.redirect_stdout(io.StringIO()):

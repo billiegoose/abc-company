@@ -96,6 +96,8 @@ def registration_path(workspace, owner, name):
         return root / 'blink/default.nix'
     if owner == 'examples' and name == 'blink-vivado':
         return root / 'blink/blink-vivado.nix'
+    if owner == 'examples' and name in {'flash-spi-read', 'flash-spi-write', 'flash-dspi-read', 'flash-qspi-read', 'flash-qspi-write'}:
+        return root / 'flash-memory' / name.removeprefix('flash-') / 'default.nix'
     return root / f'{name}.nix'
 
 
