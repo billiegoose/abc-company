@@ -429,6 +429,9 @@ def build(tool, args, recipe, raw):
             if receipt['identity']['scripts'] != identity(tool.ROOT,SCRIPTS):
                 raise ValueError('private Vivado input changed; explicitly review and enroll a new receipt')
             check_profile(recipe,attempt.data['options']['device']['part'])
+            from storage_reclaim import prepare_admission
+            if isinstance(getattr(args,'capacity_owner_sha256',None),str) and type(getattr(args,'peak_bytes',None)) is int:
+                args.capacity_owner_sha256 = prepare_admission(workspace,args.capacity_owner_sha256,args.peak_bytes)
             admission=Admission(workspace,getattr(args,'capacity_owner_sha256',None),getattr(args,'peak_bytes',None))
             admission.begin()
             return receipt,graph(workspace,raw,receipt),admission
@@ -455,6 +458,8 @@ def build(tool, args, recipe, raw):
         if isinstance(exc,(KeyboardInterrupt,SystemExit)): raise
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
+    from storage_reclaim import completion
+    completion(workspace, admission.reservation.owner_sha256, root)
     print(f'Built {result}',flush=True)
     return result
 

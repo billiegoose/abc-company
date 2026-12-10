@@ -473,6 +473,9 @@ def build(tool, args):
         def evaluate():
             if before['dirty']:
                 raise RecipeError('Nix named builds currently require a clean tracked worktree')
+            from storage_reclaim import prepare_admission
+            if isinstance(getattr(args, 'capacity_owner_sha256', None), str) and type(getattr(args, 'peak_bytes', None)) is int:
+                args.capacity_owner_sha256 = prepare_admission(workspace, args.capacity_owner_sha256, args.peak_bytes)
             admission = Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None))
             admission.begin()
             return admission, graph(workspace, recipe.id)
@@ -530,6 +533,8 @@ def build(tool, args):
             raise
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
+    from storage_reclaim import completion
+    completion(workspace, admission.reservation.owner_sha256, directory)
     print(f'Built {result}', flush=True)
     return result
 

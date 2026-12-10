@@ -25,6 +25,7 @@ class NixExecutionTests(unittest.TestCase):
         self.home = Path(self.temp.name).resolve()
         self.workspace = self.home/'worktree'
         self.workspace.mkdir()
+        self.mock('storage_reclaim.worktrees', return_value=[self.workspace])
         self.config = self.home/'machine.json'
         self.config.touch()
         self.backing = self.home/'machine.raw'

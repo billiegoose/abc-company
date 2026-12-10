@@ -127,6 +127,12 @@ def build_target(tool, args):
             if recipe.id == 'fpgatool/blink-vivado' and recipe.entry != tool.ROOT/'examples/blink.py':
                 raise RecipeError('Vivado Blink requires its reviewed design entry')
             check_profile(recipe, options['device']['part'])
+        from storage_reclaim import prepare_admission
+        from storage_policy import read_capacity_owner
+        owner=getattr(args,'capacity_owner_sha256',None)
+        if owner is not None:
+            raw,digest=read_capacity_owner(owner)
+            args.capacity_owner_sha256=prepare_admission(WORKSPACE,digest,json.loads(raw)['peak_bytes'])
         if vivado or recipe.implementation.verify:
             from storage_policy import build_reservation
             reservation = build_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
@@ -168,7 +174,9 @@ def build_target(tool, args):
                 run_generic_named(tool, directory, recipe, attempt, reservation=reservation)
                 reservation.check_scratch(directory, 0)
         else:
-            run_generic_named(tool, directory, recipe, attempt, **({'entry': entry} if prep else {}))
+            from contextlib import nullcontext
+            with reservation.lock_scratch() if reservation is not None else nullcontext():
+                run_generic_named(tool, directory, recipe, attempt, **({'entry': entry} if prep else {}))
         result = directory/(recipe.implementation.bitstream+'.bit')
         def verify_result():
             if result.is_symlink() or not result.is_file() or not result.stat().st_size:
@@ -186,6 +194,9 @@ def build_target(tool, args):
         raise
     attempt.finish()
     compress_retained_netlists(directory, reservation)
+    if reservation is not None:
+        from storage_reclaim import completion
+        completion(WORKSPACE, reservation.owner_sha256, directory)
     print(f'✓ Built {result}', flush=True)
     return result
 
