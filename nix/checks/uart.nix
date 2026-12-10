@@ -13,7 +13,7 @@ let
       "tools/fpgatool/examples/hardware/uart_mailbox.py"
       "tools/fpgatool/tests/test_uart_serial_fixture.py"
       "tools/fpgatool/tests/test_peripheral_demos.py"
-      "tools/fpgatool/examples/hardware/uart.py"
+      "tools/fpgatool/tests/reference/uart.py"
       "tools/fpgatool/qualification_physical.py"
     ];
   };

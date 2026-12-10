@@ -68,7 +68,7 @@ NATIVE.update({'uart-font-legacy-binary-native': ('fpgatool/uart-font-binary',
 NATIVE_METHODS = {
     'vga-compiler-elaboration': {'test_vga_compiler.VgaCompilerTests': ('test_all_pattern_consumers_elaborate',)},
     'vga-pixel-clock-native': {'test_pixel_clock.PixelClockTests': ('test_hardware_proven_1080p_ratios', 'test_720p_60hz_pixel_clock', 'test_other_integer_pixel_rates', 'test_invalid_input_frequencies', 'test_empty_chain_rejected', 'test_invalid_dividers_rejected', 'test_invalid_vco_rejected', 'test_stage_two_is_validated_against_stage_one_output', 'test_output_too_fast_rejected', 'test_phase_detector_too_fast_rejected')},
-    'blink-native': {'test_peripheral_demos.BlinkTests': ('test_half_period_and_repeated_toggle',)},
+    'blink-native': {'test_peripheral_demos.BlinkTests': ('test_half_period_and_repeated_toggle', 'test_parameterized_periods')},
     'led-chaser-native': {'test_peripheral_demos.ChaserTests': ('test_led_switch_xor_and_direction_wrap',
                                            'test_speed_pause_and_scan_boundaries')},
     'uart-echo-native': {'test_peripheral_demos.UartEchoTests': ('test_serial_echo_production_divisor',)},

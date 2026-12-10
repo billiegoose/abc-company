@@ -22,7 +22,7 @@ import hardware.led_chaser as led_hw
 import hardware.buttons as button_hw
 
 _button = button_hw.make_button()
-import hardware.uart as uart_hw
+import hardware.uart_mailbox as uart_hw
 import hardware.vga_test_bars as vga_bars
 import hardware.mouse_cursor as mouse_cursor
 import hardware.ps2_mouse as ps2_mouse_hw

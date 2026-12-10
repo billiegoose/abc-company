@@ -6,15 +6,16 @@ import unittest
 import pypeline as p
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
-from hardware.blink import blink_1hz
+from hardware.blink import make_blink
 from hardware.led_chaser import led_chaser
 
 
 class BlinkTests(unittest.TestCase):
     def test_half_period_and_repeated_toggle(self):
         p.sim_reset()
+        blink = make_blink(100_000_000, 1)
         def tick():
-            return int(p.sim_call(blink_1hz))
+            return int(p.sim_call(blink))
         self.assertEqual(tick(), 0)
         regs = next(iter(p._sim_reg_state.values()))
         # Fast-forward only the elapsed idle clocks; exercise the actual
@@ -26,6 +27,18 @@ class BlinkTests(unittest.TestCase):
             tick()
             self.assertEqual(int(regs['counter']), 0)
             self.assertEqual(tick(), after)
+
+    def test_parameterized_periods(self):
+        for rate, period, half in ((8, 1, 4), (10, 0.2, 1), (12, 0.5, 3), (16, 1.5, 12)):
+            with self.subTest(rate=rate, period=period):
+                blink = make_blink(rate, period)
+                p.sim_reset()
+                actual = [int(p.sim_call(blink)) for _ in range(half * 6)]
+                expected = [((i + 1) // half) % 2 for i in range(half * 6)]
+                self.assertEqual(actual, expected)
+        for rate, period in ((0, 1), (-1, 1), (10, 0), (10, 0.1), (10, 0.3)):
+            with self.assertRaises(ValueError):
+                make_blink(rate, period)
 
 
 class ChaserTests(unittest.TestCase):

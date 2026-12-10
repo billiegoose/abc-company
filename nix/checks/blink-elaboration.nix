@@ -34,7 +34,7 @@ in pkgs.runCommand "blink-elaboration-check" {
   spec.loader.exec_module(module)
   suite = unittest.defaultTestLoader.loadTestsFromTestCase(module.BlinkTests)
   result = unittest.TextTestRunner(verbosity=2).run(suite)
-  if not result.wasSuccessful() or result.skipped or result.testsRun != 1:
+  if not result.wasSuccessful() or result.skipped or result.testsRun != 2:
       sys.exit(1)
   PY
   printf '%s\n' 'Blink RTL equivalence, GHDL elaboration and native counter boundary passed' > "$out"

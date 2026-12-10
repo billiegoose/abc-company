@@ -8,7 +8,9 @@ from unittest.mock import patch
 import pypeline as p
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
-from hardware import uart, uart_mailbox
+from hardware import uart_mailbox
+sys.path.insert(0, str(Path(__file__).resolve().parent / "reference"))
+import uart
 from uart_serial_fixture import stimulus
 
 

@@ -18,7 +18,7 @@ import nix_targets
 
 def migrated_reference(raw):
     raw = copy.deepcopy(raw)
-    if raw['id'] == 'fpgatool/uart-echo':
+    if raw['id'] in ('fpgatool/uart-echo', 'fpgatool/kitchen-sink-monolithic'):
         inputs = raw['design']['inputs']
         index = inputs.index('tools/fpgatool/examples/hardware/uart.py')
         inputs[index:index+1] = ['tools/fpgatool/examples/hardware/' + name + '.py'
