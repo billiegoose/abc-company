@@ -572,7 +572,7 @@ def cmd_program_file(args: argparse.Namespace) -> None:
     board = board_config(args.board)
     if board.get('live_programming', {}).get('transport') != 'digilent-xc7-user2-v1':
         raise FPGAToolError('board has no supported resident live-flash transport')
-    if args.offset is not None:
+    if getattr(args, 'offset', None) is not None:
         raise FPGAToolError('program-file allocates its own address; omit --offset')
     source = Path(args.source).expanduser().resolve()
     if not source.is_file():
@@ -746,138 +746,244 @@ def cmd_shell(args: argparse.Namespace) -> None:
 
 
 def parser() -> argparse.ArgumentParser:
-    class TargetParser(argparse.ArgumentParser):
+    from qualification import CLI_DESCRIPTIONS, configure_parser as configure_qualification
+    from storage_reclaim import configure_parser as configure_storage
+
+    command_parsers = {}
+
+    class CommandParser(argparse.ArgumentParser):
         def parse_args(self, args=None, namespace=None):
             result = super().parse_args(args, namespace)
-            if result.target is not None:
-                from recipes import RecipeError
-                from targets import registry_for
-                try:
-                    registry_for(result.engine).resolve(result.target)
-                except (RecipeError, OSError, subprocess.SubprocessError) as exc:
-                    self.error(str(exc))
+            if result.command is not None:
+                validate_command(result, command_parsers[result.command])
             return result
 
-    p = TargetParser(
+    p = CommandParser(
         prog="fpga",
-        description="ANANA FPGA engineering: test, build, simulate, and program supported workspace designs.",
-        epilog="Use fpga lease --help for APPLEPIE checkout and status.",
+        description="ANANA FPGA engineering: build, test, simulate, qualify, and program workspace designs.",
+        epilog="Use fpga COMMAND --help for command-specific options. "
+               "Builds, tests and simulations do not program a board.",
+        allow_abbrev=False,
     )
-    p.add_argument("command", nargs="?", choices=("test", "build", "load", "run", "sim", "program", "program-data", "program-file", "doctor", "shell", "targets", "describe", "qualify", "qualify-physical", "qualify-observe"))
-    p.add_argument('--project', help='test or targets: select a workspace project')
-    p.add_argument("source", nargs="?", help="design source, .bit file, or data file depending on command")
-    p.add_argument("--target", help="build: select a discovered target recipe by ID or alias")
-    p.add_argument("--engine", choices=("legacy", "nix"), default="legacy",
-                   help="named targets: explicit migration engine (default legacy)")
-    p.add_argument("--capacity-owner-sha256", help="admitted capacity lease identity for named build")
-    p.add_argument("--peak-bytes", type=positive_int, help="Nix named build: operation allocation bound")
-    p.add_argument("--backend", choices=("openxc7", "vivado"), help="build: select a backend (Vivado requires a reviewed recipe)")
-    p.add_argument("--board", default=DEFAULT_BOARD, help=f"board profile (default: {DEFAULT_BOARD})")
-    p.add_argument("--offset", type=parse_offset, default=None, help="flash byte offset for program-data (default: board user-data start)")
-    p.add_argument("--live", action="store_true", help="program-data: use a resident JTAG flash bridge without FPGA reset")
-    p.add_argument("--reload", action="store_true", help="program-data --live: request device-owned data validation/reload and wait for acknowledgement")
-    p.add_argument("--reload-timeout", type=positive_int, default=3, metavar="SECONDS", help="maximum wait for --reload acknowledgement (default: 3 seconds)")
-    p.add_argument("--ftdi-serial", help="select the USB/JTAG adapter by FTDI serial number")
-    p.add_argument("--name", help="program-file: stored UTF-8 name (default: local basename; max 32 bytes)")
-    p.add_argument("--type", choices=("blob", "text", "font", "scene"), default="text",
-                   help="program-file: object type metadata (default: text)")
-    p.add_argument("--format-filesystem", action="store_true",
-                   help="program-file: reset the filesystem index only; preserve existing blob sectors")
-    p.add_argument("--comb", action="store_true", help="disable PipelineC auto-pipelining and build the design as written")
-    p.add_argument("-v", "--verbose", action="store_true", help="stream full toolchain output")
-    p.add_argument("--frames", type=positive_int, default=None, help="sim: stop after N complete frames (default: continuous, or 1 with --no-open)")
-    p.add_argument("--sim-backend", choices=("hdl", "python"), default="hdl", help="sim: compiled hardware (default) or native Python debugging")
-    p.add_argument("--cycles", type=positive_int, help="sim: maximum clock events before stopping")
-    p.add_argument("--vga-mode", choices=("640x480", "800x600", "1280x720", "1920x1080"), help="sim: override automatically discovered VGA timing")
-    p.add_argument("--no-open", action="store_true", help="sim: save frames and exit without opening the monitor")
-    p.add_argument("--uart-file", help="sim: send this file as 8-N-1 serial bits to RsRx (HDL backend)")
-    p.add_argument("--uart-baud", type=positive_int, default=115200, help="sim: UART stimulus baud rate (default: 115200)")
-    p.add_argument("--screenshot", help="sim: also save the last complete frame to this PNG path")
+    p.set_defaults(source=None)
+    commands = p.add_subparsers(dest='command', title='commands', metavar='COMMAND',
+                                parser_class=argparse.ArgumentParser)
+    p.command_parsers = command_parsers
+
+    def command(name, summary, *, description=None, epilog=None):
+        child = commands.add_parser(name, help=summary, description=description or summary,
+                                    epilog=epilog, allow_abbrev=False)
+        command_parsers[name] = child
+        return child
+
+    def board(child):
+        child.add_argument('--board', default=DEFAULT_BOARD, help=f'board profile (default: {DEFAULT_BOARD})')
+
+    def verbose(child):
+        child.add_argument('-v', '--verbose', action='store_true', help='stream full toolchain output and commands')
+
+    def engine(child):
+        child.add_argument('--engine', choices=('legacy', 'nix'), default='legacy',
+                           help='named-target implementation engine (default: legacy)')
+
+    def capacity(child):
+        child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='shared storage capacity lease owner digest')
+
+    def comb(child):
+        child.add_argument('--comb', action='store_true', help='disable PipelineC auto-pipelining for a source build')
+
+    def serial(child):
+        child.add_argument('--ftdi-serial', metavar='SERIAL', help='select the USB/JTAG adapter by FTDI serial number')
+
+    test = command('test', 'Run a workspace project’s regression suite.',
+                   epilog='For filtered Python tests, use tools/fpgatool/test.sh.')
+    test.add_argument('--project', choices=('fpgatool', 'font', 'anana-regular', 'raster-engine', 'asgard'),
+                      default='fpgatool', help='project to test (default: fpgatool; anana-regular is an alias for font)')
+    verbose(test)
+
+    build = command('build', 'Build a bitstream without programming hardware.',
+                    epilog='Examples: fpga build examples/blink.py; fpga build --target raster-engine. '
+                           'Use fpga targets to discover named recipes.')
+    # argparse renders an optional positional in a mutually exclusive group
+    # as optional in the generated usage, even when the group is required.
+    build.usage = "%(prog)s SOURCE [options]\n       %(prog)s --target ID [options]"
+    selection = build.add_mutually_exclusive_group(required=True)
+    selection.add_argument('source', nargs='?', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
+    selection.add_argument('--target', metavar='ID', help='named build recipe ID or alias; owns its implementation settings')
+    source_options = build.add_argument_group('source build options')
+    comb(source_options)
+    named_options = build.add_argument_group('named target options')
+    engine(named_options)
+    capacity(named_options)
+    named_options.add_argument('--peak-bytes', type=positive_int, metavar='BYTES',
+                               help='operation allocation bound for a Nix named build')
+    build.add_argument('--backend', choices=('openxc7', 'vivado'),
+                       help='select a legacy backend (Vivado requires a reviewed recipe; omit for Nix)')
+    board(build)
+    verbose(build)
+
+    sim = command('sim', 'Simulate a Pypeline design and capture VGA frames.')
+    sim.add_argument('source', metavar='SOURCE', help='Pypeline .py design')
+    board(sim)
+    verbose(sim)
+    sim.add_argument('--sim-backend', choices=('hdl', 'python'), default='hdl',
+                     help='compiled hardware (default) or native Python debugging')
+    sim.add_argument('--frames', type=positive_int, metavar='N',
+                     help='stop after N complete frames (default: continuous in HDL, one with --no-open or Python)')
+    sim.add_argument('--cycles', type=positive_int, metavar='N', help='maximum clock events before stopping')
+    sim.add_argument('--no-open', action='store_true', help='save frames without opening the monitor')
+    sim.add_argument('--screenshot', metavar='PNG', help='also save the last complete frame to this PNG path')
+    hdl = sim.add_argument_group('HDL simulation options')
+    capacity(hdl)
+    hdl.add_argument('--uart-file', metavar='FILE', help='send this file as 8-N-1 serial bits to RsRx')
+    hdl.add_argument('--uart-baud', type=positive_int, metavar='BAUD', help='UART stimulus baud rate (default: 115200)')
+    python = sim.add_argument_group('Python simulation options')
+    python.add_argument('--vga-mode', choices=('640x480', '800x600', '1280x720', '1920x1080'),
+                        help='override automatically discovered VGA timing')
+
+    listing = command('targets', 'List available named build and simulation recipes.')
+    listing.add_argument('--project', metavar='PROJECT', help='filter recipes by owning workspace project')
+    engine(listing)
+    describe = command('describe', 'Show a named recipe and its build settings as JSON.')
+    describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
+    engine(describe)
+
+    hardware = 'Requires an APPLEPIE board lease (see fpga lease --help).'
+    run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
+    run_parser.add_argument('source', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
+    comb(run_parser)
+    board(run_parser)
+    verbose(run_parser)
+
+    load = command('load', 'Load an existing bitstream into volatile FPGA RAM.', epilog=hardware)
+    program = command('program', 'Write an existing bitstream to persistent flash.', epilog=hardware)
+    for child in (load, program):
+        child.add_argument('source', metavar='BITSTREAM', help='existing .bit file')
+        board(child)
+        verbose(child)
+
+    data = command('program-data', 'Write and verify raw bytes in user-data flash.',
+                   epilog=hardware + ' Without --live, the FPGA may be reset.')
+    data.add_argument('source', metavar='FILE', help='local binary or data file')
+    board(data)
+    verbose(data)
+    serial(data)
+    data.add_argument('--offset', type=parse_offset, metavar='BYTES',
+                      help='flash byte offset (decimal or 0x-prefixed hex; default: board user-data start)')
+    live = data.add_argument_group('live programming options')
+    live.add_argument('--live', action='store_true', help='use the resident JTAG flash bridge without resetting the FPGA')
+    live.add_argument('--reload', action='store_true', help='with --live, request device validation/reload and wait for acknowledgement')
+    live.add_argument('--reload-timeout', type=positive_int, metavar='SECONDS',
+                      help='maximum wait for --reload acknowledgement (default: 3 seconds)')
+
+    file_parser = command('program-file', 'Upload a named file to the live flash mini-filesystem.',
+                          epilog=hardware + ' Requires a resident live-flash bridge; addresses are allocated automatically.')
+    file_parser.add_argument('source', metavar='FILE', help='local file to upload')
+    board(file_parser)
+    verbose(file_parser)
+    serial(file_parser)
+    file_parser.add_argument('--name', metavar='NAME', help='stored UTF-8 filename (default: local basename; max 32 bytes)')
+    file_parser.add_argument('--type', choices=('blob', 'text', 'font', 'scene'), default='text',
+                             help='object type metadata (default: text)')
+    file_parser.add_argument('--format-filesystem', action='store_true',
+                             help='reset the filesystem index, discarding filenames but preserving existing blob sectors')
+    file_parser.add_argument('--reload-timeout', type=positive_int, default=3, metavar='SECONDS',
+                             help='maximum wait for filesystem reload acknowledgement (default: 3 seconds)')
+
+    for name, description in CLI_DESCRIPTIONS.items():
+        configure_qualification(command(name, description), name, positive_int)
+
+    lease = command('lease', 'Manage exclusive APPLEPIE board access.',
+                    epilog='Use fpga lease ACTION --help for action-specific options.')
+    actions = lease.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
+    checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
+    checkout.add_argument('--thread-id', required=True, help='actual T3 thread ID')
+    checkout.add_argument('--display-name', required=True, help='thread name displayed to the operator')
+    for action, summary in (
+        ('status', 'Show this session’s board access and queue status.'),
+        ('check-in', 'Release the current session’s board lease.'),
+        ('cancel', 'Cancel a queued checkout request.'),
+    ):
+        actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+    configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
+
+    doctor = command('doctor', 'Check the toolchain, board, and expected build path.')
+    doctor.add_argument('source', nargs='?', default=str(DEFAULT_SOURCE), metavar='SOURCE',
+                        help='design used to report the expected build path (default: examples/blink.py)')
+    board(doctor)
+    verbose(command('shell', 'Open a shell in the pinned FPGA toolchain.'))
     return p
+
+
+def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> None:
+    """Validate dependencies between options before discovery or execution."""
+    if args.command == 'build':
+        if args.engine == 'nix' and not args.target:
+            p.error('--engine nix requires --target')
+        if args.engine == 'nix' and args.backend is not None:
+            p.error('the Nix target owns its backend; omit --backend')
+        if args.peak_bytes is not None and not (args.engine == 'nix' and args.target):
+            p.error('--peak-bytes requires a Nix named build')
+        if args.capacity_owner_sha256 is not None and not args.target:
+            p.error('--capacity-owner-sha256 requires --target')
+        if args.target is not None:
+            if args.comb:
+                p.error('--comb requires a source build; the target owns its implementation recipe')
+            from recipes import RecipeError
+            from targets import registry_for
+            try:
+                registry_for(args.engine).resolve(args.target)
+            except (RecipeError, OSError, subprocess.SubprocessError) as exc:
+                p.error(str(exc))
+    elif args.command == 'program-data':
+        if args.reload and not args.live:
+            p.error('--reload requires --live')
+        if args.reload_timeout is not None and not args.reload:
+            p.error('--reload-timeout requires --reload')
+        if args.reload_timeout is None:
+            args.reload_timeout = 3
+    elif args.command == 'sim':
+        if args.sim_backend == 'hdl' and args.vga_mode is not None:
+            p.error('--vga-mode requires --sim-backend python')
+        if args.sim_backend == 'python' and any(value is not None for value in
+                (args.capacity_owner_sha256, args.uart_file, args.uart_baud)):
+            p.error('--capacity-owner-sha256, --uart-file and --uart-baud require --sim-backend hdl')
+        if args.uart_baud is not None and args.uart_file is None:
+            p.error('--uart-baud requires --uart-file')
+        if args.uart_baud is None:
+            args.uart_baud = 115200
 
 
 def main() -> int:
     global VERBOSE
-    if sys.argv[1:2] == ['storage']:
-        from storage_reclaim import main as storage_main
-        return storage_main(sys.argv[2:])
-    if sys.argv[1:2] == ['lease']:
-        p = argparse.ArgumentParser(prog='fpga lease')
-        actions = p.add_subparsers(dest='action', required=True)
-        checkout = actions.add_parser('checkout')
-        checkout.add_argument('--thread-id', required=True)
-        checkout.add_argument('--display-name', required=True)
-        for action in ('status', 'check-in', 'cancel'):
-            actions.add_parser(action)
+    p = parser()
+    args = p.parse_args()
+    VERBOSE = getattr(args, 'verbose', False)
+    if args.command is None:
+        p.print_help()
+        return 0
+    if args.command == 'storage':
+        from storage_reclaim import run_cli
+        return run_cli(args, p.command_parsers[args.command])
+    if args.command == 'lease':
         try:
-            lease_command(p.parse_args(sys.argv[2:]))
+            lease_command(args)
             return 0
         except LeaseError as exc:
             print(f'fpgatool: {exc}', file=sys.stderr)
             return 1
         except KeyboardInterrupt:
             return 130
-    # Qualification has its own strict option surface: hardware flags cannot
-    # accidentally be interpreted by ordinary build or simulation commands.
-    if len(sys.argv) > 1 and sys.argv[1] in ('qualify', 'qualify-physical', 'qualify-observe'):
-        from qualification import cli, QualificationError
+    if args.command in ('qualify', 'qualify-physical', 'qualify-observe'):
+        from qualification import run_cli, QualificationError
         from recipes import RecipeError
         try:
-            return cli(sys.modules[__name__], sys.argv[1], sys.argv[2:])
+            return run_cli(sys.modules[__name__], args.command, args, p.command_parsers[args.command])
         except (QualificationError, RecipeError, FPGAToolError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             print(f'fpgatool: qualification error: {exc}', file=sys.stderr)
             return 1
         except KeyboardInterrupt:
             return 130
-    p = parser()
-    args = p.parse_args()
-    if args.engine == 'nix' and not (args.command in ('targets', 'describe') or
-                                     args.command == 'build' and args.target):
-        p.error('--engine nix requires targets, describe, or build --target')
-    if args.engine == 'nix' and args.backend is not None:
-        p.error('the Nix target owns its backend; omit --backend')
-    if args.peak_bytes is not None and not (args.engine == 'nix' and args.command == 'build'):
-        p.error('--peak-bytes requires a Nix named build')
-    if args.capacity_owner_sha256 is not None and not ((args.command == 'build' and args.target) or (args.command == 'sim' and args.sim_backend=='hdl')):
-        p.error('--capacity-owner-sha256 requires a named build or HDL simulation')
-    if args.backend is not None and args.command != "build":
-        p.error("--backend requires build")
-    if args.target is not None and (args.command != 'build' or args.source is not None or args.comb):
-        p.error('--target requires build without a source or --comb; the target owns its implementation recipe')
-    if args.project is not None and args.command not in ('test', 'targets'):
-        p.error('--project applies only to test or targets')
-    if args.command == 'test':
-        args.project = args.project or 'fpgatool'
-        if args.project not in ('fpgatool', 'font', 'anana-regular', 'raster-engine', 'asgard'):
-            p.error('unknown test project')
-    if args.command == 'targets' and args.source is not None:
-        p.error('targets accepts no positional source')
-    if args.command == 'describe' and args.source is None:
-        p.error('describe requires a target ID or alias')
-    if args.live and args.command != "program-data":
-        p.error('--live applies only to program-data')
-    if args.reload and (args.command != 'program-data' or not args.live):
-        p.error('--reload requires program-data --live')
-    if args.reload_timeout != 3 and not args.reload and args.command != 'program-file':
-        p.error('--reload-timeout requires --reload or program-file')
-    if (args.name is not None or args.type != 'text' or args.format_filesystem) and args.command != 'program-file':
-        p.error('--name, --type, and --format-filesystem require program-file')
-    VERBOSE = args.verbose
-    if args.command is None:
-        p.print_help()
-        return 0
-    if args.command == "test" and args.source is not None:
-        p.error("test runs the complete suite and accepts no source; use tools/fpgatool/test.sh for filtered Python tests")
-    if args.command in {"build", "load", "run", "sim", "program", "program-data", "program-file"} and args.source is None and args.target is None:
-        if args.command in {"load", "program"}:
-            p.error(f"{args.command} requires a .bit file, e.g. build/basys3/blink/blink.bit")
-        if args.command == "program-data":
-            p.error("program-data requires a binary file")
-        if args.command == "program-file":
-            p.error("program-file requires a file")
-        p.error(f"{args.command} requires a design source, e.g. examples/blink.py")
-    if args.source is None and args.target is None and args.command != "targets":
-        args.source = str(DEFAULT_SOURCE)
     try:
         from recipes import RecipeError
         from targets import list_targets, describe_target

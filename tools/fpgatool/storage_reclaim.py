@@ -968,13 +968,31 @@ def prepare_admission(workspace,owner,peak):
     preflight(workspace,digest,peak)
     return digest
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog='fpga storage')
-    parser.add_argument('action',choices=['reclaim','plan','retire-raster61','guest','preflight','store','retired','verify-raster61','roots','admit'])
-    parser.add_argument('--capacity-owner-sha256',required=True)
-    parser.add_argument('--pressure',action='store_true',help='evict released ordinary cache even before expiry')
-    parser.add_argument('--peak-bytes',type=int,default=0)
-    args = parser.parse_args(argv)
+def configure_parser(parser):
+    parser.epilog = 'Use fpga storage ACTION --help for action-specific options. All actions require the shared capacity lease.'
+    actions = parser.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
+    for action, summary in (
+        ('plan', 'List reclaimable ordinary build outputs without deleting them.'),
+        ('reclaim', 'Compact released ordinary build outputs, preserving evidence.'),
+        ('preflight', 'Reclaim as needed and verify the host free-space reserve.'),
+        ('admit', 'Transition a maintenance lease to a bounded capacity admission.'),
+        ('retired', 'Reclaim released outputs from clean, merged Yardmaster worktrees.'),
+        ('guest', 'Clean verified exited project containers and discard guest free space.'),
+        ('roots', 'Retire verified duplicate Nix GC root sets.'),
+        ('store', 'Delete explicitly released, dead Nix store paths.'),
+        ('verify-raster61', 'Verify protected evidence for the historical raster task 61.'),
+        ('retire-raster61', 'Retire released historical raster task 61 outputs.'),
+    ):
+        child = actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+        child.add_argument('--capacity-owner-sha256', required=True, metavar='SHA256', help='shared capacity lease owner digest')
+        if action in ('plan', 'reclaim', 'retired', 'store'):
+            child.add_argument('--pressure', action='store_true', help='evict released ordinary cache even before expiry')
+        if action in ('preflight', 'admit'):
+            child.add_argument('--peak-bytes', type=int, metavar='BYTES', required=action == 'admit', default=0,
+                               help='conservative additional allocation bound' + (' (default: 0)' if action == 'preflight' else ''))
+
+
+def run_cli(args, parser):
     try:
         if args.action == 'admit':
             result={'capacity_owner_sha256':admit(ROOT,args.capacity_owner_sha256,args.peak_bytes)}
@@ -1001,6 +1019,12 @@ def main(argv=None):
         return 0
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
         parser.exit(1,f'storage reclamation failed: {exc}\n')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog='fpga storage', description='Inspect, admit, or reclaim FPGA build storage.', allow_abbrev=False)
+    configure_parser(parser)
+    return run_cli(parser.parse_args(argv), parser)
 
 
 if __name__ == '__main__':

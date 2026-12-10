@@ -91,6 +91,22 @@ the arithmetic operators' per-bit implementations as well, use
 The browser visualizer has a separate Node test suite:
 `node --test tools/filesystem-visualizer/filesystem.test.mjs`.
 
+Run `./fpga --help` from the repository root for the command index. Each
+command has its own help and accepts only its applicable options, for example:
+
+```sh
+./fpga build --help
+./fpga sim --help
+./fpga program-data --help
+./fpga qualify-physical --help
+./fpga lease checkout --help
+./fpga storage preflight --help
+```
+
+Put options after the command (or after the action for `lease` and `storage`).
+Use either a source path or `--target ID` with `build`, not both. Commands
+requiring an input file or target reject a missing input before doing work.
+
 Commands are deliberately literal:
 
 ```sh

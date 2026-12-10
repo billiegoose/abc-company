@@ -481,23 +481,39 @@ def matrix(tool, args):
     return 0 if all(row['ok'] for row in rows) else 1
 
 
-def cli(tool, command, argv):
-    import argparse
-    parser = argparse.ArgumentParser(prog=f'fpga {command}', description={
-        'qualify': 'Build and run software/HDL checks; never access hardware.',
-        'qualify-observe': 'Record one actual supervised physical observation; never access hardware.',
-        'qualify-physical': 'Load the exact qualified bitstream and run nondestructive board checks.',
-    }[command])
+CLI_DESCRIPTIONS = {
+    'qualify': 'Build and run software/HDL checks without accessing hardware.',
+    'qualify-physical': 'Load the exact qualified bitstream and run board checks.',
+    'qualify-observe': 'Record a supervised physical observation without accessing hardware.',
+}
+
+
+def configure_parser(parser, command, positive_int):
     if command == 'qualify':
         selection = parser.add_mutually_exclusive_group(required=True)
         selection.add_argument('--target', help='target ID or alias')
         selection.add_argument('--project', help='all recipes owned by this project')
         selection.add_argument('--all', dest='all_targets', action='store_true', help='all discovered recipes')
-        parser.add_argument('--capacity-owner-sha256', required=True, help='SHA-256 of operator-held shared capacity lease owner.txt; admission and monitoring are external')
-        parser.add_argument('--engine', choices=('legacy', 'nix'), default='legacy')
-        parser.add_argument('--peak-bytes', type=tool.positive_int, help='Nix implementation operation allocation bound')
-        parser.add_argument('--build-manifest', type=Path, help='explicit successful named build for one board target; never select latest implicitly')
-        args = parser.parse_args(argv)
+        parser.add_argument('--capacity-owner-sha256', required=True, metavar='SHA256', help='operator-held shared capacity lease owner digest; admission and monitoring are external')
+        parser.add_argument('--engine', choices=('legacy', 'nix'), default='legacy', help='implementation engine (default: legacy)')
+        parser.add_argument('--peak-bytes', type=positive_int, metavar='BYTES', help='Nix implementation operation allocation bound')
+        parser.add_argument('--build-manifest', type=Path, metavar='PATH', help='explicit successful named build for one board target; never selects latest implicitly')
+    elif command == 'qualify-physical':
+        parser.epilog = 'Requires an APPLEPIE board lease. Flash register changes require separate authorization.'
+        parser.add_argument('--record', required=True, type=Path, help='software qualification record')
+        parser.add_argument('--serial', required=True, help='FTDI serial of the selected board')
+        parser.add_argument('--uart-port', help='matching UART device for automated UART checks')
+        parser.add_argument('--authorize-flash-register', action='store_true', help='permit conditional quad-enable update only')
+    else:
+        parser.add_argument('--record', required=True, type=Path, help='qualification record to update')
+        parser.add_argument('--bitstream', required=True, type=Path, help='exact file used for the physical test')
+        parser.add_argument('--test', required=True, help='physical checklist item ID')
+        parser.add_argument('--verdict', required=True, choices=('passed', 'failed'), help='observed outcome')
+        parser.add_argument('--observation', required=True, help='actual operator observation or measured result')
+
+
+def run_cli(tool, command, args, parser):
+    if command == 'qualify':
         if args.peak_bytes is not None and (args.engine != 'nix' or args.build_manifest):
             parser.error('--peak-bytes requires a new Nix implementation build')
         if args.build_manifest and not args.target:
@@ -506,18 +522,14 @@ def cli(tool, command, argv):
             parser.error('--build-manifest requires a board target')
         return matrix(tool, args)
     if command == 'qualify-physical':
-        parser.add_argument('--record', required=True, type=Path)
-        parser.add_argument('--serial', required=True, help='FTDI serial of the selected board')
-        parser.add_argument('--uart-port', help='matching UART device for automated UART checks')
-        parser.add_argument('--authorize-flash-register', action='store_true', help='permit conditional quad-enable update only')
-        args = parser.parse_args(argv)
         return load_and_check(tool, args.record.expanduser().absolute(), args.serial, args.uart_port,
                               authorize_flash_register=args.authorize_flash_register)
-    parser.add_argument('--record', required=True, type=Path)
-    parser.add_argument('--bitstream', required=True, type=Path, help='exact file used for the physical test')
-    parser.add_argument('--test', required=True, help='physical checklist item ID')
-    parser.add_argument('--verdict', required=True, choices=('passed', 'failed'))
-    parser.add_argument('--observation', required=True, help='actual operator observation or measured result')
-    args = parser.parse_args(argv)
     return record_observation(tool, args.record.expanduser().absolute(), args.bitstream.expanduser().absolute(),
                               args.test, args.verdict, args.observation)
+
+
+def cli(tool, command, argv):
+    import argparse
+    parser = argparse.ArgumentParser(prog=f'fpga {command}', description=CLI_DESCRIPTIONS[command], allow_abbrev=False)
+    configure_parser(parser, command, tool.positive_int)
+    return run_cli(tool, command, parser.parse_args(argv), parser)

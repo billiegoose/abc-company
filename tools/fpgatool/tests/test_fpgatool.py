@@ -1,5 +1,7 @@
 from pathlib import Path
 import argparse
+import contextlib
+import io
 import importlib.util
 import json
 import subprocess
@@ -148,9 +150,12 @@ class FPGAToolTests(unittest.TestCase):
 
     def test_load_and_program_require_explicit_bitstream_at_parse_result(self):
         for command in ("load", "program"):
-            args = fpgatool.parser().parse_args([command])
-            self.assertEqual(args.command, command)
-            self.assertIsNone(args.source)
+            with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    fpgatool.parser().parse_args([command])
+                self.assertEqual(error.exception.code, 2)
+            args = fpgatool.parser().parse_args([command, "demo.bit"])
+            self.assertEqual(args.source, "demo.bit")
 
     def test_run_builds_then_loads_returned_bitstream(self):
         source = ROOT / "examples" / "blink.py"

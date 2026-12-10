@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
             with self.subTest(args=args):
                 result = subprocess.run([sys.executable, str(ROOT/'fpgatool.py'), *args], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertIn('--target requires build', result.stderr)
+                self.assertIn('--target' if '--comb' not in args else '--comb', result.stderr)
 
     def test_existing_source_build_cli_unchanged(self):
         with mock.patch.object(sys, 'argv', ['fpga', 'build', 'examples/blink.py', '--comb']), mock.patch.object(fpgatool, 'cmd_build') as build:
