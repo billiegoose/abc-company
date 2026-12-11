@@ -1,0 +1,320 @@
+"""Serialized policy with injected clocks and atomic state/journal publication."""
+from copy import deepcopy
+from datetime import datetime, timezone
+import hmac
+import os
+import re
+import time
+import unicodedata
+from uuid import UUID, uuid4
+
+
+RESOURCE = 'basys3-and-cameras'
+ADMIN = {'authorize', 'revoke'}
+COMMANDS = ADMIN | {'status', 'history', 'checkout', 'refresh', 'cancel',
+                    'check_in', 'begin_operation', 'finish_operation'}
+
+
+class Denied(Exception):
+    pass
+
+
+def require(condition, code):
+    if not condition:
+        raise Denied(code)
+
+
+def identifier(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value)
+
+
+def display(value):
+    return (isinstance(value, str) and bool(value.strip()) and
+            len(value.encode('utf-8', errors='replace')) <= 128 and
+            not any(unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in value))
+
+
+def uuid(value):
+    try:
+        return isinstance(value, str) and str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def process_exited(pid):
+    if pid is None:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
+class Broker:
+    def __init__(self, store, *, now=time.monotonic, wall=time.time,
+                 exited=process_exited, boot='unknown'):
+        self.store, self.now, self.wall, self.exited = store, now, wall, exited
+        self.poisoned = False
+        self.events = []
+        old = store.load()
+        self.state = dict(epoch=str(uuid4()), authorized=False, owner=None,
+                          waiters=[], operation=None, retired=[], receipts={},
+                          idle_since=None, boot=boot)
+        if old:
+            self.state['operation'] = old['operation']
+            if old['owner']:
+                self.event('released', old['owner'], reason='broker_restart')
+            op = self.state['operation']
+            if op:
+                # Monotonic values survive process restart on the same boot.
+                # Across boots (or unknown clock origins), wait a full budget
+                # plus grace instead of trusting a wall-clock discontinuity.
+                if boot == 'unknown' or boot != old['boot']:
+                    op['deadline'] = now() + op['budget']
+                    op['pid'] = None
+                self.event('operation_interrupted', op['holder'], operation_id=op['id'])
+        store.save(self.state, self.events)
+
+    def event(self, kind, holder=None, **details):
+        self.events.append(dict(event_id=str(uuid4()), event=kind, resource=RESOURCE,
+                                timestamp=datetime.fromtimestamp(self.wall(), timezone.utc).isoformat(),
+                                client=deepcopy(holder['client']) if holder else None, **details))
+
+    def retire(self, holder):
+        key = [holder['client']['client_id'], holder['checkout_id']]
+        if key not in self.state['retired']:
+            self.state['retired'].append(key)
+
+    def release(self, reason):
+        owner = self.state['owner']
+        if owner:
+            self.retire(owner)
+            self.event('released', owner, reason=reason)
+            self.state['owner'] = None
+
+    def reconcile(self):
+        s, now = self.state, self.now()
+        op = s['operation']
+        exited = bool(op and self.exited(op['pid']))
+        if op and (exited or now >= op['deadline'] + 1200):
+            self.event('operation_expired', op['holder'], operation_id=op['id'],
+                       reason='executor_exit' if exited else 'deadline_plus_grace',
+                       hardware_quiescence_verified=False)
+            s['operation'] = None
+            self.release('operation_expired')
+        last_expiry = max((w['expires'] for w in s['waiters']), default=None)
+        owner = s['owner']
+        if owner and not s['operation']:
+            end = owner['at'] + 600
+            handoff = now >= end and last_expiry is not None and last_expiry > end
+            if owner['releasing'] or handoff:
+                self.release('check_in_or_revocation' if owner['releasing'] else 'contested_tenure')
+        for waiter in s['waiters'][:]:
+            if waiter['expires'] <= now:
+                self.retire(waiter)
+                self.event('ticket_expired', waiter)
+                s['waiters'].remove(waiter)
+        if not s['authorized'] or s['owner'] or s['operation'] or s['waiters']:
+            s['idle_since'] = None
+        else:
+            if s['idle_since'] is None:
+                s['idle_since'] = last_expiry if last_expiry is not None else now
+            if now >= s['idle_since'] + 3600:
+                s['authorized'] = False
+                s['idle_since'] = None
+                self.event('authorization_expired')
+
+    def handle(self, request):
+        """Publish replies only after durable commit; rollback policy on failure."""
+        if self.poisoned:
+            raise RuntimeError('authority requires restart after storage failure')
+        before = deepcopy(self.state)
+        self.events = []
+        try:
+            self.store.validate_files()
+            self.validate(request)
+            self.reconcile()
+            try:
+                reply = self.dispatch(request)
+            except Denied as error:
+                reply = dict(ok=False, code=str(error))
+            self.reconcile()
+            if before != self.state or self.events:
+                self.store.save(self.state, self.events)
+            op = self.state['operation']
+            if reply.get('operation_token') and op and self.now() >= op['deadline']:
+                reply.update(ok=False, code='operation_overdue')
+            return dict(version=1, **reply)
+        except Denied as error:
+            self.state = before
+            return dict(version=1, ok=False, code=str(error))
+        except Exception:
+            self.state = before
+            self.poisoned = True
+            # A failed/ambiguous commit must never be followed by admission
+            # against an assumed rollback. Restart reloads durable truth.
+            raise
+
+    def validate(self, r):
+        require(isinstance(r, dict) and type(r.get('version')) is int and
+                r['version'] == 1 and isinstance(r.get('command'), str) and
+                r['command'] in COMMANDS, 'invalid_request')
+        c = r['command']
+        fields = {'version', 'command'}
+        if c in ADMIN:
+            fields |= {'admin_token'}
+            require(isinstance(r.get('admin_token'), str) and
+                    hmac.compare_digest(r['admin_token'].encode('utf-8', errors='replace'),
+                                        self.store.admin.encode()), 'unauthorized_admin')
+        if c in {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'finish_operation'}:
+            fields |= {'client_id'}
+            require(identifier(r.get('client_id')), 'invalid_request')
+        if c == 'checkout':
+            fields |= {'display_name', 't3', 'checkout_id', 'checkout_epoch', 'ticket'}
+            require(display(r.get('display_name')) and uuid(r.get('checkout_id')) and
+                    uuid(r.get('checkout_epoch')), 'invalid_request')
+            if 't3' in r:
+                meta = r['t3']
+                require(isinstance(meta, dict) and set(meta) == {'thread_id', 'display_name'} and
+                        identifier(meta['thread_id']) and display(meta['display_name']), 'invalid_request')
+        if c in {'refresh', 'cancel'}:
+            fields |= {'ticket'}
+            require(uuid(r.get('ticket')), 'invalid_request')
+        if 'ticket' in r:
+            require(uuid(r['ticket']), 'invalid_request')
+        if c in {'check_in', 'begin_operation', 'finish_operation'}:
+            fields |= {'lease_token'}
+            require(uuid(r.get('lease_token')), 'invalid_request')
+        if c == 'begin_operation':
+            fields |= {'sequence', 'budget_seconds', 'executor_pid'}
+            require(type(r.get('sequence')) is int and 0 < r['sequence'] < 2**63, 'invalid_sequence')
+            require(type(r.get('budget_seconds')) is int and 1 <= r['budget_seconds'] <= 3600, 'invalid_budget')
+            require(r.get('executor_pid') is None or
+                    (type(r['executor_pid']) is int and 1 < r['executor_pid'] < 2**31), 'invalid_request')
+        if c == 'finish_operation':
+            fields |= {'operation_token'}
+            require(uuid(r.get('operation_token')), 'invalid_request')
+        require(set(r) <= fields, 'invalid_request')
+
+    def dispatch(self, r):
+        s, c, now = self.state, r['command'], self.now()
+        if c == 'status':
+            op, owner = s['operation'], s['owner']
+            return dict(ok=True, authorized=s['authorized'], checkout_epoch=s['epoch'],
+                        resource=RESOURCE, owner=owner['client'] if owner else None,
+                        waiting=[w['client'] for w in s['waiters']],
+                        operation_unresolved=op is not None,
+                        operation_overdue=bool(op and now >= op['deadline']),
+                        draining=bool(owner and (owner['releasing'] or
+                                      (s['waiters'] and now >= owner['at'] + 600))),
+                        idle_remaining=None if s['idle_since'] is None else
+                        max(0, s['idle_since'] + 3600 - now))
+        if c == 'history':
+            return dict(ok=True, events=self.store.history())
+        if c in ADMIN:
+            s['authorized'] = c == 'authorize'
+            if c == 'revoke':
+                for waiter in s['waiters']:
+                    self.retire(waiter)
+                s['waiters'] = []
+                if s['owner']:
+                    s['owner']['releasing'] = True
+            self.event(c)
+            return dict(ok=True)
+        if c == 'checkout':
+            return self.checkout(r)
+        if c in {'refresh', 'cancel'}:
+            key = 'cancel:' + r['ticket']
+            if c == 'cancel' and s['receipts'].get(key) == r['client_id']:
+                return dict(ok=True)
+            waiter = next((w for w in s['waiters'] if w['client']['client_id'] == r['client_id']
+                           and w['token'] == r['ticket']), None)
+            require(waiter is not None, 'stale_ticket')
+            if c == 'refresh':
+                waiter['expires'] = now + 30
+                return dict(ok=True, ticket=waiter['token'])
+            s['waiters'].remove(waiter)
+            self.retire(waiter)
+            self.event('ticket_cancelled', waiter)
+            s['receipts'][key] = r['client_id']
+            return dict(ok=True)
+        receipt = c + ':' + r['lease_token']
+        if c == 'finish_operation':
+            receipt += ':' + r['operation_token']
+        if s['receipts'].get(receipt) == r['client_id']:
+            return dict(ok=True)
+        owner = s['owner']
+        require(owner is not None and owner['client']['client_id'] == r['client_id'] and
+                owner['token'] == r['lease_token'], 'stale_lease')
+        if c == 'check_in':
+            owner['releasing'] = True
+            self.retire(owner)
+            s['receipts'][receipt] = r['client_id']
+            return dict(ok=True)
+        if c == 'finish_operation':
+            op = s['operation']
+            require(op is not None and op['token'] == r['operation_token'], 'stale_operation')
+            self.event('operation_finished', owner, operation_id=op['id'])
+            s['operation'] = None
+            s['receipts'][receipt] = r['client_id']
+            return dict(ok=True)
+        return self.begin(r, owner)
+
+    def checkout(self, r):
+        s, now = self.state, self.now()
+        require(r['checkout_epoch'] == s['epoch'], 'stale_checkout_epoch')
+        require(s['authorized'], 'unauthorized')
+        require(s['owner'] is not None or s['operation'] is None, 'operation_unresolved')
+        require([r['client_id'], r['checkout_id']] not in s['retired'], 'checkout_retired')
+        owner = s['owner']
+        waiter = next((w for w in s['waiters'] if w['client']['client_id'] == r['client_id']), None)
+        existing = owner if owner and owner['client']['client_id'] == r['client_id'] else waiter
+        if existing:
+            require(existing['checkout_id'] == r['checkout_id'], 'stale_checkout')
+            claimed = existing.get('claimed_ticket') if existing is owner else existing['token']
+            require('ticket' not in r or r['ticket'] == claimed, 'stale_ticket')
+            require(not existing.get('releasing'), 'lease_yielding')
+            if existing is owner:
+                return dict(ok=True, lease_token=owner['token'])
+            waiter['expires'] = now + 30
+        else:
+            require('ticket' not in r, 'stale_ticket')
+            client = dict(client_id=r['client_id'], display_name=r['display_name'])
+            if 't3' in r:
+                client['t3'] = r['t3']
+            waiter = dict(client=client, checkout_id=r['checkout_id'], token=str(uuid4()), expires=now + 30)
+            s['waiters'].append(waiter)
+            self.event('queued', waiter)
+        if s['owner'] is None and s['waiters'][0] is waiter:
+            require(s['operation'] is None, 'operation_unresolved')
+            s['waiters'].pop(0)
+            s['owner'] = dict(client=waiter['client'], checkout_id=waiter['checkout_id'],
+                              token=str(uuid4()), claimed_ticket=waiter['token'],
+                              at=now, releasing=False, sequence=0)
+            self.event('checked_out', s['owner'])
+            return dict(ok=True, lease_token=s['owner']['token'])
+        return dict(ok=True, ticket=waiter['token'])
+
+    def begin(self, r, owner):
+        s, op = self.state, self.state['operation']
+        if op and op['sequence'] == r['sequence']:
+            require(op['budget'] == r['budget_seconds'] and op['pid'] == r.get('executor_pid'), 'invalid_sequence')
+            return dict(ok=self.now() < op['deadline'], operation_token=op['token'],
+                        **({'code': 'operation_overdue'} if self.now() >= op['deadline'] else {}))
+        require(r['sequence'] > owner['sequence'], 'invalid_sequence')
+        require(s['authorized'], 'unauthorized')
+        require(not owner['releasing'] and not (s['waiters'] and self.now() >= owner['at'] + 600), 'lease_yielding')
+        require(op is None, 'operation_in_progress')
+        require(not self.exited(r.get('executor_pid')), 'executor_exited')
+        # This state is the recovery interlock; commit it with admission's event.
+        op = dict(id=str(uuid4()), token=str(uuid4()), holder=deepcopy(owner),
+                  sequence=r['sequence'], budget=r['budget_seconds'],
+                  deadline=self.now() + r['budget_seconds'], pid=r.get('executor_pid'))
+        owner['sequence'] = r['sequence']
+        s['operation'] = op
+        self.event('operation_admitted', owner, operation_id=op['id'],
+                   budget_seconds=op['budget'], executor_pid=op['pid'])
+        return dict(ok=True, operation_token=op['token'])
