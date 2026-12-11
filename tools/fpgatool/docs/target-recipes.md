@@ -11,7 +11,8 @@ Create a regular Nix module under `nix/targets/<owner>/`. Related Blink variants
 
 Add its module group to `nix/targets/default.nix`. The registry is explicit,
 not recursively discovered. A canonical ID is `<owner>/<target>` and must match
-its module path. IDs and aliases are globally unique. Unknown fields,
+its module path. Owners may be nested namespaces, such as `tests/regression-suite`
+for the Pypeline parity targets. IDs and aliases are globally unique. Unknown fields,
 unsupported versions and malformed registrations fail closed. Neither historical
 TOML nor generated JSON target files are required or maintained.
 

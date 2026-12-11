@@ -10,7 +10,7 @@ import tempfile
 
 from build_manifest import (Attempt, digest, file_identity, reserve_attempt,
                             sha256, source_files, source_identity)
-from recipes import (RecipeError, Registry, relative_path, token, validate_recipe)
+from recipes import (RecipeError, Registry, alias_name, relative_path, validate_recipe)
 
 STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
 MACHINE_TARGET = 'fpgatool/kitchen-sink-composed'
@@ -119,15 +119,14 @@ def validate_projection(workspace, raw, boards=None):
             raise RecipeError(str(exc)) from exc
     rows = []
     for key, data in sorted(raw.items()):
-        parts = key.split('/')
-        if len(parts) != 2:
+        if not isinstance(key, str) or '/' not in key:
             raise RecipeError(f'invalid Nix target ID: {key}')
-        owner, name = map(token, parts)
-        root = workspace/('tools/fpgatool' if owner in ('fpgatool', 'examples') else f'projects/{owner}')
+        owner, name = alias_name(key).rsplit('/', 1)
+        root = workspace/('tools/fpgatool' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else f'projects/{owner}')
         path = registration_path(workspace, owner, name)
         if path.resolve() != path or not path.is_file():
             raise RecipeError(f'{key}: missing regular Nix registration')
-        historical = root/('targets' if owner in ('fpgatool', 'examples') else 'fpga-targets')/name/'historical-reference'
+        historical = root/('targets' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else 'fpga-targets')/name/'historical-reference'
         if historical.exists() or historical.is_symlink():
             raise RecipeError(f'{key}: historical target cannot be registered')
         recipe = validate_recipe(data, path, workspace, owner, name, root, boards)

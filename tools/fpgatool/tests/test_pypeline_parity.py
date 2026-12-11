@@ -100,7 +100,7 @@ class OpenXC7ParityTests(unittest.TestCase):
             process.kill.assert_called_once()
 
     def test_openxc7_source_scope_covers_shared_nix_adapter(self):
-        recipe = discover_recipes().resolve('fpgatool/pypeline-parity-auto')
+        recipe = discover_recipes().resolve('tests/regression-suite/pypeline-parity-auto')
         self.assertIn(fpgatool.ROOT/'vivado_backend.py', source_scope(recipe))
         self.assertIn(fpgatool.ROOT/'bounded_podman.py', source_scope(recipe))
 

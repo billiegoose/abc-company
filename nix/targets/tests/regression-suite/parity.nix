@@ -5,7 +5,7 @@ let
   suffix = if backend == "fpgatool-vivado" then "-vivado" else "";
   entry = "tools/fpgatool/examples/pypeline_parity_${mode}.py";
 in {
-  id = "fpgatool/${name}${suffix}";
+  id = "tests/regression-suite/${name}${suffix}";
   kind = "board";
   board = "basys3";
 

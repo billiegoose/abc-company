@@ -84,7 +84,7 @@ def native_invocation(tool, recipe, check):
     target, names = NATIVE[check]
     require(native_target_matches(recipe, check), f'{check} is not registered for {recipe.id}')
     root = tool.ROOT
-    if recipe.owner in ('fpgatool', 'examples'):
+    if recipe.owner in ('fpgatool', 'examples', 'tests/regression-suite'):
         return [str(root/'test.sh'), *names], root
     raster = root.parent.parent/'projects/raster-engine'
     argv = [sys.executable, str(raster/'scripts/test.py'), '--hardware']

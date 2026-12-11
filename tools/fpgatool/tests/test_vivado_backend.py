@@ -109,7 +109,7 @@ class VivadoBackendTests(unittest.TestCase):
                 resource_evidence(invalid)
 
     def test_parity_dispatch_matches_reviewed_source_and_rejects_raster_vivado(self):
-        name = 'fpgatool/pypeline-parity-auto'
+        name = 'tests/regression-suite/pypeline-parity-auto'
         source = fpgatool.ROOT/'examples/pypeline_parity_auto.py'
         with patch('targets.build_target', return_value=Path('candidate.bit')) as build:
             for backend, target in (('openxc7', name), ('vivado', name + '-vivado')):
