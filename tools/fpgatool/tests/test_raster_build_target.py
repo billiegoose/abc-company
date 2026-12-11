@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
             run.assert_not_called()
 
     def test_nonexecuting_recipes_do_not_prepare_or_build(self):
-        for target, message in [('fpgatool/uart-text-capture', 'simulation target')]:
+        for target, message in [('tests/uart-text-capture', 'simulation target')]:
             with self.subTest(target=target), mock.patch.object(fpgatool, 'run') as run:
                 with self.assertRaisesRegex(fpgatool.FPGAToolError, message):
                     targets.build_target(fpgatool, argparse.Namespace(target=target, board='basys3'))

@@ -10,9 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import qualification_physical as physical
 from qualification_checks import QualificationError
-from recipes import discover_recipes
+from types import SimpleNamespace
 from programming.mini_filesystem import content_id, encode_entry, HEADER_MAGIC, STATUS_DELETED
 from examples.hardware.live_flash_protocol import BEGIN, RELEASE
+
+
+def font_fixture(target):
+    fixtures = [ROOT/'assets/uart-font-qualification.txt']
+    if target in physical.QUAD_ENABLE_TARGETS:
+        fixtures.append(ROOT.parent.parent/'projects/font/exports/Anana-Regular-v2.bin')
+    return SimpleNamespace(id=target, board='basys3', qualification=SimpleNamespace(fixtures=fixtures))
 
 
 class FontQualificationTests(unittest.TestCase):
@@ -24,7 +31,7 @@ class FontQualificationTests(unittest.TestCase):
     def test_exact_stimulus_and_ready_evidence(self):
         for target in physical.FONT_TARGETS:
             with self.subTest(target=target):
-                recipe = discover_recipes().resolve(target)
+                recipe = font_fixture(target)
                 payload = physical.font_specimen(recipe)
                 evidence = dict(assertion='uart-font-stimulus',sent_hex=payload.hex(),received_hex='',baud=115200,format='8-N-1',bytes_written=len(payload),expected_diagnostics='2D0A')
                 if target in physical.QUAD_ENABLE_TARGETS:
@@ -48,7 +55,7 @@ class FontQualificationTests(unittest.TestCase):
         return dict(name=physical.FONT_NAME,object_type=2,slot=0,address=0x250000,length=len(data),sha256=hashlib.sha256(data).hexdigest(),content_id=content_id(data).hex(),mailbox_before=1,mailbox_granted=7,mailbox_after=1)
 
     def test_readback_and_release_on_every_path(self):
-        recipe = discover_recipes().resolve('fpgatool/uart-font-rfv2')
+        recipe = font_fixture('fpgatool/uart-font-rfv2')
         data = physical.font_asset(recipe)
         name = physical.FONT_NAME.encode()
         record = encode_entry(2,content_id(data),0x250000,len(data),name)

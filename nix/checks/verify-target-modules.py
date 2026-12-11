@@ -30,7 +30,7 @@ class TargetModules(unittest.TestCase):
         # The explicit registry is authoritative; each ID has a canonical
         # authored module. Shared parameterized modules are not registrations.
         expected_ids = set(PROJECTION)
-        self.assertEqual(len(expected_ids), 27)
+        self.assertEqual(len(expected_ids), 22)
         self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
         self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
         for target_id in expected_ids:
@@ -96,7 +96,7 @@ class TargetModules(unittest.TestCase):
                 self.assertEqual(any(p.endswith('/hardware/xilinx7_clock.py') for p in design['inputs']), mode != '480p')
                 self.assertNotIn(f'fpgatool/vga-{mode}-bars', PROJECTION)
 
-    def test_video_and_font_contracts(self):
+    def test_video_contracts_and_font_retirement(self):
         for mode, clocks in (("480p", {"board": 100.0}),
                              ("600p", {"pixel": 40.0}),
                              ("720p", {"pixel": 74.25}),
@@ -109,24 +109,8 @@ class TargetModules(unittest.TestCase):
                 self.assertEqual([(t["id"], t["kind"], t["destructive"])
                                   for t in raw["physical"]["tests"]],
                                  [("monitor-pattern", "vga", False)])
-        for variant, seed, rfv2 in (("binary", 1, False), ("aa", 1, False),
-                                    ("rfv2", 1, True), ("rfv2-packed", 2, True)):
-            with self.subTest(variant=variant):
-                raw = PROJECTION[f"fpgatool/uart-font-{variant}"]
-                impl = raw["implementation"]
-                self.assertEqual(impl["route"]["seed"], seed)
-                self.assertEqual(impl["synthesis"], "explicit-registers")
-                self.assertEqual(impl["timing_model"], "rfv2-corrected" if rfv2 else "pinned-default")
-                clocks = {"pixel": 148.5}
-                if rfv2:
-                    clocks.update(jtag_drck=12.0, jtag_update=12.0)
-                self.assertEqual(raw["acceptance"]["clocks"], clocks)
-                self.assertEqual([(t["id"], t["kind"], t["destructive"])
-                                  for t in raw["physical"]["tests"]],
-                                 [("uart-stimulus", "automated", False),
-                                  ("monitor-text", "vga", False)])
-                self.assertEqual(raw["physical"]["tests"][0]["assertion"], "uart-font-stimulus")
-                self.assertEqual("projects/font/exports/Anana-Regular-v2.bin" in raw["qualification"]["fixtures"], rfv2)
+        for variant in ("binary", "aa", "rfv2", "rfv2-packed"):
+            self.assertNotIn(f"fpgatool/uart-font-{variant}", PROJECTION)
 
     def test_raster_runtime_and_simulation_boundaries(self):
         raw = PROJECTION["raster-engine/runtime"]
@@ -159,7 +143,7 @@ class TargetModules(unittest.TestCase):
         self.assertEqual((hot["id"], hot["kind"], hot["destructive"]), ("live-asset-replacement", "vga", True))
         self.assertEqual([(op["kind"], op["start"], op["length"]) for op in hot["operations"]],
                          [("flash-write", 0x240000, 0x1c0000)])
-        capture = PROJECTION["fpgatool/uart-text-capture"]
+        capture = PROJECTION["tests/uart-text-capture"]
         self.assertEqual(capture["kind"], "simulation")
         self.assertEqual(capture["backend"], "fpgatool-hdl")
         self.assertEqual(capture["qualification"]["checks"], ["uart-text-hdl-capture"])

@@ -92,6 +92,24 @@ def discover(workspace):
     return validate_projection(workspace, raw, projection['boards']), raw
 
 
+def check_flake_registry(workspace, expected):
+    """Check the actual Git-backed flake without a recursive path: snapshot."""
+    try:
+        result = subprocess.run(
+            ['nix', '--extra-experimental-features', 'nix-command flakes',
+             '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only',
+             '--json', '.#fpgaTargets'],
+            cwd=workspace, text=True, capture_output=True, timeout=60, check=True)
+        actual = json.loads(result.stdout)
+    except subprocess.CalledProcessError as exc:
+        raise RecipeError('Git-backed Nix registry evaluation failed. Ensure new Nix files are Git-visible (git add -N).\n' + (exc.stderr or '').strip()) from exc
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise RecipeError(f'Git-backed Nix registry evaluation failed: {exc}') from exc
+    if actual != expected:
+        raise RecipeError('Git-backed flake registry differs from the working-tree module registry; check untracked Nix files and target registrations')
+    return actual
+
+
 def registration_path(workspace, owner, name):
     """Canonical authored module, including explicitly grouped examples."""
     root = workspace / 'nix/targets' / owner
@@ -122,11 +140,11 @@ def validate_projection(workspace, raw, boards=None):
         if not isinstance(key, str) or '/' not in key:
             raise RecipeError(f'invalid Nix target ID: {key}')
         owner, name = alias_name(key).rsplit('/', 1)
-        root = workspace/('tools/fpgatool' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else f'projects/{owner}')
+        root = workspace/('tools/fpgatool' if owner in ('fpgatool', 'examples', 'tests', 'tests/regression-suite') else f'projects/{owner}')
         path = registration_path(workspace, owner, name)
         if path.resolve() != path or not path.is_file():
             raise RecipeError(f'{key}: missing regular Nix registration')
-        historical = root/('targets' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else 'fpga-targets')/name/'historical-reference'
+        historical = root/('targets' if owner in ('fpgatool', 'examples', 'tests', 'tests/regression-suite') else 'fpga-targets')/name/'historical-reference'
         if historical.exists() or historical.is_symlink():
             raise RecipeError(f'{key}: historical target cannot be registered')
         recipe = validate_recipe(data, path, workspace, owner, name, root, boards)

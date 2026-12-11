@@ -4,7 +4,7 @@ let
   api = import ../lib { inherit lib; };
   registry = fpgaTargets;
   blink = registry."examples/blink";
-  sim = registry."fpgatool/uart-text-capture";
+  sim = registry."tests/uart-text-capture";
   raster = registry."raster-engine/runtime";
   defaults = { board = lib.mkDefault "basys3"; kind = lib.mkDefault "board"; };
   clocks = { acceptance.clocks.board = 100.0; };

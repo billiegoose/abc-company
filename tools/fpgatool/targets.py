@@ -14,14 +14,26 @@ def registry_for(engine):
     return discover_recipes()
 
 
-def list_targets(project=None, *, engine='legacy'):
-    registry = registry_for(engine)
+def list_targets(project=None, *, engine='legacy', check=False, as_json=False):
+    if check or as_json:
+        from nix_targets import discover, check_flake_registry
+        registry, raw = discover(WORKSPACE)
+        if check:
+            check_flake_registry(WORKSPACE, raw)
+    else:
+        registry = registry_for(engine)
     if project is not None and not any(recipe.owner == project for recipe in registry.recipes):
         raise RecipeError(f'unknown target project: {project}')
-    for recipe in registry.recipes:
-        if project is None or recipe.owner == project:
+    selected = [recipe for recipe in registry.recipes if project is None or recipe.owner == project]
+    if as_json:
+        print(json.dumps({recipe.id: raw[recipe.id] for recipe in selected}, indent=2, sort_keys=True))
+    else:
+        for recipe in selected:
             aliases = ', '.join(recipe.aliases) or '-'
             print(f'{recipe.id}\t{recipe.kind}\t{recipe.board}\t{recipe.backend}\t{aliases}')
+    if check:
+        import sys
+        print(f'Validated {len(registry.recipes)} targets against the Git-backed Nix flake.', file=sys.stderr)
 
 
 def effective_options(recipe, tool):

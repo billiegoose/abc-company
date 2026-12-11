@@ -173,7 +173,7 @@ def run_check(tool, recipe, check, directory, *, build=None):
         require(scene_metrics((evidence/'reload-cycle.log').read_text(errors='replace')) == metrics, 'HDL verifier transcript differs')
         result = {'kind': 'hdl', **metrics,
                   'evidence_root': evidence.relative_to(tool.BUILD_ROOT).as_posix(), 'verifier_log': file_identity(evidence/'reload-cycle.log', evidence)}
-    elif check == 'uart-text-hdl-capture' and recipe.id == 'fpgatool/uart-text-capture' and recipe.backend == 'fpgatool-hdl':
+    elif check == 'uart-text-hdl-capture' and recipe.id == 'tests/uart-text-capture' and recipe.backend == 'fpgatool-hdl':
         argv = [str(root/'.venv/bin/python'), str(Path(__file__).resolve()), '--uart-capture', str(directory)]
         text = execute(argv, root, log)
         successful_transcript(text)
@@ -205,7 +205,7 @@ if __name__ == '__main__':
     import fpgatool as tool
     from recipes import discover_recipes
     from simulation import compiled
-    recipe = discover_recipes().resolve('fpgatool/uart-text-capture')
+    recipe = discover_recipes().resolve('tests/uart-text-capture')
     args = Namespace(source=str(recipe.entry), no_open=True, frames=4, cycles=100_000_000,
                      uart_file=str(recipe.qualification.fixtures[0]), uart_baud=115200, screenshot=None)
     with compiled.operation() as admission:

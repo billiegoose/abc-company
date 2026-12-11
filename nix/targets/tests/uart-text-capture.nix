@@ -1,6 +1,6 @@
 # HDL simulation harness, not a board image or physical qualification.
 {
-  id = "fpgatool/uart-text-capture";
+  id = "tests/uart-text-capture";
   kind = "simulation";
 
   board = "basys3";

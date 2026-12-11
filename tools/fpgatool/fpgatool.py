@@ -892,6 +892,8 @@ def parser() -> argparse.ArgumentParser:
 
     listing = command('targets', 'List available named build and simulation recipes.')
     listing.add_argument('--project', metavar='PROJECT', help='filter recipes by owning workspace project')
+    listing.add_argument('--check', action='store_true', help='validate the full Git-backed Nix flake registry against the working-tree modules (no builds)')
+    listing.add_argument('--json', action='store_true', help='emit resolved Nix target definitions as JSON')
     engine(listing)
     describe = command('describe', 'Show a named recipe and its build settings as JSON.')
     describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
@@ -1059,7 +1061,7 @@ def main() -> int:
         from recipes import RecipeError
         from targets import list_targets, describe_target
         {
-            "targets": lambda a: list_targets(a.project, engine=a.engine),
+            "targets": lambda a: list_targets(a.project, engine=a.engine, check=a.check, as_json=a.json),
             "describe": lambda a: describe_target(sys.modules[__name__], a.source, engine=a.engine),
             "test": cmd_test,
             "build": cmd_build,
