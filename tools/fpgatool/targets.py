@@ -105,8 +105,8 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
-        from nix_targets import FLASH_TARGETS
-        if recipe.machine is not None or recipe.id in FLASH_TARGETS:
+        from nix_targets import STANDARD_TARGETS
+        if recipe.machine is not None or recipe.id in STANDARD_TARGETS - {'examples/blink'}:
             from nix_targets import build
             return build(tool, args)
         backend = getattr(args, 'backend', None)

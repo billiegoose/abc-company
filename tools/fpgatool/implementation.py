@@ -173,6 +173,9 @@ def generic_route_acceptance(build, recipe):
     log = (build/'route.log').read_text()
     routed = acceptance.read_json(top/'routed.json')
     evidence = acceptance.check_route(report, log, routed, clock_free=clock_free)
+    if 'standard-pins' in recipe.acceptance.checks:
+        board_xdc = PROFILE.parent.parent/'boards/basys3/pins.xdc'
+        evidence['standard_pins'] = acceptance.check_standard_pads(recipe.id, mapped, acceptance.top_module(routed), board_xdc.read_text(), (top/'package_pins.csv').read_text())
     if 'flash-pins' in recipe.acceptance.checks:
         evidence['flash_pins'] = acceptance.check_flash_pads(mapped, acceptance.top_module(routed), (top/'package_pins.csv').read_text())
         evidence['flash_packed_features'] = acceptance.check_flash_packed_features((top/'top.fasm').read_text())

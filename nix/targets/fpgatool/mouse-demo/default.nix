@@ -10,17 +10,12 @@
     bitstream = "mouse_demo";
   };
   acceptance = {
+    checks = [ "standard-pins" ];
     clocks.board = 100.0;
   };
   design = {
     entry = "tools/fpgatool/examples/mouse_demo.py";
-    inputs = [
-      "tools/fpgatool/examples/mouse_demo.py"
-      "tools/fpgatool/examples/hardware/__init__.py"
-      "tools/fpgatool/examples/fpgatool_board"
-      "tools/fpgatool/examples/hardware/ps2_mouse.py"
-      "tools/fpgatool/examples/hardware/mouse_cursor.py"
-    ];
+    inputs = import ./_inputs.nix;
   };
   qualification = {
     references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];

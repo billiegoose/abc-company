@@ -69,7 +69,7 @@ def check(mapped, routed, *, raw):
     if r['inputs']['upstream'] != {'storePath': str(mapped), 'manifestSha256': bundle.sha(mapped/'stage-manifest.json')}:
         raise ValueError('route does not bind the supplied mapped bundle')
     expected_map = json.loads(json.dumps(config_for(impl)))
-    if m['options'] != expected_map or r['options']['timingModel'] != impl.timing_model or r['options']['seed'] != (impl.seed or 1) or r['options']['pinAudit'] != bool(impl.verify or 'flash-pins' in recipe.acceptance.checks):
+    if m['options'] != expected_map or r['options']['timingModel'] != impl.timing_model or r['options']['seed'] != (impl.seed or 1) or r['options']['pinAudit'] != bool(impl.verify or {'flash-pins', 'standard-pins'}.intersection(recipe.acceptance.checks)):
         raise ValueError('unexpected implementation options')
     for name in ('pins.xdc', 'clocks.py', 'clocks.json'):
         if bundle.sha(mapped/name) != bundle.sha(routed/name):
@@ -83,7 +83,7 @@ def check(mapped, routed, *, raw):
         for relative in evidence_files(impl):
             name = Path(relative).name
             bundle.copy(mapped/'reports/mapping'/name, native/relative)
-        if impl.verify or 'flash-pins' in recipe.acceptance.checks:
+        if impl.verify or {'flash-pins', 'standard-pins'}.intersection(recipe.acceptance.checks):
             bundle.copy(routed/'reports/package_pins.csv', top/'package_pins.csv')
         if 'flash-pins' in recipe.acceptance.checks:
             bundle.copy(routed/'top.fasm', top/'top.fasm')

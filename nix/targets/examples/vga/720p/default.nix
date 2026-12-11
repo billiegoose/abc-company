@@ -12,6 +12,7 @@
     bitstream = "vga_1280_720_test_bars";
   };
   acceptance = {
+    checks = [ "standard-pins" ];
     clocks.pixel = 74.25;
   };
   qualification = {

@@ -238,8 +238,8 @@ def aggregate(rows, empty='not-applicable'):
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
                 capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
-    from nix_targets import FLASH_TARGETS
-    if recipe.id in FLASH_TARGETS and existing is None:
+    from nix_targets import STANDARD_TARGETS
+    if recipe.id in STANDARD_TARGETS - {'examples/blink'} and existing is None:
         engine = 'nix'
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')

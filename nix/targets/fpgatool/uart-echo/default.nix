@@ -10,18 +10,12 @@
     bitstream = "uart_echo";
   };
   acceptance = {
+    checks = [ "standard-pins" ];
     clocks.board = 100.0;
   };
   design = {
     entry = "tools/fpgatool/examples/uart_echo.py";
-    inputs = [
-      "tools/fpgatool/examples/uart_echo.py"
-      "tools/fpgatool/examples/hardware/uart_mailbox.py"
-      "tools/fpgatool/examples/hardware/uart_rx.py"
-      "tools/fpgatool/examples/hardware/uart_tx.py"
-      "tools/fpgatool/examples/fpgatool_board"
-      "tools/fpgatool/examples/hardware/__init__.py"
-    ];
+    inputs = import ./_inputs.nix;
   };
   qualification = {
     references = [ "docs/migrations/fpgatool-basys3-hardware-validation.md" ];

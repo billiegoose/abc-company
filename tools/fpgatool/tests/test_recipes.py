@@ -318,9 +318,8 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(composed.machine, 'kitchen-sink-bars')
 
         self.assertIsNone(composed.entry)
-        reference = registry.resolve('fpgatool/kitchen-sink-monolithic')
-        self.assertEqual(reference.entry, recipes.WORKSPACE/'tools/fpgatool/examples/kitchen_sink_demo.py')
-        self.assertIsNone(reference.machine)
+        with self.assertRaises(recipes.RecipeError):
+            registry.resolve('fpgatool/kitchen-sink-monolithic')
 
         self.assertNotIn('fpgatool/kitchen-sink-demo', [r.id for r in registry.recipes])
 
