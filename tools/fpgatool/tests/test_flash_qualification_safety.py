@@ -83,6 +83,26 @@ class ElectricalEvidenceTests(unittest.TestCase):
 
 
 class PersistenceTests(unittest.TestCase):
+    def test_automated_write_recipe_preserves_destructive_scope(self):
+        from recipes import discover_recipes
+        from qualification_physical import FLASH_WRITE_TARGETS, validate_plan
+        import fpgatool
+        registry = discover_recipes()
+        for target in sorted(FLASH_WRITE_TARGETS):
+            with self.subTest(target=target):
+                recipe = registry.resolve(target)
+                self.assertEqual(len(recipe.physical_tests), 1)
+                test = recipe.physical_tests[0]
+                self.assertEqual((test.id, test.kind, test.assertion),
+                                 ('scratch-persistence', 'automated', 'flash-scratch-persistence'))
+                self.assertTrue(test.destructive)
+                self.assertEqual(test.required_evidence, 'physical-automated')
+                self.assertEqual([(op.kind, op.start, op.length) for op in test.operations],
+                                 [('flash-erase', SCRATCH_START, FLASH_SIZE-SCRATCH_START),
+                                  ('flash-write', SCRATCH_START, FLASH_SIZE-SCRATCH_START)])
+                with self.assertRaises(QualificationError):
+                    validate_plan(fpgatool, recipe, recipe.physical_tests, 'test-serial', '/dev/test')
+
     def test_persistence_and_restoration(self):
         from flash_qualification import verify_persistence, machine_frame, FIXED_RECORD
         before=b'\xff'*FLASH_SIZE

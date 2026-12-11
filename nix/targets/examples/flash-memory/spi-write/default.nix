@@ -25,9 +25,10 @@
     tests = [
       {
         id = "scratch-persistence";
-        kind = "manual";
-        instructions = "Only in a separately authorized supervised session, audit the complete live flash and MFS1 journal, save the scratch sector, exercise the actual write firmware, independently read back the record, reload the same volatile image, and restore and verify every original flash byte.";
-        expected = "Exact four-byte checked record, successful readback, reload persistence, transport-specific activity and complete original array restoration.";
+        kind = "automated";
+        assertion = "flash-scratch-persistence";
+        instructions = "Under exclusive board lease and exact write authorization, acquire and audit two full flash backups, load the admitted volatile artifact, send Q14SAVE! once over UART at 115200 8-N-1 to save BCD 2468, independently dump the array, reload and query the stored record, then restore the original scratch sector and verify the full array and registers.";
+        expected = "Exact record a52468b3, successful save and reload UART diagnostics with transport flags 0x01, independent full-array comparison, and byte-identical original array restoration with register preservation.";
         destructive = true;
         operations = [
           {

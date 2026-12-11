@@ -58,6 +58,8 @@ has its own complete qualifying record.
 
 ### Automated write stimulus
 
+Both write recipes declare `scratch-persistence` as an automated physical test (`flash-scratch-persistence`). The assertion encompasses the entire independently verified save/reload/restore cycle, not just the UART response. The ordinary `qualify-physical` command deliberately rejects destructive targets; run the separately authorized supervised automation and record its actual validated result with `qualify-observe`.
+
 The write demos also accept `Q14SAVE!` (eight bytes, no newline) once per volatile configuration when boot has completed and the store is idle. This requests one save of fixed BCD 2468, producing `a5 24 68 b3`. It is accidental-trigger mitigation, not authentication. Do not connect untrusted UART sources or press the save button during a supervised run. Obtain explicit permission for the actual stimulus, affected flash range and restoration before loading. A missing response is not permission to retry; retain exclusive ownership and the pending-operation interlock until flash idle and restoration are independently established.
 
 Retain the exact bitstream, original and repeated backup, written/reloaded/restored dumps, UART frames, register readbacks and recovery transcripts. Record what was observed in the qualification checklist; no separate authorization or promotion document is needed. Historical records retain their original format and meaning.
