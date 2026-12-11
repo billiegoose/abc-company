@@ -94,6 +94,8 @@ def build_evidence(tool, recipe, manifest_path):
     if manifest.get('engine') == 'nix':
         from nix_targets import qualification_evidence
         return qualification_evidence(tool, recipe, manifest_path, manifest, verify_file)
+    from nix_targets import PARITY_TARGETS
+    require(recipe.id not in PARITY_TARGETS, 'parity qualification requires a Nix build')
     require(manifest.get('engine', 'legacy') == 'legacy', 'unknown build engine')
     current = source_identity(workspace, targets.source_scope(recipe))
     # Different clean commits may contain identical build inputs. Keep both
@@ -238,8 +240,8 @@ def aggregate(rows, empty='not-applicable'):
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
                 capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
-    from nix_targets import STANDARD_TARGETS
-    if recipe.id in STANDARD_TARGETS - {'examples/blink'} and existing is None:
+    from nix_targets import STANDARD_TARGETS, PARITY_TARGETS
+    if recipe.id in (STANDARD_TARGETS - {'examples/blink'}) | PARITY_TARGETS:
         engine = 'nix'
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
@@ -278,7 +280,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
         for check in recipe.qualification.checks:
             try:
                 capacity_check()
-                context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked') else {}
+                context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked', 'parity-exact-rtl') else {}
                 evidence = run_check(tool, recipe, check, directory, **context)
                 row = {'status': 'passed', **evidence}
             except Exception as exc:

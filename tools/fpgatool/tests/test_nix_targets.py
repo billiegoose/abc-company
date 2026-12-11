@@ -139,7 +139,7 @@ class NixTargets(unittest.TestCase):
                     self.assertEqual(self.registry.resolve(name).id, nx.MACHINE_TARGET)
 
     def test_migrated_standard_targets_never_dispatch_to_legacy(self):
-        for target in sorted(nx.STANDARD_TARGETS - {'examples/blink'}):
+        for target in sorted(nx.STANDARD_TARGETS - {'examples/blink'} - nx.PARITY_OPENXC7):
             recipe = self.registry.resolve(target)
             for name in (target, *recipe.aliases):
                 for engine in ('legacy', 'nix'):
@@ -236,10 +236,32 @@ class NixTargets(unittest.TestCase):
             self.assertTrue(callable(bundle.verify))
             self.assertEqual(list(source.parent.iterdir()), [source])
 
+    def test_parity_named_and_source_dispatch_select_private_or_open_graph(self):
+        for target in sorted(nx.PARITY_OPENXC7):
+            recipe = self.registry.resolve(target)
+            for backend in (None, 'openxc7', 'vivado'):
+                selected = target + ('-vivado' if backend == 'vivado' else '')
+                with self.subTest(target=target, backend=backend), patch('targets.discover_recipes', return_value=self.registry), patch('recipes.discover_recipes', return_value=self.registry), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('parity.bit')) as build:
+                    args = argparse.Namespace(target=target, board='basys3', engine='legacy', backend=backend, comb=False)
+                    self.assertEqual(targets.build_target(tool, args), Path('parity.bit'))
+                    self.assertEqual(build.call_args.args[1].target, selected)
+                    self.assertEqual(build.call_args.args[1].engine, 'nix')
+                    self.assertIsNone(build.call_args.args[1].backend)
+                    build.reset_mock()
+                    args.target = None
+                    args.source = str(recipe.entry)
+                    self.assertEqual(tool._cmd_build(args), Path('parity.bit'))
+                    self.assertEqual(build.call_args.args[1].target, selected)
+                    self.assertEqual(build.call_args.args[1].engine, 'nix')
+            with patch('targets.discover_recipes', return_value=self.registry), patch.object(nx, 'build') as build:
+                with self.assertRaises(tool.FPGAToolError):
+                    targets.build_target(tool, argparse.Namespace(target=target+'-vivado', board='basys3', engine='legacy', backend='openxc7'))
+                build.assert_not_called()
+
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
             with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
-                nx.build(tool, argparse.Namespace(target='tests/regression-suite/pypeline-parity-auto', board='basys3'))
+                nx.build(tool, argparse.Namespace(target='tests/uart-text-capture', board='basys3'))
             reserve.assert_not_called()
 
     def test_denied_or_failed_attempt_is_terminal_and_unique(self):

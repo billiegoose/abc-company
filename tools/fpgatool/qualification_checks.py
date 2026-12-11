@@ -152,6 +152,29 @@ def run_check(tool, recipe, check, directory, *, build=None):
             stream.write('\n')
         argv = ['nix', 'verify-retained-composed-behavior' if check == 'kitchen-sink-composed' else 'verify-retained-user-io-behavior']
         result = {'kind':'nix-hdl', 'proof':proof}
+    elif check == 'parity-exact-rtl':
+        from nix_targets import PARITY_TARGETS, PARITY_OPENXC7
+        from qualification import build_evidence
+        from pypeline_parity import fixture_result
+        require(recipe.id in PARITY_TARGETS and isinstance(build, dict) and build.get('status') == 'passed',
+                'parity behavior requires a verified Nix build')
+        manifest = Path(build['manifest_location'])
+        _, verified = build_evidence(tool, recipe, manifest)
+        require(all(build.get(k) == v for k, v in verified.items()), 'parity build evidence differs')
+        if recipe.id in PARITY_OPENXC7:
+            proof = verified['nix']['behavior_result']
+        else:
+            from qualification import verify_file
+            reports = {r['path']: r for r in verified['implementation_reports']}
+            rtl_log = verify_file(manifest.parent, reports['verify-rtl.log'])
+            proof = dict(fixture_result(rtl_log.read_text(), verified['metrics']['compiler_timing']),
+                         log_sha256=reports['verify-rtl.log']['sha256'],
+                         elaboration_sha256=reports['nix/elaborate/stage-manifest.json']['sha256'])
+        with log.open('x') as stream:
+            json.dump(proof, stream, sort_keys=True)
+            stream.write('\n')
+        argv = ['nix', 'verify-retained-parity-exact-rtl']
+        result = {'kind': 'nix-hdl', 'proof': proof}
     elif check in NATIVE:
         argv, cwd = native_invocation(tool, recipe, check)
         result = {'kind': 'native', **unittest_evidence(execute(argv, cwd, log))}

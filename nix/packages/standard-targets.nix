@@ -3,11 +3,11 @@ let
   inherit (pkgs) lib;
   sources = import ../lib/sources.nix { inherit lib; };
   # Ordinary, source-based board designs. Machine, raster preparation and
-  # parity-specific implementation remain in their respective graphs.
+  # prepared implementations remain in their respective graphs.
   targets = lib.filterAttrs (id: recipe:
     recipe.kind == "board" && recipe.backend == "fpgatool-openxc7" &&
     recipe.design ? entry && !(recipe.design ? prepare) &&
-    !(recipe.implementation ? verify) && id != "examples/blink"
+    id != "examples/blink"
   ) fpgaTargets;
   stages = id: recipe:
     let
@@ -26,5 +26,10 @@ let
       "${prefix}--bitstream" = packed;
       "${prefix}--pack" = packed;
       "${prefix}" = packed;
+    } // lib.optionalAttrs (recipe.implementation ? verify) {
+      "${prefix}--verify-rtl" = import ./parity-proof.nix {
+        inherit pkgs elaboration;
+        mode = recipe.implementation.verify;
+      };
     };
 in lib.foldl' (a: b: a // b) {} (lib.mapAttrsToList stages targets)

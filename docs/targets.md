@@ -1,6 +1,6 @@
 # FPGA target migration status
 
-Registry snapshot: 2026-12-11, including task #81 standard OpenXC7 migration and both Blink qualifications. Qualification columns track historical milestones, not fresh exact-artifact qualification against HEAD.
+Registry snapshot: 2026-12-11, including task #82 compiler parity migration and all four parity qualifications. Qualification columns track historical milestones, not fresh exact-artifact qualification against HEAD.
 
 Validate the complete registry without building hardware:
 
@@ -37,20 +37,20 @@ The check compares the working-tree modules with the offline Git-backed flake. N
 
 | Target | Legacy only | Nix implemented | Nix behavioral | Nix physical | Nix only |
 |---|:---:|:---:|:---:|:---:|:---:|
-| `tests/regression-suite/pypeline-parity-auto` | Yes | — | — | — | — |
-| `tests/regression-suite/pypeline-parity-auto-vivado` | — | Yes | Yes | — | — |
-| `tests/regression-suite/pypeline-parity-registers` | Yes | — | — | — | — |
-| `tests/regression-suite/pypeline-parity-registers-vivado` | — | Yes | Yes | — | — |
+| `tests/regression-suite/pypeline-parity-auto` | — | Yes | Yes | — | Yes |
+| `tests/regression-suite/pypeline-parity-auto-vivado` | — | Yes | Yes | — | Yes |
+| `tests/regression-suite/pypeline-parity-registers` | — | Yes | Yes | — | Yes |
+| `tests/regression-suite/pypeline-parity-registers-vivado` | — | Yes | Yes | — | Yes |
 | `tests/uart-text-capture` | Yes | — | — | N/A | — |
-| **Subtotal (5)** | **3** | **2** | **2** | **0** | **0** |
+| **Subtotal (5)** | **1** | **4** | **4** | **0** | **4** |
 
 ## Overall migration
 
 | Total targets | Legacy only | Nix implemented | Nix behavioral | Nix physical | Nix only |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **21** | **3** | **18** | **18** | **6** | **13** |
+| **21** | **1** | **20** | **20** | **6** | **17** |
 
-All remaining test targets are included in migration scope: the legacy build pipeline cannot be removed until their required build/simulation paths are migrated too. The two Vivado parity fixtures have historical Nix qualification evidence under their former IDs; the new IDs must be requalified.
+All remaining test targets are included in migration scope: the legacy build pipeline cannot be removed until their required build/simulation paths are migrated too. All four parity targets passed exact-artifact software qualification under their current IDs in task #82; physical observations remain pending. See [the compiler parity qualification record](engineering/nix-compiler-parity-2026-12-11.md).
 
 ## Retired targets
 

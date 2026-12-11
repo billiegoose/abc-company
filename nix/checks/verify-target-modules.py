@@ -177,6 +177,8 @@ class TargetModules(unittest.TestCase):
                     impl = recipe.implementation
                     self.assertEqual(raw["backend"], backend)
                     self.assertEqual(impl.verify, f"parity-{mode}")
+                    self.assertEqual(raw["qualification"]["checks"], ["parity-exact-rtl"])
+                    self.assertTrue(all(path.endswith(".py") for path in raw["design"]["inputs"]))
                     self.assertEqual(impl.synthesis, synthesis)
                     self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
                     self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})

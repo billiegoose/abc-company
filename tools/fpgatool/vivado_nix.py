@@ -58,7 +58,7 @@ def graph(workspace, recipe, receipt):
         raise ValueError('invalid Vivado Nix environment identity')
     if raw['recipeSha256'] != digest(recipe) or raw['privateInputSha256'] != receipt['sha256'] or set(raw['stages']) != set(STAGES):
         raise ValueError('invalid evaluated Vivado graph')
-    expected_seconds = 1200 if recipe['implementation']['synthesis'] == 'auto-pipelined' else 600
+    expected_seconds = 1800 if recipe['implementation']['synthesis'] == 'auto-pipelined' else 600
     if raw['batchSeconds'] != expected_seconds or ('identity' in receipt and receipt['identity']['execution']['batch_seconds'] != expected_seconds):
         raise ValueError('private receipt does not match evaluated batch duration')
     return dict(raw, environment=env)

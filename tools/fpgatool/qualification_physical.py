@@ -52,6 +52,12 @@ QUAD_ENABLE_TARGETS.add('examples/flash-qspi-read')
 VOLATILE_TARGETS.update({target:'tools/fpgatool/examples/'+target.split('/')[-1].replace('-','_')+'.py' for target in FLASH_READ_TARGETS})
 
 
+PARITY_TARGETS = {f'tests/regression-suite/pypeline-parity-{mode}{suffix}':
+                  f'tools/fpgatool/examples/pypeline_parity_{mode}.py'
+                  for mode in ('auto', 'registers') for suffix in ('', '-vivado')}
+VOLATILE_TARGETS.update(PARITY_TARGETS)
+
+
 FLASH_WRITE_TARGETS = frozenset({'examples/flash-spi-write','examples/flash-qspi-write'})
 def require(condition, message):
     if not condition:
@@ -81,7 +87,21 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
         require(all(t.id in ('echo-bytes', 'controls', 'video-and-mouse') and t in recipe.physical_tests for t in tests), 'unreviewed composed physical stimulus')
     if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
         raise QualificationError('raster preparation differs from reviewed target')
-    backend = 'fpgatool-vivado' if recipe.id == 'examples/blink-vivado' else 'fpgatool-openxc7'
+    if recipe.id in PARITY_TARGETS:
+        name = recipe.id.rsplit('/', 1)[1]
+        mode = 'auto' if '-auto' in name else 'registers'
+        require(recipe.machine is None and recipe.preparation is None and
+                recipe.implementation.bitstream == name and recipe.implementation.verify == f'parity-{mode}' and
+                recipe.implementation.synthesis == ('auto-pipelined' if mode == 'auto' else 'explicit-registers') and
+                dict(recipe.acceptance.clocks) == {'board': 100.0} and
+                tuple(recipe.qualification.checks) == ('parity-exact-rtl',),
+                'parity physical profile differs from reviewed regression target')
+        require(len(tests) == 1 and tests[0] in recipe.physical_tests and
+                tests[0].id == 'parity-output' and tests[0].kind == 'manual' and
+                tests[0].instructions == 'After authorized volatile configuration, observe the Basys 3 indicators.' and
+                tests[0].expected == 'The seven-segment display stays dark. Verify cycle-level output with the recipe\'s GHDL fixture.',
+                'unreviewed parity observation')
+    backend = 'fpgatool-vivado' if recipe.id == 'examples/blink-vivado' or (recipe.id in PARITY_TARGETS and recipe.id.endswith('-vivado')) else 'fpgatool-openxc7'
     if entry is not None and (recipe.backend != backend or recipe.entry != tool.ROOT.parent.parent/entry):
         raise QualificationError('physical entry differs from reviewed target')
     if not tests or any(test.destructive or test.operations for test in tests):

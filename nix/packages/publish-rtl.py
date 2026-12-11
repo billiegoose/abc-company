@@ -98,7 +98,7 @@ def publish(native, out, receipt, source, constraints, compiler, adapter, log):
     # Diagnostics may contain native scratch locations; they are evidence, not
     # executable handoffs. Normalize only the private adapter alias.
     for report in reports.rglob('*'):
-        if report.is_file() and report.suffix in ('.log', '.json'):
+        if report.is_file() and report.suffix in ('.log', '.json', '.ys'):
             data = re.sub(rb'/tmp/openxc7-path-[A-Za-z0-9_]+/work', b'<stage-scratch>', report.read_bytes())
             scratch = os.environ.get('TMPDIR')
             if scratch and scratch not in ('/', '/tmp'):

@@ -11,7 +11,7 @@ in {
   backend = recipe.backend;
   system = "x86_64-linux";
   inherit privateInputSha256;
-  batchSeconds = if automatic then 1200 else 600;
+  batchSeconds = if automatic then 1800 else 600;
   recipeSha256 = builtins.hashString "sha256" (builtins.toJSON recipe);
   elaboration = {
     synthesis = recipe.implementation.synthesis;

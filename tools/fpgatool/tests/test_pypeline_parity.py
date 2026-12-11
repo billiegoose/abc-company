@@ -217,3 +217,35 @@ class ParityEvidenceTests(unittest.TestCase):
                     parity_evidence(self.root, backend, 'parity-auto', self.inventory)
                 self.write(confirmed, report)
                 parity_evidence(self.root, backend, 'parity-auto', self.inventory)
+
+    def test_immutable_layout_binds_ordered_mapping_and_sweep_evidence(self):
+        from pypeline_parity import immutable_inputs, fixture_result
+        names = self.write_reports('openxc7')
+        immutable = self.root/'immutable'
+        (immutable/'rtl/top').mkdir(parents=True)
+        (immutable/'reports/top').mkdir(parents=True)
+        (immutable/'rtl/top/top.vhd').write_text('fixture RTL')
+        (immutable/'rtl-files.json').write_text(json.dumps(['rtl/top/top.vhd']))
+        script = immutable/'rtl/top/top_yosys.ys'
+        script.write_text('ghdl --std=08 -frelaxed ../top/top.vhd -e top\nsynth_xilinx -flatten -abc9 -arch xc7 -top top\nwrite_json top.json\n')
+        for name in [*names, *(n.replace('open_tools_', 'top_').replace('.log','_yosys.ys') for n in names), 'pipelinec/top/sweep_history.json', 'elaborate.log']:
+            dest = immutable/'reports'/('elaboration.log' if name == 'elaborate.log' else name.removeprefix('pipelinec/'))
+            dest.write_text((self.root/name).read_text().replace(str(self.base), '<stage-scratch>/build'))
+        files, timing = immutable_inputs(immutable, 'parity-auto')
+        self.assertEqual(files, [immutable/'rtl/top/top.vhd'])
+        self.assertEqual(timing['mix_latency'], 1)
+        self.assertEqual(fixture_result('PASS: 512 cycles, discovered stages =1\n', timing)['cycles'], 512)
+        with self.assertRaisesRegex(ValueError, 'latency evidence disagree'):
+            fixture_result('PASS: 512 cycles, discovered stages =0\n', timing)
+        report = immutable/'reports'/names[-1].removeprefix('pipelinec/')
+        original = report.read_text()
+        report.write_text(original.replace('125.0', '120.0'))
+        with self.assertRaisesRegex(ValueError, 'evidence disagree'):
+            immutable_inputs(immutable, 'parity-auto')
+        report.write_text(original)
+        report.unlink()
+        with self.assertRaisesRegex(ValueError, 'missing or unsafe'):
+            immutable_inputs(immutable, 'parity-auto')
+        script.write_text(script.read_text().replace('../top/top.vhd', '../top/other.vhd'))
+        with self.assertRaisesRegex(ValueError, 'mapping handoff'):
+            immutable_inputs(immutable, 'parity-registers')

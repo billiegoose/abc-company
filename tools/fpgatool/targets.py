@@ -105,7 +105,20 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
-        from nix_targets import STANDARD_TARGETS
+        from nix_targets import STANDARD_TARGETS, PARITY_TARGETS
+        if recipe.id in PARITY_TARGETS:
+            from nix_targets import build
+            from argparse import Namespace
+            backend = getattr(args, 'backend', None)
+            selected = recipe.id
+            if backend == 'vivado' and not selected.endswith('-vivado'):
+                selected += '-vivado'
+            if backend == 'openxc7' and selected.endswith('-vivado'):
+                raise RecipeError(f'{selected}: no OpenXC7 recipe')
+            selected_recipe = registry.resolve(selected)
+            if getattr(args, 'comb', False) and selected_recipe.implementation.synthesis != 'explicit-registers':
+                raise RecipeError(f'{selected}: timing sweep cannot be overridden with --comb')
+            return build(tool, Namespace(**{**vars(args), 'target': selected, 'backend': None, 'engine': 'nix'}))
         if recipe.machine is not None or recipe.id in STANDARD_TARGETS - {'examples/blink'}:
             from nix_targets import build
             return build(tool, args)
