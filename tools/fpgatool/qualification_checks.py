@@ -63,6 +63,18 @@ NATIVE.update({'uart-font-legacy-binary-native': ('fpgatool/uart-font-binary',
                                    '-v'])})
 
 
+# Keep the reviewed historical test suites, bound to the current target IDs.
+_FLASH_READ_TESTS = ['test_flash_transport_qualification.FlashTransportTests',
+                     'test_flash_transport_qualification.FlashDiagnosticTests']
+_FLASH_VARIANTS = ('spi-read', 'spi-write', 'dspi-read', 'qspi-read', 'qspi-write')
+for _variant in _FLASH_VARIANTS:
+    _tests = (['test_flash_write_demos.FlashWriteDemoTests'] if _variant.endswith('-write') else []) + _FLASH_READ_TESTS
+    NATIVE['flash-' + _variant + '-native'] = ('examples/flash-' + _variant, ['-v', *_tests])
+NATIVE['flash-compiler-elaboration'] = (
+    frozenset('examples/flash-' + variant for variant in _FLASH_VARIANTS),
+    ['-v', 'test_flash_demo_compiler.FlashDemoCompilerTests', 'test_qspi_pad_binding.QspiPadBindingTests'])
+
+
 def native_target_matches(recipe, check):
     target, _ = NATIVE[check]
     return recipe.id == target if isinstance(target, str) else recipe.id in target
