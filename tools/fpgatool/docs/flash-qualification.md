@@ -1,6 +1,6 @@
 # Basys 3 flash transport qualification
 
-Candidate targets: flash-spi-read, flash-spi-write, flash-dspi-read,
+Targets: flash-spi-read, flash-spi-write, flash-dspi-read,
 flash-qspi-read and flash-qspi-write. Build admission is not permission to
 access a board. Physical qualification and exact-artifact evidence are separate.
 
@@ -50,11 +50,12 @@ in the configuration region.
    preservation (only explicitly authorized CR[1] may differ). If any operation
    or verification fails, stop ordinary testing, retain backups, report the
    uncertain state, and obtain supervised recovery authorization as necessary.
-7. Verify the actual persistence and restoration with `flash_qualification.verify_persistence` (complete independent array dumps, saved and reloaded UART frames, register bytes and expected BCD record). Retain the original evidence and record the result with `./fpga qualify-observe --record ... --bitstream ... --test scratch-persistence --verdict passed --observation ...` only after the checks pass.
+7. Verify the actual persistence and restoration with `flash_qualification.verify_persistence` (complete independent array dumps, saved and reloaded UART frames, register bytes and expected BCD record). Retain the original evidence. The automated adapter records the checklist result after the checks pass; use `qualify-observe` only for an actual separately supervised observation with retained validated evidence.
 
-The hardware procedure is a requirement, not a claim that physical testing
-has already occurred. Each target remains a candidate until its exact artifact
-has its own complete qualifying record.
+The hardware procedure applies to each exact artifact. SPI and QSPI write passed
+the automated procedure on 2026-12-11 at `5c31d64`; see the
+[automated hardware results](flash-automated-write-results-2026-12-11.md).
+These results do not automatically qualify a future artifact.
 
 ### Automated write stimulus
 
@@ -80,7 +81,7 @@ The adapter requests a single bounded 1,820-second broker operation (1,800-secon
 
 A successful attempt updates the exact-artifact `scratch-persistence` checklist automatically. Evidence includes raw full-array dumps, original/repeated register observations, UART frames, bridge and configuration transcripts, the canonical plan and result JSON. A failure after the destructive boundary retains the broker pending-operation interlock unless independent full-array restoration and allowed register effects have been verified. A known completed but unsuccessful save may be restored once without retrying the save. Ambiguous completion, unexpected outside-sector changes, register mismatch, or unverified restoration require supervised recovery. Preserve the attempt directory; do not retry or power-cycle to clear an unresolved operation.
 
-The automated adapter has host-only regression tests; actual transport and timing qualification still requires a separately authorized physical run. Historical physical results are not proof that this adapter has passed on hardware.
+The automated adapter passed host-only regression tests and both actual destructive write qualification cycles on 2026-12-11. The pinned bridge reports the exact ASCII version `02.00`. The stimulus uses the existing bounded UART transmit/drain worker before closing its connection. These corrections are covered by the successful physical results. The initial SPI attempt timed out after attempting transmission; idle UART observations and two independent full-array dumps verified no change before a corrected attempt was authorized. Broker expiry alone is not evidence of flash idle or restoration. See the [automated hardware results](flash-automated-write-results-2026-12-11.md).
 
 The write demos also accept `Q14SAVE!` (eight bytes, no newline) once per volatile configuration when boot has completed and the store is idle. This requests one save of fixed BCD 2468, producing `a5 24 68 b3`. It is accidental-trigger mitigation, not authentication. Do not connect untrusted UART sources or press the save button during a supervised run. Obtain explicit permission for the actual stimulus, affected flash range and restoration before loading. A missing response is not permission to retry; retain exclusive ownership and the pending-operation interlock until flash idle and restoration are independently established.
 

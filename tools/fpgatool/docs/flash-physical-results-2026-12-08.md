@@ -52,3 +52,7 @@ Machine evidence was independently replayed and accepted:
 - QSPI: `build/external-physical-qualification/basys3/fpgatool_flash_qspi_write_20261208_195409_8cf7ce50f9804c5f8d3a170939b4b67d/external.json`.
 
 All five baseline promotions succeeded at the original clean source commit. Generated baseline files were held temporarily outside the checkout between promotions so that the existing clean-source guard remained effective. Ten flash safety tests and 35 general qualification tests passed. The shared build-capacity lease was released after container cleanup and guest sync; the conservative retained upper bound was 98,954,317,824 bytes. The physical board was checked in with no unresolved broker operation or residual local board lock. Raw flash contents and private execution evidence remain local rather than being committed.
+
+## Subsequent automated qualification
+
+The [2026-12-11 automated write results](flash-automated-write-results-2026-12-11.md) record successful Nix SPI and QSPI write cycles using the backup-bound qualification runner, including independent restoration and the resolution of an interrupted SPI attempt. The historical observations above remain unchanged.
