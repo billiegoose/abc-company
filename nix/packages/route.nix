@@ -3,7 +3,7 @@ let
   inherit (pkgs) lib;
   adapter = import ./openxc7-adapter.nix { stage = "route"; };
   bridge = ./implementation-bundle.py;
-  tools = [ router python pkgs.bash pkgs.coreutils ] ++ lib.optional pinAudit pkgs.diffutils;
+  tools = [ router python pkgs.bash pkgs.coreutils ];
   receipt = pkgs.writeText "routing-inputs.json" (builtins.toJSON {
     schema = 1; stage = "route"; backend = "openxc7";
     system = pkgs.stdenv.hostPlatform.system; device = part;

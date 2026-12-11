@@ -10,7 +10,12 @@ if [ "$#" -eq 5 ]; then
   part="$5"
   db="$PRJXRAY_DB_DIR/artix7"
   # The generic Basys 3 chipdb uses the matching A50T pad sites.
-  cmp "$db/$part/package_pins.csv" "$db/xc7a50tcpg236-1/package_pins.csv"
+  python3 - "$db/$part/package_pins.csv" "$db/xc7a50tcpg236-1/package_pins.csv" <<'PYCOMPARE'
+from pathlib import Path
+import sys
+if Path(sys.argv[1]).read_bytes() != Path(sys.argv[2]).read_bytes():
+    raise SystemExit("package pin databases differ")
+PYCOMPARE
   cp "$db/$part/package_pins.csv" package_pins.csv
 fi
 constraints="${FPGA_STAGE_SOURCE_ROOT:-/workspace}/$2"
