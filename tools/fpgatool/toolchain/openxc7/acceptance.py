@@ -63,6 +63,56 @@ def check_indicator_pads(top, board_xdc, package_pins):
     return expected
 
 
+VGA_PORTS = tuple(f'VGA_{color}{i}' for color in 'RGB' for i in range(4)) + ('VGA_HS', 'VGA_VS')
+STANDARD_PORTS = {
+    **{f'examples/vga-{mode}-bars': {'clk_100p0': 'input', **dict.fromkeys(VGA_PORTS, 'output')}
+       for mode in ('480p', '600p', '720p', '1080p')},
+    'fpgatool/mouse-demo': {'clk_100p0': 'input', **dict.fromkeys(VGA_PORTS, 'output'),
+                           'PS2Clk': 'inout', 'PS2Data': 'inout'},
+    'fpgatool/uart-echo': {'clk_100p0': 'input', **dict.fromkeys(INDICATOR_PORTS[1:], 'output'),
+                          'RsRx': 'input', 'RsTx': 'output'},
+}
+
+
+def check_standard_pads(target, mapped, routed, board_xdc, package_pins):
+    directions = STANDARD_PORTS[target]
+    locs = re.findall(r'^set_property LOC (\w+) \[get_ports (\w+)\]$', board_xdc, re.M)
+    standards = re.findall(r'^set_property IOSTANDARD (\w+) \[get_ports (\w+)\]$', board_xdc, re.M)
+    entries = [(port, pin) for pin, port in locs if port in directions]
+    io_entries = [(port, standard) for standard, port in standards if port in directions]
+    expected = dict(entries)
+    if (len(entries) != len(directions) or set(expected) != set(directions)
+            or len(set(expected.values())) != len(expected) or len(io_entries) != len(directions)
+            or dict(io_entries) != dict.fromkeys(directions, 'LVCMOS33')):
+        raise TimingError('invalid standard target board constraints')
+    sites = {}
+    rows = csv.DictReader(io.StringIO(package_pins))
+    if not {'site', 'pin'}.issubset(rows.fieldnames or ()):
+        raise TimingError('missing package pin database columns')
+    for row in rows:
+        site, pin = row['site'], row['pin']
+        if site and re.fullmatch(r'IOB_X\d+Y\d+', site):
+            if site in sites or not pin:
+                raise TimingError('ambiguous package pin database')
+            sites[site] = pin
+    pads = {name: cell for name, cell in routed['cells'].items() if cell['type'] == 'PAD'}
+    if any(set(ports) != set(directions) for ports in (mapped['ports'], routed['ports'], pads)):
+        raise TimingError('unexpected standard target port or pad inventory')
+    occupied = set()
+    for name, direction in directions.items():
+        port, pad = routed['ports'][name], pads[name]
+        attrs = pad['attributes']
+        bel = re.fullmatch(r'(IOB_X\d+Y\d+)/IOB33[MS]?\.PAD', attrs.get('NEXTPNR_BEL', ''))
+        if (not bel or bel[1] in occupied or sites.get(bel[1]) != expected[name]
+                or attrs.get('LOC') != expected[name] or attrs.get('IOSTANDARD') != 'LVCMOS33'
+                or port['direction'] != direction or mapped['ports'][name]['direction'] != direction
+                or len(port['bits']) != 1 or len(mapped['ports'][name]['bits']) != 1
+                or pad['connections'].get('PAD') != port['bits']):
+            raise TimingError(f'wrong standard target routed pad: {name}')
+        occupied.add(bel[1])
+    return expected
+
+
 FLASH_PINS = {'QspiCSn': 'K19', 'QspiDQ0': 'D18', 'QspiDQ1': 'D19',
               'QspiDQ2': 'G18', 'QspiDQ3': 'F18'}
 

@@ -53,11 +53,11 @@ let
       inherit pkgs;
       nextpnr = packages.nextpnr-patched;
       defaultChipdb = packages.basys3-chipdb;
-      model = impl.timing_model;
+      model = impl.timing_model or "pinned-default";
     };
     chipdbName = board.fpga.chipdb;
     seed = impl.route.seed or 1;
-    pinAudit = impl ? verify || builtins.elem "flash-pins" (recipe.acceptance.checks or []);
+    pinAudit = impl ? verify || builtins.any (check: builtins.elem check (recipe.acceptance.checks or [])) [ "flash-pins" "standard-pins" ];
   };
   accepted = pkgs.lib.makeOverridable (import ./accept.nix) { inherit pkgs mapped routed recipeFile; };
   packed = pkgs.lib.makeOverridable (import ./pack.nix) {

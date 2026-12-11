@@ -138,17 +138,17 @@ class NixTargets(unittest.TestCase):
                     build.assert_called_once_with(tool, args)
                     self.assertEqual(self.registry.resolve(name).id, nx.MACHINE_TARGET)
 
-    def test_flash_targets_never_dispatch_to_legacy(self):
-        for target in sorted(nx.FLASH_TARGETS):
+    def test_migrated_standard_targets_never_dispatch_to_legacy(self):
+        for target in sorted(nx.STANDARD_TARGETS - {'examples/blink'}):
             recipe = self.registry.resolve(target)
             for name in (target, *recipe.aliases):
                 for engine in ('legacy', 'nix'):
-                    with self.subTest(name=name, engine=engine), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
+                    with self.subTest(name=name, engine=engine), patch('targets.discover_recipes', return_value=self.registry), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
                         args = argparse.Namespace(target=name, board='basys3', engine=engine)
                         self.assertEqual(targets.build_target(tool, args), Path('flash.bit'))
                         build.assert_called_once_with(tool, args)
             for backend in (None, 'openxc7', 'vivado'):
-                with self.subTest(source=recipe.entry, backend=backend), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
+                with self.subTest(source=recipe.entry, backend=backend), patch('recipes.discover_recipes', return_value=self.registry), patch('targets.discover_recipes', return_value=self.registry), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
                     args = argparse.Namespace(source=str(recipe.entry), target=None, board='basys3', engine='legacy', backend=backend, comb=False)
                     self.assertEqual(tool._cmd_build(args), Path('flash.bit'))
                     self.assertEqual(build.call_args.args[1].target, target)
@@ -163,6 +163,30 @@ class NixTargets(unittest.TestCase):
                 with self.assertRaises(recipes.RecipeError):
                     nx.build(tool, args)
                 reserve.assert_not_called()
+
+    def test_standard_pin_acceptance_rejects_wrong_inventory_and_bindings(self):
+        from toolchain.openxc7 import acceptance as a
+        import copy
+        xdc = (tool.ROOT/'boards/basys3/pins.xdc').read_text()
+        import re
+        locations = {port:pin for pin,port in re.findall(r'^set_property LOC (\w+) \[get_ports (\w+)\]$', xdc, re.M)}
+        for target, directions in a.STANDARD_PORTS.items():
+            ports = {name: {'direction': direction, 'bits': [i+2]} for i,(name,direction) in enumerate(directions.items())}
+            cells = {name: {'type':'PAD','attributes': {'LOC':locations[name], 'IOSTANDARD':'LVCMOS33','NEXTPNR_BEL':f'IOB_X0Y{i}/IOB33M.PAD'}, 'connections':{'PAD':port['bits']}} for i,(name,port) in enumerate(ports.items())}
+            package = 'site,pin\n' + ''.join(f'IOB_X0Y{i},{locations[name]}\n' for i,name in enumerate(ports))
+            mapped = {'ports':ports}
+            routed = {'ports':ports,'cells':cells}
+            self.assertEqual(a.check_standard_pads(target,mapped,routed,xdc,package), {name:locations[name] for name in ports})
+            name = next(iter(ports))
+            for field, value in [('LOC','WRONG'),('IOSTANDARD','LVCMOS18'),('NEXTPNR_BEL','IOB_X999Y0/IOB33M.PAD')]:
+                bad = copy.deepcopy(routed)
+                bad['cells'][name]['attributes'][field] = value
+                with self.assertRaises(a.TimingError):
+                    a.check_standard_pads(target,mapped,bad,xdc,package)
+            bad = copy.deepcopy(routed)
+            del bad['cells'][name]
+            with self.assertRaises(a.TimingError):
+                a.check_standard_pads(target,mapped,bad,xdc,package)
 
     def test_compatibility_explicit_backend_is_not_a_monolithic_fallback(self):
         recipe = self.registry.resolve(nx.MACHINE_TARGET)
@@ -215,7 +239,7 @@ class NixTargets(unittest.TestCase):
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
             with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
-                nx.build(tool, argparse.Namespace(target='fpgatool/uart-echo', board='basys3'))
+                nx.build(tool, argparse.Namespace(target='tests/regression-suite/pypeline-parity-auto', board='basys3'))
             reserve.assert_not_called()
 
     def test_denied_or_failed_attempt_is_terminal_and_unique(self):

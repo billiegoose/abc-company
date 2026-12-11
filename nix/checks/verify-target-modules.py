@@ -30,7 +30,7 @@ class TargetModules(unittest.TestCase):
         # The explicit registry is authoritative; each ID has a canonical
         # authored module. Shared parameterized modules are not registrations.
         expected_ids = set(PROJECTION)
-        self.assertEqual(len(expected_ids), 22)
+        self.assertEqual(len(expected_ids), 21)
         self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
         self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
         for target_id in expected_ids:
@@ -95,6 +95,18 @@ class TargetModules(unittest.TestCase):
                     for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
                 self.assertEqual(any(p.endswith('/hardware/xilinx7_clock.py') for p in design['inputs']), mode != '480p')
                 self.assertNotIn(f'fpgatool/vga-{mode}-bars', PROJECTION)
+
+    def test_peripheral_exact_static_import_closures(self):
+        from generate_inputs import GENERATED_TARGETS
+        for name in ('mouse-demo', 'uart-echo'):
+            target = f'fpgatool/{name}'
+            design = PROJECTION[target]['design']
+            path = nix_targets.registration_path(WORKSPACE, 'fpgatool', name)
+            external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
+            self.assertEqual(path.with_name('_inputs.nix').read_text(),
+                             render_nix_inputs(WORKSPACE, design['entry'], external=external))
+            self.assertEqual(PROJECTION[target]['acceptance']['checks'], ['standard-pins'])
+            self.assertEqual(PROJECTION[target]['acceptance']['clocks'], {'board': 100.0})
 
     def test_video_contracts_and_font_retirement(self):
         for mode, clocks in (("480p", {"board": 100.0}),
@@ -168,10 +180,7 @@ class TargetModules(unittest.TestCase):
                     self.assertEqual(impl.synthesis, synthesis)
                     self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
                     self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})
-        kitchen = PROJECTION["fpgatool/kitchen-sink-monolithic"]
-        self.assertEqual(kitchen["design"]["entry"], "tools/fpgatool/examples/kitchen_sink_demo.py")
-        self.assertEqual(kitchen["acceptance"]["clocks"], {"board": 100.0, "pixel": 148.5})
-        self.assertEqual(kitchen.get("aliases", []), [])
+        self.assertNotIn("fpgatool/kitchen-sink-monolithic", PROJECTION)
         composed = PROJECTION["fpgatool/kitchen-sink-composed"]
         self.assertEqual(composed["design"]["machine"], "kitchen-sink-bars")
         self.assertIn("fpgatool/kitchen-sink-demo", composed["aliases"])

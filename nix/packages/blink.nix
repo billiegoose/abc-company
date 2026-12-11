@@ -12,6 +12,7 @@ in assert recipe.implementation.timing_model == "pinned-default"; {
   examples--blink--route = routed;
   examples--blink--accept = accepted;
   examples--blink--bitstream = packed;
+  examples--blink--pack = packed;
   examples--blink = packed;
   examples--blink--elaborate-explicit = elaborate "explicit-registers" true;
 }

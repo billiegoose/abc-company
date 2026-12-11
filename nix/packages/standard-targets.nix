@@ -2,7 +2,13 @@
 let
   inherit (pkgs) lib;
   sources = import ../lib/sources.nix { inherit lib; };
-  targets = lib.filterAttrs (id: _: lib.hasPrefix "examples/flash-" id) fpgaTargets;
+  # Ordinary, source-based board designs. Machine, raster preparation and
+  # parity-specific implementation remain in their respective graphs.
+  targets = lib.filterAttrs (id: recipe:
+    recipe.kind == "board" && recipe.backend == "fpgatool-openxc7" &&
+    recipe.design ? entry && !(recipe.design ? prepare) &&
+    !(recipe.implementation ? verify) && id != "examples/blink"
+  ) fpgaTargets;
   stages = id: recipe:
     let
       prefix = lib.replaceStrings [ "/" ] [ "--" ] id;
@@ -18,6 +24,7 @@ let
       "${prefix}--route" = routed;
       "${prefix}--accept" = accepted;
       "${prefix}--bitstream" = packed;
+      "${prefix}--pack" = packed;
       "${prefix}" = packed;
     };
 in lib.foldl' (a: b: a // b) {} (lib.mapAttrsToList stages targets)

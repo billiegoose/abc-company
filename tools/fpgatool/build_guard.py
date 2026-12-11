@@ -20,11 +20,20 @@ class BuildGuard:
         self.owner_sha256 = uuid.uuid4().hex + uuid.uuid4().hex
         self.minimum_free_bytes = load_policy()['minimum_host_free_bytes']
         self.paths = {Path.home(), self.workspace}
+        self.scratch_devices = {}
 
     def check(self, required=0):
         if type(required) is not int or required < 0:
             raise ValueError('invalid free-space requirement')
-        free = min(shutil.disk_usage(path).free for path in self.paths)
+        samples = [shutil.disk_usage(path).free for path in self.paths]
+        for original, device in self.scratch_devices.items():
+            path = original
+            while not path.exists():
+                path = path.parent
+            if path.stat().st_dev != device:
+                raise ValueError('scratch volume identity changed during build')
+            samples.append(shutil.disk_usage(path).free)
+        free = min(samples)
         if free - max(required, STOP_MARGIN) < self.minimum_free_bytes:
             raise ValueError('disk space below build safety threshold; preserve 20 GB free plus shutdown headroom')
         return {'host_available_bytes': shutil.disk_usage(Path.home()).free,
@@ -34,7 +43,10 @@ class BuildGuard:
         path = Path(directory).resolve()
         while not path.exists():
             path = path.parent
-        self.paths.add(path)
+        device = path.stat().st_dev
+        if path in self.scratch_devices and self.scratch_devices[path] != device:
+            raise ValueError('scratch volume identity changed during build')
+        self.scratch_devices[path] = device
         return self.check(required)
 
     @contextmanager

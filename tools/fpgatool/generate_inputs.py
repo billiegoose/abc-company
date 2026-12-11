@@ -51,7 +51,10 @@ def generate(workspace, target, *, external=(), check=False):
 # registry evaluation, which may otherwise fail on a missing generated file.
 FLASH_EXTERNAL = ('pypeline', 'fractions', 'os', 're', 'pathlib')
 VGA_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math')
+PERIPHERAL_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math', 'os', 're', 'pathlib')
 GENERATED_TARGETS = (
+    *((f'nix/targets/fpgatool/{name}/default.nix', PERIPHERAL_EXTERNAL)
+      for name in ('mouse-demo', 'uart-echo')),
     ('nix/targets/examples/blink/default.nix', ('pypeline', 'fractions')),
     *((f'nix/targets/examples/flash-memory/{variant}/default.nix', FLASH_EXTERNAL)
       for variant in ('dspi-read', 'qspi-read', 'qspi-write', 'spi-read', 'spi-write')),

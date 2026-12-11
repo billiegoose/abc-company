@@ -74,6 +74,21 @@ class BuildGuardTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'disk space below'):
                         admission.check()
 
+    def test_removed_scratch_is_monitored_on_original_volume(self):
+        with bg.build_guard(self.workspace) as guard:
+            scratch = self.workspace/'temporary'
+            scratch.mkdir()
+            guard.check_scratch(scratch, 0)
+            scratch.rmdir()
+            def measure(path):
+                self.assertTrue(path.exists())
+                return SimpleNamespace(free=self.free)
+            with patch.object(bg.shutil, 'disk_usage', side_effect=measure):
+                guard.check()
+                self.free = 19*10**9
+                with self.assertRaisesRegex(ValueError, 'disk space below'):
+                    guard.check()
+
     def test_unresolved_writer_blocks_new_operation(self):
         with patch.object(bg, 'require_no_unresolved_nix', side_effect=ValueError('unresolved Nix execution')):
             with self.assertRaisesRegex(ValueError, 'unresolved'):

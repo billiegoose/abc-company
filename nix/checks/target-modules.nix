@@ -28,7 +28,10 @@ assert raster.design.prepare.script == "projects/raster-engine/scripts/prepare_r
 assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
 assert api.resolveTarget registry "kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
 assert !(registry ? "fpgatool/kitchen-sink-demo");
-assert registry."fpgatool/kitchen-sink-monolithic".design.entry == "tools/fpgatool/examples/kitchen_sink_demo.py";
+assert !(registry ? "fpgatool/kitchen-sink-monolithic");
+assert rejects (api.resolveTarget registry "fpgatool/kitchen-sink-monolithic");
+assert builtins.length (builtins.attrNames registry) == 21;
+assert builtins.length (builtins.filter (r: r.kind == "board") (builtins.attrValues registry)) == 20;
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ sim.id ]; }) ] [ (sim // { aliases = [ blink.id ]; }) ] ]);
 assert rejects (api.evalTargets [ [ (blink // { aliases = [ "fpgatool/old" ]; }) ] [ (sim // { aliases = [ "fpgatool/old" ]; }) ] ]);
 assert api.evalTarget modules == blink;
