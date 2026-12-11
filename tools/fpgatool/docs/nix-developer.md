@@ -18,14 +18,13 @@ selects that implementation, with its existing arguments, defaults and checks.
 For example, the clean named Nix release form is:
 
 ```sh
-./fpga build-prod --target blink --engine nix \
-  --capacity-owner-sha256 "$OWNER" --peak-bytes "$PEAK"
+./fpga build-prod --target examples/blink --engine nix
 ```
 
 A developer output is **not** a production build manifest, qualification
 record or authorization to program hardware. Qualify an existing successful
 named build with the exact manifest (`fpga qualify --target ID --build-manifest
-PATH` plus its usual capacity argument); do not rebuild merely to inspect or
+PATH`); do not rebuild merely to inspect or
 qualify an already identified release. No board, flash or camera operation is
 performed by developer builds. The two build workflows use the same Nix graph
 and persistent store, not separate compilers.
@@ -34,19 +33,14 @@ and persistent store, not separate compilers.
 
 One explicit `.#packages.x86_64-linux.NAME` or `.#checks.x86_64-linux.NAME` per
 invocation. Nix resolves the attribute, including component and machine
-packages, rather than the CLI maintaining a second stage graph. The two Blink
-elaboration variants and Blink elaboration check have a 12,000,000,000-byte
-reservation default. Other attributes and the raster execution profile require
-an explicit `--peak-bytes BYTES`; this is a total additional allocation bound,
-not an estimate of a stage's output size. For example:
+packages, rather than the CLI maintaining a second stage graph. There is no per-target peak allocation estimate or operator-held capacity lease.
+For example:
 
 ```sh
-./fpga build .#packages.x86_64-linux.examples--blink--map \
-  --peak-bytes 12000000000
+./fpga build .#packages.x86_64-linux.examples--blink--map
 ```
 
-The example is an admission request, not a guarantee that the current machine
-can safely realize it. `--seconds N` sets the guest execution deadline (2–3600,
+`--seconds N` sets the guest execution deadline (2–3600,
 default 900), `--profile raster` selects the established larger-memory profile,
 `--no-export` keeps the output in Linux, and `--no-link` and `-L` are accepted
 Nix-compatible spellings. No host Nix result symlink is created; build output
@@ -59,15 +53,14 @@ platforms, exhausted quota or insufficient storage fail without provisioning.
 
 ## Execution and transport
 
-The launcher acquires the same atomic host-wide lease as production. It records
-actual APFS allocation-pool measurements covering registered worktrees, host
-Nix store, shared evidence/vendor installation, caches and Podman backing;
-unknown allocations are conservatively held. Shared APFS volumes and guest
-Nix are not counted twice. This whole-pool accounting deliberately includes
-unrelated used space; it is an upper bound, not a precise FPGA-only breakdown.
-The current policy has no fixed aggregate cap. Both internal and external
-backing free-space reserves are checked, and normal authorized project preflight
-runs under the lease. Existing unknown/protected records remain held.
+All normal builds share one automatic, nonblocking host-wide lock. They check
+actual free space on the workspace, home and Podman backing filesystems before
+and during execution. The reserve is 20 GB plus shutdown headroom; known large
+copies are checked against their actual size before writing. No aggregate
+inventory, predicted peak or reconciliation receipt is required. Explicit
+storage maintenance remains serialized with builds and preserves protected
+artifacts. Normal builds do not automatically reclaim retained attempts or GC
+store objects.
 
 The launcher uses the already provisioned rootless Podman machine, pinned
 image and `fpgatool-nix` volume. The host Nix evaluator runs offline with
@@ -79,8 +72,8 @@ Only missing objects are transferred with native `nix-store --export` and
 `--import`, using a bounded binary stream and verifying registration afterwards.
 No entire realized closure is copied. An unchanged output is checked for a
 complete registered closure and reused. Cold writers require the existing
-verified hard project quota, reserve its remaining headroom and shutdown
-margin, and execute in the existing network-disabled bounded container.
+verified hard project quota, monitor actual free space with shutdown
+headroom, and execute in the existing network-disabled bounded container.
 
 Standard SSH remote builders / `nix copy --to ssh-ng://...` would require a
 separately exposed guest Nix service, authentication/trust configuration and
@@ -89,17 +82,13 @@ could write outside the existing named container and monitored lifecycle.
 Native Nix export/import within the existing adapter avoids provisioning a
 new transport or store, while retaining its quota and termination checks.
 
-The lease is cooperative; it is not a hard quota for arbitrary macOS daemon
-writes or unrelated applications. The host evaluator is constrained by source
-size, command deadlines, no IFD/builds, and monitored allocation, but host
-filesystem usage can change independently. Guest project quota remains the
-hard allocation boundary. On ambiguous termination (including an interrupted
-host daemon evaluation or VM startup), the durable active marker and lease are
-held for operator recovery; never blindly delete them. Otherwise the exact
-owner is reconciled and released with measured free space and backing usage
-in `~/.yardmaster/resources/abc-company/developer-reconciliation/`. The VM is
-left running for fast subsequent edits. No automatic quota resizing, downloads,
-blanket GC, or second toolchain store are performed.
+The lock and free-space monitor are cooperative, not a hard host filesystem
+quota. The guest project quota remains the hard allocation boundary. On ambiguous
+termination (including interrupted host evaluation or VM startup), the durable
+active marker blocks subsequent operations until termination is verified. Do
+not blindly delete it. The lock otherwise releases automatically, and the VM
+remains running. No automatic quota resizing, downloads, blanket GC, or second
+toolchain store are performed.
 
 ## Results and diagnostics
 

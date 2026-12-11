@@ -300,7 +300,10 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
             return getattr(reservation, name)
     guarded = GuardedReservation()
     env = plan['environment']
-    execution = attempt.stage('nix-realize',lambda:run_build(workspace,reservation.owner_sha256,env['drv'],admission.peak,admission=admission))
+    from build_guard import current_guard
+    from nix_developer import prepare_transfer
+    transfer = {'prepare': prepare_transfer, 'live_logs': True} if current_guard() is not None else {}
+    execution = attempt.stage('nix-realize',lambda:run_build(workspace,reservation.owner_sha256,env['drv'],admission.peak,admission=admission,**transfer))
     with reservation.lock_scratch():
         admission.check()
         (root/'nix').mkdir()
@@ -432,8 +435,26 @@ def build(tool, args, recipe, raw):
             from storage_reclaim import prepare_admission
             if isinstance(getattr(args,'capacity_owner_sha256',None),str) and type(getattr(args,'peak_bytes',None)) is int:
                 args.capacity_owner_sha256 = prepare_admission(workspace,args.capacity_owner_sha256,args.peak_bytes)
-            admission=Admission(workspace,getattr(args,'capacity_owner_sha256',None),getattr(args,'peak_bytes',None))
+            from build_guard import current_guard
+            from nix_execution import active_admission
+            admission=(active_admission(workspace) if current_guard() is not None else
+                       Admission(workspace,getattr(args,'capacity_owner_sha256',None),getattr(args,'peak_bytes',None)))
             admission.begin()
+            if current_guard() is not None:
+                from nix_developer import start_machine, evaluate as materialize
+                import nix_execution as nx
+                directory = root/'environment-evaluation'
+                directory.mkdir()
+                with admission.reservation.lock_scratch():
+                    start_machine(admission, directory)
+                    nx.verify_machine_connection()
+                    if nx.podman_json('ps', '--format', 'json'):
+                        raise ValueError('running containers prevent exclusive build execution')
+                    _, drv = materialize(workspace, '.#packages.x86_64-linux.pipelinec-vivado-environment', directory, admission)
+                    plan = graph(workspace,raw,receipt)
+                    if plan['environment']['drv'] != drv:
+                        raise ValueError('materialized Vivado environment differs from graph')
+                return receipt,plan,admission
             return receipt,graph(workspace,raw,receipt),admission
         receipt,plan,admission=attempt.stage('nix-evaluate',evaluate)
         attempt.data['nix']={'system':plan['system'],'graph':plan,'projection':raw,'projection_sha256':digest(raw),'execution_boundary':'private-external'}
@@ -459,7 +480,9 @@ def build(tool, args, recipe, raw):
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
     from storage_reclaim import completion
-    completion(workspace, admission.reservation.owner_sha256, root)
+    from build_guard import current_guard
+    if current_guard() is None:
+        completion(workspace, admission.reservation.owner_sha256, root)
     print(f'Built {result}',flush=True)
     return result
 

@@ -46,6 +46,9 @@ def metadata(path, info):
 
 
 def capture_reservation(workspace, owner_sha256=None):
+    from build_guard import current_guard
+    if current_guard() is not None:
+        return current_guard()
     if sys.platform == 'darwin':
         try:
             return build_reservation(workspace, owner_sha256)

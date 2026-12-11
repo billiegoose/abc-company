@@ -135,7 +135,8 @@ def validate_projection(workspace, raw, boards=None):
 def scope(workspace, recipe):
     from targets import source_scope
     return [*source_scope(recipe), workspace/'nix', workspace/'flake.nix', workspace/'flake.lock',
-            workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py']
+            workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py',
+            workspace/'tools/fpgatool/nix_developer.py']
 
 
 def graph(workspace, target='examples/blink'):
@@ -489,6 +490,14 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
 
 
 def build(tool, args):
+    from build_guard import build_guard
+    if getattr(args, 'capacity_owner_sha256', None) is not None:
+        return _build(tool, args)
+    with build_guard(tool.ROOT.parent.parent):
+        return _build(tool, args)
+
+
+def _build(tool, args):
     from targets import effective_options
     from nix_execution import Admission, run_build
     workspace = tool.ROOT.parent.parent
@@ -517,8 +526,34 @@ def build(tool, args):
             from storage_reclaim import prepare_admission
             if isinstance(getattr(args, 'capacity_owner_sha256', None), str) and type(getattr(args, 'peak_bytes', None)) is int:
                 args.capacity_owner_sha256 = prepare_admission(workspace, args.capacity_owner_sha256, args.peak_bytes)
-            admission = Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None))
+            from build_guard import current_guard
+            from nix_execution import active_admission
+            admission = (active_admission(workspace) if current_guard() is not None else
+                         Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None)))
             admission.begin()
+            if current_guard() is not None:
+                from nix_developer import start_machine, evaluate
+                with admission.reservation.lock_scratch():
+                    start_machine(admission, directory)
+                    import nix_execution as nx
+                    nx.verify_machine_connection()
+                    if nx.podman_json('ps', '--format', 'json'):
+                        raise ValueError('running containers prevent exclusive build execution')
+                    # Materialize the selected derivation for bounded transfer to Linux.
+                    prefix = recipe.id.replace('/', '--')
+                    attr = prefix + ('--bitstream' if recipe.id in MACHINE_TARGETS else '')
+                    _, drv = evaluate(workspace, f'.#packages.x86_64-linux.{attr}', directory, admission)
+                    system, rows = graph(workspace, recipe.id)
+                    if rows['pack']['drv'] != drv:
+                        raise RecipeError('materialized derivation differs from target graph')
+                    if recipe.id in MACHINE_TARGETS:
+                        check = {MACHINE_TARGET: 'kitchen-sink-evidence', USER_IO_TARGET: 'user-io'}[recipe.id]
+                        # Separate directory: evaluation logs must never overwrite pack evidence.
+                        proof = directory/'behavior-evaluation'; proof.mkdir()
+                        _, proof_drv = evaluate(workspace, f'.#checks.{system}.{check}', proof, admission)
+                        if behavior_graph(workspace, system, recipe.id)['drv'] != proof_drv:
+                            raise RecipeError('materialized behavioral derivation differs')
+                    return admission, (system, rows)
             return admission, graph(workspace, recipe.id)
         admission, (system, rows) = attempt.stage('nix-evaluate', evaluate)
         raw = projections[recipe.id]
@@ -528,16 +563,19 @@ def build(tool, args):
             attempt.data['nix']['machine'] = machine
             attempt.data['nix']['machine_sha256'] = digest(machine)
         attempt.write()
+        from build_guard import current_guard
+        from nix_developer import prepare_transfer
+        transfer = {'prepare': prepare_transfer, 'live_logs': True} if current_guard() is not None else {}
         execution = attempt.stage('nix-realize', lambda: run_build(workspace, admission.reservation.owner_sha256,
                                   rows['pack']['drv'], admission.peak, admission=admission,
-                                  **({'profile': 'raster', 'seconds': 3600} if recipe.id == RASTER else {})))
+                                  **transfer, **({'profile': 'raster', 'seconds': 3600} if recipe.id == RASTER else {})))
         attempt.data['nix']['execution'] = str(execution.relative_to(workspace))
         attempt.write()
         def export():
             collect(workspace, directory, execution, rows, admission)
             if machine is not None:
                 proof_graph = behavior_graph(workspace, system, recipe.id)
-                proof_execution = run_build(workspace, admission.reservation.owner_sha256, proof_graph['drv'], admission.peak, admission=admission)
+                proof_execution = run_build(workspace, admission.reservation.owner_sha256, proof_graph['drv'], admission.peak, admission=admission, **transfer)
                 collect(workspace, directory, proof_execution, {'behavior':proof_graph}, admission, primary='behavior', receipt_prefix='behavior-')
                 attempt.data['nix']['behavior_graph'] = proof_graph
                 attempt.data['nix']['behavior_result'] = verify_behavior(workspace, directory, proof_graph, rows['map'], recipe.id)
@@ -575,7 +613,8 @@ def build(tool, args):
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
     from storage_reclaim import completion
-    completion(workspace, admission.reservation.owner_sha256, directory)
+    if current_guard() is None:
+        completion(workspace, admission.reservation.owner_sha256, directory)
     print(f'Built {result}', flush=True)
     return result
 

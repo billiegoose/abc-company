@@ -73,7 +73,7 @@ class CommandLineTests(unittest.TestCase):
             ('build', 'blink.py', '--frames', '1'), ('sim', 'blink.py', '--comb'),
             ('load', 'blink.bit', '--offset', '0x230000'),
             ('program-file', 'a.txt', '--offset', '0x230000'),
-            ('run', '--target', 'blink'), ('qualify', '--all'),
+            ('run', '--target', 'blink'),
             ('qualify-physical', '--record', 'record.json'),
             ('lease', 'checkout', '--thread-id', 'thread'), ('lease', 'status', '--thread-id', 'thread'),
             ('storage', 'plan'), ('storage', 'guest', '--capacity-owner-sha256', 'owner', '--pressure'),

@@ -132,6 +132,17 @@ def operation(owner=None):
     from storage_policy import read_capacity_owner
     from storage_reclaim import prepare_admission,reclaim_attempts
     workspace=tool.ROOT.parent.parent
+    if owner is None:
+        from build_guard import build_guard
+        from nix_execution import active_admission
+        with build_guard(workspace):
+            admission = active_admission(workspace)
+            with admission.reservation.lock_scratch():
+                admission.begin()
+                admission.check(WRITE_MARGIN)
+                yield admission
+                admission.check()
+        return
     raw,digest=read_capacity_owner(owner)
     peak=json.loads(raw)['peak_bytes']
     digest=prepare_admission(workspace,digest,peak)

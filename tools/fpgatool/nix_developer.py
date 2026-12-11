@@ -352,13 +352,10 @@ def build(workspace, installable, peak, seconds, profile, *, export=True):
     validate_installable(installable)
     if platform.system() != 'Darwin' or platform.machine() != 'x86_64':
         raise ValueError('developer launcher currently supports the designated Intel Mac')
-    with lease(workspace, peak) as (state, owner, backing):
-        floor = load_policy()['minimum_host_free_bytes']
-        if backing.stat().st_dev != Path.home().stat().st_dev and shutil.disk_usage(backing).free - peak < floor:
-            raise ValueError('external backing free-space reserve would be breached')
-        owner = prepare_admission(workspace, owner, peak)
-        state['digest'] = owner
-        admission = nx.Admission(workspace, owner, peak - ADMISSION_CUSHION)
+    from build_guard import build_guard
+    with build_guard(workspace) as guard:
+        admission = nx.active_admission(workspace)
+        owner = guard.owner_sha256
         admission.begin()
         directory = workspace/'tools/fpgatool/build/nix-developer'/uuid.uuid4().hex
         if directory.resolve() != directory:
@@ -423,12 +420,10 @@ def run_cli(args, installable):
         profile = args.profile or 'default'
         seconds = args.seconds if args.seconds is not None else 900
         peak = args.peak_bytes
-        if peak is None:
-            if installable not in SMALL or profile != 'default':
-                raise ValueError('this output requires explicit --peak-bytes')
-            peak = DEFAULT_PEAK
-        if peak < nx.WRITE_MARGIN + ADMISSION_CUSHION or not 2 <= seconds <= 3600:
-            raise ValueError('invalid peak or execution deadline')
+        if peak is not None:
+            raise ValueError("--peak-bytes is no longer needed for interactive Nix builds")
+        if not 2 <= seconds <= 3600:
+            raise ValueError('invalid execution deadline')
         from generate_inputs import prepare_build_inputs
         prepare_build_inputs(ROOT)
         build(ROOT, installable, peak, seconds, profile, export=not args.no_export)

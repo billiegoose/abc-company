@@ -196,7 +196,7 @@ class NixTargets(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.object(tool, 'BUILD_ROOT', Path(temp).resolve()), \
                 patch.object(nx, 'discover', return_value=(self.registry, {self.recipe.id: self.raw})), \
                 patch.object(nx, 'source_identity', return_value={'dirty': False, 'commit': 'fixture'}), \
-                patch('nix_execution.Admission', side_effect=ValueError('capacity unavailable')), \
+                patch('nix_execution.active_admission', side_effect=ValueError('capacity unavailable')), \
                 patch('nix_execution.run_build') as realize:
             args = argparse.Namespace(target=self.recipe.id, board='basys3', engine='nix')
             for _ in range(2):

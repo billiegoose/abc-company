@@ -431,6 +431,10 @@ def select(registry, target, project, all_targets):
 
 
 def capacity_guard(owner_sha256):
+    from build_guard import current_guard
+    if current_guard() is not None:
+        current_guard().check()
+        return
     """Verify an operator-held lease; the owner measures and monitors capacity.
 
     This is not automatic host-wide accounting or a grant of a reservation.
@@ -448,12 +452,23 @@ def capacity_guard(owner_sha256):
 
 
 def matrix(tool, args):
+    from build_guard import build_guard
+    if getattr(args, 'capacity_owner_sha256', None) is not None:
+        return _matrix(tool, args)
+    with build_guard(tool.ROOT.parent.parent):
+        return _matrix(tool, args)
+
+
+def _matrix(tool, args):
     engine = getattr(args, 'engine', 'legacy')
     recipes = select(targets.registry_for(engine), args.target, args.project, args.all_targets)
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
     def prepare_capacity():
         nonlocal owner
+        if owner is None:
+            capacity_guard(None)
+            return None
         from storage_policy import read_capacity_owner
         from storage_reclaim import prepare_admission
         raw,digest=read_capacity_owner(owner)
@@ -494,7 +509,7 @@ def configure_parser(parser, command, positive_int):
         selection.add_argument('--target', help='target ID or alias')
         selection.add_argument('--project', help='all recipes owned by this project')
         selection.add_argument('--all', dest='all_targets', action='store_true', help='all discovered recipes')
-        parser.add_argument('--capacity-owner-sha256', required=True, metavar='SHA256', help='operator-held shared capacity lease owner digest; admission and monitoring are external')
+        parser.add_argument('--capacity-owner-sha256', required=False, metavar='SHA256', help='operator-held shared capacity lease owner digest; admission and monitoring are external')
         parser.add_argument('--engine', choices=('legacy', 'nix'), default='legacy', help='implementation engine (default: legacy)')
         parser.add_argument('--peak-bytes', type=positive_int, metavar='BYTES', help='Nix implementation operation allocation bound')
         parser.add_argument('--build-manifest', type=Path, metavar='PATH', help='explicit successful named build for one board target; never selects latest implicitly')

@@ -295,6 +295,58 @@ class Admission:
             raise
 
 
+class MonitoredAdmission:
+    """Free-space-only admission for ordinary builds; retain guest quota checks."""
+    def __init__(self, workspace, guard):
+        self.workspace = Path(workspace).resolve()
+        self.reservation = guard
+        self.home = Path.home()
+        self.config, self.backing = podman_storage()
+        self.backing_identity = self._identity()
+        self.peak = None  # no predicted total operation allocation
+        self.initial = None
+        self.write_margin = MARGIN
+        guard.paths.update((self.config, self.backing))
+        self.check()
+
+    def _identity(self):
+        stat = self.backing.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size
+
+    def begin(self):
+        self.initial = self.check()
+
+    def check(self, required=None):
+        if self._identity() != self.backing_identity:
+            raise ValueError('Podman backing identity changed during build')
+        sample = self.reservation.check(max(self.write_margin, required or 0))
+        sample['podman_backing_bytes'] = allocated(self.backing)
+        sample['external_available_bytes'] = shutil.disk_usage(self.backing).free
+        return sample
+
+    def cold_bound(self, mount):
+        quota = require_guest_quota(mount)
+        if quota['hard_bytes'] <= quota['used_bytes'] or quota['hard_inodes'] <= quota['used_inodes']:
+            raise ValueError('Nix project quota exhausted')
+        if guest_available('/var') < MARGIN:
+            raise ValueError('insufficient guest storage')
+        self.write_margin = WRITE_MARGIN
+        self.check()
+        return WRITE_MARGIN, quota
+
+    def finish_writer(self):
+        self.check()
+        self.write_margin = MARGIN
+
+
+def active_admission(workspace):
+    from build_guard import current_guard
+    guard = current_guard()
+    if guard is None:
+        raise ValueError('no active build guard')
+    return MonitoredAdmission(workspace, guard)
+
+
 def create_marker(name, attempt, phase):
     marker = nix_execution_marker()
     with marker.open('x') as stream:

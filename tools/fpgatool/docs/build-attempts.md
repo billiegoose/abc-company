@@ -73,7 +73,7 @@ See [OpenXC7 profiles](openxc7-profiles.md) for timing scope and limitations.
 
 Cache content-key validation and automated shared capacity admission remain
 separate follow-up infrastructure. Costly builds still require the cooperative
-capacity lease and checks in [storage retention](storage-retention.md). No
+build lock and free-space checks in [storage retention](storage-retention.md). No
 automatic eviction or promotion is performed here.
 
 Fast host regressions (no compiler, container, or board access):

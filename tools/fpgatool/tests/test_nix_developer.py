@@ -48,7 +48,7 @@ class DeveloperTests(unittest.TestCase):
         args = parser.parse_args(['build', BLINK, '--seconds', '60', '--no-export', '-L'])
         with patch.object(dev, 'build') as build:
             self.assertEqual(dev.run_cli(args, args.source), 0)
-            build.assert_called_once_with(dev.ROOT, BLINK, dev.DEFAULT_PEAK, 60, 'default', export=False)
+            build.assert_called_once_with(dev.ROOT, BLINK, None, 60, 'default', export=False)
         for argv in (['build-prod', BLINK], ['build', BLINK, '--comb'], ['build', 'blink.py', '--seconds', '30']):
             with self.assertRaises(SystemExit):
                 parser.parse_args(argv)
@@ -64,16 +64,12 @@ class DeveloperTests(unittest.TestCase):
             self.assertEqual(dev.run_cli(args, BLINK), 1)
             build.assert_not_called()
 
-    def test_explicit_bound_required_for_uncharacterized_package(self):
+    def test_no_explicit_bound_required_for_uncharacterized_package(self):
         ref = '.#packages.x86_64-linux.arbitrary-stage'
         args = fpgatool.parser().parse_args(['build', ref])
         with patch.object(dev, 'build') as build:
-            self.assertEqual(dev.run_cli(args, ref), 1)
-            build.assert_not_called()
-        args.peak_bytes = 10**10
-        with patch.object(dev, 'build') as build:
             self.assertEqual(dev.run_cli(args, ref), 0)
-            build.assert_called_once_with(dev.ROOT, ref, 10**10, 900, 'default', export=True)
+            build.assert_called_once_with(dev.ROOT, ref, None, 900, 'default', export=True)
 
     def test_contention_does_not_modify_existing_lease_even_if_empty(self):
         self.root.mkdir(parents=True)
@@ -118,17 +114,13 @@ class DeveloperTests(unittest.TestCase):
         self.assertTrue(sp.nix_execution_marker().exists())
 
     def test_insufficient_external_capacity_never_starts_builder(self):
-        class Backing:
-            def stat(self):
-                return argparse.Namespace(st_dev=-1)
         from contextlib import contextmanager
         @contextmanager
-        def lease(*args):
-            yield {}, 'owner', Backing()
-        with patch.object(dev, 'lease', lease), patch.object(dev.platform, 'system', return_value='Darwin'), patch.object(dev.platform, 'machine', return_value='x86_64'), patch.object(dev.shutil, 'disk_usage', return_value=argparse.Namespace(free=20*10**9)), patch.object(dev, 'prepare_admission') as admit, patch.object(dev, 'start_machine') as start:
+        def guard(*args):
+            yield Mock()
+        with patch('build_guard.build_guard', guard), patch.object(dev.platform, 'system', return_value='Darwin'), patch.object(dev.platform, 'machine', return_value='x86_64'), patch.object(dev.nx, 'active_admission', side_effect=ValueError('external backing free-space')), patch.object(dev, 'start_machine') as start:
             with self.assertRaisesRegex(ValueError, 'external backing free-space'):
-                dev.build(self.workspace, BLINK, dev.DEFAULT_PEAK, 60, 'default')
-            admit.assert_not_called()
+                dev.build(self.workspace, BLINK, None, 60, 'default')
             start.assert_not_called()
 
     def test_missing_locked_input_refuses_before_evaluation(self):

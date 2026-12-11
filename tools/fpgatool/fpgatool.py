@@ -52,6 +52,31 @@ def run(
 ) -> subprocess.CompletedProcess:
     if VERBOSE:
         print("+ " + shlex.join(str(x) for x in cmd), flush=True)
+    from build_guard import current_guard
+    guard = current_guard()
+    if guard is not None and len(cmd) >= 2 and cmd[:2] == ['podman', 'run'] and log_path is not None:
+        from vivado_backend import podman_storage, remove_container
+        from nix_execution import create_marker, verify_absent
+        from bounded_podman import monitor_bounded_command
+        import uuid
+        config, backing = podman_storage()
+        guard.paths.update((config, backing))
+        guard.check()
+        name = 'abc-build-' + uuid.uuid4().hex
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.unlink(missing_ok=True)
+        marker = create_marker(name, log_path.parent, 'legacy-build')
+        try:
+            result = monitor_bounded_command([*cmd[:2], '--name', name, *cmd[2:]], log_path, guard.check, seconds=3600)
+        finally:
+            remove_container(name)
+            verify_absent(name)
+            marker.unlink()
+        if VERBOSE:
+            print(log_path.read_text(errors='replace'), end='', flush=True)
+        if check:
+            result.check_returncode()
+        return result
     if log_path is None:
         return subprocess.run(cmd, check=check, cwd=cwd)
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -292,6 +317,17 @@ def validate_final_timing(log: Path) -> None:
 
 
 def cmd_build(args: argparse.Namespace) -> Path:
+    from build_guard import build_guard
+    if getattr(args, 'capacity_owner_sha256', None) is not None:
+        return _cmd_build(args)
+    try:
+        with build_guard(ROOT.parent.parent):
+            return _cmd_build(args)
+    except ValueError as exc:
+        raise FPGAToolError(str(exc)) from exc
+
+
+def _cmd_build(args: argparse.Namespace) -> Path:
     if isinstance(getattr(args, 'target', None), str):
         from targets import build_target
         return build_target(sys.modules[__name__], args)
@@ -785,7 +821,7 @@ def parser() -> argparse.ArgumentParser:
                            help='named-target implementation engine (default: legacy)')
 
     def capacity(child):
-        child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='shared storage capacity lease owner digest')
+        child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='optional compatibility override for explicit maintenance leases')
 
     def comb(child):
         child.add_argument('--comb', action='store_true', help='disable PipelineC auto-pipelining for a source build')
@@ -938,8 +974,8 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
             p.error('--engine nix requires --target')
         if args.engine == 'nix' and args.backend is not None:
             p.error('the Nix target owns its backend; omit --backend')
-        if args.peak_bytes is not None and not (args.engine == 'nix' and args.target):
-            p.error('--peak-bytes requires a Nix named build')
+        if args.peak_bytes is not None and not (args.engine == 'nix' and args.target and args.capacity_owner_sha256):
+            p.error('--peak-bytes is only supported with an explicit legacy capacity lease')
         if args.capacity_owner_sha256 is not None and not args.target:
             p.error('--capacity-owner-sha256 requires --target')
         if args.target is not None and args.comb:

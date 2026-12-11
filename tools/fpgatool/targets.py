@@ -63,7 +63,7 @@ def source_scope(recipe):
     paths = [*recipe.inputs, recipe.path, root/'boards', root/'toolchain', root/'toolchain.lock.toml',
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py', root/'netlist_compression.py',
-             root/'storage_policy.py', root/'storage-policy.json', root/'examples']
+             root/'storage_policy.py', root/'build_guard.py', root/'storage-policy.json', root/'examples']
     if recipe.projection_sha256 is not None:
         paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/schemas/target.nix',
                       WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
@@ -136,7 +136,10 @@ def build_target(tool, args):
         if owner is not None:
             raw,digest=read_capacity_owner(owner)
             args.capacity_owner_sha256=prepare_admission(WORKSPACE,digest,json.loads(raw)['peak_bytes'])
-        if vivado or recipe.implementation.verify:
+        from build_guard import current_guard
+        if current_guard() is not None:
+            reservation = current_guard()
+        elif vivado or recipe.implementation.verify:
             from storage_policy import build_reservation
             reservation = build_reservation(WORKSPACE, getattr(args, 'capacity_owner_sha256', None))
         else:
@@ -197,7 +200,7 @@ def build_target(tool, args):
         raise
     attempt.finish()
     compress_retained_netlists(directory, reservation)
-    if reservation is not None:
+    if reservation is not None and current_guard() is None:
         from storage_reclaim import completion
         completion(WORKSPACE, reservation.owner_sha256, directory)
     print(f'✓ Built {result}', flush=True)
