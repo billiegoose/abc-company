@@ -35,7 +35,9 @@ TIMING_DB = 'timing-database'
 DB_BINARY = 'chipdb-xc7a50t.bin'
 DB_ALIAS = 'xc7a35tcpg236.bin'
 DB_AUDIT = 'timing-audit.json'
-SUPPORTED = frozenset({'examples/blink', RASTER}) | MACHINE_TARGETS
+FLASH_TARGETS = frozenset('examples/flash-' + name for name in (
+    'spi-read', 'spi-write', 'dspi-read', 'qspi-read', 'qspi-write'))
+SUPPORTED = frozenset({'examples/blink', RASTER}) | MACHINE_TARGETS | FLASH_TARGETS
 
 def stages_for(target):
     if target in MACHINE_TARGETS:
@@ -410,7 +412,8 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
             manifests['pack']['inputs'] != dict(mapped=link('map'), routed=link('route'), accepted=dict(link('accept'), acceptanceSha256=sha256(root/'accept/acceptance.json'))) or
             sha256(root/'pack/acceptance.json') != sha256(root/'accept/acceptance.json')):
         raise RecipeError('Nix acceptance does not bind recipe and packing inputs')
-    if (manifests['route']['options']['seed'] != expected['seed'] or
+    if (manifests['route']['options']['pinAudit'] != bool(recipe.implementation.verify or 'flash-pins' in recipe.acceptance.checks) or
+            manifests['route']['options']['seed'] != expected['seed'] or
             manifests['route']['options']['timingModel'] != recipe.implementation.timing_model):
         raise RecipeError('Nix route options differ from recipe')
     from transforms import config_for
@@ -465,6 +468,10 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
         from transforms import evidence_files
         for relative in evidence_files(recipe.implementation):
             (native/relative).hardlink_to(root/'map/reports/mapping'/Path(relative).name)
+        if recipe.implementation.verify or 'flash-pins' in recipe.acceptance.checks:
+            (top/'package_pins.csv').hardlink_to(root/'route/reports/package_pins.csv')
+        if 'flash-pins' in recipe.acceptance.checks:
+            (top/'top.fasm').hardlink_to(root/'route/top.fasm')
         metrics = generic_route_acceptance(native, recipe)
     if machine_build:
         # Reuse the actual immutable-stage pin/link acceptance verifier.
@@ -510,7 +517,7 @@ def _build(tool, args):
     backend = getattr(args, 'backend', None)
     compatible_backend = backend is None or (recipe.id in MACHINE_TARGETS and backend == 'openxc7' and getattr(args, 'engine', 'legacy') == 'legacy')
     if recipe.id not in SUPPORTED or args.board != recipe.board or not compatible_backend:
-        raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink, raster runtime, composed kitchen sink and Vivado indicator targets')
+        raise RecipeError('Nix implementation is currently available only for the named Basys 3 OpenXC7 Blink, flash-memory demos, raster runtime, linked user I/O and kitchen sink, and Vivado indicator targets')
     directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
     attempt = Attempt(directory, workspace, recipe, args.target, effective_options(recipe, tool))
     attempt.data['engine'] = 'nix'

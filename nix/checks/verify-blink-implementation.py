@@ -83,8 +83,10 @@ def check(mapped, routed, *, raw):
         for relative in evidence_files(impl):
             name = Path(relative).name
             bundle.copy(mapped/'reports/mapping'/name, native/relative)
-        if impl.verify:
+        if impl.verify or 'flash-pins' in recipe.acceptance.checks:
             bundle.copy(routed/'reports/package_pins.csv', top/'package_pins.csv')
+        if 'flash-pins' in recipe.acceptance.checks:
+            bundle.copy(routed/'top.fasm', top/'top.fasm')
         evidence = generic_route_acceptance(native, recipe)
     if 'machine' in raw:
         if r['options']['seed'] != impl.seed:

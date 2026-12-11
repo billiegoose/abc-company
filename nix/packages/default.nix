@@ -13,3 +13,4 @@ let
 in components // (import ./user-io-machine.nix { inherit pkgs packages toolchain system components; recipe = fpgaTargets."fpgatool/led-chaser"; })
  // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })
  // (import ./raster.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."raster-engine/runtime"; })
+ // (import ./flash-memory.nix { inherit pkgs packages toolchain system fpgaTargets; })
