@@ -28,6 +28,7 @@ def evaluated_machine(workspace, target=MACHINE_TARGET):
 def machine_recipe(raw, machine):
     return {k: raw[k] for k in ('id','backend','implementation','acceptance')} | {'machine': {'mode':'linked','integration':machine}}
 EXPORT_BYTES = 64 * 1024**2
+FLASH_EXPORT_BYTES = 512 * 1024**2
 MACHINE_EXPORT_BYTES = 256 * 1024**2
 RASTER_EXPORT_BYTES = 4 * 1024**3
 RASTER = 'raster-engine/runtime'
@@ -236,7 +237,7 @@ def bundle_module(workspace):
     return module
 
 
-def collect(workspace, directory, execution, graph_rows, admission, *, primary="pack", receipt_prefix=""):
+def collect(workspace, directory, execution, graph_rows, admission, *, primary="pack", receipt_prefix="", target="examples/blink"):
     reservation = admission.reservation
     from nix_execution import provisioned_store, store_path
     from bounded_podman import machine
@@ -267,7 +268,9 @@ def collect(workspace, directory, execution, graph_rows, admission, *, primary="
         receipts = [(execution/name, directory/'nix'/(receipt_prefix+name)) for name in ('attempt.json', 'closure.log')]
         receipt_bounds = [allocation_bound(src.stat().st_size) for src, _ in receipts]
         remaining = sum(bounds) + sum(receipt_bounds) + allocation_bound(0)
-        limit = RASTER_EXPORT_BYTES if 'prepare' in graph_rows else MACHINE_EXPORT_BYTES if set(graph_rows) == set(MACHINE_STAGES) else EXPORT_BYTES
+        limit = (RASTER_EXPORT_BYTES if 'prepare' in graph_rows else
+                 MACHINE_EXPORT_BYTES if set(graph_rows) == set(MACHINE_STAGES) else
+                 FLASH_EXPORT_BYTES if target in FLASH_TARGETS else EXPORT_BYTES)
         if remaining > limit:
             raise RecipeError('Nix evidence export exceeds admitted limit')
         retained_check(admission, directory, remaining)
@@ -579,7 +582,7 @@ def _build(tool, args):
         attempt.data['nix']['execution'] = str(execution.relative_to(workspace))
         attempt.write()
         def export():
-            collect(workspace, directory, execution, rows, admission)
+            collect(workspace, directory, execution, rows, admission, target=recipe.id)
             if machine is not None:
                 proof_graph = behavior_graph(workspace, system, recipe.id)
                 proof_execution = run_build(workspace, admission.reservation.owner_sha256, proof_graph['drv'], admission.peak, admission=admission, **transfer)
