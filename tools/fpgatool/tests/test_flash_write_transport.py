@@ -36,26 +36,32 @@ class TransportTests(unittest.TestCase):
                 uart = Mock()
                 uart.write.side_effect = len
                 uart.read.side_effect = [old, saved]
-                with patch('qualification_physical._qualification_uart',return_value=nullcontext(uart)), patch('flash_write_transport.remaining'), patch('flash_write_transport.time.sleep'):
+                uart.fileno.return_value = 7
+                with patch('qualification_physical._qualification_uart',return_value=nullcontext(uart)), patch('flash_write_transport.remaining'), patch('flash_write_transport.time.sleep'), patch('flash_write_transport.run_hardware') as send:
                     t.trigger(FIXED_STIMULUS)
                     self.assertFalse(t.firmware_idle)
                     self.assertEqual(t.query('save'),saved)
                     self.assertTrue(t.firmware_idle)
                     with self.assertRaises(QualificationError):
                         t.trigger(FIXED_STIMULUS)
-                self.assertEqual([c.args[0] for c in uart.write.call_args_list],[FIXED_STIMULUS,b'R',b'R'])
+                self.assertEqual([c.args[0] for c in uart.write.call_args_list],[b'R',b'R'])
+                send.assert_called_once()
+                self.assertEqual(send.call_args.kwargs['input_data'],FIXED_STIMULUS)
+                self.assertEqual(send.call_args.kwargs['pass_fds'],(7,))
+                self.assertEqual((Path(d)/'stimulus.sent').read_bytes(),FIXED_STIMULUS)
 
     def test_partial_stimulus_cannot_be_retried(self):
         with TemporaryDirectory() as d:
             t = self.transport(d)
             uart = Mock()
-            uart.write.return_value = 3
-            with patch('qualification_physical._qualification_uart',return_value=nullcontext(uart)):
-                with self.assertRaises(QualificationError): t.trigger(FIXED_STIMULUS)
+            uart.fileno.return_value = 7
+            with patch('qualification_physical._qualification_uart',return_value=nullcontext(uart)), patch('flash_write_transport.run_hardware',side_effect=TimeoutError('ambiguous transmission')) as send:
+                with self.assertRaises(TimeoutError): t.trigger(FIXED_STIMULUS)
                 with self.assertRaises(QualificationError): t.trigger(FIXED_STIMULUS)
             self.assertTrue(t.triggered)
             self.assertFalse(t.firmware_idle)
-            uart.write.assert_called_once_with(FIXED_STIMULUS)
+            send.assert_called_once()
+            self.assertFalse((Path(d)/'stimulus.sent').exists())
             with self.assertRaisesRegex(QualificationError, 'idle not established'):
                 t.snapshot('written')
 

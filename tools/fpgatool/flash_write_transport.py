@@ -4,8 +4,9 @@ import gzip
 import hashlib
 from pathlib import Path
 import time
+import sys
 
-from applepie import confirm_cleanup, reserve_usb, remaining
+from applepie import confirm_cleanup, reserve_usb, remaining, run_hardware
 from flash_qualification import FLASH_SIZE, SCRATCH_START, require, FIXED_RECORD, machine_frame
 from flash_write_runner import save_bytes, FIXED_STIMULUS, BRIDGE_SHA256
 
@@ -184,10 +185,17 @@ class Transport:
         self.triggered = True
         self.firmware_idle = False
         with _qualification_uart(self.port,timeout=.2,write_timeout=.2) as uart:
-            require(uart.write(stimulus)==len(stimulus),'incomplete one-shot stimulus; no retry')
-            # A bounded pySerial write queues the complete stimulus. The
-            # following completion diagnostic proves it reached the device;
-            # do not use an unbounded tcdrain/flush here.
+            # Use the established bounded transmit worker: drain before close
+            # and allow the final byte to leave the FTDI UART. Never retry an
+            # ambiguous worker failure or send another copy of the stimulus.
+            from scripts.send_uart import _TRANSMIT_WORKER
+            fd = uart.fileno()
+            with confirm_cleanup():
+                run_hardware([sys.executable, '-I', '-c', _TRANSMIT_WORKER,
+                    str(Path(__file__).parent/'scripts/send_uart.py'), str(fd), '2'],
+                    input_data=stimulus, pass_fds=(fd,),
+                    deadline=min(self.deadline,time.monotonic()+5))
+            save_bytes(self.directory, 'stimulus.sent', stimulus)
 
     def query(self, name):
         from qualification_physical import _qualification_uart
