@@ -52,16 +52,17 @@ def report_frequency(report, backend):
     return 1000 / delay
 
 
-def candidate_report(build, backend, path, read):
+def candidate_report(build, backend, path, read, *, prefix_root=None):
+    prefix_root = str(compiler_root(build)) if prefix_root is None else prefix_root
     report = read(path)
     prefix = 'vivado_' if backend == 'vivado' else 'open_tools_'
     candidate = 'top_' + path.stem.removeprefix(prefix)
     script = TOP/(candidate + ('.tcl' if backend == 'vivado' else '_yosys.ys'))
-    expected = str(compiler_root(build)/script)
+    expected = prefix_root+'/'+script.as_posix()
     if backend == 'vivado':
         commands = re.findall(r'^# Command line\s*:\s*(.+)$', report, re.M)
         argv = shlex.split(commands[0]) if len(commands) == 1 else []
-        for flag, name in (('-log', str(compiler_root(build)/path)), ('-source', expected)):
+        for flag, name in (('-log', prefix_root+'/'+path.as_posix()), ('-source', expected)):
             if argv.count(flag) != 1 or argv[argv.index(flag)+1:argv.index(flag)+2] != [name]:
                 raise ValueError(f'Vivado report does not identify its candidate script: {path}')
     else:
@@ -73,8 +74,9 @@ def candidate_report(build, backend, path, read):
     return report_frequency(report, backend)
 
 
-def transcript_measurements(build, backend, text):
-    prefix = re.escape(str(compiler_root(build)/TOP))
+def transcript_measurements(build, backend, text, *, prefix_root=None):
+    prefix_root = str(compiler_root(build)) if prefix_root is None else prefix_root
+    prefix = re.escape(prefix_root+'/'+TOP.as_posix())
     tool = 'vivado_' if backend == 'vivado' else 'open_tools_'
     launch = re.compile(rf'^(Running:|Reading log) {prefix}/({tool}[a-f0-9]+\.log)$')
     measured = re.compile(
@@ -112,13 +114,13 @@ def transcript_measurements(build, backend, text):
     return results
 
 
-def sweep_evidence(build, backend, read):
+def sweep_evidence(build, backend, read, *, prefix_root=None):
     history = json.loads(read(HISTORY))
     main = history['mains']['parity_auto']
     final = main['final']
     iterations = main['iterations']
     text = read(TRANSCRIPT)
-    measured = transcript_measurements(build, backend, text)
+    measured = transcript_measurements(build, backend, text, prefix_root=prefix_root)
     if (history['schema_version'] != 2 or history['build_complete'] is not True or main['goal_mhz'] != 100 or
             len(iterations) < 3 or len(iterations) != len(measured) or
             final['source'] != 'confirmation_run' or final['met_basis'] != 'measured' or
@@ -126,7 +128,7 @@ def sweep_evidence(build, backend, read):
         raise ValueError('incomplete 100 MHz Pypeline sweep history')
 
     for index, ((report, logged_mhz, iteration), row) in enumerate(zip(measured, iterations, strict=True)):
-        mhz = candidate_report(build, backend, report, read)
+        mhz = candidate_report(build, backend, report, read, prefix_root=prefix_root)
         if (row['index'] != index or row['main'] != 'parity_auto' or row['goal_mhz'] != 100 or
                 (row['action'] == 'confirm') != (iteration is None) or
                 row['iter'] != (1 if iteration is None else iteration) or
@@ -156,24 +158,64 @@ def sweep_evidence(build, backend, read):
             'mix_latency': chosen[MIX], 'fixed_latency': chosen[TAG]}
 
 
-def main():
-    build = Path(sys.argv[1]).resolve()
-    mode, backend = sys.argv[2:]
+def immutable_inputs(root, mode):
+    """Read the same ordered RTL and mapping command used by the map stage."""
+    names = json.loads((root/'rtl-files.json').read_text())
+    if (not names or len(names) != len(set(names)) or 'rtl/top/top.vhd' not in names
+            or any(not isinstance(n, str) or not n.startswith('rtl/') or '..' in Path(n).parts
+                   or Path(n).suffix != '.vhd' for n in names)):
+        raise ValueError('invalid immutable parity RTL closure')
+    files = [root/n for n in names]
+    if any(not p.is_file() or p.resolve() != p for p in files):
+        raise ValueError('missing or unsafe immutable parity RTL')
+    command = (root/'rtl/top/top_yosys.ys').read_text().splitlines()
+    if command != [' '.join(['ghdl', '--std=08', '-frelaxed', *('../'+n.removeprefix('rtl/') for n in names), '-e', 'top']),
+                   'synth_xilinx -flatten -abc9 -arch xc7 -top top', 'write_json top.json']:
+        raise ValueError('parity RTL differs from final mapping handoff')
     def read(relative):
-        return (build/relative).read_text()
+        name = 'elaboration.log' if relative == TRANSCRIPT else relative.relative_to('pipelinec')
+        path = root/'reports'/name
+        if not path.is_file() or path.resolve() != path:
+            raise ValueError(f'missing or unsafe immutable parity evidence: {name}')
+        return path.read_text()
+    timing = sweep_evidence(root, 'openxc7', read, prefix_root='<stage-scratch>/build') if mode == 'parity-auto' else {}
+    return files, timing
 
-    swept = mode == 'parity-auto'
-    stages = sweep_evidence(build, backend, read)['mix_latency'] if swept else 0
-    files = [build/name for name in rtl_inputs(build, read)]
-    if any(not path.is_file() or path.resolve() != path for path in files):
-        raise ValueError('missing or unsafe Pypeline VHDL input')
-    work = build/'fixture-ghdl'
+
+def fixture_result(text, timing):
+    stages = timing.get('mix_latency', 0)
+    if re.findall(r'PASS: 512 cycles, discovered stages =([0-9]+)$', text, re.M) != [str(stages)]:
+        raise ValueError('GHDL fixture and Pypeline latency evidence disagree')
+    return {'cycles': 512, 'mix_latency': stages, 'compiler_timing': timing}
+
+
+def simulate(files, fixture, work, mode, timing):
+    if mode not in ('parity-auto', 'parity-registers'):
+        raise ValueError('unknown parity mode')
+    stages = timing.get('mix_latency', 0)
     work.mkdir()
     common = ['--std=08', '-frelaxed']
-    subprocess.run(['ghdl', '-i', *common, *files, FIXTURE], cwd=work, check=True)
+    subprocess.run(['ghdl', '-i', *common, *files, fixture], cwd=work, check=True)
     subprocess.run(['ghdl', '-m', *common, 'parity_check'], cwd=work, check=True)
     subprocess.run(['ghdl', '-r', *common, 'parity_check', f'-gstages={stages}',
-                    f'-gswept={str(swept).lower()}', '--assert-level=error'], cwd=work, check=True)
+                    f"-gswept={str(mode == 'parity-auto').lower()}", '--assert-level=error'], cwd=work, check=True)
+
+
+def main():
+    build = Path(sys.argv[1]).resolve()
+    mode, backend = sys.argv[2:4]
+    if backend == 'immutable-openxc7':
+        files, timing = immutable_inputs(build, mode)
+        fixture, work = map(Path, sys.argv[4:])
+    else:
+        def read(relative):
+            return (build/relative).read_text()
+        timing = sweep_evidence(build, backend, read) if mode == 'parity-auto' else {}
+        files = [build/name for name in rtl_inputs(build, read)]
+        fixture, work = FIXTURE, build/'fixture-ghdl'
+    if any(not path.is_file() or path.resolve() != path for path in files):
+        raise ValueError('missing or unsafe Pypeline VHDL input')
+    simulate(files, fixture, work, mode, timing)
 
 
 if __name__ == '__main__':

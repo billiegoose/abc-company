@@ -38,7 +38,9 @@ DB_ALIAS = 'xc7a35tcpg236.bin'
 DB_AUDIT = 'timing-audit.json'
 FLASH_TARGETS = frozenset('examples/flash-' + name for name in (
     'spi-read', 'spi-write', 'dspi-read', 'qspi-read', 'qspi-write'))
-STANDARD_TARGETS = FLASH_TARGETS | frozenset({
+PARITY_OPENXC7 = frozenset(f"tests/regression-suite/pypeline-parity-{mode}" for mode in ("auto", "registers"))
+PARITY_TARGETS = PARITY_OPENXC7 | {target + "-vivado" for target in PARITY_OPENXC7}
+STANDARD_TARGETS = FLASH_TARGETS | PARITY_OPENXC7 | frozenset({
     'examples/blink', 'examples/vga-480p-bars', 'examples/vga-600p-bars',
     'examples/vga-720p-bars', 'examples/vga-1080p-bars',
     'fpgatool/mouse-demo', 'fpgatool/uart-echo',
@@ -190,16 +192,22 @@ def graph(workspace, target='examples/blink'):
     return system, rows
 
 
-def behavior_graph(workspace, system, target=MACHINE_TARGET):
+def behavior_installable(system, target):
+    if target in PARITY_OPENXC7:
+        return f'.#packages.{system}.{target.replace("/", "--")}--verify-rtl'
     check = {MACHINE_TARGET: 'kitchen-sink-evidence', USER_IO_TARGET: 'user-io'}[target]
+    return f'.#checks.{system}.{check}'
+
+
+def behavior_graph(workspace, system, target=MACHINE_TARGET):
     from nix_execution import store_path
-    row = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', '--apply', 'v: { drv = v.drvPath; output = v.outPath; }', f'.#checks.{system}.{check}'], cwd=workspace, text=True, timeout=120))
+    row = json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json', '--apply', 'v: { drv = v.drvPath; output = v.outPath; }', behavior_installable(system, target)], cwd=workspace, text=True, timeout=120))
     if set(row) != {'drv','output'} or not store_path(row['drv']).endswith('.drv') or store_path(row['output']).endswith('.drv'):
         raise RecipeError('invalid composed behavioral graph')
     return row
 
 
-def verify_behavior(workspace, directory, graph_row, map_row, target=MACHINE_TARGET):
+def verify_behavior(workspace, directory, graph_row, map_row, target=MACHINE_TARGET, *, elaboration_row=None):
     from nix_execution import store_path
     import runpy
     root = directory/'nix'
@@ -215,6 +223,26 @@ def verify_behavior(workspace, directory, graph_row, map_row, target=MACHINE_TAR
     actual = subprocess.check_output(['nix','--extra-experimental-features','nix-command','hash','path','--type','sha256','--sri',str(proof)], text=True, timeout=30).strip()
     if actual != closure[graph_row['output']]['narHash']:
         raise RecipeError('exported behavioral proof NAR differs')
+    if target in PARITY_OPENXC7:
+        from pypeline_parity import immutable_inputs, fixture_result
+        elab = root/'elaborate'
+        fixture = workspace/'tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd'
+        expected = {'elaboration-path.txt': elaboration_row['output'],
+                    'elaboration-sha256.txt': sha256(elab/'stage-manifest.json'),
+                    'fixture-sha256.txt': sha256(fixture)}
+        if ({p.name for p in proof.iterdir()} != set(expected) | {'verify-rtl.log'} or
+                any((proof/name).read_text().strip() != value for name, value in expected.items()) or
+                elaboration_row['output'] not in closure or
+                elaboration_row['drv'] not in closure[graph_row['drv']]['references'] or
+                closure[elaboration_row['output']]['narHash'] != nar_hash(elab)):
+            raise RecipeError('parity proof does not bind the implemented elaboration and fixture')
+        mode = 'parity-auto' if target.endswith('-auto') else 'parity-registers'
+        _, timing = immutable_inputs(elab, mode)
+        result = fixture_result((proof/'verify-rtl.log').read_text(), timing)
+        return dict(result, elaboration=elaboration_row['output'],
+                    elaboration_sha256=expected['elaboration-sha256.txt'],
+                    fixture_sha256=expected['fixture-sha256.txt'],
+                    log_sha256=sha256(proof/'verify-rtl.log'))
     if target == USER_IO_TARGET:
         link = json.loads((root/'map/link-receipt.json').read_text())
         component = link['components']['userIo']
@@ -584,11 +612,10 @@ def _build(tool, args):
                     system, rows = graph(workspace, recipe.id)
                     if rows['pack']['drv'] != drv:
                         raise RecipeError('materialized derivation differs from target graph')
-                    if recipe.id in MACHINE_TARGETS:
-                        check = {MACHINE_TARGET: 'kitchen-sink-evidence', USER_IO_TARGET: 'user-io'}[recipe.id]
+                    if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
                         # Separate directory: evaluation logs must never overwrite pack evidence.
                         proof = directory/'behavior-evaluation'; proof.mkdir()
-                        _, proof_drv = evaluate(workspace, f'.#checks.{system}.{check}', proof, admission)
+                        _, proof_drv = evaluate(workspace, behavior_installable(system, recipe.id), proof, admission)
                         if behavior_graph(workspace, system, recipe.id)['drv'] != proof_drv:
                             raise RecipeError('materialized behavioral derivation differs')
                     return admission, (system, rows)
@@ -611,12 +638,12 @@ def _build(tool, args):
         attempt.write()
         def export():
             collect(workspace, directory, execution, rows, admission, target=recipe.id)
-            if machine is not None:
+            if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
                 proof_graph = behavior_graph(workspace, system, recipe.id)
                 proof_execution = run_build(workspace, admission.reservation.owner_sha256, proof_graph['drv'], admission.peak, admission=admission, **transfer)
                 collect(workspace, directory, proof_execution, {'behavior':proof_graph}, admission, primary='behavior', receipt_prefix='behavior-')
                 attempt.data['nix']['behavior_graph'] = proof_graph
-                attempt.data['nix']['behavior_result'] = verify_behavior(workspace, directory, proof_graph, rows['map'], recipe.id)
+                attempt.data['nix']['behavior_result'] = verify_behavior(workspace, directory, proof_graph, rows['map'], recipe.id, elaboration_row=rows.get('elaborate'))
         attempt.stage('nix-export', export)
         with admission.reservation.lock_scratch():
             retained_check(admission, directory)
@@ -632,7 +659,7 @@ def _build(tool, args):
         attempt.data['implementation_acceptance'] = metrics
         result = directory/bit.name
         def publish():
-            if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (machine is not None and behavior_graph(workspace, system, recipe.id) != attempt.data['nix']['behavior_graph']):
+            if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (recipe.id in MACHINE_TARGETS | PARITY_OPENXC7 and behavior_graph(workspace, system, recipe.id) != attempt.data['nix']['behavior_graph']):
                 raise RecipeError('source or Nix graph changed during build')
             retained_check(admission, directory, allocation_bound(bit.stat().st_size))
             try:
@@ -692,9 +719,9 @@ def qualification_evidence(tool, recipe, manifest_path, manifest, verify_file):
         raise RecipeError('missing evaluated machine identity')
     metrics, exported = verify(workspace, root, recipe, nix['projection'], nix['graph'], nix['system'],
                                manifest['options']['device']['part'], machine)
-    if machine is not None:
-        if nix.get('behavior_graph') != behavior_graph(workspace, nix['system'], recipe.id) or nix.get('behavior_result') != verify_behavior(workspace, root, nix['behavior_graph'], nix['graph']['map'], recipe.id):
-            raise RecipeError('composed behavioral proof differs')
+    if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
+        if nix.get('behavior_graph') != behavior_graph(workspace, nix['system'], recipe.id) or nix.get('behavior_result') != verify_behavior(workspace, root, nix['behavior_graph'], nix['graph']['map'], recipe.id, elaboration_row=nix['graph'].get('elaborate')):
+            raise RecipeError('retained behavioral proof differs')
     if recipe.implementation.timing_model == 'rfv2-corrected':
         timing = verify_timing_database(root/'nix', nix['graph'], json.loads((root/'nix/closure.log').read_text()),
                                         json.loads((root/'nix/route/stage-manifest.json').read_text()))

@@ -172,6 +172,9 @@ def run(stage, args):
                 copy_file(rtl/name, payload/name)
             for log in rtl.rglob('*.log'):
                 copy_file(log, payload/'reports'/log.relative_to(rtl))
+            # Candidate scripts are evidence, never executable stage inputs.
+            for script in (rtl/'top').glob('top_*_yosys.ys'):
+                copy_file(script, payload/'reports'/script.relative_to(rtl))
             for name in ('sweep_history.json', 'placement_trace.json'):
                 for report in rtl.rglob(name):
                     copy_file(report, payload/'reports'/report.relative_to(rtl))

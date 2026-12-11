@@ -12,11 +12,7 @@ in {
   inherit backend;
   design = {
     inherit entry;
-    inputs = [
-      entry
-      "tools/fpgatool/examples/hardware/pypeline_parity.py"
-      "tools/fpgatool/examples/fpgatool_board"
-    ];
+    inputs = import (./. + "/_parity-${mode}-inputs.nix");
   };
   implementation = {
     synthesis = if mode == "auto" then "auto-pipelined" else "explicit-registers";
@@ -27,7 +23,7 @@ in {
     clocks.board = 100.0;
   };
   qualification = {
-    checks = [];
+    checks = [ "parity-exact-rtl" ];
     fixtures = [ "tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd" ];
   };
   physical = {
