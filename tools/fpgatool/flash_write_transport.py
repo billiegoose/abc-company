@@ -112,15 +112,15 @@ def connect(serial, deadline, log):
         controller.direction = 0xeb
         controller._ftdi.write_data(bytes((Ftdi.SET_BITS_LOW,0xe8,0xeb,Ftdi.SET_BITS_HIGH,0,0x60)))
         engine.reset()
-        # USER4 version response is ASCII 2.0 after the initial byte.
+        # Pinned USER4 version response is ASCII 02.00 after the initial byte.
         engine.write_ir(BitSequence(0x23,length=6))
         engine.change_state('shift_dr')
         bits = [True]+[False]*47
         response = list(engine.shift_and_update_register(BitSequence(bits)))
         version = bytes(sum(int(response[i*8+j]) << j for j in range(8)) for i in range(1,6))
-        require(version.rstrip(b'\0').startswith(b'2.0'), 'unexpected independent bridge version')
-        engine.reset(); engine.sync()
         log.write(f'SOJ version {version.hex()}\n'); log.flush()
+        require(version == b'02.00', 'unexpected independent bridge version')
+        engine.reset(); engine.sync()
         yield Bridge(engine, BitSequence, deadline, log)
     finally:
         with confirm_cleanup():
