@@ -254,6 +254,40 @@ class QualificationTests(unittest.TestCase):
         self.assertTrue(q.software_passed(data))
         return record,bit
 
+    def test_write_preflight_and_execution_update_exact_record(self):
+        from test_flash_write_runner import FakeTransport
+        from flash_write_runner import canonical, digest, plan
+        recipe = self.registry.resolve('examples/flash-spi-write')
+        record, bit = self.ready_record(recipe)
+        data = q.read_json(record)
+        data['engine'] = 'nix'
+        t = FakeTransport()
+        t.validate_uart = Mock()
+        args = (recipe.id, data['build']['artifact']['sha256'], 'serial', '/dev/fake')
+        authorization = digest(canonical(plan(*args, t.before, t.before, t.registers, quad=False)))
+        original = record.read_bytes()
+        with patch.object(q, 'observation_context', return_value=(recipe, data, bit)), patch.object(p, 'board_lease', return_value=nullcontext()) as lease, patch('flash_write_transport.Transport', return_value=t), patch('flash_write_runner.set_flash_write_pending') as pending:
+            self.assertEqual(q.load_and_check(tool, record, 'serial', '/dev/fake', flash_preflight=True), 0)
+            self.assertEqual(record.read_bytes(), original)
+            self.assertEqual(t.events, ['backup','repeat'])
+            pending.assert_not_called()
+            self.assertEqual(q.load_and_check(tool, record, 'serial', '/dev/fake', authorize_flash_write=authorization), 0)
+            self.assertEqual(q.read_json(record)['physical']['tests']['scratch-persistence']['status'], 'passed')
+            self.assertEqual([call.args[0] for call in pending.call_args_list], [True,False])
+            self.assertEqual(lease.call_count, 2)
+        self.no_hardware.assert_not_called()
+
+    def test_write_options_reject_nonwrite_and_missing_quad_permission(self):
+        with patch.object(q, 'observation_context', return_value=(self.blink, {}, None)), patch.object(p, 'board_lease') as lease, patch.object(q, 'edit_record', return_value=nullcontext()):
+            with self.assertRaisesRegex(ValueError, 'reviewed flash write target'):
+                q.load_and_check(tool, self.root/'unused.json', 'serial', '/dev/fake', flash_preflight=True)
+            lease.assert_not_called()
+        recipe = self.registry.resolve('examples/flash-qspi-write')
+        with patch.object(p, 'board_lease') as lease:
+            with self.assertRaisesRegex(ValueError, 'separate CR'):
+                q.qualify_flash_write(tool, self.root/'unused.json', recipe, {'engine':'nix'}, None, 'serial', '/dev/fake', preflight=False, authorization='a'*64, authorize_flash_register=False)
+            lease.assert_not_called()
+
     def test_human_observation_is_enough_and_never_loads(self):
         record, bit = self.ready_record(self.blink)
         self.assertEqual(q.record_observation(tool,record,bit,'blink-visible','passed','LD0 blinks at 1 Hz; other LEDs dark'),0)

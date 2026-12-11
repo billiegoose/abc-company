@@ -203,7 +203,8 @@ def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
     paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
-             tool.ROOT/'flash_qualification.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'flash_qualification.py', tool.ROOT/'flash_write_runner.py',
+             tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py']
     if recipe.projection_sha256 is not None or recipe.machine is not None:
         from nix_targets import scope
         paths.extend(scope(workspace, recipe))
@@ -374,7 +375,8 @@ def record_observation(tool, record, bitstream, test_id, verdict, observation):
     return 0 if verdict == 'passed' else 1
 
 
-def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_register=False):
+def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_register=False,
+                   flash_preflight=False, authorize_flash_write=None):
     """Load the recorded artifact and run its ordinary nondestructive checks.
 
     The command itself requests volatile configuration. APPLEPIE admission
@@ -385,6 +387,12 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
     from implementation import check_recipe_device
     with edit_record(record):
         recipe, data, bit = observation_context(tool, record)
+        from flash_write_runner import TARGETS as WRITE_TARGETS
+        if flash_preflight or authorize_flash_write is not None:
+            require(recipe.id in WRITE_TARGETS, 'flash write options require a reviewed flash write target')
+            return qualify_flash_write(tool, record, recipe, data, bit, serial, uart_port,
+                preflight=flash_preflight, authorization=authorize_flash_write,
+                authorize_flash_register=authorize_flash_register)
         tests = [test for test in recipe.physical_tests if not test.destructive]
         physical.validate_plan(tool, recipe, tests, serial, uart_port,
                                authorize_flash_register=authorize_flash_register,
@@ -423,6 +431,76 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
                 atomic_json(record, data)
     print(json.dumps(data['physical'], indent=2))
     return int(data['physical']['status'] == 'failed')
+
+
+def qualify_flash_write(tool, record, recipe, data, bit, serial, uart_port, *,
+                        preflight, authorization, authorize_flash_register):
+    """Run the reviewed destructive adapter under the existing checklist lock."""
+    import re
+    import qualification_physical as physical
+    from flash_write_runner import TARGETS, canonical, digest, execute, preflight as audit
+    from flash_write_transport import Transport
+    from implementation import check_recipe_device
+    from flash_qualification import SCRATCH_START, SCRATCH_SIZE
+    quad = recipe.id == 'examples/flash-qspi-write'
+    require(recipe.id in TARGETS and recipe.board == 'basys3' and
+            recipe.backend == 'fpgatool-openxc7' and data['engine'] == 'nix' and
+            recipe.entry == tool.ROOT/'examples'/ (recipe.id.split('/')[-1].replace('-', '_')+'.py'),
+            'unreviewed flash write implementation')
+    require(preflight != (authorization is not None), 'select exactly one flash preflight or write authorization')
+    require(bool(serial and re.fullmatch(r'[A-Za-z0-9_-]+', serial) and uart_port), 'explicit matching FTDI serial and UART port required')
+    require(not authorize_flash_register if preflight else authorize_flash_register == quad,
+            'separate CR[1] authorization required for QSPI write only; preflight is read-only')
+    if not preflight:
+        require(re.fullmatch(r'[0-9a-f]{64}', authorization) is not None, 'invalid flash plan authorization SHA-256')
+    tests = recipe.physical_tests
+    require(len(tests) == 1 and tests[0].id == 'scratch-persistence' and tests[0].kind == 'automated' and
+            tests[0].assertion == 'flash-scratch-persistence' and tests[0].destructive,
+            'unreviewed destructive checklist')
+    require([(op.kind, op.start, op.length) for op in tests[0].operations] ==
+            [('flash-erase', SCRATCH_START, SCRATCH_SIZE), ('flash-write', SCRATCH_START, SCRATCH_SIZE)],
+            'unreviewed destructive flash range')
+    directory = reserve_attempt(tool.BUILD_ROOT/'physical-qualification', recipe.board, recipe.id)
+    snapshot = directory/bit.name
+    shutil.copyfile(bit, snapshot)
+    artifact = file_identity(snapshot, directory)
+    require(artifact['sha256'] == data['build']['artifact']['sha256'], 'bitstream changed before flash preflight')
+    check_recipe_device(snapshot, tool.board_config(recipe.board)['fpga']['part'], recipe)
+    # Several independent 4 MiB readbacks are required. The broker may refuse
+    # this budget; denial is not authorization to split or bypass the operation.
+    seconds = 1800
+    started = False
+    try:
+        with physical.board_lease(tool.ROOT.parent.parent, {'seconds': seconds, 'target': recipe.id,
+                'flash_preflight': preflight, 'authorization_sha256': authorization,
+                'artifact_sha256': artifact['sha256'], 'serial': serial}):
+            transport = Transport(tool, recipe, snapshot, directory, serial, uart_port, time.monotonic()+seconds, artifact_sha256=artifact['sha256'])
+            transport.validate_uart()
+            if preflight:
+                proposed, *_ = audit(transport, directory, recipe.id, artifact['sha256'], serial, uart_port, quad=quad)
+                print(json.dumps({'directory': str(directory), 'plan': proposed, 'authorize_flash_write': digest(canonical(proposed)),
+                                  'volatile_configuration': 'independent readback bridge; no application loaded'}, indent=2))
+                return 0
+            data['physical'] = {'status': 'pending', 'tests': physical_tests(recipe),
+                'load': {'status': 'pending', 'artifact': artifact, 'directory': str(directory)}}
+            atomic_json(record, data)
+            started = True
+            evidence = execute(transport, directory, recipe.id, artifact['sha256'], serial, uart_port,
+                               quad=quad, authorization=authorization)
+            data['physical']['load'].update(status='passed', device=evidence['load'], serial=serial)
+            atomic_json(directory/'result.json', evidence)
+            update_observation(data, 'scratch-persistence', 'passed', json.dumps(evidence, sort_keys=True))
+    except BaseException as exc:
+        if started:
+            data['physical']['load'].update(status='failed', error=str(exc) or type(exc).__name__)
+            update_observation(data, 'scratch-persistence', 'failed', str(exc) or type(exc).__name__)
+            data['physical']['status'] = 'failed'
+        raise
+    finally:
+        if started:
+            atomic_json(record, data)
+    print(json.dumps(data['physical'], indent=2))
+    return 0
 
 
 def select(registry, target, project, all_targets):
@@ -517,11 +595,14 @@ def configure_parser(parser, command, positive_int):
         parser.add_argument('--peak-bytes', type=positive_int, metavar='BYTES', help='Nix implementation operation allocation bound')
         parser.add_argument('--build-manifest', type=Path, metavar='PATH', help='explicit successful named build for one board target; never selects latest implicitly')
     elif command == 'qualify-physical':
-        parser.epilog = 'Requires an APPLEPIE board lease. Flash register changes require separate authorization.'
+        parser.epilog = 'Requires an APPLEPIE board lease. Flash writes require a live backup-bound plan digest and separate register permission for QSPI.'
         parser.add_argument('--record', required=True, type=Path, help='software qualification record')
         parser.add_argument('--serial', required=True, help='FTDI serial of the selected board')
         parser.add_argument('--uart-port', help='matching UART device for automated UART checks')
         parser.add_argument('--authorize-flash-register', action='store_true', help='permit conditional quad-enable update only')
+        flash = parser.add_mutually_exclusive_group()
+        flash.add_argument('--flash-preflight', action='store_true', help='read-only independent backup and exact write plan for a flash write target')
+        flash.add_argument('--authorize-flash-write', metavar='PLAN_SHA256', help='execute only the reviewed live backup-bound write and restore plan')
     else:
         parser.add_argument('--record', required=True, type=Path, help='qualification record to update')
         parser.add_argument('--bitstream', required=True, type=Path, help='exact file used for the physical test')
@@ -541,7 +622,8 @@ def run_cli(tool, command, args, parser):
         return matrix(tool, args)
     if command == 'qualify-physical':
         return load_and_check(tool, args.record.expanduser().absolute(), args.serial, args.uart_port,
-                              authorize_flash_register=args.authorize_flash_register)
+                              authorize_flash_register=args.authorize_flash_register,
+                              flash_preflight=args.flash_preflight, authorize_flash_write=args.authorize_flash_write)
     return record_observation(tool, args.record.expanduser().absolute(), args.bitstream.expanduser().absolute(),
                               args.test, args.verdict, args.observation)
 

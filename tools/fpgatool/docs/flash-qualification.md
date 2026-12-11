@@ -58,7 +58,29 @@ has its own complete qualifying record.
 
 ### Automated write stimulus
 
-Both write recipes declare `scratch-persistence` as an automated physical test (`flash-scratch-persistence`). The assertion encompasses the entire independently verified save/reload/restore cycle, not just the UART response. The ordinary `qualify-physical` command deliberately rejects destructive targets; run the separately authorized supervised automation and record its actual validated result with `qualify-observe`.
+Both write recipes declare `scratch-persistence` as an automated physical test (`flash-scratch-persistence`). The assertion encompasses the entire independently verified save/reload/restore cycle, not just the UART response. The ordinary `qualify-physical` invocation still rejects destructive targets. The explicitly authorized adapter now supports the following two-stage procedure.
+
+### Automated operator workflow
+
+Use a passing, current Nix software qualification record for the exact write target, and obtain APPLEPIE admission. The following commands are templates: replace the record, serial, UART port and digest with the actual values. Preflight is read-only with respect to flash; it replaces the volatile FPGA configuration with the pinned independent SOJ v2 bridge.
+
+```sh
+./fpga qualify-physical --record "$RECORD" --serial "$SERIAL" --uart-port "$UART" --flash-preflight
+```
+
+Review the printed plan and retain its attempt directory. The SHA-256 covers the target, exact bitstream, board identity, UART, independent backup and journal hashes, original register bytes, pinned bridge identity, expected final register state, fixed stimulus and recovery scope. The preflight does not mark the physical checklist passed. For SPI, authorize the exact printed plan digest:
+
+```sh
+./fpga qualify-physical --record "$RECORD" --serial "$SERIAL" --uart-port "$UART" --authorize-flash-write "$PLAN_SHA256"
+```
+
+For QSPI, explicitly authorize the additional conditional nonvolatile quad-enable effect by adding `--authorize-flash-register`. This permission is not valid for SPI or read-only preflight. Array restoration does not undo an authorized CR[1] change. The second invocation independently repeats both full readbacks and the journal audit under its own exclusive operation, and rejects a changed plan before loading the write firmware. A scratch record that already equals the fixed stimulus is rejected because it cannot demonstrate a new save.
+
+The adapter requests a single bounded 1,820-second broker operation (1,800-second work budget plus cleanup). The broker may deny it. Do not split the write/recovery cycle or bypass a denial. It requires the reviewed openFPGALoader SOJ v2 bridge at `/usr/local/share/openFPGALoader/spiOverJtag_xc7a35tcpg236.bit.gz`, verified by SHA-256, and the existing pyFTDI/pySerial environment. No automatic download or substitution is permitted. The adapter leaves the independent volatile bridge loaded after verified restoration; it does not restore the previous SRAM design or program the configuration region.
+
+A successful attempt updates the exact-artifact `scratch-persistence` checklist automatically. Evidence includes raw full-array dumps, original/repeated register observations, UART frames, bridge and configuration transcripts, the canonical plan and result JSON. A failure after the destructive boundary retains the broker pending-operation interlock unless independent full-array restoration and allowed register effects have been verified. A known completed but unsuccessful save may be restored once without retrying the save. Ambiguous completion, unexpected outside-sector changes, register mismatch, or unverified restoration require supervised recovery. Preserve the attempt directory; do not retry or power-cycle to clear an unresolved operation.
+
+The automated adapter has host-only regression tests; actual transport and timing qualification still requires a separately authorized physical run. Historical physical results are not proof that this adapter has passed on hardware.
 
 The write demos also accept `Q14SAVE!` (eight bytes, no newline) once per volatile configuration when boot has completed and the store is idle. This requests one save of fixed BCD 2468, producing `a5 24 68 b3`. It is accidental-trigger mitigation, not authentication. Do not connect untrusted UART sources or press the save button during a supervised run. Obtain explicit permission for the actual stimulus, affected flash range and restoration before loading. A missing response is not permission to retry; retain exclusive ownership and the pending-operation interlock until flash idle and restoration are independently established.
 
