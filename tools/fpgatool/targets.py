@@ -93,7 +93,8 @@ def build_target(tool, args):
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)
-        if recipe.machine is not None:
+        from nix_targets import FLASH_TARGETS
+        if recipe.machine is not None or recipe.id in FLASH_TARGETS:
             from nix_targets import build
             return build(tool, args)
         backend = getattr(args, 'backend', None)

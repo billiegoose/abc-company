@@ -138,6 +138,32 @@ class NixTargets(unittest.TestCase):
                     build.assert_called_once_with(tool, args)
                     self.assertEqual(self.registry.resolve(name).id, nx.MACHINE_TARGET)
 
+    def test_flash_targets_never_dispatch_to_legacy(self):
+        for target in sorted(nx.FLASH_TARGETS):
+            recipe = self.registry.resolve(target)
+            for name in (target, *recipe.aliases):
+                for engine in ('legacy', 'nix'):
+                    with self.subTest(name=name, engine=engine), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
+                        args = argparse.Namespace(target=name, board='basys3', engine=engine)
+                        self.assertEqual(targets.build_target(tool, args), Path('flash.bit'))
+                        build.assert_called_once_with(tool, args)
+            for backend in (None, 'openxc7', 'vivado'):
+                with self.subTest(source=recipe.entry, backend=backend), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
+                    args = argparse.Namespace(source=str(recipe.entry), target=None, board='basys3', engine='legacy', backend=backend, comb=False)
+                    self.assertEqual(tool._cmd_build(args), Path('flash.bit'))
+                    self.assertEqual(build.call_args.args[1].target, target)
+                    self.assertEqual(build.call_args.args[1].backend, backend)
+            with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('canonical graph selected')) as reserve:
+                args = argparse.Namespace(target=target, board='basys3', engine='legacy', backend='openxc7')
+                with self.assertRaisesRegex(RuntimeError, 'canonical graph selected'):
+                    nx.build(tool, args)
+                reserve.assert_called_once()
+                reserve.reset_mock()
+                args.backend = 'vivado'
+                with self.assertRaises(recipes.RecipeError):
+                    nx.build(tool, args)
+                reserve.assert_not_called()
+
     def test_compatibility_explicit_backend_is_not_a_monolithic_fallback(self):
         recipe = self.registry.resolve(nx.MACHINE_TARGET)
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('canonical graph selected')) as reserve:

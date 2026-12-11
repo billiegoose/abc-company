@@ -335,6 +335,14 @@ def _cmd_build(args: argparse.Namespace) -> Path:
     if source.suffix.lower() == ".bit":
         raise FPGAToolError("build expects a design source; use load or program for an existing .bit file")
     backend = getattr(args, 'backend', None)
+    from nix_targets import FLASH_TARGETS
+    flash_sources = {ROOT/'examples'/(target.split('/')[-1].replace('-', '_')+'.py'): target
+                     for target in FLASH_TARGETS}
+    if source in flash_sources:
+        from generate_inputs import prepare_build_inputs
+        from targets import build_target
+        prepare_build_inputs(ROOT.parent.parent, check=getattr(args, 'command', None) == 'build-prod')
+        return build_target(sys.modules[__name__], argparse.Namespace(**{**vars(args), 'target': flash_sources[source]}))
     if backend is not None:
         from recipes import discover_recipes
         from targets import build_target

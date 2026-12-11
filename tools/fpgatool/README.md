@@ -16,6 +16,12 @@ Before disk-intensive builds, setup or cleanup, follow the [shared FPGA storage
 and retention policy](docs/storage-retention.md). The current 20 GB host free-space reserve and automatic exclusive build lock
 apply across all worktrees; the former fixed aggregate retention cap is disabled.
 
+## Flash-memory demos
+
+The five `examples/flash-{spi-read,spi-write,dspi-read,qspi-read,qspi-write}` targets use the staged Nix/OpenXC7 implementation graph by default. Named aliases and direct paths to the corresponding bundled Python examples select the same graph; the legacy engine selector is retained for CLI compatibility but does not select a legacy flash build. The target owns its implementation profile and does not support Vivado.
+
+For example, `./fpga build --target examples/flash-spi-read` builds the accepted bitstream, and `./fpga qualify --target examples/flash-spi-read` runs software qualification. Neither command programs the board. Physical flash qualification remains subject to the separate [flash safety procedure](docs/flash-qualification.md).
+
 ## Interactive Nix development (Intel macOS)
 
 ```sh
