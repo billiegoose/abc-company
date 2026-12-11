@@ -4,7 +4,7 @@ let
   inherit (lib) mkOption types;
   text = types.nonEmptyStr;
   token = types.strMatching "[a-z][a-z0-9]*(-[a-z0-9]+)*";
-  id = types.strMatching "[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*";
+  id = types.strMatching "[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)+";
   positive = types.ints.between 1 2147483647;
   enum = types.enum;
   # Lists are atomic: implicit concatenation would make order significant.

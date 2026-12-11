@@ -18,8 +18,8 @@ from python_source_closure import discover, render_nix_inputs
 
 
 def validate(data, target_id, workspace=WORKSPACE):
-    owner, name = target_id.split('/')
-    root = workspace / ('tools/fpgatool' if owner in ('fpgatool', 'examples') else f'projects/{owner}')
+    owner, name = target_id.rsplit('/', 1)
+    root = workspace / ('tools/fpgatool' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else f'projects/{owner}')
     path = nix_targets.registration_path(workspace, owner, name)
     return recipes.validate_recipe(data, path, workspace, owner, name, root, BOARDS)
 
@@ -34,7 +34,7 @@ class TargetModules(unittest.TestCase):
         self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
         self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
         for target_id in expected_ids:
-            path = nix_targets.registration_path(WORKSPACE, *target_id.split('/'))
+            path = nix_targets.registration_path(WORKSPACE, *target_id.rsplit('/', 1))
             self.assertTrue(path.is_file() and path.resolve() == path, target_id)
         with patch('subprocess.run') as execute:
             registry = nix_targets.validate_projection(WORKSPACE, PROJECTION, BOARDS)
@@ -64,7 +64,7 @@ class TargetModules(unittest.TestCase):
             with self.subTest(variant=variant):
                 target = f'examples/flash-{variant}'
                 design = PROJECTION[target]['design']
-                path = nix_targets.registration_path(WORKSPACE, *target.split('/'))
+                path = nix_targets.registration_path(WORKSPACE, *target.rsplit('/', 1))
                 self.assertEqual(path, WORKSPACE / 'nix/targets/examples/flash-memory' / variant / 'default.nix')
                 external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
                 entry = Path(design['entry'])
@@ -85,7 +85,7 @@ class TargetModules(unittest.TestCase):
             with self.subTest(mode=mode):
                 target = f'examples/vga-{mode}-bars'
                 design = PROJECTION[target]['design']
-                path = nix_targets.registration_path(WORKSPACE, *target.split('/'))
+                path = nix_targets.registration_path(WORKSPACE, *target.rsplit('/', 1))
                 self.assertEqual(path, WORKSPACE / 'nix/targets/examples/vga' / mode / 'default.nix')
                 external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
                 entry = Path(design['entry'])
@@ -170,10 +170,15 @@ class TargetModules(unittest.TestCase):
     def test_parity_gates_and_monolithic_selection(self):
         for mode, synthesis in (("auto", "auto-pipelined"), ("registers", "explicit-registers")):
             for suffix, backend in (("", "fpgatool-openxc7"), ("-vivado", "fpgatool-vivado")):
-                target_id = f"fpgatool/pypeline-parity-{mode}{suffix}"
+                target_id = f"tests/regression-suite/pypeline-parity-{mode}{suffix}"
                 with self.subTest(target=target_id):
                     raw = PROJECTION[target_id]
-                    impl = validate(raw, target_id).implementation
+                    recipe = validate(raw, target_id)
+                    self.assertEqual(recipe.owner, "tests/regression-suite")
+                    self.assertEqual(recipe.path, WORKSPACE / "nix/targets" / (target_id + ".nix"))
+                    self.assertNotIn(f"fpgatool/pypeline-parity-{mode}{suffix}", PROJECTION)
+                    self.assertFalse(raw.get("aliases", []))
+                    impl = recipe.implementation
                     self.assertEqual(raw["backend"], backend)
                     self.assertEqual(impl.verify, f"parity-{mode}")
                     self.assertEqual(impl.synthesis, synthesis)

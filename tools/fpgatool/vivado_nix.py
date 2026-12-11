@@ -10,8 +10,8 @@ from vivado_backend import (PROFILE, GENERIC, PHASES, VivadoContainer,
 from vivado_identity import RECEIPT, build_identity, verified_session, verify
 
 STAGES = ('elaborate', 'map', 'route', 'accept', 'pack')
-TARGETS = frozenset(('examples/blink-vivado', 'fpgatool/pypeline-parity-registers-vivado',
-                     'fpgatool/pypeline-parity-auto-vivado'))
+TARGETS = frozenset(('examples/blink-vivado', 'tests/regression-suite/pypeline-parity-registers-vivado',
+                     'tests/regression-suite/pypeline-parity-auto-vivado'))
 
 
 def write(path, value):

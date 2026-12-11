@@ -53,8 +53,6 @@ def token(value):
 def alias_name(value):
     # A spelling always names a canonical recipe directly, never another alias.
     parts = string(value).split('/')
-    if len(parts) not in (1, 2):
-        fail(f'invalid alias: {value!r}')
     return '/'.join(token(part) for part in parts)
 
 
@@ -317,7 +315,7 @@ def _validate_recipe(data, path, workspace, owner, name, owner_root, boards):
     table(data, ('schema', 'id', 'kind', 'board', 'backend', 'design', 'qualification'),
           ('aliases', 'implementation', 'acceptance', 'physical'))
     integer(data['schema'], 1, 1)
-    token(owner)
+    alias_name(owner)
     token(name)
     target_id = string(data['id'])
     if target_id != f'{owner}/{name}':

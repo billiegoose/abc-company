@@ -18,10 +18,10 @@ and implementation fixtures. Board qualification remains a separate procedure.
 
 ```sh
 ./setup
-./fpga build --target fpgatool/pypeline-parity-registers --backend openxc7
-./fpga build --target fpgatool/pypeline-parity-registers --backend vivado
-./fpga build --target fpgatool/pypeline-parity-auto --backend openxc7
-./fpga build --target fpgatool/pypeline-parity-auto --backend vivado
+./fpga build --target tests/regression-suite/pypeline-parity-registers --backend openxc7
+./fpga build --target tests/regression-suite/pypeline-parity-registers --backend vivado
+./fpga build --target tests/regression-suite/pypeline-parity-auto --backend openxc7
+./fpga build --target tests/regression-suite/pypeline-parity-auto --backend vivado
 ```
 
 Each `-vivado` recipe ID also selects Vivado directly. The direct-source

@@ -110,6 +110,28 @@ class RecipeTests(unittest.TestCase):
         self.assertIsNone(capture.implementation)
         self.assertEqual(capture.physical_tests, ())
 
+    def test_nested_target_namespace_and_alias(self):
+        target = 'tests/regression-suite/example'
+        alias = 'tests/regression-suite/legacy'
+        path = self.write(f'nix/targets/{target}.nix', BOARD.replace('id = "fpgatool/example"', f'id = "{target}"').replace(
+            'kind = "board"', f'aliases = ["{alias}"]\nkind = "board"'))
+        registry = self.discover()
+        recipe = registry.resolve(target)
+        self.assertEqual(recipe.owner, 'tests/regression-suite')
+        self.assertEqual(recipe.path, path)
+        self.assertEqual(registry.resolve(alias), recipe)
+        self.assertNotEqual(registry.resolve('fpgatool/example'), recipe)
+
+    def test_nested_target_rejects_malformed_components_and_wrong_identity(self):
+        for target in ('tests//example', 'tests/../example', '/tests/example',
+                       'tests/example/', 'tests/Regression/example', 'tests/regression--suite/example'):
+            with self.subTest(target=target), self.assertRaises(recipes.RecipeError):
+                nix_targets.validate_projection(self.workspace, {target: tomllib.loads(BOARD)}, self.boards)
+        target = 'tests/regression-suite/example'
+        self.write(f'nix/targets/{target}.nix', BOARD)
+        with self.assertRaisesRegex(recipes.RecipeError, 'id must match'):
+            self.discover()
+
     def test_versions_and_unknown_fields_at_every_level(self):
         for old, new in [('schema = 1', 'schema = 2'), ('schema = 1', 'schema = true'),
                          ('schema = 1', 'schema = 1\nextra = 2'),
@@ -314,7 +336,7 @@ class RecipeTests(unittest.TestCase):
         self.write('nix/targets/fpgatool/capture.nix', SIM.replace('kind = "simulation"', 'aliases = ["fpgatool/example"]\nkind = "simulation"'))
         with self.assertRaisesRegex(recipes.RecipeError, 'duplicate target ID or alias'):
             self.discover()
-        for invalid in ('fpgatool/example/extra', 'fpgatool/../example', 'fpgatool/'):
+        for invalid in ('fpgatool//extra', 'fpgatool/../example', 'fpgatool/'):
             self.rejected(BOARD.replace('kind = "board"', f'aliases = ["{invalid}"]\nkind = "board"'), 'invalid alias|invalid identifier|nonempty string')
 
     def test_checked_in_recipes_preserve_production_contract(self):
