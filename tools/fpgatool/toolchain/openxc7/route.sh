@@ -20,7 +20,12 @@ PYCOMPARE
 fi
 constraints="${FPGA_STAGE_SOURCE_ROOT:-/workspace}/$2"
 [[ "$2" != /* ]] || constraints="$2"
+route_options=()
+if [[ ${FPGA_STAGE_ISOLATED:-0} == 1 ]]; then
+  if [[ ${FPGA_ROUTE_TIMING_RIPUP:-0} == 1 ]]; then route_options+=(--tmg-ripup); fi
+  if [[ -n ${FPGA_ROUTE_TIMING_WEIGHT:-} ]]; then route_options+=(--placer-heap-timingweight "$FPGA_ROUTE_TIMING_WEIGHT"); fi
+fi
 nextpnr-xilinx --chipdb "$FPGA_TOOL_CHIPDB_DIR/$3" --xdc "$constraints" \
   --json top.json --pre-pack ../clocks.py --seed "$4" --timing-allow-fail \
-  --report timing.json --detailed-timing-report --write routed.json --fasm top.fasm
+  --report timing.json --detailed-timing-report --write routed.json --fasm top.fasm "${route_options[@]}"
 test -s timing.json && test -s routed.json && test -s top.fasm

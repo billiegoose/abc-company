@@ -11,7 +11,7 @@ TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
 OUTPUT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 BOARD_BACKENDS = frozenset({'fpgatool-openxc7', 'fpgatool-vivado'})
 SIM_BACKENDS = frozenset({'fpgatool-hdl', 'fpgatool-python'})
-CHECKS = frozenset({'flash-pins', 'standard-pins', 'memory-pins', 'bram-transform-projection', 'bram-transform-retention'})
+CHECKS = frozenset({'flash-pins', 'standard-pins', 'memory-pins', 'raster-run-lanes', 'raster-scene-lanes', 'raster-demand-lanes', 'entrant-wide-memory', 'entrant-split-memory', 'bram-transform-projection', 'bram-transform-retention'})
 RASTER_CLOCKS = (('clk_148p5', 148.5), ('clk_74p25', 74.25), ('jtag_drck', 12.0), ('jtag_update', 12.0))
 PRIVATE_PATH_COMPONENTS = frozenset({'build', 'out', '.cache', '__pycache__', '.fpgatool', '.git', '.venv', 'node_modules', '.pgc', '.todos', '.migration-backups'})
 
@@ -130,6 +130,8 @@ class Implementation:
     padding_count: int | None = None
     buffer_parity: bool = False
     fixed_elaboration: bool = False
+    timing_ripup: bool = False
+    timing_weight: int | None = None
 
 
 @dataclass(frozen=True)
@@ -202,6 +204,7 @@ def parse_implementation(raw, backend):
     transforms = unique(array(data.get('transforms', []), lambda v: choice(v, {'pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs'})))
     timing_model = choice(data.get('timing_model', 'pinned-default'), {'pinned-default', 'rfv2-corrected'})
     seed = None
+    ripup, weight = False, None
     verify = choice(data['verify'], {'parity-registers', 'parity-auto'}) if 'verify' in data else None
     if verify and (transforms or timing_model != 'pinned-default' or
                    synthesis != ('explicit-registers' if verify == 'parity-registers' else 'auto-pipelined')):
@@ -213,8 +216,11 @@ def parse_implementation(raw, backend):
         if timing_model == 'rfv2-corrected' and synthesis != 'explicit-registers':
             fail('rfv2-corrected generic implementation requires explicit-registers synthesis')
         if 'route' in data:
-            route = table(data['route'], ('seed',))
+            route = table(data['route'], ('seed',), ('timing_ripup', 'timing_weight'))
             seed = integer(route['seed'], 1, 2**31 - 1)
+            ripup = boolean(route.get('timing_ripup', False))
+            if 'timing_weight' in route:
+                weight = integer(route['timing_weight'], 1, 2**31 - 1)
     order = ('pad-bram-data-lanes', 'normalize-xc7', 'buffer-bram-inputs')
     if transforms != tuple(name for name in order if name in transforms):
         fail('transforms must follow pre-memory-map then post-map order')
@@ -236,7 +242,7 @@ def parse_implementation(raw, backend):
     fixed = boolean(data.get('fixed_elaboration', False))
     if fixed and (backend != 'fpgatool-openxc7' or synthesis != 'explicit-registers' or verify):
         fail('fixed_elaboration requires unverified explicit-registers OpenXC7 synthesis')
-    return Implementation(synthesis, bitstream, seed, transforms, timing_model, verify, names, marked, count, parity, fixed)
+    return Implementation(synthesis, bitstream, seed, transforms, timing_model, verify, names, marked, count, parity, fixed, ripup, weight)
 
 
 def parse_acceptance(raw, implementation):

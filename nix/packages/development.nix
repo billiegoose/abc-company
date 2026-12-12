@@ -1,12 +1,12 @@
 # An explicit, ephemeral typed module, not another target registry.
 { pkgs, packages, toolchain, system, lib }:
-{ modules }:
+{ modules, stagedRoot ? null }:
 let
   recipe = lib.evalDevelopment modules;
   sources = lib.sources;
   stages = import ./openxc7-target.nix {
     inherit pkgs packages toolchain system recipe;
-    source = sources.boardDesign ../.. recipe;
+    source = sources.boardDesign (if stagedRoot == null then ../.. else stagedRoot) recipe;
     entry = recipe.design.entry;
     name = recipe.implementation.bitstream;
   };

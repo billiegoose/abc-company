@@ -48,7 +48,7 @@ in {
     implementation = optional (record {
       synthesis = required (enum [ "auto-pipelined" "explicit-registers" ]);
       bitstream = required (types.strMatching "[A-Za-z0-9][A-Za-z0-9_-]*");
-      route = optional (record { seed = required positive; });
+      route = optional (record { seed = required positive; timing_ripup = optional types.bool; timing_weight = optional positive; });
       transforms = optional (list (enum [ "pad-bram-data-lanes" "normalize-xc7" "buffer-bram-inputs" ]));
       timing_model = optional (enum [ "pinned-default" "rfv2-corrected" ]);
       verify = optional (enum [ "parity-registers" "parity-auto" ]);
@@ -65,7 +65,7 @@ in {
       require_device_id = defaulted (enum [ true ]) true;
       clocks = required (types.attrsOf (types.addCheck types.number (mhz: mhz > 0 && mhz <= 1000000)));
       clock_free = optional types.bool;
-      checks = optional (list (enum [ "flash-pins" "standard-pins" "memory-pins" "bram-transform-projection" "bram-transform-retention" ]));
+      checks = optional (list (enum [ "flash-pins" "standard-pins" "memory-pins" "raster-run-lanes" "raster-scene-lanes" "raster-demand-lanes" "entrant-wide-memory" "entrant-split-memory" "bram-transform-projection" "bram-transform-retention" ]));
     });
     qualification = required (record {
       checks = required (list token);

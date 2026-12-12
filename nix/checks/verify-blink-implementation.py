@@ -71,6 +71,8 @@ def check(mapped, routed, *, raw):
     expected_map = json.loads(json.dumps(config_for(impl)))
     if m['options'] != expected_map or r['options']['timingModel'] != impl.timing_model or r['options']['seed'] != (impl.seed or 1) or r['options']['pinAudit'] != bool(impl.verify or {'flash-pins', 'standard-pins'}.intersection(recipe.acceptance.checks)):
         raise ValueError('unexpected implementation options')
+    if r['options'].get('timingRipup', False) != impl.timing_ripup or r['options'].get('timingWeight') != impl.timing_weight:
+        raise ValueError('unexpected route exploration options')
     for name in ('pins.xdc', 'clocks.py', 'clocks.json'):
         if bundle.sha(mapped/name) != bundle.sha(routed/name):
             raise ValueError('route constraint handoff differs: '+name)

@@ -62,3 +62,40 @@ producers or weaken their acceptance gates merely to satisfy a reference audit.
 - `git diff --check HEAD` passed. No physical hardware operations or new
   bitstream builds were performed. Compiler pins, timing database inputs,
   Asgard, and protected historical evidence were not modified.
+
+## Continued migration: staged development and entrant BRAM probes
+
+The typed development graph now accepts explicitly enumerated generated-source
+snapshots. Attempt-directory names are excluded from the logical recipe. The
+snapshot rejects unsafe inputs and generated receipts, and uses the bounded Nix
+executor and existing capacity guard. Typed routing seed, timing rip-up, and
+placement timing weight preserve elaboration and mapping derivation identities
+while invalidating route, acceptance and packing. Raster lane acceptance is
+shared with the original experimental caller.
+
+The entrant probe's three variants now use the common staged graph, with
+explicit padding selection/count, normalization, corrected RFV2 timing, direct
+100 MHz board clock and variant-specific BRAM geometry/pin checks. The producer
+publishes only an accepted packed export and retains its original output name.
+No generated legacy shell scripts are used by this producer.
+
+| Build | Modeled MHz | Hold violations | Bitstream SHA-256 |
+| --- | ---: | ---: | --- |
+| Staged Blink, seed 2, timing weight 20 | 261.0966 | 0 | `adbc81d721855614ec23f77a84eaee392e1a858baf38bf1d401d821b2b5923b9` |
+| Entrant wide, seed 1 | 145.4969 | 0 | `46e0f9d958d0494249d3c893425f5a580cc88c128090fce0fd6d00b6a3f32605` |
+| Entrant bytes, seed 1 | 120.8605 | 0 | `a2d3a3488470cc23b3e4aa41df4ebbd901725301245736d71cdece283c1a8692` |
+| Entrant split, seed 1 | 134.9164 | 0 | `4f5aee919664b09c3b373b5e5582f8520cd14c150129dcf3c9d2061d76d84de5` |
+
+All three entrant invocations passed the typed acceptance and device-identity
+gates. These are modeled implementation results, not vendor signoff or new
+physical qualification. No board access occurred.
+
+A staged raster-scene graph evaluated, but cold realization was refused before
+synthesis by the raster profile's 8 GiB minimum remaining project quota.
+Observed guest project 53001 usage was 41,850,298,368 of 45,047,255,040 bytes
+(3,196,956,672 bytes remaining), with 50,008,211,456 bytes free in the guest
+filesystem. Supported guest maintenance refused a backing-volume mismatch;
+native store reclamation refused unresolved protected archive
+`task85-bd62bf1`. Neither protection was bypassed and no quota was changed.
+The legacy raster, Amber, font wrapper, Vivado benchmark and checkpoint
+migration remain open; the remaining backend cannot yet be deleted safely.

@@ -57,6 +57,8 @@ let
     };
     chipdbName = board.fpga.chipdb;
     seed = impl.route.seed or 1;
+    timingRipup = impl.route.timing_ripup or false;
+    timingWeight = impl.route.timing_weight or null;
     pinAudit = impl ? verify || builtins.any (check: builtins.elem check (recipe.acceptance.checks or [])) [ "flash-pins" "standard-pins" ];
   };
   accepted = pkgs.lib.makeOverridable (import ./accept.nix) { inherit pkgs mapped routed recipeFile; };

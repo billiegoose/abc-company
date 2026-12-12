@@ -130,14 +130,14 @@ class SourceBuildTests(unittest.TestCase):
         module = json.dumps(str(FIXTURES/'registers.nix'))
         expression = ('f: let m = builtins.toPath ' + module + '; '
             + 'a = f { modules = [ m ]; }; '
-            + 'b = f { modules = [ m ({lib,...}: {implementation.route.seed = lib.mkForce 3;}) ]; }; '
+            + 'b = f { modules = [ m ({lib,...}: {implementation.route.seed = lib.mkForce 3; implementation.route.timing_ripup = true; implementation.route.timing_weight = 20;}) ]; }; '
             + 'in { elaborate = a.elaborate.drvPath == b.elaborate.drvPath; '
             + 'map = a.map.drvPath == b.map.drvPath; route = a.route.drvPath != b.route.drvPath; '
-            + 'pack = a.pack.drvPath != b.pack.drvPath; }')
+            + 'accept = a.accept.drvPath != b.accept.drvPath; pack = a.pack.drvPath != b.pack.drvPath; }')
         result = subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes',
             '--offline', '--option', 'eval-cache', 'false', 'eval', '--impure', '--json',
             '.#fpgaDevelopment.x86_64-linux', '--apply', expression], cwd=ROOT, text=True)
-        self.assertEqual(json.loads(result), dict(elaborate=True, map=True, route=True, pack=True))
+        self.assertEqual(json.loads(result), dict(elaborate=True, map=True, route=True, accept=True, pack=True))
 
     def test_run_builds_before_volatile_load(self):
         args = self.args(source=str(FIXTURES/'registers.py'))

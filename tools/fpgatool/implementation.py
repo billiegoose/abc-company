@@ -118,6 +118,20 @@ def generic_route_acceptance(build, recipe):
     if 'flash-pins' in recipe.acceptance.checks:
         evidence['flash_pins'] = acceptance.check_flash_pads(mapped, acceptance.top_module(routed), (top/'package_pins.csv').read_text())
         evidence['flash_packed_features'] = acceptance.check_flash_packed_features((top/'top.fasm').read_text())
+    lane_checks = {'raster-run-lanes', 'raster-scene-lanes', 'raster-demand-lanes'}.intersection(recipe.acceptance.checks)
+    if lane_checks:
+        if len(lane_checks) != 1:
+            raise acceptance.TimingError('ambiguous raster memory lane contract')
+        from raster_lane_contract import verify_data_lanes
+        evidence['raster_lanes'] = verify_data_lanes({'modules': {'top': mapped}},
+            all_memories='raster-run-lanes' not in lane_checks,
+            packet_mode='raster-demand-lanes' in lane_checks)
+    entrant_checks = {'entrant-wide-memory', 'entrant-split-memory'}.intersection(recipe.acceptance.checks)
+    if entrant_checks:
+        if len(entrant_checks) != 1:
+            raise acceptance.TimingError('ambiguous entrant memory contract')
+        from entrant_memory_contract import check
+        evidence['entrant_memory'] = check(mapped, split='entrant-split-memory' in entrant_checks)
     if 'memory-pins' in recipe.acceptance.checks:
         from raster_memory_contract import check
         evidence['memory_pins'] = check(mapped)
