@@ -167,7 +167,7 @@ def scope(workspace, recipe):
     from targets import source_scope
     return [*source_scope(recipe), workspace/'nix', workspace/'flake.nix', workspace/'flake.lock',
             workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py',
-            workspace/'tools/fpgatool/nix_developer.py']
+            workspace/'tools/fpgatool/nix_developer.py', workspace/'tools/fpgatool/source_build.py']
 
 
 def graph(workspace, target='examples/blink'):

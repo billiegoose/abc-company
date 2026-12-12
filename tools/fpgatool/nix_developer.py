@@ -249,7 +249,7 @@ def evaluate(workspace, installable, attempt, admission, *, apply=None):
         attr = installable[2:]
         log = host_command([*prefix, 'eval', '--raw', '--no-update-lock-file', '--no-write-lock-file',
                             f'path:{source}#{attr}' + ('' if apply else '.drvPath'),
-                            *(['--impure', '--apply', apply] if apply else [])], attempt, 'evaluate', admission)
+                            *(['--impure', '--apply', apply.replace('"@SOURCE@"', json.dumps(source))] if apply else [])], attempt, 'evaluate', admission)
         drv = nx.store_path(log.read_text().strip())
         if not drv.endswith('.drv'):
             raise ValueError('expected evaluated derivation')
@@ -352,8 +352,8 @@ def build(workspace, installable, peak, seconds, profile, *, export=True, apply=
     workspace = workspace.resolve(strict=True)
     if apply is None:
         validate_installable(installable)
-    elif installable != '.#fpgaSimulation.x86_64-linux':
-        raise ValueError('parameterized execution is only supported for simulation')
+    elif installable not in ('.#fpgaSimulation.x86_64-linux', '.#fpgaDevelopment.x86_64-linux'):
+        raise ValueError('unsupported parameterized Nix interface')
     if platform.system() != 'Darwin' or platform.machine() != 'x86_64':
         raise ValueError('developer launcher currently supports the designated Intel Mac')
     from build_guard import build_guard

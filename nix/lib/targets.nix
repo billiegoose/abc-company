@@ -9,7 +9,7 @@ let
     else value;
   distinct = values: builtins.length (lib.unique values) == builtins.length values;
   require = condition: message: if condition then true else throw "FPGA target: ${message}";
-  evalTarget = modules:
+  evaluate = development: modules:
     let
       cfg = (lib.evalModules { modules = [ ../schemas/target.nix ] ++ modules; }).config;
       data = project cfg;
@@ -24,8 +24,15 @@ let
     assert require (if board then builtins.all (v: v != null) boardFields else builtins.all (v: v == null) boardFields) "${cfg.id}: incompatible board/simulation fields";
     assert require (board == builtins.elem cfg.backend [ "fpgatool-openxc7" "fpgatool-vivado" ]) "${cfg.id}: incompatible backend";
     assert require (!board || builtins.all (name: builtins.match "[A-Za-z][A-Za-z0-9_-]*" name != null) (builtins.attrNames cfg.acceptance.clocks)) "${cfg.id}: invalid clock role";
-    assert require (!board || (cfg.physical.tests != [] && distinct (map (test: test.id) cfg.physical.tests))) "${cfg.id}: empty or duplicate physical tests";
+    assert require (!board || ((development || cfg.physical.tests != []) && distinct (map (test: test.id) cfg.physical.tests))) "${cfg.id}: empty or duplicate physical tests";
     builtins.deepSeq data data;
+  evalTarget = evaluate false;
+  evalDevelopment = modules: evaluate true ([ ({ lib, ... }: {
+    id = lib.mkDefault "development/experiment";
+    kind = lib.mkDefault "board";
+    qualification.checks = lib.mkDefault [];
+    physical.tests = lib.mkDefault [];
+  }) ] ++ modules);
   evalTargets = moduleGroups:
     let
       targets = map evalTarget moduleGroups;
@@ -38,4 +45,4 @@ let
     let matches = builtins.filter (target: target.id == name || builtins.elem name (target.aliases or [])) (builtins.attrValues registry);
     in if builtins.length matches == 1 then builtins.head matches
        else throw "FPGA target: unknown or ambiguous target ${name}";
-in { inherit evalTarget evalTargets resolveTarget; }
+in { inherit evalTarget evalDevelopment evalTargets resolveTarget; }

@@ -153,11 +153,11 @@ class NetlistCompressionTests(unittest.TestCase):
               contextlib.redirect_stderr(io.StringIO()) as stderr):
             args = Namespace(target='examples/blink', board='basys3')
             owner.write_text(json.dumps(admitted))
-            compressed = targets.build_target(fpgatool, args).parent/'pipelinec/top/top.json'
+            compressed = targets.build_legacy_target(fpgatool, args).parent/'pipelinec/top/top.json'
             self.assertTrue(compressed.stat().st_flags & compression.COMPRESSED)
             self.assertEqual(compressed.read_bytes(), self.contents)
             owner.write_text(json.dumps(dict(admitted, peak_bytes=2 * 1024**2)))
-            original = targets.build_target(fpgatool, args).parent/'pipelinec/top/top.json'
+            original = targets.build_legacy_target(fpgatool, args).parent/'pipelinec/top/top.json'
         self.assertIn('needs', stderr.getvalue())
         self.assertIn('reserved scratch space', stderr.getvalue())
         self.assertFalse(original.stat().st_flags & compression.COMPRESSED)

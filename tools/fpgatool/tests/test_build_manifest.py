@@ -110,7 +110,7 @@ class ManifestTests(unittest.TestCase):
                 (tool/name).mkdir(parents=True, exist_ok=True)
             for name in ('toolchain.lock.toml', 'fpgatool.py', 'targets.py',
                          'recipes.py', 'implementation.py', 'nix_boards.py', 'build_manifest.py',
-                         'netlist_compression.py', 'storage_policy.py', 'storage-policy.json'):
+                         'netlist_compression.py', 'storage_policy.py', 'build_guard.py', 'storage-policy.json'):
                 (tool/name).write_text('fixture\n')
             source = tool/'examples/main.py'
             source.write_text('x = 1\n')
@@ -214,11 +214,11 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(attempt.data['options']['comb'], False)
                 (build/'blink.bit').write_bytes(b'bit')
             with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': False}), mock.patch.object(implementation, 'run_generic_named', side_effect=implement):
-                first = targets.build_target(fpgatool, args)
+                first = targets.build_legacy_target(fpgatool, args)
             before = (first.parent/'build-manifest.json').read_bytes()
             with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': True}), mock.patch.object(implementation, 'run_generic_named', side_effect=ValueError('test rejection')):
                 with self.assertRaisesRegex(fpgatool.FPGAToolError, 'test rejection'):
-                    targets.build_target(fpgatool, args)
+                    targets.build_legacy_target(fpgatool, args)
             records = [json.loads(p.read_text()) for p in root.glob('basys3/*/build-manifest.json')]
             self.assertEqual({r['status'] for r in records}, {'failed', 'succeeded'})
             self.assertEqual(before, (first.parent/'build-manifest.json').read_bytes())

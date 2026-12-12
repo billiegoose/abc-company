@@ -8,7 +8,6 @@ stays on the host so USB/JTAG passthrough is not part of the build environment.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import os
 import re
@@ -248,7 +247,7 @@ def ensure_pipelinec() -> Path:
     return PIPELINEC_DIR
 
 
-def normalize_source(path: str | Path) -> Path:
+def normalize_source(path: str | Path, *, workspace: bool = False) -> Path:
     source = Path(path).expanduser()
     if not source.is_absolute():
         # Prefer an explicit path in the invoking directory. When absent,
@@ -261,11 +260,9 @@ def normalize_source(path: str | Path) -> Path:
     if not source.is_file():
         raise FPGAToolError(f"design source does not exist: {source}")
     try:
-        source.relative_to(ROOT)
+        source.relative_to(ROOT.parent.parent if workspace else ROOT)
     except ValueError as exc:
-        raise FPGAToolError(
-            "this first fpgatool version requires the design source to live under the fpgatool checkout"
-        ) from exc
+        raise FPGAToolError("source must live under the selected repository root") from exc
     return source
 
 
@@ -331,94 +328,8 @@ def _cmd_build(args: argparse.Namespace) -> Path:
     if isinstance(getattr(args, 'target', None), str):
         from targets import build_target
         return build_target(sys.modules[__name__], args)
-    source = normalize_source(args.source)
-    if source.suffix.lower() == ".bit":
-        raise FPGAToolError("build expects a design source; use load or program for an existing .bit file")
-    backend = getattr(args, 'backend', None)
-    from nix_targets import STANDARD_TARGETS
-    from recipes import discover_recipes
-    standard_sources = {recipe.entry: recipe.id for recipe in discover_recipes().recipes
-                        if recipe.id in STANDARD_TARGETS - {'examples/blink'}}
-    if source in standard_sources:
-        from generate_inputs import prepare_build_inputs
-        from targets import build_target
-        prepare_build_inputs(ROOT.parent.parent, check=getattr(args, 'command', None) == 'build-prod')
-        return build_target(sys.modules[__name__], argparse.Namespace(**{**vars(args), 'target': standard_sources[source]}))
-    if backend is not None:
-        from recipes import discover_recipes
-        from targets import build_target
-        candidates = [recipe for recipe in discover_recipes().recipes
-                      if recipe.backend == f'fpgatool-{backend}' and recipe.board == args.board
-                      and recipe.entry is not None and recipe.entry.resolve() == source.resolve()
-                      and (backend == 'vivado' or recipe.implementation.verify)]
-        if len(candidates) > 1:
-            raise FPGAToolError('multiple recipes match the source; select one with --target')
-        if not candidates and backend == 'vivado':
-            raise FPGAToolError('Vivado source needs a reviewed board recipe; see ./fpga targets')
-        if candidates:
-            recipe = candidates[0]
-            if args.comb and recipe.implementation.synthesis != 'explicit-registers':
-                raise FPGAToolError(f'{recipe.id} uses a timing sweep; omit --comb or select an explicit-registers recipe')
-            return build_target(sys.modules[__name__], argparse.Namespace(**{**vars(args), 'target': recipe.id}))
-    board = board_config(args.board)
-    if board["backend"]["type"] != "pipelinec-openxc7":
-        raise FPGAToolError(f"unsupported backend type: {board['backend']['type']}")
-
-    out_dir = build_dir(args.board, source)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    # Keep the lock inode in place. Removing it could split concurrent openers
-    # across two inodes and let both mutate the same legacy build directory.
-    with (out_dir / ".build.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise FPGAToolError(f"another build owns {out_dir}") from exc
-        return build_legacy_locked(args, source, board, out_dir)
-
-
-def build_legacy_locked(args, source, board, out_dir):
-    from netlist_compression import capture_reservation, compress_retained_netlists
-
-    reservation = capture_reservation(ROOT.parent.parent)
-    print("Preparing toolchain...")
-    ensure_podman()
-    ensure_nix_volume()
-    pipelinec_dir = ensure_pipelinec()
-
-    final_bit = bitstream_path(args.board, source)
-    if final_bit.exists():
-        final_bit.unlink()
-
-    pc_constraints = board["backend"]["constraints"]
-    container_cmd = podman_base(pipelinec_dir=pipelinec_dir) + [
-        "nix",
-        "--extra-experimental-features", "nix-command flakes",
-        "develop", "path:/workspace/toolchain",
-        "--command", "bash", "/workspace/toolchain/build-pipelinec.sh",
-        "/opt/PipelineC",
-        container_design_path(source),
-        container_build_dir(args.board, source),
-        pc_constraints,
-        board["fpga"]["part"],
-        board["fpga"]["chipdb"],
-    ]
-    if getattr(args, "comb", False):
-        container_cmd.append("--comb")
-    build_log = out_dir / "build.log"
-    print(f"Building {source.relative_to(ROOT)} for {board['name']}...")
-    try:
-        run(container_cmd, log_path=build_log)
-    except subprocess.CalledProcessError as exc:
-        raise FPGAToolError(f"build failed; see {build_log}") from exc
-
-    generated = out_dir / "pipelinec" / "top" / "top.bit"
-    if not generated.is_file():
-        raise FPGAToolError(f"PipelineC completed without producing expected bitstream: {generated}")
-    validate_final_timing(out_dir / "pipelinec" / "top" / "open_tools_final.log")
-    shutil.copy2(generated, final_bit)
-    compress_retained_netlists(out_dir, reservation)
-    print(f"✓ Built {final_bit.relative_to(ROOT)}")
-    return final_bit
+    from source_build import build_source
+    return build_source(sys.modules[__name__], args)
 
 
 def parse_offset(value: str) -> int:
@@ -636,7 +547,7 @@ def cmd_program_file(args: argparse.Namespace) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
-    source = normalize_source(args.source)
+    source = normalize_source(args.source, workspace=True)
     if source.suffix.lower() == ".bit":
         raise FPGAToolError("run expects a design source; use load for an existing .bit file")
     bitstream = cmd_build(args)
@@ -827,13 +738,13 @@ def parser() -> argparse.ArgumentParser:
 
     def engine(child):
         child.add_argument('--engine', choices=('legacy', 'nix'), default='legacy',
-                           help='named-target implementation engine (default: legacy)')
+                           help='compatibility engine spelling; builds use Nix (default: legacy)')
 
     def capacity(child):
         child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='optional compatibility override for explicit maintenance leases')
 
     def comb(child):
-        child.add_argument('--comb', action='store_true', help='disable PipelineC auto-pipelining for a source build')
+        child.add_argument('--comb', action='store_true', help='require an explicit-register source recipe')
 
     def serial(child):
         child.add_argument('--ftdi-serial', metavar='SERIAL', help='select the USB/JTAG adapter by FTDI serial number')
@@ -853,13 +764,15 @@ def parser() -> argparse.ArgumentParser:
         selection.add_argument('--target', metavar='ID', help='named build recipe ID or alias; owns its implementation settings')
         source_options = build.add_argument_group('source build options')
         comb(source_options)
+        source_options.add_argument('--recipe', help='explicit Nix development module for an unregistered source')
+        source_options.add_argument('--stage', choices=('elaborate', 'map', 'route', 'accept', 'pack'), help='development recipe stage (default: pack)')
         named_options = build.add_argument_group('named target options')
         engine(named_options)
         capacity(named_options)
         named_options.add_argument('--peak-bytes', type=positive_int, metavar='BYTES',
                                    help='operation allocation bound for a Nix named build')
         build.add_argument('--backend', choices=('openxc7', 'vivado'),
-                           help='select a legacy backend (Vivado requires a reviewed recipe; omit for Nix)')
+                           help='select the corresponding explicit Nix backend recipe')
         board(build)
         verbose(build)
         if developer:
@@ -867,9 +780,9 @@ def parser() -> argparse.ArgumentParser:
             configure_options(build)
             build.usage += "\n       %(prog)s .#packages.x86_64-linux.NAME [developer options]\n       %(prog)s .#checks.x86_64-linux.NAME [developer options]"
 
-    build_options(command('build', 'Build a Linux Nix stage or check for development (legacy source/target syntax retained).',
+    build_options(command('build', 'Build through Nix from a target, registered source, or development recipe.',
                           epilog='Refresh generated target inputs for development. For clean named release builds use fpga build-prod. Example: fpga build .#packages.x86_64-linux.examples--blink--elaborate.'), True)
-    build_options(command('build-prod', 'Build a named release or legacy source bitstream without programming hardware.',
+    build_options(command('build-prod', 'Build a clean named or registered-source release through Nix.',
                           epilog='Reject stale generated target inputs without modifying them. Use fpga targets to discover recipes.'), False)
 
     sim = command('sim', 'Simulate a Pypeline design and capture VGA frames.')
@@ -904,6 +817,8 @@ def parser() -> argparse.ArgumentParser:
     run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
     run_parser.add_argument('source', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
     comb(run_parser)
+    run_parser.add_argument('--recipe', help='explicit Nix development module for an unregistered source')
+    run_parser.add_argument('--backend', choices=('openxc7', 'vivado'))
     board(run_parser)
     verbose(run_parser)
 
@@ -974,19 +889,24 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
             from nix_developer import validate_installable
             try: validate_installable(args.source)
             except ValueError as exc: p.error(str(exc))
-            if args.target or args.engine != 'legacy' or args.backend or args.capacity_owner_sha256 or args.comb or args.board != DEFAULT_BOARD or args.verbose:
+            if args.target or args.engine != 'legacy' or args.backend or args.capacity_owner_sha256 or args.comb or args.recipe or args.stage or args.board != DEFAULT_BOARD or args.verbose:
                 p.error('Nix development uses only developer options; see fpga build --help')
             return
-        if any(getattr(args, name, None) is not None for name in ('seconds', 'profile', 'no_link', 'print_build_logs', 'no_export')):
-            p.error('developer options require a local Linux flake installable')
+        if any(getattr(args, name, None) is not None for name in ('no_link', 'print_build_logs', 'no_export')) or (
+                not args.recipe and any(getattr(args, name, None) is not None for name in ('seconds', 'profile'))):
+            p.error('developer options require a local Linux flake installable; --seconds/--profile also support --recipe')
         if args.command == 'build-prod' and args.source and args.source.startswith('.#'):
             p.error('use fpga build for a Nix flake installable')
-        if args.engine == 'nix' and not args.target:
+        if args.recipe and (args.target or args.command == 'build-prod'):
+            p.error('--recipe requires a development source build; use fpga build SOURCE --recipe FILE')
+        if args.stage and not args.recipe:
+            p.error('--stage requires --recipe')
+        if args.engine == 'nix' and not (args.target or args.source):
             p.error('--engine nix requires --target')
-        if args.engine == 'nix' and args.backend is not None:
+        if args.engine == 'nix' and args.target and args.backend is not None:
             p.error('the Nix target owns its backend; omit --backend')
         if args.peak_bytes is not None and not (args.engine == 'nix' and args.target and args.capacity_owner_sha256):
-            p.error('--peak-bytes is only supported with an explicit legacy capacity lease')
+            p.error('--peak-bytes is only supported with an explicit capacity lease')
         if args.capacity_owner_sha256 is not None and not args.target:
             p.error('--capacity-owner-sha256 requires --target')
         if args.target is not None and args.comb:

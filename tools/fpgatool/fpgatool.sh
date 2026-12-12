@@ -13,14 +13,10 @@ while [[ -L "$SOURCE" ]]; do
     fi
 done
 ROOT="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
-# Developer installables only need the standard library; fresh task worktrees
-# need not duplicate the historical Python simulation environment.
-if [[ "${1:-}" == build ]]; then
-    for arg in "$@"; do
-        if [[ "$arg" == .\#* ]]; then
-            exec python3 -B "$ROOT/fpgatool.py" "$@"
-        fi
-    done
+# Nix build adapters only need the standard library; fresh task worktrees
+# need not duplicate the native Python simulation environment.
+if [[ "${1:-}" == build || "${1:-}" == build-prod || "${1:-}" == run ]]; then
+    exec python3 -B "$ROOT/fpgatool.py" "$@"
 fi
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" || ( "${1:-}" == build && ( "${2:-}" == "--help" || "${2:-}" == "-h" ) ) ]]; then
     exec python3 -B "$ROOT/fpgatool.py" "$@"

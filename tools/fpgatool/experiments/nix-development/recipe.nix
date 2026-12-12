@@ -1,0 +1,24 @@
+# No target registration. Both experiments consume the common typed stages.
+{ mode }:
+{
+  board = "basys3";
+  backend = "fpgatool-openxc7";
+  design = {
+    entry = "tools/fpgatool/experiments/nix-development/${mode}.py";
+    inputs = [
+      "tools/fpgatool/experiments/nix-development/${mode}.py"
+      "tools/fpgatool/examples/fpgatool_board/__init__.py"
+      "tools/fpgatool/examples/fpgatool_board/basys3/__init__.py"
+      "tools/fpgatool/examples/fpgatool_board/basys3/part35t.py"
+      "tools/fpgatool/examples/fpgatool_board/basys3/leds.py"
+    ];
+  };
+  implementation = {
+    synthesis = if mode == "automatic" then "auto-pipelined" else "explicit-registers";
+    fixed_elaboration = mode == "registers";
+    bitstream = "development-${mode}";
+    timing_model = "pinned-default";
+    route.seed = 2;
+  };
+  acceptance.clocks.board = 100.0;
+}

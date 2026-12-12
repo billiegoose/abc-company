@@ -52,16 +52,12 @@ class VivadoBackendTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid'):
             phase_records('route\t0\t50\n')
 
-    def test_blink_backend_selection_requires_admission(self):
+    def test_blink_backend_selection_uses_nix_dispatch(self):
         args = argparse.Namespace(target='examples/blink', board='basys3', backend='vivado')
-        with patch('storage_policy.build_reservation', side_effect=ValueError('missing lease')) as admission:
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'missing lease'):
-                targets.build_target(fpgatool, args)
-            admission.assert_called_once()
-        with patch('targets.reserve_attempt', side_effect=ValueError('existing dispatch')):
-            args.backend = None
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'existing dispatch'):
-                targets.build_target(fpgatool, args)
+        with patch('nix_targets.build', return_value=Path('nix.bit')) as build:
+            self.assertEqual(targets.build_target(fpgatool, args), Path('nix.bit'))
+            self.assertEqual(build.call_args.args[1].target, 'examples/blink-vivado')
+            self.assertIsNone(build.call_args.args[1].backend)
 
     def test_only_pinned_vhdl_inputs_are_staged(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -117,15 +113,15 @@ class VivadoBackendTests(unittest.TestCase):
                 fpgatool.cmd_build(args)
                 self.assertEqual(build.call_args.args[1].target, target)
             args.comb = True
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'omit --comb'):
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, '--comb conflicts'):
                 fpgatool.cmd_build(args)
-        with patch('storage_policy.build_reservation', side_effect=ValueError('admission required')):
+        with patch('nix_targets.build', return_value=Path('nix.bit')) as build:
             args = argparse.Namespace(target=name, board='basys3', backend='vivado')
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'admission required'):
-                targets.build_target(fpgatool, args)
+            targets.build_target(fpgatool, args)
+            self.assertEqual(build.call_args.args[1].target, name+'-vivado')
             for target in ('raster-engine', 'fpgatool/uart-echo'):
                 args.target = target
-                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'no vivado recipe'):
+                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'unsupported backend vivado'):
                     targets.build_target(fpgatool, args)
 
     def test_batch_is_offline_and_mounts_installation_and_checkpoint_read_only(self):

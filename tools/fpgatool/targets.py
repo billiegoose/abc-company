@@ -99,9 +99,21 @@ def source_scope(recipe):
 
 
 def build_target(tool, args):
-    if getattr(args, 'engine', 'legacy') == 'nix':
-        from nix_targets import build
-        return build(tool, args)
+    from source_build import named_recipe
+    from nix_targets import build
+    from argparse import Namespace
+    try:
+        recipe = named_recipe(discover_recipes(), args)
+        from nix_targets import PARITY_TARGETS
+        if not getattr(args, 'backend', None) and recipe.id not in PARITY_TARGETS:
+            return build(tool, args)
+        return build(tool, Namespace(**{**vars(args), 'target': recipe.id, 'backend': None, 'engine': 'nix'}))
+    except ValueError as exc:
+        raise tool.FPGAToolError(str(exc)) from exc
+
+
+def build_legacy_target(tool, args):
+    """Retained for T11 caller audit; public named builds use Nix above."""
     try:
         registry = discover_recipes()
         recipe = registry.resolve(args.target)

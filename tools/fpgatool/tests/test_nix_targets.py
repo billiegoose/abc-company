@@ -127,7 +127,7 @@ class NixTargets(unittest.TestCase):
             with patch.object(nx, 'build', return_value=Path('mock.bit')) as build:
                 self.assertEqual(targets.build_target(tool, args), Path('mock.bit'))
                 build.assert_called_once_with(tool, args)
-            discover.assert_called_once()
+            self.assertEqual(discover.call_count, 2)
 
     def test_kitchen_sink_compatibility_dispatch(self):
         for name in ('fpgatool/kitchen-sink-demo', 'kitchen-sink-demo', 'kitchen-sink-composed', 'kitchen-sink', nx.MACHINE_TARGET):
@@ -147,12 +147,12 @@ class NixTargets(unittest.TestCase):
                         args = argparse.Namespace(target=name, board='basys3', engine=engine)
                         self.assertEqual(targets.build_target(tool, args), Path('flash.bit'))
                         build.assert_called_once_with(tool, args)
-            for backend in (None, 'openxc7', 'vivado'):
+            for backend in (None, 'openxc7'):
                 with self.subTest(source=recipe.entry, backend=backend), patch('recipes.discover_recipes', return_value=self.registry), patch('targets.discover_recipes', return_value=self.registry), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
                     args = argparse.Namespace(source=str(recipe.entry), target=None, board='basys3', engine='legacy', backend=backend, comb=False)
                     self.assertEqual(tool._cmd_build(args), Path('flash.bit'))
                     self.assertEqual(build.call_args.args[1].target, target)
-                    self.assertEqual(build.call_args.args[1].backend, backend)
+                    self.assertIsNone(build.call_args.args[1].backend)
             with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('canonical graph selected')) as reserve:
                 args = argparse.Namespace(target=target, board='basys3', engine='legacy', backend='openxc7')
                 with self.assertRaisesRegex(RuntimeError, 'canonical graph selected'):
