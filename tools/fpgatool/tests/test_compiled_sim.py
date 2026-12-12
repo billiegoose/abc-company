@@ -32,7 +32,7 @@ class CompiledSimTests(unittest.TestCase):
 
     def test_direct_compilation_and_capture_require_admission(self):
         from simulation import compiled
-        with self.assertRaises(TypeError):compiled.build(None,None)
+        with self.assertRaises(TypeError):compiled.build(None)
         with self.assertRaises(TypeError):compiled.launch(None,None,None)
 
     def test_ppm_reader_handles_fragmented_frames_and_eof(self):
@@ -54,28 +54,24 @@ class CompiledSimTests(unittest.TestCase):
         reader.close()
         self.assertFalse(worker.is_alive())
 
-    def test_cache_includes_helper_contents_source_identity_and_tool_versions(self):
+    def test_cache_binds_native_inputs_not_export_location(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for folder in ('examples', 'simulation', 'toolchain'):
-                (root / folder).mkdir()
-            (root / 'fpgatool.py').write_text('')
-            (root / 'toolchain.lock.toml').write_text('')
-            source = root / 'examples/design.py'
-            source.write_text('design')
-            helper = root / 'examples/helper.py'
-            helper.write_text('one')
-            key = cache_key(root, source, 'v1')
-            (root / 'build').mkdir()
-            (root / 'build/ignored.py').write_text('changed output')
-            self.assertEqual(key, cache_key(root, source, 'v1'))
-            helper.write_text('two')
-            self.assertNotEqual(key, cache_key(root, source, 'v1'))
-            self.assertNotEqual(cache_key(root, source, 'v1'), cache_key(root, source, 'v2'))
-            with patch.dict('os.environ', {'FPGATOOL_FONT_RELOAD_CAPTURE': '0'}):
-                normal = cache_key(root, source, 'v1')
-            with patch.dict('os.environ', {'FPGATOOL_FONT_RELOAD_CAPTURE': '1'}):
-                self.assertNotEqual(normal, cache_key(root, source, 'v1'))
+            a, b = root/'first', root/'second'
+            for path in (a,b):
+                path.mkdir()
+                (path/'top.v').write_text('same HDL')
+                (path/'inputs.json').write_text('same immutable inputs')
+            monitor = root/'monitor.cpp'
+            monitor.write_text('monitor')
+            key = cache_key(a, 'driver', 'v1', monitor)
+            self.assertEqual(key, cache_key(b, 'driver', 'v1', monitor))
+            self.assertNotEqual(key, cache_key(a, 'different driver', 'v1', monitor))
+            self.assertNotEqual(key, cache_key(a, 'driver', 'v2', monitor))
+            (a/'top.v').write_text('changed HDL')
+            self.assertNotEqual(key, cache_key(a, 'driver', 'v1', monitor))
+            monitor.write_text('changed monitor')
+            self.assertNotEqual(key, cache_key(b, 'driver', 'v1', monitor))
 
     def test_non_vga_and_multiple_clock_designs_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'VGA_R0'):

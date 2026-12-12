@@ -127,10 +127,9 @@ def driver_source(verilog):
     return result
 
 if __name__=='__main__':
-    compiled.driver_source=driver_source
-    binary=compiled.build(Path(sys.argv[1]).resolve(),tool/'.fpgatool/cache/PipelineC')
-    log=build/'font-reload.log'
-    with log.open('w') as out:
-        result=subprocess.run([str(binary),*(str(build/f) for f in ('expected-frame.rgb444','expected-frame-b.rgb444','font-a.packed','font-b.packed'))],stdout=out,stderr=subprocess.STDOUT,timeout=900)
-    print(log.read_text(),flush=True)
-    result.check_returncode()
+    with compiled.operation() as admission:
+        compiled.driver_source=driver_source
+        binary=compiled.build(Path(sys.argv[1]).resolve(),admission=admission,profile='simulation')
+        log=build/'font-reload.log'
+        compiled.monitored_native([str(binary),*(str(build/f) for f in ('expected-frame.rgb444','expected-frame-b.rgb444','font-a.packed','font-b.packed'))],log,admission,seconds=900)
+        print(log.read_text(),flush=True)

@@ -7,11 +7,7 @@
   backend = "fpgatool-hdl";
   design = {
     entry = "tools/fpgatool/examples/vga_uart_1920_1080_capture.py";
-    inputs = [
-      "tools/fpgatool/examples/vga_uart_1920_1080_capture.py"
-      "tools/fpgatool/examples/hardware"
-      "tools/fpgatool/examples/fpgatool_board"
-    ];
+    inputs = import ./_inputs.nix;
   };
   qualification = {
     checks = [ "uart-text-hdl-capture" ];

@@ -53,6 +53,7 @@ FLASH_EXTERNAL = ('pypeline', 'fractions', 'os', 're', 'pathlib')
 VGA_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math')
 PERIPHERAL_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math', 'os', 're', 'pathlib')
 GENERATED_TARGETS = (
+    ('nix/targets/tests/uart-text-capture/default.nix', PERIPHERAL_EXTERNAL + ('ram', 'fifo')),
     *((f'nix/targets/fpgatool/{name}/default.nix', PERIPHERAL_EXTERNAL)
       for name in ('mouse-demo', 'uart-echo')),
     ('nix/targets/examples/blink/default.nix', ('pypeline', 'fractions')),

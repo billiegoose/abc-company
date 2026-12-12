@@ -241,7 +241,7 @@ def aggregate(rows, empty='not-applicable'):
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
                 capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
     from nix_targets import STANDARD_TARGETS, PARITY_TARGETS
-    if recipe.id in (STANDARD_TARGETS - {'examples/blink'}) | PARITY_TARGETS:
+    if recipe.kind == 'simulation' or recipe.id in (STANDARD_TARGETS - {'examples/blink'}) | PARITY_TARGETS:
         engine = 'nix'
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
@@ -281,6 +281,8 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             try:
                 capacity_check()
                 context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked', 'parity-exact-rtl') else {}
+                if check == 'uart-text-hdl-capture':
+                    context['capacity_owner_sha256'] = capacity_owner_sha256
                 evidence = run_check(tool, recipe, check, directory, **context)
                 row = {'status': 'passed', **evidence}
             except Exception as exc:
@@ -318,6 +320,15 @@ def verify_qualification(tool, recipe, path):
     checks = data['behavioral']['checks']
     require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral checks')
     if recipe.kind == 'simulation':
+        require(data.get('engine') == 'nix', 'simulation qualification requires Nix evidence')
+        row = checks['uart-text-hdl-capture']
+        proof = read_json(verify_file(path.parent, row['verification']))
+        require(proof == row['proof'], 'capture proof differs from qualification')
+        verify_file(path.parent, row['execution'])
+        for item in proof['files']:
+            verify_file(path.parent, item)
+        from simulation.capture import verify
+        require(verify(path.parent) == proof['pixels'], 'capture pixels differ from qualification')
         return data, None
     require(data['build']['status'] == 'passed', 'board implementation has not passed')
     manifest = Path(data['build']['manifest_location'])

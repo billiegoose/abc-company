@@ -11,6 +11,7 @@ let
   boardProjection = builtins.mapAttrs (_: lib.hostBoard) (import ../boards.nix { inherit (pkgs) lib; });
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in rec {
+  uart-text-hdl-capture = packages.tests--uart-text-capture;
   kitchen-sink-composed = import ./kitchen-sink.nix { inherit pkgs packages; };
   kitchen-sink-evidence = import ./kitchen-sink-evidence.nix { inherit pkgs packages; smoke = kitchen-sink-composed; userIo = user-io; uart = uart-components; video = video-hdl; };
   raster-preparation = import ./raster-preparation.nix { inherit pkgs packages; };

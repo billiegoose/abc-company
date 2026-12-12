@@ -120,6 +120,8 @@ def check_flake_registry(workspace, expected):
 def registration_path(workspace, owner, name):
     """Canonical authored module, including explicitly grouped examples."""
     root = workspace / 'nix/targets' / owner
+    if owner == 'tests' and name == 'uart-text-capture':
+        return root / name / 'default.nix'
     if owner == 'examples' and name == 'blink':
         return root / 'blink/default.nix'
     if owner == 'examples' and name == 'blink-vivado':

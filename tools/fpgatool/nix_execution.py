@@ -363,9 +363,9 @@ def verify_absent(name):
 
 
 def container_command(name, image, seconds, *args, readonly=False, profile="default", stdin=False):
-    if profile not in ("default", "raster"):
+    if profile not in ("default", "raster", "simulation"):
         raise ValueError("unknown Nix execution profile")
-    memory = "7g" if profile == "raster" and not readonly else "4g"
+    memory = "7g" if profile in ("raster", "simulation") and not readonly else "4g"
     mode = 'ro' if readonly else 'rw'
     return ['podman', 'create', *(['-i'] if stdin else []), '--name', name, '--pull=never', '--network=none',
             '--restart=no', '--pids-limit=512', '--memory='+memory, '--memory-swap='+memory,
@@ -443,7 +443,7 @@ def output_paths(log):
 
 
 def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None, profile="default", prepare=None, live_logs=False):
-    if profile not in ("default", "raster"):
+    if profile not in ("default", "raster", "simulation"):
         raise ValueError("unknown Nix execution profile")
     drv = store_path(drv)
     if not drv.endswith('.drv') or type(seconds) is not int or not 2 <= seconds <= 3600:
@@ -541,15 +541,16 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                 # The fixed command emits build progress to stderr and leaves
                 # result identities to the independent path-info verification.
                 bound, quota = admission.cold_bound(mount)
-                if profile == 'raster':
+                if profile in ('raster', 'simulation'):
                     # Large native artifacts and temporary copies must fit in
                     # the existing quota, not an unaccounted writable mount.
-                    if quota['hard_bytes'] - quota['used_bytes'] < 8 * 1024**3:
-                        raise ValueError('raster profile requires at least 8 GiB remaining enforced guest quota')
+                    store_gib = 8 if profile == 'raster' else 2
+                    if quota['hard_bytes'] - quota['used_bytes'] < store_gib * 1024**3:
+                        raise ValueError(f'{profile} profile requires at least {store_gib} GiB remaining enforced guest quota')
                     meminfo = machine('cat', '/proc/meminfo', capture_output=True).stdout
                     available = re.search(r'^MemAvailable:\s+(\d+) kB$', meminfo, re.M)
                     if not available or int(available[1])*1024 < 7*1024**3:
-                        raise ValueError('raster profile requires at least 7 GiB available guest memory')
+                        raise ValueError(f'{profile} profile requires at least 7 GiB available guest memory')
                 record.update(cold_admission_bytes=bound, guest_quota=quota)
                 admission.check(bound)
                 phase('build', *NIX, *(['--print-build-logs'] if live_logs else []), *(['--option', 'build-dir', '/nix/var/nix/builds'] if profile == 'raster' else []), 'build', '--no-link', drv+'^*')
@@ -639,7 +640,7 @@ def main():
     parser.add_argument('--peak-bytes', required=True, type=int)
     parser.add_argument('--seconds', type=int, default=900)
     parser.add_argument('--protect', action='store_true')
-    parser.add_argument('--profile', choices=('default', 'raster'), default='default')
+    parser.add_argument('--profile', choices=('default', 'raster', 'simulation'), default='default')
     args = parser.parse_args()
     def interrupt(signum, frame):
         raise KeyboardInterrupt(f'signal {signum}')

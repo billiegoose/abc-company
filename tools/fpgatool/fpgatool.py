@@ -701,7 +701,7 @@ def cmd_sim(args: argparse.Namespace) -> None:
         raise FPGAToolError("VGA simulation currently supports the basys3 board")
     if args.sim_backend == "hdl":
         from simulation.compiled import simulate
-        simulate(args, source, None)
+        simulate(args, source)
         return
     pipelinec = ensure_pipelinec()
     if getattr(args, "uart_file", None):
