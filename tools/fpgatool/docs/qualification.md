@@ -14,6 +14,13 @@ Use `--build-manifest /absolute/path/build-manifest.json` to qualify a specific 
 
 The output identifies a `qualification.json` record with source revision, input identity, build manifest, artifact digest, implementation metrics, test results and a physical checklist. Build and test failures are recorded separately. A successful software run leaves physical tests pending.
 
+For `tests/uart-text-capture`, `./fpga qualify --target tests/uart-text-capture`
+executes the independent Nix `uart-text-hdl-capture` check. It retains four
+stimulated and four blank control frames at 1920×1080, compiler/executable/input
+identities and verification evidence. The assertion is a nonblank pixel
+difference, not exact rendered text. Board implementation and physical
+qualification are not applicable.
+
 ## 2. Test on the board
 
 Only with explicit permission to access the board and the normal exclusive APPLEPIE checkout, load and test the recorded artifact:

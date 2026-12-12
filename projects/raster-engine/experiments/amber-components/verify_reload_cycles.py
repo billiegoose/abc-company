@@ -176,10 +176,10 @@ def driver_source(verilog):
 
 
 if __name__=='__main__':
-    compiled.driver_source=driver_source
-    binary=compiled.build(Path(sys.argv[1]).resolve(),tool/'.fpgatool/cache/PipelineC')
-    log=build/'reload-cycle.log'
-    with log.open('w') as out:
+    with compiled.operation() as admission:
+        compiled.driver_source=driver_source
+        binary=compiled.build(Path(sys.argv[1]).resolve(),admission=admission,profile='simulation')
+        log=build/'reload-cycle.log'
         versions = [v for v in (1,2) if (build/f'scene-a.rdc{v}').is_file() and (build/f'scene-b.rdc{v}').is_file()]
         assert len(versions)==1, versions
         v = versions[0]
@@ -189,6 +189,5 @@ if __name__=='__main__':
         # Large combined runtime-font/scene HDL may require substantially longer
         # host execution than the historical embedded-font test. The C++
         # verifier retains its independent bounded hardware-cycle deadline.
-        result=subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,timeout=3600)
-    print(log.read_text(),flush=True)
-    result.check_returncode()
+        compiled.monitored_native(args,log,admission,seconds=3600)
+        print(log.read_text(),flush=True)

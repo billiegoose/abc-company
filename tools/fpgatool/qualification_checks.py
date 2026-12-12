@@ -1,6 +1,5 @@
 """Reviewed software-only qualification adapters, selected by stable IDs."""
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -129,17 +128,10 @@ def scene_metrics(text):
     return dict(writes=writes, frames=frames, black_frames=black, pixels=pixels)
 
 
-def capture_metrics(directory):
-    from PIL import Image, ImageChops
-    with Image.open(directory/'frame.png') as stimulated, Image.open(directory/'control/frame.png') as blank:
-        frame, control = stimulated.convert('RGB'), blank.convert('RGB')
-        require(frame.size == control.size == (1920,1080), 'incorrect HDL frame dimensions')
-        difference = ImageChops.difference(frame, control)
-        changed = sum(n for n, color in difference.getcolors(maxcolors=1920*1080) if color != (0,0,0))
-        return {'size': list(frame.size), 'colors': len(frame.getcolors(maxcolors=1920*1080) or []), 'blank_colors': len(control.getcolors(maxcolors=1920*1080) or []), 'changed_pixels': changed}
+from simulation.capture import capture_metrics
 
 
-def run_check(tool, recipe, check, directory, *, build=None):
+def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha256=None):
     root = tool.ROOT
     workspace = root.parent.parent
     raster = workspace/'projects/raster-engine'
@@ -190,46 +182,36 @@ def run_check(tool, recipe, check, directory, *, build=None):
         result = {'kind': 'hdl', **metrics,
                   'evidence_root': evidence.relative_to(tool.BUILD_ROOT).as_posix(), 'verifier_log': file_identity(evidence/'reload-cycle.log', evidence)}
     elif check == 'uart-text-hdl-capture' and recipe.id == 'tests/uart-text-capture' and recipe.backend == 'fpgatool-hdl':
-        argv = [str(root/'.venv/bin/python'), str(Path(__file__).resolve()), '--uart-capture', str(directory)]
-        text = execute(argv, root, log)
-        successful_transcript(text)
-        require(len(re.findall(r'^Captured 4 frame\(s\): ', text, re.M)) == 2, 'incomplete HDL capture transcript')
-        capture = json.loads((directory/'capture.json').read_text())
-        image = directory/'frame.png'
-        control = json.loads((directory/'control/capture.json').read_text())
-        if any(control.get(k) != capture.get(k) for k in ('backend', 'frames', 'width', 'height')):
-            raise QualificationError('incomplete no-UART HDL control capture')
-        pixels = capture_metrics(directory)
-        require(pixels == json.loads((directory/'pixel-check.json').read_text()), 'capture pixel evidence differs')
-        for result in (capture, control):
-            require(result.get('backend') == 'hdl' and all(type(result.get(k)) is int and result[k] == v for k,v in {'frames':4,'width':1920,'height':1080}.items()) and type(result.get('elapsed_seconds')) in (int,float) and math.isfinite(result['elapsed_seconds']) and result['elapsed_seconds'] > 0, 'missing complete 1080p HDL capture')
-        if pixels['size'] != [1920, 1080] or pixels['colors'] < 2 or pixels['blank_colors'] != 1 or pixels['changed_pixels'] <= 0:
-            raise QualificationError('no visible pattern in capture')
-        result = {'kind': 'hdl', 'assertion': 'four complete frames, final frame differs from no-UART control; not exact text comparison',
-                  'capture': capture, 'evidence': [file_identity(p, directory) for p in (directory/'capture.json', image, directory/'pixel-check.json', directory/'control/frame.png', directory/'control/capture.json')]}
+        import shutil
+        from nix_developer import build as nix_build
+        from simulation.capture import verify, ASSERTION
+        installable = '.#checks.x86_64-linux.uart-text-hdl-capture'
+        from simulation.compiled import operation
+        with operation(capacity_owner_sha256) as admission:
+            attempt = nix_build(workspace, installable, 12_000_000_000, 900, 'default', admission=admission)
+        execution = json.loads((attempt/'developer.json').read_text())
+        output = Path(next(iter(execution['host_outputs'].values()))['path'])
+        for path in output.iterdir():
+            if path.is_dir():
+                shutil.copytree(path, directory/path.name)
+            else:
+                shutil.copy2(path, directory/path.name)
+        shutil.copy2(attempt/'developer.json', directory/'nix-execution.json')
+        proof = json.loads((directory/'verification.json').read_text())
+        require(proof['assertion'] == ASSERTION and proof['baud'] == 115200 and
+                proof['pixels'] == verify(directory), 'Nix capture verification differs')
+        require(proof['stimulus']['sha256'] == file_identity(recipe.qualification.fixtures[0], workspace)['sha256'],
+                'UART stimulus identity differs')
+        for row in proof['files']:
+            from qualification import verify_file
+            verify_file(directory, row)
+        log.write_text(json.dumps(execution, sort_keys=True)+'\n')
+        argv = ['nix', 'build', installable]
+        result = {'kind': 'nix-hdl', 'assertion': ASSERTION, 'proof': proof,
+                  'execution': file_identity(directory/'nix-execution.json', directory),
+                  'verification': file_identity(directory/'verification.json', directory)}
     else:
         raise QualificationError(f'unsupported behavioral check: {recipe.id}/{check}')
     result['argv'] = normalized_argv(tool, argv)
     result['log'] = file_identity(log, directory)
     return result
-
-
-if __name__ == '__main__':
-    if len(sys.argv) != 3 or sys.argv[1] != '--uart-capture':
-        raise SystemExit('internal UART capture adapter only')
-    from argparse import Namespace
-    import fpgatool as tool
-    from recipes import discover_recipes
-    from simulation import compiled
-    recipe = discover_recipes().resolve('tests/uart-text-capture')
-    args = Namespace(source=str(recipe.entry), no_open=True, frames=4, cycles=100_000_000,
-                     uart_file=str(recipe.qualification.fixtures[0]), uart_baud=115200, screenshot=None)
-    with compiled.operation() as admission:
-        binary = compiled.build(recipe.entry, compiled.pinned_pipelinec(), admission=admission)
-        compiled.launch(binary, args, Path(sys.argv[2]), admission=admission)
-        control = Namespace(**vars(args))
-        control.uart_file = None
-        compiled.launch(binary, control, Path(sys.argv[2])/'control', admission=admission)
-
-    directory = Path(sys.argv[2])
-    (directory/'pixel-check.json').write_text(json.dumps(capture_metrics(directory)))

@@ -32,8 +32,14 @@ def capture(tool_root, source, screenshot, timeout=600):
             str(tool_root), str(source), str(screenshot), str(timeout)], check=True)
         return
     sys.path.insert(0, str(tool_root))
+    from simulation.compiled import operation
+    with operation() as admission:
+        return _capture(tool_root, source, screenshot, timeout, admission)
+
+
+def _capture(tool_root, source, screenshot, timeout, admission):
     from simulation.compiled import build, read_stream, stop
-    binary = build(source, tool_root/'.fpgatool/cache/PipelineC')
+    binary = build(source, admission=admission, profile='simulation')
     with socket.socket() as reserve:
         reserve.bind(('127.0.0.1', 0))
         port = reserve.getsockname()[1]
@@ -48,6 +54,7 @@ def capture(tool_root, source, screenshot, timeout=600):
         with screenshot.with_suffix('.receiver.log').open('w') as log:
             process = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=log)
             while connection is None:
+                admission.check()
                 try:
                     connection = socket.create_connection(('127.0.0.1', port), timeout=.2)
                     connection.settimeout(None)
@@ -59,6 +66,7 @@ def capture(tool_root, source, screenshot, timeout=600):
             print('Acquiring VGA from compiled scene hardware…', flush=True)
             next_progress = started+30
             while time.monotonic()-started < timeout:
+                admission.check()
                 try:
                     item = frames.get(timeout=.2)
                 except queue.Empty:
@@ -71,7 +79,9 @@ def capture(tool_root, source, screenshot, timeout=600):
                 if isinstance(item, Exception):
                     raise ValueError(str(item)) from item
                 frame, _ = item
+                admission.reservation.check_scratch(screenshot.parent, frame.width*frame.height*4+65536)
                 frame.save(screenshot)
+                admission.check()
                 print(f'Captured {frame.width} × {frame.height}: {screenshot}', flush=True)
                 return
             raise ValueError(f'No HDL VGA frame within {timeout} seconds; see {log.name}')

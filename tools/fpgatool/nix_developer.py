@@ -14,7 +14,7 @@ import signal
 import subprocess
 import sys
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import nix_execution as nx
 from bounded_podman import monitor_bounded_command
@@ -234,7 +234,7 @@ def check_source_bound(workspace):
             raise ValueError('tracked source exceeds developer snapshot bound')
 
 
-def evaluate(workspace, installable, attempt, admission):
+def evaluate(workspace, installable, attempt, admission, *, apply=None):
     check_source_bound(workspace)
     check_pinned_inputs(workspace)
     # Nix's Git flake snapshot includes current tracked modifications, not HEAD
@@ -248,7 +248,8 @@ def evaluate(workspace, installable, attempt, admission):
         check_pinned_inputs(Path(source))
         attr = installable[2:]
         log = host_command([*prefix, 'eval', '--raw', '--no-update-lock-file', '--no-write-lock-file',
-                            f'path:{source}#{attr}.drvPath'], attempt, 'evaluate', admission)
+                            f'path:{source}#{attr}' + ('' if apply else '.drvPath'),
+                            *(['--impure', '--apply', apply] if apply else [])], attempt, 'evaluate', admission)
         drv = nx.store_path(log.read_text().strip())
         if not drv.endswith('.drv'):
             raise ValueError('expected evaluated derivation')
@@ -347,15 +348,19 @@ def export_outputs(directory, execution, record, admission):
     return result
 
 
-def build(workspace, installable, peak, seconds, profile, *, export=True):
+def build(workspace, installable, peak, seconds, profile, *, export=True, apply=None, admission=None):
     workspace = workspace.resolve(strict=True)
-    validate_installable(installable)
+    if apply is None:
+        validate_installable(installable)
+    elif installable != '.#fpgaSimulation.x86_64-linux':
+        raise ValueError('parameterized execution is only supported for simulation')
     if platform.system() != 'Darwin' or platform.machine() != 'x86_64':
         raise ValueError('developer launcher currently supports the designated Intel Mac')
     from build_guard import build_guard
-    with build_guard(workspace) as guard:
-        admission = nx.active_admission(workspace)
-        owner = guard.owner_sha256
+    with (build_guard(workspace) if admission is None else nullcontext()):
+        if admission is None:
+            admission = nx.active_admission(workspace)
+        owner = admission.reservation.owner_sha256
         admission.begin()
         directory = workspace/'tools/fpgatool/build/nix-developer'/uuid.uuid4().hex
         if directory.resolve() != directory:
@@ -367,7 +372,7 @@ def build(workspace, installable, peak, seconds, profile, *, export=True):
             nx.verify_machine_connection()
             if nx.podman_json('ps', '--format', 'json'):
                 raise ValueError('running containers prevent exclusive developer execution')
-            source, drv = evaluate(workspace, installable, directory, admission)
+            source, drv = evaluate(workspace, installable, directory, admission, **({"apply": apply} if apply else {}))
         identity = {'source': source, 'installable': installable, 'derivation': drv,
                     'qualification': False, 'status': 'running'}
         atomic(directory/'developer.json', identity)
@@ -405,7 +410,7 @@ def build(workspace, installable, peak, seconds, profile, *, export=True):
 def configure_options(parser):
     group = parser.add_argument_group('Linux Nix developer options (local flake installables only)')
     group.add_argument('--seconds', type=int, help='Linux execution deadline (default: 900)')
-    group.add_argument('--profile', choices=('default', 'raster'), help='bounded guest execution profile')
+    group.add_argument('--profile', choices=('default', 'raster', 'simulation'), help='bounded guest execution profile')
     group.add_argument('--no-link', action='store_true', default=None, help='Nix-compatible spelling; never create a store result link')
     group.add_argument('-L', '--print-build-logs', action='store_true', default=None, help='Nix-compatible spelling; build logs are always retained')
     group.add_argument('--no-export', action='store_true', default=None, help='retain only the guest output and host logs')

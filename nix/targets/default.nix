@@ -16,7 +16,7 @@ lib.evalTargets [
   [ ./tests/regression-suite/pypeline-parity-registers.nix ]
   [ ./tests/regression-suite/pypeline-parity-registers-vivado.nix ]
   [ ./fpgatool/uart-echo/default.nix ]
-  [ ./tests/uart-text-capture.nix ]
+  [ ./tests/uart-text-capture ]
   [ ./examples/vga/1080p/default.nix ]
   [ ./examples/vga/480p/default.nix ]
   [ ./examples/vga/600p/default.nix ]

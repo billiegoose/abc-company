@@ -96,6 +96,18 @@ class TargetModules(unittest.TestCase):
                 self.assertEqual(any(p.endswith('/hardware/xilinx7_clock.py') for p in design['inputs']), mode != '480p')
                 self.assertNotIn(f'fpgatool/vga-{mode}-bars', PROJECTION)
 
+    def test_uart_capture_exact_static_import_closure(self):
+        from generate_inputs import GENERATED_TARGETS
+        target = 'tests/uart-text-capture'
+        design = PROJECTION[target]['design']
+        path = nix_targets.registration_path(WORKSPACE, 'tests', 'uart-text-capture')
+        external = dict(GENERATED_TARGETS)[path.relative_to(WORKSPACE).as_posix()]
+        self.assertEqual(path.with_name('_inputs.nix').read_text(),
+                         render_nix_inputs(WORKSPACE, design['entry'], external=external))
+        entry = Path(design['entry'])
+        self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
+            for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+
     def test_peripheral_exact_static_import_closures(self):
         from generate_inputs import GENERATED_TARGETS
         for name in ('mouse-demo', 'uart-echo'):

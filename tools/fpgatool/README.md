@@ -198,9 +198,27 @@ speed, independent of the VGA timing's nominal refresh rate.
 
 The first launch compiles the model; unchanged designs reuse a cached binary.
 Changes to local Python sources, compiler patches, toolchain pins, monitor code,
-or host compiler versions invalidate the cache. Cached launches do not need
-Podman running. Compilation uses the existing pinned Podman/Nix environment;
+or host compiler versions invalidate the cache. The CLI resolves the immutable
+elaboration through the provisioned Podman/Nix environment, including warm runs;
 host dependencies are Python 3.11+, Git, Verilator, a C++ compiler, and Make.
+HDL elaboration uses the pinned Nix simulation compiler and a reusable immutable
+stage. It needs the provisioned Linux Nix environment; no separate compiler
+checkout or FPGA bitstream build is used. Interactive display and native host
+compilation remain on the host. The registered UART fixture can also run wholly
+inside Nix:
+
+```sh
+./fpga build .#checks.x86_64-linux.uart-text-hdl-capture
+./fpga qualify --target tests/uart-text-capture
+./fpga sim examples/vga_uart_1920_1080_capture.py --no-open --frames 4 \
+  --uart-file tools/fpgatool/assets/anana-readme-example.txt --uart-baud 115200
+```
+
+The fixture checks four complete frames against a blank no-UART control using
+a positive pixel difference, not exact text rendering. Board implementation
+and physical qualification are not applicable. See the
+[simulation engineering record](../../docs/engineering/nix-simulation-2026-12-11.md).
+
 Live viewing also requires ffplay (included with FFmpeg). On macOS:
 
 ```sh

@@ -14,3 +14,4 @@ in components // (import ./user-io-machine.nix { inherit pkgs packages toolchain
  // (import ./kitchen-sink.nix { inherit pkgs packages toolchain system components; })
  // (import ./raster.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."raster-engine/runtime"; })
  // (import ./standard-targets.nix { inherit pkgs packages toolchain system fpgaTargets; })
+ // (import ./uart-capture.nix { inherit pkgs packages toolchain system; recipe = fpgaTargets."tests/uart-text-capture"; })

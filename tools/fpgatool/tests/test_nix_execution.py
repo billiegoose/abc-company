@@ -92,6 +92,28 @@ class NixExecutionTests(unittest.TestCase):
             nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='raster')
         self.assertEqual([p[0] for p in phases], ['outputs', 'cache'])
 
+    def test_simulation_profile_preserves_limits_and_denies_small_store(self):
+        argv = nx.container_command('test','image',30,'true',profile='simulation')
+        self.assertIn('--memory=7g',argv)
+        self.assertIn('--memory-swap=7g',argv)
+        self.assertIn('--network=none',argv)
+        self.assertIn('/tmp:rw,size=768m,nosuid,nodev',argv)
+        phases = self.fake_phases('cold')
+        with self.assertRaisesRegex(ValueError,'2 GiB remaining'):
+            nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
+        self.assertEqual([p[0] for p in phases],['outputs','cache'])
+
+    def test_simulation_profile_requires_available_memory_before_writer(self):
+        phases = self.fake_phases('cold')
+        self.quota.return_value['hard_bytes'] = GB + 2*1024**3
+        with patch.object(nx,'machine',return_value=SimpleNamespace(stdout='MemAvailable: 7340031 kB')):
+            with self.assertRaisesRegex(ValueError,'7 GiB available'):
+                nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
+        self.assertEqual([p[0] for p in phases],['outputs','cache'])
+        with patch.object(nx,'machine',return_value=SimpleNamespace(stdout='MemAvailable: 7340032 kB')):
+            nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
+        self.assertIn('build',[p[0] for p in phases])
+
     def test_missing_wrong_and_changed_lease(self):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):
             self.admit(owner='f'*64)

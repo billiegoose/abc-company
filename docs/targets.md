@@ -1,6 +1,6 @@
 # FPGA target migration status
 
-Registry snapshot: 2026-12-11, including task #82 compiler parity migration and all four parity qualifications. Qualification columns track historical milestones, not fresh exact-artifact qualification against HEAD.
+Registry snapshot: 2026-12-11, including task #82 compiler parity and task #83 UART simulation migration. Qualification columns track historical milestones, not fresh exact-artifact qualification against HEAD.
 
 Validate the complete registry without building hardware:
 
@@ -41,16 +41,16 @@ The check compares the working-tree modules with the offline Git-backed flake. N
 | `tests/regression-suite/pypeline-parity-auto-vivado` | — | Yes | Yes | — | Yes |
 | `tests/regression-suite/pypeline-parity-registers` | — | Yes | Yes | — | Yes |
 | `tests/regression-suite/pypeline-parity-registers-vivado` | — | Yes | Yes | — | Yes |
-| `tests/uart-text-capture` | Yes | — | — | N/A | — |
-| **Subtotal (5)** | **1** | **4** | **4** | **0** | **4** |
+| `tests/uart-text-capture` | — | N/A | Yes | N/A | Yes |
+| **Subtotal (5)** | **0** | **4** | **5** | **0** | **5** |
 
 ## Overall migration
 
 | Total targets | Legacy only | Nix implemented | Nix behavioral | Nix physical | Nix only |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **21** | **1** | **20** | **20** | **6** | **17** |
+| **21** | **0** | **20** | **21** | **6** | **18** |
 
-All remaining test targets are included in migration scope: the legacy build pipeline cannot be removed until their required build/simulation paths are migrated too. All four parity targets passed exact-artifact software qualification under their current IDs in task #82; physical observations remain pending. See [the compiler parity qualification record](engineering/nix-compiler-parity-2026-12-11.md).
+All registered regression and simulation targets now have Nix execution paths. Board implementation and physical qualification do not apply to the UART capture fixture. Retained ad hoc workflows and final legacy orchestration removal still require their own closeout. All four parity targets passed exact-artifact software qualification under their current IDs in task #82; physical observations remain pending. See [the compiler parity qualification record](engineering/nix-compiler-parity-2026-12-11.md).
 
 ## Retired targets
 
@@ -62,6 +62,7 @@ The four `fpgatool/uart-font-{binary,aa,rfv2,rfv2-packed}` board demos are no lo
 
 ## Evidence and interpretation
 
+- The UART fixture uses an independently executable Nix capture check and simulator package. It retains a nonblank pixel-difference assertion, not exact text comparison. See [task #83 evidence](engineering/nix-simulation-2026-12-11.md).
 - Nix-only means named CLI dispatch cannot fall back to legacy; it does not imply physical qualification.
 - Both Blink backends passed named Nix software qualification in #81. The earlier Blink wrapper failure was a missing worktree-local Python environment. Vivado uses an explicitly enrolled alternate private-input receipt; the original receipt was not overwritten.
 - All six standard targets migrated in #81 passed named Nix software qualification. UART echo additionally passed the automated exact-artifact volatile-board echo assertion. Human VGA and mouse observations remain pending. See [task #81 evidence](engineering/nix-standard-targets-2026-12-11.md).
