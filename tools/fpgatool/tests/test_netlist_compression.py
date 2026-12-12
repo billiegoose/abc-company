@@ -127,41 +127,6 @@ class NetlistCompressionTests(unittest.TestCase):
         self.assertIn(str(rtlil), failures[0])
         self.assertIn(str(self.netlist), failures[1])
 
-    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('applesauce'), 'Darwin and applesauce required')
-    def test_named_build_uses_lease_peak_without_environment_setup(self):
-        if not compression.apfs(self.top):
-            self.skipTest('APFS required')
-        owner = self.directory/'.yardmaster/resources/abc-company/build-capacity.lock/owner.txt'
-        owner.parent.mkdir(parents=True)
-        start_free = 30_000_000_000
-        admitted = {'decision': 'admitted', 'workspace': str(targets.WORKSPACE.resolve()),
-                    'host_available_bytes': start_free, 'peak_bytes': 8 * 1024**2}
-
-        def build(_tool, directory, _recipe, _attempt):
-            top = directory/'pipelinec/top'
-            top.mkdir(parents=True)
-            (top/'top.json').write_bytes(self.contents)
-            (directory/'blink.bit').write_bytes(b'bit')
-
-        # Some of the admitted peak has already been spent when the hook runs.
-        current = SimpleNamespace(free=start_free - 1024**2)
-        with (patch.object(storage_policy.Path, 'home', return_value=self.directory),
-              patch.object(storage_policy.shutil, 'disk_usage', return_value=current),
-              patch.object(fpgatool, 'BUILD_ROOT', self.directory/'build'),
-              patch.object(targets, 'source_identity', return_value={'dirty': False}),
-              patch.object(implementation, 'run_generic_named', side_effect=build),
-              contextlib.redirect_stderr(io.StringIO()) as stderr):
-            args = Namespace(target='examples/blink', board='basys3')
-            owner.write_text(json.dumps(admitted))
-            compressed = targets.build_legacy_target(fpgatool, args).parent/'pipelinec/top/top.json'
-            self.assertTrue(compressed.stat().st_flags & compression.COMPRESSED)
-            self.assertEqual(compressed.read_bytes(), self.contents)
-            owner.write_text(json.dumps(dict(admitted, peak_bytes=2 * 1024**2)))
-            original = targets.build_legacy_target(fpgatool, args).parent/'pipelinec/top/top.json'
-        self.assertIn('needs', stderr.getvalue())
-        self.assertIn('reserved scratch space', stderr.getvalue())
-        self.assertFalse(original.stat().st_flags & compression.COMPRESSED)
-        self.assertEqual(original.read_bytes(), self.contents)
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Darwin copy semantics required')
     def test_interrupt_removes_stage_and_keeps_original(self):

@@ -105,7 +105,7 @@ nix eval --json .#fpgaTargets
 nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-composed"'
 ```
 
-All 27 current targets use this registry. Both CLI engines evaluate the same
+All 21 current targets use this registry. All CLI discovery and build commands evaluate the same
 Nix definitions. The raster runtime is defined directly in `nix/targets/raster-engine/runtime.nix`; the kitchen-sink compatibility aliases select the composed machine.
 Asgard remains an isolated backend.
 
@@ -123,59 +123,42 @@ qualification is implied by the registry check.
 
 The five flash transport targets use self-contained authored `default.nix` modules under `nix/targets/examples/flash-memory/<variant>/`, with generated `_inputs.nix` lists. Target IDs are `examples/flash-<variant>`. There is no separate flash defaults module or compatibility projection.
 
-## Opt-in host CLI migration (#60)
+## Host CLI (Nix only)
 
-The default engine remains `legacy`. The explicit Nix registry uses the
-locally provisioned nixpkgs library identified by the root lock NAR hash,
-ordinary Nix module evaluation, and the shared Python validator. It requires
-the shared semantic validator and regular per-target Nix registration. Historical
-TOML and typed JSON projections are not required for live discovery. Listing and
-description do not instantiate derivations, fetch inputs, prepare designs,
-start a container, write Python bytecode caches, or touch the FPGA.
+All named FPGA builds use the typed Nix registry. OpenXC7 and Vivado are
+explicit implementation backends, not alternative build architectures.
+Listing and description use the locally provisioned pinned Nix library;
+they do not instantiate derivations, fetch inputs, prepare designs, start
+containers or touch hardware. `targets --check` additionally compares the
+Git-backed flake projection; `targets --json` emits the typed projection.
 
 ```sh
-./fpga targets --engine nix
-./fpga describe raster-engine --engine nix
-./fpga build --engine nix --target examples/blink \
-  --capacity-owner-sha256 "$OWNER" --peak-bytes "$PEAK"
-./fpga qualify --target examples/blink --build-manifest "$MANIFEST" \
-  --capacity-owner-sha256 "$OWNER"
+./fpga targets
+./fpga targets --check --json
+./fpga describe raster-engine
+./fpga build --target examples/blink
+./fpga build --target examples/blink --backend vivado
+./fpga build-prod --target examples/blink --capacity-owner-sha256 "$OWNER" --peak-bytes "$PEAK"
+./fpga qualify --target examples/blink --build-manifest "$MANIFEST"
 ```
 
-Basys 3 OpenXC7 Blink and raster runtime have Nix package graphs. Raster runtime
-adds explicit preparation and a bounded larger execution profile; its cold
-realization, implementation acceptance and behavioral software qualification
-have passed independent replay. Physical qualification remains pending. See
-[nix-raster-runtime.md](nix-raster-runtime.md). Other Nix named builds fail
-explicitly; their legacy commands remain available.
-The Nix build requires a clean tracked checkout and an operator-held capacity
-lease for that checkout. As required by the #53 adapter, instantiate/import
-the exact evaluated Linux derivation into the existing guest store under a
-separately admitted procedure before invocation; missing inputs fail closed.
-The CLI never fetches, provisions, imports or silently substitutes another
-build. The host attempt retains the evaluated projection, stage derivation
-and output paths, execution/closure receipt, immutable stage bundle exports,
-replayed route acceptance and device-checked bitstream digest. One Nix admission spans realization, evidence export and publication without
-resetting the operation or lease high-water marks. Both peak and retained
-growth allowances apply to the copied bundles, execution receipts, filesystem
-allocation overhead, and final publication; diagnostic and manifest margins
-remain reserved. The published host bitstream is usable
-with the existing explicit programming commands; no programming occurs during
-build or software qualification. Store paths are ordinary cache entries unless
-separately protected according to the existing retention policy.
-
-Qualification can also select `--engine nix --peak-bytes "$PEAK"` for a new
-Blink implementation, or replay an explicitly supplied Nix build manifest
-using the existing qualification path. Physical and software/HDL results are
-separate from implementation acceptance.
+The former `--engine` option is unsupported, regardless of its value. Named
+release builds require clean tracked inputs; `build` refreshes generated
+source lists, while `build-prod` checks them without modification. Builds use
+the shared capacity guard or an explicit admitted capacity lease. The local
+private Vivado receipt and installation remain required for Vivado targets.
+The host attempt retains the evaluated projection, stage derivations and
+outputs, execution receipts, immutable bundle exports, replayed acceptance
+and device-checked bitstream digest. Software qualification consumes exact
+Nix build evidence, never an implicit latest bitstream. Historical evidence
+is retained and replayable at its original source revision. Physical results
+are separate from implementation acceptance.
 
 ## Task #74 registry authority
 
-All 27 canonical registrations have explicit `nix/targets/<owner>/<target>.nix`
-entrypoints. Both CLI engine spellings use one evaluated registry, and live
-manifest recipe identities hash the canonical JSON projection. The legacy
-engine still selects the previous implementation execution path where
-applicable; it does not select an alternative recipe definition. Historical
+All current canonical registrations have explicit `nix/targets/<owner>/<target>.nix`
+entrypoints. All CLI commands use one evaluated registry, and live
+manifest recipe identities hash the canonical JSON projection. Historical
 TOML/JSON target definitions have been removed from the current checkout;
 their original bytes remain available at their recorded Git revisions.
 Replay historical evidence at the recorded source revision rather than

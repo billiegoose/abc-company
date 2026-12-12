@@ -120,49 +120,32 @@ class NixTargets(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(recipes.RecipeError):
                 nx.validate_projection(recipes.WORKSPACE, {key: bad})
 
-    def test_legacy_default_and_explicit_dispatch(self):
-        self.assertEqual(tool.parser().parse_args(['targets']).engine, 'legacy')
-        with patch.object(nx, 'discover', return_value=(self.registry, {})) as discover:
-            args = tool.parser().parse_args(['build', '--target', self.recipe.id, '--engine', 'nix'])
+    def test_named_dispatch(self):
+        for command in ('build', 'build-prod'):
+            args = tool.parser().parse_args([command, '--target', self.recipe.id])
             with patch.object(nx, 'build', return_value=Path('mock.bit')) as build:
                 self.assertEqual(targets.build_target(tool, args), Path('mock.bit'))
                 build.assert_called_once_with(tool, args)
-            self.assertEqual(discover.call_count, 2)
 
-    def test_kitchen_sink_compatibility_dispatch(self):
-        for name in ('fpgatool/kitchen-sink-demo', 'kitchen-sink-demo', 'kitchen-sink-composed', 'kitchen-sink', nx.MACHINE_TARGET):
-            for engine in ('legacy', 'nix'):
-                with self.subTest(name=name, engine=engine), patch.object(nx, 'build', return_value='composed.bit') as build:
-                    args = argparse.Namespace(target=name, board='basys3', engine=engine)
-                    self.assertEqual(targets.build_target(tool, args), 'composed.bit')
-                    build.assert_called_once_with(tool, args)
-                    self.assertEqual(self.registry.resolve(name).id, nx.MACHINE_TARGET)
-
-    def test_migrated_standard_targets_never_dispatch_to_legacy(self):
-        for target in sorted(nx.STANDARD_TARGETS - {'examples/blink'} - nx.PARITY_OPENXC7):
-            recipe = self.registry.resolve(target)
-            for name in (target, *recipe.aliases):
-                for engine in ('legacy', 'nix'):
-                    with self.subTest(name=name, engine=engine), patch('targets.discover_recipes', return_value=self.registry), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
-                        args = argparse.Namespace(target=name, board='basys3', engine=engine)
-                        self.assertEqual(targets.build_target(tool, args), Path('flash.bit'))
-                        build.assert_called_once_with(tool, args)
-            for backend in (None, 'openxc7'):
-                with self.subTest(source=recipe.entry, backend=backend), patch('recipes.discover_recipes', return_value=self.registry), patch('targets.discover_recipes', return_value=self.registry), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('flash.bit')) as build:
-                    args = argparse.Namespace(source=str(recipe.entry), target=None, board='basys3', engine='legacy', backend=backend, comb=False)
-                    self.assertEqual(tool._cmd_build(args), Path('flash.bit'))
-                    self.assertEqual(build.call_args.args[1].target, target)
-                    self.assertIsNone(build.call_args.args[1].backend)
-            with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('canonical graph selected')) as reserve:
-                args = argparse.Namespace(target=target, board='basys3', engine='legacy', backend='openxc7')
-                with self.assertRaisesRegex(RuntimeError, 'canonical graph selected'):
-                    nx.build(tool, args)
-                reserve.assert_called_once()
-                reserve.reset_mock()
-                args.backend = 'vivado'
-                with self.assertRaises(recipes.RecipeError):
-                    nx.build(tool, args)
-                reserve.assert_not_called()
+    def test_every_board_target_and_alias_dispatches_to_nix(self):
+        from vivado_nix import TARGETS
+        for recipe in self.registry.recipes:
+            if recipe.kind != 'board':
+                continue
+            for name in (recipe.id, *recipe.aliases):
+                with self.subTest(name=name), patch.object(nx, 'discover', return_value=(self.registry, {recipe.id: {}})), \
+                     patch.object(nx, 'reserve_attempt', side_effect=RuntimeError('OpenXC7 selected')) as reserve, \
+                     patch('vivado_nix.build', return_value=Path('private.bit')) as private:
+                    args = argparse.Namespace(target=name, board=recipe.board)
+                    if recipe.id in TARGETS:
+                        self.assertEqual(nx._build(tool, args), Path('private.bit'))
+                        private.assert_called_once_with(tool, args, recipe, {})
+                        reserve.assert_not_called()
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'OpenXC7 selected'):
+                            nx._build(tool, args)
+                        self.assertEqual(reserve.call_args.args[-1], recipe.id)
+                        private.assert_not_called()
 
     def test_standard_pin_acceptance_rejects_wrong_inventory_and_bindings(self):
         from toolchain.openxc7 import acceptance as a
@@ -237,30 +220,27 @@ class NixTargets(unittest.TestCase):
             self.assertEqual(list(source.parent.iterdir()), [source])
 
     def test_parity_named_and_source_dispatch_select_private_or_open_graph(self):
+        from source_build import named_recipe
         for target in sorted(nx.PARITY_OPENXC7):
             recipe = self.registry.resolve(target)
             for backend in (None, 'openxc7', 'vivado'):
                 selected = target + ('-vivado' if backend == 'vivado' else '')
-                with self.subTest(target=target, backend=backend), patch('targets.discover_recipes', return_value=self.registry), patch('recipes.discover_recipes', return_value=self.registry), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('parity.bit')) as build:
-                    args = argparse.Namespace(target=target, board='basys3', engine='legacy', backend=backend, comb=False)
+                with self.subTest(target=target, backend=backend), patch('nix_targets.discover', return_value=(self.registry, {})), patch('generate_inputs.prepare_build_inputs'), patch.object(nx, 'build', return_value=Path('parity.bit')) as build:
+                    args = argparse.Namespace(target=target, board='basys3', backend=backend, comb=False)
                     self.assertEqual(targets.build_target(tool, args), Path('parity.bit'))
-                    self.assertEqual(build.call_args.args[1].target, selected)
-                    self.assertEqual(build.call_args.args[1].engine, 'nix')
-                    self.assertIsNone(build.call_args.args[1].backend)
-                    build.reset_mock()
+                    self.assertEqual(named_recipe(self.registry, build.call_args.args[1]).id, selected)
                     args.target = None
                     args.source = str(recipe.entry)
                     self.assertEqual(tool._cmd_build(args), Path('parity.bit'))
                     self.assertEqual(build.call_args.args[1].target, selected)
-                    self.assertEqual(build.call_args.args[1].engine, 'nix')
-            with patch('targets.discover_recipes', return_value=self.registry), patch.object(nx, 'build') as build:
-                with self.assertRaises(tool.FPGAToolError):
-                    targets.build_target(tool, argparse.Namespace(target=target+'-vivado', board='basys3', engine='legacy', backend='openxc7'))
-                build.assert_not_called()
+            with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
+                with self.assertRaisesRegex(recipes.RecipeError, 'unsupported backend'):
+                    nx._build(tool, argparse.Namespace(target=target+'-vivado', board='basys3', backend='openxc7'))
+                reserve.assert_not_called()
 
     def test_unsupported_graph_never_falls_back(self):
         with patch.object(nx, 'discover', return_value=(self.registry, {})), patch.object(nx, 'reserve_attempt') as reserve:
-            with self.assertRaisesRegex(recipes.RecipeError, 'currently available only'):
+            with self.assertRaisesRegex(recipes.RecipeError, 'simulation target'):
                 nx.build(tool, argparse.Namespace(target='tests/uart-text-capture', board='basys3'))
             reserve.assert_not_called()
 
@@ -270,7 +250,7 @@ class NixTargets(unittest.TestCase):
                 patch.object(nx, 'source_identity', return_value={'dirty': False, 'commit': 'fixture'}), \
                 patch('nix_execution.active_admission', side_effect=ValueError('capacity unavailable')), \
                 patch('nix_execution.run_build') as realize:
-            args = argparse.Namespace(target=self.recipe.id, board='basys3', engine='nix')
+            args = argparse.Namespace(target=self.recipe.id, board='basys3')
             for _ in range(2):
                 with self.assertRaisesRegex(tool.FPGAToolError, 'capacity unavailable'):
                     nx.build(tool, args)
@@ -291,7 +271,7 @@ class NixTargets(unittest.TestCase):
             cache = Path(temp)/'cache'
             env = dict(os.environ, PYTHONPYCACHEPREFIX=str(cache))
             env.pop('PYTHONDONTWRITEBYTECODE', None)
-            for args in (['targets', '--engine', 'nix'], ['describe', 'raster-engine', '--engine', 'nix']):
+            for args in (['targets'], ['describe', 'raster-engine']):
                 result = subprocess.run([sys.executable, str(tool.ROOT/'fpgatool.py'), *args],
                                         cwd=workspace, env=env, capture_output=True, text=True, check=True)
                 self.assertIn('raster-engine', result.stdout)
@@ -310,14 +290,10 @@ class NixTargets(unittest.TestCase):
         self.assertEqual(actual, self.registry)
         self.assertEqual(set(raw), {r.id for r in actual.recipes})
         self.assertEqual(actual.resolve('raster-engine'), actual.resolve('raster-engine/runtime'))
-        for engine in ('legacy', 'nix'):
-            output = io.StringIO()
-            with contextlib.redirect_stdout(output):
-                targets.describe_target(tool, 'raster-engine', engine=engine)
-            if engine == 'legacy':
-                baseline = output.getvalue()
-            else:
-                self.assertEqual(output.getvalue(), baseline)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            targets.describe_target(tool, 'raster-engine')
+        self.assertEqual(json.loads(output.getvalue())['recipe']['id'], 'raster-engine/runtime')
 
 
 if __name__ == '__main__':

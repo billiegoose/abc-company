@@ -85,74 +85,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     targets.build_target(fpgatool, argparse.Namespace(target=target, board='basys3'))
                 run.assert_not_called()
 
-    def test_unreviewed_preparation_script_is_rejected(self):
-        from dataclasses import replace
-        registry = targets.discover_recipes()
-        recipe = registry.resolve('raster-engine')
-        changed = replace(recipe, preparation=replace(recipe.preparation, script=ROOT/'examples/blink.py'))
-        with mock.patch.object(targets, 'discover_recipes', return_value=replace(registry, recipes=(changed,))), mock.patch.object(fpgatool, 'run') as run:
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'not the reviewed entry point'):
-                targets.build_legacy_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
-            run.assert_not_called()
 
-    def test_symlinked_output_directory_is_rejected_before_preparation(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            build = root/'build'
-            build.mkdir()
-            (root/'outside').mkdir()
-            (build/'raster-engine-source').symlink_to(root/'outside', target_is_directory=True)
-            with mock.patch.object(fpgatool, 'BUILD_ROOT', build), mock.patch.object(fpgatool, 'run') as run:
-                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'unsafe or preexisting'):
-                    targets.build_legacy_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
-                run.assert_not_called()
 
-    def test_target_owns_seed_buffering_and_unique_attempts(self):
-        with tempfile.TemporaryDirectory() as temp:
-            build_root = Path(temp).resolve()
-            entries = []
-            def prepare(command, *, log_path):
-                self.assertTrue(command[1].endswith('/scripts/prepare_raster_engine.py'))
-                name = command[-2]
-                self.assertEqual(command[-1], '--reserved-attempt')
-                self.assertTrue(name.isidentifier())
-                entry = build_root/'raster-engine-source'/name/'raster_rounded.py'
-                entry.parent.mkdir(parents=True)
-                entry.write_text('# staged entry')
-                self.assertTrue((build_root/'basys3'/name/'build-manifest.json').is_file())
-                log_path.write_text('prepared')
-                entries.append(entry)
-            def implement(tool, build, recipe, attempt, *, entry):
-                required_clocks = dict(recipe.acceptance.clocks)
-                seed = recipe.implementation.seed
-                bitstream = recipe.implementation.bitstream
-                buffer_bram_inputs = 'buffer-bram-inputs' in recipe.implementation.transforms
-                self.assertEqual(recipe.backend, 'fpgatool-openxc7')
-                self.assertEqual(required_clocks, {'clk_148p5': 148.5, 'clk_74p25': 74.25, 'jtag_drck': 12.0, 'jtag_update': 12.0})
-                self.assertEqual(seed, 4)
-                self.assertTrue(buffer_bram_inputs)
-                self.assertEqual(entry, entries[-1])
-                self.assertEqual(bitstream, 'raster-rounded-1080p60-basys3')
-                (build/(bitstream+'.bit')).write_bytes(b'fake bitstream')
-            # Relative output presentation uses ROOT; keep the temporary tree
-            # beneath an artificial tool root for this orchestration-only test.
-            with mock.patch.object(fpgatool, 'BUILD_ROOT', build_root/'build'), mock.patch.object(targets, 'source_identity', return_value={'dirty': False, 'commit': 'test'}):
-                # Keep the fake preparation rooted at the configured BUILD_ROOT.
-                build_root = fpgatool.BUILD_ROOT
-                with mock.patch.object(fpgatool, 'run', side_effect=prepare) as run, mock.patch.object(implementation, 'run_generic_named', side_effect=implement) as impl:
-                    args = argparse.Namespace(target='raster-engine', board='basys3')
-                    first = targets.build_legacy_target(fpgatool, args)
-                    second = targets.build_legacy_target(fpgatool, args)
-                    self.assertNotEqual(first, second)
-                    self.assertTrue(first.is_file() and second.is_file())
-                    self.assertEqual(run.call_count, 2)
-                    self.assertEqual(impl.call_count, 2)
-                    for bit in (first, second):
-                        data = json.loads((bit.parent/'build-manifest.json').read_text())
-                        self.assertEqual(data['status'], 'succeeded')
-                        self.assertEqual(data['options']['seed'], 4)
-                        self.assertEqual(data['bitstream']['bytes'], len(b'fake bitstream'))
-                        self.assertEqual(data['qualification']['physical'], 'not-run')
 
 
 if __name__ == '__main__':

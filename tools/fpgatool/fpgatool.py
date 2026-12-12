@@ -707,7 +707,10 @@ def parser() -> argparse.ArgumentParser:
 
     class CommandParser(argparse.ArgumentParser):
         def parse_args(self, args=None, namespace=None):
-            result = super().parse_args(args, namespace)
+            argv = sys.argv[1:] if args is None else list(args)
+            if any(value == "--engine" or value.startswith("--engine=") for value in argv):
+                self.error("unrecognized arguments: --engine (removed; all FPGA builds use Nix)")
+            result = super().parse_args(argv, namespace)
             if result.command is not None:
                 validate_command(result, command_parsers[result.command])
             return result
@@ -736,10 +739,6 @@ def parser() -> argparse.ArgumentParser:
     def verbose(child):
         child.add_argument('-v', '--verbose', action='store_true', help='stream full toolchain output and commands')
 
-    def engine(child):
-        child.add_argument('--engine', choices=('legacy', 'nix'), default='legacy',
-                           help='compatibility engine spelling; builds use Nix (default: legacy)')
-
     def capacity(child):
         child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='optional compatibility override for explicit maintenance leases')
 
@@ -767,7 +766,6 @@ def parser() -> argparse.ArgumentParser:
         source_options.add_argument('--recipe', help='explicit Nix development module for an unregistered source')
         source_options.add_argument('--stage', choices=('elaborate', 'map', 'route', 'accept', 'pack'), help='development recipe stage (default: pack)')
         named_options = build.add_argument_group('named target options')
-        engine(named_options)
         capacity(named_options)
         named_options.add_argument('--peak-bytes', type=positive_int, metavar='BYTES',
                                    help='operation allocation bound for a Nix named build')
@@ -808,10 +806,8 @@ def parser() -> argparse.ArgumentParser:
     listing.add_argument('--project', metavar='PROJECT', help='filter recipes by owning workspace project')
     listing.add_argument('--check', action='store_true', help='validate the full Git-backed Nix flake registry against the working-tree modules (no builds)')
     listing.add_argument('--json', action='store_true', help='emit resolved Nix target definitions as JSON')
-    engine(listing)
     describe = command('describe', 'Show a named recipe and its build settings as JSON.')
     describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
-    engine(describe)
 
     hardware = 'Requires an APPLEPIE board lease (see fpga lease --help).'
     run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
@@ -889,7 +885,7 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
             from nix_developer import validate_installable
             try: validate_installable(args.source)
             except ValueError as exc: p.error(str(exc))
-            if args.target or args.engine != 'legacy' or args.backend or args.capacity_owner_sha256 or args.comb or args.recipe or args.stage or args.board != DEFAULT_BOARD or args.verbose:
+            if args.target or args.backend or args.capacity_owner_sha256 or args.peak_bytes is not None or args.comb or args.recipe or args.stage or args.board != DEFAULT_BOARD or args.verbose:
                 p.error('Nix development uses only developer options; see fpga build --help')
             return
         if any(getattr(args, name, None) is not None for name in ('no_link', 'print_build_logs', 'no_export')) or (
@@ -901,30 +897,24 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
             p.error('--recipe requires a development source build; use fpga build SOURCE --recipe FILE')
         if args.stage and not args.recipe:
             p.error('--stage requires --recipe')
-        if args.engine == 'nix' and not (args.target or args.source):
-            p.error('--engine nix requires --target')
-        if args.engine == 'nix' and args.target and args.backend is not None:
-            p.error('the Nix target owns its backend; omit --backend')
-        if args.peak_bytes is not None and not (args.engine == 'nix' and args.target and args.capacity_owner_sha256):
+        if args.peak_bytes is not None and not (args.target and args.capacity_owner_sha256):
             p.error('--peak-bytes is only supported with an explicit capacity lease')
         if args.capacity_owner_sha256 is not None and not args.target:
             p.error('--capacity-owner-sha256 requires --target')
         if args.target is not None and args.comb:
             p.error('--comb requires a source build; the target owns its implementation recipe')
-        # Named and backend-selected source builds read the entire live registry.
-        # Do not run this for help, malformed arguments, or raw source builds.
-        if args.target is not None or args.backend is not None:
+        # Named builds prepare and resolve once. Direct-source builds do the
+        # same in source_build after normalizing the selected source.
+        if args.target is not None:
             from generate_inputs import ClosureError, prepare_build_inputs
+            from recipes import RecipeError
+            from nix_targets import discover
+            from source_build import named_recipe
             try:
                 prepare_build_inputs(ROOT.parent.parent, check=args.command == 'build-prod')
-            except (ClosureError, OSError, subprocess.SubprocessError) as exc:
-                p.error(str(exc))
-        if args.target is not None:
-            from recipes import RecipeError
-            from targets import registry_for
-            try:
-                registry_for(args.engine).resolve(args.target)
-            except (RecipeError, OSError, subprocess.SubprocessError) as exc:
+                args._registry_projection = discover(ROOT.parent.parent)
+                named_recipe(args._registry_projection[0], args)
+            except (ClosureError, RecipeError, OSError, subprocess.SubprocessError) as exc:
                 p.error(str(exc))
     elif args.command == 'program-data':
         if args.reload and not args.live:
@@ -982,8 +972,8 @@ def main() -> int:
         from recipes import RecipeError
         from targets import list_targets, describe_target
         {
-            "targets": lambda a: list_targets(a.project, engine=a.engine, check=a.check, as_json=a.json),
-            "describe": lambda a: describe_target(sys.modules[__name__], a.source, engine=a.engine),
+            "targets": lambda a: list_targets(a.project, check=a.check, as_json=a.json),
+            "describe": lambda a: describe_target(sys.modules[__name__], a.source),
             "test": cmd_test,
             "build": cmd_build,
             "build-prod": cmd_build,
