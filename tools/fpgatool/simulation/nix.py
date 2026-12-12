@@ -35,7 +35,7 @@ def elaborate(source, admission, *, profile='default'):
         filter = path: type: builtins.elem (toString path) r.paths; };
       inherit (r) entry environment;
     }).elaboration.drvPath''' % encoded
-    directory = build(workspace, '.#fpgaSimulation.x86_64-linux', 12_000_000_000,
+    directory = build(workspace, '.#fpgaSimulation.x86_64-linux', admission.peak,
                       900, profile, apply=apply, admission=admission)
     record = json.loads((directory/'developer.json').read_text())
     return Path(next(iter(record['host_outputs'].values()))['path'])

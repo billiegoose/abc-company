@@ -39,6 +39,21 @@ class DeveloperTests(unittest.TestCase):
         self.addCleanup(p.stop)
         return p.start()
 
+    def test_nested_developer_build_does_not_reset_allocation_counters(self):
+        from contextlib import nullcontext
+        admission=Mock(initial={'observed_growth_bytes':1024})
+        admission.reservation.lock_scratch.return_value=nullcontext()
+        with (patch.object(dev.platform,'system',return_value='Darwin'),
+              patch.object(dev.platform,'machine',return_value='x86_64'),
+              patch.object(dev,'start_machine'),
+              patch.object(dev.nx,'verify_machine_connection'),
+              patch.object(dev.nx,'podman_json',return_value=[]),
+              patch.object(dev,'evaluate',side_effect=ValueError('stop before execution'))):
+            with self.assertRaisesRegex(ValueError,'stop before execution'):
+                dev.build(self.workspace,BLINK,None,60,'default',admission=admission)
+        admission.begin.assert_not_called()
+        admission.check.assert_called_once()
+
     def test_cli_preserves_existing_build_and_exposes_production(self):
         parser = fpgatool.parser()
         for command in ('build', 'build-prod'):

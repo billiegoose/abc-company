@@ -6,6 +6,7 @@ an integration contract, not a replacement for the operating procedure.
 """
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 import fcntl
 import hashlib
@@ -15,6 +16,7 @@ import re
 import shutil
 
 CONFIG = Path(__file__).with_name("storage-policy.json")
+_scratch = ContextVar('capacity_scratch', default=None)
 
 
 def load_policy():
@@ -108,6 +110,15 @@ class BuildReservation:
     @contextmanager
     def lock_scratch(self):
         """Hold the shared scratch lock and hand its descriptor to writers."""
+        require_no_unresolved_nix()
+        read_capacity_owner(self.owner_sha256)
+        held = _scratch.get()
+        if held is not None:
+            owner, descriptor = held
+            if owner != self.owner_sha256:
+                raise ValueError('nested scratch uses a different capacity owner')
+            yield descriptor
+            return
         # Keep a stable inode beside the lease so releasing or recreating the
         # lease directory cannot give a second compressor a different lock.
         path = capacity_lease_path().with_suffix('.scratch.lock')
@@ -118,7 +129,11 @@ class BuildReservation:
                 raise ValueError('another build is using the shared compression scratch') from exc
             require_no_unresolved_nix()
             read_capacity_owner(self.owner_sha256)
-            yield lock.fileno()
+            token = _scratch.set((self.owner_sha256, lock.fileno()))
+            try:
+                yield lock.fileno()
+            finally:
+                _scratch.reset(token)
 
     def check_scratch(self, directory, required):
         content, _ = read_capacity_owner(self.owner_sha256)

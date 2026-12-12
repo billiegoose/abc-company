@@ -14,6 +14,9 @@ The raster exact-HDL subprocess requires the explicit capacity owner digest. It
 revalidates that same reservation before elaboration and execution; it never
 acquires a competing build guard. Named builds materialize and transfer their
 evaluated derivations under either admission path, including a cold Linux store.
+Nested stages share the same owner's scratch lock without resetting allocation
+counters. Explicit simulation admission uses only the lease's unspent budget,
+including its diagnostic and shutdown margins.
 
 Use `--build-manifest /absolute/path/build-manifest.json` to qualify a specific existing implementation instead of rebuilding. It must match the selected target and current inputs. `--project` and `--all` run multiple targets. Implementation acceptance remains mandatory: pinned tools and inputs, accepted routing and timing, correct device, and the exact published bitstream. Behavioral checks execute the target's declared test suites; simulations never count as board tests.
 

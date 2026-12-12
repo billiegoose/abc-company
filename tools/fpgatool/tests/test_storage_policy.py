@@ -149,6 +149,29 @@ class StoragePolicyTests(unittest.TestCase):
                     reservation.check_scratch(backing, 1)
                 record[key] = value
 
+    def test_nested_owner_keeps_the_actual_exclusive_scratch_lock(self):
+        import fcntl
+        from storage_policy import capacity_lease_path
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
+            root = Path(tmp).resolve()
+            owner = capacity_lease_path()/'owner.txt'
+            owner.parent.mkdir(parents=True)
+            owner.write_text(json.dumps(dict(workspace=str(root), decision='admitted',
+                                            host_available_bytes=30_000_000_000, peak_bytes=5_000_000_000)))
+            reservation = build_reservation(root)
+            with reservation.lock_scratch() as outer:
+                with build_reservation(root).lock_scratch() as nested:
+                    self.assertEqual(outer, nested)
+                with capacity_lease_path().with_suffix('.scratch.lock').open('a') as contender:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                owner.write_text(owner.read_text()+'\n')
+                with self.assertRaisesRegex(ValueError, 'lease missing or changed'):
+                    with reservation.lock_scratch():
+                        self.fail('changed owner borrowed the lock')
+            with capacity_lease_path().with_suffix('.scratch.lock').open('a') as contender:
+                fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
 
 if __name__ == '__main__':
     unittest.main()

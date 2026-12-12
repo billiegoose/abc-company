@@ -193,7 +193,7 @@ def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha2
         installable = '.#checks.x86_64-linux.uart-text-hdl-capture'
         from simulation.compiled import operation
         with operation(capacity_owner_sha256) as admission:
-            attempt = nix_build(workspace, installable, 12_000_000_000, 900, 'default', admission=admission)
+            attempt = nix_build(workspace, installable, admission.peak, 900, 'default', admission=admission)
         execution = json.loads((attempt/'developer.json').read_text())
         output = Path(next(iter(execution['host_outputs'].values()))['path'])
         for path in output.iterdir():

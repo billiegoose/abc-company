@@ -361,7 +361,10 @@ def build(workspace, installable, peak, seconds, profile, *, export=True, apply=
         if admission is None:
             admission = nx.active_admission(workspace)
         owner = admission.reservation.owner_sha256
-        admission.begin()
+        if admission.initial is None:
+            admission.begin()
+        else:
+            admission.check()
         directory = workspace/'tools/fpgatool/build/nix-developer'/uuid.uuid4().hex
         if directory.resolve() != directory:
             raise ValueError('unsafe developer output directory')

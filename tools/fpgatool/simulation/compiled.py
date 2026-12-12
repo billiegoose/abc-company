@@ -114,6 +114,7 @@ def operation(owner=None):
     if owner is None:
         owner = os.environ.get('FPGATOOL_CAPACITY_OWNER_SHA256')
     from nix_execution import Admission, WRITE_MARGIN
+    from nix_developer import ADMISSION_CUSHION
     from storage_policy import read_capacity_owner
     from storage_reclaim import prepare_admission,reclaim_attempts
     workspace=tool.ROOT.parent.parent
@@ -129,9 +130,17 @@ def operation(owner=None):
                 admission.check()
         return
     raw,digest=read_capacity_owner(owner)
-    peak=json.loads(raw)['peak_bytes']
+    record=json.loads(raw)
+    peak=record['peak_bytes']
     digest=prepare_admission(workspace,digest,peak)
-    admission=Admission(workspace,digest,peak)
+    # Earlier qualification stages and preflight already consumed part of this
+    # lease. Reserve only its unspent allocation, with room for admission logs.
+    admission=Admission(workspace,digest,WRITE_MARGIN)
+    growth=admission.check()['observed_growth_bytes']
+    peak=min(peak,record['additional_retained_bytes'])-growth-ADMISSION_CUSHION
+    if peak < WRITE_MARGIN:
+        raise ValueError('insufficient unspent simulation capacity')
+    admission.peak=peak
     with admission.reservation.lock_scratch():
         admission.begin()
         admission.check(WRITE_MARGIN)
