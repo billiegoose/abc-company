@@ -13,6 +13,13 @@ import storage_policy as sp
 
 
 class Lifecycle(unittest.TestCase):
+    def test_dead_listing_ignores_only_known_non_object(self):
+        from storage_reclaim import dead_store_paths
+        path = '/nix/store/' + 'a'*32 + '-fpga-map-openxc7'
+        self.assertEqual(dead_store_paths('/nix/store/__pycache__\n'+path+'\n'), {path})
+        with self.assertRaises(ValueError):
+            dead_store_paths('/nix/store/unknown')
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.home=Path(tmp.name).resolve(); self.workspace=self.home/'workspace';self.workspace.mkdir()

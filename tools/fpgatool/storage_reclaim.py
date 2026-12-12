@@ -556,6 +556,14 @@ def guest_maintenance(workspace, owner):
 
 
 
+def dead_store_paths(report):
+    from nix_execution import store_path
+    # Python imports in a store-backed environment can leave this non-object
+    # directory. It is not a deletion candidate; keep all other validation.
+    return {store_path(line) for line in report.splitlines()
+            if line.startswith('/nix/store/') and line != '/nix/store/__pycache__'}
+
+
 def store_candidates(released, dead, held):
     # Nix itself enforces reachability again during deletion. Never expand a
     # release to dependencies, referrers or other otherwise dead paths.
@@ -619,10 +627,7 @@ def native_store_reclaim(workspace,owner,*,pressure=False):
         def run(phase,*args):
             execute_container('abc-'+attempt.name+'-'+phase,image,attempt,phase,check,120,*args)
         run('dead','nix-store','--gc','--print-dead')
-        dead=set()
-        for line in (attempt/'dead.log').read_text().splitlines():
-            if line.startswith('/nix/store/'):
-                dead.add(store_path(line))
+        dead=dead_store_paths((attempt/'dead.log').read_text())
         candidates=store_candidates(released,dead,held)
         result={'schema':1,'status':'pending','released':sorted(released),'selected':candidates,'held':sorted(set(released)&held),'host_available_before':before,'backing_before':allocated,'backing_volume_available_before':backing_before}
         atomic(attempt/'reclamation.json',result)
