@@ -542,10 +542,7 @@ def _matrix(tool, args):
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:
             rows.append({'target': recipe.id, 'ok': False, 'error': str(exc)})
-    directory = reserve_attempt(tool.BUILD_ROOT/'qualification-matrices', 'software', 'matrix')
-    path = directory/'matrix.json'
-    atomic_json(path, {'schema': 1, 'finished_at': timestamp(), 'targets': rows})
-    print(json.dumps({'schema': 1, 'record': str(path), 'targets': rows}, indent=2))
+    print(json.dumps({'targets': rows}, indent=2))
     return 0 if all(row['ok'] for row in rows) else 1
 
 

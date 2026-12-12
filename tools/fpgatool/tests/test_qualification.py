@@ -136,8 +136,6 @@ class QualificationTests(unittest.TestCase):
                                                       build_manifest=None, capacity_owner_sha256='a'*64)), 1)
         self.assertEqual(runner.call_count, 2)
         self.assertEqual([call.kwargs['capacity_owner_sha256'] for call in runner.call_args_list], ['a'*64]*2)
-        matrix = next((self.root/'build'/'qualification-matrices').rglob('matrix.json'))
-        self.assertEqual(len(json.loads(matrix.read_text())['targets']), 2)
 
     def test_matrix_maintenance_transition_propagates_to_behavior_and_publication(self):
         old,new='a'*64,'b'*64

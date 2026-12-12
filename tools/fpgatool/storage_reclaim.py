@@ -97,18 +97,6 @@ def attempt_key(record):
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
-def protected(workspace, directory):
-    registry = load_policy()['protected_registry']
-    rel = directory.relative_to(workspace)
-    # Apply legacy primary-checkout names in every worktree: historical
-    # qualified copies can exist at the original relative path elsewhere.
-    for name in registry['protected_roots'] + registry['review_hold_roots']:
-        p = Path(name)
-        if rel.is_relative_to(p) or p.is_relative_to(rel):
-            return True
-    return False
-
-
 def bulk(relative):
     # Narrow generated-stage allowlist. Never infer disposability from a file
     # extension alone. Keep stage manifests, reports, constraints, timing
@@ -206,7 +194,7 @@ def plan(workspace, *, current=None, now=None, pressure=False):
         raise ValueError('unsafe build tree')
     for manifest in sorted(base.glob('basys3/*/build-manifest.json')):
         directory = manifest.parent
-        if directory == current or directory in held or protected(workspace, directory): continue
+        if directory == current or directory in held: continue
         if directory.resolve() != directory: continue
         record = read(manifest)
         if record.get('attempt_id') != directory.name or record.get('status') not in ('succeeded','failed'): continue
@@ -314,27 +302,6 @@ def verified_inventory(root, digest):
 
 
 
-def verify_raster61():
-    """Verify both historical inventories, resolving retired bytes in place."""
-    shared=Path.home()/'.local/share/abc-company/fpga/evidence/nix'
-    old=shared/'raster-runtime-61-0995556';new=shared/'raster-runtime-61-e9393b9'
-    old_rows=verified_inventory(old,'7f393535893f2b37a5384b080d5af3fd06741047198634fbd4e28e18fb1c15c2')
-    new_rows=verified_inventory(new,'de1350a06df12835f5e256a83ab911926c7024bbebf0490298082948c0b102f1')
-    for row in new_rows.values():verified_row(new,row)
-    receipt=read(old/'retired-bulk.json')
-    if (receipt.get('status')!='complete' or receipt.get('schema')!=1 or receipt.get('source')!=str(old) or receipt.get('canonical')!=str(new)):
-        raise ValueError('invalid historical relocation receipt')
-    moved={}
-    for move in receipt['moves']:
-        row=move['source'];name=row['path'];dest=new_rows[move['canonical_path']]
-        if name in moved or old_rows.get(name)!=row or (row['bytes'],row['sha256'])!=(dest['bytes'],dest['sha256']):
-            raise ValueError('historical relocation identity differs')
-        if safe(old,name).exists():raise ValueError('retired historical path reappeared')
-        moved[name]=dest
-    for name,row in old_rows.items():
-        if name in moved:verified_row(new,moved[name])
-        else:verified_row(old,row)
-    return {'status':'verified','canonical_files':len(new_rows),'historical_files':len(old_rows),'relocated_files':len(moved),'canonical':str(new),'historical':str(old)}
 
 def retire_duplicates(source, canonical, source_rows, canonical_rows, receipt, *, check=lambda: None):
     """Retire exact redundant files, keeping original inventory and provenance.
@@ -431,7 +398,6 @@ def simulation_cache_plan(workspace, *, now=None, pressure=False):
             result.append(directory);continue
         if not ready.is_file() or ready.is_symlink() or not obj.is_dir() or obj.is_symlink():continue
         if not (obj/'Vtop').is_file() or (obj/'Vtop').is_symlink():continue
-        if protected(workspace,directory):continue
         age=now-datetime.fromtimestamp(ready.stat().st_mtime,timezone.utc)
         if pressure or age>=timedelta(days=load_policy()['ordinary_success_max_age_days']):result.append(directory)
     return result
@@ -495,33 +461,6 @@ def clean_retired(workspace, owner, *, pressure=False):
                 results.append({'path':str(directory),'receipt':result})
     return {'reclaimed':results,'held':skipped}
 
-def retire_raster61(workspace, owner):
-    """One-time retirement of verified #61 redundant bulk implementation data."""
-    shared = Path.home()/'.local/share/abc-company/fpga/evidence/nix'
-    old = shared/'raster-runtime-61-0995556'
-    new = shared/'raster-runtime-61-e9393b9'
-    retired = Path(read(old/'inventory.json')['source_workspace'])
-    with ownership(workspace, owner, maintenance=True):
-        retired_worktree(retired)
-        old_rows = verified_inventory(old,'7f393535893f2b37a5384b080d5af3fd06741047198634fbd4e28e18fb1c15c2')
-        new_rows = verified_inventory(new,'de1350a06df12835f5e256a83ab911926c7024bbebf0490298082948c0b102f1')
-        # Verify all canonical evidence, not only the selected bulk files.
-        for row in new_rows.values(): verified_row(new,row)
-        check = lambda: (read_capacity_owner(owner),retired_worktree(retired))
-        local = retired/'tools/fpgatool'
-        # Remove original worktree duplicates first; older protected copy is
-        # still intact. Then retire duplicate bulk data in the older archive.
-        first = retire_duplicates(local,new,new_rows,new_rows,new/'retired-worktree.json',check=check)
-        second = retire_duplicates(local,old,old_rows,old_rows,old/'retired-worktree.json',check=check)
-        third = retire_duplicates(old,new,old_rows,new_rows,old/'retired-bulk.json',check=check)
-        extra = local/'build/basys3/raster_engine_runtime_20261209_062237_b24c6470119149298b0a4e3483273f47'
-        extra_record = read(extra/'build-manifest.json')
-        if extra_record['status'] != 'succeeded' or not attempt_key(extra_record):
-            raise ValueError('extra raster attempt is not a reproducible success')
-        verified_row(extra,extra_record['bitstream'])
-        extra_rows = {str(extra.relative_to(local)/row['path']): dict(row,path=str(extra.relative_to(local)/row['path'])) for row in extra_record['artifacts']}
-        fourth = retire_duplicates(local,new,extra_rows,new_rows,new/'retired-extra-worktree.json',check=check)
-        return [first,second,third,fourth]
 
 
 def export_container_log(cid,log,*,limit=MARGIN//2,seconds=15):
@@ -605,180 +544,17 @@ def guest_maintenance(workspace, owner):
 
 
 
-def historical_release(root):
-    """Verify the canonical archive independently of its original checkout."""
-    from nix_execution import store_path
-    archive=root/'raster-runtime-61-e9393b9'
-    if not archive.exists():return {},set()
-    rows=verified_inventory(archive,'de1350a06df12835f5e256a83ab911926c7024bbebf0490298082948c0b102f1')
-    for row in rows.values():verified_row(archive,row)
-    inv=read(archive/'inventory.json')
-    original=Path(inv['original_build_manifest']);relative=original.relative_to(Path(inv['source_workspace'])/'tools/fpgatool')
-    graph=read(safe(archive,relative))['nix']['graph']
-    outputs={store_path(graph[stage]['output']) for stage in ('elaborate','map','route','accept','pack')}
-    # Only individually attested manifest paths may release these outputs.
-    released={str(original):outputs}
-    for name in ('retired-worktree.json','retired-extra-worktree.json'):
-        receipt=read(archive/name)
-        if receipt['status']!='complete' or receipt['canonical']!=str(archive) or receipt['source']!=str(Path(inv['source_workspace'])/'tools/fpgatool'):
-            raise ValueError('invalid historical worktree retirement')
-        for move in receipt['moves']:
-            src=move['source'];dest=rows[move['canonical_path']]
-            if (src['sha256'],src['bytes'])!=(dest['sha256'],dest['bytes']):raise ValueError('historical release mismatch')
-    return released,outputs
 
 
-def closure_holds(directory,record):
-    """Validate a complete Nix registration; no missing fields imply release."""
-    from nix_execution import store_path
-    if record.get('schema')!=1 or record.get('retention')!='protected' or record.get('cleanup')!='verified-absent':
-        raise ValueError('incomplete protected registration')
-    if record.get('attempt_id')!=directory.name:raise ValueError('protected attempt identity differs')
-    drv=store_path(record['derivation']);outputs={store_path(p) for p in record['outputs']}
-    if not drv.endswith('.drv') or not outputs or any(p.endswith('.drv') for p in outputs):raise ValueError('invalid protected outputs')
-    closure=directory/'closure.log'
-    if record['status']=='failed' and record.get('phase')=='build' and record.get('protected_root') is None and not record.get('root_paths') and not closure.exists():
-        # A known terminal pre-registration failure cannot claim a realized
-        # closure. Hold its declared outputs and derivation; the complete
-        # failure log and output probe must survive. Native reachability alone
-        # is not accepted for a partially registered successful result.
-        if not record.get('error') or not (directory/'build.log').is_file() or (directory/'build.log').is_symlink():raise ValueError('missing failed build diagnostics')
-        if set((directory/'outputs.log').read_text().splitlines())!=outputs:raise ValueError('failed output probe differs')
-        return outputs|{drv}
-    if record['status'] not in ('passed','failed') or record.get('protected_root')!='/nix/var/nix/gcroots/abc-company/'+directory.name or closure.is_symlink() or sha(closure)!=record['closure_sha256']:
-        raise ValueError('incomplete protected registration')
-    data=read(closure);paths={store_path(p) for p in data}
-    if paths!=set(record['closure_paths']) or set(record['root_paths'])!=outputs|{drv} or not outputs|{drv}<=paths:raise ValueError('inconsistent protected closure')
-    for info in data.values():
-        if not isinstance(info,dict) or not info.get('narHash') or type(info.get('narSize')) is not int or info['narSize']<=0 or not set(info['references'])<=paths:raise ValueError('incomplete protected closure references')
-    return paths
 
 
-def store_references(value):
-    """Conservatively retain every explicit store identity in an evidence record."""
-    from nix_execution import store_path
-    if isinstance(value,dict):
-        return set().union(*(store_references(k)|store_references(v) for k,v in value.items()))
-    if isinstance(value,list):return set().union(*(store_references(v) for v in value))
-    if isinstance(value,str):
-        return {store_path(p) for p in re.findall(r'/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+',value)}
-    return set()
 
 
-def legacy_archive_holds(directory):
-    """Explicit reviewed historical formats; validate bytes before extracting holds."""
-    anchors={
-      'strict-additive-68-29b26a86f07a408bb40243dac3ac0d25':{'execution.json':'48cf8002f2582a0c8422a3c952b2099a0a7a9da2989ec2ee426dc8b9c6c98449','fresh-audit.json':'aafc38a80bbf357adc1020224947cd9159cc9d5287ccdc65ba005f0e7a6cc779'},
-      'strict-additive-68-f5f381192a814aaa93af05e82c252479':{'execution.json':'9eb86e9a8a412a2ad59922fe673ccfbef2bd9a612a85807faaefab5824d37b5e','fresh-audit.json':'aafc38a80bbf357adc1020224947cd9159cc9d5287ccdc65ba005f0e7a6cc779'},
-      'strict-additive-68-50c2b3e458274c7ebc1d8126ffcdec4a':{'inventory.json':'991c875bec281520e7df33a473aac97c6ebd188fc60fc24786dada402bfb11b0'},
-      'task66-input-1defb6b43c7d4a6e906a417b841030fa':{'import.log':'80db10c3085174b562f40d85ea83284c8a6a2d33db4d03e8cea44ac6c318e530','inputs.nar':'4531edae593af66bbf227eae1add9df9d53b145b5b31f1a9e7363fc31ebee5a4'},
-      'task66-r1-input-5a0e84f1df034036b6f29c9fe669a947':{'import.log':'b3047de48090f671bde8113c716a6c9c129013aca83b35c4da5b7d25c2191f95','inputs.nar':'f14fe436c219c89e65593b8a43fe0524ea7d215ff04959d2a7802c4f6db352a9'},
-      'vivado-nix-63-4b83177':{'retention.json':'6985a5d15e3cc570d06616fc5c9717bc55fb70f8240a21e0b2582f889b0006d6'},
-    }
-    if directory.name not in anchors:raise ValueError('unmigrated protected evidence format')
-    files=anchors[directory.name];held=set()
-    for name,digest in files.items():
-        path=safe(directory,name)
-        if sha(path)!=digest:raise ValueError('legacy evidence identity differs')
-    if 'inventory.json' in files:
-        rows=read(directory/'inventory.json')
-        for name,row in rows.items():verified_row(directory,dict(row,path=name))
-        expected=set(rows)|set(files)
-    elif 'retention.json' in files:
-        rows=read(directory/'retention.json')['files']
-        for row in rows:verified_row(directory,row)
-        expected={r['path'] for r in rows}|set(files)
-    else:expected=set(files)
-    actual={str(p.relative_to(directory)) for p in directory.rglob('*') if p.is_file() or p.is_symlink()}
-    if actual!=expected:raise ValueError('legacy evidence inventory differs')
-    for name in expected:
-        path=safe(directory,name)
-        if path.suffix=='.json':held.update(store_references(read(path)))
-        elif path.name=='import.log':held.update(store_references(path.read_text()))
-    return held
 
 
-def protected_inventory(root):
-    """Fail closed on unknown evidence, including directories without manifests."""
-    if root.resolve()!=root:raise ValueError('unsafe protected evidence namespace')
-    held=set();releases={};historical=set()
-    if not root.exists():return held,releases,historical
-    # Known legacy archives have explicit identity verification, not a name
-    # prefix exception. Unknown formats require review, not implicit release.
-    for directory in sorted(root.iterdir()):
-        try:
-            if directory.resolve()!=directory or not directory.is_dir():raise ValueError('unsafe evidence entry')
-            if re.fullmatch(r'[0-9a-f]{32}',directory.name):
-                held.update(closure_holds(directory,read(directory/'attempt.json')))
-            elif directory.name=='raster-runtime-61-e9393b9':
-                releases,historical=historical_release(root)
-                inv=read(directory/'inventory.json')
-                for row in inv['files']:
-                    if row['path'].endswith(('build-manifest.json','qualification.json','attempt.json','closure.log')):
-                        held.update(store_references(read(safe(directory,row['path'])))-historical)
-            elif directory.name=='raster-runtime-61-0995556':
-                verify_raster61()
-                inv=read(directory/'inventory.json')
-                canonical=root/'raster-runtime-61-e9393b9'
-                _,released_paths=historical_release(root)
-                for row in inv['files']:
-                    if row['path'].endswith(('build-manifest.json','qualification.json','attempt.json','closure.log')):
-                        held.update(store_references(read(safe(directory,row['path'])))-released_paths)
-            else:
-                # Other historical formats must be explicitly migrated. Do
-                # not treat absent closure/root records as an empty hold set.
-                held.update(legacy_archive_holds(directory))
-        except (OSError,KeyError,TypeError,ValueError) as exc:
-            raise ValueError(f'protected evidence unresolved: {directory}: {exc}') from exc
-    return held,releases,historical
-
-def ordinary_released_graph(directory):
-    """Derive release from a completed, identity-bound compaction receipt.
-
-    Keep exact output and diagnostic identities even when Nix objects expire.
-    This does not release the source, prepare or timing database inputs.
-    """
-    from nix_execution import store_path
-    manifest=directory/'build-manifest.json'; receipt=directory/'reclamation.json'
-    if not receipt.is_file() or receipt.is_symlink():return set()
-    record=read(manifest); state=read(receipt)
-    if (state.get('schema') not in (1,2,3) or state.get('status')!='complete' or state.get('manifest_sha256')!=sha(manifest) or not attempt_key(record) or record.get('status')!='succeeded' or record.get('qualification',{}).get('physical')!='not-run'):
-        return set()
-    rows=compact_rows(record,state['schema'])
-    if state.get('removed')!=rows or not rows:return set()
-    for row in rows:
-        if safe(directory,row['path']).exists():raise ValueError('compacted output reappeared')
-    for row in record['artifacts']:
-        if row not in rows:verified_row(directory,row)
-    verified_row(directory,record['bitstream'])
-    graph=record.get('nix',{}).get('graph',{})
-    return {store_path(graph[stage]['output']) for stage in ('elaborate','map','route','accept','pack') if stage in graph}
 
 
-def direct_execution_inventory(workspace,eligible,*,pressure=False,now=None):
-    from nix_execution import store_path
-    now=now or datetime.now(timezone.utc);held=set();released=set()
-    base=workspace/BUILD/'nix-attempts'
-    if base.resolve()!=base:raise ValueError('unsafe direct Nix attempt namespace')
-    for directory in sorted(base.iterdir()) if base.exists() else ():
-        if not directory.is_dir() or directory.resolve()!=directory:raise ValueError('unsafe direct Nix attempt')
-        record=read(directory/'attempt.json')
-        if record.get('workspace')!=str(workspace) or record.get('retention')!='ordinary' or record.get('attempt_id')!=directory.name:raise ValueError('direct Nix execution identity differs')
-        refs=store_references(record);closure=directory/'closure.log'
-        if record.get('status')=='passed':
-            if record.get('cleanup')!='verified-absent' or closure.is_symlink() or sha(closure)!=record['closure_sha256']:raise ValueError('incomplete ordinary closure')
-            data=read(closure);paths={store_path(p) for p in data};outputs={store_path(p) for p in record['outputs']}
-            if paths!=set(record['closure_paths']) or not outputs|{record['derivation']}<=paths:raise ValueError('incomplete ordinary execution receipt')
-            for info in data.values():
-                if not isinstance(info,dict) or not info.get('narHash') or type(info.get('narSize')) is not int or info['narSize']<=0 or not set(info['references'])<=paths:raise ValueError('incomplete direct execution closure references')
-            refs|=paths
-            expired=now-datetime.fromtimestamp((directory/'attempt.json').stat().st_mtime,timezone.utc)>=timedelta(days=load_policy()['ordinary_success_max_age_days'])
-            if eligible and (pressure or expired):
-                # Only the explicit realized output(s), never dependencies or
-                # derivations. Native liveness and other consumers still win.
-                released.update(outputs);refs-=outputs
-        held.update(refs)
-    return held,released
+
 
 def store_candidates(released, dead, held):
     # Nix itself enforces reachability again during deletion. Never expand a
@@ -786,35 +562,36 @@ def store_candidates(released, dead, held):
     return sorted(set(released)&set(dead)-set(held))
 
 
-def worktree_store_inventory(workspace,historical_refs,*,pressure=False):
+
+
+def reproducible_stage_outputs(workspace):
+    """Identify generated stages of committed-source named builds.
+
+    Missing historical records do not veto reclamation of unrelated cache.
+    Source, toolchain, database and private-input paths are not candidates.
+    This inventory does not authorize deleting a live Nix object.
+    """
     from nix_execution import store_path
-    held=set();released=set()
-    holds=qualification_holds(workspace)
+    outputs = set()
     for other in worktrees(workspace):
-        eligible=(other==workspace)
-        if not eligible:
-            try: retired_worktree(other);eligible=True
-            except (ValueError,OSError,subprocess.SubprocessError):pass
-        direct_held,direct_released=direct_execution_inventory(other,eligible,pressure=pressure)
-        held.update(direct_held);released.update(direct_released)
         for manifest in (other/BUILD/'basys3').glob('*/build-manifest.json'):
-            graph=read(manifest).get('nix',{}).get('graph',{})
-            released_here=historical_refs.get(str(manifest),set()) if eligible and manifest.parent not in holds else set()
-            if released_here:
-                archive=Path.home()/'.local/share/abc-company/fpga/evidence/nix/raster-runtime-61-e9393b9'
-                inv=read(archive/'inventory.json')
-                original=Path(inv['original_build_manifest'])
-                if manifest!=original or sha(manifest)!=sha(safe(archive,original.relative_to(Path(inv['source_workspace'])/'tools/fpgatool'))):
-                    raise ValueError('historical release manifest identity changed')
-            if eligible and manifest.parent not in holds and not protected(other,manifest.parent):
-                released_here=released_here|ordinary_released_graph(manifest.parent)
-                released.update(released_here)
-            held.update(store_references(graph)-released_here)
-            for row in graph.values():
-                if isinstance(row,dict) and 'output' in row:
-                    output=store_path(row['output'])
-                    if output not in released_here:held.add(output)
-    return held,released
+            try:
+                record = read(manifest)
+                source = record['source']
+                if source.get('dirty') is not False or not source.get('commit'):
+                    continue
+                if record.get('status') not in ('succeeded', 'failed'):
+                    continue
+                subprocess.run(['git', '-C', str(other), 'cat-file', '-e', source['commit']+'^{commit}'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                graph = record['nix']['graph']
+                for stage in ('elaborate', 'map', 'route', 'accept', 'pack'):
+                    if stage in graph:
+                        output = store_path(graph[stage]['output'])
+                        if not output.endswith('.drv'):
+                            outputs.add(output)
+            except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+                continue
+    return outputs
 
 
 def native_store_reclaim(workspace,owner,*,pressure=False):
@@ -825,18 +602,20 @@ def native_store_reclaim(workspace,owner,*,pressure=False):
         if podman_json('ps','--format','json'):
             raise ValueError('running containers prevent native reclamation')
         image,_ = provisioned_store()
-        root=Path.home()/'.local/share/abc-company/fpga/evidence/nix'
-        held, historical_refs, released=protected_inventory(root)
-        graph_holds,graph_releases=worktree_store_inventory(workspace,historical_refs,pressure=pressure)
-        held.update(graph_holds);released.update(graph_releases)
+        # Qualification manifests are provenance, not GC roots. Collect
+        # generated stage identities without requiring archival retirement
+        # receipts. Actual roots and Nix's native liveness remain authoritative.
+        released = reproducible_stage_outputs(workspace)
+        held = set()
         audit=capacity_lease_path().parent/'reclamation';audit.mkdir(exist_ok=True)
         attempt=audit/('store-'+uuid.uuid4().hex);attempt.mkdir()
         _,backing=podman_storage()
-        if backing.stat().st_dev!=Path.home().stat().st_dev:
-            raise ValueError('backing not on measured host volume')
         before=free();allocated=backing.stat().st_blocks*512
+        backing_before=shutil.disk_usage(backing).free
         def check():
             read_capacity_owner(owner);guard()
+            if shutil.disk_usage(backing).free < load_policy()['minimum_host_free_bytes'] + MARGIN:
+                raise ValueError('insufficient actual backing-volume free space for maintenance')
         def run(phase,*args):
             execute_container('abc-'+attempt.name+'-'+phase,image,attempt,phase,check,120,*args)
         run('dead','nix-store','--gc','--print-dead')
@@ -845,12 +624,39 @@ def native_store_reclaim(workspace,owner,*,pressure=False):
             if line.startswith('/nix/store/'):
                 dead.add(store_path(line))
         candidates=store_candidates(released,dead,held)
-        result={'schema':1,'status':'pending','released':sorted(released),'selected':candidates,'held':sorted(set(released)&held),'host_available_before':before,'backing_before':allocated}
+        result={'schema':1,'status':'pending','released':sorted(released),'selected':candidates,'held':sorted(set(released)&held),'host_available_before':before,'backing_before':allocated,'backing_volume_available_before':backing_before}
         atomic(attempt/'reclamation.json',result)
         if candidates:
             # No ignore-liveness, no broad GC. An unselected referrer causes
             # Nix to refuse deletion; retain the audit for recovery.
-            run('delete','nix-store','--delete',*candidates)
+            # A dead path can still have a dead referrer outside the selected
+            # generated-stage set. Let Nix identify the complete referrer
+            # closure and skip any candidate that would require expanding our
+            # deletion scope. Never override native reachability.
+            script = """set -eu
+selected=$(printf '%s\n' "$@")
+for path do
+    refs=$(nix-store --query --referrers-closure "$path")
+    eligible=true
+    for ref in $refs; do
+        if ! printf '%s\n' "$selected" | grep -Fxq -- "$ref"; then
+            eligible=false
+            break
+        fi
+    done
+    if "$eligible"; then printf '%s\n' "$path"; fi
+done
+"""
+            run('eligible','sh','-ec',script,'eligible',*candidates)
+            eligible = sorted({store_path(line) for line in (attempt/'eligible.log').read_text().splitlines() if line})
+            if not set(eligible) <= set(candidates):
+                raise ValueError('native referrer selection exceeds generated cache scope')
+            result['skipped_referrers'] = sorted(set(candidates)-set(eligible))
+            candidates = eligible
+            result['selected'] = candidates
+            atomic(attempt/'reclamation.json',result)
+            if candidates:
+                run('delete','nix-store','--delete',*candidates)
         run('remaining','nix-store','--gc','--print-dead')
         remaining=set((attempt/'remaining.log').read_text().splitlines())
         if set(candidates)&remaining: raise ValueError('selected paths remain after Nix deletion')
@@ -859,6 +665,8 @@ def native_store_reclaim(workspace,owner,*,pressure=False):
         machine('sync',timeout=60)
         result.update(status='complete',host_available_after=free(),backing_after=backing.stat().st_blocks*512)
         result['actual_host_free_delta']=result['host_available_after']-before
+        result['backing_volume_available_after']=shutil.disk_usage(backing).free
+        result['actual_backing_volume_free_delta']=result['backing_volume_available_after']-backing_before
         atomic(attempt/'reclamation.json',result)
         return result
 
@@ -912,8 +720,7 @@ def preflight(workspace,owner,peak):
     if free()-peak>=floor:
         try:
             result.append(clean_retired(workspace,digest,pressure=False))
-            held,released=worktree_store_inventory(workspace,{},pressure=False)
-            if released-held:
+            if reproducible_stage_outputs(workspace):
                 result.append(native_store_reclaim(workspace,digest,pressure=False))
         except (ValueError,OSError,subprocess.SubprocessError) as exc:
             require_no_unresolved_nix()
@@ -984,9 +791,7 @@ def configure_parser(parser):
         ('retired', 'Reclaim released outputs from clean, merged Yardmaster worktrees.'),
         ('guest', 'Clean verified exited project containers and discard guest free space.'),
         ('roots', 'Retire verified duplicate Nix GC root sets.'),
-        ('store', 'Delete explicitly released, dead Nix store paths.'),
-        ('verify-raster61', 'Verify protected evidence for the historical raster task 61.'),
-        ('retire-raster61', 'Retire released historical raster task 61 outputs.'),
+        ('store', 'Reclaim dead reproducible Nix build stages.'),
     ):
         child = actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
         child.add_argument('--capacity-owner-sha256', required=True, metavar='SHA256', help='shared capacity lease owner digest')
@@ -1001,8 +806,6 @@ def run_cli(args, parser):
     try:
         if args.action == 'admit':
             result={'capacity_owner_sha256':admit(ROOT,args.capacity_owner_sha256,args.peak_bytes)}
-        elif args.action == 'verify-raster61':
-            with ownership(ROOT,args.capacity_owner_sha256):result=verify_raster61()
         elif args.action == 'roots':
             result=retire_duplicate_roots(ROOT,args.capacity_owner_sha256)
         elif args.action == 'retired':
@@ -1013,8 +816,6 @@ def run_cli(args, parser):
             result = preflight(ROOT,args.capacity_owner_sha256,args.peak_bytes)
         elif args.action == 'guest':
             result = guest_maintenance(ROOT,args.capacity_owner_sha256)
-        elif args.action == 'retire-raster61':
-            result = retire_raster61(ROOT,args.capacity_owner_sha256)
         elif args.action == 'plan':
             with ownership(ROOT,args.capacity_owner_sha256):
                 result = [str(p) for p in plan(ROOT,pressure=args.pressure)]

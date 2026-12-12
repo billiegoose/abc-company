@@ -30,7 +30,7 @@ PYTHON
 ```
 
 Keep the original image until a fresh rebuild matches and the result is
-recorded under the [FPGA artifact retention policy](fpga-artifact-retention.md).
+recorded under the [FPGA storage policy](../../tools/fpgatool/docs/storage-retention.md).
 After the applicable hash check, use `./fpga load <bitstream> --board basys3`
 for volatile configuration.
 
