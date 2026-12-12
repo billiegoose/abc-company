@@ -6,6 +6,7 @@ an integration contract, not a replacement for the operating procedure.
 """
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 import fcntl
 import hashlib
@@ -15,6 +16,7 @@ import re
 import shutil
 
 CONFIG = Path(__file__).with_name("storage-policy.json")
+_scratch = ContextVar('capacity_scratch', default=None)
 
 
 def load_policy():
@@ -108,6 +110,15 @@ class BuildReservation:
     @contextmanager
     def lock_scratch(self):
         """Hold the shared scratch lock and hand its descriptor to writers."""
+        require_no_unresolved_nix()
+        read_capacity_owner(self.owner_sha256)
+        held = _scratch.get()
+        if held is not None:
+            owner, descriptor = held
+            if owner != self.owner_sha256:
+                raise ValueError('nested scratch uses a different capacity owner')
+            yield descriptor
+            return
         # Keep a stable inode beside the lease so releasing or recreating the
         # lease directory cannot give a second compressor a different lock.
         path = capacity_lease_path().with_suffix('.scratch.lock')
@@ -118,15 +129,28 @@ class BuildReservation:
                 raise ValueError('another build is using the shared compression scratch') from exc
             require_no_unresolved_nix()
             read_capacity_owner(self.owner_sha256)
-            yield lock.fileno()
+            token = _scratch.set((self.owner_sha256, lock.fileno()))
+            try:
+                yield lock.fileno()
+            finally:
+                _scratch.reset(token)
 
     def check_scratch(self, directory, required):
-        read_capacity_owner(self.owner_sha256)
+        content, _ = read_capacity_owner(self.owner_sha256)
         home = Path.home()
-        if directory.stat().st_dev != home.stat().st_dev:
-            raise ValueError('no admitted scratch budget for the build volume')
         available = shutil.disk_usage(home).free
         growth = max(0, self.host_available_bytes - available)
+        if directory.stat().st_dev != home.stat().st_dev:
+            record = json.loads(content)
+            baseline = record.get('external_available_bytes')
+            if (record.get('accounting_complete') is not True or
+                    record.get('podman_includes_guest_nix') is not True or
+                    record.get('podman_backing_path') != str(directory) or
+                    type(baseline) is not int or baseline < 0):
+                raise ValueError('no admitted scratch budget for the build volume')
+            external = shutil.disk_usage(directory).free
+            growth += max(0, baseline - external)
+            available = min(available, external)
         if growth + required > self.peak_bytes or available - required < self.minimum_free_bytes:
             raise ValueError(f'needs {required} bytes of reserved scratch space')
 

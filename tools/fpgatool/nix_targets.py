@@ -599,29 +599,27 @@ def _build(tool, args):
             admission = (active_admission(workspace) if current_guard() is not None else
                          Admission(workspace, getattr(args, 'capacity_owner_sha256', None), getattr(args, 'peak_bytes', None)))
             admission.begin()
-            if current_guard() is not None:
-                from nix_developer import start_machine, evaluate
-                with admission.reservation.lock_scratch():
-                    start_machine(admission, directory)
-                    import nix_execution as nx
-                    nx.verify_machine_connection()
-                    if nx.podman_json('ps', '--format', 'json'):
-                        raise ValueError('running containers prevent exclusive build execution')
-                    # Materialize the selected derivation for bounded transfer to Linux.
-                    prefix = recipe.id.replace('/', '--')
-                    attr = prefix + ('--bitstream' if recipe.id in MACHINE_TARGETS else '')
-                    _, drv = evaluate(workspace, f'.#packages.x86_64-linux.{attr}', directory, admission)
-                    system, rows = graph(workspace, recipe.id)
-                    if rows['pack']['drv'] != drv:
-                        raise RecipeError('materialized derivation differs from target graph')
-                    if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
-                        # Separate directory: evaluation logs must never overwrite pack evidence.
-                        proof = directory/'behavior-evaluation'; proof.mkdir()
-                        _, proof_drv = evaluate(workspace, behavior_installable(system, recipe.id), proof, admission)
-                        if behavior_graph(workspace, system, recipe.id)['drv'] != proof_drv:
-                            raise RecipeError('materialized behavioral derivation differs')
-                    return admission, (system, rows)
-            return admission, graph(workspace, recipe.id)
+            from nix_developer import start_machine, evaluate
+            with admission.reservation.lock_scratch():
+                start_machine(admission, directory)
+                import nix_execution as nx
+                nx.verify_machine_connection()
+                if nx.podman_json('ps', '--format', 'json'):
+                    raise ValueError('running containers prevent exclusive build execution')
+                # Materialize the selected derivation for bounded transfer to Linux.
+                prefix = recipe.id.replace('/', '--')
+                attr = prefix + ('--bitstream' if recipe.id in MACHINE_TARGETS else '')
+                _, drv = evaluate(workspace, f'.#packages.x86_64-linux.{attr}', directory, admission)
+                system, rows = graph(workspace, recipe.id)
+                if rows['pack']['drv'] != drv:
+                    raise RecipeError('materialized derivation differs from target graph')
+                if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
+                    # Separate directory: evaluation logs must never overwrite pack evidence.
+                    proof = directory/'behavior-evaluation'; proof.mkdir()
+                    _, proof_drv = evaluate(workspace, behavior_installable(system, recipe.id), proof, admission)
+                    if behavior_graph(workspace, system, recipe.id)['drv'] != proof_drv:
+                        raise RecipeError('materialized behavioral derivation differs')
+                return admission, (system, rows)
         admission, (system, rows) = attempt.stage('nix-evaluate', evaluate)
         raw = projections[recipe.id]
         attempt.data['nix'] = {'system': system, 'graph': rows, 'projection': raw, 'projection_sha256': digest(raw)}
@@ -630,9 +628,8 @@ def _build(tool, args):
             attempt.data['nix']['machine'] = machine
             attempt.data['nix']['machine_sha256'] = digest(machine)
         attempt.write()
-        from build_guard import current_guard
         from nix_developer import prepare_transfer
-        transfer = {'prepare': prepare_transfer, 'live_logs': True} if current_guard() is not None else {}
+        transfer = {'prepare': prepare_transfer, 'live_logs': True}
         execution = attempt.stage('nix-realize', lambda: run_build(workspace, admission.reservation.owner_sha256,
                                   rows['pack']['drv'], admission.peak, admission=admission,
                                   **transfer, **({'profile': 'raster', 'seconds': 3600} if recipe.id == RASTER else {})))
@@ -680,6 +677,7 @@ def _build(tool, args):
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
     from storage_reclaim import completion
+    from build_guard import current_guard
     if current_guard() is None:
         completion(workspace, admission.reservation.owner_sha256, directory)
     print(f'Built {result}', flush=True)

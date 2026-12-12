@@ -36,7 +36,7 @@ class QualificationTests(unittest.TestCase):
         self.no_uart = patch.object(p, 'uart_echo', side_effect=AssertionError('unexpected UART')).start()
         patch.object(checks,'capture_metrics',return_value=dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=10)).start()
 
-    def check(self, tool, recipe, name, directory):
+    def check(self, tool, recipe, name, directory, **context):
         log = directory/(name+'.log')
         log.write_text('Ran 1 test in 0.01s\nOK\n')
         return {'kind': 'native', 'tests': 1, 'log': file_identity(log, directory)}
@@ -83,7 +83,7 @@ class QualificationTests(unittest.TestCase):
 
     def test_failed_behavior_does_not_stop_remaining_checks(self):
         attempts = []
-        def run(t, r, name, directory):
+        def run(t, r, name, directory, **context):
             attempts.append(name)
             if len(attempts) == 1:
                 raise ValueError('first failed')
@@ -93,6 +93,15 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(attempts, list(self.raster.qualification.checks))
         self.assertEqual(data['behavioral']['status'], 'failed')
         self.assertEqual([r['status'] for r in data['behavioral']['checks'].values()], ['failed', 'passed', 'passed'])
+
+    def test_raster_exact_hdl_receives_the_selected_capacity_lease(self):
+        owner = 'a'*64
+        with patch.object(q.targets, 'build_target', side_effect=ValueError('mock build')):
+            with patch.object(q, 'run_check', side_effect=self.check) as runner:
+                _, result = q.qualify_one(tool, self.raster, capacity_owner_sha256=owner)
+        self.assertEqual(result['behavioral']['status'], 'passed')
+        exact = next(call for call in runner.call_args_list if call.args[2] == 'raster-runtime-exact-hdl')
+        self.assertEqual(exact.kwargs['capacity_owner_sha256'], owner)
 
     def test_empty_board_check_is_not_applicable(self):
         owner = 'a'*64
