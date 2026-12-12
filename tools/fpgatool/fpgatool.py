@@ -738,7 +738,7 @@ def parser() -> argparse.ArgumentParser:
 
     def engine(child):
         child.add_argument('--engine', choices=('legacy', 'nix'), default='legacy',
-                           help='named-target implementation engine (default: legacy)')
+                           help='compatibility engine spelling; builds use Nix (default: legacy)')
 
     def capacity(child):
         child.add_argument('--capacity-owner-sha256', metavar='SHA256', help='optional compatibility override for explicit maintenance leases')
@@ -906,7 +906,7 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
         if args.engine == 'nix' and args.target and args.backend is not None:
             p.error('the Nix target owns its backend; omit --backend')
         if args.peak_bytes is not None and not (args.engine == 'nix' and args.target and args.capacity_owner_sha256):
-            p.error('--peak-bytes is only supported with an explicit legacy capacity lease')
+            p.error('--peak-bytes is only supported with an explicit capacity lease')
         if args.capacity_owner_sha256 is not None and not args.target:
             p.error('--capacity-owner-sha256 requires --target')
         if args.target is not None and args.comb:
