@@ -677,6 +677,7 @@ def _build(tool, args):
         raise tool.FPGAToolError(f'{exc}; see {attempt.path}') from exc
     attempt.finish()
     from storage_reclaim import completion
+    from build_guard import current_guard
     if current_guard() is None:
         completion(workspace, admission.reservation.owner_sha256, directory)
     print(f'Built {result}', flush=True)
