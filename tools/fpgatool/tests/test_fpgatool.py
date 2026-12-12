@@ -2,7 +2,6 @@ from pathlib import Path
 import argparse
 import contextlib
 import io
-import importlib.util
 import json
 import subprocess
 import tempfile
@@ -10,10 +9,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("fpgatool", ROOT / "fpgatool.py")
-fpgatool = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-SPEC.loader.exec_module(fpgatool)
+import fpgatool
 
 
 class FPGAToolTests(unittest.TestCase):
@@ -175,44 +171,9 @@ class FPGAToolTests(unittest.TestCase):
             with self.assertRaisesRegex(fpgatool.FPGAToolError, "use load or program"):
                 fpgatool.cmd_build(args)
 
-    def test_legacy_build_excludes_another_attempt_during_compression(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            source = root/"blink.py"
-            source.touch()
-            args = argparse.Namespace(source=str(source), board="basys3")
-            board = fpgatool.board_config(args.board)
-            build_root = root/"build"
-            out_dir = build_root/"basys3/blink"
-            top = out_dir/"pipelinec/top"
-            netlist = top/"top.json"
-
-            def implement(*_args, **_kwargs):
-                top.mkdir(parents=True)
-                netlist.write_bytes(b"first attempt")
-                (top/"top.bit").write_bytes(b"bitstream")
-
-            def compress(directory, reservation):
-                self.assertEqual(directory, out_dir)
-                self.assertIs(reservation, mock.sentinel.reservation)
-                with self.assertRaisesRegex(fpgatool.FPGAToolError, "another build owns"):
-                    fpgatool.cmd_build(args)
-                self.assertEqual(netlist.read_bytes(), b"first attempt")
-
-            with (mock.patch.object(fpgatool, "ROOT", root),
-                  mock.patch.object(fpgatool, "BUILD_ROOT", build_root),
-                  mock.patch.object(fpgatool, "board_config", return_value=board),
-                  mock.patch.object(fpgatool, "podman_base", return_value=["podman"]),
-                  mock.patch.object(fpgatool, "ensure_podman"),
-                  mock.patch.object(fpgatool, "ensure_nix_volume"),
-                  mock.patch.object(fpgatool, "ensure_pipelinec", return_value=root),
-                  mock.patch.object(fpgatool, "validate_final_timing"),
-                  mock.patch.object(fpgatool, "run", side_effect=implement) as run,
-                  mock.patch("netlist_compression.capture_reservation", return_value=mock.sentinel.reservation),
-                  mock.patch("netlist_compression.compress_retained_netlists", side_effect=compress)):
-                result = fpgatool.cmd_build(args)
-            run.assert_called_once()
-            self.assertEqual(result.read_bytes(), b"bitstream")
+    def test_raw_compiler_build_path_is_removed(self):
+        self.assertFalse(hasattr(fpgatool, 'build_legacy_locked'))
+        self.assertNotIn('build-pipelinec.sh', (ROOT/'fpgatool.py').read_text())
 
     def test_run_rejects_bitstream_input(self):
         bitstream = ROOT / "build" / "basys3" / "blink" / "blink.bit"
@@ -544,13 +505,10 @@ class FPGAToolTests(unittest.TestCase):
         source = (ROOT / "fpgatool.py").read_text()
         self.assertEqual(
             source.count('"develop", "path:/workspace/toolchain",'),
-            2,
+            1,
         )
         self.assertNotIn('"develop", "/workspace/toolchain",', source)
-        self.assertIn(
-            '"--command", "bash", "/workspace/toolchain/build-pipelinec.sh",',
-            source,
-        )
+        self.assertNotIn('build-pipelinec.sh', source)
 
     def test_flash_example_matrix_covers_spi_dspi_and_qspi(self):
         examples = ROOT / "examples"

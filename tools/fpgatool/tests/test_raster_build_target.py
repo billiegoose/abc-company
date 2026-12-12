@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def test_target_requires_qualified_board(self):
         with mock.patch.object(fpgatool, 'run') as run:
-            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'basys3 only'):
+            with self.assertRaisesRegex(fpgatool.FPGAToolError, 'recipe requires basys3'):
                 targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='other'))
             run.assert_not_called()
 
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
         changed = replace(recipe, preparation=replace(recipe.preparation, script=ROOT/'examples/blink.py'))
         with mock.patch.object(targets, 'discover_recipes', return_value=replace(registry, recipes=(changed,))), mock.patch.object(fpgatool, 'run') as run:
             with self.assertRaisesRegex(fpgatool.FPGAToolError, 'not the reviewed entry point'):
-                targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
+                targets.build_legacy_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
             run.assert_not_called()
 
     def test_symlinked_output_directory_is_rejected_before_preparation(self):
@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory() as tmp:
             (build/'raster-engine-source').symlink_to(root/'outside', target_is_directory=True)
             with mock.patch.object(fpgatool, 'BUILD_ROOT', build), mock.patch.object(fpgatool, 'run') as run:
                 with self.assertRaisesRegex(fpgatool.FPGAToolError, 'unsafe or preexisting'):
-                    targets.build_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
+                    targets.build_legacy_target(fpgatool, argparse.Namespace(target='raster-engine', board='basys3'))
                 run.assert_not_called()
 
     def test_target_owns_seed_buffering_and_unique_attempts(self):
@@ -141,8 +141,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 build_root = fpgatool.BUILD_ROOT
                 with mock.patch.object(fpgatool, 'run', side_effect=prepare) as run, mock.patch.object(implementation, 'run_generic_named', side_effect=implement) as impl:
                     args = argparse.Namespace(target='raster-engine', board='basys3')
-                    first = targets.build_target(fpgatool, args)
-                    second = targets.build_target(fpgatool, args)
+                    first = targets.build_legacy_target(fpgatool, args)
+                    second = targets.build_legacy_target(fpgatool, args)
                     self.assertNotEqual(first, second)
                     self.assertTrue(first.is_file() and second.is_file())
                     self.assertEqual(run.call_count, 2)

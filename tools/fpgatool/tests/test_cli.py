@@ -87,7 +87,9 @@ class CommandLineTests(unittest.TestCase):
             for argv in (
                 ('build', 'blink.py', '--target', 'blink'),
                 ('build', '--target', 'blink', '--comb'),
-                ('build', 'blink.py', '--engine', 'nix'),
+                ('build', '--target', 'blink', '--recipe', 'experiment.nix'),
+                ('build-prod', 'probe.py', '--recipe', 'experiment.nix'),
+                ('build', 'probe.py', '--stage', 'map'),
                 ('build', '--target', 'blink', '--engine', 'nix', '--backend', 'openxc7'),
                 ('build', '--target', 'blink', '--peak-bytes', '100'),
                 ('build', 'blink.py', '--capacity-owner-sha256', 'owner'),
@@ -107,6 +109,8 @@ class CommandLineTests(unittest.TestCase):
             self.assertTrue(args.comb)
             self.assertEqual(args.source, 'blink.py')
             self.assertEqual(args.board, fpgatool.DEFAULT_BOARD)
+        args = self.parse('build', 'probe.py', '--recipe', 'experiment.nix', '--stage', 'map', '--profile', 'raster', '--seconds', '1800')
+        self.assertEqual((args.stage, args.profile, args.seconds), ('map', 'raster', 1800))
         self.assertEqual(self.parse('doctor').source, str(fpgatool.DEFAULT_SOURCE))
         self.assertEqual(self.parse('sim', 'blink.py').uart_baud, 115200)
         self.assertEqual(self.parse('program-data', 'data.bin').reload_timeout, 3)

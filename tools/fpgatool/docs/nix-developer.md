@@ -12,9 +12,9 @@ Edit a tracked input and repeat the command. Nix evaluates the current tracked
 Git snapshot, not HEAD, including staged additions and dirty modifications.
 Untracked files are excluded; use `git add` for a new source input. The command
 uses system Python 3 on this path; no per-worktree virtual environment is needed.
-The existing `fpga build SOURCE` and `fpga build --target ID` syntax continues
-to dispatch to the original build implementation. `fpga build-prod` explicitly
-selects that implementation, with its existing arguments, defaults and checks.
+Registered `fpga build SOURCE` and `fpga build --target ID` commands select
+canonical Nix recipes. Unregistered sources use an [explicit development module](nix-development-recipes.md).
+`fpga build-prod` selects clean named or registered-source releases.
 For example, the clean named Nix release form is:
 
 ```sh

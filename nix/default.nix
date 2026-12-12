@@ -31,6 +31,11 @@ in {
   fpgaMachineArtifacts.additiveFixture = builtins.mapAttrs (prefix: plan:
     lib.generateMachine { inherit plan; top = nixpkgs.lib.toLower prefix; }
   ) (import ./machines { inherit (nixpkgs) lib; }).additiveFixture;
+  fpgaDevelopment = forSystems (system: import ./packages/development.nix {
+    inherit lib toolchain system;
+    packages = packagesFor system;
+    pkgs = import nixpkgs { inherit system; };
+  });
   fpgaSimulation = forSystems (system: import ./packages/simulation.nix {
     inherit toolchain system;
     packages = packagesFor system;
