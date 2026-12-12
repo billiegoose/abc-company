@@ -15,7 +15,7 @@ done
 ROOT="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
 # Nix build adapters only need the standard library; fresh task worktrees
 # need not duplicate the native Python simulation environment.
-if [[ "${1:-}" == build || "${1:-}" == build-prod || "${1:-}" == run ]]; then
+if [[ "${1:-}" == build || "${1:-}" == build-prod || "${1:-}" == run || "${1:-}" == targets || "${1:-}" == describe ]]; then
     exec python3 -B "$ROOT/fpgatool.py" "$@"
 fi
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" || ( "${1:-}" == build && ( "${2:-}" == "--help" || "${2:-}" == "-h" ) ) ]]; then

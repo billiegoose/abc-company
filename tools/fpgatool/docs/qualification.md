@@ -7,7 +7,7 @@ Qualification answers four questions: can we reproduce the build, did implementa
 Acquire the normal [capacity lease](../../../docs/engineering/yardmaster-shared-resources.md), then run:
 
 ```sh
-./fpga qualify --target examples/blink --engine nix --capacity-owner-sha256 "$lease"
+./fpga qualify --target examples/blink --capacity-owner-sha256 "$lease"
 ```
 
 The raster exact-HDL subprocess requires the explicit capacity owner digest. It

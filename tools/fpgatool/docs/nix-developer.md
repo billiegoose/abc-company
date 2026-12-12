@@ -18,7 +18,7 @@ canonical Nix recipes. Unregistered sources use an [explicit development module]
 For example, the clean named Nix release form is:
 
 ```sh
-./fpga build-prod --target examples/blink --engine nix
+./fpga build-prod --target examples/blink
 ```
 
 A developer output is **not** a production build manifest, qualification

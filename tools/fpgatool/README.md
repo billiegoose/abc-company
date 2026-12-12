@@ -32,7 +32,7 @@ For example, `./fpga build --target examples/flash-spi-read` builds the accepted
 The developer command automatically handles free-space monitoring, exact
 missing-input transport, Linux realization and host artifact export. It accepts
 tracked working-tree edits and does not produce a qualified release. For the
-existing named release workflow, use `./fpga build-prod --target ID --engine nix`
+existing named release workflow, use `./fpga build-prod --target ID`
 with its normal clean-source and capacity requirements. Existing `fpga build
 SOURCE` and `fpga build --target ID` invocations retain their old semantics.
 See [interactive Nix development](docs/nix-developer.md) for bounds, examples,

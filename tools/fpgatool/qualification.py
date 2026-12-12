@@ -80,7 +80,6 @@ def parity_evidence(root, backend, mode, inventory):
 
 def build_evidence(tool, recipe, manifest_path):
     """Accept only a terminal named build for the current exact source scope."""
-    from implementation import acceptance, check_recipe_device
     root = manifest_path.parent
     manifest = read_json(manifest_path)
     workspace = tool.ROOT.parent.parent
@@ -91,114 +90,9 @@ def build_evidence(tool, recipe, manifest_path):
     require(manifest.get('recipe_sha256') == recipe_digest(recipe) and
             manifest.get('recipe') == resolved_recipe(recipe, workspace) and
             manifest.get('options') == targets.effective_options(recipe, tool), 'build recipe/options mismatch')
-    if manifest.get('engine') == 'nix':
-        from nix_targets import qualification_evidence
-        return qualification_evidence(tool, recipe, manifest_path, manifest, verify_file)
-    from nix_targets import PARITY_TARGETS
-    require(recipe.id not in PARITY_TARGETS, 'parity qualification requires a Nix build')
-    require(manifest.get('engine', 'legacy') == 'legacy', 'unknown build engine')
-    current = source_identity(workspace, targets.source_scope(recipe))
-    # Different clean commits may contain identical build inputs. Keep both
-    # identities rather than rewriting the original attempt's source commit.
-    source = manifest['source']
-    require(source['input_sha256'] == digest(source['files']) == current['input_sha256'] and source['files'] == current['files'], 'build source inputs differ')
-    stages = manifest.get('stages', [])
-    names = {s['name'] for s in stages if s.get('status') == 'passed'}
-    vivado = recipe.backend == 'fpgatool-vivado'
-    vivado_runtime_logs = ()
-    needed = {'source-identity', 'elaborate', 'route', 'acceptance', 'pack', 'verify-result'}
-    if vivado:
-        from vivado_backend import PHASES, REPORTS, implementation_evidence, phase_records
-        needed.update(PHASES)
-        needed.update(('nix-closure', 'stage-rtl', 'vivado-batch', 'collect-implementation'))
-        image = manifest['toolchain'].get('vivado_podman_image')
-        if image is None:
-            needed.add('upload')  # Historical builds transferred the staged RTL.
-        else:
-            require(isinstance(image, str) and re.fullmatch(r'(?:sha256:)?[0-9a-f]{64}', image),
-                    'invalid Vivado Podman image identity')
-            needed.add('podman')
-            vivado_runtime_logs = ('implement-podman.log', 'bitstream-podman.log')
-    else:
-        needed.add('map')
-    if recipe.implementation.verify:
-        needed.update(('verify-rtl', 'nix-closure'))
-    needed.add('device-identity-and-publish')
-    if recipe.preparation is not None:
-        needed.update(('prepare', 'staged-source-identity'))
-    require(needed <= names and all(s.get('status') == 'passed' for s in stages), 'incomplete build stages')
-    metrics = manifest['implementation_acceptance']
-    clock_free = recipe.acceptance.clock_free
-    if not vivado:
-        require(metrics.get('routing') == 'passed' and metrics.get('setup') == ('not-applicable' if clock_free else 'passed') and
-                metrics.get('hold') == ('not-applicable' if clock_free else 'passed-modeled-paths') and
-                metrics.get('hold_violations') == (None if clock_free else 0), 'incomplete timing acceptance')
-        require(set(metrics['matched_clocks']) == set(dict(recipe.acceptance.clocks)) and
-                metrics.get('mapped_device_resources') and metrics.get('utilization') and
-                'sequential_clock_coverage' in metrics and 'detailed_timing_connectivity' in metrics,
-                'incomplete implementation metrics')
-    require(manifest.get('toolchain', {}).get('pins') == tool.lock_config(), 'toolchain pins differ')
-    require(manifest['toolchain'].get('pipelinec_revision') == tool.lock_config()['pipelinec']['rev'] and
-            manifest['toolchain'].get('pipelinec_inputs'), 'missing actual compiler identity')
-    inventory = {row['path']: row for row in manifest['artifacts']}
-    require(len(inventory) == len(manifest['artifacts']), 'duplicate artifact paths')
-    parity_reports, compiler_timing = [], {}
-    if recipe.implementation.verify:
-        parity_reports, compiler_timing = parity_evidence(
-            root, 'vivado' if vivado else 'openxc7', recipe.implementation.verify, inventory)
-    if vivado:
-        required_files = [*REPORTS, 'bitstream.log', 'bitstream.jou', *vivado_runtime_logs]
-        for name in required_files:
-            verify_file(root, inventory[name])
-        require(phase_records((root/'phases.tsv').read_text()) ==
-                [stage for stage in stages if stage['name'] in PHASES],
-                'Vivado phase evidence differs')
-        version = (root/'version.txt').read_text().splitlines()[0]
-        require(version.startswith('Vivado v2024.2 ') and manifest['toolchain'].get('vivado') == version,
-                'Vivado version evidence differs')
-        board_xdc = tool.ROOT / tool.board_config(recipe.board)['backend']['constraints']
-        recomputed = implementation_evidence(root, board_xdc)
-    else:
-        required_files = ['pipelinec/top/top.json', 'pipelinec/top/timing.json', 'pipelinec/top/routed.json', 'route.log', 'pack.log']
-        if 'flash-pins' in recipe.acceptance.checks:
-            required_files.extend(['pipelinec/top/package_pins.csv','pipelinec/top/top.fasm'])
-        from transforms import evidence_files
-        required_files += evidence_files(recipe.implementation)
-        if recipe.preparation is not None:
-            staged = manifest['staged_source']
-            expected = recipe.preparation.generated_entry.parent / root.name
-            require(staged['path'] == 'build/'+expected.as_posix() and staged == targets.staged_identity(root.parent.parent/expected), 'retained staged source differs')
-            required_files.append('prepare.log')
-        if recipe.implementation.verify:
-            required_files.append('pipelinec/top/package_pins.csv')
-        for name in required_files:
-            verify_file(root, inventory[name])
-        from implementation import generic_route_acceptance
-        if recipe.implementation.timing_model == 'rfv2-corrected':
-            require('timing-database' in names, 'missing corrected timing generation stage')
-            paths = ['corrected-timingdb/chipdb-xc7a50t.bin','corrected-timingdb/timing-audit.json']
-            require(manifest['toolchain'].get('timing_database') == [inventory[name] for name in paths], 'corrected timing database identity differs')
-            for name in paths:
-                verify_file(root, inventory[name])
-            audit = read_json(root/paths[1])
-            require(audit['corrected']['invalid_arcs'] == 0 and audit['corrected']['arcs'] > 0, 'invalid corrected timing audit')
-            required_files += paths + ['timing-database.log']
-            verify_file(root, inventory['timing-database.log'])
-        recomputed = generic_route_acceptance(root, recipe)
-    require(metrics == recomputed, 'implementation acceptance differs from retained evidence')
-    bit = verify_file(root, manifest['bitstream'])
-    require(bit.name == recipe.implementation.bitstream+'.bit' and manifest['bitstream'] in manifest['artifacts'],
-            'unpublished bitstream')
-    part = tool.board_config(recipe.board)['fpga']['part']
-    check_recipe_device(bit, part, recipe)
-    evidence = {'manifest': file_identity(manifest_path, root), 'attempt_id': root.name,
-                'source': {k: source[k] for k in ('commit', 'dirty', 'input_sha256')},
-                'artifact': manifest['bitstream'], 'metrics': metrics,
-                'implementation_reports': [inventory[name] for name in required_files + parity_reports],
-                'toolchain': manifest['toolchain'], 'options': manifest['options']}
-    if compiler_timing:
-        evidence['compiler_timing'] = compiler_timing
-    return bit, evidence
+    require(manifest.get('engine') == 'nix', 'qualification requires a Nix build manifest')
+    from nix_targets import qualification_evidence
+    return qualification_evidence(tool, recipe, manifest_path, manifest, verify_file)
 
 
 def qualification_scope(tool, recipe):
@@ -239,16 +133,13 @@ def aggregate(rows, empty='not-applicable'):
 
 
 def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambda: None,
-                capacity_owner_sha256=None, engine='legacy', peak_bytes=None, requested=None, prepare_capacity=None):
-    from nix_targets import STANDARD_TARGETS, PARITY_TARGETS
-    if recipe.kind == 'simulation' or recipe.id in (STANDARD_TARGETS - {'examples/blink'}) | PARITY_TARGETS:
-        engine = 'nix'
+                capacity_owner_sha256=None, peak_bytes=None, requested=None, prepare_capacity=None):
     requested = recipe.id if requested is None else requested
     require(requested == recipe.id or requested in recipe.aliases, 'qualification requested target differs')
     directory = reserve_attempt(tool.BUILD_ROOT/'qualification', recipe.board, recipe.id)
     path = directory/'qualification.json'
     data = {'schema': 2, 'attempt_id': directory.name, 'target': recipe.id,
-            'requested_target': requested, 'engine': engine, 'recipe_sha256': recipe_digest(recipe),
+            'requested_target': requested, 'engine': 'nix', 'recipe_sha256': recipe_digest(recipe),
             'started_at': timestamp(), 'source': None, 'build': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending'},
             'behavioral': {'status': 'pending', 'checks': {}},
             'physical': {'status': 'not-applicable' if recipe.kind == 'simulation' else 'pending', 'tests': physical_tests(recipe)}}
@@ -268,7 +159,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
                     capacity_check()
                     require(build, 'no build attempt supplied')
                     bit = targets.build_target(tool, Namespace(target=requested, board=recipe.board,
-                                                                capacity_owner_sha256=capacity_owner_sha256, engine=engine, peak_bytes=peak_bytes))
+                                                                capacity_owner_sha256=capacity_owner_sha256, peak_bytes=peak_bytes))
                     manifest = bit.parent/'build-manifest.json'
                 else:
                     manifest = existing
@@ -357,7 +248,7 @@ def edit_record(record):
 
 def observation_context(tool, record):
     data = read_json(record)
-    recipe = targets.registry_for(data['engine']).resolve(data['target'])
+    recipe = discover_recipes().resolve(data['target'])
     data, bit = verify_qualification(tool, recipe, record)
     require(bit is not None, 'simulation has no physical checklist')
     require(not data['source']['dirty'] and not data['build']['source']['dirty'],
@@ -554,8 +445,7 @@ def matrix(tool, args):
 
 
 def _matrix(tool, args):
-    engine = getattr(args, 'engine', 'legacy')
-    recipes = select(targets.registry_for(engine), args.target, args.project, args.all_targets)
+    recipes = select(discover_recipes(), args.target, args.project, args.all_targets)
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
     def prepare_capacity():
@@ -577,7 +467,7 @@ def _matrix(tool, args):
             path, result = qualify_one(tool, recipe,
                                        existing=Path(args.build_manifest).expanduser().absolute() if args.build_manifest else None,
                                        capacity_check=lambda: capacity_guard(owner), capacity_owner_sha256=owner,
-                                       engine=engine, peak_bytes=getattr(args, 'peak_bytes', None),
+                                       peak_bytes=getattr(args, 'peak_bytes', None),
                                        requested=args.target, prepare_capacity=prepare_capacity)
             rows.append({'target': recipe.id, 'record': str(path), 'build': result['build']['status'],
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
@@ -604,7 +494,6 @@ def configure_parser(parser, command, positive_int):
         selection.add_argument('--project', help='all recipes owned by this project')
         selection.add_argument('--all', dest='all_targets', action='store_true', help='all discovered recipes')
         parser.add_argument('--capacity-owner-sha256', required=False, metavar='SHA256', help='operator-held shared capacity lease owner digest; admission and monitoring are external')
-        parser.add_argument('--engine', choices=('legacy', 'nix'), default='legacy', help='implementation engine (default: legacy)')
         parser.add_argument('--peak-bytes', type=positive_int, metavar='BYTES', help='Nix implementation operation allocation bound')
         parser.add_argument('--build-manifest', type=Path, metavar='PATH', help='explicit successful named build for one board target; never selects latest implicitly')
     elif command == 'qualify-physical':
@@ -626,11 +515,11 @@ def configure_parser(parser, command, positive_int):
 
 def run_cli(tool, command, args, parser):
     if command == 'qualify':
-        if args.peak_bytes is not None and (args.engine != 'nix' or args.build_manifest):
-            parser.error('--peak-bytes requires a new Nix implementation build')
+        if args.peak_bytes is not None and (args.build_manifest or not args.capacity_owner_sha256):
+            parser.error('--peak-bytes requires a new Nix implementation build and an explicit capacity lease')
         if args.build_manifest and not args.target:
             parser.error('--build-manifest requires a single --target')
-        if args.build_manifest and targets.registry_for(args.engine).resolve(args.target).kind != 'board':
+        if args.build_manifest and discover_recipes().resolve(args.target).kind != 'board':
             parser.error('--build-manifest requires a board target')
         return matrix(tool, args)
     if command == 'qualify-physical':

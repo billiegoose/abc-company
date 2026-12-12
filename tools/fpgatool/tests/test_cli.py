@@ -44,7 +44,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(out.getvalue(), help_text)
 
     def test_help_is_specific_and_does_not_discover_recipes(self):
-        with patch('targets.registry_for', side_effect=AssertionError('help discovered recipes')):
+        with patch('nix_targets.discover', side_effect=AssertionError('help discovered recipes')):
             build = self.help('build')
             self.assertIn('SOURCE [options]', build)
             self.assertIn('--target ID [options]', build)
@@ -83,14 +83,13 @@ class CommandLineTests(unittest.TestCase):
                 self.rejected(*argv)
 
     def test_dependent_options_are_validated_before_execution(self):
-        with patch('targets.registry_for', side_effect=AssertionError('invalid command discovered recipes')):
+        with patch('nix_targets.discover', side_effect=AssertionError('invalid command discovered recipes')):
             for argv in (
                 ('build', 'blink.py', '--target', 'blink'),
                 ('build', '--target', 'blink', '--comb'),
                 ('build', '--target', 'blink', '--recipe', 'experiment.nix'),
                 ('build-prod', 'probe.py', '--recipe', 'experiment.nix'),
                 ('build', 'probe.py', '--stage', 'map'),
-                ('build', '--target', 'blink', '--engine', 'nix', '--backend', 'openxc7'),
                 ('build', '--target', 'blink', '--peak-bytes', '100'),
                 ('build', 'blink.py', '--capacity-owner-sha256', 'owner'),
                 ('sim', 'blink.py', '--vga-mode', '640x480'),
@@ -102,6 +101,20 @@ class CommandLineTests(unittest.TestCase):
             ):
                 with self.subTest(argv=argv):
                     self.rejected(*argv)
+
+    def test_removed_engine_option_is_rejected_before_discovery(self):
+        for argv in (('build', '--target', 'blink'), ('build', 'blink.py'),
+                     ('build-prod', '--target', 'blink'), ('run', 'blink.py'),
+                     ('targets',), ('describe', 'blink'), ('qualify', '--target', 'blink')):
+            self.assertNotIn('--engine', self.help(argv[0]))
+            for engine in ('legacy', 'nix'):
+                with self.subTest(argv=argv, engine=engine), \
+                     patch('nix_targets.discover', side_effect=AssertionError('unexpected discovery')), \
+                     patch('generate_inputs.prepare_build_inputs', side_effect=AssertionError('unexpected preparation')), \
+                     contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as error:
+                    self.parse(*argv, '--engine', engine)
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn('unrecognized arguments: --engine', stderr.getvalue())
 
     def test_valid_option_defaults_and_order(self):
         for argv in (('build', 'blink.py', '--comb'), ('build', '--comb', 'blink.py')):
@@ -121,18 +134,16 @@ class CommandLineTests(unittest.TestCase):
     def test_generated_inputs_are_prepared_before_registry_discovery(self):
         from generate_inputs import ClosureError
         for command, check in (('build', False), ('build-prod', True)):
-            for engine in ('legacy', 'nix'):
-                for target in ('examples/blink', 'examples/blink-vivado'):
-                    with self.subTest(command=command, engine=engine, target=target):
-                        order = Mock()
-                        with patch('generate_inputs.prepare_build_inputs', order.prepare), \
-                             patch('targets.registry_for', order.registry):
-                            self.parse(command, '--target', target, '--engine', engine)
-                        self.assertEqual(order.mock_calls[0].kwargs, {'check': check})
-                        self.assertEqual(order.mock_calls[1].args, (engine,))
-                        self.assertEqual(order.mock_calls[2].args, (target,))
-        with patch('generate_inputs.prepare_build_inputs', side_effect=ClosureError('stale generated inputs')), \
-             patch('targets.registry_for') as registry:
+            for target in ('examples/blink', 'examples/blink-vivado'):
+                with self.subTest(command=command, target=target):
+                    order = Mock()
+                    with patch('generate_inputs.prepare_build_inputs', order.prepare), patch('nix_targets.discover', order.registry), patch('source_build.named_recipe', order.resolve):
+                        order.registry.return_value = (Mock(), {})
+                        args = self.parse(command, '--target', target)
+                    self.assertEqual(order.mock_calls[0].kwargs, {'check': check})
+                    self.assertEqual(order.mock_calls[1].args, (fpgatool.ROOT.parent.parent,))
+                    self.assertEqual(order.mock_calls[2].args, (args._registry_projection[0], args))
+        with patch('generate_inputs.prepare_build_inputs', side_effect=ClosureError('stale generated inputs')), patch('nix_targets.discover') as registry:
             self.rejected('build-prod', '--target', 'examples/blink')
             registry.assert_not_called()
         with patch('generate_inputs.prepare_build_inputs') as prepare:
@@ -142,7 +153,7 @@ class CommandLineTests(unittest.TestCase):
             self.parse('build', 'blink.py')
             prepare.assert_not_called()
             self.parse('build-prod', 'examples/blink.py', '--backend', 'vivado')
-            prepare.assert_called_once_with(fpgatool.ROOT.parent.parent, check=True)
+            prepare.assert_not_called()
 
     def test_build_regenerates_and_production_rejects_stale_or_missing_inputs(self):
         import generate_inputs as generated
@@ -157,7 +168,8 @@ class CommandLineTests(unittest.TestCase):
             with patch.object(fpgatool, 'ROOT', workspace / 'tools/fpgatool'), \
                  patch.object(generated, 'GENERATED_TARGETS', generated.GENERATED_TARGETS[:1]), \
                  patch('generate_inputs.subprocess.check_output', return_value='entry.py'), \
-                 patch('targets.registry_for') as registry, \
+                 patch('nix_targets.discover', return_value=(Mock(), {})) as registry, \
+                 patch('source_build.named_recipe'), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.rejected('build-prod', '--target', 'examples/blink')
                 self.assertFalse(output.exists())

@@ -43,7 +43,7 @@ def resolve_source(registry, source, args):
 
 
 def build_source(tool, args):
-    from recipes import discover_recipes
+    from nix_targets import discover
     from generate_inputs import prepare_build_inputs
     from targets import build_target
     source = tool.normalize_source(args.source, workspace=True)
@@ -53,11 +53,12 @@ def build_source(tool, args):
     if source == (workspace / RETIRED).resolve():
         raise RecipeError('monolithic kitchen-sink source is retired; use --target kitchen-sink')
     prepare_build_inputs(workspace, check=getattr(args, 'command', None) == 'build-prod')
-    recipe = resolve_source(discover_recipes(), source, args)
+    projection = discover(workspace)
+    recipe = resolve_source(projection[0], source, args)
     if recipe:
         if getattr(args, 'recipe', None):
             raise RecipeError('registered source owns its canonical recipe; omit --recipe')
-        return build_target(tool, Namespace(**{**vars(args), 'target': recipe.id, 'backend': None, 'engine': 'nix'}))
+        return build_target(tool, Namespace(**{**vars(args), 'target': recipe.id, 'backend': None, '_registry_projection': projection}))
     if not getattr(args, 'recipe', None):
         raise RecipeError('unregistered source requires --recipe FILE (typed Nix development module); see tools/fpgatool/docs/nix-development-recipes.md')
     from development_build import build

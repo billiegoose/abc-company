@@ -569,16 +569,16 @@ def _build(tool, args):
     from targets import effective_options
     from nix_execution import Admission, run_build
     workspace = tool.ROOT.parent.parent
-    registry, projections = discover(workspace)
-    recipe = registry.resolve(args.target)
+    projection = getattr(args, '_registry_projection', None)
+    registry, projections = projection if projection is not None else discover(workspace)
+    from source_build import named_recipe
+    recipe = named_recipe(registry, args)
     from vivado_nix import TARGETS
-    if recipe.id in TARGETS and args.board == recipe.board and not getattr(args, 'backend', None):
+    if recipe.id in TARGETS:
         from vivado_nix import build as build_private
         return build_private(tool, args, recipe, projections[recipe.id])
-    backend = getattr(args, 'backend', None)
-    compatible_backend = backend is None or (recipe.id in (MACHINE_TARGETS | STANDARD_TARGETS) and backend == 'openxc7' and getattr(args, 'engine', 'legacy') == 'legacy')
-    if recipe.id not in SUPPORTED or args.board != recipe.board or not compatible_backend:
-        raise RecipeError('Nix implementation is currently available only for supported named Basys 3 OpenXC7 and Vivado targets')
+    if recipe.id not in SUPPORTED:
+        raise RecipeError(f'{recipe.id}: unsupported Nix board implementation')
     directory = reserve_attempt(tool.BUILD_ROOT, recipe.board, recipe.id)
     attempt = Attempt(directory, workspace, recipe, args.target, effective_options(recipe, tool))
     attempt.data['engine'] = 'nix'

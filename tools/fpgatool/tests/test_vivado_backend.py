@@ -11,7 +11,7 @@ import targets
 from implementation import acceptance
 from vivado_backend import (
     BLINK_PORTS, COVERAGE, GUEST_BATCH_BYTES, GUEST_STATE_BYTES, PHASES, VivadoContainer,
-    phase_records, pin_evidence, resource_evidence, run_vivado, stage_rtl, timing_evidence,
+    phase_records, pin_evidence, resource_evidence, stage_rtl, timing_evidence,
 )
 
 
@@ -54,10 +54,10 @@ class VivadoBackendTests(unittest.TestCase):
 
     def test_blink_backend_selection_uses_nix_dispatch(self):
         args = argparse.Namespace(target='examples/blink', board='basys3', backend='vivado')
-        with patch('nix_targets.build', return_value=Path('nix.bit')) as build:
+        with patch('vivado_nix.build', return_value=Path('nix.bit')) as build:
             self.assertEqual(targets.build_target(fpgatool, args), Path('nix.bit'))
-            self.assertEqual(build.call_args.args[1].target, 'examples/blink-vivado')
-            self.assertIsNone(build.call_args.args[1].backend)
+            self.assertEqual(build.call_args.args[2].id, 'examples/blink-vivado')
+            self.assertEqual(build.call_args.args[1].target, 'examples/blink')
 
     def test_only_pinned_vhdl_inputs_are_staged(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -115,10 +115,10 @@ class VivadoBackendTests(unittest.TestCase):
             args.comb = True
             with self.assertRaisesRegex(fpgatool.FPGAToolError, '--comb conflicts'):
                 fpgatool.cmd_build(args)
-        with patch('nix_targets.build', return_value=Path('nix.bit')) as build:
+        with patch('vivado_nix.build', return_value=Path('nix.bit')) as build:
             args = argparse.Namespace(target=name, board='basys3', backend='vivado')
             targets.build_target(fpgatool, args)
-            self.assertEqual(build.call_args.args[1].target, name+'-vivado')
+            self.assertEqual(build.call_args.args[2].id, name+'-vivado')
             for target in ('raster-engine', 'fpgatool/uart-echo'):
                 args.target = target
                 with self.assertRaisesRegex(fpgatool.FPGAToolError, 'unsupported backend vivado'):
@@ -253,51 +253,3 @@ class VivadoBackendTests(unittest.TestCase):
             self.assertEqual((backend.build/'routed.dcp').read_bytes(), b'checkpoint')
             self.assertFalse((backend.build/'timing.rpt').exists())
             self.assertTrue((backend.staged/'unlisted').exists())
-
-    def test_setup_and_elaboration_are_preflighted(self):
-        recipe = targets.discover_recipes().resolve('examples/blink-vivado')
-        for stage in ('ensure_podman', 'ensure_pipelinec', 'elaborate'):
-            with self.subTest(stage=stage):
-                tool = Mock(CACHE_DIR=Path('/tmp'), container_design_path=str, NIX_VOLUME='nix',
-                            podman_base=Mock(return_value=['podman', 'run', '-v', 'nix:/nix']))
-                attempt = Mock()
-                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
-                attempt.stage.side_effect = lambda name, action, **kwargs: action()
-                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
-                      patch('vivado_backend.record_compiler'), patch('vivado_backend.nix_profile'),
-                      patch('vivado_backend.require_nix_closure', return_value='/nix/store/shell-env'),
-                      patch('vivado_backend.check_storage') as check,
-                      patch.object(VivadoContainer, 'run') as run):
-                    index = ('ensure_podman', 'ensure_pipelinec', 'elaborate').index(stage)
-                    check.side_effect = [None] * index + [ValueError('capacity exhausted')]
-                    with self.assertRaisesRegex(ValueError, 'capacity exhausted'):
-                        run_vivado(tool, Path('/tmp'), recipe, attempt, Mock())
-                    self.assertGreater(check.call_args.args[1], 0)
-                    if stage != 'elaborate':
-                        getattr(tool, stage).assert_not_called()
-                    run.assert_not_called()
-
-    def test_missing_nix_volume_or_profile_cannot_enter_elaboration(self):
-        recipe = targets.discover_recipes().resolve('examples/blink-vivado')
-        for exists in (False, True):
-            with self.subTest(volume_exists=exists):
-                attempt = Mock()
-                attempt.data = {'options': targets.effective_options(recipe, fpgatool), 'toolchain': {}}
-                attempt.stage.side_effect = lambda name, action, **kwargs: action()
-                with (patch('vivado_backend.podman_storage', return_value=(Path('/tmp'),)),
-                      patch.object(fpgatool, 'ensure_podman'),
-                      patch.object(fpgatool, 'ensure_pipelinec') as compiler,
-                      patch('vivado_backend.subprocess.run') as run,
-                      patch.object(VivadoContainer, 'run') as elaborate):
-                    run.side_effect = [subprocess.CompletedProcess([], int(not exists)),
-                                       subprocess.CompletedProcess([], 1, stdout='', stderr='')]
-                    with self.assertRaisesRegex(ValueError, 'provision|Provision'):
-                        run_vivado(fpgatool, Path('/tmp'), recipe, attempt, Mock())
-                    compiler.assert_not_called()
-                    elaborate.assert_not_called()
-                    if exists:
-                        probe = run.call_args.args[0]
-                        self.assertIn('--network=none', probe)
-                        self.assertIn(f'{fpgatool.NIX_VOLUME}:/nix:ro', probe)
-                    else:
-                        run.assert_called_once()

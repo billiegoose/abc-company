@@ -205,27 +205,6 @@ class ManifestTests(unittest.TestCase):
                 manifest.Attempt(root, targets.WORKSPACE, recipe, recipe.id, {})
             self.assertEqual(saved, attempt.path.read_bytes())
 
-    def test_generic_dispatch_and_failed_attempt_preserves_previous(self):
-        args = argparse.Namespace(target='examples/blink', board='basys3')
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            def implement(tool, build, recipe, attempt):
-                self.assertEqual(recipe.id, args.target)
-                self.assertEqual(attempt.data['options']['comb'], False)
-                (build/'blink.bit').write_bytes(b'bit')
-            with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': False}), mock.patch.object(implementation, 'run_generic_named', side_effect=implement):
-                first = targets.build_legacy_target(fpgatool, args)
-            before = (first.parent/'build-manifest.json').read_bytes()
-            with mock.patch.object(fpgatool, 'BUILD_ROOT', root), mock.patch.object(targets, 'source_identity', return_value={'dirty': True}), mock.patch.object(implementation, 'run_generic_named', side_effect=ValueError('test rejection')):
-                with self.assertRaisesRegex(fpgatool.FPGAToolError, 'test rejection'):
-                    targets.build_legacy_target(fpgatool, args)
-            records = [json.loads(p.read_text()) for p in root.glob('basys3/*/build-manifest.json')]
-            self.assertEqual({r['status'] for r in records}, {'failed', 'succeeded'})
-            self.assertEqual(before, (first.parent/'build-manifest.json').read_bytes())
-            self.assertEqual(first.read_bytes(), b'bit')
-            failure = next(r for r in records if r['status'] == 'failed')
-            self.assertTrue(failure['source']['dirty'])
-            self.assertEqual(failure['failure']['message'], 'test rejection')
 
     def test_list_and_describe_cli_are_data_only(self):
         cli = [sys.executable, str(ROOT/'fpgatool.py')]

@@ -69,16 +69,16 @@ class SourceBuildTests(unittest.TestCase):
     def test_direct_registered_dispatch_uses_canonical_nix(self):
         recipe = self.registry.resolve('examples/blink')
         args = self.args(source=str(recipe.entry), target=None)
-        with patch('recipes.discover_recipes', return_value=self.registry), \
+        with patch('nix_targets.discover', return_value=(self.registry, {})), \
              patch('generate_inputs.prepare_build_inputs'), patch('nix_targets.build', return_value=Path('nix.bit')) as build:
             self.assertEqual(tool._cmd_build(args), Path('nix.bit'))
         selected = build.call_args.args[1]
-        self.assertEqual((selected.target, selected.engine, selected.backend), (recipe.id, 'nix', None))
+        self.assertEqual((selected.target, selected.backend), (recipe.id, None))
 
     def test_monolithic_source_and_unregistered_implicit_build_fail(self):
         for source, message in ((ROOT/src.RETIRED, 'retired'),
                                 (FIXTURES/'automatic.py', 'requires --recipe')):
-            with patch('generate_inputs.prepare_build_inputs'), patch('recipes.discover_recipes', return_value=self.registry), \
+            with patch('generate_inputs.prepare_build_inputs'), patch('nix_targets.discover', return_value=(self.registry, {})), \
                  patch('development_build.build') as build:
                 with self.assertRaisesRegex(recipes.RecipeError, message):
                     tool._cmd_build(self.args(source=str(source), target=None))
