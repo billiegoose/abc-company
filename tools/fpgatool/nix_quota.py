@@ -28,6 +28,17 @@ def quota_plan(quota, additional_bytes, additional_inodes, host_free, guest_free
             'hard_inodes': quota['used_inodes'] + additional_inodes}
 
 
+def available_for_quota(record, backing):
+    """Check both allocation pools; an external backing must be inventoried."""
+    home = Path.home()
+    if backing.stat().st_dev != home.stat().st_dev and (
+            record.get('accounting_complete') is not True or
+            record.get('podman_includes_guest_nix') is not True or
+            record.get('podman_backing_path') != str(backing)):
+        raise ValueError('external backing is not in the capacity inventory')
+    return min(shutil.disk_usage(home).free, shutil.disk_usage(backing).free)
+
+
 def resize(workspace, owner, additional_bytes, additional_inodes):
     def check_owner():
         require_no_unresolved_nix()
@@ -35,13 +46,14 @@ def resize(workspace, owner, additional_bytes, additional_inodes):
         record = json.loads(content)
         if record.get('decision') != 'maintenance-only' or record.get('workspace') != str(workspace.resolve()):
             raise ValueError('exclusive operator-authorized quota maintenance lease required')
+        return record
 
     def quiescent():
         check_owner()
         if podman_json('ps', '--format', 'json'):
             raise ValueError('running containers prevent quota maintenance')
 
-    check_owner()
+    record = check_owner()
     with capacity_lease_path().with_suffix('.scratch.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         quiescent()
@@ -49,21 +61,23 @@ def resize(workspace, owner, additional_bytes, additional_inodes):
         config, backing = podman_storage()
         home = Path.home()
         if (backing.suffix != '.raw' or backing.stat().st_size <= 0
-                or any(p.stat().st_dev != home.stat().st_dev for p in (workspace, config, backing))
+                or any(p.stat().st_dev != home.stat().st_dev for p in (workspace, config))
                 or not snapshot_free(backing)):
             raise ValueError('unverified backing filesystem or snapshots')
         machine('sync', timeout=60)
         before = require_guest_quota(mount)
         reserve = load_policy()['minimum_host_free_bytes']
         quiescent()
-        host_free = shutil.disk_usage(home).free
+        host_actual = shutil.disk_usage(home).free
+        backing_actual = shutil.disk_usage(backing).free
+        host_free = available_for_quota(record, backing)
         guest_free = guest_available('/var')
         plan = quota_plan(before, additional_bytes, additional_inodes, host_free, guest_free, reserve)
         # The cooperative lease excludes other admitted operations. The caller
         # must also establish that no out-of-band store writer is active.
         quiescent()
         if quota_plan(before, additional_bytes, additional_inodes,
-                      shutil.disk_usage(home).free, guest_available('/var'), reserve) != plan:
+                      available_for_quota(record, backing), guest_available('/var'), reserve) != plan:
             raise ValueError('quota plan changed')
         machine('sudo', '-n', 'xfs_quota', '-x', '-c',
                 f"limit -p bhard={plan['hard_bytes']//1024}k ihard={plan['hard_inodes']} {plan['project']}",
@@ -75,11 +89,17 @@ def resize(workspace, owner, additional_bytes, additional_inodes):
                 or after['used_inodes'] != before['used_inodes']):
             raise ValueError('unexpected allocation during quota maintenance')
         quiescent()
-        final_free = shutil.disk_usage(home).free
+        final_free = available_for_quota(record, backing)
         if additional_bytes + WRITE_MARGIN > final_free - reserve:
             raise ValueError('host capacity changed during maintenance; reconcile quota before release')
-        return {'before': before, 'after': after, 'host_available_before': host_free,
-                'host_available_after': final_free, 'guest_available_before': guest_free,
+        return {'before': before, 'after': after, 'host_available_before': host_actual,
+                'host_available_after': shutil.disk_usage(home).free,
+                'backing_available_before': backing_actual,
+                'backing_available_after': shutil.disk_usage(backing).free,
+                'limiting_available_before': host_free,
+                'limiting_available_after': final_free, 'guest_available_before': guest_free,
+                'availability_basis': 'minimum of host and Podman backing volumes',
+                'podman_backing_path': str(backing),
                 'minimum_host_free_bytes': reserve, 'required_writer_reservation_bytes': additional_bytes + WRITE_MARGIN}
 
 

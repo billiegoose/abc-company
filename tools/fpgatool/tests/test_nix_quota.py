@@ -43,5 +43,42 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(self.plan(extra=1024**3)['hard_bytes'], 2*1024**3)
 
 
+class ExternalBackingTests(unittest.TestCase):
+    def available(self, host_free, external_free, record):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from nix_quota import available_for_quota
+        home = Mock()
+        home.stat.return_value.st_dev = 1
+        backing = Mock()
+        backing.stat.return_value.st_dev = 2
+        backing.__str__ = Mock(return_value='/external/podman.raw')
+        def usage(path):
+            return SimpleNamespace(free=host_free if path is home else external_free)
+        with patch('nix_quota.Path.home', return_value=home), patch('nix_quota.shutil.disk_usage', side_effect=usage):
+            return available_for_quota(record, backing)
+
+    def record(self):
+        return dict(accounting_complete=True, podman_includes_guest_nix=True,
+                    podman_backing_path='/external/podman.raw')
+
+    def test_either_volume_limits_the_plan(self):
+        for host, external in ((40_000_000_000, 30_000_000_000), (30_000_000_000, 40_000_000_000)):
+            self.assertEqual(self.available(host, external, self.record()), 30_000_000_000)
+
+    def test_external_inventory_is_required(self):
+        for key in self.record():
+            record = self.record()
+            del record[key]
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'capacity inventory'):
+                self.available(40_000_000_000, 30_000_000_000, record)
+
+    def test_external_reserve_cannot_be_hidden_by_host_free_space(self):
+        free = self.available(40_000_000_000, 21_000_000_000, self.record())
+        with self.assertRaisesRegex(ValueError, 'host reserve'):
+            quota_plan(dict(project=53001, used_bytes=1024, used_inodes=1),
+                       1024, 1, free, 10_000_000_000, 20_000_000_000)
+
+
 if __name__ == '__main__':
     unittest.main()
