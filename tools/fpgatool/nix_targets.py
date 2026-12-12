@@ -656,6 +656,10 @@ def _build(tool, args):
                 directory/'nix', rows, json.loads((directory/'nix/closure.log').read_text()),
                 json.loads((directory/'nix/route/stage-manifest.json').read_text()))
         attempt.data['implementation_acceptance'] = metrics
+        # All temporary hardlinks from acceptance replay have been released.
+        # Compression preserves logical bytes, modes and the NAR identity.
+        from netlist_compression import compress_retained_netlists
+        compress_retained_netlists(directory, admission.reservation)
         result = directory/bit.name
         def publish():
             if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (recipe.id in MACHINE_TARGETS | PARITY_OPENXC7 and behavior_graph(workspace, system, recipe.id) != attempt.data['nix']['behavior_graph']):

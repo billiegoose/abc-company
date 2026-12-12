@@ -64,7 +64,7 @@ def source_scope(recipe):
     root = WORKSPACE / 'tools/fpgatool'
     paths = [*recipe.inputs, recipe.path, root/'boards', root/'toolchain', root/'toolchain.lock.toml',
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
-             root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py',
+             root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'build_guard.py', root/'storage-policy.json', root/'examples']
     paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/schemas/target.nix',
                   WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',

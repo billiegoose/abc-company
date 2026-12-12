@@ -125,7 +125,7 @@ class ManifestTests(unittest.TestCase):
                 (tool/name).mkdir(parents=True, exist_ok=True)
             for name in ('toolchain.lock.toml', 'fpgatool.py', 'targets.py',
                          'recipes.py', 'implementation.py', 'nix_boards.py', 'build_manifest.py',
-                         'storage_policy.py', 'build_guard.py', 'storage-policy.json'):
+                         'netlist_compression.py', 'storage_policy.py', 'build_guard.py', 'storage-policy.json'):
                 (tool/name).write_text('fixture\n')
             for name in ('nix/targets', 'nix/schemas', 'nix/lib', 'nix/hardware/basys3'):
                 (root/name).mkdir(parents=True)
