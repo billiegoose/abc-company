@@ -83,12 +83,27 @@ Native Nix export/import within the existing adapter avoids provisioning a
 new transport or store, while retaining its quota and termination checks.
 
 The lock and free-space monitor are cooperative, not a hard host filesystem
-quota. The guest project quota remains the hard allocation boundary. On ambiguous
-termination (including interrupted host evaluation or VM startup), the durable
-active marker blocks subsequent operations until termination is verified. Do
-not blindly delete it. The lock otherwise releases automatically, and the VM
-remains running. No automatic quota resizing, downloads, blanket GC, or second
-toolchain store are performed.
+quota. The guest project quota remains the hard allocation boundary. After an
+interrupted ordinary Nix container execution, rerun the normal build command.
+Under the same exclusive scratch lock, admission checks the previous ordinary
+attempt, the local Podman machine and store, and the exact container identity.
+A definitively exited container is removed without force; an absent container
+requires an acknowledged creation or a persisted stopped-state observation.
+Recovery verifies absence, synchronizes the guest and records the interruption
+in the previous disposable attempt before clearing the unchanged active marker.
+The next build uses the normal capacity checks and Nix cache probes, including
+already completed derivations. No recovery command or additional receipt is
+needed. An interruption during recovery is safe to retry.
+
+Recovery refuses running, restarting, paused or uncertain containers, other
+active containers, unavailable Podman, changed/malformed records, missing
+creation acknowledgement with no container, and explicit maintenance leases.
+Interrupted host evaluation, VM startup and nonordinary/protected operations
+remain fail-closed because container absence does not prove their termination.
+The diagnostic identifies the unresolved marker and reason; do not blindly
+delete it or force-remove a container. Resolve the underlying uncertainty before
+admitting new work. The VM remains running. No automatic quota resizing,
+downloads, blanket GC, or second toolchain store are performed.
 
 ## Results and diagnostics
 

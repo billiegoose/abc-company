@@ -79,10 +79,15 @@ def build_guard(workspace):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ValueError('another FPGA build or storage operation is active') from exc
-        require_no_unresolved_nix()
         if lease.exists() or lease.is_symlink():
             raise ValueError('an existing explicit storage maintenance lease is active')
         guard = BuildGuard(workspace, lock)
+        guard.check()
+        marker = lease.with_suffix('.nix-active.json')
+        if marker.exists() or marker.is_symlink():
+            from nix_recovery import recover
+            recover(workspace, guard, marker, lease)
+        require_no_unresolved_nix()
         guard.check()
         token = _active.set(guard)
         try:

@@ -40,14 +40,14 @@ def check_guest_space():
 
 
 def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES,
-                            process_group=False, input_path=None, stderr_log=None, keep_group_on_success=False):
+                            process_group=False, input_path=None, stderr_log=None, keep_group_on_success=False, pass_fds=()):
     """Cap each attached transcript; optionally preserve binary stdout separately."""
     with (input_path.open('rb') if input_path is not None else nullcontext(subprocess.DEVNULL)) as source, \
             log.open('xb') as stream, \
             (stderr_log.open('xb') if stderr_log is not None else nullcontext(None)) as errors, \
             subprocess.Popen(argv, stdin=source, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE if errors is not None else subprocess.STDOUT,
-                             start_new_session=process_group) as process:
+                             start_new_session=process_group, pass_fds=pass_fds) as process:
         deadline = time.monotonic() + seconds
         next_check = 0
         pipes = {process.stdout: (stream, log_limit)}

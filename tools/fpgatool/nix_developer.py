@@ -391,6 +391,9 @@ def build(workspace, installable, peak, seconds, profile, *, export=True, apply=
             for output in record['outputs']:
                 print(f'Linux output: {output}\nGuest file path: {record["guest_mount"]}/store/{Path(output).name}')
             if export:
+                # Bind the ordinary export marker to its already verified execution
+                # before any container can start, including across host process loss.
+                atomic(directory/'developer.json', dict(identity, status='running'))
                 identity['host_outputs'] = export_outputs(directory, execution, record, admission)
                 for item in identity['host_outputs'].values():
                     print(f'Host artifact: {item["path"]}')
