@@ -79,7 +79,7 @@ class JtagVhdlTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             if capture_waveform:
                 destination = (Path(__file__).resolve().parents[1] / 'build' / 'basys3'
-                               / 'mini_filesystem_demo' / 'jtag_waveforms')
+                               / 'live_jtag_regression' / 'jtag_waveforms')
                 destination.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(waveform, destination / f'{self._testMethodName}.vcd')
 

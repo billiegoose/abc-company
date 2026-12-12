@@ -414,7 +414,6 @@ The flash examples intentionally keep the application behavior parallel so the t
 - `examples/flash_dspi_read.py` — Dual Output Read (`0x3B`): command/address remain serial and payload data arrives two bits per clock. Program operations on this transport remain ordinary serial SPI, so there is no redundant `flash_dspi_write.py` demo.
 - `examples/flash_qspi_read.py` — Quad Output Read (`0x6B`), four payload bits per clock.
 - `examples/flash_qspi_write.py` — quad reads plus Quad Page Program (`0x32`).
-- `examples/mini_filesystem_demo.py` — UART `list` / `print NAME` shell over a named, content-addressed flash journal, with resident live JTAG uploads. See [mini-filesystem guide](docs/mini-filesystem.md).
 
 The three read demos consume the same raw text directly from the reserved flash sector. The first erased `0xFF` byte marks end-of-text; no image header or preprocessing utility is required. ASCII lower-case is rendered as upper-case on the seven-segment display, while tabs/newlines render as spaces.
 

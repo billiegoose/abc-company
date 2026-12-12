@@ -51,7 +51,7 @@ There is no separate DSPI write demo: the DSPI transport uses ordinary serial SP
 
 | Source | Purpose |
 | --- | --- |
-| `examples/mini_filesystem_demo.py` | Named flash filesystem and UART shell |
+| `examples/mini_filesystem_demo.py` (retired) | Historical named flash filesystem and UART shell |
 | `examples/mini_filesystem_spi_probe.py` | Filesystem SPI diagnostic |
 | `examples/mini_filesystem_spi_engine_probe.py` | Filesystem SPI engine diagnostic |
 | `examples/file_bus_probe.py` | Shared file-bus reader/arbiter |

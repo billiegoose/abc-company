@@ -200,7 +200,6 @@ in {
     "tools/fpgatool/examples/flash_spi_write.py"
     "tools/fpgatool/examples/font_v2_file_reader_probe.py"
     "tools/fpgatool/examples/led_chaser.py"
-    "tools/fpgatool/examples/mini_filesystem_demo.py"
     "tools/fpgatool/examples/mouse_demo.py"
     "tools/fpgatool/examples/pypeline_parity_auto.py"
     "tools/fpgatool/examples/pypeline_parity_registers.py"

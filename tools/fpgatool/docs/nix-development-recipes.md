@@ -57,7 +57,7 @@ the repository root, with the script's directory as its import root:
 
 ```sh
 python3 tools/fpgatool/python_source_closure.py tools/fpgatool/examples \
-  mini_filesystem_demo.py --external pypeline --external fractions \
+  blink.py --external pypeline --external fractions \
   --external os --external re --external pathlib --nix-design > design-inputs.nix
 ```
 

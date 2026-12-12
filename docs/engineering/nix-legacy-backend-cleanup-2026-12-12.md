@@ -99,3 +99,16 @@ native store reclamation refused unresolved protected archive
 `task85-bd62bf1`. Neither protection was bypassed and no quota was changed.
 The legacy raster, Amber, font wrapper, Vivado benchmark and checkpoint
 migration remain open; the remaining backend cannot yet be deleted safely.
+
+## Subsequent retirement-first disposition
+
+The operator explicitly redirected the task from migrating obsolete experiments to retiring them. The earlier blocker inventory above is retained as historical context, not the current disposition.
+
+- Entrant BRAM probe: migrated to immutable typed Nix development stages in `da751f1`; wide, bytes and split variants passed build acceptance and packing.
+- Raster ROM, dynamic rectangle/stripes, scene and demand board-build paths, legacy reseeding, and Amber board-build variants: retired. Simulation, export and reusable staging functions remain.
+- Standalone UART font board demos, filesystem SPI probes, file-bus and shared-clock probes: retired in `dae317e`; shared modules and useful simulation fixtures remain. The font-reader compiler fixture remains.
+- Generic PipelineC wrapper and split legacy raster implementation scripts: deleted. Relevant wrapper tests now inspect the canonical implementation stages; historical timing-report validation remains available.
+- Mini-filesystem UART shell and bespoke raster Vivado benchmark: explicitly retired at operator direction, including their exclusive recipes, scripts and tests. Shared MFS1, live flash, JTAG and Vivado enrollment/execution infrastructure remain.
+- Historical additive physical-checkpoint research remains a distinct experiment family pending the final scope audit. Asgard is outside the fpgatool backend retirement.
+
+Verification: 89 targeted FPGA tooling tests and 11 raster image/workspace tests passed. A further shared-subsystem run completed 107 tests with four skips and no failures. All 21 registered targets validated. Production preparation completed for both pre-retirement and post-retirement sources; the runtime entry and four principal firmware modules were byte-identical. This is not a fresh routed-bitstream qualification. The wider host raster test run encountered a missing distutils dependency in the local compiler environment. The guest quota prevented a fresh large raster implementation; neither storage admission nor acceptance policy was relaxed. The mini-filesystem build failed before the decision to retire that experiment, and no success is claimed for it.

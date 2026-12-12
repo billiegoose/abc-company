@@ -19,7 +19,7 @@ Open or drop a binary dump, or click **Read flash** to capture the connected boa
 and load it automatically. Opened files are parsed in the browser and are not uploaded.
 
 **Read flash** requires the Basys 3 to be connected with a compatible resident
-live-flash bridge already running, such as `examples/mini_filesystem_demo.py`.
+compatible live-flash bridge already running, such as the maintained `raster-engine/runtime` firmware.
 The backend claims exclusive flash access through USER2, reads all 4 MiB using
 USER1 SPI, then releases ownership. It sends no erase, program, FPGA reset,
 or reload commands. The UI shows byte progress and keeps the current image if
