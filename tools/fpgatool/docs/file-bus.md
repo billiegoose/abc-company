@@ -1,5 +1,7 @@
 # Shared named-file service
 
+> Historical engineering record: standalone board experiment build commands in this document were retired on 2026-12-12. Reusable hardware modules and simulation tests remain supported; historical results refer to the original source revisions.
+
 `hardware.file_bus.make_file_arbiter(font_name, scene_name)` gives two registered
 asset consumers one MFS1 lookup engine, quad initializer, and burst reader.
 It does not instantiate a flash engine per consumer. The single-client

@@ -1,5 +1,7 @@
 # Font v2 non-AA renderer
 
+> Historical engineering record: standalone board experiment build commands in this document were retired on 2026-12-12. Reusable hardware modules and simulation tests remain supported; historical results refer to the original source revisions.
+
 For the reusable glyph-row interface and module layout, see
 [font-v2-module.md](font-v2-module.md). The UART/VGA demo is an adapter around
 that reader. Historical timing and board results below describe the builds

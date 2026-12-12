@@ -1,5 +1,7 @@
 # Non-AA font renderer
 
+> Historical engineering record: standalone board experiment build commands in this document were retired on 2026-12-12. Reusable hardware modules and simulation tests remain supported; historical results refer to the original source revisions.
+
 **BRAM budget: 3 × RAMB36E1 = 13.5 KiB**, including text storage. Everything else uses LUTs/registers.
 
 ```mermaid

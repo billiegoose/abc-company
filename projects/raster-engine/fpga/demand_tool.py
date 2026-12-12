@@ -30,25 +30,6 @@ def audit(directory):
     return clocks, memory
 
 
-def finish_build(tool_root, staging):
-    directory = tool_root/'build/basys3'/TARGET
-    clocks, memory = audit(directory)
-    bit = directory/(TARGET+'.bit')
-    info = dict(producer='demand', bitstream_sha256=hashlib.sha256(bit.read_bytes()).hexdigest(),
-                clocks=clocks, memory=memory,
-                profile='isolated RFV2 timing database; unchanged compiler pin; no DSP')
-    inputs = {str(p.relative_to(staging)): hashlib.sha256(p.read_bytes()).hexdigest()
-              for p in sorted((staging/'fpga').glob('*.py'))}
-    (directory/'inputs-sha256.json').write_text(json.dumps(inputs, indent=2)+'\n')
-    (directory/'producer.json').write_text(json.dumps(info, indent=2)+'\n')
-    output = ROOT/'fpga/build'
-    output.mkdir(exist_ok=True)
-    shutil.copy2(bit, output/bit.name)
-    shutil.copy2(directory/'pipelinec/top/open_tools_final.log', output/'demand-timing.log')
-    (output/'demand-build.json').write_text(json.dumps(info, indent=2)+'\n')
-    return info
-
-
 def scene_bytes(args, font):
     if args.binary:
         binary = args.binary.read_bytes()
@@ -63,7 +44,7 @@ def scene_bytes(args, font):
 
 
 def run(args):
-    from fpga.tool import stage, build_scene, verify_dynamic_build
+    from fpga.tool import stage
     font = load_font(args.font)
     if args.action == 'program-font':
         subprocess.run([fpgatool_command(), 'program-file', str((args.font or DEFAULT_FONT).resolve()),
@@ -95,12 +76,4 @@ def run(args):
         screenshot = ROOT/'fpga/build'/('demand-boot-simulation.png' if args.boot else 'demand-simulation.png')
         capture(root, entry, screenshot, timeout=600)
         print(compare(binary, screenshot, font))
-    elif args.action == 'build':
-        (directory/'producer.json').unlink(missing_ok=True)
-        build_scene(root, staging, target=TARGET)
-        print(json.dumps(finish_build(root, staging), indent=2))
-    else:
-        verify_dynamic_build(directory, 'demand')
-        audit(directory)
-        subprocess.run([fpgatool_command(), args.action, str(directory/(TARGET+'.bit'))], check=True)
-    return 0
+    raise ValueError('Retired demand board workflow; use raster-engine/runtime')

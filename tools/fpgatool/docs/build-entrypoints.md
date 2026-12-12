@@ -1,6 +1,6 @@
 # FPGA build entrypoint inventory
 
-Inventory as of 2026-11-29. This is a source inventory, not a claim of current timing closure or hardware qualification. All paths in the tables are relative to `tools/fpgatool/`.
+Historical inventory as of 2026-11-29. The standalone filesystem SPI, file-bus, shared-RAM and four UART font board experiments listed below were retired on 2026-12-12. Use `./fpga targets --check` for the maintained registry. The RFV2 file-reader source remains a compiler regression fixture. This is a source inventory, not a claim of current timing closure or hardware qualification. All paths in the tables are relative to `tools/fpgatool/`.
 
 ## Board build entrypoints (25)
 

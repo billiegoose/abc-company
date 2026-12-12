@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage, simulate, and route the on-chip Amber Components board demo."""
+"""Stage and simulate historical Amber Components renderer fixtures."""
 import argparse
 import hashlib
 import json
@@ -159,14 +159,6 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     return entry
 
 
-def run_board(build, entry, seed, bitstream, *, buffer_bram_inputs=False):
-    # Historical experiments use the same implementation profile as the
-    # maintained raster-engine target.
-    from implementation import run_raster_openxc7
-    run_raster_openxc7(fpgatool, build, entry, seed, bitstream,
-                      buffer_bram_inputs=buffer_bram_inputs)
-
-
 def stage_firmware(args, build, scene, font):
     from scripts.prepare_raster_engine import prepare_firmware
     directory, entry = prepare_firmware(
@@ -185,25 +177,12 @@ def stage_firmware(args, build, scene, font):
         from firmware.stage_vbi_commit import stage_vbi_commit
         stage_vbi_commit(directory/'fpga/rounded_top.py')
         (build/'staged-vbi.json').write_text('{}\n')
-    if args.action == 'firmware':
-        if args.switch_probe:
-            from stage_switch_probe import stage_switch_probe
-            stage_switch_probe(directory/'fpga/rounded_top.py', TOOL/'examples/hardware/file_bus.py')
-            (build/'switch-probe.json').write_text('{}\n')
-        if args.lease_cycle:
-            from stage_lease_probe import stage_lease_probe
-            stage_lease_probe(directory/'fpga/rounded_top.py')
-            (build/'lease-cycle.json').write_text('{}\n')
-        run_board(build, entry, args.seed, 'raster-rounded-1080p60-basys3',
-                  buffer_bram_inputs=args.buffer_bram_inputs)
-        return
     from simulate_file import simulate_file
     simulate_file(directory, entry, build, scene, font, version=2 if args.rdc2 else 1, lease_cycle=args.lease_cycle, reload_cycle=args.reload_cycle, distinct_cycle=args.distinct_cycle, staged_vbi=args.staged_vbi, max_staged_scene=args.max_staged_scene)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'simulate', 'build', 'firmware', 'simulate-file'))
-    parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('action', choices=('prepare', 'simulate', 'simulate-file'))
     parser.add_argument('--scene-radii', action='store_true', help='render the original Amber Components corner radii')
     parser.add_argument('--output')
     parser.add_argument('--max-staged-scene', action='store_true', help='stress a maximum-length RDC2 submission in distinct-scene HDL simulation')
@@ -221,60 +200,54 @@ def main():
     parser.add_argument('--flash-palette', action='store_true', help='qualify only the dual-clock palette through RDC1')
     parser.add_argument('--flash-entrants', action='store_true', help='qualify only the production entrant RAM through RDC1')
     parser.add_argument('--flash-all', action='store_true', help='qualify all five RDC1 destination memories together without reload')
-    parser.add_argument('--buffer-bram-inputs', action='store_true', help='insert audited identity LUTs on direct FF-to-BRAM data inputs before routing')
     parser.add_argument('--cold-only', action='store_true', help='disable loader reload requests for production cold-load qualification')
     parser.add_argument('--lease-cycle', action='store_true', help='exercise production lease release/reacquisition with immutable assets')
     parser.add_argument('--reload-cycle', action='store_true', help='qualify actual production replacement with equivalent RDC1 files')
     parser.add_argument('--distinct-cycle', action='store_true', help='qualify replacement of visibly distinct scenes with different asset counts')
-    parser.add_argument('--switch-probe', action='store_true', help='automatic and BTNC-controlled switching between two named RDC1 files')
     args = parser.parse_args()
     if args.max_staged_scene and (not args.staged_vbi or not args.rdc2 or not args.distinct_cycle or args.action != 'simulate-file'):
         parser.error('--max-staged-scene requires RDC2 staged VBI distinct-cycle simulation')
-    if args.staged_vbi and (not args.rdc2 or args.action not in ('firmware','simulate-file') or args.lease_cycle or args.switch_probe):
+    if args.staged_vbi and (not args.rdc2 or args.action not in ('simulate-file',) or args.lease_cycle):
         parser.error('--staged-vbi requires ordinary RDC2 firmware or file simulation')
-    if args.rdc2 and (args.action not in ('firmware','simulate-file') or args.rdc2_static or args.scene_radii or args.switch_probe or args.lease_cycle):
+    if args.rdc2 and (args.action not in ('simulate-file',) or args.rdc2_static or args.scene_radii or args.lease_cycle):
         parser.error('--rdc2 supports ordinary firmware and file simulation; board switch and lease probes remain RDC1-only')
     if args.scene and args.action != 'simulate-file':
         parser.error('--scene requires simulate-file')
     if args.rdc2_static:
-        if args.action not in ('prepare','simulate','build') or any((
+        if args.action not in ('prepare','simulate') or any((
                 args.boot_descriptors, args.flash_descriptors, args.flash_codepoints, args.flash_palette,
                 args.flash_entrants, args.flash_all, args.cold_only, args.lease_cycle, args.reload_cycle,
-                args.distinct_cycle, args.switch_probe)):
+                args.distinct_cycle)):
             parser.error('--rdc2-static allows only isolated static assets or verified curve loading')
         args.scene_radii = True
         if args.output is None:
             args.output = ('rdc2_flash_' if args.flash_curves else 'rdc2_boot_' if args.boot_curves else 'rdc2_static_')+args.rdc2_static.replace('-','_')
-    if args.switch_probe and (args.action != 'firmware' or args.cold_only or args.lease_cycle or args.reload_cycle or args.distinct_cycle):
-        parser.error('--switch-probe requires isolated diagnostic production firmware')
     if args.distinct_cycle:
         args.reload_cycle = True
     if args.reload_cycle and (args.action != 'simulate-file' or args.cold_only or args.lease_cycle):
         parser.error('--reload-cycle requires simulate-file without --cold-only or --lease-cycle')
-    if args.lease_cycle and (args.action not in ('simulate-file','firmware') or not args.cold_only):
+    if args.lease_cycle and (args.action not in ('simulate-file',) or not args.cold_only):
         parser.error('--lease-cycle requires production firmware with --cold-only')
-    if args.buffer_bram_inputs and args.action not in ('build','firmware'):
-        parser.error('--buffer-bram-inputs requires a board build')
-    if args.cold_only and args.action not in ('firmware','simulate-file'):
+    if args.cold_only and args.action not in ('simulate-file',):
         parser.error('--cold-only requires production firmware')
-    if args.flash_all and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.flash_entrants or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.flash_all and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.flash_entrants or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--flash-all requires a combined static scene-radii build without individual switches')
-    if args.flash_entrants and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.flash_entrants and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.flash_palette or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--flash-entrants requires an isolated static scene-radii build')
-    if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.flash_palette and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.flash_codepoints or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--flash-palette requires an isolated static scene-radii build')
-    if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.flash_codepoints and (not args.scene_radii or args.boot_descriptors or args.flash_descriptors or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--flash-codepoints requires an isolated static scene-radii build')
-    if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.flash_descriptors and (not args.scene_radii or args.boot_descriptors or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--flash-descriptors requires an isolated static scene-radii build')
-    if args.boot_descriptors and (not args.scene_radii or args.boot_curves or args.flash_curves or args.action in ('firmware','simulate-file')):
+    if args.boot_descriptors and (not args.scene_radii or args.boot_curves or args.flash_curves or args.action in ('simulate-file',)):
         parser.error('--boot-descriptors requires an isolated static scene-radii build')
-    if args.flash_curves and (args.boot_curves or not args.scene_radii or args.action in ('firmware','simulate-file')):
+    if args.flash_curves and (args.boot_curves or not args.scene_radii or args.action in ('simulate-file',)):
         parser.error('--flash-curves requires --scene-radii and excludes --boot-curves and full-scene firmware')
-    if args.boot_curves and (not args.scene_radii or args.action in ('firmware','simulate-file')):
+    if args.boot_curves and (not args.scene_radii or args.action in ('simulate-file',)):
         parser.error('--boot-curves requires --scene-radii with prepare, simulate or build')
     if args.output is None:
-        args.output = (('rounded_raster_rdc2_firmware' if args.rdc2 else 'rounded_raster_firmware') if args.action in ('firmware','simulate-file')
+        args.output = (('rounded_raster_rdc2_firmware' if args.rdc2 else 'rounded_raster_firmware') if args.action in ('simulate-file',)
                        else 'amber_components_original_corners_1080p60' if args.scene_radii
                        else 'amber_components_fixed_radius_checkpoint')
     if not args.output.isidentifier():
@@ -288,7 +261,7 @@ def main():
     if args.rdc2_static or args.scene:
         scene = dict(scene, width=1920, height=1080)
     font = load_font()
-    if args.action in ('firmware','simulate-file'):
+    if args.action in ('simulate-file',):
         stage_firmware(args, build, scene, font)
         return
     curves = None
@@ -334,8 +307,6 @@ def main():
         shutil.copy2(HERE/'verify_frame.py', verify)
         subprocess.run(['/bin/bash', '-c', 'ulimit -s 65532 && exec "$@"',
                         'verify', sys.executable, str(verify), str(entry)], check=True)
-    else:
-        run_board(build, entry, args.seed, bitstream, buffer_bram_inputs=args.buffer_bram_inputs)
 
 
 if __name__ == '__main__':

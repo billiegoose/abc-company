@@ -1,6 +1,6 @@
 """Simulation harness: ideal 148.5 MHz clock replaces the board MMCM.
 
-Use vga_uart_1920_1080_font_v2_demo.py for hardware. This harness runs the same UART and VGA
+The corresponding standalone hardware demo is retired. This harness runs the same UART and VGA
 core, with real serial bits driven by fpgatool sim --uart-file.
 """
 # pyright: reportInvalidTypeForm=none

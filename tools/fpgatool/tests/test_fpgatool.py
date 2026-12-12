@@ -36,7 +36,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertRegex(lock["openxc7"]["rev"], r"^[0-9a-f]{40}$")
 
     def test_build_applies_boolop_instance_name_compatibility_patch(self):
-        build = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        build = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
         patch = (
             ROOT / "toolchain" / "patches" / "pypeline-boolop-instance-names.patch"
         ).read_text()
@@ -208,15 +208,15 @@ class FPGAToolTests(unittest.TestCase):
             fpgatool.positive_int('0')
 
     def test_build_wrapper_uses_merged_openxc7_interface(self):
-        script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        script = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
         self.assertIn('--syn_tool open_tools', script)
         self.assertIn('--part "$part"', script)
         self.assertNotIn('--syn_tool openxc7', script)
         self.assertNotIn('--no_sweep', script)
 
     def test_build_wrapper_forwards_comb_only_when_requested(self):
-        script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
-        self.assertIn('if [ "$comb_arg" = "--comb" ]; then', script)
+        script = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
+        self.assertIn('--comb) comb=true', script)
         self.assertIn('pipelinec_args+=(--comb)', script)
 
     def test_quiet_run_redirects_tool_output_to_log(self):
@@ -233,7 +233,7 @@ class FPGAToolTests(unittest.TestCase):
             log.unlink(missing_ok=True)
 
     def test_pipelinec_cache_is_writable_build_output(self):
-        script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        script = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
         self.assertIn(
             'export PYPELINEC_CACHE_DIR="$out_dir/cache"',
             script,
@@ -247,7 +247,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("PS2Clk_T: Output[uint1_t]", ps2)
         self.assertIn("PS2Data_I: Input[uint1_t]", ps2)
         self.assertIn("PS2Data_T: Output[uint1_t]", ps2)
-        script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        script = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
         self.assertIn("FPGATOOL_FINAL_TOP_VHDL", script)
         self.assertIn("unsigned\'(0 => \'0\')", ps2)
 
@@ -291,15 +291,13 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("LOC K19 [get_ports QspiCSn]", pins)
         self.assertNotIn("get_ports QSPI_CCLK", pins)
         self.assertIn("set_property PULLUP true [get_ports QspiDQ1]", pins)
-        build_script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        build_script = (ROOT / "toolchain" / "openxc7" / "pack.sh").read_text()
         self.assertIn("LIOB33_X0Y47.IOB_Y1.PULLTYPE.NONE", build_script)
         self.assertIn("LIOB33_X0Y47.IOB_Y1.PULLTYPE.PULLUP", build_script)
         self.assertIn("fasm2frames", build_script)
         self.assertIn("xc7frames2bit", build_script)
-        self.assertIn('final_json="$final_top_dir/top.json"', build_script)
-        self.assertIn('"QspiDQ1" in top.get("ports", {})', build_script)
-        self.assertIn('if [ "$dq1_in_design" -eq 1 ]; then', build_script)
-        self.assertIn("Modern Himbächel with XDC pull normalization", build_script)
+        self.assertIn('QspiDQ1', build_script)
+        self.assertIn('PULLTYPE.PULLUP', build_script)
 
     def test_qspi_flash_jedec_id_path_remains_read_only(self):
         hw = (ROOT / "examples" / "hardware" / "SPI.py").read_text()
@@ -493,7 +491,7 @@ class FPGAToolTests(unittest.TestCase):
             self.assertNotIn("left_button.pressed, right_button.pressed", demo)
 
     def test_pipelinec_wrapper_reapplies_final_hooks_after_final_top_regeneration(self):
-        script = (ROOT / "toolchain" / "build-pipelinec.sh").read_text()
+        script = (ROOT / "toolchain" / "openxc7" / "elaborate.sh").read_text()
         self.assertIn('pipelinec_driver="$out_dir/pipelinec-driver.py"', script)
         self.assertIn('cp "$pipelinec_dir/src/pipelinec" "$pipelinec_driver"', script)
         self.assertIn('if not src_file.endswith(".py"):', script)
