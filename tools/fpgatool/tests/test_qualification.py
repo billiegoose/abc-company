@@ -42,6 +42,12 @@ class QualificationTests(unittest.TestCase):
         log.write_text('Ran 1 test in 0.01s\nOK\n')
         return {'kind': 'native', 'tests': 1, 'log': file_identity(log, directory)}
 
+    def test_pending_physical_summary_does_not_replace_qualification(self):
+        data = {'physical': {'tests': {'visible': {'status': 'pending'}}}}
+        with patch.object(q, 'write_physical_summary') as writer:
+            q.publish_physical_summary(data, self.root)
+        writer.assert_not_called()
+
     def test_compact_summary_contains_literal_conversation_and_partial_checklist(self):
         from nix_targets import registration_path
         writer = self.summary_writer

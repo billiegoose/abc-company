@@ -303,6 +303,8 @@ def physical_summary(data, observed_at):
 
 def publish_physical_summary(data, workspace):
     """Publish a Git-reviewable checklist beside its canonical target module."""
+    if not any(row['status'] in ('passed', 'failed') for row in data['physical']['tests'].values()):
+        return
     from nix_targets import registration_path
     owner, name = data['target'].rsplit('/', 1)
     module = registration_path(workspace, owner, name)
