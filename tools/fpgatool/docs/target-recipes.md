@@ -16,13 +16,17 @@ for the Pypeline parity targets. IDs and aliases are globally unique. Unknown fi
 unsupported versions and malformed registrations fail closed. Neither historical
 TOML nor generated JSON target files are required or maintained.
 
-The `recipes.discover_recipes()` API returns an immutable, deterministically
-ordered `Registry` with `recipes`, `names` and `resolve(id_or_alias)`. The
-optional workspace argument supports isolated test fixtures. The CLI resolves
-`--target` through this registry. An explicit `--backend` on a supported
-direct source can also select its reviewed recipe.
+The `nix_targets.discover(workspace)` API returns the immutable, deterministically
+ordered `Registry` and the evaluated projection dictionary. The registry exposes
+`recipes`, `names` and `resolve(id_or_alias)`. The CLI resolves `--target` through
+this registry; the Python validator does not load another configuration format.
 
-The registered peripheral targets are `examples/blink`, `fpgatool/led-chaser`, `fpgatool/uart-echo`, `fpgatool/mouse-demo`, `fpgatool/kitchen-sink-demo`, and `fpgatool/fault-reporter-demo`. Other registered targets include `examples/vga-1080p-bars`, `fpgatool/uart-text-capture`, and `raster-engine/runtime`. The established command
+The registered peripheral targets include `examples/blink`, `fpgatool/led-chaser`,
+`fpgatool/uart-echo`, `fpgatool/mouse-demo`, and `fpgatool/kitchen-sink-composed`.
+The old kitchen-sink spelling is an alias for the composed target. The standalone
+fault reporter and UART font demos are retired registrations. Other targets include
+the VGA and flash examples, parity regression targets, `tests/uart-text-capture`,
+and `raster-engine/runtime`. The established command
 `./fpga build --target raster-engine` remains a compatibility alias for the last
 one. Named build dispatch now selects the adapter from the resolved recipe. All OpenXC7 board targets use the same split implementation with final-route acceptance. The raster recipe selects its existing mapping and pack gates declaratively; simulation
 recipes cannot be built as board images. See [attempt manifests](build-attempts.md)
@@ -68,17 +72,12 @@ exactly one of:
   between this path's parent and filename; no interpolation or shell expression
   is supported.
 
-Preparation scripts are ordinary trusted host Python programs, **not sandboxed**.
-There is no recipe field that confers trust. Discovery, validation, listing and
-bulk enumeration must never execute them. `preparation_command(registry,
-selected, trusted=..., attempt=...)` returns argv only for an explicitly selected
-recipe and affirmative caller trust. It does not execute anything. The current
-named dispatcher grants trust only to the already reviewed canonical raster
-recipe and exact existing preparation script/output contract. An alias resolves
-to that same recipe; another target cannot acquire trust by declaring the same
-backend. Future runners must establish their own explicit trust policy before
-executing preparation. Recipe validation is not a sandbox or an authorization
-mechanism for untrusted checkouts.
+- `design.machine`: a reviewed typed machine instead of a direct or prepared entry.
+
+Preparation is descriptive metadata for the maintained Nix preparation derivation.
+Discovery, validation and listing never execute the design or preparation script.
+There is no host-side trusted preparation dispatcher, and historical recipe files
+cannot establish a live target or its identity.
 
 ### Implementation profiles and gates
 
@@ -198,7 +197,7 @@ For Blink, the five flash demos, and the four VGA demos, `design.entry` in each 
 python3 -B tools/fpgatool/generate_inputs.py nix/targets/examples/blink/default.nix --external pypeline --external fractions
 ```
 
-Named `./fpga build --target ...` builds (both engines), backend-selected source builds, and `./fpga build .#packages.x86_64-linux...` or `.#checks.x86_64-linux...` automatically refresh registered generated input lists before evaluating the registry or Nix build graph. Named and backend-selected `./fpga build-prod` builds verify freshness instead and refuse missing or stale generated inputs without modifying the checkout. All direct-source builds resolve the target registry; unregistered sources require an [explicit Nix development recipe](nix-development-recipes.md). Direct `nix build` consumes the checked-in inputs without regenerating them. Review and commit generated changes; add newly imported source files to Git before a Nix build, since untracked files are excluded from the Git flake snapshot. The build commands never stage files automatically.
+Named `./fpga build --target ...` builds (both implementation backends), backend-selected source builds, and `./fpga build .#packages.x86_64-linux...` or `.#checks.x86_64-linux...` automatically refresh registered generated input lists before evaluating the registry or Nix build graph. Named and backend-selected `./fpga build-prod` builds verify freshness instead and refuse missing or stale generated inputs without modifying the checkout. All direct-source builds resolve the target registry; unregistered sources require an [explicit Nix development recipe](nix-development-recipes.md). Direct `nix build` consumes the checked-in inputs without regenerating them. Review and commit generated changes; add newly imported source files to Git before a Nix build, since untracked files are excluded from the Git flake snapshot. The build commands never stage files automatically.
 
 For a flash demo, substitute `nix/targets/examples/flash-memory/spi-read/default.nix` (or another variant) and append `--external os --external re --external pathlib` to the command above.
 

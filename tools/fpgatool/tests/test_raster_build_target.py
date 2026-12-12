@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import targets
+from nix_targets import discover
 import implementation
 import fpgatool
 
@@ -31,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (staged/'scene-font-metrics.json').read_bytes() == (Path.cwd()/'scene-font-metrics.json').read_bytes()
 """
         subprocess.run([sys.executable, '-c', script], cwd=project, check=True)
-        recipe = targets.discover_recipes().resolve('raster-engine')
+        recipe = discover(targets.WORKSPACE)[0].resolve('raster-engine')
         self.assertIn(project/'scene-font-metrics.json', recipe.inputs)
 
     def test_target_cli_accepts_named_recipe(self):
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(build.call_args.args[1].target, 'raster-engine')
 
     def test_only_canonical_raster_target_remains(self):
-        registry = targets.discover_recipes()
+        registry = discover(targets.WORKSPACE)[0]
         self.assertEqual(registry.resolve('raster-engine').id, 'raster-engine/runtime')
         self.assertEqual(registry.resolve('raster-engine/runtime'), registry.resolve('raster-engine'))
         for obsolete in ('raster-engine-runtime-font', 'raster-engine-hot-font'):

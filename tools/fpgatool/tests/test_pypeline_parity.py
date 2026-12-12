@@ -13,7 +13,7 @@ import fpgatool
 from implementation import acceptance
 from pypeline_parity import MIX, TAG, compiler_root
 from qualification import QualificationError, parity_evidence
-from recipes import discover_recipes
+from nix_targets import discover
 from targets import source_scope
 from vivado_backend import monitor_command
 
@@ -100,7 +100,7 @@ class OpenXC7ParityTests(unittest.TestCase):
             process.kill.assert_called_once()
 
     def test_openxc7_source_scope_covers_shared_nix_adapter(self):
-        recipe = discover_recipes().resolve('tests/regression-suite/pypeline-parity-auto')
+        recipe = discover(Path(__file__).resolve().parents[3])[0].resolve('tests/regression-suite/pypeline-parity-auto')
         self.assertIn(fpgatool.ROOT/'vivado_backend.py', source_scope(recipe))
         self.assertIn(fpgatool.ROOT/'bounded_podman.py', source_scope(recipe))
 

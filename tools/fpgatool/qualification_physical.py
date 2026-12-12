@@ -1,6 +1,5 @@
 """Bounded host-only physical qualification; no flash programming adapters."""
 from contextlib import contextmanager
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -18,13 +17,7 @@ QUAD_ENABLE_SCOPE = {'kind': 'conditional-flash-register-write', 'register': 'co
                      'mask': '0x02', 'effect': 'set quad enable if clear; preserve other configuration/status bits',
                      'final_state': 'quad enable may remain set; no asset or configuration-image writes or erases'}
 
-FONT_TARGETS = {
-    'fpgatool/uart-font-binary': 'vga_uart_1920_1080_demo',
-    'fpgatool/uart-font-aa': 'vga_uart_1920_1080_aa_demo',
-    'fpgatool/uart-font-rfv2': 'vga_uart_1920_1080_font_v2_demo',
-    'fpgatool/uart-font-rfv2-packed': 'vga_uart_1920_1080_font_v2_packed',
-}
-QUAD_ENABLE_TARGETS = {'raster-engine/runtime', 'fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'}
+QUAD_ENABLE_TARGETS = {'raster-engine/runtime'}
 ECHO_TARGETS = frozenset({'fpgatool/uart-echo', 'fpgatool/kitchen-sink-composed'})
 
 
@@ -35,16 +28,12 @@ VOLATILE_TARGETS = {
     'fpgatool/led-chaser': None,
     'fpgatool/mouse-demo': 'tools/fpgatool/examples/mouse_demo.py',
     'fpgatool/kitchen-sink-composed': None,
-    'fpgatool/fault-reporter-demo': 'tools/fpgatool/examples/fault_reporter_demo.py',
     'examples/blink': 'tools/fpgatool/examples/blink.py',
     'examples/blink-vivado': 'tools/fpgatool/examples/blink.py',
     'fpgatool/uart-echo': 'tools/fpgatool/examples/uart_echo.py',
     'examples/vga-1080p-bars': 'tools/fpgatool/examples/vga_1920_1080_test_bars.py',
     'raster-engine/runtime': None,
 }
-
-
-VOLATILE_TARGETS.update({target: 'tools/fpgatool/examples/'+entry+'.py' for target,entry in FONT_TARGETS.items()})
 
 
 FLASH_READ_TARGETS = frozenset('examples/flash-'+mode+'-read' for mode in ('spi','dspi','qspi'))
@@ -115,18 +104,11 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     for test in tests:
         if test.kind == 'automated':
             echo = recipe.id in ECHO_TARGETS and test.assertion == 'uart-echo'
-            font = recipe.id in FONT_TARGETS and test.assertion == 'uart-font-stimulus'
             flash = recipe.id in FLASH_READ_TARGETS and test.assertion == 'flash-known-text'
-            if not (echo or font or flash):
+            if not (echo or flash):
                 raise QualificationError(f'unsupported physical assertion: {test.assertion}')
             if not serial or not uart_port:
                 raise QualificationError('UART test requires explicit FTDI serial and UART port')
-    if recipe.id in FONT_TARGETS:
-        if {t.id for t in tests} != {'uart-stimulus','monitor-text'} or [t.id for t in tests] != ['uart-stimulus','monitor-text']:
-            raise QualificationError('font qualification requires stimulus followed by human monitor inspection')
-        font_specimen(recipe)
-        if recipe.id in QUAD_ENABLE_TARGETS:
-            font_asset(recipe)
     if not serial or not re.fullmatch(r'[A-Za-z0-9_-]+', serial):
         raise QualificationError('invalid FTDI serial')
 
@@ -238,154 +220,6 @@ def uart_echo(serial, port, deadline):
     return validate_uart_assertion(evidence), evidence
 
 
-FONT_NAME = 'Anana-Regular-v2.bin'
-FONT_PAYLOAD = b'ANANA ABC 0123456789\nEDIT X\x08OK\nabc \xe2\x96\xb2\xe2\x96\xbc\xe2\x96\xa1\n'
-
-
-def font_specimen(recipe):
-    fixtures = [p for p in recipe.qualification.fixtures if p.name == 'uart-font-qualification.txt']
-    if len(fixtures) != 1 or fixtures[0].read_bytes() != FONT_PAYLOAD:
-        raise QualificationError('missing or changed font specimen')
-    return FONT_PAYLOAD
-
-
-def font_asset(recipe):
-    fixtures = [p for p in recipe.qualification.fixtures if p.name == FONT_NAME]
-    require(len(fixtures) == 1, 'missing or ambiguous RFV2 font fixture')
-    data = fixtures[0].read_bytes()
-    require(len(data) == 4256, 'unexpected RFV2 font fixture length')
-    return data
-
-
-def validate_font_asset(recipe, evidence):
-    from fpgatool import board_config
-    from programming.mini_filesystem import content_id
-    data = font_asset(recipe)
-    layout = board_config(recipe.board)['flash']
-    start = layout['filesystem_index_offset']
-    end = layout['size_bytes']
-    sector = layout['erase_block_bytes']
-    fields = {'name','object_type','slot','address','length','sha256','content_id','mailbox_before','mailbox_granted','mailbox_after'}
-    require(isinstance(evidence,dict) and set(evidence)==fields, 'missing or malformed RFV2 asset evidence')
-    require(evidence['name']==FONT_NAME and type(evidence['object_type']) is int and evidence['object_type']==2 and
-            type(evidence['length']) is int and evidence['length']==len(data) and
-            evidence['sha256']==hashlib.sha256(data).hexdigest() and evidence['content_id']==content_id(data).hex(),
-            'RFV2 readback differs from qualified fixture')
-    slot, address = evidence['slot'], evidence['address']
-    require(type(slot) is int and 0 <= slot < (sector-256)//64 and type(address) is int and
-            ((layout['user_data_offset'] <= address and address+len(data) <= start) or
-             (start+sector <= address and address+len(data) <= end)), 'RFV2 asset outside valid journal or data bounds')
-    before, granted, after = (evidence[k] for k in ('mailbox_before','mailbox_granted','mailbox_after'))
-    require(all(type(v) is int and 0 <= v <= 0xffffffff for v in (before,granted,after)) and
-            before & 15 == 1 and granted & 15 in (6,7) and after & 15 == 1 and
-            before >> 16 == granted >> 16 == after >> 16, 'RFV2 ownership or generation evidence invalid')
-    return True
-
-
-@guarded()
-def read_font_asset(recipe, serial, deadline, *, mailbox_factory=None, flash_factory=None):
-    from fpgatool import board_config
-    from programming.live_flash import Mailbox
-    from programming.mini_filesystem import MiniFileSystem, JtagSpiFlash, content_id
-    from examples.hardware.live_flash_protocol import BEGIN, RELEASE, GRANTED, BUSY
-    data = font_asset(recipe)
-    layout = board_config(recipe.board)['flash']
-    mailbox_factory = mailbox_factory or Mailbox
-    flash_factory = flash_factory or JtagSpiFlash
-    require(deadline-time.monotonic() >= 20, 'insufficient authorized time for RFV2 asset readback')
-    with mailbox_factory(serial) as mailbox:
-        before = mailbox.wait(lambda s: s & 15 == 1, 'font loader not ready', fail_on_error=True, timeout=3)
-        # BEGIN and RELEASE change only volatile ownership. Never send RELOAD,
-        # write-enable, program, erase, or any flash configuration command.
-        try:
-            mailbox.send(BEGIN)
-            granted = mailbox.wait(lambda s: bool(s & GRANTED), 'font readback grant failed', fail_on_error=True, timeout=3)
-            raw_flash = flash_factory(mailbox.engine)
-            class BoundedReadOnlyFlash:
-                def read(self, address, length):
-                    result = bytearray()
-                    while length:
-                        require(deadline-time.monotonic() >= 6, 'RFV2 readback exceeded work budget')
-                        count = min(length,251)
-                        chunk = raw_flash.read(address,count)
-                        require(len(chunk)==count, 'short flash read')
-                        result.extend(chunk)
-                        address += count
-                        length -= count
-                    return bytes(result)
-            flash = BoundedReadOnlyFlash()
-            fs = MiniFileSystem(flash,start=layout['filesystem_index_offset'],end=layout['size_bytes'],sector_size=layout['erase_block_bytes'],legacy_start=layout['user_data_offset'])
-            entries,_ = fs.read_index()
-            matches = [e for e in entries if e.name == FONT_NAME.encode()]
-            require(bool(matches), 'required RFV2 font absent from journal')
-            entry = max(matches,key=lambda e:e.slot)
-            require(entry.active and entry.object_type==2 and entry.length==len(data) and entry.content_id==content_id(data), 'latest RFV2 font journal entry differs from fixture')
-            actual = flash.read(entry.address,entry.length)
-            require(actual==data, 'RFV2 font bytes differ from fixture')
-        finally:
-            mailbox.send(RELEASE)
-            after = mailbox.wait(lambda s: not s & (GRANTED|BUSY), 'font readback ownership release failed', timeout=3)
-        evidence = dict(name=FONT_NAME,object_type=entry.object_type,slot=entry.slot,address=entry.address,length=len(actual),sha256=hashlib.sha256(actual).hexdigest(),content_id=content_id(actual).hex(),mailbox_before=before,mailbox_granted=granted,mailbox_after=after)
-        validate_font_asset(recipe,evidence)
-        return evidence
-
-
-def validate_font_stimulus(recipe, evidence):
-    payload = font_specimen(recipe)
-    fields = {'assertion','sent_hex','received_hex','baud','format','bytes_written','expected_diagnostics'}
-    rfv2 = recipe.id in QUAD_ENABLE_TARGETS
-    if rfv2:
-        fields.update(('font_mailbox','font_asset'))
-    if not (isinstance(evidence,dict) and set(evidence) == fields and
-            evidence['assertion'] == 'uart-font-stimulus' and type(evidence['baud']) is int and evidence['baud'] == UART_BAUD and evidence['format'] == UART_FORMAT and
-            evidence['sent_hex'] == payload.hex() and type(evidence['bytes_written']) is int and evidence['bytes_written'] == len(payload) and
-            evidence['expected_diagnostics'] == f'{len(payload)%256:02X}{payload[-1]:02X}' and
-            isinstance(evidence['received_hex'],str) and re.fullmatch(r'(?:[0-9a-f]{2}){0,64}',evidence['received_hex']) is not None):
-        raise QualificationError('invalid font stimulus evidence')
-    if rfv2:
-        status = evidence['font_mailbox']
-        if type(status) is not int or not 0 <= status <= 0xffffffff:
-            raise QualificationError('invalid RFV2 mailbox status')
-        if status & 15 != 1:
-            return False
-        validate_font_asset(recipe,evidence['font_asset'])
-        require(status==evidence['font_asset']['mailbox_after'], 'RFV2 ready status contradicts readback')
-    return evidence['received_hex'] == ''
-
-
-@guarded()
-def uart_font_stimulus(recipe, serial, port, deadline):
-    deadline = min(deadline, time.monotonic() + broker_remaining())
-    from serial.tools.list_ports import comports
-    matches = [p for p in comports() if p.device == port and p.serial_number == serial and p.vid == 0x0403 and p.pid == 0x6010]
-    if len(matches) != 1:
-        raise QualificationError('UART device does not match authorized FTDI adapter')
-    payload = font_specimen(recipe)
-    if deadline-time.monotonic() < 8:
-        raise QualificationError('insufficient authorized time for font stimulus')
-    status = None
-    if recipe.id in QUAD_ENABLE_TARGETS:
-        asset = read_font_asset(recipe,serial,deadline)
-        status = asset['mailbox_after']
-    else:
-        time.sleep(1)
-    if deadline-time.monotonic() < 3:
-        raise QualificationError('insufficient authorized time after readiness check')
-    with _qualification_uart(port, timeout=1, write_timeout=1) as connection:
-        connection.reset_input_buffer()
-        written = connection.write(payload)
-        if written != len(payload):
-            raise QualificationError('incomplete font stimulus')
-        received = connection.read(64)
-    if time.monotonic() >= deadline:
-        raise QualificationError('font stimulus exceeded authorization deadline')
-    evidence = dict(assertion='uart-font-stimulus', sent_hex=payload.hex(), received_hex=received.hex(), baud=UART_BAUD, format=UART_FORMAT, bytes_written=written, expected_diagnostics=f'{len(payload)%256:02X}{payload[-1]:02X}')
-    if status is not None:
-        evidence['font_mailbox'] = status
-        evidence['font_asset'] = asset
-    return validate_font_stimulus(recipe,evidence), evidence
-
-
 def validate_flash_snapshot(recipe, evidence):
     from flash_qualification import expected_read_frame
     require(isinstance(evidence,dict) and set(evidence)=={'assertion','sent_hex','received_hex','baud','format'} and evidence['assertion']=='flash-known-text' and evidence['sent_hex']=='52' and evidence['baud']==UART_BAUD and evidence['format']==UART_FORMAT and isinstance(evidence['received_hex'],str) and re.fullmatch(r'(?:[0-9a-f]{2}){0,11}',evidence['received_hex']) is not None,'invalid flash UART evidence')
@@ -413,8 +247,6 @@ def validate_test_assertion(recipe, test, evidence):
         return validate_flash_snapshot(recipe,evidence)
     if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return validate_uart_assertion(evidence)
-    if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
-        return validate_font_stimulus(recipe,evidence)
     raise QualificationError('unsupported physical assertion')
 
 
@@ -423,6 +255,4 @@ def run_test_assertion(recipe, test, serial, port, deadline):
         return uart_flash_snapshot(recipe,serial,port,deadline)
     if test.assertion == 'uart-echo' and recipe.id in ECHO_TARGETS:
         return uart_echo(serial,port,deadline)
-    if test.assertion == 'uart-font-stimulus' and recipe.id in FONT_TARGETS:
-        return uart_font_stimulus(recipe,serial,port,deadline)
     raise QualificationError('unsupported physical assertion')
