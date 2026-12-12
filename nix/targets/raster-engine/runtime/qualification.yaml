@@ -1,0 +1,18 @@
+target: "raster-engine/runtime"
+commit: "bd62bf1f243a9d9ad9adbe5921fc4e9df2a1bcec"
+nix_input_hash: "p7yg6qhs81hc85di5v8ahmzxh5sfm6k9"
+bitstream_sha256: "5667c4388e686fc3dc969631862b133cbba3bf3bc444a92ab1528f7360ac8a78"
+date: "2026-12-12"
+
+physical:
+  "cold-boot-display": true
+  "live-asset-replacement": true
+
+evidence: |
+  cold-boot-display:
+  Assistant: Amber Components visible at 1080p60; text renders normally; shapes and colors correct; no fault indication, flickering or loss of sync.
+  Billie: everything looks perfect!
+
+  live-asset-replacement:
+  Assistant: Is all the text back to normal, with the Amber scene unchanged and the transition seamless?
+  Billie: seamless again

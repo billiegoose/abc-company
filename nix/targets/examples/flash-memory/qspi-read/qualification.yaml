@@ -1,0 +1,12 @@
+target: "examples/flash-qspi-read"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "vyzk53h2mcvsqlq54nppyz3z9l6dcr40"
+bitstream_sha256: "49eaa225c100cc2387a6ae81fbebb68974bb40d73605d27f00efea9f70c35d81"
+date: "2026-12-12"
+
+physical:
+  "known-text": true
+
+evidence: |
+  known-text:
+  {"assertion": "flash-known-text", "baud": 115200, "format": "8-N-1", "received_hex": "4619000054484520540a", "sent_hex": "52"}

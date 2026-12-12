@@ -1,5 +1,5 @@
 let
-  base = import ./default.nix;
+  base = import ../blink/default.nix;
 in base // {
   id = "examples/blink-vivado";
   backend = "fpgatool-vivado";

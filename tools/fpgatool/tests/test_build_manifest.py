@@ -40,6 +40,24 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(manifest.ManifestError, 'symlink in exported Nix'):
                 attempt.collect_artifacts()
 
+    def test_qualification_yaml_is_not_a_build_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            target = root/'nix/targets/examples/blink'
+            target.mkdir(parents=True)
+            module = target/'default.nix'
+            module.write_text('{}')
+            def git(*args):
+                subprocess.run(['git', '-C', str(root), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            git('init'); git('add', '.'); git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'fixture')
+            before = manifest.source_identity(root, [root/'nix'])
+            (target/'qualification.yaml').write_text('evidence: yup\n')
+            self.assertEqual(before, manifest.source_identity(root, [root/'nix']))
+            git('add', '.')
+            self.assertEqual(before, manifest.source_identity(root, [root/'nix']))
+            module.write_text('{ changed = true; }')
+            self.assertTrue(manifest.source_identity(root, [root/'nix'])['dirty'])
+
     def test_source_identity_clean_dirty_ignored_and_symlink(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

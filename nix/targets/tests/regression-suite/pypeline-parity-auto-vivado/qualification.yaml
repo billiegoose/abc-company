@@ -1,0 +1,13 @@
+target: "tests/regression-suite/pypeline-parity-auto-vivado"
+commit: "bd62bf1f243a9d9ad9adbe5921fc4e9df2a1bcec"
+nix_input_hash: "995851ba33ae27faaab8c869283c16652882974daa1524ff0607f4f39ff8ae3b"
+bitstream_sha256: "498bd7171aad8978f0d67fb8a6ee1636e5884760c6d1ea4ee008d8e44f90fc23"
+date: "2026-12-12"
+
+physical:
+  "parity-output": true
+
+evidence: |
+  parity-output:
+  Assistant: Is the seven-segment display still completely dark?
+  Billie: yes

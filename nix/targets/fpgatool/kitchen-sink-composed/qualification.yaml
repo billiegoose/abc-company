@@ -1,0 +1,22 @@
+target: "fpgatool/kitchen-sink-composed"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "aj1qk2b5rl3mqf1z86jiw8hfydxd92wd"
+bitstream_sha256: "18ea3590a4816aa9d460efdbdcae82a943ff51daa2be49d6711fd6d758c23fed"
+date: "2026-12-12"
+
+physical:
+  "controls": true
+  "echo-bytes": true
+  "video-and-mouse": true
+
+evidence: |
+  controls:
+  Assistant: All 16 switches individually invert corresponding LED and two display segments; left/right change direction; up/down double/halve speed; center pauses and release resumes.
+  Billie: indeed they do
+
+  echo-bytes:
+  {"assertion": "uart-echo", "baud": 115200, "format": "8-N-1", "received_hex": "414e414e4121", "sent_hex": "414e414e4121"}
+
+  video-and-mouse:
+  Assistant: Stable 1080p color bars and geometry markers; cursor moves correctly to all screen boundaries; all three mouse buttons independently change cursor color; operating board controls does not disrupt video.
+  Billie: indeed they do

@@ -1,0 +1,13 @@
+target: "examples/vga-480p-bars"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "dqxrixf58m99mphqgk37dj83vy8j0cjj"
+bitstream_sha256: "acd7472d47549dd45961f0aced70bc980a8fd1162df9bc5db90d583f5aa8a814"
+date: "2026-12-12"
+
+physical:
+  "monitor-pattern": true
+
+evidence: |
+  monitor-pattern:
+  Assistant: Monitor reports 640x480 approximately 60 Hz; all seven color bars in correct order; all corner markers, edge-center ticks and centered X visible; no cropping, distortion, flickering or loss of sync.
+  Billie: everything looks correct
