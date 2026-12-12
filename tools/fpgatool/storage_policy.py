@@ -121,12 +121,21 @@ class BuildReservation:
             yield lock.fileno()
 
     def check_scratch(self, directory, required):
-        read_capacity_owner(self.owner_sha256)
+        content, _ = read_capacity_owner(self.owner_sha256)
         home = Path.home()
-        if directory.stat().st_dev != home.stat().st_dev:
-            raise ValueError('no admitted scratch budget for the build volume')
         available = shutil.disk_usage(home).free
         growth = max(0, self.host_available_bytes - available)
+        if directory.stat().st_dev != home.stat().st_dev:
+            record = json.loads(content)
+            baseline = record.get('external_available_bytes')
+            if (record.get('accounting_complete') is not True or
+                    record.get('podman_includes_guest_nix') is not True or
+                    record.get('podman_backing_path') != str(directory) or
+                    type(baseline) is not int or baseline < 0):
+                raise ValueError('no admitted scratch budget for the build volume')
+            external = shutil.disk_usage(directory).free
+            growth += max(0, baseline - external)
+            available = min(available, external)
         if growth + required > self.peak_bytes or available - required < self.minimum_free_bytes:
             raise ValueError(f'needs {required} bytes of reserved scratch space')
 

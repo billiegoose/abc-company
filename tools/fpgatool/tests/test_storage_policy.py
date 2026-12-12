@@ -5,7 +5,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from storage_policy import Capacity, admission_failure, build_reservation, load_policy
@@ -122,6 +122,32 @@ class StoragePolicyTests(unittest.TestCase):
             owner.write_text(json.dumps(dict(record, peak_bytes=1_000_000_000)))
             with self.assertRaisesRegex(ValueError, 'lease missing or changed'):
                 reservation.check_scratch(root, 1)
+
+    def test_external_backing_requires_inventory_and_combined_unspent_peak(self):
+        from storage_policy import BuildReservation
+        home, backing = Mock(), Mock()
+        home.stat.return_value.st_dev = 1
+        backing.stat.return_value.st_dev = 2
+        backing.__str__ = Mock(return_value='/external/podman.raw')
+        record = dict(accounting_complete=True, podman_includes_guest_nix=True,
+                      podman_backing_path=str(backing), external_available_bytes=24_000_000_000)
+        reservation = BuildReservation('a'*64, 30_000_000_000, 4_000_000_000, 20_000_000_000)
+        def usage(path):
+            return SimpleNamespace(free=29_000_000_000 if path is home else 22_000_000_000)
+        with (patch('storage_policy.Path.home', return_value=home),
+              patch('storage_policy.shutil.disk_usage', side_effect=usage),
+              patch('storage_policy.read_capacity_owner', side_effect=lambda _: (json.dumps(record), 'a'*64))):
+            reservation.check_scratch(backing, 1_000_000_000)
+            with self.assertRaisesRegex(ValueError, 'reserved scratch'):
+                reservation.check_scratch(backing, 1_000_000_001)
+            record['external_available_bytes'] = 22_000_000_000
+            with self.assertRaisesRegex(ValueError, 'reserved scratch'):
+                reservation.check_scratch(backing, 2_000_000_001)
+            for key in tuple(record):
+                value = record.pop(key)
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'build volume'):
+                    reservation.check_scratch(backing, 1)
+                record[key] = value
 
 
 if __name__ == '__main__':
