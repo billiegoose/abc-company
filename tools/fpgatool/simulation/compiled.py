@@ -111,6 +111,8 @@ int main(int argc,char** argv) {{
 def operation(owner=None):
     """One admitted producer boundary for compile and every capture consumer."""
     import fpgatool as tool
+    if owner is None:
+        owner = os.environ.get('FPGATOOL_CAPACITY_OWNER_SHA256')
     from nix_execution import Admission, WRITE_MARGIN
     from storage_policy import read_capacity_owner
     from storage_reclaim import prepare_admission,reclaim_attempts

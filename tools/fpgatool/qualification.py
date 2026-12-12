@@ -281,7 +281,7 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             try:
                 capacity_check()
                 context = {'build': data['build']} if check in ('kitchen-sink-composed', 'user-io-linked', 'parity-exact-rtl') else {}
-                if check == 'uart-text-hdl-capture':
+                if check in ('uart-text-hdl-capture', 'raster-runtime-exact-hdl'):
                     context['capacity_owner_sha256'] = capacity_owner_sha256
                 evidence = run_check(tool, recipe, check, directory, **context)
                 row = {'status': 'passed', **evidence}

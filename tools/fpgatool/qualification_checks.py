@@ -89,8 +89,11 @@ def normalized_argv(tool, argv):
     return [str(arg).replace(str(tool.ROOT.parent.parent), '${WORKSPACE}') for arg in argv]
 
 
-def execute(argv, cwd, log):
+def execute(argv, cwd, log, *, capacity_owner_sha256=None):
     env = dict(os.environ)
+    env.pop('FPGATOOL_CAPACITY_OWNER_SHA256', None)
+    if capacity_owner_sha256 is not None:
+        env['FPGATOOL_CAPACITY_OWNER_SHA256'] = capacity_owner_sha256
     env.pop('FPGATOOL_FONT_RELOAD_CAPTURE', None)
     env.pop('FPGATOOL_CAPTURE_JTAG_VCD', None)
     env.pop('FPGATOOL_SIM_UART_FILE', None)
@@ -173,7 +176,9 @@ def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha2
     elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
         name = directory.name + '_hdl'
         argv = [sys.executable, str(raster/'scripts/verify_runtime_scene_reload.py'), name]
-        text = execute(argv, raster, log)
+        require(capacity_owner_sha256 is not None,
+                'raster exact HDL qualification requires an explicit capacity lease')
+        text = execute(argv, raster, log, capacity_owner_sha256=capacity_owner_sha256)
         metrics = scene_metrics(text)
         evidence = tool.BUILD_ROOT/'basys3'/name
         if not evidence.is_dir() or not (evidence/'reload-cycle.log').is_file():
