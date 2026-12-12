@@ -1,12 +1,10 @@
-"""Versioned, data-only FPGA target recipes. Discovery never executes code."""
+"""Host-side validation of evaluated, typed Nix target projections."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-import hashlib
 from pathlib import Path, PurePosixPath
 import re
-import sys
 
 WORKSPACE = Path(__file__).resolve().parent.parent.parent
 TOKEN = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
@@ -416,31 +414,8 @@ class Registry:
         fail(f'unknown target: {name}')
 
 
-def discover_recipes(workspace=WORKSPACE):
-    """Evaluate the explicit live Nix registry, with no data-recipe fallback."""
-    from nix_targets import discover
-    return discover(Path(workspace).resolve())[0]
-
-
 def recipe_digest(recipe):
-    """Hash the evaluated recipe for live targets, original bytes for historical data."""
-    if recipe.projection_sha256 is not None:
-        return recipe.projection_sha256
-    with recipe.path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
-def preparation_command(registry, selected, *, trusted, attempt):
-    """Return argv only for an explicitly selected and caller-trusted recipe.
-
-    Trust is a runner decision, never a self-authorizing recipe field. The script
-    is ordinary host Python, not sandboxed. Listing/validation cannot run it.
-    """
-    recipe = registry.resolve(selected)
-    if recipe.preparation is None:
-        return None
-    if trusted is not True:
-        fail(f'preparation requires explicit trust: {recipe.id}')
-    if not isinstance(attempt, str) or not attempt.isidentifier():
-        fail('invalid preparation attempt identifier')
-    return [sys.executable, str(recipe.preparation.script), attempt]
+    """Only an evaluated Nix projection can identify a live recipe."""
+    if not isinstance(recipe.projection_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', recipe.projection_sha256):
+        fail('live recipe requires an evaluated Nix projection identity')
+    return recipe.projection_sha256

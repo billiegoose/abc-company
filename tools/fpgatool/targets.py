@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 
 from build_manifest import resolved_recipe
-from recipes import WORKSPACE, RecipeError, discover_recipes
+from recipes import WORKSPACE, RecipeError
 
 
 def list_targets(project=None, *, check=False, as_json=False):
@@ -54,7 +54,8 @@ def effective_options(recipe, tool):
 
 
 def describe_target(tool, selected):
-    recipe = discover_recipes().resolve(selected)
+    from nix_targets import discover
+    recipe = discover(WORKSPACE)[0].resolve(selected)
     print(json.dumps({'recipe': resolved_recipe(recipe, WORKSPACE),
                       'options': effective_options(recipe, tool)}, indent=2, sort_keys=True))
 
@@ -65,12 +66,11 @@ def source_scope(recipe):
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'build_guard.py', root/'storage-policy.json', root/'examples']
-    if recipe.projection_sha256 is not None:
-        paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/schemas/target.nix',
-                      WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
-                      WORKSPACE/'nix/boards.nix', WORKSPACE/'nix/schemas/board.nix',
-                      WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'nix/hardware/basys3/board.nix',
-                      root/'nix_targets.py'))
+    paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/schemas/target.nix',
+                  WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
+                  WORKSPACE/'nix/boards.nix', WORKSPACE/'nix/schemas/board.nix',
+                  WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'nix/hardware/basys3/board.nix',
+                  root/'nix_targets.py'))
     if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')
     if recipe.implementation and recipe.implementation.verify:

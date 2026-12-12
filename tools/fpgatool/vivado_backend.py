@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from build_manifest import digest, file_identity
-from implementation import GENERIC, PARITY_CHECK, acceptance, check_recipe_device, record_acceptance, record_compiler
+from implementation import GENERIC, acceptance
 
 PROFILE = GENERIC.parent / 'vivado'
 RUNTIME = 'localhost/abc-vivado-runtime:2024.2'

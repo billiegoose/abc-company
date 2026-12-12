@@ -17,14 +17,15 @@ import qualification as q
 import qualification_checks as checks
 import qualification_physical as p
 from build_manifest import file_identity, sha256
-from recipes import discover_recipes, recipe_digest
+from recipes import recipe_digest
+from nix_targets import discover
 
 class QualificationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
-        self.registry = discover_recipes()
+        self.registry = discover(ROOT.parent.parent)[0]
         self.blink = self.registry.resolve('examples/blink')
         self.uart = self.registry.resolve('fpgatool/uart-echo')
         self.bars = self.registry.resolve('examples/vga-1080p-bars')
@@ -34,7 +35,6 @@ class QualificationTests(unittest.TestCase):
         patch.object(tool, 'BUILD_ROOT', self.root/'build').start()
         self.no_hardware = patch.object(p, 'load', side_effect=AssertionError('unexpected physical load')).start()
         self.no_uart = patch.object(p, 'uart_echo', side_effect=AssertionError('unexpected UART')).start()
-        patch.object(checks,'capture_metrics',return_value=dict(size=[1920,1080],colors=2,blank_colors=1,changed_pixels=10)).start()
 
     def check(self, tool, recipe, name, directory, **context):
         log = directory/(name+'.log')
@@ -181,6 +181,73 @@ class QualificationTests(unittest.TestCase):
                     q.build_evidence(tool, recipe, path)
                 replay.assert_not_called()
 
+    def test_nix_label_without_stage_evidence_is_rejected(self):
+        recipe = self.blink
+        path = self.root/'build-manifest.json'
+        data = dict(schema=1, status='succeeded', failure=None, finished_at='fixture',
+                    attempt_id=self.root.name, target=recipe.id, engine='nix',
+                    recipe_sha256=recipe_digest(recipe),
+                    recipe=q.resolved_recipe(recipe, tool.ROOT.parent.parent),
+                    options=q.targets.effective_options(recipe, tool))
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(q.QualificationError, 'requires a Nix build manifest'):
+            q.build_evidence(tool, recipe, path)
+
+    def test_openxc7_qualification_requires_complete_current_stage_evidence(self):
+        from build_manifest import digest
+        import nix_targets as nx
+        recipe = self.blink
+        path = self.root/'build-manifest.json'
+        bit = self.root/'blink.bit'
+        bit.write_bytes(b'fixture')
+        exported = self.root/'exported'/'blink.bit'
+        exported.parent.mkdir()
+        exported.write_bytes(bit.read_bytes())
+        compiler = {'rev': 'fixture'}
+        stage = self.root/'nix/elaborate/stage-manifest.json'
+        stage.parent.mkdir(parents=True)
+        stage.write_text(json.dumps({'tools': {'compilerIdentity': compiler}}))
+        source = dict(commit='fixture', dirty=False, files=[])
+        source['input_sha256'] = digest(source['files'])
+        projection = {'fixture': True}
+        graph = {'pack': {'drv': 'fixture'}}
+        metrics = {'setup': 'passed'}
+        data = dict(schema=1, status='succeeded', failure=None, finished_at='fixture',
+                    target=recipe.id, attempt_id=self.root.name, engine='nix',
+                    recipe_sha256=recipe_digest(recipe),
+                    recipe=q.resolved_recipe(recipe, tool.ROOT.parent.parent),
+                    options=q.targets.effective_options(recipe, tool), source=source,
+                    nix=dict(projection=projection, projection_sha256=digest(projection),
+                             system='x86_64-linux', graph=graph),
+                    toolchain=dict(pins=tool.lock_config(), nix_compiler_identity=compiler,
+                                   pipelinec_revision=compiler['rev']),
+                    stages=[dict(name=name, status='passed') for name in
+                            ('source-identity', 'nix-evaluate', 'nix-realize', 'nix-export', 'acceptance', 'verify-result')],
+                    artifacts=[file_identity(bit,self.root), file_identity(stage,self.root)],
+                    bitstream=file_identity(bit,self.root), implementation_acceptance=metrics)
+        def replay(value):
+            q.atomic_json(path, value)
+            return q.build_evidence(tool, recipe, path)
+        with patch.object(nx, 'source_identity', return_value=source), \
+             patch.object(nx, 'discover', return_value=(self.registry, {recipe.id: projection})), \
+             patch.object(nx, 'graph', return_value=('x86_64-linux', graph)), \
+             patch.object(nx, 'verify', return_value=(metrics, exported)) as verify:
+            self.assertEqual(replay(data)[0], bit)
+            for changed, message in (
+                    (dict(data, source=dict(source, input_sha256='changed')), 'inputs or evaluated graph differ'),
+                    (dict(data, stages=data['stages'][:-1]), 'incomplete Nix build stages'),
+                    (dict(data, artifacts=[data['artifacts'][0]]), 'retained artifact inventory differs'),
+                    (dict(data, implementation_acceptance={'forged': True}), 'published implementation evidence differs')):
+                with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                    replay(changed)
+            verify.side_effect = ValueError('native acceptance rejected device or timing')
+            with self.assertRaisesRegex(ValueError, 'native acceptance rejected'):
+                replay(data)
+            verify.side_effect = None
+            exported.write_bytes(b'substituted')
+            with self.assertRaisesRegex(ValueError, 'published implementation evidence differs'):
+                replay(data)
+
     def test_loader_device_and_done_evidence(self):
         import time
         # Recover the unmocked adapter; programmer subprocesses remain mocked.
@@ -235,9 +302,11 @@ class QualificationTests(unittest.TestCase):
         bit.write_bytes(b'xc7a35tcpg236-1' + bytes.fromhex('aa995566300180010362d093') if valid_device else b'wrong device')
         manifest = directory/'build-manifest.json'
         artifact = file_identity(bit,directory)
-        manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact])))
         source = dict(commit='fixture', dirty=False, input_sha256='a'*64, files=[])
-        evidence = dict(source=source, artifact=file_identity(bit,directory), manifest=file_identity(manifest,directory))
+        nix = {'graph': {'pack': 'fixture'}}
+        metrics = {'routing': 'passed'}
+        manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact],engine='nix',nix=nix,source=source,implementation_acceptance=metrics,recipe_sha256=recipe_digest(recipe),recipe=q.resolved_recipe(recipe,tool.ROOT.parent.parent),options=q.targets.effective_options(recipe,tool))))
+        evidence = dict(source=q.compact_source(source), artifact=artifact, manifest=file_identity(manifest,directory), nix=nix, metrics=metrics)
         patch.object(q,'identity',return_value=source).start()
         with patch.object(q,'build_evidence',return_value=(bit,evidence)), patch.object(q,'run_check',side_effect=self.check):
             record, data = q.qualify_one(tool,recipe,existing=manifest)
@@ -336,6 +405,31 @@ class QualificationTests(unittest.TestCase):
             with self.assertRaisesRegex(q.QualificationError,'differs from published'):
                 q.record_observation(tool,record,wrong,'blink-visible','passed','observed')
         lease.assert_not_called()
+        self.no_hardware.assert_not_called()
+
+    def test_historical_or_inconsistent_checklist_cannot_authorize_board_access(self):
+        record, bit = self.ready_record(self.blink)
+        original = q.read_json(record)
+        manifest = bit.parent/'build-manifest.json'
+        published = q.read_json(manifest)
+        with patch.object(p, 'board_lease') as lease:
+            for engine in ('legacy', None):
+                data = dict(original, engine=engine)
+                q.atomic_json(record, data)
+                with self.assertRaisesRegex(q.QualificationError, 'requires Nix evidence'):
+                    q.load_and_check(tool, record, 'ABC123')
+            for engine in ('legacy', None):
+                q.atomic_json(manifest, dict(published, engine=engine))
+                data = dict(original, build=dict(original['build'], manifest=file_identity(manifest, manifest.parent)))
+                q.atomic_json(record, data)
+                with self.assertRaisesRegex(q.QualificationError, 'requires a Nix build manifest'):
+                    q.load_and_check(tool, record, 'ABC123')
+            q.atomic_json(manifest, published)
+            data = dict(original, build=dict(original['build'], manifest=file_identity(manifest, manifest.parent), metrics={'forged': True}))
+            q.atomic_json(record, data)
+            with self.assertRaisesRegex(q.QualificationError, 'checklist Nix evidence differs'):
+                q.load_and_check(tool, record, 'ABC123')
+            lease.assert_not_called()
         self.no_hardware.assert_not_called()
 
     def test_wrong_device_snapshot_rejected_before_hardware(self):

@@ -5,16 +5,16 @@ import os
 from pathlib import Path
 import re
 import tempfile
-import sys
 import shutil
 import time
 from contextlib import contextmanager
 import fcntl
 
-from build_manifest import (digest, file_identity, reserve_attempt, resolved_recipe,
+from build_manifest import (file_identity, reserve_attempt, resolved_recipe,
                             sha256, source_identity, timestamp)
 from qualification_checks import QualificationError, run_check
-from recipes import discover_recipes, recipe_digest
+from recipes import recipe_digest
+from nix_targets import discover, scope
 import targets
 
 
@@ -90,20 +90,18 @@ def build_evidence(tool, recipe, manifest_path):
     require(manifest.get('recipe_sha256') == recipe_digest(recipe) and
             manifest.get('recipe') == resolved_recipe(recipe, workspace) and
             manifest.get('options') == targets.effective_options(recipe, tool), 'build recipe/options mismatch')
-    require(manifest.get('engine') == 'nix', 'qualification requires a Nix build manifest')
+    require(manifest.get('engine') == 'nix' and isinstance(manifest.get('nix'), dict),
+            'qualification requires a Nix build manifest')
     from nix_targets import qualification_evidence
     return qualification_evidence(tool, recipe, manifest_path, manifest, verify_file)
 
 
 def qualification_scope(tool, recipe):
     workspace = tool.ROOT.parent.parent
-    paths = [*targets.source_scope(recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
+    paths = [*scope(workspace, recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
              tool.ROOT/'flash_qualification.py', tool.ROOT/'flash_write_runner.py',
              tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py']
-    if recipe.projection_sha256 is not None or recipe.machine is not None:
-        from nix_targets import scope
-        paths.extend(scope(workspace, recipe))
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
@@ -206,12 +204,12 @@ def verify_qualification(tool, recipe, path):
     data = read_json(path)
     require(data.get('schema') == 2 and data.get('attempt_id') == path.parent.name and
             data.get('target') == recipe.id and software_passed(data), 'software qualification has not passed')
+    require(data.get('engine') == 'nix', 'qualification requires Nix evidence')
     require(data.get('recipe_sha256') == recipe_digest(recipe), 'qualification recipe differs')
     require(data['source']['input_sha256'] == identity(tool, recipe)['input_sha256'], 'qualification inputs differ')
     checks = data['behavioral']['checks']
     require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral checks')
     if recipe.kind == 'simulation':
-        require(data.get('engine') == 'nix', 'simulation qualification requires Nix evidence')
         row = checks['uart-text-hdl-capture']
         proof = read_json(verify_file(path.parent, row['verification']))
         require(proof == row['proof'], 'capture proof differs from qualification')
@@ -230,6 +228,17 @@ def verify_qualification(tool, recipe, path):
             published.get('failure') is None and published.get('finished_at') and
             published.get('target') == recipe.id and published.get('attempt_id') == manifest.parent.name,
             'not a successful named build for this target')
+    require(published.get('engine') == 'nix' and isinstance(published.get('nix'), dict),
+            'physical qualification requires a Nix build manifest')
+    require(published.get('recipe_sha256') == recipe_digest(recipe) and
+            published.get('recipe') == resolved_recipe(recipe, tool.ROOT.parent.parent) and
+            published.get('options') == targets.effective_options(recipe, tool),
+            'build recipe/options mismatch')
+    require(data['build'].get('nix') == published['nix'] and
+            data['build'].get('metrics') == published.get('implementation_acceptance') and
+            isinstance(data['build'].get('metrics'), dict) and
+            data['build'].get('source') == compact_source(published['source']),
+            'checklist Nix evidence differs from published build')
     require(published.get('bitstream') == data['build']['artifact'] and
             published['bitstream'] in published.get('artifacts', []),
             'checklist artifact differs from published build bitstream')
@@ -248,7 +257,7 @@ def edit_record(record):
 
 def observation_context(tool, record):
     data = read_json(record)
-    recipe = discover_recipes().resolve(data['target'])
+    recipe = discover(tool.ROOT.parent.parent)[0].resolve(data['target'])
     data, bit = verify_qualification(tool, recipe, record)
     require(bit is not None, 'simulation has no physical checklist')
     require(not data['source']['dirty'] and not data['build']['source']['dirty'],
@@ -445,7 +454,7 @@ def matrix(tool, args):
 
 
 def _matrix(tool, args):
-    recipes = select(discover_recipes(), args.target, args.project, args.all_targets)
+    recipes = select(discover(tool.ROOT.parent.parent)[0], args.target, args.project, args.all_targets)
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
     def prepare_capacity():
@@ -519,7 +528,7 @@ def run_cli(tool, command, args, parser):
             parser.error('--peak-bytes requires a new Nix implementation build and an explicit capacity lease')
         if args.build_manifest and not args.target:
             parser.error('--build-manifest requires a single --target')
-        if args.build_manifest and discover_recipes().resolve(args.target).kind != 'board':
+        if args.build_manifest and discover(tool.ROOT.parent.parent)[0].resolve(args.target).kind != 'board':
             parser.error('--build-manifest requires a board target')
         return matrix(tool, args)
     if command == 'qualify-physical':
@@ -528,10 +537,3 @@ def run_cli(tool, command, args, parser):
                               flash_preflight=args.flash_preflight, authorize_flash_write=args.authorize_flash_write)
     return record_observation(tool, args.record.expanduser().absolute(), args.bitstream.expanduser().absolute(),
                               args.test, args.verdict, args.observation)
-
-
-def cli(tool, command, argv):
-    import argparse
-    parser = argparse.ArgumentParser(prog=f'fpga {command}', description=CLI_DESCRIPTIONS[command], allow_abbrev=False)
-    configure_parser(parser, command, tool.positive_int)
-    return run_cli(tool, command, parser.parse_args(argv), parser)

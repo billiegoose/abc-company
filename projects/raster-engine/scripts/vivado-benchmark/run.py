@@ -134,7 +134,7 @@ def main():
     tool = workspace / "tools/fpgatool"
     sys.path.insert(0, str(tool))
     from build_manifest import digest, file_identity, source_identity
-    from recipes import discover_recipes
+    from nix_targets import discover
     from targets import source_scope
     from storage_policy import build_reservation
     from vivado_backend import VivadoContainer, check_storage, podman_storage, transfer_bytes
@@ -149,7 +149,7 @@ def main():
             or not any(stage["name"] == "elaborate" and stage["status"] == "passed"
                        for stage in upstream["stages"])):
         raise ValueError("a completed raster OpenXC7 attempt with successful elaboration is required")
-    recipe = discover_recipes().resolve("raster-engine/runtime")
+    recipe = discover(workspace)[0].resolve("raster-engine/runtime")
     current = source_identity(workspace, source_scope(recipe))
     if (current["dirty"] or upstream["source"]["dirty"]
             or current["input_sha256"] != upstream["source"]["input_sha256"]):

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import fpgatool as tool
 import recipes
+from nix_targets import discover
 import source_build as src
 from development_build import request
 from nix_boards import evaluate
@@ -20,7 +21,7 @@ FIXTURES = ROOT/'tools/fpgatool/experiments/nix-development'
 class SourceBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.registry = recipes.discover_recipes()
+        cls.registry = discover(recipes.WORKSPACE)[0]
 
     def args(self, **values):
         return Namespace(board='basys3', backend=None, comb=False, **values)

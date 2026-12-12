@@ -16,6 +16,7 @@ import build_manifest as manifest
 import fpgatool
 import implementation
 import targets
+from nix_targets import discover
 
 
 class ManifestTests(unittest.TestCase):
@@ -35,10 +36,6 @@ class ManifestTests(unittest.TestCase):
                 path.write_text(name)
             attempt.collect_artifacts()
             self.assertEqual([row['path'] for row in attempt.data['artifacts']], sorted(paths[:3]))
-            attempt.data['engine'] = 'legacy'
-            attempt.collect_artifacts()
-            self.assertEqual([row['path'] for row in attempt.data['artifacts']], [paths[2]])
-            attempt.data['engine'] = 'nix'
             (root/'nix/prepare/link').symlink_to('/etc/passwd')
             with self.assertRaisesRegex(manifest.ManifestError, 'symlink in exported Nix'):
                 attempt.collect_artifacts()
@@ -112,16 +109,20 @@ class ManifestTests(unittest.TestCase):
                          'recipes.py', 'implementation.py', 'nix_boards.py', 'build_manifest.py',
                          'netlist_compression.py', 'storage_policy.py', 'build_guard.py', 'storage-policy.json'):
                 (tool/name).write_text('fixture\n')
+            for name in ('nix/targets', 'nix/schemas', 'nix/lib', 'nix/hardware/basys3'):
+                (root/name).mkdir(parents=True)
+            for name in ('nix/schemas/target.nix', 'nix/lib/targets.nix', 'flake.lock', 'nix/boards.nix', 'nix/schemas/board.nix', 'nix/lib/boards.nix', 'nix/hardware/basys3/board.nix', 'tools/fpgatool/nix_targets.py'):
+                (root/name).write_text('fixture\n')
             source = tool/'examples/main.py'
             source.write_text('x = 1\n')
-            recipe_path = tool/'target.toml'
+            recipe_path = tool/'target.nix'
             recipe_path.write_text('fixture\n')
             (root/'.gitignore').write_text('tools/fpgatool/entrypoints/\n')
             git('add', '.')
             git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                 'commit', '-qm', 'baseline')
-            template = targets.discover_recipes().resolve('examples/blink')
-            recipe = replace(template, path=recipe_path, entry=source, inputs=(source,), projection_sha256=None,
+            template = discover(targets.WORKSPACE)[0].resolve('examples/blink')
+            recipe = replace(template, path=recipe_path, entry=source, inputs=(source,),
                              qualification=replace(template.qualification, fixtures=()))
             with mock.patch.object(targets, 'WORKSPACE', root):
                 baseline = manifest.source_identity(root, targets.source_scope(recipe))
@@ -181,7 +182,7 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual((first/'old.bit').read_bytes(), b'old')
 
     def test_failure_record_and_finalization(self):
-        recipe = targets.discover_recipes().resolve('examples/blink')
+        recipe = discover(targets.WORKSPACE)[0].resolve('examples/blink')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             attempt = manifest.Attempt(root, targets.WORKSPACE, recipe, recipe.id, {})

@@ -1,3 +1,4 @@
+from pathlib import Path
 import unittest
 from flash_qualification import audit_scratch, verify_write_cycle, FLASH_SIZE, SCRATCH_START, INDEX_START
 from programming.mini_filesystem import HEADER_MAGIC, INDEX_HEADER_BYTES, encode_entry
@@ -37,11 +38,11 @@ class ScratchSafetyTests(unittest.TestCase):
 
 class ReadEvidenceTests(unittest.TestCase):
     def test_exact_uart_evidence_and_register_authorization(self):
-        from recipes import discover_recipes
+        from nix_targets import discover
         from qualification_physical import validate_flash_snapshot,validate_plan,FLASH_READ_TARGETS,FLASH_WRITE_TARGETS,VOLATILE_TARGETS,QUAD_ENABLE_SCOPE
         from flash_qualification import expected_read_frame
         import fpgatool
-        registry=discover_recipes()
+        registry=discover(Path(__file__).resolve().parents[3])[0]
         for target in FLASH_READ_TARGETS:
             recipe=registry.resolve(target)
             evidence={'assertion':'flash-known-text','sent_hex':'52','received_hex':expected_read_frame(recipe).hex(),'baud':115200,'format':'8-N-1'}
@@ -84,10 +85,10 @@ class ElectricalEvidenceTests(unittest.TestCase):
 
 class PersistenceTests(unittest.TestCase):
     def test_automated_write_recipe_preserves_destructive_scope(self):
-        from recipes import discover_recipes
+        from nix_targets import discover
         from qualification_physical import FLASH_WRITE_TARGETS, validate_plan
         import fpgatool
-        registry = discover_recipes()
+        registry = discover(Path(__file__).resolve().parents[3])[0]
         for target in sorted(FLASH_WRITE_TARGETS):
             with self.subTest(target=target):
                 recipe = registry.resolve(target)

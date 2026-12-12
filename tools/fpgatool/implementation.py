@@ -11,7 +11,6 @@ import sys
 
 PROFILE = Path(__file__).resolve().parent / 'toolchain/raster-engine'
 GENERIC = PROFILE.parent / 'openxc7'
-PARITY_CHECK = PROFILE.parent.parent/'pypeline_parity.py'
 # The acceptance module lives with its toolchain inputs, which are already
 # covered by the attempt source manifest.
 sys.path.insert(0, str(GENERIC))
@@ -201,7 +200,4 @@ def generic_route_acceptance(build, recipe):
     evidence['mapped_device_resources'] = acceptance.check_basys3_resources(mapped)
     if corrected and any(c['type'] == 'DSP48E1' for c in mapped['cells'].values()):
         raise acceptance.TimingError('Corrected timing model does not qualify arbitrary DSP usage')
-    if recipe.id in ('fpgatool/uart-font-rfv2', 'fpgatool/uart-font-rfv2-packed'):
-        width = 36 if recipe.id.endswith('-packed') else 32
-        evidence['font_bram'] = check_rfv2_font_mapping(mapped, width)
     return evidence

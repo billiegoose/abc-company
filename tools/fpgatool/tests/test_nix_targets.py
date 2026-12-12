@@ -22,7 +22,7 @@ import targets
 class NixTargets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.registry = recipes.discover_recipes()
+        cls.registry = nx.discover(recipes.WORKSPACE)[0]
         cls.recipe = cls.registry.resolve('examples/blink')
         cls.raw = nx.discover(recipes.WORKSPACE)[1][cls.recipe.id]
 

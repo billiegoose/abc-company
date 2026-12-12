@@ -250,7 +250,7 @@ class RecipeTests(unittest.TestCase):
                 self.rejected(destructive.replace(old, new), match)
         self.rejected(BOARD + BOARD[BOARD.index('[[physical.tests]]'):], 'duplicate array entries')
 
-    def test_preparation_is_explicit_trusted_and_never_discovered_by_execution(self):
+    def test_preparation_projection_is_data_only(self):
         marker = self.workspace/'executed'
         self.write('tools/fpgatool/targets/example/prepare.py', f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
         prepared = BOARD.replace('entry = "tools/fpgatool/examples/example.py"\ninputs = ["tools/fpgatool/examples"]',
@@ -260,15 +260,9 @@ class RecipeTests(unittest.TestCase):
         with mock.patch.object(subprocess, 'run') as run:
             registry = self.discover()
             self.assertFalse(marker.exists())
-            self.assertIsNone(recipes.preparation_command(registry, 'fpgatool/capture', trusted=False, attempt='test'))
-            with self.assertRaisesRegex(recipes.RecipeError, 'explicit trust'):
-                recipes.preparation_command(registry, 'fpgatool/example', trusted=False, attempt='test')
-            with self.assertRaisesRegex(recipes.RecipeError, 'unknown target'):
-                recipes.preparation_command(registry, 'missing', trusted=True, attempt='test')
-            with self.assertRaisesRegex(recipes.RecipeError, 'invalid preparation attempt'):
-                recipes.preparation_command(registry, 'fpgatool/example', trusted=True, attempt='../test')
-            argv = recipes.preparation_command(registry, 'fpgatool/example', trusted=True, attempt='test')
-            self.assertEqual(argv, [sys.executable, str(self.workspace/'tools/fpgatool/targets/example/prepare.py'), 'test'])
+            recipe = registry.resolve('fpgatool/example')
+            self.assertEqual(recipe.preparation.script, self.workspace/'tools/fpgatool/targets/example/prepare.py')
+            self.assertIsNone(registry.resolve('fpgatool/capture').preparation)
             run.assert_not_called()
         self.assertFalse(marker.exists())
         self.rejected(prepared.replace('generated_entry = "staged/example.py"', 'generated_entry = "../example.py"'), 'invalid repository-relative path')
@@ -306,11 +300,18 @@ class RecipeTests(unittest.TestCase):
                     with self.assertRaisesRegex(recipes.RecipeError, 'JTAG DRCK 12 MHz'):
                         nix_targets.validate_projection(recipes.WORKSPACE, {recipe.id: raw})
 
+    def test_historical_file_bytes_cannot_identify_live_recipe(self):
+        from dataclasses import replace
+        recipe = self.discover().resolve('fpgatool/example')
+        self.assertEqual(recipes.recipe_digest(recipe), recipe.projection_sha256)
+        with self.assertRaisesRegex(recipes.RecipeError, 'evaluated Nix projection'):
+            recipes.recipe_digest(replace(recipe, projection_sha256=None))
+
     def test_removed_class_is_not_a_live_recipe_field(self):
         self.rejected(BOARD.replace('kind = "board"', 'kind = "board"\nclass = "candidate"'), 'unknown fields: class')
 
     def test_kitchen_sink_cutover_resolves_one_canonical_recipe(self):
-        registry = recipes.discover_recipes()
+        registry = nix_targets.discover(recipes.WORKSPACE)[0]
         composed = registry.resolve('fpgatool/kitchen-sink-composed')
         for spelling in ('fpgatool/kitchen-sink-demo', 'kitchen-sink-demo',
                          'kitchen-sink-composed', 'kitchen-sink'):
@@ -339,7 +340,7 @@ class RecipeTests(unittest.TestCase):
             self.rejected(BOARD.replace('kind = "board"', f'aliases = ["{invalid}"]\nkind = "board"'), 'invalid alias|invalid identifier|nonempty string')
 
     def test_checked_in_recipes_preserve_production_contract(self):
-        registry = recipes.discover_recipes()
+        registry = nix_targets.discover(recipes.WORKSPACE)[0]
         raster = registry.resolve('raster-engine')
         self.assertEqual(raster.id, 'raster-engine/runtime')
         self.assertEqual(raster.implementation.seed, 4)

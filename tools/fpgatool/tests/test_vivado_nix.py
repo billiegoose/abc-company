@@ -9,6 +9,7 @@ from unittest.mock import patch
 import fpgatool as tool
 import nix_targets
 import recipes
+from nix_targets import discover
 import vivado_nix as v
 
 
@@ -139,7 +140,7 @@ class VivadoNixTests(unittest.TestCase):
         from contextlib import ExitStack
         from qualification import verify_file
         from vivado_identity import SCRIPTS
-        recipe = recipes.discover_recipes().resolve('examples/blink-vivado')
+        recipe = discover(recipes.WORKSPACE)[0].resolve('examples/blink-vivado')
         with tempfile.TemporaryDirectory() as temp, ExitStack() as mocks:
             root = Path(temp).resolve()
             (root/'pipelinec/top').mkdir(parents=True)
@@ -224,7 +225,7 @@ class VivadoNixTests(unittest.TestCase):
             self.assertEqual(replay()[0], published)
 
     def test_missing_receipt_records_terminal_failure_before_realization(self):
-        registry=recipes.discover_recipes()
+        registry=discover(recipes.WORKSPACE)[0]
         recipe=registry.resolve('examples/blink-vivado')
         with tempfile.TemporaryDirectory() as temp, patch.object(tool,'BUILD_ROOT',Path(temp).resolve()), \
              patch.object(v,'receipt_path',return_value=Path(temp).resolve()/'missing'), \
@@ -240,7 +241,7 @@ class VivadoNixTests(unittest.TestCase):
             execute.assert_not_called()
 
     def test_registry_dispatches_all_private_targets(self):
-        registry=recipes.discover_recipes()
+        registry=discover(recipes.WORKSPACE)[0]
         for name in v.TARGETS:
             recipe=registry.resolve(name)
             with patch.object(nix_targets,'discover',return_value=(registry,{name:{}})), \

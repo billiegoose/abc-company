@@ -55,8 +55,9 @@ class CaptureEvidenceTests(unittest.TestCase):
         import fpgatool as tool
         import qualification as q
         from build_manifest import file_identity
-        from recipes import discover_recipes, recipe_digest
-        recipe = discover_recipes().resolve('tests/uart-text-capture')
+        from recipes import recipe_digest
+        from nix_targets import discover
+        recipe = discover(Path(__file__).resolve().parents[3])[0].resolve('tests/uart-text-capture')
         proof = dict(pixels=verify(self.root), files=[file_identity(p,self.root)
                      for p in self.root.rglob('*') if p.is_file()])
         (self.root/'verification.json').write_text(json.dumps(proof))

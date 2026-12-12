@@ -29,30 +29,9 @@ NATIVE = {
     'led-chaser-native': ('fpgatool/led-chaser', ['-v', 'test_peripheral_demos.ChaserTests']),
     'uart-echo-native': ('fpgatool/uart-echo', ['-v', 'test_peripheral_demos.UartEchoTests']),
     'mouse-demo-native': ('fpgatool/mouse-demo', ['-v', 'test_mouse_video.MouseVideoTests']),
-    'fault-reporter-native': ('fpgatool/fault-reporter-demo', ['-v', 'test_fault_reporter.FaultReporterTests']),
     'raster-runtime-font-native': ('raster-engine/runtime', ['fpga.test_runtime_font.RuntimeFontTests', 'fpga.test_font_ram_commit.FontRamCommitTests']),
     'raster-runtime-scene-native': ('raster-engine/runtime', ['fpga.test_scene_reload.ReloadAcknowledgementTests', 'fpga.test_scene_reload.SceneReloadTests', 'fpga.test_staged_rounded_assets.StagedRoundedAssetTests']),
 }
-
-
-NATIVE.update({'uart-font-legacy-binary-native': ('fpgatool/uart-font-binary',
-                                    ['discover',
-                                     '-s',
-                                     'tests',
-                                     '-p',
-                                     'test_qualify_uart_legacy_binary.py',
-                                     '-v']),
- 'uart-font-legacy-aa-native': ('fpgatool/uart-font-aa',
-                                ['discover', '-s', 'tests', '-p', 'test_qualify_uart_legacy_aa.py', '-v']),
- 'uart-font-rfv2-native': ('fpgatool/uart-font-rfv2',
-                           ['discover', '-s', 'tests', '-p', 'test_qualify_uart_rfv2.py', '-v']),
- 'uart-font-rfv2-packed-native': ('fpgatool/uart-font-rfv2-packed',
-                                  ['discover',
-                                   '-s',
-                                   'tests',
-                                   '-p',
-                                   'test_qualify_uart_rfv2_packed.py',
-                                   '-v'])})
 
 
 # Keep the reviewed historical test suites, bound to the current target IDs.
@@ -129,9 +108,6 @@ def scene_metrics(text):
     writes, frames, black, pixels = map(int, matches[0])
     require(writes > 0 and frames >= 21 and black <= 2 and pixels == (frames+black)*1920*1080, 'incomplete exact HDL metrics')
     return dict(writes=writes, frames=frames, black_frames=black, pixels=pixels)
-
-
-from simulation.capture import capture_metrics
 
 
 def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha256=None):
