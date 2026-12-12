@@ -1,5 +1,7 @@
 # Demand-driven Raster with wrapped RFV2 text
 
+> Historical architecture: standalone board build/load commands in this document describe the pre-#89 implementation and are no longer supported. Maintained hardware uses `./fpga build-prod --target raster-engine/runtime` from the workspace root. Simulation and source-level findings remain useful.
+
 The scene compiler lays out each text box at its declared width using the
 selected RFV2 font. It starts a fresh line after a newline or before the next
 whole glyph would extend past the box. Placement considers both preceding

@@ -1,5 +1,7 @@
 # UART font renderer qualification
 
+> Historical engineering record. All four standalone board targets are retired; the commands, timing results and physical protocols below describe the original experiments, not supported current target IDs. Maintained font hardware is `raster-engine/runtime`.
+
 Four independent Basys 3 candidate targets preserve the 1920×1080 UART renderer variants. All use explicit registers and a 148.5 MHz pixel/rendering clock; the separate 74.25 MHz raster-engine producer is not part of these demos.
 
 | Target | Font layout | Timing database | Route seed |

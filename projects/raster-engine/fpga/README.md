@@ -54,11 +54,11 @@ For a CLI upload of a compiled scene, use `python3 fpga/backend.py program --sce
 <scene.json>` (add `--allow-cold-restart` only after authorizing a cold restart and
 configuring the verified bitstream).
 
-The editor requires matching RDC2 firmware. Build the qualified architecture with `python3 experiments/amber-components/build.py firmware --rdc2 --seed 4 --buffer-bram-inputs`. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Compatible-layout uploads do not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
+The editor requires matching RDC2 firmware. Build the maintained architecture from the workspace root with `./fpga build-prod --target raster-engine/runtime`. Historical physical qualification applies only to the exact recorded artifact. The standalone backend accepts `--version 1` for explicit RDC1 compatibility with legacy firmware. Compatible-layout uploads do not change the FPGA configuration. See the [RDC2 qualification record](../../../docs/engineering/raster-rdc2-qualification-2026-11-30.md).
 
 ## Historical engineering targets
 
-The following material describes older experimental hardware, not the active editor upload path. Their standalone CLI tools and regression tests remain available. Do not load their firmware when using the production editor.
+The following material describes older experimental hardware, not the active editor upload path. Their simulation/export tools and regression tests remain available; standalone board builds are retired. Do not load their firmware when using the production editor.
 
 ### Baked ROM X-program engine for Basys 3
 
@@ -81,32 +81,9 @@ there is no runtime Y interpreter or text renderer. Other resolutions,
 scanline palette changes and images exceeding 65,536 shared run records are
 rejected before programming.
 
-## Build and install the engine once
+## Historical board implementation
 
-In the ANANA workspace these commands use the root `fpga` launcher directly;
-standalone checkouts can still use `fpgatool` on PATH:
-
-```sh
-python3 fpga/tool.py build
-python3 fpga/tool.py program
-```
-
-`build` synthesizes and routes the Pypeline design, then copies the resulting
-bitstream to `fpga/build/raster_rom.bit`, together with the final `timing.log`.
-The helper checks the pixel clock result, including padded clock-name lines
-and the last routed result for each clock, before copying or loading a bitstream.
-`program` installs that bitstream in
-configuration flash so the engine boots again after asset programming and
-power cycles. `python3 fpga/tool.py load` instead loads the built engine into
-volatile FPGA SRAM, useful for development; asset programming can reconfigure
-the FPGA, so persistent installation is the normal workflow.
-
-Current fpgatool requires design and bitstream paths under its checkout. The
-helper discovers that checkout through the resolved PATH executable and
-stages a copy under its ignored `build/raster-engine-source/` directory. It
-does not modify tracked fpgatool files. Canonical sources stay here. Pypeline,
-RAM/FIFO primitives, the board pin bindings, MMCM and SPI transport come from
-fpgatool's pinned toolchain and examples.
+The RX01 baked-ROM board producer is retired. Its original commands and source are preserved in Git history before task #89. For maintained hardware, build `raster-engine/runtime` from the workspace root; it uses RDC2 rather than RX01.
 
 ## Historical baked export
 
@@ -299,10 +276,10 @@ the expected Amber image, with the missing content and black streaks gone.
 
 ## Seamless RDC2 replacement
 
-The recommended qualified Basys 3 firmware uses ordinary RAM staging and single-bank VBI commit. Build with `python3 experiments/amber-components/build.py firmware --rdc2 --staged-vbi --buffer-bram-inputs --seed 4 --output rounded_rdc2_staged_vbi_rebuild` from the raster-engine directory. The editor still uploads the same RDC2 format. Omitting `--staged-vbi` selects the previous flash-copy implementation, which can interrupt a visible frame. See the [qualification and handoff record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md) for architecture, evidence, reproduction and artifact retention.
+The maintained Basys 3 firmware uses ordinary RAM staging and single-bank VBI commit. Build the canonical target below. The previous flash-copy variant, which could interrupt a visible frame, is retired as a board producer. See the [historical qualification and handoff record](../../../docs/engineering/raster-staged-vbi-qualification-2026-11-30.md) for the architecture and exact tested artifact.
 
 ## Production build
 
-Use `./fpga build --target raster-engine` from the workspace root. The maintained source overlay is in `projects/raster-engine/firmware/`, and the implementation profile is in `tools/fpgatool/toolchain/raster-engine/`. The production build does not require a scene fixture.
+Use `./fpga build --target raster-engine` from the workspace root. The maintained source overlay is in `projects/raster-engine/firmware/`, and the implementation profile is in `nix/targets/raster-engine/runtime/default.nix`. The production build does not require a scene fixture.
 
 Scenes are loaded and hot-replaced from the filesystem. The current qualified firmware still embeds its RFV2 font during elaboration; restoring runtime font loading is the next hardware milestone. Shared default font exports live in `projects/font/exports/`.

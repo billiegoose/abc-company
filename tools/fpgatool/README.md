@@ -8,7 +8,7 @@ unverified boards, backends, or public extension interfaces.
 
 For board access, see [APPLEPIE FPGA checkout](docs/applepie-lease.md).
 
-Synthesis uses a pinned PipelineC/OpenXC7 environment under Podman + Nix;
+FPGA implementation uses the root typed Nix graph exclusively, with pinned PipelineC/OpenXC7 and explicitly enrolled private Vivado backends under Podman;
 programming stays on the host so USB/JTAG passthrough is not part of the build
 contract. Existing toolchain pins and flash safety boundaries are unchanged.
 
@@ -18,7 +18,7 @@ apply across all worktrees; the former fixed aggregate retention cap is disabled
 
 ## Flash-memory demos
 
-The five `examples/flash-{spi-read,spi-write,dspi-read,qspi-read,qspi-write}` targets use the staged Nix/OpenXC7 implementation graph by default. Named aliases and direct paths to the corresponding bundled Python examples select the same graph; the legacy engine selector is retained for CLI compatibility but does not select a legacy flash build. The target owns its implementation profile and does not support Vivado.
+The five `examples/flash-{spi-read,spi-write,dspi-read,qspi-read,qspi-write}` targets use the staged Nix/OpenXC7 implementation graph by default. Named aliases and direct paths to the corresponding bundled Python examples select the same graph; there is no alternative build engine. The target owns its implementation profile and does not support Vivado.
 
 For example, `./fpga build --target examples/flash-spi-read` builds the accepted bitstream, and `./fpga qualify --target examples/flash-spi-read` runs software qualification. Neither command programs the board. Physical flash qualification remains subject to the separate [flash safety procedure](docs/flash-qualification.md).
 
@@ -52,11 +52,7 @@ From the `abc-company` repository root:
 The `fpga` launcher resolves to `tools/fpgatool/fpgatool.sh` and works from
 other directories as well. It resolves relative paths against the caller's
 working directory first, then this tool's directory for built-in examples and
-outputs. For now, design sources must live under `tools/fpgatool/`; importing
-other projects and supporting their external target roots are separate,
-validated migration steps. The later font-regeneration examples still refer
-to the former sibling `../../projects/font` checkout; those paths will be updated as
-part of Anana Regular's own gated import. Checked-in font fixtures remain usable.
+outputs. Registered sources select the canonical target. Unregistered sources anywhere in the repository require an [explicit development module](docs/nix-development-recipes.md).
 
 The remaining examples in this engineering manual use project-local paths.
 To run them verbatim, start with `cd tools/fpgatool` from the repository root.
@@ -74,12 +70,7 @@ The default board is `basys3`; spell it out with `--board basys3` when useful.
 power. `program` writes a bitstream to the board's persistent flash using
 `openFPGALoader -f`, so it survives power cycling.
 
-The first build fetches/builds the pinned OpenXC7 stack and generates the Basys 3
-nextpnr chip database. The Podman Nix image is digest-pinned, and the Nix store is
-retained in the named volume `fpgatool-nix`, so later builds reuse it. If a clean
-sibling `../PipelineC` checkout is already at the exact pinned revision, fpgatool
-reuses it read-only instead of cloning a duplicate; otherwise it creates a managed
-checkout under `.fpgatool/cache/`.
+Ordinary implementation builds are offline and reuse the provisioned pinned Nix store in `fpgatool-nix`. Missing inputs fail closed. Native test setup may acquire a pinned compiler checkout; perform provisioning separately under the shared capacity procedure.
 
 ## Development environment and tests
 
@@ -132,9 +123,9 @@ Commands are deliberately literal:
 
 ```sh
 ./fpgatool.sh build examples/blink.py
-./fpgatool.sh load build/basys3/blink/blink.bit
+./fpgatool.sh load PATH_TO_ACCEPTED_BITSTREAM
 ./fpgatool.sh run examples/blink.py
-./fpgatool.sh program build/basys3/blink/blink.bit
+./fpgatool.sh program PATH_TO_ACCEPTED_BITSTREAM
 ./fpgatool.sh program-data assets.bin
 ./fpgatool.sh program-data assets.bin --offset 0x230000
 ./fpgatool.sh program-data assets.bin --offset 0x230000 --live
@@ -475,7 +466,7 @@ With the generic flash API now in place, the next flash-specific goal is dual/qu
 - `fpgatool.py`: host orchestration only; Python standard library.
 - `../../nix/hardware/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
 - `toolchain/flake.nix`: reproducible synthesis dependencies.
-- `toolchain/build-pipelinec.sh`: adapter from fpgatool's build contract to PipelineC.
+- `../../nix/packages/`: authoritative staged implementation graph; the host adapters execute and verify its artifacts.
 - `openFPGALoader`: native host programmer; never runs in the container.
 
 PipelineC and OpenXC7 are pinned independently. See `toolchain.lock.toml`.
@@ -486,7 +477,7 @@ profiles and programmers can be added without changing the one-command UX.
 
 ## Maintained hardware targets
 
-Target directories are discovered from the built-in and project-owned roots. See the [versioned target recipe contract](docs/target-recipes.md) for the schema, preparation trust boundary, acceptance gates and physical test requirements. Candidate recipes are not executable named builds until their adapters are implemented.
+The explicit registry in `../../nix/targets/default.nix` is authoritative; see the [current target catalog](../../docs/targets.md). See the [versioned target recipe contract](docs/target-recipes.md) for the schema, preparation trust boundary, acceptance gates and physical test requirements.
 
 From the workspace root, build the production 1080p60 raster-engine for Basys 3:
 
@@ -501,8 +492,8 @@ The target owns its implementation recipe, including seed 4, the corrected timin
 Use `./fpga targets`, `./fpga describe raster-engine`, and
 `./fpga build --target raster-engine` from the repository root. Named builds
 write unique attempt directories and [machine-readable manifests](docs/build-attempts.md).
-Existing direct-source commands retain their development output convention.
+Registered source commands select the same named graph; unregistered sources require a typed development recipe.
 
 ### Named qualification
 
-See [named target qualification](docs/qualification.md) for software/HDL matrices, explicit volatile physical test plans, capacity requirements, and compact baseline promotion.
+See [named target qualification](docs/qualification.md) for exact-artifact software/HDL checks, separately authorized physical tests, and target-local durable qualification records.
