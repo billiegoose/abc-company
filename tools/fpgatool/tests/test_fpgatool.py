@@ -462,7 +462,6 @@ class FPGAToolTests(unittest.TestCase):
             "flash_qspi_read.py",
             "flash_qspi_write.py",
             "led_chaser.py",
-            "kitchen_sink_demo.py",
         ):
             demo = (ROOT / "examples" / name).read_text()
             self.assertIn("import hardware.buttons as button_hw", demo)

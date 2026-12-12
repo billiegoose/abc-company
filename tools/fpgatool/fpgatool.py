@@ -292,10 +292,6 @@ def container_design_path(source: Path) -> str:
     return "/workspace/" + source.relative_to(ROOT).as_posix()
 
 
-def container_build_dir(board: str, source: Path) -> str:
-    return "/workspace/" + build_dir(board, source).relative_to(ROOT).as_posix()
-
-
 def validate_final_timing(log: Path) -> None:
     """Reject the final pin-constrained route, even if nextpnr exits zero."""
     if not log.is_file():

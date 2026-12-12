@@ -201,7 +201,6 @@ in {
     "tools/fpgatool/examples/flash_spi_read.py"
     "tools/fpgatool/examples/flash_spi_write.py"
     "tools/fpgatool/examples/font_v2_file_reader_probe.py"
-    "tools/fpgatool/examples/kitchen_sink_demo.py"
     "tools/fpgatool/examples/led_chaser.py"
     "tools/fpgatool/examples/mini_filesystem_demo.py"
     "tools/fpgatool/examples/mini_filesystem_spi_engine_probe.py"

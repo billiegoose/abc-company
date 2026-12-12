@@ -543,7 +543,7 @@ UTF-8 triangle input also matches the independent renderer pixel-for-pixel.
 
 ## Example structure
 
-Top-level `examples/*.py` files are complete board-facing designs: they own `@MAIN` entry points and physical board interfaces. Reusable, board-agnostic hardware functions live under `examples/hardware/` and contain neither `@MAIN` declarations nor `board.*` imports. `examples/kitchen_sink_demo.py` demonstrates composition by combining the LED/seven-segment chaser, UART echo, VGA test bars, and mouse cursor blocks in one design.
+Top-level `examples/*.py` files are complete board-facing designs: they own `@MAIN` entry points and physical board interfaces. Reusable, board-agnostic hardware functions live under `examples/hardware/` and contain neither `@MAIN` declarations nor `board.*` imports. The composed `kitchen-sink` target combines independently synthesized user I/O, UART and video components.
 
 The kitchen-sink demo outputs 1920x1080 at 60 Hz using the same 148.5 MHz
 MMCM chain as the standalone 1080p example. Video and PS/2 run in that pixel

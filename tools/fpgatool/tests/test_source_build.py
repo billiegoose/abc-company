@@ -77,11 +77,11 @@ class SourceBuildTests(unittest.TestCase):
         self.assertEqual((selected.target, selected.backend), (recipe.id, None))
 
     def test_monolithic_source_and_unregistered_implicit_build_fail(self):
-        for source, message in ((ROOT/src.RETIRED, 'retired'),
+        for source, message in ((ROOT/src.RETIRED, 'design source does not exist'),
                                 (FIXTURES/'automatic.py', 'requires --recipe')):
             with patch('generate_inputs.prepare_build_inputs'), patch('nix_targets.discover', return_value=(self.registry, {})), \
                  patch('development_build.build') as build:
-                with self.assertRaisesRegex(recipes.RecipeError, message):
+                with self.assertRaisesRegex((recipes.RecipeError, tool.FPGAToolError), message):
                     tool._cmd_build(self.args(source=str(source), target=None))
                 build.assert_not_called()
         for alias in ('kitchen-sink', 'kitchen-sink-demo', 'fpgatool/kitchen-sink-demo'):

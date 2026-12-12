@@ -14,7 +14,7 @@ All target the Basys 3. Each is a top-level Python source containing one or more
 | `examples/led_chaser.py` | LEDs and seven-segment display |
 | `examples/uart_echo.py` | UART loopback |
 | `examples/mouse_demo.py` | PS/2 mouse and cursor |
-| `examples/kitchen_sink_demo.py` | Integrated peripheral and VGA demo |
+| `--target kitchen-sink` | Composed peripheral and VGA demo |
 | `examples/fault_reporter_demo.py` | Sticky fault reporting and seven-segment diagnostics |
 
 ### VGA test patterns (4)
