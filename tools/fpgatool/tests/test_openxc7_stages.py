@@ -150,7 +150,9 @@ from pathlib import Path
 assert sys.argv[sys.argv.index('--part_name')+1] == '{PART}'
 Path(sys.argv[sys.argv.index('--output_file')+1]).write_bytes(b'bitstream')
 ''')
-        self.search = os.pathsep.join((str(self.tools), str(Path(sys.executable).parent), '/usr/bin', '/bin'))
+        bash = shutil.which('bash')
+        self.assertIsNotNone(bash, 'the regression environment must provide Bash')
+        self.search = os.pathsep.join((str(self.tools), str(Path(sys.executable).parent), str(Path(bash).parent), '/usr/bin', '/bin'))
         self.scratch = self.root/'scratch space'
         self.board = ['--constraints', str(self.xdc), '--part', PART, '--xray-db', str(self.db)]
         self.chip = ['--chipdb', str(self.chipdb)]
