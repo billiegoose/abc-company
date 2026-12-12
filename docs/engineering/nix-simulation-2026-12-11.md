@@ -87,7 +87,6 @@ Neither profile changes compiler inputs or hardware semantics.
   A deliberately insufficient HDL cycle bound failed before capture.
 - Host capture/cache/replay tests: 12 passed. Execution adapter tests: 32 passed,
   including rejection of insufficient simulation store or memory before writing.
-
 - Final host regression suite: 121 tests passed (simulation, registry, recipes,
   CLI, Nix execution/development and qualification).
 - Pinned simulation shell: 11 portable capture/cache tests passed. Registry and
@@ -98,5 +97,38 @@ Neither profile changes compiler inputs or hardware semantics.
   (156,099,312 bytes). Native executable SHA-256:
   `0e0ed369c31933fb02f7f2534d2690cf5e4db89420f23218a90af22cd98654ac`.
 
-Named qualification and retained evidence identities are recorded below after
-closeout.
+The final named qualification passed at clean implementation revision
+`a278bd5588f7757287ec6be17b4f8cf1855852cb`. Its source-input SHA-256 is
+`0673dd7861f32794c4bfbfc1c69743e18f28bbe7c6911ccdffec368123eff258`. The record is
+`tests_uart_text_capture_20261212_003910_a89ccf2f7e8543ea8e71df72c6d3b186/qualification.json` in the normal
+`tools/fpgatool/build/qualification/basys3` tree. Both implementation and physical
+qualification are `not-applicable`.
+
+The UART stimulus SHA-256 is `c5dc2c055d22f20d9bf246f0d0f6552621ce29780f16864b845824e2ce5c1dd6`.
+The Linux simulator SHA-256 is `28a3fc5c13ffb5d275db9268e82e245ebfa3365b044529c552b277632003a0c6`;
+RTL SHA-256 is `8d55cd983eeca9f004a7b0d54ec63f0696c0e7323c342749af7b0004da0c9e00`.
+All four stimulated and all four control frames were complete. Every control
+frame was black; the stimulated fourth frame had two colors and **33,594 changed
+pixels**. This retains the existing pixel-difference assertion, without an exact
+text-rendering claim. Building the independently exposed simulator package after
+qualification reported a warm cache and exported the same executable identity.
+
+The Nix target-module check passed 9 source-closure tests and 11 registry contract
+tests, including the new UART import-closure assertion. The Git-backed registry
+check validated all 21 canonical targets.
+
+Retained bundle: `$HOME/.local/share/abc-company/fpga/evidence/task83-simulation-a278bd5`.
+All 229 files (19,711,057 bytes) were copied and hash-verified. Inventory
+SHA-256: `851f3a0cfdbddebdafdc60aa46617f769e4e6f0b89c82477022949dc56402a4e`. The bundle preserves the
+qualification and eight captured frames, both tested simulator executables,
+runtime fixtures/oracles and staged source, compiler/input identities, exact HDL
+logs, warm receipts, regression transcripts and the original OOM diagnostic.
+The copied UART qualification record also passed evidence replay. These are
+exported files, not a claim of permanent Nix store rooting.
+
+Routine reclamation ran under the shared maintenance lease before implementation
+and compacted eligible released artifacts, recovering about 9 MB in recorded
+per-attempt host-free deltas. Guest cleanup rejected the external backing-volume
+boundary; that guard was preserved. Final measured host and external availability
+were approximately 40.9 GB and 32.1 GB, both above the 20 GB reserve. No physical
+hardware or cameras were accessed.
