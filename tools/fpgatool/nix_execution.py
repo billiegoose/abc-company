@@ -72,6 +72,7 @@ def verify_machine_connection():
             or not defaults[0].get('URI', '').startswith(
                 f"ssh://{ssh['RemoteUsername']}@127.0.0.1:{ssh['Port']}/run/user/")):
         raise ValueError('Podman API is not the running rootless local machine')
+    return info
 
 
 def provisioned_store():
@@ -347,12 +348,20 @@ def active_admission(workspace):
     return MonitoredAdmission(workspace, guard)
 
 
-def create_marker(name, attempt, phase):
+def create_marker(name, attempt, phase, *, machine_identity=None):
     marker = nix_execution_marker()
     with marker.open('x') as stream:
-        json.dump({'container': name, 'attempt': str(attempt), 'phase': phase}, stream)
+        data = {'container': name, 'attempt': str(attempt), 'phase': phase}
+        if machine_identity is not None:
+            data.update(machine=machine_identity, container_id=None)
+        json.dump(data, stream)
         stream.flush()
         os.fsync(stream.fileno())
+    fd = os.open(marker.parent, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
     return marker
 
 
@@ -381,31 +390,57 @@ def container_command(name, image, seconds, *args, readonly=False, profile="defa
 
 def execute_container(name, image, attempt, phase, check, seconds, *args, readonly=False, after_remove=None, profile="default", input_path=None, log_limit=None, stderr_log=None):
     check()
-    marker = create_marker(name, attempt, phase)
+    from build_guard import current_guard
+    guard = current_guard()
+    recoverable = guard is not None and re.fullmatch(r'abc-nix-[0-9a-f]{32}-[a-z0-9-]+', name)
+    if recoverable:
+        from nix_recovery import CID, Snapshot, machine_identity
+        marker = create_marker(name, attempt, phase, machine_identity=machine_identity())
+        snapshot = Snapshot.read(marker, 16384)
+    else:
+        marker = create_marker(name, attempt, phase)
     created = False
+    cid = None
     try:
-        subprocess.run(container_command(name, image, seconds, *args, readonly=readonly, profile=profile, **({"stdin": True} if input_path is not None else {})),
-                       check=True, timeout=30, stdout=subprocess.DEVNULL)
+        result = subprocess.run(container_command(name, image, seconds, *args, readonly=readonly, profile=profile, **({"stdin": True} if input_path is not None else {})),
+                       check=True, timeout=30, stdout=subprocess.PIPE if recoverable else subprocess.DEVNULL,
+                       **({'text': True, 'pass_fds': (guard.lock.fileno(),)} if recoverable else {}))
+        if recoverable:
+            cid = result.stdout.strip()
+            if not CID.fullmatch(cid):
+                raise ValueError('invalid Podman create acknowledgement')
+            data = snapshot.data()
+            data['container_id'] = cid
+            snapshot = snapshot.replace(data)
         created = True
         check()
-        result = monitor_bounded_command(['podman', 'start', '--attach', *(['--interactive'] if input_path is not None else []), name],
+        result = monitor_bounded_command(['podman', 'start', '--attach', *(['--interactive'] if input_path is not None else []), cid if created and cid else name],
                                          attempt/(phase+'.log'), check, seconds=seconds+10,
                                          **({'input_path': input_path} if input_path is not None else {}),
                                          **({'log_limit': log_limit} if log_limit is not None else {}),
-                                         **({'stderr_log': stderr_log} if stderr_log is not None else {}))
+                                         **({'stderr_log': stderr_log} if stderr_log is not None else {}),
+                                         **({'pass_fds': (guard.lock.fileno(),)} if recoverable else {}))
         result.check_returncode()
     finally:
         # Killing only the Podman client does not terminate the remote builder.
         # A failed removal is itself a failure; do not report success or release
         # the owner's lease. Podman also has an independent guest-side deadline.
-        remove_container(name)
-        verify_absent(name)
-        # A lost create response is ambiguous: the server may still be
-        # processing it. Keep the marker even if absence was observed once.
-        if created:
-            if after_remove is not None:
-                after_remove()
-            marker.unlink()
+        if recoverable:
+            snapshot.unchanged()
+        # With no acknowledged create, neither removal by name nor absence
+        # establishes that the remote request has finished. Leave the marker.
+        if created or not recoverable:
+            remove_container(cid if created and cid else name)
+            verify_absent(name)
+            if created and cid:
+                verify_absent(cid)
+            if created:
+                if after_remove is not None:
+                    after_remove()
+                if recoverable:
+                    snapshot.clear()
+                else:
+                    marker.unlink()
 
 
 PROBE = '''set -eu
