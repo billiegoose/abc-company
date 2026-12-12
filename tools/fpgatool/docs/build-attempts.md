@@ -46,6 +46,8 @@ explicit file inputs through a single internal directory alias remain supported.
 
 Named releases require clean tracked inputs. Tracked edits can be compiled through the separate [developer stage interface](nix-developer.md). The host records exact source, derivation and output identities, verifies exports and replays acceptance before publishing a bitstream. OpenXC7 uses elaboration, mapping (including independently synthesized component linking where applicable), routing, acceptance and packing. Private Vivado uses the pinned Nix input plan and an explicitly verified local vendor installation.
 
+Complete named OpenXC7 stage bundles are exported for independent host NAR verification and acceptance replay. On APFS, the retained generated netlists are then transparently compressed with `applesauce` when available, preserving logical contents, modes, hashes and qualification replay. Compression uses the same shared storage guard; failures leave the original files intact. Install the optional utility with `brew install Dr-Emann/homebrew-tap/applesauce`. Intermediate guest Nix objects remain subject to ordinary Nix cache retention and reclamation.
+
 Implementation acceptance is separate from behavioral and physical qualification. See [OpenXC7 profiles](openxc7-profiles.md) for modeled timing limitations and [qualification](qualification.md) for exact-artifact testing.
 
 Ordinary builds acquire the shared scratch guard automatically and monitor actual host and backing-volume free space. Explicit maintenance leases support controlled reclamation and bounded admissions. See [storage retention](storage-retention.md). Reproducible artifacts are disposable, while target-local qualification YAML and original recovery or research inputs are preserved.
@@ -55,6 +57,7 @@ Fast host regressions (no compiler, container, or board access):
 ```sh
 cd tools/fpgatool
 python3 -m unittest discover -s tests -p 'test_build_manifest.py' -v
-python3 -m unittest discover -s tests -p 'test_raster_build_target.py' -v
+python3 -m unittest discover -s tests -p 'test_nix_targets.py' -v
+python3 -m unittest discover -s tests -p 'test_netlist_compression.py' -v
 python3 -m unittest discover -s tests -p 'test_openxc7_acceptance.py' -v
 ```
