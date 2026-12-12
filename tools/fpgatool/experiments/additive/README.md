@@ -29,12 +29,16 @@ separately with the operator's authorization and the shared board lease.
 
 - From this fixture directory, use `iverilog -g2012 -Wall -s layers_tb
   -o /tmp/additive-tb layers.v layers_tb.v && vvp /tmp/additive-tb`.
-- From the [pinned OpenXC7 shell](../../toolchain/flake.nix), run
-  `./reference-openxc7.sh /absolute/path/to/new-attempt`. It builds A, AB and ABC
-  with Yosys and the patched Himbächel wrapper, using seed 1. Keep mapped JSON,
-  routed JSON, routed FASM, timing JSON and the tool logs. Record the full
-  nextpnr executable path and chip database hash, since the version banner
-  leaves the revision blank.
+- For new conventional OpenXC7 comparisons, use the canonical Nix machine graph from the repository root:
+
+  ```sh
+  ./fpga build .#packages.x86_64-linux.machine--a--monolithic-control
+  ./fpga build .#packages.x86_64-linux.machine--ab--monolithic-control
+  ./fpga build .#packages.x86_64-linux.machine--abc--monolithic-control
+  ```
+
+  The standalone conventional reference shell wrapper is retired. These are new conventional comparisons, not replacements for the exact historical checkpoint donors. `locked-openxc7.sh` still generates the internally matched donors required by its native continuation experiment.
+
 - In the provisioned Podman Vivado 2024.2 runtime, mount the installed
   SquashFS read-only at `/opt/Xilinx`, the fixture directory read-only at
   `/fixture`, and a fresh output directory read-write at `/work`. Use the

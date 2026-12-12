@@ -164,7 +164,7 @@ def replay(root, graph, expected, backend, database=None, *, full_audit=None):
     index_path = FIXTURE / 'sequential-evidence.json'
     index = json.loads(index_path.read_text())
     policy = json.loads((FIXTURE.parents[1] / 'storage-policy.json').read_text())
-    protected = [Path(p) for p in policy['protected_registry']['shared_evidence']['protected_roots']]
+    protected = [Path(p) for p in policy['research_inputs']['shared_paths']]
     def checked(record):
         relative = Path(record['file'])
         require(any(relative == p or p in relative.parents for p in protected), f'Unprotected evidence: {relative}')

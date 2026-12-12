@@ -276,6 +276,65 @@ def update_observation(data, test_id, verdict, observation):
                                   else aggregate(data['physical']['tests'].values()))
 
 
+def physical_summary(data, observed_at):
+    """Durable qualification identity, independent of generated artifacts."""
+    source = data['build']['source']
+    graph = data['build']['nix']['graph']
+    require(not source['dirty'] and not data['source']['dirty'], 'qualification summary requires committed inputs')
+    from nix_execution import store_path
+    if data['build']['nix'].get('execution_boundary') == 'private-external':
+        from build_manifest import digest
+        input_hash = digest(graph)
+    else:
+        drv = store_path(graph['pack']['drv'])
+        require(drv.endswith('.drv'), 'invalid qualification derivation')
+        input_hash = Path(drv).name.split('-', 1)[0]
+    states = {'passed': True, 'failed': False, 'pending': None}
+    return {
+        'target': data['target'],
+        'commit': source['commit'],
+        'nix_input_hash': input_hash,
+        'bitstream_sha256': data['build']['artifact']['sha256'],
+        'date': observed_at[:10],
+        'physical': {name: states[row['status']] for name, row in data['physical']['tests'].items()},
+        'evidence': '\n\n'.join(f"{name}:\n{row['observation']}" for name, row in data['physical']['tests'].items() if row.get('observation')),
+    }
+
+
+def publish_physical_summary(data, workspace):
+    """Publish a Git-reviewable checklist beside its canonical target module."""
+    if not any(row['status'] in ('passed', 'failed') for row in data['physical']['tests'].values()):
+        return
+    from nix_targets import registration_path
+    owner, name = data['target'].rsplit('/', 1)
+    module = registration_path(workspace, owner, name)
+    require(module.is_file() and module.resolve() == module, 'missing canonical target module')
+    path = module.with_name('qualification.yaml')
+    write_physical_summary(path, physical_summary(data, timestamp()))
+
+
+def write_physical_summary(path, summary):
+    summary = dict(summary)
+    physical = summary.pop('physical')
+    evidence = summary.pop('evidence')
+    # JSON scalar syntax is valid YAML, including quoted dates and hashes.
+    lines = [f'{key}: {json.dumps(value)}' for key, value in summary.items()]
+    lines += ['', 'physical:']
+    lines += [f'  {json.dumps(key)}: {json.dumps(value)}' for key, value in physical.items()]
+    if evidence:
+        lines += ['', 'evidence: |']
+        lines += ['  ' + line if line.strip() else '' for line in evidence.splitlines()]
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write('\n'.join(lines) + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
 def record_observation(tool, record, bitstream, test_id, verdict, observation):
     """Record actual supervised results; never access hardware."""
     with edit_record(record):
@@ -284,6 +343,7 @@ def record_observation(tool, record, bitstream, test_id, verdict, observation):
                 'observed bitstream differs from qualified artifact')
         update_observation(data, test_id, verdict, observation)
         atomic_json(record, data)
+        publish_physical_summary(data, tool.ROOT.parent.parent)
     print(f"{test_id}: {verdict}; physical checklist: {data['physical']['status']}")
     return 0 if verdict == 'passed' else 1
 
@@ -342,6 +402,7 @@ def load_and_check(tool, record, serial, uart_port=None, *, authorize_flash_regi
         finally:
             if started:
                 atomic_json(record, data)
+                publish_physical_summary(data, tool.ROOT.parent.parent)
     print(json.dumps(data['physical'], indent=2))
     return int(data['physical']['status'] == 'failed')
 
@@ -412,6 +473,7 @@ def qualify_flash_write(tool, record, recipe, data, bit, serial, uart_port, *,
     finally:
         if started:
             atomic_json(record, data)
+            publish_physical_summary(data, tool.ROOT.parent.parent)
     print(json.dumps(data['physical'], indent=2))
     return 0
 
@@ -482,10 +544,7 @@ def _matrix(tool, args):
                          'behavioral': result['behavioral']['status'], 'physical': result['physical']['status'], 'ok': software_passed(result)})
         except Exception as exc:
             rows.append({'target': recipe.id, 'ok': False, 'error': str(exc)})
-    directory = reserve_attempt(tool.BUILD_ROOT/'qualification-matrices', 'software', 'matrix')
-    path = directory/'matrix.json'
-    atomic_json(path, {'schema': 1, 'finished_at': timestamp(), 'targets': rows})
-    print(json.dumps({'schema': 1, 'record': str(path), 'targets': rows}, indent=2))
+    print(json.dumps({'targets': rows}, indent=2))
     return 0 if all(row['ok'] for row in rows) else 1
 
 

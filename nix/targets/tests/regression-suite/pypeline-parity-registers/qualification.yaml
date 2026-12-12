@@ -1,0 +1,13 @@
+target: "tests/regression-suite/pypeline-parity-registers"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "7gxxrb92a8fr3x0c2nv62r1prfjwvbaf"
+bitstream_sha256: "d103cfa3f818902f35972445e2ed5372f33cb28af65d36445404742dd42b69b1"
+date: "2026-12-12"
+
+physical:
+  "parity-output": true
+
+evidence: |
+  parity-output:
+  Assistant: Is the seven-segment display completely dark?
+  Billie: yes

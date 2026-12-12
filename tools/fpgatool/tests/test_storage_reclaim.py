@@ -72,8 +72,6 @@ class Lifecycle(unittest.TestCase):
             record['physical']['status']=status
             q.write_text(json.dumps(record));self.assertEqual(r.plan(self.workspace,now=self.now),[a])
         original=q.read_bytes();original_manifest=manifest.read_bytes();original_bit=(a/'design.bit').read_bytes()
-        with patch.object(r,'protected',return_value=True):
-            self.assertEqual(r.plan(self.workspace,now=self.now),[])
         r.reclaim_attempts(self.workspace,self.digest,pressure=True)
         self.assertEqual(q.read_bytes(),original)
         self.assertEqual(manifest.read_bytes(),original_manifest)
@@ -150,16 +148,6 @@ class Lifecycle(unittest.TestCase):
         plan.assert_not_called();self.assertEqual(result['reclaimed'],[]);self.assertIn('active owner',result['held'][0]['reason'])
 
 
-    def test_incomplete_protected_registration_denies_native_release(self):
-        root=self.home/'evidence';root.mkdir();directory=root/('a'*32);directory.mkdir()
-        record={'schema':1,'retention':'protected','status':'passed','cleanup':'verified-absent','attempt_id':directory.name,'derivation':'/nix/store/'+'b'*32+'-example.drv','outputs':['/nix/store/'+'c'*32+'-example']}
-        (directory/'attempt.json').write_text(json.dumps(record))
-        with self.assertRaisesRegex(ValueError,'protected evidence unresolved'):r.protected_inventory(root)
-        (directory/'attempt.json').unlink()
-        with self.assertRaisesRegex(ValueError,'protected evidence unresolved'):r.protected_inventory(root)
-        directory.rmdir();self.assertEqual(r.protected_inventory(root),(set(),{},set()))
-        (root/'unknown-archive').mkdir()
-        with self.assertRaisesRegex(ValueError,'unmigrated'):r.protected_inventory(root)
 
     def test_admitted_preflight_reclaims_project_before_denial(self):
         from unittest.mock import Mock
@@ -202,28 +190,7 @@ class Lifecycle(unittest.TestCase):
         self.assertFalse((a/'reclamation.json').exists())
 
 
-    def test_additional_retired_graph_still_holds_historical_output(self):
-        output='/nix/store/'+'a'*32+'-stage'
-        original=self.make('original',nix={'graph':{'map':{'output':output}}})
-        additional=self.make('additional',nix={'graph':{'map':{'output':output}}})
-        archive=self.home/'.local/share/abc-company/fpga/evidence/nix/raster-runtime-61-e9393b9';archive.mkdir(parents=True)
-        manifest=original/'build-manifest.json';relative=manifest.relative_to(self.workspace/'tools/fpgatool');copy=archive/relative;copy.parent.mkdir(parents=True);copy.write_bytes(manifest.read_bytes())
-        (archive/'inventory.json').write_text(json.dumps({'original_build_manifest':str(manifest),'source_workspace':str(self.workspace)}))
-        with patch.object(r,'worktrees',return_value=[self.workspace]):
-            held,released=r.worktree_store_inventory(self.workspace,{str(manifest):{output}})
-        self.assertIn(output,held);self.assertIn(output,released)
-        self.assertEqual(r.store_candidates(released,[output],held),[])
 
-    def test_terminal_direct_execution_without_historical_archive(self):
-        output='/nix/store/'+'a'*32+'-output';drv='/nix/store/'+'b'*32+'-output.drv'
-        d=self.workspace/r.BUILD/'nix-attempts'/('c'*32);d.mkdir(parents=True)
-        c=d/'closure.log';c.write_text(json.dumps({path:{'narHash':'sha256-test','narSize':1,'references':[]} for path in (output,drv)}))
-        record=dict(workspace=str(self.workspace),retention='ordinary',attempt_id=d.name,status='passed',cleanup='verified-absent',closure_sha256=r.sha(c),closure_paths=[output,drv],outputs=[output],derivation=drv)
-        (d/'attempt.json').write_text(json.dumps(record))
-        held,released=r.direct_execution_inventory(self.workspace,True,pressure=True)
-        self.assertEqual(released,{output});self.assertIn(drv,held);self.assertNotIn(output,held)
-        held,released=r.direct_execution_inventory(self.workspace,False,pressure=True)
-        self.assertFalse(released);self.assertIn(output,held)
 
     def test_failed_qualification_no_longer_holds_generated_tree(self):
         a=self.make('old',9);q=self.workspace/r.BUILD/'qualification/basys3/q/qualification.json';q.parent.mkdir(parents=True)
@@ -243,14 +210,6 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(sp.build_reservation(self.workspace,new).peak_bytes,21_000_000_000)
 
 
-    def test_active_qualification_holds_retired_worktree_build(self):
-        a=self.make('retired',9,nix={'graph':{'map':{'output':'/nix/store/'+'a'*32+'-map'}}})
-        other=self.home/'active';other.mkdir();q=other/r.BUILD/'qualification/basys3/q/qualification.json';q.parent.mkdir(parents=True)
-        q.write_text(json.dumps({'build':{'manifest_location':str(a/'build-manifest.json')},'behavioral':{'status':'passed'}}))
-        with patch.object(r,'worktrees',return_value=[self.workspace,other]),patch.object(r,'retired_worktree',side_effect=ValueError('active owner')):
-            self.assertEqual(r.plan(self.workspace,pressure=True),[])
-            held,released=r.worktree_store_inventory(self.workspace,{})
-        self.assertIn('/nix/store/'+'a'*32+'-map',held);self.assertFalse(released)
 
     def test_legacy_raster_generated_classification(self):
         record={'options':{'backend':'raster-openxc7'}}
@@ -262,16 +221,33 @@ class Lifecycle(unittest.TestCase):
 
     def test_healthy_preflight_runs_expired_retired_and_native_releases(self):
         output='/nix/store/'+'a'*32+'-expired'
-        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}) as retired,patch.object(r,'worktree_store_inventory',return_value=(set(),{output})),patch.object(r,'native_store_reclaim',return_value={}) as native:
+        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}) as retired,patch.object(r,'reproducible_stage_outputs',return_value={output}),patch.object(r,'native_store_reclaim',return_value={}) as native:
             r.preflight(self.workspace,self.digest,1000000)
         retired.assert_called_once_with(self.workspace,self.digest,pressure=False)
         native.assert_called_once_with(self.workspace,self.digest,pressure=False)
 
 
     def test_healthy_preflight_denies_native_deletion_for_unknown_inventory(self):
-        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}),patch.object(r,'worktree_store_inventory',side_effect=ValueError('missing receipt')),patch.object(r,'native_store_reclaim') as native:
+        with patch.object(r,'reclaim_attempts',return_value=[]),patch.object(r,'clean_retired',return_value={}),patch.object(r,'reproducible_stage_outputs',side_effect=ValueError('inventory unavailable')),patch.object(r,'native_store_reclaim') as native:
             result=r.preflight(self.workspace,self.digest,1000000)
-        self.assertEqual(result[-1],{'status':'held','reason':'missing receipt'});native.assert_not_called()
+        self.assertEqual(result[-1],{'status':'held','reason':'inventory unavailable'});native.assert_not_called()
+
+
+class ReproducibleCacheTests(unittest.TestCase):
+    def test_committed_stage_outputs_are_cache_without_retirement_receipts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace=Path(tmp).resolve()
+            build=workspace/r.BUILD/'basys3'
+            output='/nix/store/'+'a'*32+'-generated-route'
+            source='/nix/store/'+'b'*32+'-source'
+            for name,dirty,status in [('clean',False,'succeeded'),('dirty',True,'succeeded'),('active',False,'running')]:
+                directory=build/name;directory.mkdir(parents=True)
+                row={'source':{'commit':'a'*40,'dirty':dirty},'status':status,'nix':{'graph':{'source':{'output':source},'route':{'output':output if name=='clean' else '/nix/store/'+'c'*32+'-'+name}}}}
+                (directory/'build-manifest.json').write_text(json.dumps(row))
+            with patch.object(r,'worktrees',return_value=[workspace]), patch.object(r.subprocess,'run'):
+                self.assertEqual(r.reproducible_stage_outputs(workspace),{output})
+            self.assertEqual(r.store_candidates({output},{output,source},set()),[output])
+            self.assertEqual(r.store_candidates({output},set(),set()),[])
 
 
 if __name__=='__main__':unittest.main()

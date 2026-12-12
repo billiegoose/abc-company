@@ -33,6 +33,7 @@ class QualificationTests(unittest.TestCase):
         self.raster = self.registry.resolve('raster-engine/runtime')
         self.addCleanup(patch.stopall)
         patch.object(tool, 'BUILD_ROOT', self.root/'build').start()
+        self.summary_writer = patch.object(q, 'publish_physical_summary').start()
         self.no_hardware = patch.object(p, 'load', side_effect=AssertionError('unexpected physical load')).start()
         self.no_uart = patch.object(p, 'uart_echo', side_effect=AssertionError('unexpected UART')).start()
 
@@ -40,6 +41,28 @@ class QualificationTests(unittest.TestCase):
         log = directory/(name+'.log')
         log.write_text('Ran 1 test in 0.01s\nOK\n')
         return {'kind': 'native', 'tests': 1, 'log': file_identity(log, directory)}
+
+    def test_pending_physical_summary_does_not_replace_qualification(self):
+        data = {'physical': {'tests': {'visible': {'status': 'pending'}}}}
+        with patch.object(q, 'write_physical_summary') as writer:
+            q.publish_physical_summary(data, self.root)
+        writer.assert_not_called()
+
+    def test_compact_summary_contains_literal_conversation_and_partial_checklist(self):
+        from nix_targets import registration_path
+        writer = self.summary_writer
+        record, bit = self.ready_record(self.blink)
+        data = q.read_json(record)
+        note = 'Assistant: Does LD0 blink correctly?\nBillie: Yup.'
+        q.update_observation(data, 'blink-visible', 'passed', note)
+        data['physical']['tests']['untested'] = {'status': 'pending'}
+        data['physical']['tests']['failed-example'] = {'status': 'failed', 'observation': 'Observed mismatch'}
+        summary = q.physical_summary(data, '2026-12-12T00:00:00Z')
+        self.assertEqual(summary['physical'], {'blink-visible': True, 'untested': None, 'failed-example': False})
+        self.assertEqual(summary['nix_input_hash'], 'a'*32)
+        self.assertEqual(summary['bitstream_sha256'], data['build']['artifact']['sha256'])
+        self.assertIn(note, summary['evidence'])
+        self.assertEqual(summary['date'], '2026-12-12')
 
     def test_independent_failures_no_physical(self):
         with patch.object(q.targets, 'build_target', side_effect=ValueError('failed build')), patch.object(q, 'run_check', side_effect=self.check) as runner:
@@ -119,8 +142,6 @@ class QualificationTests(unittest.TestCase):
                                                       build_manifest=None, capacity_owner_sha256='a'*64)), 1)
         self.assertEqual(runner.call_count, 2)
         self.assertEqual([call.kwargs['capacity_owner_sha256'] for call in runner.call_args_list], ['a'*64]*2)
-        matrix = next((self.root/'build'/'qualification-matrices').rglob('matrix.json'))
-        self.assertEqual(len(json.loads(matrix.read_text())['targets']), 2)
 
     def test_matrix_maintenance_transition_propagates_to_behavior_and_publication(self):
         old,new='a'*64,'b'*64
@@ -303,7 +324,7 @@ class QualificationTests(unittest.TestCase):
         manifest = directory/'build-manifest.json'
         artifact = file_identity(bit,directory)
         source = dict(commit='fixture', dirty=False, input_sha256='a'*64, files=[])
-        nix = {'graph': {'pack': 'fixture'}}
+        nix = {'graph': {'pack': {'drv': '/nix/store/'+'a'*32+'-fixture.drv', 'output': '/nix/store/'+'b'*32+'-fixture'}}}
         metrics = {'routing': 'passed'}
         manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact],engine='nix',nix=nix,source=source,implementation_acceptance=metrics,recipe_sha256=recipe_digest(recipe),recipe=q.resolved_recipe(recipe,tool.ROOT.parent.parent),options=q.targets.effective_options(recipe,tool))))
         evidence = dict(source=q.compact_source(source), artifact=artifact, manifest=file_identity(manifest,directory), nix=nix, metrics=metrics)

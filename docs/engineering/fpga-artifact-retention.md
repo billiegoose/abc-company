@@ -1,3 +1,0 @@
-# FPGA artifact retention
-
-The authoritative policy is [FPGA storage lifecycle](../../tools/fpgatool/docs/storage-retention.md). Retain exact released bitstreams, compact provenance and qualification records, actual physical observations, and unique inputs. Reproducible generated implementation and simulation products are reusable caches or disposable scratch, not permanent evidence by default. Preserve registered historical evidence until its surviving bytes and relocation record are verified. Routine eligible reclamation is authorized and mandatory. The hard actual host-free reserve is 20,000,000,000 bytes; there is no fixed aggregate retention cap.

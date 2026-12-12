@@ -111,6 +111,8 @@ def parse():
     if stage == 'route':
         p.add_argument('--seed', type=int, required=True)
         p.add_argument('--pin-audit', action='store_true')
+        p.add_argument('--timing-ripup', action='store_true')
+        p.add_argument('--timing-weight', type=int)
     return stage, p.parse_args(sys.argv[2:])
 
 
@@ -205,6 +207,12 @@ def run(stage, args):
                     command = [build, args.constraints, args.chipdb.name, str(args.seed)]
                     if args.pin_audit:
                         command.append(args.part)
+                    if args.timing_ripup:
+                        env['FPGA_ROUTE_TIMING_RIPUP'] = '1'
+                    if args.timing_weight is not None:
+                        if not 1 <= args.timing_weight <= 2147483647:
+                            raise ValueError('invalid route timing weight')
+                        env['FPGA_ROUTE_TIMING_WEIGHT'] = str(args.timing_weight)
                     invoke(stage, command, env, work, log=build/'route.log')
                 else:
                     copy_file(prior/'top/top.fasm', top/'top.fasm')

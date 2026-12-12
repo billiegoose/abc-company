@@ -1,5 +1,7 @@
 # Basys 3 mini-filesystem
 
+> Retirement notice (2026-12-12): the standalone mini-filesystem UART shell was retired. Its build, load and UART-shell instructions below are historical. The MFS1 format, host asset tooling and shared live-flash implementation remain in use by the raster runtime.
+
 This experimental, append-only user-flash store gives raw blobs immutable content IDs and optional mutable UTF-8 names. The Mac host calculates an unkeyed BLAKE2s digest with a **16-byte output** (BLAKE2s-128). Re-uploading identical content under a new name reuses the existing flash bytes; updating a name appends a new record and marks its previous record superseded. There is no garbage collection or index compaction.
 
 ## Bring up the UART reader

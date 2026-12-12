@@ -1,6 +1,6 @@
 # FPGA build entrypoint inventory
 
-Inventory as of 2026-11-29. This is a source inventory, not a claim of current timing closure or hardware qualification. All paths in the tables are relative to `tools/fpgatool/`.
+Historical inventory as of 2026-11-29. The standalone filesystem SPI, file-bus, shared-RAM and four UART font board experiments listed below were retired on 2026-12-12. Use `./fpga targets --check` for the maintained registry. The RFV2 file-reader source remains a compiler regression fixture. This is a source inventory, not a claim of current timing closure or hardware qualification. All paths in the tables are relative to `tools/fpgatool/`.
 
 ## Board build entrypoints (25)
 
@@ -14,7 +14,7 @@ All target the Basys 3. Each is a top-level Python source containing one or more
 | `examples/led_chaser.py` | LEDs and seven-segment display |
 | `examples/uart_echo.py` | UART loopback |
 | `examples/mouse_demo.py` | PS/2 mouse and cursor |
-| `examples/kitchen_sink_demo.py` | Integrated peripheral and VGA demo |
+| `--target kitchen-sink` | Composed peripheral and VGA demo |
 | `examples/fault_reporter_demo.py` | Sticky fault reporting and seven-segment diagnostics |
 
 ### VGA test patterns (4)
@@ -51,7 +51,7 @@ There is no separate DSPI write demo: the DSPI transport uses ordinary serial SP
 
 | Source | Purpose |
 | --- | --- |
-| `examples/mini_filesystem_demo.py` | Named flash filesystem and UART shell |
+| `examples/mini_filesystem_demo.py` (retired) | Historical named flash filesystem and UART shell |
 | `examples/mini_filesystem_spi_probe.py` | Filesystem SPI diagnostic |
 | `examples/mini_filesystem_spi_engine_probe.py` | Filesystem SPI engine diagnostic |
 | `examples/file_bus_probe.py` | Shared file-bus reader/arbiter |

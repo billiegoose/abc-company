@@ -595,42 +595,6 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
     return attempt
 
 
-def ordinary_store_candidates(proposed, gc_dead):
-    """Filter a read-only candidate inventory; never grant deletion authority.
-
-    gc_dead must come from the complete current store's GC reachability
-    inventory under the shared lease. Protected manifests supplement it (e.g.
-    a partially registered root). Incomplete or damaged evidence holds all
-    candidates, rather than treating an absent root as consent to eviction.
-    """
-    proposed = {store_path(path) for path in proposed}
-    dead = {store_path(path) for path in gc_dead}
-    held = set()
-    require_no_unresolved_nix()
-    root = Path.home()/'.local/share/abc-company/fpga/evidence/nix'
-    if root.resolve() != root:
-        raise ValueError('unsafe protected Nix evidence namespace')
-    for attempt in (root.iterdir() if root.exists() else ()):
-        if attempt.is_symlink() or not attempt.is_dir():
-            raise ValueError('protected Nix evidence unresolved; ordinary eviction denied')
-        try:
-            if any((attempt/name).is_symlink() for name in ('attempt.json', 'closure.log')):
-                raise ValueError('unsafe protected evidence')
-            record = json.loads((attempt/'attempt.json').read_text())
-            closure = (attempt/'closure.log').read_bytes()
-            if (record['retention'] != 'protected' or record['status'] != 'passed'
-                    or not record['protected_root']
-                    or hashlib.sha256(closure).hexdigest() != record['closure_sha256']):
-                raise ValueError('incomplete protected Nix evidence')
-            paths = {store_path(path) for path in json.loads(closure)}
-            if (paths != set(record['closure_paths'])
-                    or not set(record['root_paths']) <= paths
-                    or record['derivation'] not in paths):
-                raise ValueError('inconsistent protected Nix evidence')
-            held.update(paths)
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            raise ValueError('protected Nix evidence unresolved; ordinary eviction denied') from exc
-    return sorted((proposed & dead) - held)
 
 
 def main():

@@ -270,8 +270,6 @@ def build_dir(board: str, source: Path) -> Path:
     return BUILD_ROOT / board / source.stem
 
 
-def bitstream_path(board: str, source: Path) -> Path:
-    return build_dir(board, source) / f"{source.stem}.bit"
 
 
 def podman_base(*, pipelinec_dir: Path, interactive: bool = False) -> list[str]:
@@ -292,25 +290,6 @@ def container_design_path(source: Path) -> str:
     return "/workspace/" + source.relative_to(ROOT).as_posix()
 
 
-def container_build_dir(board: str, source: Path) -> str:
-    return "/workspace/" + build_dir(board, source).relative_to(ROOT).as_posix()
-
-
-def validate_final_timing(log: Path) -> None:
-    """Reject the final pin-constrained route, even if nextpnr exits zero."""
-    if not log.is_file():
-        raise FPGAToolError(f"final routing report is missing: {log}")
-    clocks = {}
-    for name, achieved, status, required in re.findall(
-        r"Max frequency for clock\s+'([^']+)': ([0-9.]+) MHz \((PASS|FAIL) at ([0-9.]+) MHz\)",
-        log.read_text(),
-    ):
-        # Placement estimates precede routed results; keep the last per clock.
-        clocks[name] = (achieved, status, required)
-    failed = [f"{name}: {rate} MHz vs {goal} MHz" for name, (rate, status, goal)
-              in clocks.items() if status == "FAIL"]
-    if failed:
-        raise FPGAToolError(f"final routing misses timing: {'; '.join(failed)}; see {log}")
 
 
 def cmd_build(args: argparse.Namespace) -> Path:
@@ -659,7 +638,8 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     print(f"\nPipelineC     {lock['pipelinec']['rev']}")
     print(f"OpenXC7       {lock['openxc7']['rev']}")
     print(f"FPGA           {board['fpga']['part']}")
-    print(f"Build output   {bitstream_path(args.board, normalize_source(args.source))}")
+    print(f"Design source  {normalize_source(args.source, workspace=True)}")
+    print("Build output   Published per Nix build attempt; use the returned artifact path.")
 
 
 def cmd_test(args: argparse.Namespace) -> None:
@@ -870,9 +850,9 @@ def parser() -> argparse.ArgumentParser:
         actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
 
-    doctor = command('doctor', 'Check the toolchain, board, and expected build path.')
+    doctor = command('doctor', 'Check the toolchain, board, and selected design source.')
     doctor.add_argument('source', nargs='?', default=str(DEFAULT_SOURCE), metavar='SOURCE',
-                        help='design used to report the expected build path (default: examples/blink.py)')
+                        help='design used to report source identity (default: examples/blink.py)')
     board(doctor)
     verbose(command('shell', 'Open a shell in the pinned FPGA toolchain.'))
     return p

@@ -106,7 +106,7 @@ nix eval --json '.#fpgaTargets."fpgatool/kitchen-sink-composed"'
 ```
 
 All 21 current targets use this registry. All CLI discovery and build commands evaluate the same
-Nix definitions. The raster runtime is defined directly in `nix/targets/raster-engine/runtime.nix`; the kitchen-sink compatibility aliases select the composed machine.
+Nix definitions. The raster runtime is defined directly in `nix/targets/raster-engine/runtime/default.nix`; the kitchen-sink compatibility aliases select the composed machine.
 Asgard remains an isolated backend.
 
 Historical TOML and JSON target definitions were retired after migration.

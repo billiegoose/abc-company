@@ -1,0 +1,13 @@
+target: "examples/vga-1080p-bars"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "mv68a8724qh00i0xqp4i0lpw3a7naqn7"
+bitstream_sha256: "3efb62bf80f190f778a31383b69fee5c5d177ce1060632246e1286129965cac5"
+date: "2026-12-12"
+
+physical:
+  "monitor-pattern": true
+
+evidence: |
+  monitor-pattern:
+  Assistant: Monitor reports 1920x1080 approximately 60 Hz; all seven color bars in correct order; corner markers, edge-center ticks and centered X visible; no cropping, distortion, flickering or loss of sync.
+  Billie: everything looks correct!

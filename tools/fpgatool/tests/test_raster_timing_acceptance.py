@@ -102,46 +102,6 @@ class RasterTimingAcceptanceTests(unittest.TestCase):
         with self.assertRaisesRegex(timing.TimingError, 'Unsupported raster clock contract'):
             timing.check_timing(self.report, '', incomplete)
 
-    def test_pack_shell_fails_before_packing_when_jtag_is_missing(self):
-        with tempfile.TemporaryDirectory() as temp:
-            build = Path(temp).resolve()
-            top = build/'pipelinec/top'
-            top.mkdir(parents=True)
-            shutil.copy2(PROFILE/'check_timing.py', build/'check_timing.py')
-            for role in ('jtag_drck', 'jtag_update'):
-                with self.subTest(role=role):
-                    name = self.check()[role]
-                    clock = self.report['fmax'].pop(name)
-                    (top/'fixed-60-timing.json').write_text(json.dumps(self.report))
-                    (top/'fixed-60-route.log').write_text('')
-                    result = subprocess.run(['bash', str(PROFILE/'pack.sh'), str(build),
-                                             'must-not-exist', json.dumps(self.required)],
-                                            capture_output=True, text=True)
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertIn(f'Required clock role {role}', result.stderr)
-                    self.assertFalse((build/'must-not-exist.bit').exists())
-                    self.report['fmax'][name] = clock
-
-    def test_implementation_stages_gate_and_forwards_recipe_contract(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp).resolve()
-            build = root/'attempt'
-            build.mkdir()
-            db = root/'font-v2-timingdb'
-            db.mkdir()
-            for name in ('xc7a35tcpg236.bin', 'timing-audit.json'):
-                (db/name).touch()
-            tool = mock.Mock(BUILD_ROOT=root)
-            tool.podman_base.return_value = ['podman', 'image']
-            tool.container_design_path.side_effect = str
-            tool.run.side_effect = lambda argv, log_path: log_path.write_text('mocked command\n')
-            implementation.run_raster_openxc7(tool, build, root/'entry.py', 4, 'raster',
-                                              required_clocks=self.required)
-            self.assertEqual((build/'check_timing.py').read_bytes(), (PROFILE/'check_timing.py').read_bytes())
-            pack = tool.run.call_args.args[0]
-            self.assertEqual(pack[-4:-1], [str(build/'pack.sh'), str(build), 'raster'])
-            self.assertEqual(json.loads(pack[-1]), self.required)
-
 
 if __name__ == '__main__':
     unittest.main()

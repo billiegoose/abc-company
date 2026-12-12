@@ -18,7 +18,7 @@ usual immutable attempt manifest. `build` refreshes generated source lists;
 architecture. Both former `--engine` spellings are rejected.
 The composed kitchen-sink aliases are unchanged. The retired monolithic
 `examples/kitchen_sink_demo.py` cannot be built through a direct source or a
-development recipe; its historical source and evidence remain preserved.
+development recipe; its historical source remains available in Git and its evidence remains preserved.
 
 ## An unregistered experiment
 
@@ -57,7 +57,7 @@ the repository root, with the script's directory as its import root:
 
 ```sh
 python3 tools/fpgatool/python_source_closure.py tools/fpgatool/examples \
-  mini_filesystem_demo.py --external pypeline --external fractions \
+  blink.py --external pypeline --external fractions \
   --external os --external re --external pathlib --nix-design > design-inputs.nix
 ```
 

@@ -354,19 +354,8 @@ class NixExecutionTests(unittest.TestCase):
         self.assertEqual(record['root_paths'], [DRV, OUT])
         self.assertIn(DRV, phases[4][2])
         self.assertIn(OUT, phases[4][2])
-        registry = sp.load_policy()['protected_registry']['shared_evidence']['protected_roots']
-        self.assertTrue(any(attempt.is_relative_to(self.home/'.local/share/abc-company/fpga'/root) for root in registry))
+        self.assertTrue(attempt.is_relative_to(self.home/'.local/share/abc-company/fpga/evidence/nix'))
 
-    def test_protected_closure_excluded_even_if_reported_gc_dead(self):
-        self.fake_phases()
-        attempt = nx.run_build(self.workspace, self.lease, DRV, 5*GB, protect=True)
-        unused = '/nix/store/' + 'd'*32 + '-unused'
-        paths = [DRV, OUT, DEP, unused]
-        self.assertEqual(nx.ordinary_store_candidates(paths, paths), [unused])
-        self.assertEqual(nx.ordinary_store_candidates(paths, []), [])
-        (attempt/'closure.log').write_text('{}')
-        with self.assertRaisesRegex(ValueError, 'ordinary eviction denied'):
-            nx.ordinary_store_candidates(paths, paths)
 
     def test_wrong_podman_connection_refused(self):
         info = {'State': 'running', 'Rootful': False, 'Name': 'local',
@@ -393,8 +382,6 @@ class NixExecutionTests(unittest.TestCase):
         self.assertEqual(record['retention'], 'protected')
         self.assertEqual(record['root_paths'], [DRV, OUT])
         self.assertTrue((attempt/'closure.log').is_file())
-        with self.assertRaisesRegex(ValueError, 'ordinary eviction denied'):
-            nx.ordinary_store_candidates([OUT], [OUT])
 
     def test_unverified_writeback_keeps_marker(self):
         self.mock('nix_execution.subprocess.run', return_value=Mock(returncode=0))

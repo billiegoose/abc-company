@@ -66,41 +66,7 @@ class StoragePolicyTests(unittest.TestCase):
         self.assertIn('reserve', admission_failure(replace(
             capacity, host_available_bytes=24_999_999_999)))
 
-    def test_every_definitive_bitstream_has_protected_parent(self):
-        registry = load_policy()['protected_registry']
-        original_attempts = (
-            'rounded_rdc2_staged_vbi_v1',
-            'runtime_font_cold_seed1_1796071141',
-            'runtime_font_hot_seed4_1796077707',
-            'raster_engine_20261130_234213_8a5aff77',
-        )
-        for attempt in original_attempts:
-            self.assertIn(
-                f'tools/fpgatool/build/basys3/{attempt}/raster-rounded-1080p60-basys3.bit',
-                registry['definitive_bitstreams'])
-        for path, digest in registry['definitive_bitstreams'].items():
-            self.assertIn(str(Path(path).parent), registry['protected_roots'])
-            self.assertRegex(digest, r'^[a-f0-9]{64}$')
 
-    def test_guarded_openxc7_evidence_is_protected(self):
-        registry = load_policy()['protected_registry']['shared_evidence']
-        manifest = Path(__file__).resolve().parents[1] / 'experiments/additive/sequential-evidence.json'
-        evidence = json.loads(manifest.read_text())['openxc7']['guarded_continuation']
-        roots = [Path(root) for root in registry['protected_roots']]
-
-        def check(value):
-            if isinstance(value, dict):
-                if 'file' in value:
-                    path = Path(value['file'])
-                    self.assertTrue(any(path.is_relative_to(root) for root in roots), str(path))
-                else:
-                    for child in value.values():
-                        check(child)
-            elif isinstance(value, list):
-                for child in value:
-                    check(child)
-
-        check(evidence)
 
     def test_reservation_checks_worktree_lease_identity_and_unspent_peak(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):

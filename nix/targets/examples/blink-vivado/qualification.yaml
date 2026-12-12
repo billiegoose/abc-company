@@ -1,0 +1,13 @@
+target: "examples/blink-vivado"
+commit: "bd62bf1f243a9d9ad9adbe5921fc4e9df2a1bcec"
+nix_input_hash: "1634c652cf0b6a1bac016b8b653b13a22c343b63e8ac86d54f62afe1f5f90086"
+bitstream_sha256: "d5b2cc60b26d5238ed98638d794985085a2b1a5e6a47633568309ee0e52e7ed6"
+date: "2026-12-12"
+
+physical:
+  "blink-visible": true
+
+evidence: |
+  blink-visible:
+  Assistant: LD0 blinks approximately once per second; all other user LEDs and seven-segment display dark.
+  Billie: everything looks correct

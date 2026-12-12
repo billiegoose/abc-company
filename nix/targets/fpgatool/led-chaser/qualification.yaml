@@ -1,0 +1,13 @@
+target: "fpgatool/led-chaser"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "q1qfq63fwmzs4apbalhnzmszxwfyjgxi"
+bitstream_sha256: "dd930fb8f42476e4ad6527b21709843e4c2e46da9c88d30c759500124d77b975"
+date: "2026-12-12"
+
+physical:
+  "controls": true
+
+evidence: |
+  controls:
+  Assistant: All switches off: one moving LED and display segment; SW0-SW15 individually invert corresponding LED and two segment positions; left/right select opposite directions; up/down approximately double/half speed; center pauses while held and resumes when released.
+  Billie: all work correctly

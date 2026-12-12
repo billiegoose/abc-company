@@ -1,5 +1,7 @@
 # Amber Components Basys 3 checkpoint
 
+> Retirement notice (2026-12-12): historical `build` and `firmware` actions and their board-specific switches are no longer supported. The recorded results below remain historical evidence. `prepare`, `simulate`, and `simulate-file` remain available for regression work. For maintained hardware use `./fpga build --target raster-engine/runtime` from the repository root.
+
 The November 27 fixed-radius prototype uses a radius-8 ROM, two ordered
 endpoint banks and an eight-record insertion window. The renderer builds
 row N+1 while composing row N. Registering the sorter comparisons and VGA

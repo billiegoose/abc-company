@@ -1,0 +1,12 @@
+target: "fpgatool/uart-echo"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "if68gyhvin5y68vns9rnya1bp3dcfd2j"
+bitstream_sha256: "5b8092acd2fedc90ef02e61638ecc4878fad6593b01371f6825b8a8b08d3c4a7"
+date: "2026-12-12"
+
+physical:
+  "echo-bytes": true
+
+evidence: |
+  echo-bytes:
+  {"assertion": "uart-echo", "baud": 115200, "format": "8-N-1", "received_hex": "414e414e4121", "sent_hex": "414e414e4121"}

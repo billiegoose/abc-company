@@ -1,0 +1,13 @@
+target: "fpgatool/mouse-demo"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "azvnarnc6sxa3knf4igdb5mwsq13k7h1"
+bitstream_sha256: "9d7edfade3a7e005e23fb700fa32476e997e6f514684a64d1a1248318c67447c"
+date: "2026-12-12"
+
+physical:
+  "mouse-video": true
+
+evidence: |
+  mouse-video:
+  Assistant: Stable black background at 640x480; cursor moves horizontally and vertically and stops at all four boundaries without wrapping; left, middle and right mouse buttons independently change cursor color; releasing each restores its corresponding color state.
+  Billie: yup

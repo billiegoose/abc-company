@@ -37,8 +37,12 @@ def file_identity(path, root):
             'sha256': sha256(path)}
 
 
+def qualification_metadata(path):
+    return path.parts[:2] == ('nix', 'targets') and path.name == 'qualification.yaml'
+
+
 def excluded(path):
-    return (any(part in PRIVATE_PATH_COMPONENTS for part in path.parts)
+    return (qualification_metadata(path) or any(part in PRIVATE_PATH_COMPONENTS for part in path.parts)
             or path.name == '.DS_Store' or path.suffix in ('.pyc', '.pyo'))
 
 
@@ -134,7 +138,7 @@ def git_bytes(workspace, *args):
 
 def source_identity(workspace, paths):
     revision = git_bytes(workspace, 'rev-parse', 'HEAD').decode().strip()
-    status = git_bytes(workspace, 'status', '--porcelain=v1', '-z', '--untracked-files=all')
+    status = git_bytes(workspace, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.', ':(exclude,glob)nix/targets/**/qualification.yaml')
     tracked = set(os.fsdecode(name) for name in git_bytes(workspace, 'ls-files', '-z').split(b'\0') if name)
     files = source_files(workspace, paths)
     # An actual symlink is an input in its own right: its lexical path must

@@ -1,0 +1,12 @@
+target: "examples/flash-qspi-write"
+commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
+nix_input_hash: "z87rvp9k7jnr8ygpip51zajyyhxhsqfk"
+bitstream_sha256: "ad90d56a1a7bc389cf11bc8309a53c014850b49029c1470e7cc49182dd172f56"
+date: "2026-12-12"
+
+physical:
+  "scratch-persistence": true
+
+evidence: |
+  scratch-persistence:
+  Recorded automated verdict: passed. Test criterion: Exact record a52468b3, successful save UART diagnostic with flags 0x39 and reload diagnostic with flags 0x19, independent full-array comparison, and byte-identical original array restoration with register preservation.
