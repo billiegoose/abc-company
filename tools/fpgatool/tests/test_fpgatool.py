@@ -645,12 +645,15 @@ class FPGAToolTests(unittest.TestCase):
         self.assertEqual(args.source, "asset.bin")
         self.assertEqual(args.offset, 0x230000)
 
-    def test_default_bitstream_is_stable(self):
-        source = (fpgatool.ROOT / "examples" / "blink.py").resolve()
-        self.assertEqual(
-            fpgatool.bitstream_path("basys3", source),
-            fpgatool.ROOT / "build" / "basys3" / "blink" / "blink.bit",
-        )
+    def test_doctor_reports_nix_publication_not_legacy_stem(self):
+        import contextlib
+        import io
+        args = fpgatool.parser().parse_args(['doctor'])
+        output = io.StringIO()
+        with mock.patch.object(fpgatool.shutil, 'which', return_value=None), contextlib.redirect_stdout(output):
+            fpgatool.cmd_doctor(args)
+        self.assertIn('Published per Nix build attempt', output.getvalue())
+        self.assertNotIn('build/basys3/blink/blink.bit', output.getvalue())
 
 
 if __name__ == "__main__":
