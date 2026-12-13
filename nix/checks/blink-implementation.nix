@@ -38,7 +38,7 @@ in pkgs.runCommand "blink-implementation-check" {
   passthru.rejectedHold = rejected "hold";
   passthru.rejectedClock = rejected "clock";
 } ''
-  export BLINK_RECIPE_JSON=${pkgs.writeText "blink-recipe-v1.json" (builtins.toJSON recipe)}
+  export BLINK_RECIPE_JSON=${pkgs.writeText "blink-recipe-v1.json" (builtins.toJSON { inherit (recipe) id backend implementation acceptance; })}
   python3 -B ${source}/nix/checks/test_implementation_bundle.py
   python3 -B ${source}/nix/checks/test_implementation_replay.py
   python3 -B ${source}/nix/checks/test_pack_bundle.py

@@ -261,6 +261,26 @@ def verify_compiler(workspace, root):
     return compiler
 
 
+def semantic_source(workspace, recipe):
+    """Private stages have no Nix derivation to identify their actual source.
+
+    Record declared design bytes and the scripts actually consumed by the
+    private compiler and implementation, not the host capacity executor.
+    """
+    from build_manifest import source_files
+    tool = workspace/'tools/fpgatool'
+    paths = [*recipe.inputs, tool/'toolchain/openxc7/elaborate.sh',
+             tool/'toolchain/vivado/implement.tcl', tool/'toolchain/vivado/bitstream.tcl',
+             tool/'toolchain/vivado/blink.xdc', tool/'toolchain/vivado/bin/vivado',
+             tool/'toolchain/vivado/Containerfile', tool/'boards/basys3/pins.xdc',
+             tool/'vivado_backend.py', tool/'implementation.py',
+             tool/'toolchain/openxc7/acceptance.py']
+    if recipe.implementation.verify:
+        paths += [tool/'pypeline_parity.py', tool/'toolchain/tests/pypeline-parity/check.vhd']
+    files = source_files(workspace, paths)
+    return {'files':files, 'input_sha256':digest(files)}
+
+
 def elaborate_inputs(root, plan, source):
     return {'privateInputSha256':plan['privateInputSha256'],'sourceSha256':source['input_sha256'],
             'environmentClosureSha256':environment_receipt(root,plan),
@@ -344,7 +364,7 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
                 native(tool,root,guest,plan,attempt,'verify-rtl',env['output']+'/python/bin/python3',
                        container(tool.ROOT/'pypeline_parity.py'),container(root),recipe.implementation.verify,'vivado')
             write(root/'rtl-files.json',rtl_names(tool,root))
-            source=attempt.data['source']
+            source=attempt.data.get('semantic_source',attempt.data['source'])
             elab=stage_record(root,plan,'elaborate',elaborate_inputs(root,plan,source),elaboration_files(root,recipe))
             admission.check()
             def replay_elaboration():
@@ -401,7 +421,7 @@ def execute(tool, root, recipe, attempt, plan, admission, receipt_file, receipt)
                 stage_record(root,plan,'pack',inputs,stage_files(root,'pack'))
             attempt.stage('pack',pack_stage)
         admission.check()
-        return verify_pipeline(tool,root,recipe,plan,attempt.data['source'])
+        return verify_pipeline(tool,root,recipe,plan,attempt.data.get('semantic_source',attempt.data['source']))
 
 
 def build(tool, args, recipe, raw):
@@ -417,6 +437,8 @@ def build(tool, args, recipe, raw):
     try:
         before=attempt.stage('source-identity',lambda:source_identity(workspace,paths))
         attempt.data['source']=before
+        semantic = semantic_source(workspace,recipe)
+        attempt.data['semantic_source']=semantic
         attempt.data['toolchain']['pins']=tool.lock_config()
         attempt.data['qualification']['fixtures']=source_files(workspace,recipe.qualification.fixtures)
         receipt_file=receipt_path()
@@ -456,7 +478,7 @@ def build(tool, args, recipe, raw):
         metrics,bit=execute(tool,root,recipe,attempt,plan,admission,receipt_file,receipt)
         result=root/(recipe.implementation.bitstream+'.bit')
         def publish():
-            if source_identity(workspace,paths)!=before or graph(workspace,raw,receipt)!=plan or read(receipt_file)!=receipt:
+            if source_identity(workspace,paths)!=before or semantic_source(workspace,recipe)!=semantic or graph(workspace,raw,receipt)!=plan or read(receipt_file)!=receipt:
                 raise ValueError('source, graph or private receipt changed during build')
             retained_check(admission,root,allocation_bound(bit.stat().st_size))
             try:
@@ -488,12 +510,13 @@ def qualification_evidence(tool,recipe,manifest_path,manifest,verify_file):
     root=manifest_path.parent
     source=manifest['source']; nix=manifest['nix']; plan=nix['graph']
     paths=scope(workspace,recipe)+[tool.ROOT/'vivado_identity.py',Path(__file__).resolve(),tool.ROOT/'bounded_podman.py',tool.ROOT/'pypeline_parity.py']
-    current=source_identity(workspace,paths)
+    recorded=manifest.get('semantic_source')
+    current=semantic_source(workspace,recipe) if recorded is not None else source_identity(workspace,paths)
     _,raw=discover(workspace)
     receipt=read(root/'nix/private-input.json')
     verify(receipt,receipt)
     from vivado_identity import SCRIPTS
-    if (recipe.id not in TARGETS or source['files']!=current['files'] or source['input_sha256']!=current['input_sha256']
+    if (recipe.id not in TARGETS or (recorded if recorded is not None else source)['files']!=current['files'] or (recorded if recorded is not None else source)['input_sha256']!=current['input_sha256']
             or source['input_sha256']!=digest(source['files']) or nix['projection']!=raw[recipe.id]
             or nix['projection_sha256']!=digest(raw[recipe.id]) or graph(workspace,raw[recipe.id],receipt)!=plan
             or nix['system']!=plan['system'] or nix['execution_boundary']!='private-external'
@@ -510,7 +533,7 @@ def qualification_evidence(tool,recipe,manifest_path,manifest,verify_file):
     names=set(elaboration_files(root,recipe)+stage_files(root,'map')+stage_files(root,'route')+stage_files(root,'pack')+['acceptance.json','nix/private-input.json','nix/environment-attempt.json','nix/environment-closure.json'])
     names.update(f'nix/{stage}/{name}' for stage in STAGES for name in ('stage-manifest.json','input-receipt.json'))
     if not names <= inventory.keys(): raise ValueError('incomplete private artifact inventory')
-    metrics,exported=verify_pipeline(tool,root,recipe,plan,source)
+    metrics,exported=verify_pipeline(tool,root,recipe,plan,recorded if recorded is not None else source)
     bit=verify_file(root,manifest['bitstream'])
     compiler=verify_compiler(workspace,root)
     tc=manifest['toolchain']

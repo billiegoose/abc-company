@@ -255,6 +255,8 @@ class QualificationTests(unittest.TestCase):
              patch.object(nx, 'graph', return_value=('x86_64-linux', graph)), \
              patch.object(nx, 'verify', return_value=(metrics, exported)) as verify:
             self.assertEqual(replay(data)[0], bit)
+            with patch.object(nx, 'source_identity', side_effect=AssertionError('historical host scope must not be a cache key')):
+                self.assertEqual(replay(data)[0], bit)
             for changed, message in (
                     (dict(data, source=dict(source, input_sha256='changed')), 'inputs or evaluated graph differ'),
                     (dict(data, stages=data['stages'][:-1]), 'incomplete Nix build stages'),

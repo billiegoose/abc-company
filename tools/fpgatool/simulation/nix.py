@@ -1,4 +1,5 @@
 """Explicit development inputs through the same pinned Nix simulation stage."""
+import ast
 import json
 import os
 from pathlib import Path
@@ -47,7 +48,51 @@ def source_files(source, examples, limit=None):
                 if limit is not None and total > limit:
                     raise ValueError('simulation source exceeds bounded snapshot size')
 
-    for root in (source.parent, examples):
+    tool_root = examples.parent
+    if source.parent == tool_root:
+        # A root-level entry does not implicitly import every host module,
+        # test, CLI extension or policy file beside it. Admit its local
+        # Python import closure and explicit same-stem asset directory.
+        pending = [source]
+        while pending:
+            path = pending.pop()
+            if path in files:
+                continue
+            if path.is_symlink() or path.resolve() != path or not path.is_file():
+                raise ValueError(f'unsafe simulation input: {path}')
+            files.add(path)
+            total += path.stat().st_size + 4096
+            if limit is not None and total > limit:
+                raise ValueError('simulation source exceeds bounded snapshot size')
+            for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module else []
+                for name in names:
+                    parts = name.split('.')
+                    for i in range(1, len(parts)+1):
+                        module = tool_root.joinpath(*parts[:i])
+                        for candidate in (module.with_suffix('.py'), module/'__init__.py'):
+                            if candidate.is_file() or candidate.is_symlink():
+                                pending.append(candidate)
+        assets = tool_root/source.stem
+        if assets.is_symlink():
+            raise ValueError(f'symlink in simulation inputs: {assets}')
+        if assets.is_dir():
+            visit(assets, tool_root)
+        # Standalone binary assets next to a root-level entry remain supported.
+        for path in tool_root.glob("*.bin"):
+            if path.is_file() and not path.is_symlink() and path not in files:
+                files.add(path)
+                total += path.stat().st_size + 4096
+                if limit is not None and total > limit:
+                    raise ValueError("simulation source exceeds bounded snapshot size")
+        # Preserve rejection of unsafe links in the root-level scope.
+        for path in tool_root.iterdir():
+            if not excluded(Path(path.name)) and path.name not in GENERATED_DIRECTORIES and path.is_symlink() and (path.is_dir() or path.suffix in SOURCE_SUFFIXES):
+                raise ValueError(f'symlink in simulation inputs: {path}')
+        roots = (examples,)
+    else:
+        roots = (source.parent, examples)
+    for root in roots:
         if root.is_symlink():
             raise ValueError(f'symlink in simulation inputs: {root}')
         if root.is_dir():

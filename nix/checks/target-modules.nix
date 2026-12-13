@@ -24,7 +24,7 @@ assert registry."examples/blink-vivado".design == blink.design;
 assert registry."examples/blink-vivado".qualification == blink.qualification;
 assert registry."examples/blink-vivado".physical == blink.physical;
 assert sim.kind == "simulation";
-assert raster.design.prepare.script == "projects/raster-engine/scripts/prepare_raster_engine.py";
+assert raster.design.prepare.script == "projects/raster-engine/fpga/staging.py";
 assert api.resolveTarget registry "fpgatool/kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
 assert api.resolveTarget registry "kitchen-sink-demo" == registry."fpgatool/kitchen-sink-composed";
 assert !(registry ? "fpgatool/kitchen-sink-demo");

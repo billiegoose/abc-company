@@ -79,7 +79,7 @@ def parity_evidence(root, backend, mode, inventory):
 
 
 def build_evidence(tool, recipe, manifest_path):
-    """Accept only a terminal named build for the current exact source scope."""
+    """Accept a terminal named build after semantic graph and artifact replay."""
     root = manifest_path.parent
     manifest = read_json(manifest_path)
     workspace = tool.ROOT.parent.parent

@@ -167,7 +167,10 @@ def scope(workspace, recipe):
     from targets import source_scope
     return [*source_scope(recipe), workspace/'nix', workspace/'flake.nix', workspace/'flake.lock',
             workspace/'tools/fpgatool/nix_targets.py', workspace/'tools/fpgatool/nix_execution.py',
-            workspace/'tools/fpgatool/nix_developer.py', workspace/'tools/fpgatool/source_build.py']
+            workspace/'tools/fpgatool/nix_developer.py', workspace/'tools/fpgatool/source_build.py',
+            workspace/'fpga', workspace/'tools/fpgatool/applepie.py',
+            workspace/'tools/fpgatool/storage_reclaim.py', workspace/'tools/fpgatool/nix_quota.py',
+            workspace/'tools/fpgatool/nix_recovery.py', workspace/'tools/fpgatool/bounded_podman.py']
 
 
 def graph(workspace, target='examples/blink'):
@@ -452,7 +455,7 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
         if manifests[name]['inputs']['upstream'] != link(prior):
             raise RecipeError('Nix stage handoff mismatch')
     report = read(root/'accept/acceptance.json')
-    acceptance_raw = machine_recipe(raw, machine) if machine_build else raw
+    acceptance_raw = machine_recipe(raw, machine) if machine_build else {k: raw[k] for k in ('id', 'backend', 'implementation', 'acceptance')}
     raw_bytes = json.dumps(acceptance_raw, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
     import hashlib
     expected = {'schema': 1, 'stage': 'accept', 'status': 'passed', 'device': part,
@@ -687,12 +690,12 @@ def qualification_evidence(tool, recipe, manifest_path, manifest, verify_file):
         return private_evidence(tool, recipe, manifest_path, manifest, verify_file)
     workspace = tool.ROOT.parent.parent
     root = manifest_path.parent
-    current = source_identity(workspace, scope(workspace, recipe))
+    # Source inventory is historical provenance, not a cache compatibility key.
+    # The actual evaluated graph and exact exported inputs are checked below.
     source = manifest['source']
     nix = manifest['nix']
     _, projections = discover(workspace)
-    if (source['files'] != current['files'] or source['input_sha256'] != digest(source['files']) or
-            source['input_sha256'] != current['input_sha256'] or
+    if (source['input_sha256'] != digest(source['files']) or
             nix['projection'] != projections[recipe.id] or nix['projection_sha256'] != digest(nix['projection']) or
             manifest['toolchain']['pins'] != tool.lock_config() or
             graph(workspace, recipe.id) != (nix['system'], nix['graph'])):
