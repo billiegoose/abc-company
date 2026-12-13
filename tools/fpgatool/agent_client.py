@@ -83,7 +83,7 @@ def resolve():
         provider = 'pgc'
         if 'T3CODE_THREAD_ID' in os.environ:
             actual = t3_identity(os.environ['T3CODE_THREAD_ID'], 'acpRegistry_poor_girl_s_codex')
-            if not IDENTIFIER.fullmatch(session) or session.startswith((NATIVE_PREFIX, 'shell:', 'shell-command:')):
+            if not IDENTIFIER.fullmatch(session) or session.startswith((NATIVE_PREFIX, 'shell:', 'shell-command:', 'app:')):
                 raise IdentityError('invalid PGC routing session')
             return Agent(session, actual.thread_id, actual.display_name, provider, actual.environment_id)
     elif 'T3CODE_THREAD_ID' in os.environ:
@@ -97,6 +97,6 @@ def resolve():
         provider = None
     else:
         return None
-    if not IDENTIFIER.fullmatch(session) or session.startswith((NATIVE_PREFIX, 'shell:', 'shell-command:')):
+    if not IDENTIFIER.fullmatch(session) or session.startswith((NATIVE_PREFIX, 'shell:', 'shell-command:', 'app:')):
         raise IdentityError('invalid agent client ID or reserved client namespace')
     return Agent(session, provider=provider)

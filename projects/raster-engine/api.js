@@ -48,8 +48,8 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 const defaultSceneStore = createSceneStore();
 
-export async function handleApiRequest(request, pathname, sceneStore = defaultSceneStore) {
-  const fpgaResponse=await handleFpgaRequest(request,pathname);
+export async function handleApiRequest(request, pathname, sceneStore = defaultSceneStore, fpgaHandler = handleFpgaRequest) {
+  const fpgaResponse=await fpgaHandler(request,pathname);
   if(fpgaResponse)return fpgaResponse;
   if (pathname === '/api/scenes' || pathname.startsWith('/api/scenes/')) {
     try {

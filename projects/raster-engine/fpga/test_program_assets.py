@@ -202,7 +202,8 @@ class PublicationTests(unittest.TestCase):
             events.append(command)
             return {'operation_token': str(uuid4())}
 
-        with (patch('applepie.session_id', return_value='raster-test'),
+        with (patch('applepie.checkout_for_operation', return_value=nullcontext('raster-test')),
+              patch('applepie.session_id', return_value='raster-test'),
               patch('applepie.Path.home', return_value=Path(self.directory.name)),
               patch('applepie.credentials', return_value=nullcontext(
                   ({'lease_token': str(uuid4()), 'sequence': 0}, lambda: None))),

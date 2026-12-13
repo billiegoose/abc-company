@@ -40,12 +40,12 @@ class Terminal:
                 return bytes(out).decode(errors='replace')
         raise AssertionError(f'terminal timed out: {out.decode(errors="replace")}')
 
-    def command(self, command, *, confirm=None, expected=0):
+    def command(self, command, *, confirm=None, expected=0, prompt=b'Type AUTHORIZE SHELL to confirm: '):
         marker = 'DONE' + uuid4().hex
         # Split the sentinel in the command so PTY input echo cannot match it.
         self.send(command + '; result=$?; printf "\\n%s%s:%s\\n" ' + marker[:10] + ' ' + marker[10:] + ' "$result"')
         if confirm is not None:
-            self.read_until(b'Type AUTHORIZE SHELL to confirm: ')
+            self.read_until(prompt)
             self.send(confirm)
         text = self.read_until((marker + ':').encode())
         # Read the full result even if the marker and code arrived separately.

@@ -52,11 +52,15 @@ def broker_directory():
 
 _SHELL_SESSION = ContextVar('fpga_shell_session', default=None)
 _IMPLICIT_SHELL = ContextVar('fpga_implicit_shell', default=False)
+_APPLICATION_STATE = ContextVar('fpga_application_state', default=None)
 
 
 def agent_identity():
     try:
-        return agent_client.resolve()
+        agent = agent_client.resolve()
+        if agent is not None and 'ANANA_LAB_APPLICATION' in os.environ:
+            raise LeaseError('conflicting application and agent identities; no fallback allowed')
+        return agent
     except agent_client.IdentityError as exc:
         raise LeaseError(str(exc)) from None
 
@@ -78,7 +82,15 @@ def session_id():
     agent = agent_session()
     if agent is not None:
         return agent
+    if 'ANANA_LAB_APPLICATION' in os.environ:
+        state = _APPLICATION_STATE.get()
+        session = _SHELL_SESSION.get()
+        if state is None or session != state['session'] or not session.startswith('app:' + os.environ['ANANA_LAB_APPLICATION'] + ':'):
+            raise LeaseError('application identity requires its automatic operation checkout; no terminal fallback')
+        return session
     if _SHELL_SESSION.get() is not None:
+        if _SHELL_SESSION.get().startswith('app:'):
+            raise LeaseError('application identity changed during checkout')
         return _SHELL_SESSION.get()
     from shell_client import identity
     return identity(terminal_identity()[0])[0]
@@ -126,7 +138,7 @@ def request(session, command, *, timeout=5, **fields):
         if 'pid' in fields:
             fields['executor_pid'] = fields.pop('pid')
         payload_fields = dict(version=1, command=command, **fields)
-        if command not in ('status', 'authorize_shell'):
+        if command not in ('status', 'authorize_shell', 'register_app', 'list_apps', 'revoke_app'):
             payload_fields['client_id'] = session
     payload = json.dumps(payload_fields, ensure_ascii=False).encode() + b'\n'
     if len(payload) > (4096 if camera else 8192):
@@ -171,7 +183,9 @@ def request(session, command, *, timeout=5, **fields):
                  'invalid_sequence', 'operation_already_completed', 'stale_checkout', 'stale_operation',
                  'invalid_budget', 'executor_exited', 'broker_unavailable', 'app_unavailable', 'stale_checkout_epoch', 'checkout_retired',
                  'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
-                 'camera_disconnected', 'capture_busy', 'capture_failed', 'shell_not_authorized', 'unauthorized_admin')
+                 'camera_disconnected', 'capture_busy', 'capture_failed', 'shell_not_authorized', 'unauthorized_admin',
+                 'app_unknown', 'app_revoked', 'app_credential_invalid', 'app_process_invalid',
+                 'app_already_registered', 'app_key_revoked', 'app_queued')
         raise Denied(code if code in known else 'request_rejected')
     if command == 'status':
         waiting = response.get('waiting')
@@ -189,6 +203,12 @@ def private(path, mode, kind):
 
 @contextmanager
 def credentials(session):
+    application = _APPLICATION_STATE.get()
+    if application is not None:
+        if application['session'] != session:
+            raise LeaseError('application checkout identity changed')
+        yield application, lambda: None
+        return
     root = app_directory() / 'fpga-sessions'
     key = hashlib.sha256(session.encode()).hexdigest()
     path = root / (key + '.json')
@@ -286,16 +306,7 @@ def release_checkout(session, state, save, action):
     save()
 
 
-def authorize_terminal(shell):
-    # Deliberately separate from general lab authorization and checkout. No
-    # agent identity, TTY, or process name alone grants operator access.
-    print(f'Authorize hardware commands from this {shell.name} shell (PID {shell.pid})?')
-    try:
-        confirmed = input('Type AUTHORIZE SHELL to confirm: ') == 'AUTHORIZE SHELL'
-    except EOFError:
-        confirmed = False
-    if not confirmed:
-        raise LeaseError('terminal authorization not confirmed')
+def admin_key():
     root = broker_directory()
     try:
         private(root, 0o700, stat.S_ISDIR)
@@ -309,11 +320,29 @@ def authorize_terminal(shell):
         raise LeaseError('cannot access operator administrative credential') from None
     if not re.fullmatch(r'[0-9a-f]{64}', key):
         raise LeaseError('invalid operator administrative credential')
-    request('', 'authorize_shell', shell=shell.ref, admin_token=key)
+    return key
+
+
+def authorize_terminal(shell):
+    # Deliberately separate from general lab authorization and checkout. No
+    # agent identity, TTY, or process name alone grants operator access.
+    print(f'Authorize hardware commands from this {shell.name} shell (PID {shell.pid})?')
+    try:
+        confirmed = input('Type AUTHORIZE SHELL to confirm: ') == 'AUTHORIZE SHELL'
+    except EOFError:
+        confirmed = False
+    if not confirmed:
+        raise LeaseError('terminal authorization not confirmed')
+    request('', 'authorize_shell', shell=shell.ref, admin_token=admin_key())
     print('Terminal authorized')
 
 
 def lease_command(args):
+    if args.action in ('register-app', 'list-apps', 'revoke-app'):
+        from application_client import administer
+        return administer(args.action, getattr(args, 'name', None))
+    if 'ANANA_LAB_APPLICATION' in os.environ:
+        raise LeaseError('application checkouts are automatic; use an ordinary operator terminal to manage them')
     agent = agent_identity()
     explicit_shell = getattr(args, 'shell', False)
     if agent is not None and (explicit_shell or args.action == 'authorize-shell'):
@@ -369,8 +398,16 @@ def lease_command(args):
 @contextmanager
 def checkout_for_operation():
     agent = agent_session()
+    application = os.environ.get('ANANA_LAB_APPLICATION')
+    if application is not None and agent is not None:
+        raise LeaseError('conflicting application and agent identities; no fallback allowed')
     if agent is not None or _SHELL_SESSION.get() is not None:
         yield session_id()
+        return
+    if application is not None:
+        from application_client import checkout as app_checkout
+        with app_checkout(application) as session:
+            yield session
         return
     from shell_client import identity
     shell, current = terminal_identity()
@@ -415,6 +452,8 @@ def capture_command(camera):
     """Use only the camera adapter's admitted capture and validate its artifact."""
     if camera not in ('board', 'monitor'):
         raise LeaseError('unknown camera role')
+    if 'ANANA_LAB_APPLICATION' in os.environ or _APPLICATION_STATE.get() is not None:
+        raise LeaseError('registered applications cannot capture cameras; use an authorized agent or shell lease')
     session = session_id()
     with credentials(session) as (state, _):
         if 'lease_token' not in state:
@@ -665,7 +704,13 @@ def _reserve_board(*, root=None, owner=None):
                       acquired_at=datetime.now(timezone.utc).isoformat(), thread_id=thread_id,
                       release='on cleanup, process exit, or stale timeout')
         record.update(owner or {})
-        record.update(pid=os.getpid(), lease=str(uuid4()))
+        # Application operations deliberately do not infer hardware quiescence
+        # from executor death. Match the broker's budget-plus-grace recovery.
+        application = session.startswith('app:')
+        record.update(pid=None if application else os.getpid(), lease=str(uuid4()))
+        if application:
+            record.update(application=session.split(':')[1], executor_pid=os.getpid(),
+                          release='on verified cleanup or budget plus stale grace')
         reservation = BoardReservation(session, lease, lock, lock.lstat().st_ino, json.dumps(record)+'\n')
         owner_file = lock/'owner.txt'
         with owner_file.open('x') as stream:
@@ -735,7 +780,8 @@ def operation(budget=180, *, root=None, owner=None):
         reservation.safe = False
         try:
             reply = request(session, 'begin_operation', lease_token=lease,
-                            sequence=sequence, budget_seconds=budget, pid=os.getpid())
+                            sequence=sequence, budget_seconds=budget,
+                            **({} if session.startswith('app:') else {'pid': os.getpid()}))
         except Unavailable:
             reservation.safe = True
             raise

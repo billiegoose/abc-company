@@ -93,6 +93,9 @@ All requests include `version: 1` and `command`:
 | `history` | none | Latest 100 credential-free events, newest first |
 | `authorize`, `revoke` | `admin_token` | Explicit operator authorization or drain request |
 | `authorize_shell` | `admin_token`, `shell` | Explicit terminal-specific grant while the lab is authorized |
+| `register_app` | `admin_token`, `app_name`, `app_key` | Register a private 256-bit application credential (not lab authorization) |
+| `list_apps` | `admin_token` | Application names and revoked flags only |
+| `revoke_app` | `admin_token`, `app_name` | Cancel that application’s waiters and drain admitted work |
 | `checkout` | `client_id`, `display_name`, `checkout_id`, `checkout_epoch`; optional `ticket`, `t3`, or terminal identity fields described below | `lease_token` if granted, otherwise renewable `ticket` |
 | `refresh`, `cancel` | `client_id`, `ticket` | Renewal or cancellation of a queued request |
 | `check_in` | `client_id`, `lease_token` | Drain/release request |
@@ -128,6 +131,21 @@ release. It does not clear an active operation merely because the shell or
 command identity vanished; the established executor-exit/deadline recovery
 and completion paths govern that interlock. All terminal requests use the same
 queue and lease authority. See the [terminal commands](../fpgatool/docs/applepie-lease.md#ordinary-bash-and-zsh-terminals).
+
+Application clients reserve `app:<name>:<32 lowercase hex digits>` and include
+`app_key` (64 lowercase hex digits) and `app_process: {pid, birth}` on checkout.
+Names match `[a-z][a-z0-9-]{0,47}`. The broker verifies the credential digest and
+live process identity and records only the application name/process reference
+in the holder. Application identities cannot include T3 or terminal fields.
+They use the common FIFO, are restricted to one FPGA operation (sequence 1),
+and cannot admit camera captures. They omit `executor_pid` on admission so
+worker death does not prematurely clear uncertain flash work. An unused
+application checkout expires after 30 seconds; the normal operation deadline
+plus grace governs unresolved work. Revocation drains admitted work and retires
+queued checkouts; retired credential digests cannot be registered again.
+Registration persists across broker restarts without restoring authorization.
+Use the [operator registration CLI](../fpgatool/docs/applepie-lease.md#registered-local-applications)
+for private key provisioning and removal.
 
 Example checkout after reading `checkout_epoch` from status:
 

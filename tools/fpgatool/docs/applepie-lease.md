@@ -130,6 +130,60 @@ can impersonate the operator. A TTY, shell PID, or missing PGC variable alone
 is deliberately insufficient. Build, test and simulation do not consult shell
 authorization, broker state or hardware credentials.
 
+## Registered local applications
+
+For noninteractive hardware services, an operator registers a distinct application
+from a foreground Bash/Zsh terminal (not an agent or a web request):
+
+```sh
+./fpga lease register-app raster-engine
+./fpga lease register-app flash-atlas
+./fpga lease list-apps
+./fpga lease revoke-app raster-engine
+```
+
+Registration and revocation require typed confirmation. Registration generates a
+256-bit random passkey, never prints it, and stores it in a mode-0600 file under
+`fpga-applications` in APPLEPIE's private application-data directory
+(`~/Library/Application Support/APPLEPIE` on macOS, `~/.local/state/anana-applepie`
+on Linux). The broker stores only its SHA-256 digest and retired digests in its
+private database. Neither the credential nor its digest is exposed through
+status, history, application lists, browser payloads, URLs, argv or logs.
+Registration survives broker restart; general lab authorization does not.
+Revoke drains already admitted work, cancels queued requests and prevents new
+admission. Registering again creates a new credential; old passkeys stay invalid.
+If a reply or local cleanup is interrupted, repeat the confirmed operator action.
+New keys are written to a private temporary file, fsynced and atomically
+published before registration. A malformed leftover key for an unregistered
+or revoked application is replaced after confirmation. If the broker still
+records an active registration but the local key is missing or damaged,
+explicitly revoke it before registering again; registration never silently
+rotates an active key.
+
+The maintained Raster Engine and Flash Atlas server entrypoints select their
+fixed application names server-side. They need no T3, PGC or shell checkout.
+Application identity is mutually exclusive with native T3, PGC and generic
+agent identity. Mixed or malformed agent context fails closed; application
+checkouts cannot authorize terminals or capture cameras with `./fpga capture`.
+Launch registered services independently of agent command environments; do not
+inherit PGC, native T3/Codex, or generic lab-client identity variables. The
+application launchers do not strip conflicting identity to bypass this check.
+Each hardware transaction obtains a fresh process-bound checkout in the same
+FIFO as shells and agents, admits at most one bounded FPGA operation, and
+checks in after cleanup. If busy, the server cancels its ticket and reports
+contention; it does not retry around another client's reservation. An uncertain
+operation retains the durable interlock through its deadline and stale grace
+rather than interpreting a dead worker as hardware quiescence. Inspect broker
+status and the board before retrying an unresolved operation. Registration
+alone neither authorizes the lab nor permits arbitrary persistent flash changes.
+These are account-local cooperative credentials, not a sandbox from other
+programs running as the same OS user.
+
+Asgard's maintained board tools are foreground operator/agent utilities, not
+registered web services. Use an explicitly authorized shell checkout and invoke
+Python directly from that shell for hardware runs (not a detached `mise`/`uv`
+child), or use the existing agent checkout path. Compile-only and RTL-only
+work remains lease-free. Do not give Asgard another application's credential.
 
 ## PGC adapter contract
 
@@ -162,7 +216,7 @@ subprocess arguments, logs, model-visible results and screenshots.
 | `load`, `program`, non-live `program-data` | `load_bitstream`, `program_bitstream`, and `run_data_programmer` all route through the bounded host programmer. |
 | `run` | Builds first. Only the resulting volatile load takes admission. |
 | `program-data --live` | `program_live_data` admits before opening the mailbox and holds through the XVC relay, programmer exit, device acknowledgement and mailbox close. The relay checks each connection against the launched programmer PID using macOS `/usr/sbin/lsof`. |
-| `program-file`, legacy flash index migration, Flash Atlas | `Mailbox` admits before configuring USB and holds through the complete mailbox context, including JTAG SPI reads and writes. |
+| `program-file`, legacy flash index migration, registered Flash Atlas | `Mailbox` admits before configuring USB and holds through the complete mailbox context, including JTAG SPI reads and writes. |
 | Asgard `mise run fpga` | One admission covers the verified standalone data-flash write and FPGA reset. `--compile-only` stays lease-free. |
 | Asgard standalone commissioning (`deploy.py`) | One admission covers the verified data write, UART observations, SRAM load, explicitly requested configuration flash and reset, and any permitted SRAM restoration. |
 | Asgard Basys 3 UART replay | One bounded admission covers the optional volatile load, per-clock or burst replay, and UART closure. |

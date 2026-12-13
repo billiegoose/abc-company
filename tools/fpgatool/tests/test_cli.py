@@ -207,6 +207,20 @@ class CommandLineTests(unittest.TestCase):
                 self.assertNotIn(b'local.py', output.read_bytes())
                 self.parse('build-prod', '--target', 'examples/blink')
 
+    def test_application_and_camera_command_families_coexist(self):
+        for action in ('register-app', 'revoke-app', 'list-apps'):
+            argv = ['fpga', 'lease', action] + ([] if action == 'list-apps' else ['raster-engine'])
+            with patch.object(sys, 'argv', argv), patch.object(fpgatool, 'lease_command') as dispatch:
+                self.assertEqual(fpgatool.main(), 0)
+                dispatch.assert_called_once()
+                self.assertEqual(dispatch.call_args.args[0].action, action)
+                if action != 'list-apps':
+                    self.assertEqual(dispatch.call_args.args[0].name, 'raster-engine')
+        for camera in ('board', 'monitor'):
+            with patch.object(sys, 'argv', ['fpga', 'capture', camera]), patch.object(fpgatool, 'capture_command') as dispatch:
+                self.assertEqual(fpgatool.main(), 0)
+                dispatch.assert_called_once_with(camera)
+
     def test_nested_and_qualification_dispatch(self):
         with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout', '--thread-id', 'thread', '--display-name', 'Title']), patch.object(fpgatool, 'lease_command') as lease:
             self.assertEqual(fpgatool.main(), 0)

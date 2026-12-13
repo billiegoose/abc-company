@@ -83,6 +83,36 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaises(agent_client.IdentityError):
                 agent.checkout_fields('different', None)
 
+    def test_application_namespace_and_mixed_identities_fail_closed(self):
+        for env in ({'PGC_SESSION_ID': 'app:raster-engine:' + 'a'*32},
+                    {'ANANA_LAB_CLIENT_ID': 'app:raster-engine:' + 'a'*32},
+                    {'PGC_SESSION_ID': 'pgc-session', 'ANANA_LAB_APPLICATION': 'raster-engine'},
+                    {'ANANA_LAB_CLIENT_ID': 'generic', 'ANANA_LAB_APPLICATION': 'raster-engine'},
+                    {'T3CODE_THREAD_ID': THREAD, 'ANANA_LAB_APPLICATION': 'raster-engine'},
+                    {'CODEX_THREAD_ID': 'native-only', 'ANANA_LAB_APPLICATION': 'raster-engine'},
+                    {'T3_ACP_MCP_ENDPOINT': 'present', 'ANANA_LAB_APPLICATION': 'raster-engine'}):
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True), patch('applepie.request') as request, patch('applepie.terminal_identity') as terminal:
+                with self.assertRaises(applepie.LeaseError):
+                    applepie.session_id()
+                with self.assertRaises(applepie.LeaseError), applepie.checkout_for_operation():
+                    self.fail('mixed identity admitted')
+                request.assert_not_called()
+                terminal.assert_not_called()
+        with patch.dict(os.environ, {'ANANA_LAB_APPLICATION': 'raster-engine'}, clear=True), patch('applepie.request') as request, patch('applepie.terminal_identity') as terminal:
+            with self.assertRaises(applepie.LeaseError):
+                applepie.session_id()
+            with self.assertRaises(applepie.LeaseError):
+                applepie.capture_command('board')
+            for action in ('checkout', 'authorize-shell', 'register-app', 'revoke-app', 'list-apps'):
+                with self.assertRaises(applepie.LeaseError):
+                    applepie.lease_command(Namespace(action=action, shell=True, name='raster-engine'))
+            request.assert_not_called()
+            terminal.assert_not_called()
+        self.answer(projection(provider='acpRegistry_poor_girl_s_codex'))
+        with patch.dict(os.environ, {'PGC_SESSION_ID': 'app:raster-engine:' + 'a'*32, 'T3CODE_THREAD_ID': THREAD}, clear=True):
+            with self.assertRaises(applepie.LeaseError):
+                applepie.session_id()
+
     def test_thread_name_change_does_not_change_client_id(self):
         first = agent_client.resolve()
         self.answer(projection(title='Renamed thread'))
