@@ -7,6 +7,7 @@ import json
 import os
 import pty
 import signal
+import sqlite3
 from pathlib import Path
 import secrets
 import subprocess
@@ -31,6 +32,12 @@ def main():
                         str(APP / 'tests-support/HistorySmoke.swift'),
                         *map(str, sorted((binary / 'ApplePieCore.build').glob('*.swift.o'))),
                         '-o', str(executable)], check=True)
+        projection = root / 'projection-tests'
+        subprocess.run(['swiftc', '-parse-as-library', '-I', str(binary / 'Modules'),
+                        str(APP / 'tests-support/HistoryProjectionSmoke.swift'),
+                        *map(str, sorted((binary / 'ApplePieCore.build').glob('*.swift.o'))),
+                        '-o', str(projection)], check=True)
+        subprocess.run([str(projection)], check=True)
         children = []
         def start(argv, **kw):
             child = subprocess.Popen(argv, **kw); children.append(child); return child
@@ -71,6 +78,12 @@ def main():
             assert call('finish_operation', **owner, operation_token=camera['operation_token'])['ok']
             assert call('check_in', **owner)['ok']
             app_owner = lease(app, ticket=ticket); work = op(app_owner)
+            cursor = 0
+            while True:
+                page = call('history_page', after=cursor); cursor = page['next_cursor']
+                if not page['has_more']: break
+            # Force the upload start onto row 50 and completion onto the next page.
+            for _ in range((49 - cursor) % 50): call('authorize')
             activity(work, 'file_upload', 'scene.bin', 'successful', 'content_commit')
             activity(work, 'file_upload', 'font.bin', 'no_op', 'already_current')
             activity(work, 'runtime_activation', 'scene.bin', 'failed', 'rejected_or_failed')
@@ -102,6 +115,13 @@ def main():
             while True:
                 page = call('history_page', after=cursor); allrows.extend(page['events']); cursor = page['next_cursor']
                 if not page['has_more']: break
+            assert allrows[49]['outcome'] == 'attempted' and allrows[50]['outcome'] == 'successful'
+            assert allrows[49]['operation_id'] == allrows[50]['operation_id']
+            assert allrows[49]['activity_id'] == allrows[50]['activity_id']
+            def journal():
+                with sqlite3.connect(f'file:{state}/journal.sqlite3?mode=ro', uri=True) as db:
+                    return db.execute('SELECT ordinal, event_id, body FROM events ORDER BY ordinal').fetchall()
+            original_journal = journal()
             cached = next(e for e in allrows if e['event'] == 'checked_out')
             thread = dict(threadId='fixture-thread', displayName='Fixture agent', provider='pgc', environmentId='fixture-env')
             legacy = [dict(id=cached['event_id'], date=0, event='checkedOut', thread=thread),
@@ -122,7 +142,10 @@ def main():
             daemon = service()
             assert call('status')['operation_unresolved']
             assert reader.wait(timeout=15) == 0
+            before_restart = journal()
             subprocess.run([str(executable), str(root)], check=True, timeout=10)
+            assert journal() == before_restart
+            assert before_restart[:len(original_journal)] == original_journal
             assert [p.read_bytes() for p in (legacy_path, photo_path)] == originals
             print('Native history live refresh, broker crash, reader restart, and legacy preservation verified')
         finally:

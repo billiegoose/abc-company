@@ -18,18 +18,36 @@ enum HistoryPreview {
             ("checked_out", app, nil, nil, nil, nil),
             ("board_activity", app, "file_upload", "Anana-Regular-v2.bin", "no_op", "already_current"),
             ("board_activity", app, "file_upload", "rounded-scene.bin", "successful", "content_commit"),
-            ("board_activity", app, "runtime_activation", "rounded-scene.bin", "failed", "rejected_or_failed"),
+            ("board_activity", app, "runtime_activation", "Raster-reload", "successful", "generation_ack"),
             ("released", app, nil, nil, nil, nil)
         ]
         let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return rows.enumerated().map { index, row in
+        let rasterStart = Calendar.current.date(bySettingHour: 13, minute: 36, second: 28, of: Date())!
+        return rows.enumerated().flatMap { index, row -> [BrokerHistoryEvent] in
+            let timestamp: Date
+            switch index {
+            case 9: timestamp = rasterStart.addingTimeInterval(2)
+            case 10: timestamp = rasterStart.addingTimeInterval(3)
+            case 11: timestamp = rasterStart.addingTimeInterval(4)
+            default: timestamp = rasterStart.addingTimeInterval(Double(index - rows.count) * 60)
+            }
             var value: [String: Any] = ["event_id": UUID().uuidString, "event": row.0, "client": row.1,
-                "timestamp": Date.ISO8601FormatStyle().format(Date().addingTimeInterval(Double(index - rows.count) * 60))]
+                "timestamp": Date.ISO8601FormatStyle().format(timestamp)]
+            func decode(_ value: [String: Any]) -> BrokerHistoryEvent {
+                try! decoder.decode(BrokerHistoryEvent.self, from: JSONSerialization.data(withJSONObject: value))
+            }
             if let kind = row.2 {
                 value["kind"] = kind; value["filename"] = row.3; value["outcome"] = row.4; value["evidence"] = row.5
                 value["destination"] = ["configuration_sram", "runtime_activation"].contains(kind) ? "SRAM" : "Flash"
+                value["operation_id"] = UUID().uuidString
+                value["activity_id"] = UUID().uuidString
+                var start = value
+                start["event_id"] = UUID().uuidString
+                start["outcome"] = "attempted"; start["evidence"] = "client_intent"
+                start["timestamp"] = Date.ISO8601FormatStyle().format(timestamp.addingTimeInterval(kind == "runtime_activation" ? 0 : -2))
+                return [decode(start), decode(value)]
             }
-            return try! decoder.decode(BrokerHistoryEvent.self, from: JSONSerialization.data(withJSONObject: value))
+            return [decode(value)]
         }
     }()
     static let leases: [LeaseHistoryEntry] = []

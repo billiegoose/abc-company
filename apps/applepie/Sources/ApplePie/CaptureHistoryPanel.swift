@@ -30,6 +30,7 @@ struct CaptureHistoryPanel: View {
                     ForEach(timeline) { event in
                         switch event {
                         case .broker(let record): brokerEvent(record)
+                        case .operation(let operation): brokerEvent(operation.latest, operation: operation)
                         case .lease(let record): checkout(record)
                         case .photo(let record): photo(record)
                         }
@@ -45,7 +46,7 @@ struct CaptureHistoryPanel: View {
             .font(.caption).foregroundStyle(.red).padding(12)
     }
 
-    private func brokerEvent(_ record: BrokerHistoryEvent) -> some View {
+    private func brokerEvent(_ record: BrokerHistoryEvent, operation: BrokerHistoryOperation? = nil) -> some View {
         let isActivity = record.event == "board_activity"
         let isCheckout = record.event == "checked_out"
         let warning = record.outcome == "failed" || record.outcome == "uncertain"
@@ -56,7 +57,7 @@ struct CaptureHistoryPanel: View {
                 .foregroundStyle(warning ? Color.orange : (isCheckout ? Color.accentColor : Color.secondary))
                 .frame(width: 16).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                entryHeading(record.title, date: record.date)
+                entryHeading(record.title, date: operation?.date ?? record.date, timeLabel: operation?.timeLabel())
                 if let filename = record.filename {
                     Text(filename.isEmpty ? "(Unnamed file)" : filename).font(.callout)
                         .textSelection(.enabled).help(filename)
@@ -112,11 +113,11 @@ struct CaptureHistoryPanel: View {
         .padding(14)
     }
 
-    private func entryHeading(_ title: String, date: Date) -> some View {
+    private func entryHeading(_ title: String, date: Date, timeLabel: String? = nil) -> some View {
         HStack {
             Text(title).font(.caption).bold().fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Text(dateLabel(date)).lineLimit(1)
+            Text(timeLabel ?? dateLabel(date)).lineLimit(1).minimumScaleFactor(0.75)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .help(date.formatted(date: .abbreviated, time: .standard))
         }
