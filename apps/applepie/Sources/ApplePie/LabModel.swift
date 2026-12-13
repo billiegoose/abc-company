@@ -13,10 +13,10 @@ final class LabModel: ObservableObject {
     @Published private(set) var captureHistory: [CaptureHistoryEntry] = []
     @Published private(set) var leaseHistory: [LeaseHistoryEntry] = []
     @Published private(set) var leaseHistoryWarning: String?
-    private var savedLeaseIDs: [UUID] = []
-    private var savingLeaseHistory = false
-    private let leaseHistoryWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.lease-history")
-    private var leaseHistoryStore: LeaseHistoryStore?
+    @Published private(set) var brokerHistory: [BrokerHistoryEvent] = []
+    @Published private(set) var brokerHistoryWarning: String? = "Loading broker activity…"
+    private var historyCursor: Int64 = 0
+    private var historyIDs = Set<UUID>()
     @Published private(set) var historyWarning: String?
     @Published private(set) var activeCapture: CameraRole?
     @Published private(set) var leaseStatus: OperatorLeaseStatus?
@@ -48,6 +48,13 @@ final class LabModel: ObservableObject {
             configuration = AppConfiguration()
             cameraAuthorization = .notDetermined
             notice = "UI preview · no camera or broker connection"
+            brokerHistoryWarning = nil
+            brokerHistory = HistoryPreview.events
+            leaseHistory = HistoryPreview.leases
+            captureHistory = HistoryPreview.photos
+            if CommandLine.arguments.contains("--history-warning") {
+                brokerHistoryWarning = "Mock: history unavailable; showing last loaded activity."
+            }
             return
         }
         var migrationFailure: String?
@@ -68,19 +75,36 @@ final class LabModel: ObservableObject {
             notice = "Could not load settings: \(error.localizedDescription). Automation is disabled."
         }
         if let historyStore {
-            do { captureHistory = try historyStore.load() }
-            catch { historyWarning = "Could not read existing capture history: \(error.localizedDescription)" }
+            let legacy = CaptureHistoryStore(fileURL: historyStore.fileURL.deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent(AppIdentity.legacySupportDirectoryName)
+                .appendingPathComponent("capture-history.jsonl"))
+            var seen = Set<UUID>()
+            var loaded: [CaptureHistoryEntry] = []
+            for source in [historyStore, legacy] {
+                do { loaded += try source.load().filter { seen.insert($0.id).inserted } }
+                catch { historyWarning = "Some existing capture history could not be read; original files preserved." }
+            }
+            captureHistory = loaded.sorted { $0.capturedAt > $1.capturedAt }
         } else {
             historyWarning = "Capture history storage is unavailable"
         }
         do {
             let store = try LeaseHistoryStore.defaultStore()
-            let loaded = try store.load()
+            let legacy = LeaseHistoryStore(fileURL: store.fileURL.deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent(AppIdentity.legacySupportDirectoryName)
+                .appendingPathComponent("lease-history.json"))
+            var seen = Set<UUID>()
+            var loaded: [LeaseHistoryEntry] = []
+            for source in [store, legacy] {
+                do {
+                    loaded += try source.load().filter { seen.insert($0.id).inserted }
+                } catch {
+                    leaseHistoryWarning = "Some legacy checkout history could not be read; original files preserved."
+                }
+            }
             leaseHistory = loaded
-            savedLeaseIDs = loaded.map(\.id)
-            leaseHistoryStore = store
         } catch {
-            leaseHistoryWarning = "Checkout history could not be loaded: \(error.localizedDescription)"
+            leaseHistoryWarning = "Checkout history storage is unavailable."
         }
         cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
         refreshDevices()
@@ -281,7 +305,7 @@ final class LabModel: ObservableObject {
             return (artifact, record, warning)
         }
         captureHistory.insert(record, at: 0)
-        historyWarning = warning
+        if let warning { historyWarning = warning }
         return artifact
     }
 
@@ -308,21 +332,21 @@ final class LabModel: ObservableObject {
         return true
     }
 
-    private func updateLeaseHistory(_ live: [LeaseHistoryEntry]) {
-        let ids = Set(live.map(\.id))
-        let combined = Array((live + leaseHistory.filter { !ids.contains($0.id) }).prefix(500))
-        if combined != leaseHistory { leaseHistory = combined }
-        guard let leaseHistoryStore, !savingLeaseHistory, combined.map(\.id) != savedLeaseIDs else { return }
-        savingLeaseHistory = true
-        Task {
-            defer { savingLeaseHistory = false }
-            do {
-                try await leaseHistoryWorker.run { try leaseHistoryStore.save(combined) }
-                savedLeaseIDs = combined.map(\.id)
-                leaseHistoryWarning = nil
-            } catch {
-                leaseHistoryWarning = "Checkout history could not be saved: \(error.localizedDescription)"
+    private func refreshHistory() async {
+        do {
+            // Keep the poll bounded; subsequent polls continue catch-up.
+            for _ in 0..<4 {
+                let page = try await broker.historyPage(after: historyCursor)
+                guard !Task.isCancelled else { return }
+                let new = page.events.filter { historyIDs.insert($0.id).inserted }
+                let visible = new.filter(\.isVisible)
+                if !visible.isEmpty { brokerHistory.append(contentsOf: visible) }
+                historyCursor = page.nextCursor
+                brokerHistoryWarning = page.hasMore ? "Loading broker activity…" : nil
+                if !page.hasMore { break }
             }
+        } catch {
+            brokerHistoryWarning = "Broker history unavailable; showing previously loaded activity. Check service and journal."
         }
     }
 
@@ -346,7 +370,7 @@ final class LabModel: ObservableObject {
                 let status = try? await broker.operatorStatus()
                 guard let self else { return }
                 if !self.changingAuthorization { self.leaseStatus = status }
-                if let status { self.updateLeaseHistory(status.history) }
+                await self.refreshHistory()
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
             }

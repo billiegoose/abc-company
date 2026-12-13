@@ -248,7 +248,7 @@ or hardware activity have stopped, or authorize persistent modifications.
 Run `./fpga lease history` without a checkout, T3 identity, or APPLEPIE. It
 returns the latest 100 events, newest first, from the same durable SQLite
 journal as the headless broker's `history` command. The database retains older
-events; this inspection command is a bounded recent-history view.
+events; this inspection command is a bounded recent-history view. APPLEPIE reads the complete journal in pages, alongside its preserved legacy checkout and photograph metadata. See the [operator guide and compatibility audit](../../../docs/engineering/lab-broker-migration-closeout.md).
 
 A `board_activity` event has a UTC timestamp, board and resource, authoritative
 lease client identity (including validated optional T3 metadata), public

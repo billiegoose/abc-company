@@ -30,7 +30,7 @@ public enum AppDataMigration {
         }
 
         var pending: [(source: URL, destination: URL)] = []
-        for name in ["settings.json", "capture-history.jsonl"] {
+        for name in ["settings.json", "capture-history.jsonl", "lease-history.json"] {
             let source = legacy.appendingPathComponent(name)
             let destination = current.appendingPathComponent(name)
             guard manager.fileExists(atPath: source.path),

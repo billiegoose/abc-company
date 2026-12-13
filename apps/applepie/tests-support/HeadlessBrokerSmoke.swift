@@ -45,14 +45,15 @@ import ApplePieCore
             try await Task.sleep(for: .milliseconds(50))
         }
         let final = try await broker.operatorStatus()
+        let history = try await broker.historyPage(after: 0).events.filter(\.isVisible)
         if native {
             precondition(final.owner == nil && !final.operationActive)
             let photos = try CaptureHistoryStore(fileURL: root.appendingPathComponent("capture-history.jsonl")).load()
             precondition(photos.count == 2 && photos.allSatisfy { $0.thread?.provider == "codex" })
-            precondition(final.history.first?.event == .released)
+            precondition(history.last?.event == "released")
         } else {
             precondition(final.owner?.threadID == "test-thread" && !final.operationActive)
-            precondition(final.history.first?.event == .checkedOut)
+            precondition(history.last?.event == "checked_out")
         }
         print("SWIFT VERIFIED")
     }

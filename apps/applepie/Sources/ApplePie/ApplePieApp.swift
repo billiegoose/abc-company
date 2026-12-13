@@ -17,6 +17,7 @@ struct APPLEPIEApp: App {
             CameraCommands(lab: lab, board: lab.boardChannel, monitor: lab.monitorChannel)
         }
     }
+
 }
 
 private struct CameraCommands: Commands {
@@ -279,7 +280,7 @@ private struct LeaseBar: View {
                 Text(stateLabel).font(.headline)
                     .foregroundStyle(lab.leaseStatus?.reconciliationRequired == true || lab.leaseStatus?.draining == true ? Color.orange : Color.primary)
                 if let owner = lab.leaseStatus?.owner {
-                    Text(owner.displayName).lineLimit(1).help(owner.threadID)
+                    Text(owner.displayName).lineLimit(1)
                 } else {
                     Text("FPGA + cameras").font(.caption).foregroundStyle(.secondary)
                 }
@@ -319,7 +320,7 @@ private struct LeaseBar: View {
             Text(stateLabel).font(.headline)
             if let owner = status.owner {
                 Text(owner.displayName).bold()
-                Text(owner.threadID).font(.caption.monospaced()).textSelection(.enabled)
+                if owner.canLinkToT3 { Text(owner.threadID).font(.caption.monospaced()).textSelection(.enabled) }
             }
             if let age = status.leaseAge {
                 Text("Checked out for \(age.formatted(.time(pattern: .hourMinuteSecond)))")
@@ -337,7 +338,7 @@ private struct LeaseBar: View {
                     ForEach(Array(status.waiters.enumerated()), id: \.offset) { index, waiter in
                         VStack(alignment: .leading) {
                             Text("\(index + 1). \(waiter.displayName)")
-                            Text(waiter.threadID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            if waiter.canLinkToT3 { Text(waiter.threadID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
                         }
                     }
                 }

@@ -203,6 +203,32 @@ class ServiceTests(unittest.TestCase):
         events = request(self.root, 'history')['events']
         self.assertEqual(sum(e['event'] == 'operation_admitted' for e in events), 1)
 
+    def test_complete_history_cursor_survives_restart_and_live_append(self):
+        for _ in range(55):
+            request(self.root, 'authorize')
+            request(self.root, 'revoke')
+        for bad in (None, True, -1, 2**63, '0', 1.5):
+            self.assertEqual(self.call('history_page', after=bad)['code'], 'invalid_request')
+        self.assertEqual(self.call('history_page')['code'], 'invalid_request')
+        first = self.call('history_page', after=0)
+        self.assertEqual(len(first['events']), 50)
+        self.assertTrue(first['has_more'])
+        self.assertEqual(first, self.call('history_page', after=0))
+        self.child.terminate(); self.child.communicate(timeout=5)
+        self.start()
+        request(self.root, 'authorize')
+        cursor, rows = first['next_cursor'], list(first['events'])
+        while True:
+            page = self.call('history_page', after=cursor)
+            rows.extend(page['events']); cursor = page['next_cursor']
+            if not page['has_more']: break
+        self.assertEqual(len(rows), 111)
+        self.assertEqual(len({e['event_id'] for e in rows}), len(rows))
+        self.assertEqual(list(reversed(rows))[:100], self.call('history')['events'])
+        self.assertEqual(self.call('history_page', after=cursor)['events'], [])
+        request(self.root, 'revoke')
+        self.assertEqual([e['event'] for e in self.call('history_page', after=cursor)['events']], ['revoke'])
+
     def test_storage_failure_terminates_authority(self):
         # A namespace permission violation after startup must stop admission.
         (self.root / 'admin.key').chmod(0o644)
