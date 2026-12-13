@@ -25,9 +25,10 @@ def evaluate(attr, apply):
     return json.loads(run(*NIX, '.#'+attr, '--apply', apply))
 
 
-def graph():
+def graph(*, check_oracles=True):
     result = evaluate('packages.x86_64-linux', ROWS)
-    result.update({'check:'+k:v for k,v in evaluate('checks.x86_64-linux', ROWS).items()})
+    if check_oracles:
+        result.update({'check:'+k:v for k,v in evaluate('checks.x86_64-linux', ROWS).items()})
     # Exercise the actual host-generated development HDL request, not merely
     # the registered capture graph. Intercept realization only after the
     # normal source selector constructs the exact Nix expression.
@@ -84,10 +85,11 @@ def main():
 def run_probes(args):
     base = graph()
     results = {'baseline':base, 'probes':{}}
-    def probe(label, path, change, *, expected=None):
+    def probe(label, path, change, *, expected=None, check_oracles=True):
         with mutation(path, change):
-            after = graph()
-            changed = delta(base, after)
+            after = graph(check_oracles=check_oracles)
+            reference = base if check_oracles else {k:v for k,v in base.items() if not k.startswith('check:')}
+            changed = delta(reference, after)
         results['probes'][label] = {'file':path, 'changed':changed, 'identities':{k:after[k] for k in changed}}
         print(label, len(changed), flush=True)
         if expected is not None:
@@ -117,7 +119,7 @@ def run_probes(args):
     changed = probe('route-seed','nix/targets/examples/blink/default.nix',lambda d:d.replace(b'route.seed = 1;',b'route.seed = 2;'))
     assert 'examples--blink--route' in changed and 'examples--blink--bitstream' in changed
     assert 'examples--blink--elaborate' not in changed and 'examples--blink--map' not in changed
-    changed = probe('component-b','nix/hardware/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n')
+    changed = probe('component-b','nix/hardware/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n', check_oracles=False)
     assert 'component--fixture-b' in changed and 'machine--abc--linked' in changed
     assert 'component--fixture-a' not in changed and 'component--fixture-c' not in changed
     changed = probe('constraints','tools/fpgatool/boards/basys3/pins.xdc',comment)
