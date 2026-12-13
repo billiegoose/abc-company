@@ -830,8 +830,8 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
     if args.command == 'lease' and args.action == 'checkout':
         if args.shell and (args.thread_id is not None or args.display_name is not None):
             p.error('--shell cannot be combined with agent identity options')
-        if not args.shell and not args.display_name:
-            p.error('checkout requires --shell or --display-name')
+        # Agent checkout validates its name after identity resolution; a
+        # verified T3 thread supplies its own default display name.
     if args.command in ('build', 'build-prod'):
         if args.command == 'build' and args.source and args.source.startswith('.#'):
             from nix_developer import validate_installable

@@ -28,6 +28,22 @@ class CommandLineTests(unittest.TestCase):
             self.parse(*argv)
         self.assertEqual(error.exception.code, 2)
 
+    def test_checkout_dispatch_allows_verified_native_default_name(self):
+        with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout']), \
+             patch.object(fpgatool, 'lease_command') as checkout:
+            self.assertEqual(fpgatool.main(), 0)
+            args = checkout.call_args.args[0]
+            self.assertIsNone(args.display_name)
+            self.assertIsNone(args.thread_id)
+            self.assertFalse(args.shell)
+        for option in ('--thread-id', '--display-name'):
+            with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout', '--shell', option, 'fixture']), \
+                 patch.object(fpgatool, 'lease_command') as checkout, \
+                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                fpgatool.main()
+            self.assertEqual(error.exception.code, 2)
+            checkout.assert_not_called()
+
     def test_root_lists_all_commands_without_command_options(self):
         help_text = self.help()
         for name in ('test', 'build', 'sim', 'targets', 'describe', 'run', 'load',
