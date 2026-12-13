@@ -152,7 +152,16 @@ Path(sys.argv[sys.argv.index('--output_file')+1]).write_bytes(b'bitstream')
 ''')
         bash = shutil.which('bash')
         self.assertIsNotNone(bash, 'the regression environment must provide Bash')
-        self.search = os.pathsep.join((str(self.tools), str(Path(sys.executable).parent), str(Path(bash).parent), '/usr/bin', '/bin'))
+        # Nix provides ordinary Unix utilities in separate store paths.
+        utilities = ('dirname', 'basename', 'mkdir', 'mktemp', 'rm', 'cp',
+                     'mv', 'chmod', 'cat', 'readlink', 'realpath', 'env',
+                     'sed', 'grep', 'awk', 'find', 'sort', 'head', 'tail',
+                     'tr', 'cut', 'wc', 'sha256sum', 'diff', 'cmp', 'touch')
+        directories = [str(Path(path).parent) for name in utilities
+                       if (path := shutil.which(name))]
+        self.search = os.pathsep.join(dict.fromkeys((str(self.tools),
+            str(Path(sys.executable).parent), str(Path(bash).parent),
+            *directories, '/usr/bin', '/bin')))
         self.scratch = self.root/'scratch space'
         self.board = ['--constraints', str(self.xdc), '--part', PART, '--xray-db', str(self.db)]
         self.chip = ['--chipdb', str(self.chipdb)]
