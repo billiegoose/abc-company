@@ -15,6 +15,16 @@ import fpgatool
 def main():
     args = sys.argv[1:]
     if args[:1] == ['--in-container']:
+        # Resolve Bash from the exact locked library already in the Nix store.
+        # Its executable output is sufficient; do not realize auxiliary outputs.
+        import json
+        lock = json.loads((ROOT.parent.parent / 'flake.lock').read_text())
+        nar = lock['nodes']['nixpkgs']['locked']['narHash']
+        pinned = subprocess.check_output(['nix-store', '--print-fixed-path', '--recursive', 'sha256', nar, 'source'], text=True).strip()
+        bash = subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes', '--offline', 'eval', '--impure', '--raw', '--expr', '(import (builtins.toPath ' + json.dumps(pinned) + ') { system = "x86_64-linux"; }).bash.outPath'], text=True).strip()
+        if not (Path(bash) / 'bin/bash').is_file():
+            raise fpgatool.FPGAToolError('pinned Bash unavailable; provision its executable output')
+        os.environ['PATH'] = str(Path(bash) / 'bin') + os.pathsep + os.environ['PATH']
         pipelinec = Path('/opt/PipelineC')
         runtime = fpgatool.prepare_native_runtime(pipelinec)
         paths = [runtime, pipelinec / 'src', pipelinec / 'include' / 'pypeline',
@@ -76,13 +86,13 @@ sys.exit(not result.wasSuccessful())
     if (workspace / '.git').is_file():
         common = fpgatool.output(['git', 'rev-parse', '--path-format=absolute',
                                   '--git-common-dir'], cwd=workspace)
-        cmd[-1:-1] = ['-v', f'{common}:{common}:ro']
+        cmd[-1:-1] = ['-v', f'{common}:{common}:ro', '-v', f'{workspace}:{workspace}:ro']
     for name in ('PYPELINE_SIM_SOFT_OPS', 'FPGATOOL_CAPTURE_JTAG_VCD'):
         if name in os.environ:
             cmd[-1:-1] = ['--env', name + '=' + os.environ[name]]
     cmd += [
         'nix', '--extra-experimental-features', 'nix-command flakes',
-        'develop', 'path:/workspace/toolchain#simulation', '--command',
+        '--offline', 'develop', 'path:/workspace/toolchain#simulation', '--command',
         'python3', '/repository/tools/fpgatool/scripts/run-tests.py', '--in-container', *args,
     ]
     return subprocess.call(cmd)

@@ -40,16 +40,7 @@ For example:
 ./fpga build .#packages.x86_64-linux.examples--blink--map
 ```
 
-`--seconds N` sets the guest execution deadline (2–3600,
-default 900), `--profile raster` selects the established larger-memory profile,
-`--no-export` keeps the output in Linux, and `--no-link` and `-L` are accepted
-Nix-compatible spellings. No host Nix result symlink is created; build output
-and logs are retained, and build transcripts are printed on success. Source
-snapshots, missing-input transfer and individual host output copies are bounded
-at 256 MiB each, with additional entry-count and metadata limits. Larger output
-copies require `--no-export`; larger source/transfer needs require a separately
-reviewed workflow. Missing pinned local inputs, unavailable tooling, unsupported
-platforms, exhausted quota or insufficient storage fail without provisioning.
+`--seconds N` requests an optional guest execution deadline; ordinary builds have no default deadline. `--profile raster` selects the established raster execution profile, `--no-export` keeps the output in Linux, and `--no-link` and `-L` are accepted Nix-compatible spellings. No host Nix result symlink is created. Build output and logs are retained. Source snapshots, missing-input transfers and output copies are subject to actual available space and integrity checks, not fixed size ceilings. Missing pinned inputs, unavailable tooling, unsupported platforms and insufficient storage fail closed.
 
 ## Execution and transport
 
@@ -59,8 +50,7 @@ and during execution. The reserve is 20 GB plus shutdown headroom; known large
 copies are checked against their actual size before writing. No aggregate
 inventory, predicted peak or reconciliation receipt is required. Explicit
 storage maintenance remains serialized with builds and preserves protected
-artifacts. Normal builds do not automatically reclaim retained attempts or GC
-store objects.
+artifacts. Before admitting a writer, the guard may reclaim reproducible caches under storage pressure and remeasure available space. Reclamation preserves protected evidence and refuses unresolved writers.
 
 The launcher uses the already provisioned rootless Podman machine, pinned
 image and `fpgatool-nix` volume. The host Nix evaluator runs offline with
@@ -71,19 +61,17 @@ registered derivation input closure is compared against the guest store.
 Only missing objects are transferred with native `nix-store --export` and
 `--import`, using a bounded binary stream and verifying registration afterwards.
 No entire realized closure is copied. An unchanged output is checked for a
-complete registered closure and reused. Cold writers require the existing
-verified hard project quota, monitor actual free space with shutdown
-headroom, and execute in the existing network-disabled bounded container.
+complete registered closure and reused. Cold writers monitor actual guest and backing filesystem free space with shutdown headroom and execute in the existing network-disabled container. The provisioned guest project supports unlimited byte and inode quotas.
 
 Standard SSH remote builders / `nix copy --to ssh-ng://...` would require a
 separately exposed guest Nix service, authentication/trust configuration and
 an independently enforced admission/cancellation boundary. A raw SSH builder
 could write outside the existing named container and monitored lifecycle.
 Native Nix export/import within the existing adapter avoids provisioning a
-new transport or store, while retaining its quota and termination checks.
+new transport or store, while retaining its integrity, free-space and termination checks.
 
 The lock and free-space monitor are cooperative, not a hard host filesystem
-quota. The guest project quota remains the hard allocation boundary. After an
+quota. Guest project accounting remains available without mandatory byte or inode allocation ceilings. After an
 interrupted ordinary Nix container execution, rerun the normal build command.
 Under the same exclusive scratch lock, admission checks the previous ordinary
 attempt, the local Podman machine and store, and the exact container identity.

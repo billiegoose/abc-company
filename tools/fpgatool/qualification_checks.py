@@ -70,7 +70,18 @@ def normalized_argv(tool, argv):
 
 def execute(argv, cwd, log, *, capacity_owner_sha256=None):
     env = dict(os.environ)
+    from build_guard import current_guard, INHERITED_GUARD
+    env.pop(INHERITED_GUARD, None)
     env.pop('FPGATOOL_CAPACITY_OWNER_SHA256', None)
+    guard = current_guard()
+    inherited = {}
+    if guard is not None:
+        guard.check()
+        if capacity_owner_sha256 is not None and capacity_owner_sha256 != guard.owner_sha256:
+            raise QualificationError('qualification owner differs from active guard')
+        fd = guard.lock.fileno()
+        env[INHERITED_GUARD] = json.dumps(dict(fd=fd, workspace=str(guard.workspace), owner=guard.owner_sha256, explicit=guard.explicit_owner))
+        inherited['pass_fds'] = (fd,)
     if capacity_owner_sha256 is not None:
         env['FPGATOOL_CAPACITY_OWNER_SHA256'] = capacity_owner_sha256
     env.pop('FPGATOOL_FONT_RELOAD_CAPTURE', None)
@@ -78,7 +89,7 @@ def execute(argv, cwd, log, *, capacity_owner_sha256=None):
     env.pop('FPGATOOL_SIM_UART_FILE', None)
     env.pop('FPGATOOL_SIM_UART_BAUD', None)
     with log.open('x') as stream:
-        subprocess.run(argv, cwd=cwd, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+        subprocess.run(argv, cwd=cwd, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True, **inherited)
     return log.read_text(errors='replace')
 
 
@@ -152,8 +163,9 @@ def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha2
     elif check == 'raster-runtime-exact-hdl' and recipe.id == 'raster-engine/runtime':
         name = directory.name + '_hdl'
         argv = [sys.executable, str(raster/'scripts/verify_runtime_scene_reload.py'), name]
-        require(capacity_owner_sha256 is not None,
-                'raster exact HDL qualification requires an explicit capacity lease')
+        from build_guard import current_guard
+        require(current_guard() is not None or capacity_owner_sha256 is not None,
+                'raster exact HDL qualification requires an active build guard')
         text = execute(argv, raster, log, capacity_owner_sha256=capacity_owner_sha256)
         metrics = scene_metrics(text)
         evidence = tool.BUILD_ROOT/'basys3'/name
@@ -169,7 +181,7 @@ def run_check(tool, recipe, check, directory, *, build=None, capacity_owner_sha2
         installable = '.#checks.x86_64-linux.uart-text-hdl-capture'
         from simulation.compiled import operation
         with operation(capacity_owner_sha256) as admission:
-            attempt = nix_build(workspace, installable, admission.peak, 900, 'default', admission=admission)
+            attempt = nix_build(workspace, installable, admission.peak, None, 'default', admission=admission)
         execution = json.loads((attempt/'developer.json').read_text())
         output = Path(next(iter(execution['host_outputs'].values()))['path'])
         for path in output.iterdir():

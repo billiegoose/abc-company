@@ -1,4 +1,4 @@
-"""Opportunistic, byte-preserving compression of a completed build."""
+"""Byte-preserving APFS compression of exported FPGA netlists."""
 
 import os
 from pathlib import Path
@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 
-from storage_policy import build_reservation
+from contextvars import ContextVar
+
+_active_compression = ContextVar("active_netlist_compression", default=False)
 
 # Yosys and nextpnr emit their creator before the module dictionary. The
 # raster mapping transforms preserve this header. Timing reports also end
@@ -43,19 +45,6 @@ def metadata(path, info):
     acl = subprocess.check_output(['/bin/ls', '-led', path]).splitlines()[1:]
     return (info.st_mode, info.st_uid, info.st_gid, info.st_mtime_ns,
             info.st_flags & ~COMPRESSED, acl, xattrs)
-
-
-def capture_reservation(workspace, owner_sha256=None):
-    from build_guard import current_guard
-    if current_guard() is not None:
-        return current_guard()
-    if sys.platform == 'darwin':
-        try:
-            return build_reservation(workspace, owner_sha256)
-        except (OSError, ValueError):
-            # Report the missing reservation only if compression would run.
-            pass
-    return None
 
 
 def compress_one(path, applesauce, reservation, lock_fd):
@@ -103,7 +92,7 @@ def compress_one(path, applesauce, reservation, lock_fd):
 def compress_attempt(directory, reservation):
     if sys.platform != 'darwin':
         return
-    generated = directory/'pipelinec'
+    generated = directory/'nix'
     if not generated.is_dir() or generated.resolve() != generated.absolute() or not apfs(generated):
         return
     applesauce = shutil.which('applesauce')
@@ -111,17 +100,27 @@ def compress_attempt(directory, reservation):
         raise ValueError('install applesauce with brew install Dr-Emann/homebrew-tap/applesauce')
     if reservation is None:
         raise ValueError('no measurable admitted scratch space in this build capacity lease')
-    with reservation.lock_scratch() as lock_fd:
-        for root, dirs, names in os.walk(generated, followlinks=False):
-            dirs[:] = sorted(name for name in dirs if name != 'cache' and not name.startswith('.compress-'))
-            for name in sorted(names):
-                path = Path(root)/name
-                if path.suffix not in ('.json', '.il', '.rtlil'):
-                    continue
-                try:
-                    compress_one(path, applesauce, reservation, lock_fd)
-                except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                    print(f'fpgatool: could not compress {path}: {exc}', file=sys.stderr)
+    if _active_compression.get():
+        raise ValueError('another build is using the shared compression scratch')
+    token = _active_compression.set(True)
+    try:
+        with reservation.lock_scratch() as lock_fd:
+            compress_tree(generated, applesauce, reservation, lock_fd)
+    finally:
+        _active_compression.reset(token)
+
+
+def compress_tree(generated, applesauce, reservation, lock_fd):
+    for root, dirs, names in os.walk(generated, followlinks=False):
+        dirs[:] = sorted(name for name in dirs if name != 'cache' and not name.startswith('.compress-'))
+        for name in sorted(names):
+            path = Path(root)/name
+            if path.suffix not in ('.json', '.il', '.rtlil'):
+                continue
+            try:
+                compress_one(path, applesauce, reservation, lock_fd)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                print(f'fpgatool: could not compress {path}: {exc}', file=sys.stderr)
 
 
 def compress_retained_netlists(directory, reservation):

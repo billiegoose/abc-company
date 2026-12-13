@@ -1,6 +1,6 @@
 # Shared physical FPGA and host build capacity
 
-Applies to every ANANA worktree and agent on the designated MacBook, including the shared main checkout. This is a cooperative mandatory operating procedure until the FPGA tooling enforces equivalent admission automatically. A Git worktree does not confer ownership of the physical FPGA, flash, cameras, toolchain caches, or host disk. The operator must ensure existing threads adopt this procedure before allowing parallel hardware or build tasks.
+Applies to all worktrees on the designated MacBook. Ordinary FPGA implementation builds now take the shared scratch guard automatically; explicit capacity leases are for maintenance, provisioned toolchain operations and bounded compatibility admissions. Physical operations require current APPLEPIE authority and separate operator authorization. See the [current developer guide](../../tools/fpgatool/docs/nix-developer.md) and [storage policy](../../tools/fpgatool/docs/storage-retention.md). The cooperative lease procedure below applies to explicit maintenance; it is not a prerequisite for ordinary guarded builds.
 
 ## Common host locks
 
@@ -11,7 +11,9 @@ Use the same host-local directory across all checkouts: `$HOME/.yardmaster/resou
 
 From the host, create the common parent using `mkdir -p`. Acquire the relevant lock by `mkdir "$HOME/.yardmaster/resources/abc-company/basys3.lock"` (or `build-capacity.lock`). Only a successful atomic creation grants the cooperative lease. On failure, do not proceed; read its owner record if present and coordinate with the current holder. An empty lock directory may mean that its owner is still writing the record; it does not mean it is available.
 
-Immediately after acquiring, write `owner.txt` inside the directory with the agent/thread and task identity, worktree absolute path, acquisition UTC time, purpose, relevant authorization scope, and anticipated release condition. For a build-capacity lease also record the estimated peak additional physical storage, estimated final retained/cache growth, and preflight capacity measurements. Keep the lease across individual tool calls and child processes. Do not include credentials or secrets in the record.
+Immediately after acquiring an explicit capacity lease, write a JSON `owner.txt` containing the resolved absolute `workspace`, `decision: "maintenance-only"`, task and purpose, acquisition time and requested `peak_bytes`. Use its SHA-256 as `--capacity-owner-sha256`. For admission, also supply the measured inventory fields required by `storage_reclaim.admit`: `additional_retained_bytes`, `protected_bytes`, `retained_and_cache_bytes`, `accounting_complete`, `podman_includes_guest_nix`, `podman_backing_path` and, for separate backing volumes, `external_available_bytes`. Never assert completeness without measurements. Admission updates the owner digest; use the new digest. Release only your verified lease after all child work has ended.
+
+For maintenance only, run `./fpga storage preflight --capacity-owner-sha256 "$OWNER" --peak-bytes 0`. Do not invent a positive reservation or delete unknown inputs to force admission.
 
 The explicit leases described here are separate from the automatic ordinary-build scratch lock and its [interrupted Nix container recovery](../../tools/fpgatool/docs/nix-developer.md#execution-and-transport). Automatic recovery does not release either explicit lease or grant physical access.
 
@@ -43,7 +45,7 @@ While holding the lease:
 
 Do not use cleanup as a substitute for owner coordination: no broad `git clean`, Podman/Nix prune, removal of another worktree, or deletion of unidentified build/cache directories. Follow the storage retention policy for classification, required bundle contents and eviction rules. Preserve irreplaceable qualification material. Routine eligible reclamation is preauthorized and mandatory; ambiguous output remains held. Run the supported storage preflight before admission and maintenance commands when capacity requires it. See [FPGA storage lifecycle](../../tools/fpgatool/docs/storage-retention.md).
 
-The procedure is deliberately conservative. It enables parallel source work while admitting only one physical-board owner and one expensive storage consumer at a time. The next build-infrastructure task should make these locks and capacity checks part of the supported host command path, with tests for contention, failures, stale leases, and budget boundaries. No software lock or resource reservation bypasses the existing hardware authorization requirements.
+The procedure is deliberately conservative. It enables parallel source work while admitting only one physical-board owner and one expensive storage consumer at a time. The ordinary build guard now enforces shared exclusion, interrupted-execution recovery and free-space checks. No software lock or resource reservation bypasses the existing hardware authorization requirements.
 
 ## T3 Code coordination from Poor Girl's Codex
 

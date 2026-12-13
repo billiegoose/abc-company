@@ -74,5 +74,6 @@ if [[ ! -x "$TOOL/.venv/bin/python" ]]; then
     fi
     uv venv --python 3.12 "$TOOL/.venv"
 fi
+uv pip install --python "$TOOL/.venv/bin/python" -r "$TOOL/requirements-native.lock"
 "$TOOL/.venv/bin/python" "$TOOL/scripts/setup-dev.py"
 echo "ANANA FPGA development environment ready. Run ./fpga test to verify it."

@@ -166,7 +166,7 @@ class FPGAToolTests(unittest.TestCase):
 
     def test_build_rejects_bitstream_input(self):
         bitstream = ROOT / "build" / "basys3" / "blink" / "blink.bit"
-        args = mock.Mock(source=str(bitstream), board="basys3")
+        args = mock.Mock(source=str(bitstream), board="basys3", capacity_owner_sha256=None)
         with mock.patch.object(fpgatool, "normalize_source", return_value=bitstream):
             with self.assertRaisesRegex(fpgatool.FPGAToolError, "use load or program"):
                 fpgatool.cmd_build(args)

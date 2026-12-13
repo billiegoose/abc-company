@@ -322,11 +322,6 @@ def collect(workspace, directory, execution, graph_rows, admission, *, primary="
         receipts = [(execution/name, directory/'nix'/(receipt_prefix+name)) for name in ('attempt.json', 'closure.log')]
         receipt_bounds = [allocation_bound(src.stat().st_size) for src, _ in receipts]
         remaining = sum(bounds) + sum(receipt_bounds) + allocation_bound(0)
-        limit = (RASTER_EXPORT_BYTES if 'prepare' in graph_rows else
-                 MACHINE_EXPORT_BYTES if set(graph_rows) == set(MACHINE_STAGES) else
-                 FLASH_EXPORT_BYTES if target in STANDARD_TARGETS - {'examples/blink'} else EXPORT_BYTES)
-        if remaining > limit:
-            raise RecipeError('Nix evidence export exceeds admitted limit')
         retained_check(admission, directory, remaining)
         for name, path, bound in zip(stages, paths, bounds):
             retained_check(admission, directory, remaining)
@@ -591,9 +586,6 @@ def _build(tool, args):
         def evaluate():
             if before['dirty']:
                 raise RecipeError('Nix named builds currently require a clean tracked worktree')
-            from storage_reclaim import prepare_admission
-            if isinstance(getattr(args, 'capacity_owner_sha256', None), str) and type(getattr(args, 'peak_bytes', None)) is int:
-                args.capacity_owner_sha256 = prepare_admission(workspace, args.capacity_owner_sha256, args.peak_bytes)
             from build_guard import current_guard
             from nix_execution import active_admission
             admission = (active_admission(workspace) if current_guard() is not None else
@@ -632,7 +624,7 @@ def _build(tool, args):
         transfer = {'prepare': prepare_transfer, 'live_logs': True}
         execution = attempt.stage('nix-realize', lambda: run_build(workspace, admission.reservation.owner_sha256,
                                   rows['pack']['drv'], admission.peak, admission=admission,
-                                  **transfer, **({'profile': 'raster', 'seconds': 3600} if recipe.id == RASTER else {})))
+                                  **transfer, **({'profile': 'raster'} if recipe.id == RASTER else {})))
         attempt.data['nix']['execution'] = str(execution.relative_to(workspace))
         attempt.write()
         def export():
@@ -656,6 +648,10 @@ def _build(tool, args):
                 directory/'nix', rows, json.loads((directory/'nix/closure.log').read_text()),
                 json.loads((directory/'nix/route/stage-manifest.json').read_text()))
         attempt.data['implementation_acceptance'] = metrics
+        # All temporary hardlinks from acceptance replay have been released.
+        # Compression preserves logical bytes, modes and the NAR identity.
+        from netlist_compression import compress_retained_netlists
+        compress_retained_netlists(directory, admission.reservation)
         result = directory/bit.name
         def publish():
             if source_identity(workspace, paths) != before or graph(workspace, recipe.id) != (system, rows) or (recipe.id in MACHINE_TARGETS | PARITY_OPENXC7 and behavior_graph(workspace, system, recipe.id) != attempt.data['nix']['behavior_graph']):

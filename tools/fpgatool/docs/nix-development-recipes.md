@@ -112,5 +112,4 @@ to the existing APPLEPIE-protected **volatile** loader. Build failure prevents
 loading. Compilation grants no hardware lease, camera permission or flash
 write authority. `load` and `program` remain separate commands.
 
-The [T11 caller inventory](nix-t11-command-inventory.md) tracks remaining script
-migrations; their active experimental capabilities are not retired by this work.
+The [T11 caller inventory](nix-t11-command-inventory.md) is historical. Current experimental workflows are described in the [target catalog](../../../docs/targets.md); retired board producers are not supported.

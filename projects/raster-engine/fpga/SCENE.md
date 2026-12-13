@@ -1,5 +1,7 @@
 For the replacement single-line RD02 compositor, see [DEMAND.md](DEMAND.md).
 
+> Historical architecture: standalone board build/load commands in this document describe the pre-#89 implementation and are no longer supported. Maintained hardware uses `./fpga build-prod --target raster-engine/runtime` from the workspace root. Simulation and source-level findings remain useful.
+
 # Dynamic RECT + TEXT engine — font v2
 
 This documents the existing RY04 implementation. The intended replacement is

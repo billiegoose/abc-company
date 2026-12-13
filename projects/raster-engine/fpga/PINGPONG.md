@@ -1,5 +1,7 @@
 # Runtime X programs: first two-buffer implementation
 
+> Historical architecture: standalone board build/load commands in this document describe the pre-#89 implementation and are no longer supported. Maintained hardware uses `./fpga build-prod --target raster-engine/runtime` from the workspace root. Simulation and source-level findings remain useful.
+
 The scene-driven RECT + TEXT implementation is now in [SCENE.md](SCENE.md).
 The procedural producers below remain useful independent stress targets.
 

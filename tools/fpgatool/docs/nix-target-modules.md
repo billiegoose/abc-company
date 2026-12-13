@@ -156,7 +156,7 @@ are separate from implementation acceptance.
 
 ## Task #74 registry authority
 
-All current canonical registrations have explicit `nix/targets/<owner>/<target>.nix`
+All current canonical registrations have explicit `nix/targets/<owner>/<target>/default.nix` (with explicit grouping for flash and VGA)
 entrypoints. All CLI commands use one evaluated registry, and live
 manifest recipe identities hash the canonical JSON projection. Historical
 TOML/JSON target definitions have been removed from the current checkout;

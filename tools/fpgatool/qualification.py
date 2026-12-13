@@ -509,9 +509,7 @@ def capacity_guard(owner_sha256):
 
 def matrix(tool, args):
     from build_guard import build_guard
-    if getattr(args, 'capacity_owner_sha256', None) is not None:
-        return _matrix(tool, args)
-    with build_guard(tool.ROOT.parent.parent):
+    with build_guard(tool.ROOT.parent.parent, getattr(args, 'capacity_owner_sha256', None)):
         return _matrix(tool, args)
 
 
@@ -520,16 +518,6 @@ def _matrix(tool, args):
     owner = getattr(args, 'capacity_owner_sha256', None)
     capacity_guard(owner)
     def prepare_capacity():
-        nonlocal owner
-        if owner is None:
-            capacity_guard(None)
-            return None
-        from storage_policy import read_capacity_owner
-        from storage_reclaim import prepare_admission
-        raw,digest=read_capacity_owner(owner)
-        record=json.loads(raw)
-        if record.get('decision')=='maintenance-only':
-            owner=prepare_admission(tool.ROOT.parent.parent,digest,record['peak_bytes'])
         capacity_guard(owner)
         return owner
     rows = []

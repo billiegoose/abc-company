@@ -47,6 +47,21 @@ def file_source(command: file_command_t) -> file_port_t:
 '''
 
 
+def inherited_guard_fds():
+    # The qualification parent retains the shared flock while this synchronous
+    # launcher passes its open descriptor to the actual HDL verifier.
+    import json
+    import os
+    payload = os.environ.get('FPGATOOL_INHERITED_BUILD_GUARD')
+    if payload is None:
+        return {}
+    fd = json.loads(payload)['fd']
+    if type(fd) is not int or fd < 3:
+        raise ValueError('invalid inherited guard descriptor')
+    os.fstat(fd)
+    return {'pass_fds': (fd,)}
+
+
 def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycle=False, reload_cycle=False, distinct_cycle=False, staged_vbi=False, max_staged_scene=False, runtime_font=False, hot_font=False, scene_only=False):
     if version != 1 and lease_cycle:
         raise ValueError('RDC2 isolated lease verifier not yet qualified')
@@ -301,4 +316,4 @@ test_underrun: Output[uint1_t]
         v = v.replace(marker, 'if(writes && boot_seen && locked && (1084+phase/HT)%VT < H) return fail(\"replacement write outside VBI\");\n  '+marker)
         verify.write_text(v)
     subprocess.run(['/bin/bash','-c','ulimit -s 65532 && exec "$@"',
-        'verify',sys.executable,str(verify),str(entry)],check=True)
+        'verify',sys.executable,str(verify),str(entry)],check=True, **inherited_guard_fds())

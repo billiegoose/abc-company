@@ -95,14 +95,14 @@ def monitor_command(argv, log, check, *, seconds):
     """Check capacity while the container client is active and after it exits."""
     with log.open('ab') as stream, subprocess.Popen(
             argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT) as process:
-        deadline = time.monotonic() + seconds
+        deadline = None if seconds is None else time.monotonic() + seconds
         try:
             while True:
                 check()
                 try:
                     code = process.wait(timeout=1)
                 except subprocess.TimeoutExpired:
-                    if time.monotonic() >= deadline:
+                    if deadline is not None and time.monotonic() >= deadline:
                         raise ValueError(f'FPGA command timed out; see {log}')
                 else:
                     check()
@@ -204,7 +204,7 @@ def stage_rtl(build, container_path, reservation, *, native=False):
 
 class VivadoContainer:
     def __init__(self, reservation, build, podman_volumes, *,
-                 batch_seconds=600, memory_gib=4, file_size_mib=32, bounded=False):
+                 batch_seconds=None, memory_gib=None, file_size_mib=None, bounded=False):
         self.reservation = reservation
         self.build = build
         self.podman_volumes = podman_volumes
@@ -260,7 +260,7 @@ class VivadoContainer:
     def run(self, argv, log):
         return monitor_command(
             argv, log, lambda: check_storage(self.reservation, 0, self.build, *self.podman_volumes),
-            seconds=self.batch_seconds + 30)
+            seconds=None if self.batch_seconds is None else self.batch_seconds + 30)
 
     def collect(self, names):
         for name in names:
@@ -278,21 +278,20 @@ class VivadoContainer:
         # Parallel synthesis can orphan Vivado workers. Reap them so the
         # parent process can observe that their PIDs have exited.
         writes = (['--log-driver=none', '--read-only-tmpfs=false'] if self.bounded else
-                  ['--log-driver=k8s-file', '--log-opt=max-size=32mb',
-                   '--tmpfs', '/tmp:rw,nosuid,nodev,size=1g,mode=1777'])
+                  ['--log-driver=none', '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777'])
         return ['podman', 'run', '--rm', '--init', '--pull=never', '--network=none',
                 '--name', name, *writes,
                 '--security-opt', 'label=disable',
                 '--security-opt', 'no-new-privileges', '--cap-drop=all',
                 '--userns=keep-id:uid=1000,gid=1000', '--user=1000:1000',
                 '--read-only',
-                f'--memory={self.memory_gib}g', '--cpus=4', f'--workdir={workdir}',
+                *([f'--memory={self.memory_gib}g'] if self.memory_gib is not None else []), f'--workdir={workdir}',
                 '-v', f'{self.mount}:/opt/Xilinx:ro',
                 *mounts,
                 self.image, 'sh', '-ec',
-                f'umask 077; ulimit -f {self.file_size_mib * 2048}; ulimit -c 0; '
-                'export HOME=/tmp; '
-                f'exec timeout -k 10 {self.batch_seconds} "$@"',
+                'umask 077; ulimit -c 0; ' + (f'ulimit -f {self.file_size_mib * 2048}; ' if self.file_size_mib is not None else '') +
+                'export HOME=/tmp; ' +
+                (f'exec timeout -k 10 {self.batch_seconds} "$@"' if self.batch_seconds is not None else 'exec "$@"'),
                 'vivado-batch']
 
     def batch(self, name, *, workdir=None, stage=None, checkpoint=None):
@@ -326,7 +325,7 @@ class VivadoContainer:
     def run_bounded(self, argv, log, workspace, name):
         from bounded_podman import run_bounded
         return run_bounded(argv, log, workspace, name, self.reservation, self.podman_volumes,
-                           seconds=self.batch_seconds + 30)
+                           seconds=None if self.batch_seconds is None else self.batch_seconds + 30)
 
     def run_container(self, argv, log, container_name):
         try:

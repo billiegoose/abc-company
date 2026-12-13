@@ -122,12 +122,12 @@ def snapshot_free(backing):
         return False
 
 
-def quota_row(report, project):
+def quota_row(report, project, *, allow_unlimited=False):
     rows = [line.split() for line in report.splitlines() if line.split()[:1] == [f'#{project}']]
     if len(rows) != 1 or len(rows[0]) < 4 or not all(n.isdecimal() for n in rows[0][1:4]):
         raise ValueError('missing or ambiguous Nix project quota')
     used, soft, hard = map(int, rows[0][1:4])
-    if not hard or used > hard or (soft and soft > hard):
+    if (not hard and (not allow_unlimited or soft)) or (hard and (used > hard or soft > hard)):
         raise ValueError('Nix project quota has no usable hard limit')
     return used, hard
 
@@ -159,8 +159,8 @@ def require_guest_quota(mount):
     footer = f'Processed 1 (/etc/projects and cmdline) paths for project {project} with recursion depth infinite (-1).'
     if lines not in ([], [header], [header, footer]):
         raise ValueError('Nix project quota tree coverage unverified')
-    blocks = quota_row(quota('report -p -b -n -N'), project)
-    inodes = quota_row(quota('report -p -i -n -N'), project)
+    blocks = quota_row(quota('report -p -b -n -N'), project, allow_unlimited=True)
+    inodes = quota_row(quota('report -p -i -n -N'), project, allow_unlimited=True)
     return {'project': project, 'used_bytes': blocks[0]*1024, 'hard_bytes': blocks[1]*1024,
             'used_inodes': inodes[0], 'hard_inodes': inodes[1]}
 
@@ -275,12 +275,12 @@ class Admission:
             raise ValueError('host backing snapshots or snapshot state unverified')
         quota = require_guest_quota(mount)
         self.check()
-        remaining = quota['hard_bytes'] - quota['used_bytes']
-        if remaining <= 0 or quota['hard_inodes'] <= quota['used_inodes']:
+        remaining = quota['hard_bytes'] - quota['used_bytes'] if quota['hard_bytes'] else None
+        if (remaining is not None and remaining <= 0) or (quota['hard_inodes'] != 0 and quota['hard_inodes'] <= quota['used_inodes']):
             raise ValueError('Nix project quota exhausted')
-        if remaining + MARGIN > guest_available('/var'):
+        if remaining is not None and remaining + MARGIN > guest_available('/var'):
             raise ValueError('Nix quota exceeds available guest storage')
-        bound = remaining + WRITE_MARGIN
+        bound = (remaining or 0) + WRITE_MARGIN
         self.check(bound)
         self.write_margin = WRITE_MARGIN
         return bound, quota
@@ -327,7 +327,7 @@ class MonitoredAdmission:
 
     def cold_bound(self, mount):
         quota = require_guest_quota(mount)
-        if quota['hard_bytes'] <= quota['used_bytes'] or quota['hard_inodes'] <= quota['used_inodes']:
+        if (quota['hard_bytes'] != 0 and quota['hard_bytes'] <= quota['used_bytes']) or (quota['hard_inodes'] != 0 and quota['hard_inodes'] <= quota['used_inodes']):
             raise ValueError('Nix project quota exhausted')
         if guest_available('/var') < MARGIN:
             raise ValueError('insufficient guest storage')
@@ -374,16 +374,15 @@ def verify_absent(name):
 def container_command(name, image, seconds, *args, readonly=False, profile="default", stdin=False):
     if profile not in ("default", "raster", "simulation"):
         raise ValueError("unknown Nix execution profile")
-    memory = "7g" if profile in ("raster", "simulation") and not readonly else "4g"
     mode = 'ro' if readonly else 'rw'
     return ['podman', 'create', *(['-i'] if stdin else []), '--name', name, '--pull=never', '--network=none',
-            '--restart=no', '--pids-limit=512', '--memory='+memory, '--memory-swap='+memory,
+            '--restart=no',
             '--security-opt', 'no-new-privileges',
-            '--cap-drop', 'SYS_RESOURCE', '--cap-drop', 'SYS_ADMIN', '--timeout', str(seconds), '--init', '--log-driver=none',
+            '--cap-drop', 'SYS_RESOURCE', '--cap-drop', 'SYS_ADMIN', *(['--timeout', str(seconds)] if seconds is not None else []), '--init', '--log-driver=none',
             '--read-only', '--read-only-tmpfs=false', '--image-volume=ignore',
-            '--tmpfs', '/tmp:rw,size=768m,nosuid,nodev',
-            '--tmpfs', '/run:rw,size=16m',
-            '--tmpfs', '/dev/shm:rw,size=64m,mode=1777,nosuid,nodev,noexec',
+            '--tmpfs', '/tmp:rw,nosuid,nodev',
+            '--tmpfs', '/run:rw,nosuid,nodev',
+            '--tmpfs', '/dev/shm:rw,mode=1777,nosuid,nodev,noexec',
             '--env', 'HOME=/tmp', '--env', 'TMPDIR=/tmp',
             '-v', f'{VOLUME}:/nix:{mode},nocopy', image, *args]
 
@@ -415,7 +414,7 @@ def execute_container(name, image, attempt, phase, check, seconds, *args, readon
         created = True
         check()
         result = monitor_bounded_command(['podman', 'start', '--attach', *(['--interactive'] if input_path is not None else []), cid if created and cid else name],
-                                         attempt/(phase+'.log'), check, seconds=seconds+10,
+                                         attempt/(phase+'.log'), check, seconds=None if seconds is None else seconds+10,
                                          **({'input_path': input_path} if input_path is not None else {}),
                                          **({'log_limit': log_limit} if log_limit is not None else {}),
                                          **({'stderr_log': stderr_log} if stderr_log is not None else {}),
@@ -477,12 +476,12 @@ def output_paths(log):
     return paths
 
 
-def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admission=None, profile="default", prepare=None, live_logs=False):
+def run_build(workspace, owner, drv, peak, *, seconds=None, protect=False, admission=None, profile="default", prepare=None, live_logs=False):
     if profile not in ("default", "raster", "simulation"):
         raise ValueError("unknown Nix execution profile")
     drv = store_path(drv)
-    if not drv.endswith('.drv') or type(seconds) is not int or not 2 <= seconds <= 3600:
-        raise ValueError('expected a derivation and a bounded duration (2–3600 seconds)')
+    if not drv.endswith('.drv') or (seconds is not None and (type(seconds) is not int or seconds < 2)):
+        raise ValueError('expected a derivation and an optional duration of at least 2 seconds')
     workspace = workspace.resolve(strict=True)
     if admission is None:
         from storage_reclaim import prepare_admission
@@ -514,7 +513,7 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
         attempt = parent/attempt_id
         attempt.mkdir()
         name = 'abc-nix-'+attempt_id
-        deadline = time.monotonic() + seconds
+        deadline = None if seconds is None else time.monotonic() + seconds
         record = {'schema': 1, 'retention': 'protected' if protect else 'ordinary', 'attempt_id': attempt_id, 'container_prefix': name,
                   'lease_sha256': admission.reservation.owner_sha256, 'derivation': drv,
                   'image': image, 'volume': VOLUME, 'guest_mount': mount,
@@ -528,6 +527,10 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
 
         def check():
             record['capacity'] = admission.check()
+            available = guest_available('/var')
+            record['capacity']['guest_available_bytes'] = available
+            if available < BACKING_MARGIN:
+                raise ValueError('guest filesystem free space below shutdown safety threshold')
 
         def finish_writer():
             # Execute while the durable marker is still held. An uncertain
@@ -543,8 +546,8 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                 raise
 
         def phase(label, *args, readonly=False, input_path=None):
-            remaining = int(deadline - time.monotonic())
-            if remaining < 1:
+            remaining = None if deadline is None else int(deadline - time.monotonic())
+            if remaining is not None and remaining < 1:
                 raise ValueError('Nix attempt deadline exceeded before '+label)
             if guest_available('/var') < MARGIN:
                 raise ValueError('guest Nix storage reserve threatened')
@@ -576,19 +579,9 @@ def run_build(workspace, owner, drv, peak, *, seconds=900, protect=False, admiss
                 # The fixed command emits build progress to stderr and leaves
                 # result identities to the independent path-info verification.
                 bound, quota = admission.cold_bound(mount)
-                if profile in ('raster', 'simulation'):
-                    # Large native artifacts and temporary copies must fit in
-                    # the existing quota, not an unaccounted writable mount.
-                    store_gib = 8 if profile == 'raster' else 2
-                    if quota['hard_bytes'] - quota['used_bytes'] < store_gib * 1024**3:
-                        raise ValueError(f'{profile} profile requires at least {store_gib} GiB remaining enforced guest quota')
-                    meminfo = machine('cat', '/proc/meminfo', capture_output=True).stdout
-                    available = re.search(r'^MemAvailable:\s+(\d+) kB$', meminfo, re.M)
-                    if not available or int(available[1])*1024 < 7*1024**3:
-                        raise ValueError(f'{profile} profile requires at least 7 GiB available guest memory')
                 record.update(cold_admission_bytes=bound, guest_quota=quota)
                 admission.check(bound)
-                phase('build', *NIX, *(['--print-build-logs'] if live_logs else []), *(['--option', 'build-dir', '/nix/var/nix/builds'] if profile == 'raster' else []), 'build', '--no-link', drv+'^*')
+                phase('build', *NIX, *(['--print-build-logs'] if live_logs else []), '--option', 'build-dir', '/nix/var/nix/builds', 'build', '--no-link', drv+'^*')
             phase('closure', *READONLY_NIX, 'path-info', '--recursive', '--json', '--json-format', '1', drv, *outputs,
                   readonly=True)
             closure = json.loads((attempt/'closure.log').read_text())
@@ -637,7 +630,7 @@ def main():
     parser.add_argument('derivation')
     parser.add_argument('--capacity-owner-sha256', required=True)
     parser.add_argument('--peak-bytes', required=True, type=int)
-    parser.add_argument('--seconds', type=int, default=900)
+    parser.add_argument('--seconds', type=int)
     parser.add_argument('--protect', action='store_true')
     parser.add_argument('--profile', choices=('default', 'raster', 'simulation'), default='default')
     args = parser.parse_args()

@@ -15,8 +15,7 @@ and the verified Podman cutover.
 
 See the [private-input engineering record](../../../../docs/engineering/vivado-private-input-2026-12-08.md)
 for receipt enrollment/verification, the bounded offline probe, capacity
-admission and the supported Nix execution boundary. This is a separate
-private-input contract; existing named builds are not yet gated by it.
+admission and the supported Nix execution boundary. This private-input contract gates every maintained Vivado named build. Select a matching immutable receipt with `FPGATOOL_VIVADO_RECEIPT`; changed adapter bytes require explicit review and new enrollment, never automatic replacement.
 The original December 7 receipt predates the reviewed connection guard;
 retain it as historical evidence and explicitly enroll a new receipt under
 a matching capacity lease before using the revised contract.

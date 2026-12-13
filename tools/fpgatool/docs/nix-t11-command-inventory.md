@@ -1,5 +1,7 @@
 # T11 command and caller inventory
 
+> Historical migration inventory, not a current command reference. The deletion and retirement decisions were completed by #87–#89; see the [current target catalog](../../../docs/targets.md) and [development recipes](nix-development-recipes.md).
+
 Audited at task #84, based on `176e9e7` (#83), including tracked Python, shell,
 Nix and Markdown callers. This is a removal gate for T11, not a retirement of
 experimental functionality. Historical records are immutable. No physical

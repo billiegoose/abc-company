@@ -4,19 +4,13 @@ Qualification answers four questions: can we reproduce the build, did implementa
 
 ## 1. Build and test
 
-Acquire the normal [capacity lease](../../../docs/engineering/yardmaster-shared-resources.md), then run:
+Ordinary software qualification automatically acquires the shared build guard.
 
 ```sh
-./fpga qualify --target examples/blink --capacity-owner-sha256 "$lease"
+./fpga qualify --target examples/blink
 ```
 
-The raster exact-HDL subprocess requires the explicit capacity owner digest. It
-revalidates that same reservation before elaboration and execution; it never
-acquires a competing build guard. Named builds materialize and transfer their
-evaluated derivations under either admission path, including a cold Linux store.
-Nested stages share the same owner's scratch lock without resetting allocation
-counters. Explicit simulation admission uses only the lease's unspent budget,
-including its diagnostic and shutdown margins.
+Explicit admitted maintenance leases remain available for separately bounded operations. Nested build and simulation stages reuse the same owner and capacity boundary.
 
 Use `--build-manifest /absolute/path/build-manifest.json` to qualify a specific existing implementation instead of rebuilding. It must be a successful maintained Nix implementation attempt matching the selected target, current inputs, evaluated graph and complete stage evidence. Private Vivado stage replay is supported; historical non-Nix manifests cannot authorize a new qualification. `--project` and `--all` run multiple targets. Implementation acceptance remains mandatory: pinned tools and inputs, accepted routing and timing, correct device, and the exact published bitstream. Behavioral checks execute the target's declared test suites; simulations never count as board tests.
 
@@ -53,7 +47,7 @@ For a human observation or a separately supervised test, record the actual resul
 
 Use `--verdict failed` if the observation fails. This command does not access hardware. A user's confirmation of the actual observation is sufficient; do not invent observations or turn a pending item into a pass without testing. For destructive tests, retain the real stimulus, readback and restoration evidence and summarize the result here. Separate permission is required for the actual destructive operation, not for recording its result.
 
-The same record is updated as checklist items finish. Qualification is complete when all applicable build, behavioral and physical items pass. Simulation-only targets have no physical checklist. Keep the record and exact tested bitstream under the [artifact retention policy](storage-retention.md), and commit the concise result or a durable reference in the relevant engineering record. No separate promotion, authorization JSON or timestamped attestation is required. Existing schema-1 records and non-Nix qualification records remain readable historical evidence; do not rewrite them or use them to authorize new physical qualification. Completed current Nix checklists bind the exact published manifest and bitstream without requiring reclaimed intermediate implementation files.
+The same record is updated as checklist items finish. Qualification is complete when all applicable build, behavioral and physical items pass. Simulation-only targets have no physical checklist. Keep the exact record and bitstream while the test is in progress. Commit the target-local physical qualification YAML described below; completed reproducible build and execution files are disposable under the [storage policy](storage-retention.md). No separate promotion, authorization JSON or timestamped attestation is required. Existing schema-1 records and non-Nix qualification records remain readable historical evidence; do not rewrite them or use them to authorize new physical qualification. Completed current Nix checklists bind the exact published manifest and bitstream without requiring reclaimed intermediate implementation files.
 
 ## Durable physical qualification
 

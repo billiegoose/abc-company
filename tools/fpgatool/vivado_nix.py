@@ -58,7 +58,7 @@ def graph(workspace, recipe, receipt):
         raise ValueError('invalid Vivado Nix environment identity')
     if raw['recipeSha256'] != digest(recipe) or raw['privateInputSha256'] != receipt['sha256'] or set(raw['stages']) != set(STAGES):
         raise ValueError('invalid evaluated Vivado graph')
-    expected_seconds = 1800 if recipe['implementation']['synthesis'] == 'auto-pipelined' else 600
+    expected_seconds = None
     if raw['batchSeconds'] != expected_seconds or ('identity' in receipt and receipt['identity']['execution']['batch_seconds'] != expected_seconds):
         raise ValueError('private receipt does not match evaluated batch duration')
     return dict(raw, environment=env)
@@ -431,9 +431,6 @@ def build(tool, args, recipe, raw):
             if receipt['identity']['scripts'] != identity(tool.ROOT,SCRIPTS):
                 raise ValueError('private Vivado input changed; explicitly review and enroll a new receipt')
             check_profile(recipe,attempt.data['options']['device']['part'])
-            from storage_reclaim import prepare_admission
-            if isinstance(getattr(args,'capacity_owner_sha256',None),str) and type(getattr(args,'peak_bytes',None)) is int:
-                args.capacity_owner_sha256 = prepare_admission(workspace,args.capacity_owner_sha256,args.peak_bytes)
             from build_guard import current_guard
             from nix_execution import active_admission
             admission=(active_admission(workspace) if current_guard() is not None else

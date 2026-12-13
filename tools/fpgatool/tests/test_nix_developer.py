@@ -84,7 +84,7 @@ class DeveloperTests(unittest.TestCase):
         args = fpgatool.parser().parse_args(['build', ref])
         with patch.object(dev, 'build') as build:
             self.assertEqual(dev.run_cli(args, ref), 0)
-            build.assert_called_once_with(dev.ROOT, ref, None, 900, 'default', export=True)
+            build.assert_called_once_with(dev.ROOT, ref, None, None, 'default', export=True)
 
     def test_contention_does_not_modify_existing_lease_even_if_empty(self):
         self.root.mkdir(parents=True)

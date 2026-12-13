@@ -183,7 +183,7 @@ class TargetModules(unittest.TestCase):
                     raw = PROJECTION[target_id]
                     recipe = validate(raw, target_id)
                     self.assertEqual(recipe.owner, "tests/regression-suite")
-                    self.assertEqual(recipe.path, WORKSPACE / "nix/targets" / (target_id + ".nix"))
+                    self.assertEqual(recipe.path, WORKSPACE / "nix/targets" / target_id / "default.nix")
                     self.assertNotIn(f"fpgatool/pypeline-parity-{mode}{suffix}", PROJECTION)
                     self.assertFalse(raw.get("aliases", []))
                     impl = recipe.implementation

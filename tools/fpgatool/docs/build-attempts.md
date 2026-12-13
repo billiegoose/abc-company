@@ -18,14 +18,7 @@ synthesis, seed 4, BRAM input buffering, corrected RFV2 timing model, and all
 four required clock roles. Its existing preparation and split pack gate are
 retained; no physical operation is performed.
 
-Named attempts are reserved with exclusive directory creation under
-`tools/fpgatool/build/<board>/<target>_<UTC>_<UUID>/`, with raster staging in
-`build/raster-engine-source/<attempt>/`. UUIDs are full length and no existing
-attempt directory is reused. The worktree identity is recorded as a digest of
-its resolved root. Outputs remain checkout-local for the existing container
-mount and preparation contract. Direct-source `build` with an explicit
-backend uses the immutable attempt path when it selects a reviewed parity or
-Vivado recipe. Ordinary source commands continue to use their development paths.
+Named attempts use exclusive per-attempt directories under `tools/fpgatool/build/`. Registered source and target selections resolve the same canonical graph. Unregistered sources use the explicit development-module interface and do not masquerade as release attempts. Always use the returned artifact path; no latest-build directory is implicit.
 
 `build-manifest.json` is written before preparation and atomically replaced as
 stages progress. Terminal states are `succeeded` and `failed`; a hard process or
@@ -51,36 +44,20 @@ Chained source symlinks are explicitly rejected, including chains through
 ancestor directories and cyclic links. Single-hop internal file links and
 explicit file inputs through a single internal directory alias remain supported.
 
-Dirty development attempts are allowed, not promoted to a clean baseline. Source
-scopes conservatively include shared examples and scripts; the current scheme is
-not an isolated source snapshot or a proof of a complete dynamic import graph.
-Source inputs must remain stable during the build. Recipe paths and artifact
-paths are relative; outer commands normalize the workspace prefix. Generated
-scripts/logs retain tool invocation details; this version does not collect all
-nested subprocess argv, actual container platform or Nix store tool identities
-as independent structured fields. Do not treat an attempt manifest as a full
-promotion bundle or a physical attestation.
+Named releases require clean tracked inputs. Tracked edits can be compiled through the separate [developer stage interface](nix-developer.md). The host records exact source, derivation and output identities, verifies exports and replays acceptance before publishing a bitstream. OpenXC7 uses elaboration, mapping (including independently synthesized component linking where applicable), routing, acceptance and packing. Private Vivado uses the pinned Nix input plan and an explicitly verified local vendor installation.
 
-Generic board recipes use an independent split profile: elaborate (including the
-normal PipelineC throughput sweep when selected), map, route, acceptance, pack,
-and device-identity/publication. Raster uses its existing special mapping and
-BRAM transformation, separate route, shared timing acceptance, and existing
-structural pack gate. A named attempt records implementation acceptance separately
-from software/HDL and physical qualification. Legacy direct-source builds do not
-acquire this stronger acceptance contract.
+Complete named OpenXC7 stage bundles are exported for independent host NAR verification and acceptance replay. On APFS, the retained generated netlists are then transparently compressed with `applesauce` when available, preserving logical contents, modes, hashes and qualification replay. Compression uses the same shared storage guard; failures leave the original files intact. Install the optional utility with `brew install Dr-Emann/homebrew-tap/applesauce`. Intermediate guest Nix objects remain subject to ordinary Nix cache retention and reclamation.
 
-See [OpenXC7 profiles](openxc7-profiles.md) for timing scope and limitations.
+Implementation acceptance is separate from behavioral and physical qualification. See [OpenXC7 profiles](openxc7-profiles.md) for modeled timing limitations and [qualification](qualification.md) for exact-artifact testing.
 
-Cache content-key validation and automated shared capacity admission remain
-separate follow-up infrastructure. Costly builds still require the cooperative
-build lock and free-space checks in [storage retention](storage-retention.md). No
-automatic eviction or promotion is performed here.
+Ordinary builds acquire the shared scratch guard automatically and monitor actual host and backing-volume free space. Explicit maintenance leases support controlled reclamation and bounded admissions. See [storage retention](storage-retention.md). Reproducible artifacts are disposable, while target-local qualification YAML and original recovery or research inputs are preserved.
 
 Fast host regressions (no compiler, container, or board access):
 
 ```sh
 cd tools/fpgatool
 python3 -m unittest discover -s tests -p 'test_build_manifest.py' -v
-python3 -m unittest discover -s tests -p 'test_raster_build_target.py' -v
+python3 -m unittest discover -s tests -p 'test_nix_targets.py' -v
+python3 -m unittest discover -s tests -p 'test_netlist_compression.py' -v
 python3 -m unittest discover -s tests -p 'test_openxc7_acceptance.py' -v
 ```

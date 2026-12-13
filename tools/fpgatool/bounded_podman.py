@@ -1,8 +1,9 @@
-"""Bound the writes of a parity phase independently of storage polling."""
+"""Monitor free space during container execution and scratch transfers."""
 from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import PurePosixPath
+import re
 import select
 import signal
 import shlex
@@ -39,20 +40,20 @@ def check_guest_space():
             raise ValueError(f'Podman guest {path} needs {GUEST_STATE_BYTES} free bytes')
 
 
-def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTES,
+def monitor_bounded_command(argv, log, check, *, seconds=None, log_limit=None,
                             process_group=False, input_path=None, stderr_log=None, keep_group_on_success=False, pass_fds=()):
-    """Cap each attached transcript; optionally preserve binary stdout separately."""
+    """Monitor actual capacity throughout execution; optionally verify a known stream bound."""
     with (input_path.open('rb') if input_path is not None else nullcontext(subprocess.DEVNULL)) as source, \
             log.open('xb') as stream, \
             (stderr_log.open('xb') if stderr_log is not None else nullcontext(None)) as errors, \
             subprocess.Popen(argv, stdin=source, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE if errors is not None else subprocess.STDOUT,
                              start_new_session=process_group, pass_fds=pass_fds) as process:
-        deadline = time.monotonic() + seconds
+        deadline = float('inf') if seconds is None else time.monotonic() + seconds
         next_check = 0
         pipes = {process.stdout: (stream, log_limit)}
         if errors is not None:
-            pipes[process.stderr] = (errors, CONSOLE_BYTES)
+            pipes[process.stderr] = (errors, None)
         completed = False
         try:
             while pipes:
@@ -65,15 +66,15 @@ def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTE
                 ready, _, _ = select.select(list(pipes), [], [], max(0, min(next_check, deadline)-now))
                 for pipe in ready:
                     destination, remaining = pipes[pipe]
-                    chunk = os.read(pipe.fileno(), min(65536, remaining+1))
+                    chunk = os.read(pipe.fileno(), 65536 if remaining is None else min(65536, remaining+1))
                     if not chunk:
                         del pipes[pipe]
                         continue
-                    if len(chunk) > remaining:
+                    if remaining is not None and len(chunk) > remaining:
                         raise ValueError(f'FPGA console exceeded its byte limit; see {log}')
                     destination.write(chunk)
                     destination.flush()
-                    pipes[pipe] = (destination, remaining-len(chunk))
+                    pipes[pipe] = (destination, None if remaining is None else remaining-len(chunk))
             while process.poll() is None:
                 if time.monotonic() >= deadline:
                     raise ValueError(f'FPGA command timed out; see {log}')
@@ -92,8 +93,10 @@ def monitor_bounded_command(argv, log, check, *, seconds, log_limit=CONSOLE_BYTE
 
 
 class BoundedWorkspace:
-    """One non-swappable guest tmpfs for the build tree and all tool scratch."""
+    """Private disk-backed guest scratch, monitored throughout its lifetime."""
     def __init__(self, host_dir, name):
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', name):
+            raise ValueError('unsafe guest scratch name')
         self.host_dir = host_dir
         self.root = '/var/tmp/'+name+'-scratch'
         self.work = self.root+'/work'
@@ -105,50 +108,44 @@ class BoundedWorkspace:
         return ['-v', f'{self.work}:{container_dir}:rw', '-v', f'{self.temp}:/tmp:rw',
                 '-v', f'{self.shm}:/dev/shm:rw']
 
-    def sync(self, source, destination, log):
-        # Keep host-owned transcripts and the live attempt manifest outside
-        # the guest tool's write access.
+    def sync(self, source, destination, log, check):
         exclude = ['--exclude=/build-manifest.json']
         if log.parent == self.host_dir:
             exclude.append('--exclude=/'+log.name)
-        machine('rsync', '-rt', '--checksum', '--omit-dir-times',
-                *exclude, '--', source+'/', destination+'/', timeout=90)
+        command = ['rsync', '-rt', '--checksum', '--omit-dir-times',
+                   *exclude, '--', source+'/', destination+'/']
+        label = 'collect' if source == self.work else 'stage'
+        monitor_bounded_command(
+            ['podman', 'machine', 'ssh', shlex.join(command)],
+            log.with_name(log.name+'.'+label+'.log'), check,
+            process_group=True).check_returncode()
 
     @contextmanager
-    def session(self, log):
+    def session(self, log, check):
         machine('mkdir', '-m', '700', '--', self.root)
         try:
-            machine('sh', '-ec',
-                    'sudo -n mount -t tmpfs -o "$1,uid=$(id -u),gid=$(id -g),mode=0700" tmpfs "$2"',
-                    'mount-scratch', f'size={SCRATCH_BYTES},nr_inodes={SCRATCH_INODES},noswap,nodev,nosuid',
-                    self.root)
-            machine('mkdir', '--', self.work, self.temp, self.shm)
-            self.sync(str(self.host_dir), self.work, log)
+            machine('mkdir', '-m', '700', '--', self.work, self.temp, self.shm)
+            self.sync(str(self.host_dir), self.work, log, check)
             yield
         finally:
-            machine('sh', '-ec',
-                    'if mountpoint -q -- "$1"; then sudo -n umount -- "$1"; fi; rmdir -- "$1"',
-                    'unmount-scratch', self.root)
+            machine('rm', '-rf', '--', self.root, timeout=120)
 
-    def collect(self, log):
-        # Sparse logical files can be larger than the filesystem's allocated
-        # size. Fail closed before copying any bytes to the host.
-        result = machine('du', '--apparent-size', '--count-links', '-sB1', '--', self.work,
-                         capture_output=True).stdout.split()
-        if not result or not result[0].isdecimal() or int(result[0]) > SCRATCH_BYTES:
-            raise ValueError('FPGA output exceeds the admitted collection size')
-        self.sync(self.work, str(self.host_dir), log)
+    def collect(self, log, check):
+        self.sync(self.work, str(self.host_dir), log, check)
 
 
 def run_bounded(argv, log, workspace, name, reservation, volumes, *, seconds):
     from vivado_backend import check_storage, remove_container
 
     def check():
-        check_storage(reservation, PHASE_BYTES, workspace.host_dir, *volumes)
+        check_storage(reservation, 0, workspace.host_dir, *volumes)
+        rows = machine('df', '-B1', '--output=avail', '--', '/var/tmp', capture_output=True).stdout.splitlines()
+        if len(rows) != 2 or not rows[1].strip().isdecimal() or int(rows[1]) < 2*1024**3:
+            raise ValueError('guest scratch filesystem below shutdown safety threshold')
 
     check()
     check_guest_space()
-    with workspace.session(log):
+    with workspace.session(log, check):
         try:
             result = monitor_bounded_command(argv, log, check, seconds=seconds)
             if result.returncode:
@@ -157,6 +154,6 @@ def run_bounded(argv, log, workspace, name, reservation, volumes, *, seconds):
             remove_container(name)
             raise
         check()
-        workspace.collect(log)
+        workspace.collect(log, check)
         check_storage(reservation, 0, workspace.host_dir, *volumes)
         return result

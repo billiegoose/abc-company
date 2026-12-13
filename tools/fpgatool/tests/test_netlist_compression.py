@@ -24,7 +24,7 @@ import targets
 class NetlistCompressionTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.top = self.directory/'pipelinec/top'
+        self.top = self.directory/'nix/map'
         self.top.mkdir(parents=True)
         self.netlist = self.top/'top.json'
         self.contents = b'{"creator":"Yosys test","modules":{"top":{"data":"' + b'a' * 460000 + b'"}}}'
@@ -54,7 +54,7 @@ class NetlistCompressionTests(unittest.TestCase):
 
     def test_distinct_attempts_cannot_stage_against_the_same_peak(self):
         second = self.directory/'second-attempt'
-        second_netlist = second/'pipelinec/top/top.json'
+        second_netlist = second/'nix/map/top.json'
         second_netlist.parent.mkdir(parents=True)
         second_netlist.write_bytes(self.contents)
         owner = self.directory/'.yardmaster/resources/abc-company/build-capacity.lock/owner.txt'
@@ -107,7 +107,7 @@ class NetlistCompressionTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Darwin allocation semantics required')
     def test_selects_generated_netlists_only(self):
-        sweep = self.top.parent/'sweep'
+        sweep = self.top.parent/'elaborate'
         sweep.mkdir()
         rtlil = sweep/'checkpoint.il'
         rtlil.write_bytes(b'module \\top\nend\n')
@@ -124,8 +124,7 @@ class NetlistCompressionTests(unittest.TestCase):
             compression.compress_retained_netlists(self.directory, self.reservation)
         failures = stderr.getvalue().splitlines()
         self.assertEqual(len(failures), 2)
-        self.assertIn(str(rtlil), failures[0])
-        self.assertIn(str(self.netlist), failures[1])
+        self.assertEqual({str(rtlil), str(self.netlist)}, {str(path) for path in (rtlil, self.netlist) if any(str(path) in line for line in failures)})
 
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Darwin copy semantics required')
