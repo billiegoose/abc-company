@@ -45,6 +45,16 @@ def graph(*, check_oracles=True):
             raise AssertionError('expected development evaluation request')
     drv = json.loads(run(*NIX, '--impure', '.#fpgaSimulation.x86_64-linux', '--apply', expression))
     result['development:simulation'] = {'drv':drv}
+    from nix_targets import discover
+    from vivado_nix import graph as private_graph, semantic_source, TARGETS
+    registry, raw = discover(ROOT)
+    # Fixed private input fixture: actual evaluated graph, without vendor execution
+    # or changing the operator's enrolled proprietary installation receipt.
+    for target in sorted(TARGETS):
+        result['private:'+target] = {
+            'graph': private_graph(ROOT, raw[target], {'sha256':'a'*64}),
+            'source': semantic_source(ROOT, registry.resolve(target))['input_sha256'],
+        }
 
     return result
 
@@ -108,7 +118,7 @@ def run_probes(args):
             results['probes']['new-cli-feature'] = {'changed':changed, 'identities':{k:after[k] for k in changed}}
             print('new-cli-feature',len(changed),flush=True)
             assert not [k for k in changed if not k.startswith('check:')], changed
-    for label,path in [('cli-help',cli),('launcher','fpga'),('guard','tools/fpgatool/build_guard.py'),('broker-client','tools/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','tools/fpgatool/storage_reclaim.py'),('logging','tools/fpgatool/bounded_podman.py'),('compression','tools/fpgatool/netlist_compression.py'),('documentation','tools/fpgatool/README.md')]:
+    for label,path in [('cli-help',cli),('host-registry','tools/fpgatool/recipes.py'),('launcher','fpga'),('guard','tools/fpgatool/build_guard.py'),('broker-client','tools/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','tools/fpgatool/storage_reclaim.py'),('logging','tools/fpgatool/bounded_podman.py'),('compression','tools/fpgatool/netlist_compression.py'),('documentation','tools/fpgatool/README.md')]:
         change = (lambda d: d+b'\n// cache-boundary probe\n') if path.endswith('.swift') else comment
         if label == 'cli-help':
             change = lambda d:d.replace(b'List available named build and simulation recipes.',b'List all available named build and simulation recipes.')

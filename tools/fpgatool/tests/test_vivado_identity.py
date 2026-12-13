@@ -10,23 +10,37 @@ from unittest.mock import Mock, patch
 from build_manifest import digest
 from vivado_backend import VivadoContainer
 from vivado_identity import (build_identity, main, observe, private_session,
-                             publish, settings, verified_session, verify)
+                             publish, settings, verified_session, verify, SCRIPTS)
 
 
 class VivadoIdentityTests(unittest.TestCase):
     def test_receipt_rejects_each_changed_input(self):
         identity = {key: {'sha256': 'a'*64} for key in
-                    ('installation', 'runtime', 'device_data', 'scripts', 'execution', 'vivado')}
+                    ('installation', 'runtime', 'device_data', 'execution', 'vivado')}
+        identity['scripts'] = [{'path': name, 'bytes': 10, 'sha256': 'a'*64} for name in SCRIPTS]
         receipt = {'identity': identity, 'sha256': digest(identity)}
         self.assertEqual(verify(receipt, receipt), receipt['sha256'])
         for key in identity:
             with self.subTest(key=key):
                 changed = copy.deepcopy(identity)
-                changed[key]['sha256'] = 'b'*64
+                if key == 'scripts':
+                    next(row for row in changed[key] if row['path'].endswith('implement.tcl'))['sha256'] = 'b'*64
+                else:
+                    changed[key]['sha256'] = 'b'*64
                 with self.assertRaisesRegex(ValueError, 'input changed'):
                     verify(receipt, {'identity': changed, 'sha256': digest(changed)})
                 with self.assertRaisesRegex(ValueError, 'receipt digest'):
                     verify({'identity': changed, 'sha256': receipt['sha256']}, receipt)
+
+    def test_host_script_changes_do_not_change_enrolled_vendor_input(self):
+        identity = {'installation': {'sha256': 'a'*64}, 'scripts': [{'path': name, 'bytes': 10, 'sha256': 'a'*64} for name in SCRIPTS]}
+        receipt = {'identity': identity, 'sha256': digest(identity)}
+        current = copy.deepcopy(identity)
+        next(row for row in current['scripts'] if row['path'] == 'bounded_podman.py')['sha256'] = 'b'*64
+        self.assertEqual(verify(receipt, {'identity': current, 'sha256': digest(current)}), receipt['sha256'])
+        current['scripts'] = [row for row in current['scripts'] if not row['path'].endswith('implement.tcl')]
+        with self.assertRaisesRegex(ValueError, 'incomplete private Vivado script inventory'):
+            verify(receipt, {'identity': current, 'sha256': digest(current)})
 
     def test_build_key_binds_effective_settings_and_scripts(self):
         guest = VivadoContainer(Mock(), Path('/tmp/attempt'), (), bounded=True)
@@ -94,7 +108,7 @@ class VivadoIdentityTests(unittest.TestCase):
         connection = {'Default': True, 'IsMachine': True, 'Name': 'local',
                       'URI': 'ssh://core@127.0.0.1:1234/run/user/1000/podman/podman.sock'}
         guest = Mock(bounded=True, session=Mock(return_value=nullcontext()))
-        identity = {'installation': {'sha256': 'a'*64}}
+        identity = {'installation': {'sha256': 'a'*64}, 'scripts': [{'path': name, 'bytes': 10, 'sha256': 'a'*64} for name in SCRIPTS]}
         receipt = {'identity': identity, 'sha256': digest(identity)}
         with tempfile.TemporaryDirectory() as root:
             path = Path(root)/'receipt.json'

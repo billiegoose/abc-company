@@ -273,7 +273,7 @@ def semantic_source(workspace, recipe):
              tool/'toolchain/vivado/implement.tcl', tool/'toolchain/vivado/bitstream.tcl',
              tool/'toolchain/vivado/blink.xdc', tool/'toolchain/vivado/bin/vivado',
              tool/'toolchain/vivado/Containerfile', tool/'boards/basys3/pins.xdc',
-             tool/'vivado_backend.py', tool/'implementation.py',
+             tool/'vivado_backend.py', tool/'implementation.py', tool/'stage_contracts.py',
              tool/'toolchain/openxc7/acceptance.py']
     if recipe.implementation.verify:
         paths += [tool/'pypeline_parity.py', tool/'toolchain/tests/pypeline-parity/check.vhd']
@@ -449,9 +449,8 @@ def build(tool, args, recipe, raw):
             receipt=read(receipt_file)
             verify(receipt,receipt)
             # Check local script identities even before public environment realization.
-            from vivado_identity import SCRIPTS
-            if receipt['identity']['scripts'] != identity(tool.ROOT,SCRIPTS):
-                raise ValueError('private Vivado input changed; explicitly review and enroll a new receipt')
+            from vivado_identity import SCRIPTS, check_scripts
+            check_scripts(receipt, identity(tool.ROOT,SCRIPTS))
             check_profile(recipe,attempt.data['options']['device']['part'])
             from build_guard import current_guard
             from nix_execution import active_admission
@@ -515,12 +514,13 @@ def qualification_evidence(tool,recipe,manifest_path,manifest,verify_file):
     _,raw=discover(workspace)
     receipt=read(root/'nix/private-input.json')
     verify(receipt,receipt)
-    from vivado_identity import SCRIPTS
+    from vivado_identity import SCRIPTS, check_scripts
+    check_scripts(receipt, identity(tool.ROOT,SCRIPTS))
     if (recipe.id not in TARGETS or (recorded if recorded is not None else source)['files']!=current['files'] or (recorded if recorded is not None else source)['input_sha256']!=current['input_sha256']
             or source['input_sha256']!=digest(source['files']) or nix['projection']!=raw[recipe.id]
             or nix['projection_sha256']!=digest(raw[recipe.id]) or graph(workspace,raw[recipe.id],receipt)!=plan
             or nix['system']!=plan['system'] or nix['execution_boundary']!='private-external'
-            or manifest['toolchain']['pins']!=tool.lock_config() or receipt['identity']['scripts']!=identity(tool.ROOT,SCRIPTS)):
+            or manifest['toolchain']['pins']!=tool.lock_config()):
         raise ValueError('Vivado Nix build inputs differ')
     expected=['source-identity','nix-evaluate','nix-realize','elaborate','stage-rtl']
     if recipe.implementation.verify: expected.append('verify-rtl')

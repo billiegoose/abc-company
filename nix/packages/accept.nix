@@ -5,7 +5,7 @@ let
     "nix/checks/verify-blink-implementation.py"
     "nix/packages/implementation-bundle.py"
     "tools/fpgatool/implementation.py"
-    "tools/fpgatool/recipes.py"
+    "tools/fpgatool/stage_contracts.py"
     "tools/fpgatool/toolchain/openxc7/acceptance.py"
     "tools/fpgatool/toolchain/openxc7/transforms.py"
     "tools/fpgatool/toolchain/openxc7/raster_memory_contract.py"
