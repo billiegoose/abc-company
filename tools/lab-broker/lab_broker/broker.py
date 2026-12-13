@@ -27,7 +27,7 @@ ACTIVITY_EVIDENCE = {
     'filesystem_format': ('Flash', {'index_readback'}),
     'runtime_activation': ('SRAM', {'generation_ack', 'boot_ready'}),
 }
-COMMANDS = ADMIN | ACTIVITY | {'status', 'history', 'checkout', 'refresh', 'cancel',
+COMMANDS = ADMIN | ACTIVITY | {'status', 'history', 'history_page', 'checkout', 'refresh', 'cancel',
                     'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}
 
 
@@ -235,6 +235,9 @@ class Broker:
                 r['command'] in COMMANDS, 'invalid_request')
         c = r['command']
         fields = {'version', 'command'}
+        if c == 'history_page':
+            fields |= {'after'}
+            require(type(r.get('after')) is int and 0 <= r['after'] < 2**63, 'invalid_request')
         if c in ADMIN:
             fields |= {'admin_token'}
             require(isinstance(r.get('admin_token'), str) and
@@ -333,6 +336,8 @@ class Broker:
                         max(0, s['idle_since'] + 3600 - now))
         if c == 'history':
             return dict(ok=True, events=self.store.history())
+        if c == 'history_page':
+            return dict(ok=True, **self.store.history_page(r['after']))
         if c == 'list_apps':
             return dict(ok=True, applications=[dict(name=name, revoked=digest is None)
                         for name, digest in sorted(s['applications'].items())])

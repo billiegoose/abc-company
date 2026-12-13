@@ -5,28 +5,8 @@ import ApplePieCore
 struct CaptureHistoryPanel: View {
     @ObservedObject var lab: LabModel
 
-    private enum Event: Identifiable {
-        case lease(LeaseHistoryEntry)
-        case photo(CaptureHistoryEntry)
-
-        var id: UUID {
-            switch self {
-            case .lease(let lease): lease.id
-            case .photo(let photo): photo.id
-            }
-        }
-
-        var date: Date {
-            switch self {
-            case .lease(let lease): lease.date
-            case .photo(let photo): photo.capturedAt
-            }
-        }
-    }
-
-    private var timeline: [Event] {
-        (lab.leaseHistory.map(Event.lease) + lab.captureHistory.map(Event.photo))
-            .sorted { $0.date > $1.date }
+    private var timeline: [HistoryTimelineEntry] {
+        HistoryTimelineEntry.merge(broker: lab.brokerHistory, leases: lab.leaseHistory, photos: lab.captureHistory)
     }
 
     var body: some View {
@@ -35,9 +15,10 @@ struct CaptureHistoryPanel: View {
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if let warning = lab.brokerHistoryWarning { historyWarning(warning) }
                     if let warning = lab.leaseHistoryWarning { historyWarning(warning) }
                     if let warning = lab.historyWarning { historyWarning(warning) }
-                    if lab.leaseHistory.isEmpty && lab.captureHistory.isEmpty {
+                    if timeline.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "clock").font(.largeTitle)
                             Text("No activity yet")
@@ -48,6 +29,7 @@ struct CaptureHistoryPanel: View {
                     }
                     ForEach(timeline) { event in
                         switch event {
+                        case .broker(let record): brokerEvent(record)
                         case .lease(let record): checkout(record)
                         case .photo(let record): photo(record)
                         }
@@ -61,6 +43,38 @@ struct CaptureHistoryPanel: View {
     private func historyWarning(_ message: String) -> some View {
         Label(message, systemImage: "exclamationmark.triangle")
             .font(.caption).foregroundStyle(.red).padding(12)
+    }
+
+    private func brokerEvent(_ record: BrokerHistoryEvent) -> some View {
+        let isActivity = record.event == "board_activity"
+        let isCheckout = record.event == "checked_out"
+        let warning = record.outcome == "failed" || record.outcome == "uncertain"
+        let symbol = isActivity ? (warning ? "exclamationmark.triangle" : (record.outcome == "no_op" ? "equal.circle" : "cpu"))
+            : (isCheckout ? "arrow.down.left.circle" : "arrow.up.right.circle")
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(warning ? Color.orange : (isCheckout ? Color.accentColor : Color.secondary))
+                .frame(width: 16).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                entryHeading(record.title, date: record.date)
+                if let filename = record.filename {
+                    Text(filename.isEmpty ? "(Unnamed file)" : filename).font(.callout)
+                        .textSelection(.enabled).help(filename)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let source = record.sourceBasename, source != record.filename {
+                    Text("Source: \(source)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                if let outcome = record.outcomeLabel {
+                    Text(outcome).font(.caption).foregroundStyle(warning ? Color.orange : Color.secondary)
+                }
+                if let actor = record.actor { threadLink(actor) }
+                if warning, let reason = record.evidence {
+                    Text(reason.replacingOccurrences(of: "_", with: " ")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(14)
     }
 
     private func checkout(_ record: LeaseHistoryEntry) -> some View {
@@ -100,7 +114,7 @@ struct CaptureHistoryPanel: View {
 
     private func entryHeading(_ title: String, date: Date) -> some View {
         HStack {
-            Text(title).font(.caption).bold().lineLimit(1)
+            Text(title).font(.caption).bold().fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Text(dateLabel(date)).lineLimit(1)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -112,13 +126,13 @@ struct CaptureHistoryPanel: View {
         if Calendar.current.isDateInToday(date) {
             return date.formatted(date: .omitted, time: .standard)
         }
-        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        return date.formatted(.dateTime.year().month(.abbreviated).day().hour().minute())
     }
 
     @ViewBuilder
     private func threadLink(_ thread: LeaseDisplay) -> some View {
         Group {
-            if let destination = T3ThreadLink.destination(for: thread.threadID, environmentID: thread.environmentID ?? T3ThreadLink.localEnvironmentID) {
+            if thread.canLinkToT3, let destination = T3ThreadLink.destination(for: thread.threadID, environmentID: thread.environmentID ?? T3ThreadLink.localEnvironmentID) {
                 Link(destination: destination) {
                     Label(thread.displayName, systemImage: "arrow.up.right")
                 }
@@ -126,7 +140,6 @@ struct CaptureHistoryPanel: View {
                 .accessibilityLabel("Open \(thread.displayName) in T3 Code")
             } else {
                 Text(thread.displayName)
-                    .help(thread.threadID)
                     .textSelection(.enabled)
             }
         }

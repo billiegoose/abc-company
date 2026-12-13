@@ -6,7 +6,15 @@ public struct LeaseDisplay: Codable, Equatable, Sendable {
     public var provider: String? = nil
     public var environmentID: String? = nil
 
+    // nil identifies records predating the generic broker client model.
+    public var isT3: Bool? = nil
+
+    public var canLinkToT3: Bool {
+        isT3 ?? !["app:", "shell:", "shell-command:", "t3-codex:"].contains(where: { threadID.hasPrefix($0) })
+    }
+
     private enum CodingKeys: String, CodingKey {
+        case isT3
         case threadID = "threadId"
         case displayName, provider
         case environmentID = "environmentId"

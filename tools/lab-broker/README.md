@@ -221,7 +221,7 @@ Operation events share a public `operation_id` distinct from its secret token.
 Retry receipts do not append duplicate checkout/admission/completion events.
 Restart appends interruption/release events without rewriting original IDs.
 The database retains the complete journal; the CLI's 100-row view is not a
-retention limit. Archive/retention management is a future operational concern.
+retention limit. APPLEPIE uses `history_page` with an integer `after` cursor (0 initially), returning up to 50 events in ascending ordinal order, `next_cursor`, and `has_more`. This is additive to the old recent-history command; polling never renews tenure or grants access. Archive/retention management is a future operational concern. See the [migration closeout and operator guide](../../docs/engineering/lab-broker-migration-closeout.md).
 
 ## Production cutover and rollback (operator only)
 

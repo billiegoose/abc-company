@@ -1,0 +1,60 @@
+import Foundation
+import ApplePieCore
+
+@main struct HistorySmoke {
+    static func main() async throws {
+        let root = URL(fileURLWithPath: CommandLine.arguments[1])
+        let broker = HeadlessBrokerClient(directory: root.appendingPathComponent("state"))
+        var cursor: Int64 = 0
+        var rows: [BrokerHistoryEvent] = []
+        func refresh() async throws {
+            while true {
+                let page = try await broker.historyPage(after: cursor)
+                rows += page.events
+                cursor = page.nextCursor
+                if !page.hasMore { break }
+            }
+        }
+        try await refresh()
+        let initial = rows
+        precondition(rows.count > 100)
+        precondition(Set(rows.map(\.id)).count == rows.count)
+        precondition(rows.contains { $0.title == "SRAM configuration" && $0.outcomeLabel == "Write verified" && $0.actor?.canLinkToT3 == false })
+        precondition(rows.contains { $0.title == "Flash configuration" && $0.outcomeLabel == "Write verified" })
+        precondition(rows.contains { $0.title == "Raw flash write" && $0.outcomeLabel == "Write verified" })
+        precondition(rows.contains { $0.title == "Flash file upload" && $0.outcomeLabel == "No change · already current" && $0.actor?.displayName == "raster-engine" })
+        precondition(rows.contains { $0.title == "Flash file upload" && $0.outcomeLabel == "Write verified" })
+        precondition(rows.contains { $0.outcome == "failed" })
+        precondition(rows.contains { $0.actor?.canLinkToT3 == true && $0.actor?.threadID == "fixture-thread" })
+        let leases = try LeaseHistoryStore(fileURL: root.appendingPathComponent("lease-history.json")).load()
+        let photos = try CaptureHistoryStore(fileURL: root.appendingPathComponent("capture-history.jsonl")).load()
+        let merged = HistoryTimelineEntry.merge(broker: rows, leases: leases, photos: photos)
+        precondition(merged.count == rows.filter(\.isVisible).count + 2)
+        precondition(zip(merged, merged.dropFirst()).allSatisfy { $0.date >= $1.date })
+        precondition(photos.count == 1 && photos[0].thread?.canLinkToT3 == true)
+        precondition(photos[0].filename.hasSuffix("legacy.jpg"))
+        precondition(merged.contains { if case .lease = $0 { return true }; return false })
+        try await refresh()
+        precondition(rows == initial)
+        if CommandLine.arguments.contains("--live") {
+            try Data().write(to: root.appendingPathComponent("reader-ready"))
+            for _ in 0..<200 {
+                try await Task.sleep(for: .milliseconds(50))
+                do { try await refresh() } catch { continue }
+                if rows.contains(where: { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" }) { break }
+            }
+            precondition(rows.contains { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" })
+            precondition(rows.starts(with: initial))
+            precondition(Set(rows.map(\.id)).count == rows.count)
+        } else {
+            precondition(rows.contains { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" })
+        }
+        let corrupt = CaptureHistoryStore(fileURL: root.appendingPathComponent("corrupt.jsonl"))
+        let evidence = Data("broken\n".utf8)
+        try evidence.write(to: corrupt.fileURL)
+        do { try corrupt.append(photos[0]); fatalError("corruption accepted") } catch {}
+        let preserved = try Data(contentsOf: corrupt.fileURL)
+        precondition(preserved == evidence)
+        print("HISTORY VERIFIED: \(rows.count) unique journal events, legacy lease and photo preserved")
+    }
+}

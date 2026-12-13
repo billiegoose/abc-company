@@ -63,7 +63,7 @@ private final class Fixture: @unchecked Sendable {
     try await broker.setAuthorization(true)
     let lease = try fixture.checkout("a")
     let server = LocalCaptureSocket(socketURL: fixture.endpoint, broker: broker) { request, budget in
-        #expect(request.thread == LeaseDisplay(threadID: "thread-a", displayName: "Thread a"))
+        #expect(request.thread == LeaseDisplay(threadID: "thread-a", displayName: "Thread a", isT3: true))
         #expect(budget.remaining > .zero && budget.remaining <= .seconds(20))
         return .failure("camera_not_allowed", "Synthetic camera allowlist denial", camera: request.camera)
     }
@@ -80,7 +80,7 @@ private final class Fixture: @unchecked Sendable {
     let status = try await broker.operatorStatus()
     #expect(status.owner?.threadID == "thread-a")
     #expect(!status.operationActive)
-    #expect(status.history.map(\.event) == [.checkedOut])
+    #expect(try await broker.historyPage(after: 0).events.filter(\.isVisible).map(\.event) == ["checked_out"])
     server.stop()
     #expect(throws: (any Error).self) { try fixture.capture("a", lease) }
     #expect(try await broker.operatorStatus().owner?.threadID == "thread-a")
@@ -90,7 +90,7 @@ private final class Fixture: @unchecked Sendable {
     #expect(try fixture.capture("a", lease).code == "camera_disconnected")
     try await broker.setAuthorization(false)
     #expect(try await broker.operatorStatus().owner == nil)
-    #expect(try await broker.operatorStatus().history.map(\.event) == [.released, .checkedOut])
+    #expect(try await broker.historyPage(after: 0).events.filter(\.isVisible).map(\.event) == ["checked_out", "released"])
 }
 
 @Test func cameraDrainExcludesFPGAAndRevocation() async throws {

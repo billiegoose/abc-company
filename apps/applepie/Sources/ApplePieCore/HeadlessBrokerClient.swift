@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 
 public struct OperatorLeaseStatus: Sendable {
-    public let history: [LeaseHistoryEntry]
     public let authorized: Bool
     public let owner: LeaseDisplay?
     public let leaseAge: Duration?
@@ -15,51 +14,23 @@ public struct OperatorLeaseStatus: Sendable {
 
 /// Transport only. All lease and operation state belongs to the headless service.
 public struct HeadlessBrokerClient: Sendable {
-    private struct Client: Decodable, Sendable {
-        struct T3: Decodable, Sendable {
-            let threadId: String
-            let displayName: String
-            let provider: String?
-            let environmentId: String?
-        }
-        let clientId: String
-        let displayName: String
-        let t3: T3?
-        var display: LeaseDisplay {
-            LeaseDisplay(threadID: t3?.threadId ?? clientId, displayName: t3?.displayName ?? displayName,
-                         provider: t3?.provider, environmentID: t3?.environmentId)
-        }
-    }
-    private struct Event: Decodable, Sendable {
-        let eventId: UUID
-        let event: String
-        let timestamp: String
-        let client: Client?
-        var entry: LeaseHistoryEntry? {
-            guard let client, let kind = ["checked_out": LeaseHistoryEntry.Event.checkedOut,
-                                          "released": .released][event] else { return nil }
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let date = formatter.date(from: timestamp) ?? ISO8601DateFormatter().date(from: timestamp)
-            guard let date else { return nil }
-            return LeaseHistoryEntry(id: eventId, date: date, event: kind, thread: client.display)
-        }
-    }
     private struct Reply: Decodable, Sendable {
         let version: Int
         let ok: Bool
         let code: String?
         let authorized: Bool?
-        let owner: Client?
-        let waiting: [Client]?
+        let owner: BrokerHistoryClient?
+        let waiting: [BrokerHistoryClient]?
         let leaseAge: Double?
         let idleRemaining: Double?
         let operationUnresolved: Bool?
         let draining: Bool?
         let recoveryRequired: Bool?
         let operationToken: UUID?
-        let client: Client?
-        let events: [Event]?
+        let client: BrokerHistoryClient?
+        let events: [BrokerHistoryEvent]?
+        let nextCursor: Int64?
+        let hasMore: Bool?
     }
     private struct Unavailable: Error {}
     private struct Denial: Error { let code: String }
@@ -91,13 +62,14 @@ public struct HeadlessBrokerClient: Sendable {
         return String(decoding: bytes.prefix(64), as: UTF8.self)
     }
 
-    private func call(_ command: String, fields: [String: String] = [:], admin: Bool = false) async throws -> Reply {
+    private func call(_ command: String, fields: [String: String] = [:], after: Int64? = nil, admin: Bool = false) async throws -> Reply {
         try await worker.run {
             try privateFile(directory, kind: mode_t(S_IFDIR), mode: 0o700)
             let path = directory.appendingPathComponent("broker.sock")
             try privateFile(path, kind: mode_t(S_IFSOCK), mode: 0o600)
             var payload = fields.merging(["command": command]) { _, new in new } as [String: Any]
             payload["version"] = 1
+            if let after { payload["after"] = after }
             if admin { payload["admin_token"] = try adminToken() }
             let request = try JSONSerialization.data(withJSONObject: payload) + Data([10])
             let bytes = try LocalCaptureClient.exchange(request, socketURL: path, timeout: 2, maximumBytes: 262144)
@@ -116,14 +88,21 @@ public struct HeadlessBrokerClient: Sendable {
 
     public func operatorStatus() async throws -> OperatorLeaseStatus {
         let status = try await call("status")
-        let history = try await call("history")
         guard let authorized = status.authorized, let waiting = status.waiting,
               let active = status.operationUnresolved, let draining = status.draining,
-              let recovery = status.recoveryRequired, let events = history.events else { throw Unavailable() }
-        return OperatorLeaseStatus(history: events.compactMap(\.entry), authorized: authorized,
+              let recovery = status.recoveryRequired else { throw Unavailable() }
+        return OperatorLeaseStatus(authorized: authorized,
             owner: status.owner?.display, leaseAge: status.leaseAge.map { .seconds($0) },
             waiters: waiting.map(\.display), idleRemaining: status.idleRemaining.map { .seconds($0) },
             operationActive: active, draining: draining, reconciliationRequired: recovery)
+    }
+
+    public func historyPage(after: Int64) async throws -> BrokerHistoryPage {
+        let reply = try await call("history_page", after: after)
+        guard let events = reply.events, let next = reply.nextCursor, let more = reply.hasMore,
+              next >= after, events.count <= 50,
+              events.isEmpty ? (next == after && !more) : next > after else { throw Unavailable() }
+        return BrokerHistoryPage(events: events, nextCursor: next, hasMore: more)
     }
 
     func handle(_ request: LeaseRequest, capture: LocalCaptureSocket.Handler) async -> CaptureResponse {

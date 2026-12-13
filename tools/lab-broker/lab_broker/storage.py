@@ -103,6 +103,16 @@ class Store:
         return [json.loads(row[0]) for row in self.db.execute(
             'SELECT body FROM events ORDER BY ordinal DESC LIMIT ?', (limit,))]
 
+    def history_page(self, after):
+        # Ordinals, not wall time, are the durable traversal cursor. Keep the
+        # wire response bounded even when every row has maximum-sized labels.
+        rows = self.db.execute(
+            'SELECT ordinal, body FROM events WHERE ordinal > ? ORDER BY ordinal LIMIT 50',
+            (after,)).fetchall()
+        return dict(events=[json.loads(body) for _, body in rows],
+                    next_cursor=rows[-1][0] if rows else after,
+                    has_more=len(rows) == 50)
+
     def close(self):
         if self.db is not None:
             self.db.close()

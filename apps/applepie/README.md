@@ -33,7 +33,7 @@ The default ad-hoc signature is for iteration only; macOS may treat a rebuilt ad
 2. Choose a connected camera for Board and Monitor. Selected cameras support previews, manual photos and photos requested by the current lease holder. **Disabled** clears the role.
 3. Click the camera image to start its local preview. Previews and photos use the highest supported resolution. Choose **Camera → Save Board JPEG** or **Save Monitor JPEG** for a local still. An already-running preview stays running during capture.
 4. Press **Authorize Checkout** to enable shared lab checkout, even before an agent connects. Authorization expires after one continuous hour with no holder, active operation, or live waiter. **Revoke** blocks new admissions and lets any admitted operation finish.
-5. A protocol v3 client checks out a hardware lease before requesting a still. The PGC bridge needs the protocol v3 update to use this socket and attach JPEGs. Native Codex T3 agents use the same lease and `./fpga capture board|monitor`, then their native image reader. Closing or restarting the app does not invalidate the broker lease. The **History** pane shows thumbnails while JPEGs are available, alongside checkouts and releases. Click a thread name to open it in T3 Code.
+5. A protocol v3 client checks out a hardware lease before requesting a still. The PGC bridge needs the protocol v3 update to use this socket and attach JPEGs. Native Codex T3 agents use the same lease and `./fpga capture board|monitor`, then their native image reader. Closing or restarting the app does not invalidate the broker lease. The **History** pane shows thumbnails while JPEGs are available, alongside broker checkout/release and verified or attempted FPGA programming, named flash uploads, no-ops and failures. Agent thread links retain their T3 destination; shell and application identities are plain text. Older lease records are read-only and deduplicated by event ID.
 
 No background recording, remote server, cloud video stream, or FPGA programming is included.
 
@@ -48,3 +48,7 @@ On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and captur
 ## Icon credit
 
 <a href="https://www.flaticon.com/free-icons/pie" title="pie icons">Pie icons created by Magnific - Flaticon</a>
+
+## Complete lab activity
+
+See the [consolidated operator guide and compatibility audit](../../docs/engineering/lab-broker-migration-closeout.md). Run `python3 scripts/test-history.py` for the isolated native history regression; run `swift run ApplePie --ui-preview` for offline mock activity (add `--history-warning` to see the unavailable-history state). Neither opens production hardware.
