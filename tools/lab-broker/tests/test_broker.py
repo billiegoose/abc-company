@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from lab_broker.broker import Broker
 from lab_broker.storage import Store
+from lab_broker.process import Process, client_id
 
 
 class PolicyTests(unittest.TestCase):
@@ -303,6 +304,95 @@ class PolicyTests(unittest.TestCase):
                           {'version': True, 'command': 'status'},
                           {'version': 1, 'command': 'status', 'extra': 'rejected'}):
             self.assertEqual(self.broker.handle(malformed)['code'], 'invalid_request')
+
+    def shell_fixture(self):
+        shell = Process(100, 'darwin:123:456', 1, os.getuid(), 'zsh', True)
+        command = Process(101, 'darwin:124:456', 100, os.getuid(), 'Python', True)
+        live = {100: shell, 101: command}
+        self.broker.inspect = live.get
+        return shell, command, live
+
+    def shell_checkout(self, shell, command=None):
+        fields = {'shell': shell.ref}
+        if command:
+            fields['command_process'] = command.ref
+        return self.checkout(client_id(command.ref if command else shell.ref, command=bool(command)), **fields)
+
+    def test_shell_requires_separate_grant_and_valid_creation_identity(self):
+        shell, command, live = self.shell_fixture()
+        req = self.shell_checkout(shell)
+        self.assertEqual(self.call('checkout', **req)['code'], 'shell_not_authorized')
+        self.assertEqual(self.call('authorize_shell', shell=shell.ref, admin_token='bad')['code'], 'unauthorized_admin')
+        self.assertTrue(self.call('authorize_shell', shell=shell.ref, admin_token=self.store.admin)['ok'])
+        self.assertIn('lease_token', self.call('checkout', **req))
+        live[100] = Process(100, 'darwin:999:1', 1, os.getuid(), 'zsh', True)
+        status = self.call('status')
+        self.assertIsNone(status['owner'])
+        self.assertEqual(status['authorized_shells'], [])
+        self.assertEqual(self.call('checkout', **self.shell_checkout(live[100]))['code'], 'shell_not_authorized')
+
+    def test_shell_exit_drains_and_preserves_agent_fifo(self):
+        shell, command, live = self.shell_fixture()
+        self.call('authorize_shell', shell=shell.ref, admin_token=self.store.admin)
+        req = self.shell_checkout(shell)
+        lease = self.call('checkout', **req)['lease_token']
+        owner = dict(client_id=req['client_id'], lease_token=lease)
+        op = self.begin(owner, executor_pid=101)
+        self.assertTrue(op['ok'])
+        first, second = self.checkout('agent-one'), self.checkout('agent-two')
+        self.assertIn('ticket', self.call('checkout', **first))
+        self.assertIn('ticket', self.call('checkout', **second))
+        del live[100]
+        status = self.call('status')
+        self.assertTrue(status['draining'])
+        self.assertTrue(status['operation_unresolved'])
+        self.assertFalse(self.begin(owner, executor_pid=101)['ok'])
+        self.assertTrue(self.call('finish_operation', **owner, operation_token=op['operation_token'])['ok'])
+        self.assertIsNone(self.call('status')['owner'])
+        self.assertIn('ticket', self.call('checkout', **second))
+        self.assertIn('lease_token', self.call('checkout', **first))
+
+    def test_one_off_command_exit_and_dead_queue_cleanup(self):
+        shell, command, live = self.shell_fixture()
+        self.call('authorize_shell', shell=shell.ref, admin_token=self.store.admin)
+        req = self.shell_checkout(shell, command)
+        lease = self.call('checkout', **req)['lease_token']
+        owner = dict(client_id=req['client_id'], lease_token=lease)
+        self.assertFalse(self.begin(owner, executor_pid=102)['ok'])
+        op = self.begin(owner, executor_pid=101)
+        self.assertTrue(op['ok'])
+        del live[101]
+        self.assertTrue(self.call('status')['operation_unresolved'])
+        self.dead.add(101)
+        self.assertIsNone(self.call('status')['owner'])
+        live[101] = command
+        agent = self.owner()
+        req = self.shell_checkout(shell, command)
+        self.assertIn('ticket', self.call('checkout', **req))
+        del live[101]
+        self.assertEqual(self.call('status')['waiting'], [])
+        self.call('check_in', **agent)
+        self.assertIsNone(self.call('status')['owner'])
+
+    def test_shell_grants_revoke_expire_and_fail_closed_on_unknown_process(self):
+        shell, _, live = self.shell_fixture()
+        self.call('authorize_shell', shell=shell.ref, admin_token=self.store.admin)
+        req = self.shell_checkout(shell)
+        lease = self.call('checkout', **req)['lease_token']
+        owner = dict(client_id=req['client_id'], lease_token=lease)
+        def unknown(pid):
+            raise OSError('unknown')
+        self.broker.inspect = unknown
+        self.assertEqual(self.begin(owner)['code'], 'shell_not_authorized')
+        self.assertIsNotNone(self.call('status')['owner'])
+        self.broker.inspect = live.get
+        self.call('revoke', admin_token=self.store.admin)
+        self.call('authorize', admin_token=self.store.admin)
+        self.assertEqual(self.call('checkout', **self.shell_checkout(shell))['code'], 'shell_not_authorized')
+        self.call('authorize_shell', shell=shell.ref, admin_token=self.store.admin)
+        self.clock += 3600
+        self.assertFalse(self.call('status')['authorized'])
+        self.assertEqual(self.call('status')['authorized_shells'], [])
 
     def test_transaction_failure_rolls_back_admission_and_journal(self):
         owner = self.owner()
