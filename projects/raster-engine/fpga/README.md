@@ -12,7 +12,24 @@ font and scene. The firmware still looks up the font under its historical
 `Anana-Regular-v2.bin` storage name, irrespective of the selected font's source
 filename. Scene uploads use `rounded-scene.bin`. Both names are verified by
 readback. The host holds the shared Basys 3 lease throughout the operation.
-Uploads use a 180-second timeout; failed uploads retain the exported scene.
+Hardware operations have a 180-second budget (including cleanup); the host
+child has a 210-second timeout. Failed uploads retain the exported scene.
+
+Before starting the editor, register its fixed backend application identity from
+an ordinary operator terminal at the workspace root:
+
+```sh
+./fpga lease register-app raster-engine
+./fpga lease list-apps
+```
+
+The headless broker must be running and the operator must separately authorize
+lab access. The backend automatically checks out and checks in for each complete
+publication, without PGC or T3. The browser never receives a passkey. A busy or
+queued upload reports contention without touching hardware; retry manually only
+when the lab is available. A revoked registration must be explicitly registered
+again by the operator. Uncertain cleanup retains the broker interlock. See
+[registered application access](../../../tools/fpgatool/docs/applepie-lease.md#registered-local-applications).
 
 A compatible font layout uses the resident reload mailbox. A different layout
 requires an explicit confirmation in the editor before any asset writes. Configure

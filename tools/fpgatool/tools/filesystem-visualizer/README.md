@@ -40,6 +40,12 @@ origin and a loopback Host header. `POST /api/dump` starts a capture;
 `GET /api/dump/ID` returns its progress/state; `GET /api/dump/ID/image` returns
 the completed binary. The API accepts no file paths or shell commands.
 
+For hardware capture, first run `./fpga lease register-app flash-atlas` from an
+ordinary operator terminal at the workspace root and authorize the headless lab
+broker. Each capture takes one application checkout and releases it after the
+read-only mailbox transaction. Busy, revoked and unresolved access is reported
+in the capture status; no browser credentials or T3/PGC session are needed.
+
 For file-only viewing, the previous static-server command still works:
 `python3 -m http.server 8765 --bind 127.0.0.1 --directory tools/filesystem-visualizer`.
 Read flash reports that the backend is required when using a static server.

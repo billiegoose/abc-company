@@ -813,6 +813,9 @@ def parser() -> argparse.ArgumentParser:
         ('cancel', 'Cancel a queued checkout request.'),
     ):
         actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+    for action in ('register-app', 'revoke-app'):
+        actions.add_parser(action, help='Explicitly manage a local application credential.', allow_abbrev=False).add_argument('name')
+    actions.add_parser('list-apps', help='List registered and revoked applications (no credentials).', allow_abbrev=False)
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
 
     doctor = command('doctor', 'Check the toolchain, board, and selected design source.')

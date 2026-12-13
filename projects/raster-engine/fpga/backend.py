@@ -26,7 +26,7 @@ def run_programmer(command):
     child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, start_new_session=True)
     try:
-        stdout, stderr = child.communicate(timeout=180)
+        stdout, stderr = child.communicate(timeout=210)
     except subprocess.TimeoutExpired:
         os.killpg(child.pid, signal.SIGTERM)
         try:
@@ -67,7 +67,7 @@ def program(scene, directory=OUTPUT, *, version=PRODUCTION_VERSION, allow_cold=F
     except FileNotFoundError:
         return dict(**result, ok=False, error='fpgatool host environment is unavailable; run ./setup')
     except subprocess.TimeoutExpired:
-        return dict(**result, ok=False, error='FPGA upload timed out after 180 seconds; inspect board and flash before retrying')
+        return dict(**result, ok=False, error='FPGA upload timed out; inspect broker, board and flash recovery state before retrying')
     try:
         outcome = json.loads(completed.stdout)
     except ValueError:

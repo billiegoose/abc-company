@@ -9,13 +9,15 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{
 async function python(action,scene,allowColdRestart=false){
   const child=Bun.spawn([process.env.RASTER_PYTHON||'python3','fpga/backend.py',action],{
     cwd:new URL('../',import.meta.url).pathname,
+    // The server chooses the application identity; no browser input is a credential.
+    env:action==='program'?{...process.env,ANANA_LAB_APPLICATION:'raster-engine'}:process.env,
     stdin:Buffer.from(JSON.stringify({scene,allowColdRestart})),stdout:'pipe',stderr:'pipe'
   });
-  const [stdout,stderr,code]=await Promise.all([
+  const [stdout,,code]=await Promise.all([
     new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited
   ]);
   try{return JSON.parse(stdout);}
-  catch{throw Error(stderr.trim()||`Python RDC2 compiler exited with status ${code}`);}
+  catch{throw Error(`Python RDC2 compiler exited with status ${code}`);}
 }
 
 export function createFpgaApi({runPython=python}={}){
@@ -60,7 +62,9 @@ export function createFpgaApi({runPython=python}={}){
       }
       const result=await runPython(action,compiled,allowColdRestart);
       if(result.filename)result.downloadUrl='/api/fpga/files/'+encodeURIComponent(result.filename);
-      return json(result,result.ok?200:(result.path?502:400));
+      const denied=['unauthorized','app_unknown','app_revoked','app_credential_unavailable','app_credential_invalid','app_process_invalid'];
+      const busy=['app_queued','operation_unresolved','operation_in_progress','lease_yielding'];
+      return json(result,result.ok?200:denied.includes(result.code)?403:busy.includes(result.code)?409:(result.path?502:400));
     }catch(error){return json({error:error.message},400);}
     finally{if(locked)programming=false;}
   };

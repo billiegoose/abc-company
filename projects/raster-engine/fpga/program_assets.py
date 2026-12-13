@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fpga.workspace import resolve_tool_root
 sys.path.insert(0, str(resolve_tool_root()))
-from applepie import guarded, run_hardware
+from applepie import Denied, guarded, run_hardware
+from application_client import denial_message
 from fpgatool import board_config, openfpgaloader_command, FPGAToolError
 from programming.live_flash import Mailbox, flash_grant, release_flash
 from programming.mini_filesystem import MiniFileSystem, JtagSpiFlash, TYPE_NAMES, content_id
@@ -235,6 +236,8 @@ def main():
         validate_pair(scene, font)
         result = publish(scene, font, allow_cold=args.allow_cold_restart,
                          recovery=Path.home()/'.yardmaster/resources/abc-company/raster-font-recovery.json')
+    except Denied as exc:
+        result = dict(ok=False, code=exc.code, error=denial_message(exc, 'raster-engine'))
     except Exception as exc:
         result = dict(ok=False, error=str(exc))
     print(json.dumps(result))
