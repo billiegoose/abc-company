@@ -242,3 +242,55 @@ Existing programmer deadlines, child cleanup, UART and USB closure, and flash
 idle checks remain in place during ordinary execution. Expiry releases
 ownership; it does not establish that independently surviving child processes
 or hardware activity have stopped, or authorize persistent modifications.
+
+## Durable programming history
+
+Run `./fpga lease history` without a checkout, T3 identity, or APPLEPIE. It
+returns the latest 100 events, newest first, from the same durable SQLite
+journal as the headless broker's `history` command. The database retains older
+events; this inspection command is a bounded recent-history view.
+
+A `board_activity` event has a UTC timestamp, board and resource, authoritative
+lease client identity (including validated optional T3 metadata), public
+operation and activity UUIDs, unique event UUID, activity kind, destination,
+filename, optional source basename and SHA-256, outcome, and evidence label.
+Each activity has an `attempted` event before mutation and a terminal event
+(`successful`, `failed`, `uncertain`, or `no_op`). Only successful events with
+the appropriate evidence count as verified programming. An unsuccessful event
+does not imply that the previous SRAM or flash contents are intact.
+
+| Activity | Success evidence |
+| --- | --- |
+| `configuration_sram` | Programmer exits successfully and reports unambiguous ISC_DONE and DONE flags |
+| `configuration_flash` | Explicit programmer verification finishes readback without reported errors |
+| `raw_flash` | Programmer readback or qualification's independent full-array comparison |
+| `file_upload` | Verified blob and committed MFS record (`content_commit`), or verified existing blob and new index record (`index_commit`) |
+| `filesystem_format` | Entire formatted index sector matches expected header and erased bytes |
+| `runtime_activation` | Runtime acknowledges the expected reload generation or qualified cold boot ready state |
+
+File events use the stored logical name rather than the local source filename.
+An unchanged file is `no_op` with `already_current`, not another verified write.
+Alias creation and legacy registration are index-only commits. Publication and
+activation are separate: a committed font or scene remains recorded if its
+subsequent reload or cold boot fails. Qualification's explicit temporary bridge
+loads and scratch save/restoration are recorded separately. An implicit bridge
+inside openFPGALoader's flash command is part of that flash operation, not an
+independently verified SRAM artifact. Direct reset commands do not by themselves
+prove a new upload or configuration load.
+
+Maintained programming paths: `load`, `run`, `program`, live and non-live
+`program-data`, `program-file`, legacy MFS registration, Raster coordinated
+font/scene publication, Asgard runners/deployment, and physical qualification
+(including the independent flash-write bridge). Read-only inspection, simulation,
+planning overlays and compilation do not emit programming activities.
+
+Lost replies retry the same request and activity ID, not the hardware mutation.
+An interrupted or abandoned attempt is marked uncertain when the broker
+reconciles expiry, restart, or operation finish. A missing journal admission
+prevents the hardware action. An ambiguous journal completion retains the
+existing recovery interlock, while hardware cleanup still runs. Do not interpret
+`finish_operation` as verification. The journal is cooperative, not USB bus
+surveillance: uninstrumented third-party programmers and autonomous firmware
+outside a reviewed host workflow are not automatically observed. The broker does
+not receive asset contents, arbitrary command lines, source paths, or credentials
+in activity events. Journal reporting does not replace flash authorization.

@@ -71,7 +71,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.log = self.home / 'mock-hardware.log'
         mock_bin = self.home / 'bin'; mock_bin.mkdir()
         loader = mock_bin / 'openFPGALoader'
-        loader.write_text('#!/bin/sh\nset -eu\nprintf "loader %s\\n" "$*" >> "$HOME/mock-hardware.log"\ncase "$*" in\n  "--board basys3 --detect") echo "IDCODE 0x362d093";;\n  "--board basys3 --bitstream "*) test -f "$HOME/.yardmaster/resources/abc-company/raster-font-recovery.json"; test "$(cat "$HOME/mock-mode")" != cold-failure || exit 1; printf 65537 > "$HOME/mock-mailbox.json";;\n  *) exit 99;;\nesac\n')
+        loader.write_text('#!/bin/sh\nset -eu\nprintf "loader %s\\n" "$*" >> "$HOME/mock-hardware.log"\ncase "$*" in\n  "--board basys3 --detect") echo "IDCODE 0x362d093";;\n  "--board basys3 --bitstream "*) test -f "$HOME/.yardmaster/resources/abc-company/raster-font-recovery.json"; test "$(cat "$HOME/mock-mode")" != cold-failure || exit 1; echo "ir: 1 isc_done 1 isc_ena 0 init 1 done 1"; printf 65537 > "$HOME/mock-mailbox.json";;\n  *) exit 99;;\nesac\n')
         loader.chmod(0o700)
         self.env['PATH'] = str(mock_bin) + os.pathsep + self.env['PATH']
         bitstream = self.home / 'runtime.bit'; bitstream.write_bytes(b'mock qualified runtime')
@@ -152,6 +152,7 @@ class ApplicationHTTPTests(unittest.TestCase):
                 self.assert_released()
                 self.assertEqual(self.hardware_log(), '')
         self.assertFalse(self.recovery.exists())
+        self.assertEqual(self.activity_rows(), [])
 
     def assert_released(self):
         status = self.broker_call('status')
@@ -169,6 +170,9 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(latest(fs, FILENAME, 'scene'), Path(outcome['path']).read_bytes())
         self.assertEqual(latest(fs, FONT_FILENAME, 'font'), (self.project / 'fonts' / font).read_bytes())
 
+    def activity_rows(self):
+        return [e for e in reversed(self.broker_call('history')['events']) if e['event'] == 'board_activity']
+
     def test_hot_cold_and_failed_cold_recovery(self):
         status, data = self.upload()
         self.assertEqual(status, 200, data); self.assertTrue(data['ok']); self.assertFalse(data['coldRestart'])
@@ -182,6 +186,15 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.mode.write_text('cold-failure')
         status, data = self.upload(font, cold=True)
         self.assertNotEqual(status, 200, data); self.assertTrue(self.recovery.exists()); self.assert_released()
+        rows = self.activity_rows()
+        failed_load = next(e for e in reversed(rows) if e['kind'] == 'configuration_sram' and e['outcome'] != 'attempted')
+        self.assertIn(failed_load['outcome'], ('failed', 'uncertain'))
+        committed = [e for e in rows if e['operation_id'] == failed_load['operation_id'] and e['kind'] == 'file_upload' and e['outcome'] == 'successful']
+        # The text-free scene is byte-identical across font layouts.
+        self.assertEqual({e['filename'] for e in committed}, {FONT_FILENAME})
+        self.assertTrue(any(e['operation_id'] == failed_load['operation_id'] and e['filename'] == FILENAME and e['outcome'] == 'no_op' for e in rows))
+        self.assertTrue(all(e['destination'] == 'Flash' and e['client']['client_id'].startswith('app:raster-engine:') for e in committed))
+        self.assertNotIn(self.key, json.dumps(rows))
         count = self.hardware_log().count('loader --board basys3 --bitstream')
         self.mode.write_text('normal')
         status, data = self.upload(font)
@@ -190,6 +203,11 @@ class ApplicationHTTPTests(unittest.TestCase):
         status, data = self.upload(font, cold=True)
         self.assertEqual(status, 200, data); self.assertTrue(data['coldRestart']); self.assertFalse(self.recovery.exists())
         self.assert_pair(data, font); self.assert_released()
+        rows = self.activity_rows()
+        activated = next(e for e in reversed(rows) if e['kind'] == 'runtime_activation' and e['outcome'] == 'successful')
+        self.assertEqual(activated['evidence'], 'boot_ready')
+        self.assertEqual({e['filename'] for e in rows if e['operation_id'] == activated['operation_id'] and e['outcome'] == 'no_op'}, {FONT_FILENAME, FILENAME})
+        self.assertFalse(any(e['operation_id'] == activated['operation_id'] and e['kind'] == 'file_upload' and e['outcome'] == 'successful' for e in rows))
         self.assertNotIn(self.key, json.dumps(self.broker_call('history')))
 
     def test_busy_denied_revoked_and_definite_failure(self):

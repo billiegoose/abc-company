@@ -90,6 +90,12 @@ class PublicationTests(unittest.TestCase):
     def setUp(self):
         self.fake_admission = patch('applepie.operation', return_value=nullcontext())
         self.fake_admission.start()
+        self.fake_activity = patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None))
+        self.fake_activity.start()
+        self.addCleanup(self.fake_activity.stop)
+        self.fake_raster_activity = patch('fpga.program_assets.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None))
+        self.fake_raster_activity.start()
+        self.addCleanup(self.fake_raster_activity.stop)
         self.addCleanup(self.fake_admission.stop)
         self.flash = MemoryFlash()
         self.fs = MiniFileSystem(self.flash,start=0x240000,end=0x400000,sector_size=0x10000,legacy_start=0x220000)
@@ -105,6 +111,8 @@ class PublicationTests(unittest.TestCase):
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.marker = Path(self.directory.name)/'recovery.json'
+        self.bitstream = self.marker.with_name('qualified.bit')
+        self.bitstream.write_bytes(b'fixture')
 
     def loader(self, command, **kwargs):
         self.loads.append(command)
@@ -112,10 +120,10 @@ class PublicationTests(unittest.TestCase):
             assert self.marker.exists(), 'recovery marker must survive every volatile load'
             self.mailbox = FakeMailbox(boot=self.boot_results.pop(0) if self.boot_results else (1 << 16) | READY)
             self.restarts.append(self.mailbox)
-        return SimpleNamespace(stdout='IDCODE 0x362d093', stderr='')
+        return SimpleNamespace(stdout='ir: 1 isc_done 1 isc_ena 0 init 1 done 1' if command == ['volatile-load'] else 'IDCODE 0x362d093', stderr='')
 
     def publish(self, pair, *, mailbox_factory=None, **kwargs):
-        with patch('fpga.program_assets.verified_bitstream',return_value=Path('/qualified.bit')), patch('fpga.program_assets.openfpgaloader_command',return_value=['volatile-load']):
+        with patch('fpga.program_assets.verified_bitstream',return_value=self.bitstream), patch('fpga.program_assets.openfpgaloader_command',return_value=['volatile-load']):
             return publish(*pair,mailbox_factory=mailbox_factory or (lambda: self.mailbox), loader=self.loader,
                            flash_factory=lambda _:self.flash,recovery=self.marker,**kwargs)
 
@@ -188,6 +196,8 @@ class PublicationTests(unittest.TestCase):
 
     def test_absent_bridge_recovery_finishes_real_admission(self):
         self.fake_admission.stop()
+        self.fake_activity.stop()
+        self.fake_raster_activity.stop()
         self.marker.write_text('{}')
         self.mailbox = FakeMailbox(absent=True)
         events = []
@@ -202,7 +212,8 @@ class PublicationTests(unittest.TestCase):
             events.append(command)
             return {'operation_token': str(uuid4())}
 
-        with (patch('applepie.checkout_for_operation', return_value=nullcontext('raster-test')),
+        with (patch('applepie.agent_session', return_value='raster-test'),
+              patch('applepie.checkout_for_operation', return_value=nullcontext('raster-test')),
               patch('applepie.session_id', return_value='raster-test'),
               patch('applepie.Path.home', return_value=Path(self.directory.name)),
               patch('applepie.credentials', return_value=nullcontext(
@@ -210,7 +221,9 @@ class PublicationTests(unittest.TestCase):
               patch('applepie.request', side_effect=broker)):
             self.assertEqual(self.publish(self.new, allow_cold=True, mailbox_factory=connection),
                              dict(ok=True, coldRestart=True))
-        self.assertEqual(events, ['begin_operation', 'closed', 'closed', 'finish_operation'])
+        self.assertEqual([e for e in events if e not in ('begin_activity', 'end_activity')], ['begin_operation', 'closed', 'closed', 'finish_operation'])
+        self.assertEqual(events.count('begin_activity'), 5)
+        self.assertEqual(events.count('end_activity'), 5)
         self.assertFalse(self.marker.exists())
         self.assertFalse(list(Path(self.directory.name).rglob('basys3.lock')))
 

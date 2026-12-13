@@ -138,7 +138,7 @@ def request(session, command, *, timeout=5, **fields):
         if 'pid' in fields:
             fields['executor_pid'] = fields.pop('pid')
         payload_fields = dict(version=1, command=command, **fields)
-        if command not in ('status', 'authorize_shell', 'register_app', 'list_apps', 'revoke_app'):
+        if command not in ('status', 'history', 'authorize_shell', 'register_app', 'list_apps', 'revoke_app'):
             payload_fields['client_id'] = session
     payload = json.dumps(payload_fields, ensure_ascii=False).encode() + b'\n'
     if len(payload) > (4096 if camera else 8192):
@@ -185,7 +185,7 @@ def request(session, command, *, timeout=5, **fields):
                  'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
                  'camera_disconnected', 'capture_busy', 'capture_failed', 'shell_not_authorized', 'unauthorized_admin',
                  'app_unknown', 'app_revoked', 'app_credential_invalid', 'app_process_invalid',
-                 'app_already_registered', 'app_key_revoked', 'app_queued')
+                 'app_already_registered', 'app_key_revoked', 'app_queued', 'activity_conflict', 'activity_unknown')
         raise Denied(code if code in known else 'request_rejected')
     if command == 'status':
         waiting = response.get('waiting')
@@ -338,6 +338,9 @@ def authorize_terminal(shell):
 
 
 def lease_command(args):
+    if args.action == 'history':
+        print(json.dumps(request(None, 'history'), indent=2))
+        return
     if args.action in ('register-app', 'list-apps', 'revoke-app'):
         from application_client import administer
         return administer(args.action, getattr(args, 'name', None))
@@ -794,11 +797,13 @@ def operation(budget=180, *, root=None, owner=None):
         class Active:
             deadline = start + budget
             uncertain = False
+            journal_failed = False
             flash_write_pending = False
             uart_handles = 0
             usb_handles = 0
 
         active = Active()
+        active.activity_credentials = (session, lease, operation_token)
         context = _ACTIVE.set(active)
         try:
             body_failed = False
@@ -809,10 +814,11 @@ def operation(budget=180, *, root=None, owner=None):
                 body_failed = True
                 raise
             finally:
-                if (active.uncertain or active.flash_write_pending or
+                if (active.uncertain or active.journal_failed or active.flash_write_pending or
                         active.uart_handles or active.usb_handles):
                     if not body_failed:
-                        raise LeaseError('FPGA cleanup could not be confirmed')
+                        raise LeaseError('FPGA activity journal could not be confirmed' if active.journal_failed else
+                                         'FPGA cleanup could not be confirmed')
                 else:
                     try:
                         request(session, 'finish_operation', lease_token=lease,

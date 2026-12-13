@@ -212,11 +212,14 @@ def program_live_data(binary, program, *, reload=False, reload_timeout=3,
                 raise failure
             set_flash_write_pending(False)
             if reload:
-                mailbox.send(RELOAD)
-                expected = (generation + 1) & 0xffff
-                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                             and s >> 16 == expected,
-                             'device did not acknowledge reload completion',
-                             fail_on_error=True, timeout=reload_timeout)
+                from programming.activity import activity, artifact
+                with activity('runtime_activation', **artifact(binary)) as complete:
+                    mailbox.send(RELOAD)
+                    expected = (generation + 1) & 0xffff
+                    mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                                 and s >> 16 == expected,
+                                 'device did not acknowledge reload completion',
+                                 fail_on_error=True, timeout=reload_timeout)
+                    complete('generation_ack')
             else:
                 release_flash(mailbox)

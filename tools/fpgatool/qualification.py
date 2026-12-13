@@ -101,7 +101,8 @@ def qualification_scope(tool, recipe):
     paths = [*scope(workspace, recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
              tool.ROOT/'flash_qualification.py', tool.ROOT/'flash_write_runner.py',
-             tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py',
+             tool.ROOT/'programming/activity.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
@@ -559,7 +560,7 @@ def qualify_flash_write(tool, record, recipe, data, bit, serial, uart_port, *,
             atomic_json(record, data)
             started = True
             evidence = execute(transport, directory, recipe.id, artifact['sha256'], serial, uart_port,
-                               quad=quad, authorization=authorization)
+                               quad=quad, authorization=authorization, journal=True)
             data['physical']['load'].update(status='passed', device=evidence['load'], serial=serial)
             atomic_json(directory/'result.json', evidence)
             update_observation(data, 'scratch-persistence', 'passed', json.dumps(evidence, sort_keys=True))

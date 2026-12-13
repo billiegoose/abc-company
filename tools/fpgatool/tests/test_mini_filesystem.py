@@ -329,8 +329,34 @@ class MiniFilesystemTests(unittest.TestCase):
                 self.assertEqual(upload.call_args.kwargs['name'], 'new.txt')
                 self.assertTrue(upload.call_args.kwargs['format_filesystem'])
 
+    def test_journal_content_alias_noop_and_partial_failure(self):
+        from contextlib import contextmanager
+        records = []
+        @contextmanager
+        def activity(kind, **details):
+            records.append((kind, details, 'attempted'))
+            try:
+                yield lambda evidence, outcome='successful': records.append((kind, details, outcome, evidence))
+            except BaseException:
+                records.append((kind, details, 'uncertain'))
+                raise
+        self.fs.journal = True
+        with patch('programming.activity.activity', side_effect=activity):
+            self.fs.add(b'hello', 'logical.txt', 1, source=Path('/private/original.txt'))
+            self.fs.add(b'hello', 'alias.txt', 1)
+            self.fs.add(b'hello', 'logical.txt', 1)
+            with patch.object(self.flash, 'program', side_effect=RuntimeError('partial')):
+                with self.assertRaisesRegex(RuntimeError, 'partial'):
+                    self.fs.add(b'changed', 'logical.txt', 1)
+        self.assertEqual([r[2] for r in records], ['attempted','successful','attempted','successful','attempted','no_op','attempted','uncertain'])
+        self.assertEqual([r[3] for r in records if len(r)==4], ['content_commit','index_commit','already_current'])
+        self.assertEqual(records[0][1]['filename'], 'logical.txt')
+        self.assertEqual(records[0][1]['source_basename'], 'original.txt')
+        self.assertNotIn('/private', str(records))
+
     def test_live_upload_reload_noop_release_and_failure_cleanup(self):
         from programming.mini_filesystem import program_live_file
+        from contextlib import nullcontext
         from examples.hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY
 
         class FakeMailbox:
@@ -365,7 +391,8 @@ class MiniFilesystemTests(unittest.TestCase):
             source = Path(temp) / 'hello.txt'
             source.write_bytes(b'hello')
             with patch('programming.live_flash.Mailbox', return_value=mailbox), \
-                 patch('programming.mini_filesystem.JtagSpiFlash', return_value=self.flash):
+                 patch('programming.mini_filesystem.JtagSpiFlash', return_value=self.flash), \
+                 patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None)):
                 first, changed = program_live_file(source, board=board,
                                                    name='hello.txt', object_type=1)
                 self.assertTrue(changed)

@@ -405,7 +405,7 @@ def openfpgaloader_command(board: dict, bitstream: Path, *, persistent: bool) ->
     exe = require_tool("openFPGALoader")
     cmd = [exe, "--board", programmer["board"]]
     if persistent:
-        cmd.append("-f")
+        cmd.extend(["-f", "--verify"])
     cmd += ["--bitstream", str(bitstream)]
     return cmd
 
@@ -417,6 +417,7 @@ def require_bitstream(path: str | Path) -> Path:
     return bitstream
 
 
+@guarded()
 def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = None) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
@@ -427,12 +428,16 @@ def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = Non
         command = openfpgaloader_command(board, bitstream, persistent=False)
         if serial:
             command += ['--ftdi-serial', serial]
-        run_programmer(command, log_path=load_log)
+        from programming.activity import activity, artifact, finish_configuration
+        with activity('configuration_sram', **artifact(bitstream)) as complete:
+            run_programmer(command, log_path=load_log)
+            finish_configuration(complete, load_log.read_text(errors='replace'))
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"load failed; see {load_log}") from exc
     print(f"✓ Loaded {board['name']}")
 
 
+@guarded()
 def program_bitstream(board_name: str, bitstream: Path) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
@@ -440,7 +445,11 @@ def program_bitstream(board_name: str, bitstream: Path) -> None:
     program_log = bitstream.parent / "program.log"
     print(f"Programming {board['name']} flash (persistent)...")
     try:
-        run_programmer(openfpgaloader_command(board, bitstream, persistent=True), log_path=program_log)
+        from programming.activity import activity, artifact, finish_configuration
+        command = openfpgaloader_command(board, bitstream, persistent=True)
+        with activity('configuration_flash', **artifact(bitstream)) as complete:
+            run_programmer(command, log_path=program_log)
+            finish_configuration(complete, program_log.read_text(errors='replace'), persistent=True)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"programming failed; see {program_log}") from exc
     print(f"✓ Programmed {board['name']} flash")
@@ -452,6 +461,14 @@ def cmd_load(args: argparse.Namespace) -> None:
 
 def cmd_program(args: argparse.Namespace) -> None:
     program_bitstream(args.board, require_bitstream(args.source))
+
+
+@guarded()
+def program_raw_data(binary, command, *, log_path, on_start=None):
+    from programming.activity import activity, artifact
+    with activity('raw_flash', **artifact(binary)) as complete:
+        run_data_programmer(command, log_path=log_path, on_start=on_start)
+        complete('programmer_readback')
 
 
 def cmd_program_data(args: argparse.Namespace) -> None:
@@ -483,12 +500,12 @@ def cmd_program_data(args: argparse.Namespace) -> None:
         if live:
             from programming.live_flash import program_live_data
             serial = args.ftdi_serial
-            program_live_data(binary, lambda relay: run_data_programmer(openfpgaloader_data_command(
+            program_live_data(binary, lambda relay: program_raw_data(binary, openfpgaloader_data_command(
                 board, binary, offset, live=True, xvc_port=relay.port), log_path=log,
                 on_start=relay.expect_programmer), serial=serial,
                 reload=reload, reload_timeout=getattr(args, 'reload_timeout', 3))
         else:
-            run_data_programmer(openfpgaloader_data_command(board, binary, offset,
+            program_raw_data(binary, openfpgaloader_data_command(board, binary, offset,
                 serial=getattr(args, "ftdi_serial", None)), log_path=log)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"data programming failed; see {log}") from exc
@@ -809,6 +826,7 @@ def parser() -> argparse.ArgumentParser:
     for action, summary in (
         ('authorize-shell', 'Explicitly authorize this terminal for interactive FPGA commands.'),
         ('status', 'Show this session’s board access and queue status.'),
+        ('history', 'Show the durable lab activity journal without a checkout.'),
         ('check-in', 'Release the current session’s board lease.'),
         ('cancel', 'Cancel a queued checkout request.'),
     ):
