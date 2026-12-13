@@ -139,7 +139,7 @@ class VivadoIdentityTests(unittest.TestCase):
 
             with (patch('pathlib.Path.home', return_value=home),
                   patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(receipt)]),
-                  patch('storage_policy.build_reservation', return_value=reservation),
+                  patch('build_guard.build_guard', return_value=nullcontext(reservation)),
                   patch('vivado_identity.verify_machine_connection') as guard,
                   patch('vivado_backend.podman_storage', return_value=()),
                   patch('vivado_backend.VivadoContainer', return_value=guest),
@@ -161,7 +161,7 @@ class VivadoIdentityTests(unittest.TestCase):
             reservation = Mock(lock_scratch=Mock(return_value=nullcontext()))
             with (patch('pathlib.Path.home', return_value=home),
                   patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(path)]),
-                  patch('storage_policy.build_reservation', return_value=reservation),
+                  patch('build_guard.build_guard', return_value=nullcontext(reservation)),
                   patch.dict('os.environ', {'CONTAINER_CONNECTION': 'other'}, clear=True),
                   patch('vivado_backend.podman_storage') as storage):
                 with self.assertRaisesRegex(ValueError, 'override'):
