@@ -38,6 +38,7 @@ final class LabModel: ObservableObject {
     private var deviceObservers: [NSObjectProtocol] = []
 
     private let preview: Bool
+    var isPreview: Bool { preview }
 
     init(preview: Bool = false) {
         self.preview = preview

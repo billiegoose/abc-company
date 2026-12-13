@@ -133,7 +133,11 @@ authorization, broker state or hardware credentials.
 ## Registered local applications
 
 For noninteractive hardware services, an operator registers a distinct application
-from a foreground Bash/Zsh terminal (not an agent or a web request):
+using **Applications** in the native APPLEPIE checkout bar. Enter its ID and
+confirm registration, or select a registered identity and confirm revocation.
+The native interface works without Camera permission or a terminal. IDs use
+1–48 lowercase ASCII letters, digits or hyphens, starting with a letter.
+Alternatively, use a foreground Bash/Zsh terminal (not an agent or a web request):
 
 ```sh
 ./fpga lease register-app raster-engine
@@ -142,7 +146,8 @@ from a foreground Bash/Zsh terminal (not an agent or a web request):
 ./fpga lease revoke-app raster-engine
 ```
 
-Registration and revocation require typed confirmation. Registration generates a
+Registration and revocation require explicit confirmation (a native dialog or
+typed CLI confirmation). Both paths share the same credential files and lock. Registration generates a
 256-bit random passkey, never prints it, and stores it in a mode-0600 file under
 `fpga-applications` in APPLEPIE's private application-data directory
 (`~/Library/Application Support/APPLEPIE` on macOS, `~/.local/state/anana-applepie`

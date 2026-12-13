@@ -49,6 +49,32 @@ On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and captur
 
 <a href="https://www.flaticon.com/free-icons/pie" title="pie icons">Pie icons created by Magnific - Flaticon</a>
 
+## Registered applications
+
+Open **Applications** in the checkout bar. Enter an application ID (for example,
+`raster-engine` or `flash-atlas`) and press **Register…**, then confirm. The
+list shows registered and revoked identities and whether a structurally valid
+private local credential is present; presence does not verify its broker digest.
+Use **Refresh** after changes made in an ordinary operator terminal. **Revoke…**
+requires confirmation and prevents new admissions while admitted work drains.
+Registration is independent of **Authorize Checkout** and never opens cameras,
+checks out a lease or programs the FPGA. Camera permission is not required.
+
+The native interface and `./fpga lease register-app`, `list-apps` and `revoke-app`
+share the same private credential files, administration lock and broker authority.
+An active missing, damaged or mismatched credential requires explicit revocation
+before registration again. If local cleanup fails after revocation, use **Retry
+cleanup…** after correcting the storage problem. For uncertain replies, refresh
+and repeat the confirmed action. No credential value is displayed or sent to a
+browser or camera client. See the [application access contract](../../tools/fpgatool/docs/applepie-lease.md#registered-local-applications).
+
+Offline UI preview: `swift run ApplePie --ui-preview --applications` (synthetic
+registrations, no real credentials or broker access).
+
+Run `python3 scripts/test-applications.py` for isolated native/CLI registration,
+revocation and failure checks. It uses disposable broker and credential directories
+without accessing hardware, and works without the Swift Testing module.
+
 ## Complete lab activity
 
 See the [consolidated operator guide and compatibility audit](../../docs/engineering/lab-broker-migration-closeout.md). Run `python3 scripts/test-history.py` for the isolated native history regression; run `swift run ApplePie --ui-preview` for offline mock activity (add `--history-warning` to see the unavailable-history state). Neither opens production hardware.

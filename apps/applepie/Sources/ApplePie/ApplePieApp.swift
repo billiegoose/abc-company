@@ -45,6 +45,7 @@ struct Workbench: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var showConnection = false
+    @State private var showApplications = CommandLine.arguments.contains("--ui-preview") && CommandLine.arguments.contains("--applications")
 
     var body: some View {
         windowGlass
@@ -72,7 +73,7 @@ struct Workbench: View {
     private var content: some View {
         VStack(spacing: 0) {
             if lab.cameraAuthorization != .authorized { PermissionBanner(lab: lab) }
-            LeaseBar(lab: lab)
+            LeaseBar(lab: lab, showApplications: $showApplications)
             separator
             HSplitView {
                 VStack(spacing: 12) {
@@ -111,6 +112,7 @@ struct Workbench: View {
             .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
         }
         .controlSize(.large)
+        .sheet(isPresented: $showApplications) { ApplicationsPanel(preview: lab.isPreview) }
     }
 
     private var separatorColor: Color {
@@ -271,6 +273,7 @@ private struct InstrumentPanel: View {
 
 private struct LeaseBar: View {
     @ObservedObject var lab: LabModel
+    @Binding var showApplications: Bool
     @State private var showDetails = false
 
     var body: some View {
@@ -286,6 +289,8 @@ private struct LeaseBar: View {
                 }
             }
             Spacer()
+            Button("Applications", systemImage: "app.badge.checkmark") { showApplications = true }
+                .help("Manage registered local application identities")
             if let status = lab.leaseStatus {
                 if !status.waiters.isEmpty {
                     Text("\(status.waiters.count) waiting").font(.caption).foregroundStyle(.secondary)
