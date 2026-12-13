@@ -22,7 +22,7 @@ import tomllib
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
-from applepie import LeaseError, guarded, lease_command, operation, operator_command, run_hardware
+from applepie import LeaseError, capture_command, guarded, lease_command, operation, operator_command, run_hardware
 
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / ".fpgatool"
@@ -805,7 +805,7 @@ def parser() -> argparse.ArgumentParser:
     checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
     checkout.add_argument('--thread-id', help='actual T3 thread ID (optional for non-T3 clients)')
     checkout.add_argument('--shell', action='store_true', help='retain a checkout for this authorized terminal shell')
-    checkout.add_argument('--display-name', help='client or thread name displayed to the operator')
+    checkout.add_argument('--display-name', help='client or thread name (native Codex defaults to its T3 identity)')
     for action, summary in (
         ('authorize-shell', 'Explicitly authorize this terminal for interactive FPGA commands.'),
         ('status', 'Show this session’s board access and queue status.'),
@@ -813,6 +813,8 @@ def parser() -> argparse.ArgumentParser:
         ('cancel', 'Cancel a queued checkout request.'),
     ):
         actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+    capture = command('capture', 'Capture an authorized board or monitor JPEG under the current lab lease.')
+    capture.add_argument('camera', choices=('board', 'monitor'))
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
 
     doctor = command('doctor', 'Check the toolchain, board, and selected design source.')
@@ -828,8 +830,8 @@ def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> No
     if args.command == 'lease' and args.action == 'checkout':
         if args.shell and (args.thread_id is not None or args.display_name is not None):
             p.error('--shell cannot be combined with agent identity options')
-        if not args.shell and not args.display_name:
-            p.error('checkout requires --shell or --display-name')
+        # Agent checkout validates its name after identity resolution; a
+        # verified T3 thread supplies its own default display name.
     if args.command in ('build', 'build-prod'):
         if args.command == 'build' and args.source and args.source.startswith('.#'):
             from nix_developer import validate_installable
@@ -899,9 +901,12 @@ def main() -> int:
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])
-    if args.command == 'lease':
+    if args.command in ('lease', 'capture'):
         try:
-            lease_command(args)
+            if args.command == 'capture':
+                capture_command(args.camera)
+            else:
+                lease_command(args)
             return 0
         except LeaseError as exc:
             print(f'fpgatool: {exc}', file=sys.stderr)

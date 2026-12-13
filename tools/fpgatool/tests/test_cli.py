@@ -28,11 +28,27 @@ class CommandLineTests(unittest.TestCase):
             self.parse(*argv)
         self.assertEqual(error.exception.code, 2)
 
+    def test_checkout_dispatch_allows_verified_native_default_name(self):
+        with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout']), \
+             patch.object(fpgatool, 'lease_command') as checkout:
+            self.assertEqual(fpgatool.main(), 0)
+            args = checkout.call_args.args[0]
+            self.assertIsNone(args.display_name)
+            self.assertIsNone(args.thread_id)
+            self.assertFalse(args.shell)
+        for option in ('--thread-id', '--display-name'):
+            with patch.object(sys, 'argv', ['fpga', 'lease', 'checkout', '--shell', option, 'fixture']), \
+                 patch.object(fpgatool, 'lease_command') as checkout, \
+                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                fpgatool.main()
+            self.assertEqual(error.exception.code, 2)
+            checkout.assert_not_called()
+
     def test_root_lists_all_commands_without_command_options(self):
         help_text = self.help()
         for name in ('test', 'build', 'sim', 'targets', 'describe', 'run', 'load',
                      'program', 'program-data', 'program-file', 'qualify',
-                     'qualify-physical', 'qualify-observe', 'lease', 'storage', 'doctor', 'shell'):
+                     'qualify-physical', 'qualify-observe', 'lease', 'capture', 'storage', 'doctor', 'shell'):
             with self.subTest(command=name):
                 self.assertRegex(help_text, rf'(?m)^\s+{name}\s+\S')
                 self.assertIn(f'usage: fpga {name}', self.help(name))
@@ -75,7 +91,7 @@ class CommandLineTests(unittest.TestCase):
             ('program-file', 'a.txt', '--offset', '0x230000'),
             ('run', '--target', 'blink'),
             ('qualify-physical', '--record', 'record.json'),
-            ('lease', 'checkout', '--thread-id', 'thread'), ('lease', 'status', '--thread-id', 'thread'),
+            ('capture', 'invalid-camera'), ('lease', 'status', '--thread-id', 'thread'),
             ('storage', 'plan'), ('storage', 'guest', '--capacity-owner-sha256', 'owner', '--pressure'),
             ('storage', 'admit', '--capacity-owner-sha256', 'owner'),
         ):

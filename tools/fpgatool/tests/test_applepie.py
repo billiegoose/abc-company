@@ -40,7 +40,7 @@ class BrokerTests(unittest.TestCase):
         # Evaluate the real board projection before mocking the global Popen.
         board = fpgatool.board_config('basys3')
         for fixture in (patch.object(fpgatool, 'board_config', return_value=board),
-                        patch.dict('os.environ', self.env),
+                        patch.dict('os.environ', self.env, clear=True),
                         patch('applepie.Path.home', return_value=self.home),
                         patch('applepie.app_directory', return_value=self.app),
                         patch.object(fpgatool, 'require_tool', return_value='loader'),

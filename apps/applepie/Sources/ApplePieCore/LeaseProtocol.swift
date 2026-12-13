@@ -3,10 +3,13 @@ import Foundation
 public struct LeaseDisplay: Codable, Equatable, Sendable {
     public let threadID: String
     public let displayName: String
+    public var provider: String? = nil
+    public var environmentID: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case threadID = "threadId"
-        case displayName
+        case displayName, provider
+        case environmentID = "environmentId"
     }
 }
 

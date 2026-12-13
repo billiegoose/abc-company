@@ -1,4 +1,5 @@
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,35 @@ class PolicyTests(unittest.TestCase):
 
     def kinds(self):
         return [e['event'] for e in self.store.history()]
+
+    def test_native_identity_uses_existing_queue_and_admission(self):
+        meta = dict(thread_id='thread:delegated%3Atask', display_name='Native fixture',
+                    provider='codex', environment_id='environment')
+        client = 't3-codex:' + hashlib.sha256(b'environment\0thread:delegated%3Atask').hexdigest()
+        native = self.checkout(client, t3=meta)
+        pgc = self.owner()
+        self.assertEqual(self.call('checkout', **dict(native, client_id='wrong'))['code'], 'invalid_request')
+        self.assertEqual(self.call('checkout', **dict(native, t3=dict(meta, thread_id='other')))['code'], 'invalid_request')
+        ticket = self.call('checkout', **native)['ticket']
+        self.assertTrue(self.call('check_in', **pgc)['ok'])
+        native_lease = self.call('checkout', **native, ticket=ticket)['lease_token']
+        native_owner = dict(client_id=client, lease_token=native_lease)
+        self.assertEqual(self.call('begin_capture', client_id='other', lease_token=native_lease)['code'], 'stale_lease')
+        work = self.begin(native_owner)
+        self.assertTrue(work['ok'])
+        self.assertEqual(self.call('begin_capture', **native_owner)['code'], 'operation_in_progress')
+        self.assertTrue(self.call('finish_operation', **native_owner, operation_token=work['operation_token'])['ok'])
+        photo = self.call('begin_capture', **native_owner)
+        self.assertEqual(photo['client']['t3'], meta)
+        self.call('revoke', admin_token=self.store.admin)
+        self.assertFalse(self.begin(native_owner, sequence=2)['ok'])
+        self.assertTrue(self.call('finish_operation', **native_owner, operation_token=photo['operation_token'])['ok'])
+        self.assertIsNone(self.call('status')['owner'])
+        events = self.store.history()
+        self.assertTrue(any(e.get('client', {}) and e['client'].get('t3') == meta for e in events))
+        serialized = json.dumps(events)
+        for secret in (native_lease, ticket, work['operation_token'], photo['operation_token'], native['checkout_id']):
+            self.assertNotIn(secret, serialized)
 
     def test_camera_and_fpga_share_admission_without_sharing_sequence(self):
         owner = self.owner()

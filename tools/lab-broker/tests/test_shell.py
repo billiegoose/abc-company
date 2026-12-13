@@ -106,8 +106,11 @@ class ShellTests(unittest.TestCase):
         self.start()
         self.cli('authorize')
         env = self.env.copy()
-        for key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID', 'BASH_ENV', 'ENV', 'PROMPT_COMMAND', 'ZDOTDIR'):
-            env.pop(key, None)
+        # Model an ordinary terminal, not a descendant of the test runner's
+        # T3 agent environment. Negative tests below inject agent markers.
+        for key in tuple(env):
+            if key.startswith(('T3CODE_', 'T3_ACP_MCP_', 'CODEX_')) or key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID', 'BASH_ENV', 'ENV', 'PROMPT_COMMAND', 'ZDOTDIR'):
+                env.pop(key, None)
         # Copy the real host sources into two independent checkout-shaped roots.
         # Nothing is mounted from the physical lab or the real home directory.
         source = Path(__file__).resolve().parents[3]
@@ -188,6 +191,12 @@ class ShellTests(unittest.TestCase):
         first.command('PGC_SESSION_ID= ./fpga load fixture.bit', expected=1)
         first.command('PGC_SESSION_ID=agent ./fpga lease checkout --shell', expected=1)
         first.command('PGC_SESSION_ID=agent ./fpga lease authorize-shell', expected=1)
+        # A recognized but unverified native agent must not borrow this
+        # authorized terminal's explicit lease or one-off checkout.
+        for marker in ('T3CODE_THREAD_ID=', 'CODEX_THREAD_ID=fixture', 'T3_ACP_MCP_NODE=fixture'):
+            for command in ('load fixture.bit', 'lease checkout --shell', 'lease authorize-shell'):
+                first.command(marker + ' ./fpga ' + command, expected=1)
+        self.assertFalse(self.log.exists())
         # A generic agent joins the same FIFO behind the second shell.
         first.command('PGC_SESSION_ID=agent ./fpga lease checkout --display-name Agent')
         first.command('./fpga lease check-in')

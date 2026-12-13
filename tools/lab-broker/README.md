@@ -102,8 +102,11 @@ All requests include `version: 1` and `command`:
 
 `client_id` is 1–128 ASCII letters, digits, `_ . : -`. `display_name` is nonempty,
 at most 128 UTF-8 bytes, with no control, formatting, or surrogate characters.
-Optional `t3` is exactly `{ "thread_id": "...", "display_name": "..." }`, with the
-same identifier and display restrictions. Non-T3 clients need no T3 metadata or
+Optional `t3` contains `thread_id` and `display_name`, and may also contain
+`provider` (`codex` or `pgc`) and `environment_id`. Thread IDs preserve opaque
+ASCII percent-encoded segments, up to 512 characters. Native Codex metadata
+requires an environment ID and a matching `t3-codex:` SHA-256 routing ID
+(see the [client contract](../fpgatool/docs/applepie-lease.md)). Non-T3 clients need no T3 metadata or
 PGC session. Every checkout ID, epoch, and token is a canonical lowercase UUID.
 
 Terminal clients reserve the `shell:` and `shell-command:` identity prefixes.
