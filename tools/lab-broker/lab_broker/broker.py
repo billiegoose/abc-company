@@ -35,6 +35,10 @@ def identifier(value):
     return isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value)
 
 
+def thread_identifier(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:%-]{0,511}', value)
+
+
 def display(value):
     return (isinstance(value, str) and bool(value.strip()) and
             len(value.encode('utf-8', errors='replace')) <= 128 and
@@ -247,8 +251,16 @@ class Broker:
                     uuid(r.get('checkout_epoch')), 'invalid_request')
             if 't3' in r:
                 meta = r['t3']
-                require(isinstance(meta, dict) and set(meta) == {'thread_id', 'display_name'} and
-                        identifier(meta['thread_id']) and display(meta['display_name']), 'invalid_request')
+                require(isinstance(meta, dict) and {'thread_id', 'display_name'} <= set(meta) <= {'thread_id', 'display_name', 'provider', 'environment_id'} and
+                        thread_identifier(meta['thread_id']) and display(meta['display_name']), 'invalid_request')
+                require('provider' not in meta or meta['provider'] in ('codex', 'pgc'), 'invalid_request')
+                require('environment_id' not in meta or identifier(meta['environment_id']), 'invalid_request')
+                require(meta.get('provider') != 'codex' or 'environment_id' in meta, 'invalid_request')
+            meta = r.get('t3', {})
+            if r['client_id'].startswith('t3-codex:') or meta.get('provider') == 'codex':
+                require(meta.get('provider') == 'codex', 'invalid_request')
+                key = hashlib.sha256((meta['environment_id'] + '\0' + meta['thread_id']).encode()).hexdigest()
+                require(r['client_id'] == 't3-codex:' + key, 'invalid_request')
         if c in {'refresh', 'cancel'}:
             fields |= {'ticket'}
             require(uuid(r.get('ticket')), 'invalid_request')

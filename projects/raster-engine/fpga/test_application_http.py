@@ -37,8 +37,11 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.lock = self.home / '.yardmaster/resources/abc-company/basys3.lock'
         self.recovery = self.lock.parent / 'raster-font-recovery.json'
         self.env = dict(os.environ, HOME=str(self.home), RASTER_HOST='127.0.0.1', PORT='0', RASTER_PYTHON=sys.executable)
-        for key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID', 'ANANA_LAB_APPLICATION', 'RASTER_PUBLIC_ORIGIN', 'PYTHONPATH', 'PYTHONHOME'):
-            self.env.pop(key, None)
+        # Model a separately launched application service, not the T3 agent
+        # running this integration test. Production mixed identities fail closed.
+        for key in tuple(self.env):
+            if key.startswith(('T3CODE_', 'T3_ACP_MCP_', 'CODEX_')) or key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID', 'ANANA_LAB_APPLICATION', 'RASTER_PUBLIC_ORIGIN', 'PYTHONPATH', 'PYTHONHOME'):
+                self.env.pop(key, None)
         self.env['PYTHONDONTWRITEBYTECODE'] = '1'
         self.broker_dir = WORKSPACE / 'tools/lab-broker'
         self.broker_argv = [sys.executable, '-m', 'lab_broker', '--production']

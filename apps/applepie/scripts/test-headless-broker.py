@@ -77,7 +77,7 @@ def main():
             import applepie
             from argparse import Namespace
             from unittest.mock import patch
-            with patch.object(applepie, 'app_directory', return_value=root), patch.object(applepie, 'broker_directory', return_value=state), patch.dict(os.environ, PGC_SESSION_ID='test-client'):
+            with patch.object(applepie, 'app_directory', return_value=root), patch.object(applepie, 'broker_directory', return_value=state), patch.dict(os.environ, {'PGC_SESSION_ID': 'test-client'}, clear=True):
                 applepie.lease_command(Namespace(action='checkout', thread_id='test-thread', display_name='Test'))
             credential = root / 'fpga-sessions' / (hashlib.sha256(b'test-client').hexdigest() + '.json')
             lease = json.loads(credential.read_text())['lease_token']

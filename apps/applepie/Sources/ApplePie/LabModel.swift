@@ -211,7 +211,7 @@ final class LabModel: ObservableObject {
     }
 
     private func performAutomatedRequest(_ request: CaptureRequest, budget: CaptureDeadline) async throws -> CaptureResponse {
-        notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
+        notice = "Lab client \(request.session) requested \(request.camera.rawValue); checking authorization"
         if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
             return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not enabled automated capture of \(request.camera.rawValue)", camera: request.camera)
@@ -229,7 +229,8 @@ final class LabModel: ObservableObject {
         notice = "● AUTOMATED CAPTURE REQUESTED: \(request.camera.rawValue)"
         do {
             let artifact = try await performCapture(
-                request.camera, origin: .pgc, session: request.session, thread: request.thread, budget: budget
+                request.camera, origin: request.thread?.provider == "codex" ? .codex :
+                    (request.thread?.provider == "pgc" ? .pgc : .agent), session: request.session, thread: request.thread, budget: budget
             )
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"

@@ -292,21 +292,37 @@ public enum LocalCaptureClient {
         var noSIGPIPE: Int32 = 1
         _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSIGPIPE, socklen_t(MemoryLayout<Int32>.size))
         let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
-        func setTimeout(_ option: Int32) throws {
-            let remaining = ContinuousClock.now.duration(to: deadline)
-            guard remaining > .zero else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
-            let parts = remaining.components
-            var value = timeval(tv_sec: Int(parts.seconds), tv_usec: Int32(max(1, parts.attoseconds / 1_000_000_000_000)))
-            guard setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<timeval>.size)) == 0 else {
-                throw LocalSocketError.systemCall("socket timeout", errno)
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else {
+            throw LocalSocketError.systemCall("socket nonblocking", errno)
+        }
+        // Keep one absolute deadline for the entire exchange. poll avoids
+        // repeatedly converting Swift Duration into Darwin socket timevals.
+        func waitReady(_ events: Int16) throws {
+            while true {
+                let remaining = ContinuousClock.now.duration(to: deadline)
+                guard remaining > .zero else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
+                let parts = remaining.components
+                let millis = parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000
+                guard millis > 0 else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
+                var descriptor = pollfd(fd: fd, events: events, revents: 0)
+                let result = Darwin.poll(&descriptor, 1, Int32(clamping: millis))
+                if result < 0 && errno == EINTR { continue }
+                guard result >= 0 else { throw LocalSocketError.systemCall("socket poll", errno) }
+                if result == 0 { continue }
+                guard ContinuousClock.now < deadline else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
+                // A hung-up socket may still have buffered response bytes;
+                // let send/recv report EOF or the actual socket error.
+                return
             }
         }
         try request.withUnsafeBytes { buffer in
             guard let base = buffer.baseAddress else { throw ProtocolError.invalidJSON }
             var offset = 0
             while offset < buffer.count {
-                try setTimeout(SO_SNDTIMEO)
+                try waitReady(Int16(POLLOUT))
                 let written = Darwin.send(fd, base.advanced(by: offset), buffer.count - offset, 0)
+                if written < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) { continue }
                 guard written > 0 else { throw LocalSocketError.systemCall("send", errno) }
                 offset += written
             }
@@ -314,8 +330,9 @@ public enum LocalCaptureClient {
         var bytes = Data()
         var chunk = [UInt8](repeating: 0, count: 4096)
         while bytes.count < maximumBytes {
-            try setTimeout(SO_RCVTIMEO)
+            try waitReady(Int16(POLLIN))
             let received = Darwin.recv(fd, &chunk, min(chunk.count, maximumBytes - bytes.count), 0)
+            if received < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) { continue }
             guard received > 0 else { throw ProtocolError.invalidJSON }
             let part = chunk.prefix(received)
             if let newline = part.firstIndex(of: 10) {
