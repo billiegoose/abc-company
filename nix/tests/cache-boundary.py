@@ -42,7 +42,7 @@ def graph():
             expression = str(exc.value)
         else:
             raise AssertionError('expected development evaluation request')
-    drv = evaluate('fpgaSimulation.x86_64-linux', expression)
+    drv = json.loads(run(*NIX, '--impure', '.#fpgaSimulation.x86_64-linux', '--apply', expression))
     result['development:simulation'] = {'drv':drv}
 
     return result
@@ -112,10 +112,10 @@ def run_probes(args):
             change = lambda d:d.replace(b'List available named build and simulation recipes.',b'List all available named build and simulation recipes.')
         probe(label,path,change,expected=[])
     changed = probe('blink-design','tools/fpgatool/examples/hardware/blink.py',comment)
-    assert 'examples--blink--elaborate' in changed and 'examples--blink--pack' in changed
+    assert 'examples--blink--elaborate' in changed and 'examples--blink--bitstream' in changed
     assert 'component--uart' not in changed
     changed = probe('route-seed','nix/targets/examples/blink/default.nix',lambda d:d.replace(b'route.seed = 1;',b'route.seed = 2;'))
-    assert 'examples--blink--route' in changed and 'examples--blink--pack' in changed
+    assert 'examples--blink--route' in changed and 'examples--blink--bitstream' in changed
     assert 'examples--blink--elaborate' not in changed and 'examples--blink--map' not in changed
     changed = probe('component-b','nix/hardware/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n')
     assert 'component--fixture-b' in changed and 'machine--abc--linked' in changed
