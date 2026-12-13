@@ -62,6 +62,22 @@ class BuildGuardTests(unittest.TestCase):
         with bg.build_guard(self.workspace):
             pass
 
+    def test_pressure_reclamation_precedes_writer_and_remeasures(self):
+        self.free = 21 * 10**9
+        def reclaim(workspace, owner, *, pressure):
+            self.assertIsNotNone(bg.current_guard())
+            self.assertEqual(owner, bg.current_guard().owner_sha256)
+            self.assertTrue(pressure)
+            self.free = 40 * 10**9
+        with patch('storage_reclaim.reclaim_attempts', side_effect=reclaim) as reclaim_cache, patch('storage_reclaim.native_store_reclaim') as store:
+            with bg.build_guard(self.workspace) as guard:
+                self.assertEqual(guard.check()['minimum_available_bytes'], self.free)
+                self.free = 21 * 10**9
+                with self.assertRaisesRegex(ValueError, 'disk space below'):
+                    guard.check()
+            reclaim_cache.assert_called_once()
+            store.assert_not_called()
+
     def test_actual_write_bound_and_external_backing(self):
         backing = self.workspace/'guest.raw'
         backing.touch()

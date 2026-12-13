@@ -29,13 +29,13 @@ def settings(guest):
     return {'boundary': 'offline-rootless-podman-v1', 'system': 'x86_64-linux',
             'batch_seconds': guest.batch_seconds, 'memory_gib': guest.memory_gib,
             'file_size_mib': guest.file_size_mib, 'bounded': guest.bounded,
-            'cpus': 4, 'threads': 4, 'network': 'none', 'pull': 'never',
+            'cpus': None, 'threads': 4, 'network': 'none', 'pull': 'never',
             'user': '1000:1000', 'userns': 'keep-id', 'capabilities': 'none',
             'ld_preload': '/usr/lib/x86_64-linux-gnu/libudev.so.1',
             'locale': 'en_US.UTF-8', 'home': '/tmp', 'installation': 'ro',
             'rootfs': 'ro', 'license': 'local-standard-offline',
-            'scratch_bytes': 768 * 1024**2 if guest.bounded else None,
-            'scratch_inodes': 4096 if guest.bounded else None}
+            'scratch_bytes': None,
+            'scratch_inodes': None}
 
 
 def installation_identity(guest):
@@ -182,7 +182,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('enroll', 'verify'))
     parser.add_argument('--receipt', type=Path, default=RECEIPT)
-    parser.add_argument('--batch-seconds', type=int, choices=(600, 1200, 1800), default=600)
+    parser.add_argument('--batch-seconds', type=int, help='optional operator-requested deadline')
     args = parser.parse_args()
     reservation = build_reservation(ROOT.parents[1])
     scratch_parent = Path.home()/'.local/share/abc-company/vivado/2024.2'

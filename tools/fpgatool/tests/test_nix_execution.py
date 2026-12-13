@@ -71,48 +71,32 @@ class NixExecutionTests(unittest.TestCase):
             argv = nx.container_command('test', 'image', 30, 'true', readonly=readonly)
             self.assertIn('--read-only', argv)
             self.assertIn('--read-only-tmpfs=false', argv)
-            self.assertIn('/dev/shm:rw,size=64m,mode=1777,nosuid,nodev,noexec', argv)
+            self.assertIn('/dev/shm:rw,mode=1777,nosuid,nodev,noexec', argv)
             self.assertNotIn('--shm-size=64m', argv)
             self.assertIn('fpgatool-nix:/nix:' + ('ro' if readonly else 'rw') + ',nocopy', argv)
 
-    def test_raster_profile_preserves_container_boundary(self):
-        args = nx.container_command('test', 'image', 30, 'true', profile='raster')
-        self.assertIn('--memory=7g', args)
-        self.assertIn('--memory-swap=7g', args)
-        self.assertIn('--network=none', args)
-        self.assertIn('--read-only', args)
-        self.assertIn('fpgatool-nix:/nix:rw,nocopy', args)
-        self.assertIn('--memory=4g', nx.container_command('test', 'image', 30, 'true', profile='raster', readonly=True))
+    def test_profiles_preserve_isolation_without_resource_ceilings(self):
+        for profile in ('default', 'raster', 'simulation'):
+            for readonly in (True, False):
+                args = nx.container_command('test', 'image', None, 'true', profile=profile, readonly=readonly)
+                self.assertFalse(any(a.startswith(('--memory', '--pids-limit', '--timeout')) for a in args))
+                self.assertIn('--network=none', args)
+                self.assertIn('--read-only', args)
+                self.assertIn('fpgatool-nix:/nix:' + ('ro' if readonly else 'rw') + ',nocopy', args)
         with self.assertRaisesRegex(ValueError, 'unknown Nix execution profile'):
-            nx.container_command('test', 'image', 30, 'true', profile='arbitrary')
+            nx.container_command('test', 'image', None, 'true', profile='arbitrary')
 
-    def test_raster_profile_denies_insufficient_quota_before_writer(self):
+    def test_raster_build_accepts_unlimited_project_quota(self):
         phases = self.fake_phases('cold')
-        with self.assertRaisesRegex(ValueError, '8 GiB remaining'):
-            nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='raster')
-        self.assertEqual([p[0] for p in phases], ['outputs', 'cache'])
+        self.quota.return_value.update(hard_bytes=0, hard_inodes=0)
+        nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='raster')
+        self.assertIn('build', [p[0] for p in phases])
 
-    def test_simulation_profile_preserves_limits_and_denies_small_store(self):
-        argv = nx.container_command('test','image',30,'true',profile='simulation')
-        self.assertIn('--memory=7g',argv)
-        self.assertIn('--memory-swap=7g',argv)
-        self.assertIn('--network=none',argv)
-        self.assertIn('/tmp:rw,size=768m,nosuid,nodev',argv)
+    def test_simulation_build_accepts_unlimited_project_quota(self):
         phases = self.fake_phases('cold')
-        with self.assertRaisesRegex(ValueError,'2 GiB remaining'):
-            nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
-        self.assertEqual([p[0] for p in phases],['outputs','cache'])
-
-    def test_simulation_profile_requires_available_memory_before_writer(self):
-        phases = self.fake_phases('cold')
-        self.quota.return_value['hard_bytes'] = GB + 2*1024**3
-        with patch.object(nx,'machine',return_value=SimpleNamespace(stdout='MemAvailable: 7340031 kB')):
-            with self.assertRaisesRegex(ValueError,'7 GiB available'):
-                nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
-        self.assertEqual([p[0] for p in phases],['outputs','cache'])
-        with patch.object(nx,'machine',return_value=SimpleNamespace(stdout='MemAvailable: 7340032 kB')):
-            nx.run_build(self.workspace,self.lease,DRV,5*GB,profile='simulation')
-        self.assertIn('build',[p[0] for p in phases])
+        self.quota.return_value.update(hard_bytes=0, hard_inodes=0)
+        nx.run_build(self.workspace, self.lease, DRV, 5*GB, profile='simulation')
+        self.assertIn('build', [p[0] for p in phases])
 
     def test_missing_wrong_and_changed_lease(self):
         with self.assertRaisesRegex(ValueError, 'missing or changed'):

@@ -53,15 +53,14 @@ class StagedDevelopmentTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(RecipeError):
                 self.request(entry, [path])
 
-    def test_exclude_generated_simulation_receipts_and_bound_size(self):
+    def test_exclude_generated_simulation_receipts_without_size_ceiling(self):
         entry = self.put('build/first/entry.py')
         self.put('build/first/capture.json')
         self.put('build/first/developer.json')
         self.put('build/first/cache/ignored.py')
         files = staged_design_files(self.root, entry)
         self.assertEqual(files, {entry, self.shared})
-        with patch('nix_developer.SOURCE_LIMIT', 1), self.assertRaises(RecipeError):
-            self.request(entry, files)
+        self.request(entry, files)
 
     def test_route_options_are_typed(self):
         raw = dict(self.impl, route={'seed': 2, 'timing_ripup': True, 'timing_weight': 20})

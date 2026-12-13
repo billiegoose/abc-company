@@ -36,7 +36,22 @@ class QuotaTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.plan(extra=extra)
         with self.assertRaises(ValueError):
-            self.plan(inodes=0)
+            self.plan(inodes=-1)
+
+    def test_zero_inode_headroom_removes_limit(self):
+        self.assertEqual(self.plan(inodes=0)['hard_inodes'], 0)
+        self.quota['hard_inodes'] = 0
+        self.assertEqual(self.plan(inodes=0)['hard_inodes'], 0)
+        self.assertEqual(self.plan(inodes=0)['hard_bytes'], 11*1024**3)
+
+    def test_unlimited_inode_report_does_not_allow_unlimited_bytes(self):
+        from nix_execution import quota_row
+        report = '#53001 737112 0 0'
+        self.assertEqual(quota_row(report, 53001, allow_unlimited=True), (737112, 0))
+        with self.assertRaises(ValueError):
+            quota_row(report, 53001)
+        with self.assertRaises(ValueError):
+            quota_row('#53001 737112 100 0', 53001, allow_unlimited=True)
 
     def test_small_build_can_use_smaller_quota(self):
         self.quota['hard_bytes'] = 11*1024**3

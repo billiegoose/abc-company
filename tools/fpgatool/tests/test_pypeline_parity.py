@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from bounded_podman import BoundedWorkspace, PHASE_BYTES, monitor_bounded_command, run_bounded
+from bounded_podman import BoundedWorkspace, monitor_bounded_command, run_bounded
 from build_manifest import file_identity
 import fpgatool
 from implementation import acceptance
@@ -44,6 +44,7 @@ class OpenXC7ParityTests(unittest.TestCase):
         scratch = BoundedWorkspace(Path('/build/attempt'), 'abc-openxc7-attempt-verify-rtl')
         log = scratch.host_dir/'verify-rtl.log'
         with (patch('bounded_podman.check_guest_space') as guest_space,
+              patch('bounded_podman.machine', return_value=Mock(stdout='Avail\n40000000000\n')),
               patch.object(scratch, 'session'),
               patch.object(scratch, 'collect') as collect,
               patch('bounded_podman.monitor_bounded_command') as monitor,
@@ -74,7 +75,7 @@ class OpenXC7ParityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'lease changed'):
                 run_bounded(['podman'], log, scratch, 'abc-openxc7-attempt-verify-rtl',
                             reservation, ('backing-disk',), seconds=10)
-            self.assertEqual([call.args[1] for call in storage.call_args_list], [PHASE_BYTES]*5)
+            self.assertEqual([call.args[1] for call in storage.call_args_list], [0]*5)
             collect.assert_not_called()
             remove.assert_called_once_with('abc-openxc7-attempt-verify-rtl')
 

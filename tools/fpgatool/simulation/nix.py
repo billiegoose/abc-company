@@ -15,7 +15,7 @@ GENERATED_FILES = frozenset({'capture.json', 'developer.json'})
 SOURCE_SUFFIXES = frozenset({'.py', '.bin', '.txt', '.json'})
 
 
-def source_files(source, examples, limit):
+def source_files(source, examples, limit=None):
     """Select local design sources and shared examples, not producer outputs.
 
     Exclusions are relative to each selected root: an explicitly staged design
@@ -44,7 +44,7 @@ def source_files(source, examples, limit):
             elif path.suffix in SOURCE_SUFFIXES and path.is_file() and path not in files:
                 files.add(path)
                 total += path.stat().st_size + 4096
-                if len(files) > 10000 or total > limit:
+                if limit is not None and total > limit:
                     raise ValueError('simulation source exceeds bounded snapshot size')
 
     for root in (source.parent, examples):
@@ -59,12 +59,12 @@ def source_files(source, examples, limit):
 
 def elaborate(source, admission, *, profile='default'):
     import fpgatool as tool
-    from nix_developer import build, SOURCE_LIMIT
+    from nix_developer import build
     source = Path(source).absolute()
     if source.resolve(strict=True) != source:
         raise ValueError(f'symlink in simulation inputs: {source}')
     source.relative_to(tool.ROOT)
-    files = source_files(source, tool.ROOT/'examples', SOURCE_LIMIT)
+    files = source_files(source, tool.ROOT/'examples')
     workspace = tool.ROOT.parent.parent
     paths = set(files)
     for path in files:
@@ -81,6 +81,6 @@ def elaborate(source, admission, *, profile='default'):
       inherit (r) entry environment;
     }).elaboration.drvPath''' % encoded
     directory = build(workspace, '.#fpgaSimulation.x86_64-linux', admission.peak,
-                      900, profile, apply=apply, admission=admission)
+                      None, profile, apply=apply, admission=admission)
     record = json.loads((directory/'developer.json').read_text())
     return Path(next(iter(record['host_outputs'].values()))['path'])

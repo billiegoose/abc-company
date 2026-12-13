@@ -30,9 +30,9 @@ class SimulationSourceTests(unittest.TestCase):
         path.write_bytes(text if isinstance(text, bytes) else text.encode())
         return path
 
-    def snapshot(self, entry=None, *, limit=256*1024**2):
+    def snapshot(self, entry=None):
         # Read the actual Nix source-filter request, not a parallel test selector.
-        with patch.object(tool, 'ROOT', self.root), patch('nix_developer.SOURCE_LIMIT', limit), \
+        with patch.object(tool, 'ROOT', self.root), \
                 patch('nix_developer.build', return_value=self.receipt) as build:
             elaborate(entry or self.entry, SimpleNamespace(peak=123))
         args, kwargs = build.call_args
@@ -70,7 +70,7 @@ class SimulationSourceTests(unittest.TestCase):
         for name in outputs:
             self.put(name, 'second generated output')
         self.assertEqual(before, self.snapshot())
-        self.assertEqual(before, self.snapshot(limit=4*4096))
+        self.assertEqual(before, self.snapshot())
         self.put('local.py', 'value = 3\n')
         self.assertNotEqual(before, self.snapshot())
 
@@ -98,10 +98,9 @@ class SimulationSourceTests(unittest.TestCase):
         with patch.dict('os.environ', {'FPGATOOL_FONT_RELOAD_CAPTURE': '1'}):
             self.assertNotEqual(before, self.snapshot(entry))
 
-    def test_bounds_and_symlinks(self):
+    def test_large_inputs_and_symlinks(self):
         self.put('oversized.bin', b'x'*8192)
-        with self.assertRaisesRegex(ValueError, 'bounded snapshot size'):
-            self.snapshot(limit=4*4096)
+        self.assertIn('oversized.bin', self.snapshot()[0])
         (self.root/'oversized.bin').unlink()
         link = self.root/'linked.py'
         link.symlink_to(self.entry)

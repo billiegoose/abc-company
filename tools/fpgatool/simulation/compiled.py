@@ -113,43 +113,19 @@ def operation(owner=None):
     import fpgatool as tool
     if owner is None:
         owner = os.environ.get('FPGATOOL_CAPACITY_OWNER_SHA256')
-    from nix_execution import Admission, WRITE_MARGIN
-    from nix_developer import ADMISSION_CUSHION
-    from storage_policy import read_capacity_owner
-    from storage_reclaim import prepare_admission,reclaim_attempts
-    workspace=tool.ROOT.parent.parent
-    if owner is None:
-        from build_guard import build_guard
-        from nix_execution import active_admission
-        with build_guard(workspace):
-            admission = active_admission(workspace)
-            with admission.reservation.lock_scratch():
-                admission.begin()
-                admission.check(WRITE_MARGIN)
-                yield admission
-                admission.check()
-        return
-    raw,digest=read_capacity_owner(owner)
-    record=json.loads(raw)
-    peak=record['peak_bytes']
-    digest=prepare_admission(workspace,digest,peak)
-    # Earlier qualification stages and preflight already consumed part of this
-    # lease. Reserve only its unspent allocation, with room for admission logs.
-    admission=Admission(workspace,digest,WRITE_MARGIN)
-    growth=admission.check()['observed_growth_bytes']
-    peak=min(peak,record['additional_retained_bytes'])-growth-ADMISSION_CUSHION
-    if peak < WRITE_MARGIN:
-        raise ValueError('insufficient unspent simulation capacity')
-    admission.peak=peak
-    with admission.reservation.lock_scratch():
-        admission.begin()
-        admission.check(WRITE_MARGIN)
-        yield admission
-        admission.check()
-    reclaim_attempts(workspace,digest)
+    from nix_execution import active_admission, WRITE_MARGIN
+    from build_guard import build_guard
+    workspace = tool.ROOT.parent.parent
+    with build_guard(workspace, owner):
+        admission = active_admission(workspace)
+        with admission.reservation.lock_scratch():
+            admission.begin()
+            admission.check(WRITE_MARGIN)
+            yield admission
+            admission.check()
 
 
-def monitored_native(argv, log, admission, *, seconds=900):
+def monitored_native(argv, log, admission, *, seconds=None):
     from bounded_podman import monitor_bounded_command
     from nix_execution import WRITE_MARGIN
     log.unlink(missing_ok=True)
@@ -250,8 +226,6 @@ def launch(binary, args, out, *, admission):
     def check():
         if admission is not None:
             admission.check(WRITE_MARGIN)
-        for path in (out/'receiver.log',out/'viewer.log'):
-            if path.exists() and path.stat().st_size>16*1024**2:raise ValueError('simulation diagnostic log exceeds bound')
     def save(frame,path):
         path=Path(path).resolve()
         if admission is not None:

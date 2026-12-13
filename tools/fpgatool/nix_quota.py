@@ -17,15 +17,15 @@ def quota_plan(quota, additional_bytes, additional_inodes, host_free, guest_free
     """Size the hard limit from current use, never from the previous limit."""
     if (type(additional_bytes) is not int or additional_bytes < 1024
             or additional_bytes % 1024 or type(additional_inodes) is not int
-            or additional_inodes < 1):
-        raise ValueError('requested headroom must be positive and block-aligned')
+            or additional_inodes < 0):
+        raise ValueError('requested byte headroom must be positive and block-aligned; inode headroom must be nonnegative')
     if additional_bytes + WRITE_MARGIN > host_free - reserve:
         raise ValueError('quota headroom plus writer margin breaches host reserve')
     if additional_bytes + MARGIN > guest_free:
         raise ValueError('quota headroom exceeds guest availability')
     return {'project': quota['project'],
             'hard_bytes': quota['used_bytes'] + additional_bytes,
-            'hard_inodes': quota['used_inodes'] + additional_inodes}
+            'hard_inodes': quota['used_inodes'] + additional_inodes if additional_inodes else 0}
 
 
 def available_for_quota(record, backing):
@@ -80,7 +80,7 @@ def resize(workspace, owner, additional_bytes, additional_inodes):
                       available_for_quota(record, backing), guest_available('/var'), reserve) != plan:
             raise ValueError('quota plan changed')
         machine('sudo', '-n', 'xfs_quota', '-x', '-c',
-                f"limit -p bhard={plan['hard_bytes']//1024}k ihard={plan['hard_inodes']} {plan['project']}",
+                f"limit -p bhard={plan['hard_bytes']//1024}k {'isoft=0 ' if not plan['hard_inodes'] else ''}ihard={plan['hard_inodes']} {plan['project']}",
                 '/var', timeout=60)
         after = require_guest_quota(mount)
         if any(after[key] != value for key, value in plan.items()):
@@ -107,7 +107,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--capacity-owner-sha256', required=True)
     parser.add_argument('--additional-bytes', required=True, type=int)
-    parser.add_argument('--additional-inodes', required=True, type=int)
+    parser.add_argument('--additional-inodes', required=True, type=int, help='inode headroom; 0 removes both inode limits')
     args = parser.parse_args()
     try:
         print(json.dumps(resize(Path(__file__).resolve().parents[2],

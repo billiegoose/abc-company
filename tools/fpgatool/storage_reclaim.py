@@ -54,8 +54,27 @@ def guard():
         raise ValueError('insufficient actual host free space for reclamation metadata')
 
 
+def verify_reclaim_owner(owner):
+    from build_guard import current_guard
+    active = current_guard()
+    if active is not None and active.owner_sha256 == owner:
+        if active.explicit_owner is not None:
+            read_capacity_owner(owner)
+        return
+    read_capacity_owner(owner)
+
+
 @contextmanager
 def ownership(workspace, owner, *, maintenance=False):
+    from build_guard import current_guard
+    active = current_guard()
+    if active is not None:
+        if maintenance or active.workspace != workspace.resolve() or active.owner_sha256 != owner:
+            raise ValueError('reclamation requires matching build ownership')
+        verify_reclaim_owner(owner)
+        guard()
+        yield owner
+        return
     path = capacity_lease_path().with_suffix('.scratch.lock')
     with path.open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -275,7 +294,7 @@ def compact(directory, *, check=lambda: None):
 
 def reclaim_attempts(workspace, owner, *, current=None, pressure=False):
     with ownership(workspace, owner) as digest:
-        check=lambda:read_capacity_owner(digest)
+        check=lambda:verify_reclaim_owner(digest)
         def check_build(p):
             check()
             if p in qualification_holds(workspace):raise ValueError('qualification consumer holds implementation')
@@ -445,7 +464,7 @@ def clean_retired(workspace, owner, *, pressure=False):
                     state=read(directory/'reclamation.json')
                     if state.get('status')=='complete':continue
                 def check():
-                    read_capacity_owner(owner);retired_worktree(other)
+                    verify_reclaim_owner(owner);retired_worktree(other)
                     if directory in qualification_holds(workspace):raise ValueError('qualification consumer holds implementation')
                 try:
                     result=compact(directory,check=check)
@@ -454,7 +473,7 @@ def clean_retired(workspace, owner, *, pressure=False):
                 results.append({'path':str(directory),'receipt':result})
             for directory in simulation_cache_plan(other,pressure=pressure):
                 def check():
-                    read_capacity_owner(owner);retired_worktree(other)
+                    verify_reclaim_owner(owner);retired_worktree(other)
                 try: result=compact_simulation(directory,check=check)
                 except ValueError as exc:
                     skipped.append({'path':str(directory),'reason':str(exc)});continue
@@ -500,8 +519,8 @@ def guest_maintenance(workspace, owner):
         if podman_json('ps','--format','json'):
             raise ValueError('running containers prevent storage maintenance')
         _,backing = podman_storage()
-        if backing.stat().st_dev != Path.home().stat().st_dev:
-            raise ValueError('backing is not on the measured host volume')
+        if shutil.disk_usage(backing).free < load_policy()['minimum_host_free_bytes'] + MARGIN:
+            raise ValueError('insufficient backing free space for maintenance metadata')
         before = free(); allocated_before = backing.stat().st_blocks*512
         audit = capacity_lease_path().parent/'reclamation'
         audit.mkdir(exist_ok=True)
@@ -521,7 +540,7 @@ def guest_maintenance(workspace, owner):
             mounts = info[0].get('Mounts',[])
             paths = [Path(m['Source']) for m in mounts if m.get('Type')=='bind']
             if not any(p==workspace or p.is_relative_to(workspace) for p in paths): continue
-            guard(); read_capacity_owner(owner)
+            guard(); verify_reclaim_owner(owner)
             log = audit/(cid+'-'+uuid.uuid4().hex+'.log')
             try:export_container_log(cid,log)
             except (ValueError,OSError,subprocess.SubprocessError) as exc:
@@ -533,7 +552,7 @@ def guest_maintenance(workspace, owner):
             result['removed_containers'][-1]['status']='removed';atomic(receipt,result)
         if podman_json('ps','--format','json'):
             raise ValueError('guest writer appeared during maintenance')
-        guard();read_capacity_owner(owner)
+        guard();verify_reclaim_owner(owner)
         machine('sync',timeout=60)
         result['trim_output']=machine('sudo','-n','fstrim','-v','/var',capture_output=True,timeout=120).stdout
         machine('sync',timeout=60)
@@ -621,7 +640,7 @@ def native_store_reclaim(workspace,owner,*,pressure=False):
         before=free();allocated=backing.stat().st_blocks*512
         backing_before=shutil.disk_usage(backing).free
         def check():
-            read_capacity_owner(owner);guard()
+            verify_reclaim_owner(owner);guard()
             if shutil.disk_usage(backing).free < load_policy()['minimum_host_free_bytes'] + MARGIN:
                 raise ValueError('insufficient actual backing-volume free space for maintenance')
         def run(phase,*args):
@@ -710,7 +729,7 @@ def retire_duplicate_roots(workspace,owner):
                 else:
                     state=dict(identity,status='pending');atomic(receipt,state)
                 attempt=audit/('roots-'+uuid.uuid4().hex);attempt.mkdir()
-                def check():read_capacity_owner(owner);guard()
+                def check():verify_reclaim_owner(owner);guard()
                 execute_container('abc-'+attempt.name,image,attempt,'retire',check,90,'sh','-ec',script,'retire',prefix+canonical.name,prefix+duplicate.name,*paths)
                 check();state['status']='complete';atomic(receipt,state);retired.append(state)
         return {'retired_roots':retired,'host_available_after':free()}

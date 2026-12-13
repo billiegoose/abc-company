@@ -294,10 +294,8 @@ def container_design_path(source: Path) -> str:
 
 def cmd_build(args: argparse.Namespace) -> Path:
     from build_guard import build_guard
-    if getattr(args, 'capacity_owner_sha256', None) is not None:
-        return _cmd_build(args)
     try:
-        with build_guard(ROOT.parent.parent):
+        with build_guard(ROOT.parent.parent, getattr(args, 'capacity_owner_sha256', None)):
             return _cmd_build(args)
     except ValueError as exc:
         raise FPGAToolError(str(exc)) from exc

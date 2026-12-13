@@ -34,7 +34,7 @@ class VivadoIdentityTests(unittest.TestCase):
         base = build_identity(receipt, guest, [])
         for name in ('batch_seconds', 'memory_gib', 'file_size_mib', 'bounded'):
             changed = copy.copy(guest)
-            setattr(changed, name, getattr(guest, name)+1 if name != 'bounded' else False)
+            setattr(changed, name, (getattr(guest, name) or 0)+1 if name != 'bounded' else False)
             self.assertNotEqual(base, build_identity(receipt, changed, []))
         self.assertNotEqual(base, build_identity(receipt, guest, ['other-script']))
         self.assertNotEqual(base, build_identity({'sha256': 'b'*64}, guest, []))

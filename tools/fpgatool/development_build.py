@@ -52,10 +52,8 @@ def build(tool, args, source):
     workspace = tool.ROOT.parent.parent
     raw, apply = request(workspace, args.recipe, source, args)
     seconds = getattr(args, 'seconds', None)
-    if seconds is None:
-        seconds = 900
-    if not 2 <= seconds <= 3600:
-        raise RecipeError('development deadline must be between 2 and 3600 seconds')
+    if seconds is not None and seconds < 2:
+        raise RecipeError('optional development deadline must be at least 2 seconds')
     directory = realize(workspace, '.#fpgaDevelopment.x86_64-linux', None, seconds,
                         getattr(args, 'profile', None) or 'default', apply=apply)
     record = json.loads((directory/'developer.json').read_text())
@@ -74,22 +72,19 @@ def staged_request(workspace, entry, files, implementation, acceptance, stage='p
     Files are relative to the workspace and copied into the store under the
     normal Nix source selector; no generated shell commands are executable.
     """
-    from nix_developer import SOURCE_LIMIT
     from recipes import parse_implementation, parse_acceptance
     workspace = Path(workspace).resolve(strict=True)
     entry = Path(entry).absolute()
     files = set(Path(p).absolute() for p in files) | {entry}
     constraints = workspace/'tools/fpgatool/boards/basys3/pins.xdc'
     files.add(constraints)
-    if len(files) > 10000 or stage not in STAGES:
+    if stage not in STAGES:
         raise RecipeError('invalid staged development request')
     total = 0
     for path in sorted(files):
         if path.resolve(strict=True) != path or not path.is_file() or not path.is_relative_to(workspace):
             raise RecipeError(f'unsafe staged input: {path}')
         total += path.stat().st_size + 4096
-    if total > SOURCE_LIMIT:
-        raise RecipeError('staged development source exceeds snapshot bound')
     # Store the generated files under a stable logical path, not build/ or
     # the transient attempt name. The source selection remains explicit.
     parent = entry.parent
@@ -116,7 +111,7 @@ def staged_request(workspace, entry, files, implementation, acceptance, stage='p
     return raw, rename
 
 
-def staged_build(workspace, entry, files, implementation, acceptance, *, stages=('pack',), seconds=3600, profile='raster'):
+def staged_build(workspace, entry, files, implementation, acceptance, *, stages=('pack',), seconds=None, profile='raster'):
     """Realize selected stages of one typed development graph under one guard.
 
     A private frozen source tree supplies Nix's explicit file selector. Each
@@ -124,33 +119,33 @@ def staged_build(workspace, entry, files, implementation, acceptance, *, stages=
     are route inputs only. Returned paths are the executor's verified exports.
     """
     from build_guard import build_guard
-    from nix_developer import build as realize, SOURCE_LIMIT
+    from nix_developer import build as realize
     workspace = Path(workspace).resolve(strict=True)
     if not stages or len(set(stages)) != len(stages) or any(s not in STAGES for s in stages):
         raise RecipeError('invalid staged development stages')
-    if not 2 <= seconds <= 3600:
+    if seconds is not None and seconds < 2:
         raise RecipeError('invalid staged development deadline')
     with build_guard(workspace) as guard:
         raw, rename = staged_request(workspace, entry, files, implementation, acceptance)
-        guard.check(SOURCE_LIMIT)
+        guard.check()
         with tempfile.TemporaryDirectory(prefix='fpga-staged-source-') as temp:
             root = Path(temp).resolve()
-            guard.check_scratch(root, SOURCE_LIMIT)
+            guard.check_scratch(root, 0)
             total = 0
             for logical, original in rename.items():
                 destination = root/logical
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if original.resolve(strict=True) != original or not original.is_file():
                     raise RecipeError(f'unsafe staged input at snapshot: {original}')
-                with original.open('rb') as stream:
-                    data = stream.read(SOURCE_LIMIT - total + 1)
-                total += len(data) + 4096
-                if total > SOURCE_LIMIT:
-                    raise RecipeError('staged development snapshot exceeded bound')
-                destination.write_bytes(data)
+                copied = hashlib.sha256()
+                with original.open('rb') as stream, destination.open('xb') as output:
+                    while chunk := stream.read(1024 * 1024):
+                        guard.check_scratch(root, len(chunk))
+                        output.write(chunk)
+                        copied.update(chunk)
                 with original.open('rb') as stream:
                     digest = hashlib.file_digest(stream, 'sha256').digest()
-                if digest != hashlib.sha256(data).digest():
+                if digest != copied.digest():
                     raise RecipeError(f'staged input changed during snapshot: {original}')
             request = json.dumps(json.dumps(dict(root=str(root), recipe=raw))).replace('${', r'\${')
             result = {}
@@ -170,5 +165,4 @@ def staged_build(workspace, entry, files, implementation, acceptance, *, stages=
 
 def staged_design_files(workspace, entry):
     from simulation.nix import source_files
-    from nix_developer import SOURCE_LIMIT
-    return source_files(Path(entry), Path(workspace)/'tools/fpgatool/examples', SOURCE_LIMIT)
+    return source_files(Path(entry), Path(workspace)/'tools/fpgatool/examples')

@@ -171,7 +171,7 @@ def lease(workspace, peak):
             root.rmdir()
 
 
-def host_command(argv, attempt, label, admission, *, limit=nx.CONSOLE_BYTES, seconds=120, input_path=None, keep_group_on_success=False):
+def host_command(argv, attempt, label, admission, *, limit=None, seconds=None, input_path=None, keep_group_on_success=False):
     log = attempt/(label+'.log')
     monitor_bounded_command(argv, log, admission.check, seconds=seconds,
                             log_limit=limit, process_group=True,
@@ -218,8 +218,6 @@ def check_pinned_inputs(workspace):
 def check_source_bound(workspace):
     listing = subprocess.check_output(['git', '-C', str(workspace), 'ls-files', '-z'], timeout=30)
     files = set(listing.split(b'\0')) - {b''}
-    if len(files) > 20000 or len(listing) > 4*1024**2:
-        raise ValueError('tracked source listing exceeds developer bound')
     total = 0
     for name in files:
         path = workspace/os.fsdecode(name)
@@ -230,8 +228,6 @@ def check_source_bound(workspace):
         if path.is_dir() and not path.is_symlink():
             raise ValueError('submodule or directory source is not supported')
         total += path.lstat().st_size + 4096
-        if total > SOURCE_LIMIT:
-            raise ValueError('tracked source exceeds developer snapshot bound')
 
 
 def evaluate(workspace, installable, attempt, admission, *, apply=None):
@@ -264,10 +260,10 @@ def evaluate(workspace, installable, attempt, admission, *, apply=None):
 def prepare_transfer(phase, admission, attempt, image, mount, record):
     drv = record['derivation']
     print(f'Execution logs: {attempt}', flush=True)
-    graph = host_command(['nix-store', '--query', '--requisites', drv], attempt, 'host-input-closure', admission, seconds=60)
+    graph = host_command(['nix-store', '--query', '--requisites', drv], attempt, 'host-input-closure', admission)
     paths = sorted(set(nx.store_path(p) for p in graph.read_text().splitlines()))
-    if drv not in paths or len(paths) > 20000:
-        raise ValueError('invalid or oversized derivation input closure')
+    if drv not in paths:
+        raise ValueError('invalid derivation input closure')
     listing = attempt/'input-paths.txt'
     listing.write_text('\n'.join(paths)+'\n')
     phase('missing', 'sh', '-ec', 'xargs -n 128 nix-store --extra-experimental-features read-only-local-store --store "local?read-only=true" --check-validity --print-invalid', readonly=True, input_path=listing)
@@ -283,15 +279,15 @@ def prepare_transfer(phase, admission, attempt, image, mount, record):
     for start in range(0, len(missing), 128):
         sizes.extend(int(s) for s in command_output(['nix-store', '--query', '--size', *missing[start:start+128]], timeout=30).splitlines())
     bound = sum(sizes) + len(missing)*65536 + 65536
-    if len(sizes) != len(missing) or bound > TRANSFER_LIMIT:
-        raise ValueError('missing exact inputs exceed bounded transfer limit; provision separately')
+    if len(sizes) != len(missing):
+        raise ValueError('incomplete input size accounting')
     quota_bound, _ = admission.cold_bound(mount)
     admission.check(quota_bound + bound)
     # Native export sorts the supplied paths in dependency order. No shell
     # interpolation of installables, no user-controlled guest command line.
     if sum(map(len, missing)) > 100000:
         raise ValueError('missing input list exceeds bounded command length')
-    export = host_command(['nix-store', '--export', *missing], attempt, 'transfer-export', admission, limit=bound, seconds=120)
+    export = host_command(['nix-store', '--export', *missing], attempt, 'transfer-export', admission, limit=bound)
     with export.open('rb') as stream:
         record['transfer'].update(export_bytes=export.stat().st_size, export_sha256=hashlib.file_digest(stream, 'sha256').hexdigest())
     try:
@@ -315,13 +311,11 @@ def export_outputs(directory, execution, record, admission):
             nx.store_path(output)
             info = closure[output]
             size = info['narSize']
-            if size > EXPORT_LIMIT:
-                raise ValueError('selected output exceeds host export limit; rerun with --no-export')
             guest_path = mount+'/store/'+Path(output).name
             import shlex
             count = int(nx.machine('bash', '-o', 'pipefail', '-ec', 'find '+shlex.quote(guest_path)+' -printf x | wc -c', capture_output=True, timeout=30).stdout.strip())
-            if not 1 <= count <= 20000:
-                raise ValueError('selected output exceeds host file-count limit; use --no-export')
+            if count < 1:
+                raise ValueError('selected output has no filesystem entries')
             # Account for the transient NAR, restored payload and per-entry
             # filesystem overhead. Never follow symlinks into dependencies.
             bound = 2*size + count*65536 + nx.MARGIN
@@ -415,7 +409,7 @@ def build(workspace, installable, peak, seconds, profile, *, export=True, apply=
 
 def configure_options(parser):
     group = parser.add_argument_group('Linux Nix developer options (local flake installables only)')
-    group.add_argument('--seconds', type=int, help='Linux execution deadline (default: 900)')
+    group.add_argument('--seconds', type=int, help='optional Linux execution deadline in seconds')
     group.add_argument('--profile', choices=('default', 'raster', 'simulation'), help='bounded guest execution profile')
     group.add_argument('--no-link', action='store_true', default=None, help='Nix-compatible spelling; never create a store result link')
     group.add_argument('-L', '--print-build-logs', action='store_true', default=None, help='Nix-compatible spelling; build logs are always retained')
@@ -429,11 +423,11 @@ def run_cli(args, installable):
     try:
         validate_installable(installable)
         profile = args.profile or 'default'
-        seconds = args.seconds if args.seconds is not None else 900
+        seconds = args.seconds
         peak = args.peak_bytes
         if peak is not None:
             raise ValueError("--peak-bytes is no longer needed for interactive Nix builds")
-        if not 2 <= seconds <= 3600:
+        if seconds is not None and seconds < 2:
             raise ValueError('invalid execution deadline')
         from generate_inputs import prepare_build_inputs
         prepare_build_inputs(ROOT)
