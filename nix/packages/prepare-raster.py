@@ -13,6 +13,7 @@ def hashes(root):
 
 
 def prepare(source, out, script, entry):
+    sys.path.insert(0, str(source/"projects/raster-engine"))
     spec = importlib.util.spec_from_file_location('raster_prepare', source/script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

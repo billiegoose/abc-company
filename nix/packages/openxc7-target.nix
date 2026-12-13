@@ -1,7 +1,7 @@
 { pkgs, packages, toolchain, system, recipe, source, entry, name }:
 let
   board = (import ../boards.nix { inherit (pkgs) lib; }).${recipe.board};
-  recipeFile = pkgs.writeText "${name}-recipe-v1.json" (builtins.toJSON recipe);
+  recipeFile = pkgs.writeText "${name}-recipe-v1.json" (builtins.toJSON { inherit (recipe) id backend implementation acceptance; });
   lock = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
   sim = toolchain.devShells.${system}.simulation;
   open = toolchain.devShells.${system}.default;

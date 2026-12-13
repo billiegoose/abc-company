@@ -140,7 +140,7 @@ class TargetModules(unittest.TestCase):
         raw = PROJECTION["raster-engine/runtime"]
         self.assertEqual(raw["aliases"], ["raster-engine"])
         self.assertEqual(raw["design"]["prepare"], {
-            "script": "projects/raster-engine/scripts/prepare_raster_engine.py",
+            "script": "projects/raster-engine/fpga/staging.py",
             "generated_entry": "raster-engine-source/raster_rounded.py",
         })
         self.assertNotIn("entry", raw["design"])
