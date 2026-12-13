@@ -8,6 +8,8 @@ the same OpenXC7 identity for host tooling. All three locks were updated togethe
 | --- | --- | --- |
 | openXC7/toolchain-nix | `9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f` | `4d553f85479ca7da47dd46194a992a35a83df425` |
 | openXC7/nextpnr | `93b4a52731d006e1504fd6a455a5d820820e080f` | `12b4fb47e13de471fe434ef957baebbf2c090545` |
+| openXC7/prjxray | `3bfaec761e45dcb27ee8d474f33f9a853fb7789b` | `5b7b4ce06e7e3c15cc8eea73ad9d31f39bfe7f48` |
+| openXC7/prjxray-db | `517d66a383676cb971177ea92b0ff3b6ea6e8690` | `6ce4c9ce5126517ca7c688994629e4d2496575c7` |
 
 The new toolchain revision was upstream main on 2026-12-13, committed
 2026-12-07. It also pins prjxray to
@@ -45,6 +47,18 @@ implementation seeds and acceptance requirements are unchanged.
 `nextpnr-patched` remains the public package name used by existing Nix stages;
 it now selects upstream nextpnr directly. The PipelineC clock-hook compatibility
 front end, pure-Python FASM package and single-die Basys 3 database remain in use.
+
+## Compatibility
+
+The new upstream default router is Router2. Its completion marker is a checksum
+and `Router2 time`, emitted after `checkRoutedDesign`, rather than Router1's
+`Routing complete.`. Acceptance recognizes either unambiguous transcript and,
+for Router2, additionally requires its final negotiation iteration to report
+zero wire/resource overuse, timing-ripup failures and architecture binding
+failures. Final setup/report agreement, modeled hold evidence, actual endpoint
+connectivity, clock coverage and resource limits remain mandatory. Incomplete,
+ambiguous and nonlegal Router2 transcripts are covered by rejection tests.
+No implementation setting or acceptance threshold was relaxed.
 
 ## Validation
 
