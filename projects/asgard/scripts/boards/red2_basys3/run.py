@@ -371,8 +371,12 @@ def main(argv=None):
             ]
             record["load_command"] = command
             with operation(600):
-                with args.log.with_suffix(".load.log").open("x") as log:
-                    run_hardware(command, stdout=log, stderr=subprocess.STDOUT)
+                from programming.activity import activity, artifact, finish_configuration
+                load_log = args.log.with_suffix(".load.log")
+                with activity('configuration_sram', **artifact(args.prepared / "red2_basys3.bit")) as complete:
+                    with load_log.open("x") as log:
+                        run_hardware(command, stdout=log, stderr=subprocess.STDOUT)
+                    finish_configuration(complete, load_log.read_text(errors='replace'))
                 record["loaded_on_board"] = True
                 remaining(required=True)
                 with close_hardware(SerialLink(args.port)) as link:

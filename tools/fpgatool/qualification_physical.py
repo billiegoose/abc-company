@@ -159,8 +159,11 @@ def load(tool, recipe, bitstream, directory, serial, deadline):
         prefix += ['--ftdi-serial', serial]
     detected, detect_log = transcript(prefix+['--detect'], directory, 'detect', deadline)
     idcode = validate_detection(detected)
-    loaded, load_log = transcript(prefix+command[3:], directory, 'volatile-load', deadline)
-    validate_configuration(loaded)
+    from programming.activity import activity, artifact
+    with activity('configuration_sram', **artifact(bitstream)) as complete:
+        loaded, load_log = transcript(prefix+command[3:], directory, 'volatile-load', deadline)
+        validate_configuration(loaded)
+        complete('fpga_done')
     return {'idcode': idcode, 'part': board['fpga']['part'], 'mode': 'volatile-sram',
             'detect_log': detect_log, 'load_log': load_log}
 

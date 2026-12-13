@@ -64,7 +64,7 @@ def preflight(transport, directory, target, artifact, serial, port, *, quad):
     return result, first, repeat, registers
 
 
-def execute(transport, directory, target, artifact, serial, port, *, quad, authorization):
+def execute(transport, directory, target, artifact, serial, port, *, quad, authorization, journal=False):
     """Authorization is the digest of the live, exact backup-bound plan.
 
     Transport contract: snapshot independently loads the reviewed bridge and
@@ -73,6 +73,18 @@ def execute(transport, directory, target, artifact, serial, port, *, quad, autho
     frame; restore performs only the authorized final-sector operation and
     independently returns a complete array and idle registers.
     """
+    from contextlib import nullcontext
+    from programming.activity import activity, named_artifact
+    def record(name, data):
+        return activity('raw_flash', **named_artifact(name, data)) if journal else nullcontext(lambda *a, **kw: None)
+    def restore(written):
+        if written == before:
+            return transport.restore(before, written)
+        with record('qualification-scratch-restore', before[SCRATCH_START:]) as complete:
+            restored, after = transport.restore(before, written)
+            require(restored == before and after == expected_registers, 'restoration not independently verified')
+            complete('independent_readback')
+            return restored, after
     proposed, before, repeat, regs = preflight(transport, directory, target, artifact, serial, port, quad=quad)
     require(authorization == digest(canonical(proposed)), 'live flash or exact write authorization differs; no write firmware loaded')
     expected_registers = bytes((regs[0], regs[1] | (2 if quad else 0)))
@@ -92,20 +104,25 @@ def execute(transport, directory, target, artifact, serial, port, *, quad, autho
         boot_record = original if valid else bytes.fromhex('a50000ff')
         boot_flags = (0x18 if quad else 0) | int(valid)
         require(initial == machine_frame(boot_record, boot_flags), 'initial boot diagnostic differs from independent scratch backup')
-        transport.trigger(FIXED_STIMULUS)
-        saved = transport.query('save')
-        evidence['saved_uart'] = save_bytes(directory, 'save.uart', saved)
-        written, written_regs = transport.snapshot('written')
-        evidence['written'] = save_bytes(directory, 'written.bin', written)
-        evidence['registers_written'] = written_regs.hex()
-        require(len(written) == FLASH_SIZE and written[:SCRATCH_START] == before[:SCRATCH_START], 'outside-scratch mutation; stop for supervised recovery')
-        require(written_regs == expected_registers, 'unexpected register effects; stop for supervised recovery')
-        # If the save result is wrong, restore the independently audited scratch
-        # sector, but never retry the firmware stimulus or claim a pass.
         expected = before[:SCRATCH_START]+FIXED_RECORD+b'\xff'*(SCRATCH_SIZE-4)
         flags = 0x19 if quad else 1
+        with record('qualification-scratch-save', FIXED_RECORD) as complete:
+            transport.trigger(FIXED_STIMULUS)
+            saved = transport.query('save')
+            evidence['saved_uart'] = save_bytes(directory, 'save.uart', saved)
+            written, written_regs = transport.snapshot('written')
+            evidence['written'] = save_bytes(directory, 'written.bin', written)
+            evidence['registers_written'] = written_regs.hex()
+            require(len(written) == FLASH_SIZE and written[:SCRATCH_START] == before[:SCRATCH_START], 'outside-scratch mutation; stop for supervised recovery')
+            require(written_regs == expected_registers, 'unexpected register effects; stop for supervised recovery')
+            if written == expected and saved == machine_frame(FIXED_RECORD, flags | 0x20 if quad else flags):
+                complete('independent_readback')
+            else:
+                complete('unverified', outcome='uncertain')
+        # If the save result is wrong, restore the independently audited scratch
+        # sector, but never retry the firmware stimulus or claim a pass.
         if written != expected or saved != machine_frame(FIXED_RECORD, flags | 0x20 if quad else flags):
-            restored, after = transport.restore(before, written)
+            restored, after = restore(written)
             evidence['restored'] = save_bytes(directory, 'restored.bin', restored)
             evidence['registers_after'] = after.hex()
             require(restored == before and after == expected_registers, 'failed save recovery could not be verified')
@@ -119,7 +136,7 @@ def execute(transport, directory, target, artifact, serial, port, *, quad, autho
         evidence['registers_reloaded'] = reload_regs.hex()
         require(len(reloaded) == FLASH_SIZE and reloaded[:SCRATCH_START] == before[:SCRATCH_START], 'outside-scratch mutation after reload; stop for supervised recovery')
         require(reload_regs == expected_registers, 'unexpected register effects after reload')
-        restored, after = transport.restore(before, reloaded)
+        restored, after = restore(reloaded)
         evidence['restored'] = save_bytes(directory, 'restored.bin', restored)
         evidence['registers_after'] = after.hex()
         require(restored == before and after == expected_registers, 'restoration not independently verified')

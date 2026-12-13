@@ -166,10 +166,17 @@ def main(argv=None):
     base = ["openFPGALoader", "--board", "basys3", "--ftdi-serial", a.serial]
     fallback = ROOT / "build/red2-basys3-shared-multiplier/red2_basys3.bit"
 
-    def run(name, command):
+    def run(name, command, *, bitstream=None, persistent=False):
         log = a.log.with_name(a.log.stem + "-" + name + ".log")
-        with log.open("x") as f:
-            run_hardware(command, stdout=f, stderr=subprocess.STDOUT)
+        if bitstream is None:
+            with log.open("x") as f:
+                run_hardware(command, stdout=f, stderr=subprocess.STDOUT)
+        else:
+            from programming.activity import activity, artifact, finish_configuration
+            with activity('configuration_flash' if persistent else 'configuration_sram', **artifact(bitstream)) as complete:
+                with log.open("x") as f:
+                    run_hardware(command, stdout=f, stderr=subprocess.STDOUT)
+                finish_configuration(complete, log.read_text(errors='replace'), persistent=persistent)
         record["stages"].append(
             {"stage": name, "command": command, "log": str(log), "passed": True}
         )
@@ -210,6 +217,7 @@ def main(argv=None):
                     "--bitstream",
                     str(a.prepared / "red2_basys3.bit"),
                 ],
+                bitstream=a.prepared / "red2_basys3.bit",
             )
             record["sram_observation"] = observe(
                 fd, a.expected.encode(), a.observe_seconds
@@ -225,6 +233,7 @@ def main(argv=None):
                         "--bitstream",
                         str(a.prepared / "red2_basys3.bit"),
                     ],
+                    bitstream=a.prepared / "red2_basys3.bit", persistent=True,
                 )
                 termios.tcflush(fd, termios.TCIFLUSH)
                 record["flash_observation"] = observe(
@@ -246,6 +255,7 @@ def main(argv=None):
                     run(
                         "restore-qualified-sram",
                         [*base, "--write-sram", "--bitstream", str(fallback)],
+                        bitstream=fallback,
                     )
                 except BaseException as restore_error:
                     record["restore_error"] = str(restore_error)

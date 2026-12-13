@@ -135,7 +135,10 @@ def test_runners_refuse_draining_owner_and_finish_admitted_session(
             "verify_preparation",
             lambda *args: ({"candidate_source_sha256": "fixture"}, None),
         )
-        monkeypatch.setattr(live, "run_hardware", lambda *a, **kw: transfer("load"))
+        def programmer(*a, **kw):
+            transfer("load")
+            kw["stdout"].write("ir: 1 isc_done 1 isc_ena 0 init 1 done 1\n")
+        monkeypatch.setattr(live, "run_hardware", programmer)
         monkeypatch.setattr(
             live,
             "execute",
@@ -176,7 +179,7 @@ def test_runners_refuse_draining_owner_and_finish_admitted_session(
     assert events == ["begin_operation"]
     draining = False
     main()
-    assert events == ["begin_operation", "begin_operation", *stages, "finish_operation"]
+    assert [e for e in events if e not in ("begin_activity", "end_activity")] == ["begin_operation", "begin_operation", *stages, "finish_operation"]
     with pytest.raises(applepie.Denied, match="lease_yielding"):
         main()
     assert events[-2:] == ["finish_operation", "begin_operation"]

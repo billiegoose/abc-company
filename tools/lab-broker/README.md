@@ -341,3 +341,28 @@ framing. They require no equipment, environment credentials, or external
 packages. On 2026-12-11 the suite passed on macOS (Python 3.14.8) and the existing
 Linux Podman VM (Python 3.13.2). These are software checks, not physical-board
 qualification.
+
+### Board activity protocol
+
+Maintained executors record typed `board_activity` events in the existing
+transactional journal. `begin_activity` and `end_activity` both require the
+current `client_id`, `lease_token`, `operation_token`, and a caller-generated
+canonical UUID `activity_id`. Camera operations cannot report these events.
+
+`begin_activity` additionally requires `kind` and `filename` and permits only
+`source_basename` and `artifact_sha256` as optional metadata. The broker derives
+the destination and board and copies the admitted holder's identity. No
+caller-supplied client metadata, timestamps, evidence text, raw bytes or argv
+are accepted. `end_activity` additionally requires `outcome` and an enumerated
+`evidence` appropriate for the declared kind. Both requests are acknowledged
+only after their journal transaction commits. Repeating an identical in-flight
+begin or terminal outcome is idempotent; conflicting reports are rejected.
+Once the operation is retired, stale credentials cannot admit or complete
+another action. On restart, expiration or finish, unfinished attempts receive
+an uncertain terminal event, never an inferred success. Activity IDs correlate
+attempt and outcome; event IDs identify individual rows.
+
+The [maintained client contract](../fpgatool/docs/applepie-lease.md#durable-programming-history)
+describes supported kinds, verification evidence, read-only history and the
+cooperative coverage boundary. The service does not independently observe USB
+transactions or authenticate hardware evidence beyond the admitted client.

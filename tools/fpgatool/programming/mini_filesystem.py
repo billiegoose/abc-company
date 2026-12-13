@@ -7,6 +7,7 @@ SPI-over-JTAG, without openFPGALoader's destructive sector erase.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
@@ -233,8 +234,9 @@ class MiniFileSystem:
     """No RAM index required: scan one sector, append a 64-byte record."""
 
     def __init__(self, flash, *, start: int, end: int, sector_size: int,
-                 legacy_start: int | None = None):
+                 legacy_start: int | None = None, journal=False):
         self.flash = flash
+        self.journal = journal
         self.start = start
         self.legacy_start = start if legacy_start is None else legacy_start
         self.end = end
@@ -244,10 +246,21 @@ class MiniFileSystem:
         if self.data_start >= end or start % sector_size or not 0 <= self.legacy_start <= start:
             raise FPGAToolError('filesystem needs one index sector and at least one data sector')
 
+    def record(self, kind, **details):
+        if self.journal:
+            from programming.activity import activity
+            return activity(kind, **details)
+        # Pure format operations and planning overlays have no hardware journal.
+        return nullcontext(lambda *args, **kwargs: None)
+
     def format(self) -> None:
         """Reset only the index sector; preserve legacy assets and immutable blob data."""
-        self.flash.erase_sector(self.start, self.sector_size)
-        self.flash.program(self.start, HEADER_MAGIC)
+        with self.record('filesystem_format', filename='MFS1-index') as complete:
+            self.flash.erase_sector(self.start, self.sector_size)
+            self.flash.program(self.start, HEADER_MAGIC)
+            if self.flash.read(self.start, self.sector_size) != HEADER_MAGIC + b'\xff' * (self.sector_size-len(HEADER_MAGIC)):
+                raise FPGAToolError('filesystem format readback failed')
+            complete('index_readback')
 
     def read_index(self) -> tuple[list[Entry], int | None]:
         entries, next_slot, _ = self._scan_index()
@@ -329,7 +342,8 @@ class MiniFileSystem:
             raise ValueError('expected BLAKE2s-128 digest must be 16 bytes')
 
         entries, free_slot, blank_index = self._scan_index()
-        digest = content_id(self.flash.read(address, length))
+        data = self.flash.read(address, length)
+        digest = content_id(data)
         if expected_digest is not None and digest != expected_digest:
             raise FPGAToolError(
                 f'existing flash at 0x{address:06x} has BLAKE2s-128 '
@@ -343,25 +357,31 @@ class MiniFileSystem:
         if (current is not None and current.active and
                 current.content_id == digest and current.address == address and
                 current.length == length and current.object_type == object_type):
+            with self.record('file_upload', filename=name, artifact_sha256=hashlib.sha256(data).hexdigest()) as complete:
+                complete('already_current', outcome='no_op')
             return current, False
         if free_slot is None:
             raise FPGAToolError('filesystem index full; compaction not implemented')
 
-        record_address = self._empty_slot(free_slot)
-        if blank_index:
-            self.flash.program(self.start, HEADER_MAGIC)
-        record = encode_entry(object_type, digest, address, length, encoded_name)
-        self.flash.program(record_address, record[:63])
-        self.flash.program(record_address + 63, record[63:])
-        if self.flash.read(record_address, ENTRY_BYTES) != record:
-            raise FPGAToolError('existing-blob index record readback failed')
+        with self.record('file_upload', filename=name, artifact_sha256=hashlib.sha256(data).hexdigest()) as complete:
+            record_address = self._empty_slot(free_slot)
+            if blank_index:
+                self.flash.program(self.start, HEADER_MAGIC)
+            record = encode_entry(object_type, digest, address, length, encoded_name)
+            self.flash.program(record_address, record[:63])
+            self.flash.program(record_address + 63, record[63:])
+            if self.flash.read(record_address, ENTRY_BYTES) != record:
+                raise FPGAToolError('existing-blob index record readback failed')
+            complete('index_commit')
         if current is not None and current.active:
             self.flash.clear_bits(self._empty_slot(current.slot) + 62,
                                   bytes((STATUS_SUPERSEDED,)))
         return Entry(free_slot, object_type, digest, address, length, encoded_name), True
 
-    def add(self, data: bytes, name: str, object_type: int) -> tuple[Entry, bool]:
+    def add(self, data: bytes, name: str, object_type: int, *, source=None) -> tuple[Entry, bool]:
         encoded_name = validate_name(name)
+        from programming.activity import named_artifact
+        details = named_artifact(name, data, source)
         if len(data) > self.end - self.data_start:
             raise FPGAToolError('file exceeds filesystem data capacity')
         digest = content_id(data)
@@ -372,6 +392,10 @@ class MiniFileSystem:
                 latest[entry.name] = entry
         current = latest.get(encoded_name) if encoded_name else None
         if current is not None and current.active and current.content_id == digest and current.object_type == object_type:
+            if self.flash.read(current.address, current.length) != data:
+                raise FPGAToolError('current file content readback failed')
+            with self.record('file_upload', **details) as complete:
+                complete('already_current', outcome='no_op')
             return current, False
         if free_slot is None:
             raise FPGAToolError('filesystem index full; compaction not implemented')
@@ -379,23 +403,27 @@ class MiniFileSystem:
                          entry.content_id == digest and entry.length == len(data)), None)
         if existing is not None:
             address = existing.address
+            if self.flash.read(address, len(data)) != data:
+                raise FPGAToolError('existing blob content readback failed')
         elif data:
             address = self._find_erased_span(len(data), entries)
-            for pos in range(0, len(data), PAGE_BYTES):
-                self.flash.program(address + pos, data[pos:pos + PAGE_BYTES])
-            if content_id(self.flash.read(address, len(data))) != digest:
-                raise FPGAToolError('BLAKE2s readback verification failed')
         else:
             address = self.data_start
-        record_address = self._empty_slot(free_slot)
-        # Initialize only an entirely blank index; never overwrite foreign data.
-        if blank_index:
-            self.flash.program(self.start, HEADER_MAGIC)
-        record = encode_entry(object_type, digest, address, len(data), encoded_name)
-        self.flash.program(record_address, record[:63])
-        self.flash.program(record_address + 63, record[63:])
-        if decode_entry(self.flash.read(record_address, ENTRY_BYTES), free_slot) is None:
-            raise FPGAToolError('index record was not committed')
+        with self.record('file_upload', **details) as complete:
+            if existing is None and data:
+                for pos in range(0, len(data), PAGE_BYTES):
+                    self.flash.program(address + pos, data[pos:pos + PAGE_BYTES])
+                if self.flash.read(address, len(data)) != data:
+                    raise FPGAToolError('blob readback verification failed')
+            record_address = self._empty_slot(free_slot)
+            if blank_index:
+                self.flash.program(self.start, HEADER_MAGIC)
+            record = encode_entry(object_type, digest, address, len(data), encoded_name)
+            self.flash.program(record_address, record[:63])
+            self.flash.program(record_address + 63, record[63:])
+            if self.flash.read(record_address, ENTRY_BYTES) != record:
+                raise FPGAToolError('index record was not committed')
+            complete('index_commit' if existing is not None or not data else 'content_commit')
         if current is not None and current.active:
             # The replacement is already durable.  An interrupted status update
             # can at worst leave two visible journal entries, never lose the name.
@@ -427,17 +455,20 @@ def program_live_file(path: Path, *, board: dict, name: str, object_type: int,
         generation = status >> 16
         with flash_grant(mailbox):
             fs = MiniFileSystem(JtagSpiFlash(mailbox.engine), start=start, end=size,
-                                sector_size=sector, legacy_start=legacy_start)
+                                sector_size=sector, legacy_start=legacy_start, journal=True)
             if format_filesystem:
                 fs.format()
-            entry, changed = fs.add(data, name, object_type)
+            entry, changed = fs.add(data, name, object_type, source=path)
             if changed or format_filesystem:
-                mailbox.send(RELOAD)
-                expected = (generation + 1) & 65535
-                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                             and s >> 16 == expected,
-                             'device did not acknowledge filesystem reload',
-                             fail_on_error=True, timeout=reload_timeout)
+                from programming.activity import activity, named_artifact
+                with activity('runtime_activation', **named_artifact('MFS1-reload', data)) as complete:
+                    mailbox.send(RELOAD)
+                    expected = (generation + 1) & 65535
+                    mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                                 and s >> 16 == expected,
+                                 'device did not acknowledge filesystem reload',
+                                 fail_on_error=True, timeout=reload_timeout)
+                    complete('generation_ack')
             else:
                 release_flash(mailbox)
         return entry, changed

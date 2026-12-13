@@ -18,7 +18,16 @@ ADMIN = {'authorize', 'revoke', 'authorize_shell'} | APP_ADMIN
 APP_NAME = re.compile(r'[a-z][a-z0-9-]{0,47}')
 APP_CLIENT = re.compile(r'app:([a-z][a-z0-9-]{0,47}):([0-9a-f]{32})')
 APP_KEY = re.compile(r'[0-9a-f]{64}')
-COMMANDS = ADMIN | {'status', 'history', 'checkout', 'refresh', 'cancel',
+ACTIVITY = {'begin_activity', 'end_activity'}
+ACTIVITY_EVIDENCE = {
+    'configuration_sram': ('SRAM', {'fpga_done'}),
+    'configuration_flash': ('Flash', {'programmer_readback'}),
+    'raw_flash': ('Flash', {'programmer_readback', 'independent_readback'}),
+    'file_upload': ('Flash', {'content_commit', 'index_commit', 'already_current'}),
+    'filesystem_format': ('Flash', {'index_readback'}),
+    'runtime_activation': ('SRAM', {'generation_ack', 'boot_ready'}),
+}
+COMMANDS = ADMIN | ACTIVITY | {'status', 'history', 'checkout', 'refresh', 'cancel',
                     'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}
 
 
@@ -43,6 +52,14 @@ def display(value):
     return (isinstance(value, str) and bool(value.strip()) and
             len(value.encode('utf-8', errors='replace')) <= 128 and
             not any(unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in value))
+
+
+def activity_name(value, *, logical=False):
+    # Logical MFS names are bounded labels, not source paths. Never accept
+    # control characters or host path components in a source basename.
+    return (isinstance(value, str) and len(value.encode('utf-8', errors='replace')) <= (32 if logical else 255)
+            and (logical or bool(value)) and value not in ('.', '..') and '/' not in value and '\\' not in value
+            and not any(unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in value))
 
 
 def uuid(value):
@@ -89,11 +106,12 @@ class Broker:
                 if boot == 'unknown' or boot != old['boot']:
                     op['deadline'] = now() + op['budget']
                     op['pid'] = None
+                self.close_activities(op, 'broker_restart')
                 self.event('operation_interrupted', op['holder'], operation_id=op['id'])
         store.save(self.state, self.events)
 
-    def event(self, kind, holder=None, **details):
-        self.events.append(dict(event_id=str(uuid4()), event=kind, resource=RESOURCE,
+    def event(self, event_kind, holder=None, **details):
+        self.events.append(dict(event_id=str(uuid4()), event=event_kind, resource=RESOURCE,
                                 timestamp=datetime.fromtimestamp(self.wall(), timezone.utc).isoformat(),
                                 client=deepcopy(holder['client']) if holder else None, **details))
 
@@ -148,6 +166,7 @@ class Broker:
         op = s['operation']
         exited = bool(op and self.exited(op['pid']))
         if op and (exited or now >= op['deadline'] + 1200):
+            self.close_activities(op, 'operation_expired')
             self.event('operation_expired', op['holder'], operation_id=op['id'],
                        reason='executor_exit' if exited else 'deadline_plus_grace',
                        hardware_quiescence_verified=False)
@@ -194,8 +213,11 @@ class Broker:
             if before != self.state or self.events:
                 self.store.save(self.state, self.events)
             op = self.state['operation']
-            if reply.get('operation_token') and op and self.now() >= op['deadline']:
-                reply.update(ok=False, code='operation_overdue')
+            if reply.get('ok') and (reply.get('operation_token') or request['command'] == 'begin_activity'):
+                if op is None:
+                    reply.update(ok=False, code='stale_operation')
+                elif self.now() >= op['deadline']:
+                    reply.update(ok=False, code='operation_overdue')
             return dict(version=1, **reply)
         except Denied as error:
             self.state = before
@@ -218,7 +240,7 @@ class Broker:
             require(isinstance(r.get('admin_token'), str) and
                     hmac.compare_digest(r['admin_token'].encode('utf-8', errors='replace'),
                                         self.store.admin.encode()), 'unauthorized_admin')
-        if c in {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
+        if c in ACTIVITY | {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
             fields |= {'client_id'}
             require(identifier(r.get('client_id')), 'invalid_request')
         if c in {'register_app', 'revoke_app'}:
@@ -266,7 +288,7 @@ class Broker:
             require(uuid(r.get('ticket')), 'invalid_request')
         if 'ticket' in r:
             require(uuid(r['ticket']), 'invalid_request')
-        if c in {'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
+        if c in ACTIVITY | {'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
             fields |= {'lease_token'}
             require(uuid(r.get('lease_token')), 'invalid_request')
         if c == 'begin_operation':
@@ -275,9 +297,22 @@ class Broker:
             require(type(r.get('budget_seconds')) is int and 1 <= r['budget_seconds'] <= 3600, 'invalid_budget')
             require(r.get('executor_pid') is None or
                     (type(r['executor_pid']) is int and 1 < r['executor_pid'] < 2**31), 'invalid_request')
-        if c == 'finish_operation':
+        if c in ACTIVITY | {'finish_operation'}:
             fields |= {'operation_token'}
             require(uuid(r.get('operation_token')), 'invalid_request')
+        if c in ACTIVITY:
+            fields |= {'activity_id'}
+            require(uuid(r.get('activity_id')), 'invalid_request')
+        if c == 'begin_activity':
+            fields |= {'kind', 'filename', 'source_basename', 'artifact_sha256'}
+            require(isinstance(r.get('kind'), str) and r['kind'] in ACTIVITY_EVIDENCE, 'invalid_request')
+            require(activity_name(r.get('filename'), logical=r['kind'] == 'file_upload'), 'invalid_request')
+            require('source_basename' not in r or activity_name(r['source_basename']), 'invalid_request')
+            require('artifact_sha256' not in r or isinstance(r['artifact_sha256'], str) and APP_KEY.fullmatch(r['artifact_sha256']), 'invalid_request')
+        if c == 'end_activity':
+            fields |= {'outcome', 'evidence'}
+            require(r.get('outcome') in ('successful', 'failed', 'uncertain', 'no_op') and
+                    isinstance(r.get('evidence'), str), 'invalid_request')
         require(set(r) <= fields, 'invalid_request')
 
     def dispatch(self, r):
@@ -376,9 +411,12 @@ class Broker:
             self.retire(owner)
             s['receipts'][receipt] = r['client_id']
             return dict(ok=True)
+        if c in ACTIVITY:
+            return self.activity(r, owner)
         if c == 'finish_operation':
             op = s['operation']
             require(op is not None and op['token'] == r['operation_token'], 'stale_operation')
+            self.close_activities(op, 'operation_finished_without_outcome')
             self.event('operation_finished', owner, operation_id=op['id'])
             s['operation'] = None
             s['receipts'][receipt] = r['client_id']
@@ -387,6 +425,49 @@ class Broker:
             # Camera adapters do not consume the FPGA client's persisted sequence.
             return self.begin(r, owner, camera=True)
         return self.begin(r, owner)
+
+    def activity(self, r, owner):
+        op = self.state['operation']
+        require(op is not None and op['token'] == r['operation_token'] and
+                op['sequence'] is not None, 'stale_operation')
+        activities = op.get('activities', {})
+        key = r['activity_id']
+        previous = activities.get(key)
+        if r['command'] == 'begin_activity':
+            details = {k: r[k] for k in ('kind', 'filename', 'source_basename', 'artifact_sha256') if k in r}
+            require(self.now() < op['deadline'], 'operation_overdue')
+            if previous is not None:
+                require(previous['details'] == details and previous['terminal'] is None, 'activity_conflict')
+                return dict(ok=True)
+            op.setdefault('activities', {})[key] = dict(details=details, terminal=None)
+            self.activity_event(op, key, details, 'attempted', 'client_intent')
+        else:
+            require(previous is not None, 'activity_unknown')
+            outcome, evidence = r['outcome'], r['evidence']
+            terminal = dict(outcome=outcome, evidence=evidence)
+            if previous['terminal'] is not None:
+                require(previous['terminal'] == terminal, 'activity_conflict')
+                return dict(ok=True)
+            kind = previous['details']['kind']
+            allowed = ACTIVITY_EVIDENCE[kind][1]
+            require((outcome == 'successful' and evidence in allowed - {'already_current'}) or
+                    (outcome == 'no_op' and kind == 'file_upload' and evidence == 'already_current') or
+                    (outcome == 'failed' and evidence == 'rejected_or_failed') or
+                    (outcome == 'uncertain' and evidence in ('unverified', 'interrupted')), 'invalid_request')
+            previous['terminal'] = terminal
+            self.activity_event(op, key, previous['details'], outcome, evidence)
+        return dict(ok=True)
+
+    def activity_event(self, op, key, details, outcome, evidence):
+        self.event('board_activity', op['holder'], operation_id=op['id'], activity_id=key,
+                   board='basys3', destination=ACTIVITY_EVIDENCE[details['kind']][0],
+                   outcome=outcome, evidence=evidence, **details)
+
+    def close_activities(self, op, reason):
+        for key, activity in op.get('activities', {}).items():
+            if activity['terminal'] is None:
+                activity['terminal'] = dict(outcome='uncertain', evidence=reason)
+                self.activity_event(op, key, activity['details'], 'uncertain', reason)
 
     def checkout(self, r):
         s, now = self.state, self.now()

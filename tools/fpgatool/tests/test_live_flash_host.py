@@ -51,6 +51,7 @@ class GeneralLiveTests(unittest.TestCase):
 
     def setUp(self):
         self.addCleanup(patch.stopall)
+        patch('programming.activity.activity', side_effect=lambda *a, **kw: contextlib.nullcontext(lambda *a, **kw: None)).start()
         patch('applepie.operation', side_effect=lambda *a, **kw: contextlib.nullcontext()).start()
         patch('programming.live_flash.operation', side_effect=contextlib.nullcontext).start()
         patch('programming.live_flash.reserve_usb', return_value=lambda: None).start()

@@ -38,6 +38,9 @@ def commissioning(tmp_path, monkeypatch):
         applepie, "credentials", lambda session: nullcontext((state, lambda: None))
     )
     monkeypatch.setattr(deploy, "verify", lambda *_: None)
+    import programming.activity
+    original_artifact = programming.activity.artifact
+    monkeypatch.setattr(programming.activity, "artifact", lambda path: original_artifact(path) if path.exists() else {"filename": path.name})
     return applepie, args, log, state
 
 
@@ -103,6 +106,7 @@ def test_deployment_stages_and_restoration_finish_inside_admission(
         return {"received_hex": "2e"}
 
     def programmer(command, **kwargs):
+        kwargs["stdout"].write("ir: 1 isc_done 1 isc_ena 0 init 1 done 1\nVerifying write\nReading : [====] 100%\n")
         if str(command[-1]).endswith("red2-basys3-shared-multiplier/red2_basys3.bit"):
             check_stage("restore")
         elif "--write-flash" in command:
@@ -134,7 +138,7 @@ def test_deployment_stages_and_restoration_finish_inside_admission(
             "observe",
             "close-uart",
         ]
-    assert events == [
+    assert [e for e in events if e not in ("begin_activity", "end_activity")] == [
         "begin_operation",
         "program-data",
         "open-uart",

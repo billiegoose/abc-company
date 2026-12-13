@@ -132,7 +132,7 @@ class ShellTests(unittest.TestCase):
         bin_dir.mkdir()
         self.log = self.home / 'mock-programmer.log'
         mock = bin_dir / 'openFPGALoader'
-        mock.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$MOCK_LOG"\nprintf "Verifying write\\nReading : [====] 100%%\\n"\n')
+        mock.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$MOCK_LOG"\nprintf "ir: 1 isc_done 1 isc_ena 0 init 1 done 1\\nVerifying write\\nReading : [====] 100%%\\n"\n')
         mock.chmod(0o700)
         env.update(PATH=str(bin_dir) + os.pathsep + env['PATH'], MOCK_LOG=str(self.log))
         self.shell_env, self.roots = env, roots
@@ -178,6 +178,25 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(len(lines), 8)
         self.assertEqual(sum('--file-type bin' in line and '-f' in line for line in lines), 2)
         self.assertFalse(self.lock.exists())
+
+    def test_headless_programming_history_distinguishes_config_and_raw_data(self):
+        self.fixture()
+        term = self.terminal('bash')
+        term.command('./fpga lease authorize-shell', confirm='AUTHORIZE SHELL')
+        term.command('./fpga load fixture.bit')
+        term.command('./fpga program fixture.bit')
+        term.command('./fpga program-data tools/fpgatool/asset.bin')
+        history = term.command('./fpga lease history')
+        self.assertIn('board_activity', history)
+        self.assertIn('configuration_flash', history)
+        rows = [e for e in reversed(request(self.root, 'history')['events']) if e['event'] == 'board_activity']
+        self.assertEqual([e['outcome'] for e in rows], ['attempted','successful'] * 3)
+        self.assertEqual([e['kind'] for e in rows[::2]], ['configuration_sram','configuration_flash','raw_flash'])
+        self.assertEqual([e['destination'] for e in rows[::2]], ['SRAM','Flash','Flash'])
+        self.assertEqual([e['filename'] for e in rows[::2]], ['fixture.bit','fixture.bit','asset.bin'])
+        self.assertEqual(len({e['activity_id'] for e in rows}), 3)
+        self.assertTrue(all(e['client']['client_id'].startswith('shell-command:') for e in rows))
+        self.assertIn('--verify', self.log.read_text().splitlines()[1])
 
     def test_separate_shells_and_agents_do_not_fallback(self):
         self.fixture()
