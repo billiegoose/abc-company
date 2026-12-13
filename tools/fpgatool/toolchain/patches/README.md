@@ -1,3 +1,25 @@
+# OpenXC7 patches
+
+The shared toolchain is pinned in `../flake.nix`, `../flake.lock`, the root
+`flake.lock` and `../../toolchain.lock.toml`. See
+[the December 2026 upgrade record](../../docs/openxc7-upgrade-2026-12.md).
+
+- Removed `openxc7-xdc-pullup-normalization.patch`: upstream nextpnr
+  `12b4fb47e13de471fe434ef957baebbf2c090545` handles XDC pull selection and
+  validation, including the `PULLUP true` constraints used by maintained targets.
+- Removed `openxc7-mmcm-fasm-with-tests.patch`: upstream supplies the unused
+  counter, filter/table, power-register and multiplier-range fixes with tests.
+  Its fractional/fine-phase power handling is more complete than the old patch.
+- Retained and rebased `openxc7-route-checkpoint.patch` and
+  `openxc7-freeze-routing-tiles.patch` for the opt-in frozen-route experiment.
+  They are not part of the production nextpnr package. Checkpoints remain
+  before LUT routing legalization and after hold fixing and resource checks.
+- Retained `openxc7-font-v2-timing-probe.patch` and its raster-only selection
+  unchanged. The upgrade does not repair or qualify the alternate raster path.
+
+The shared `nextpnr-patched` package name remains an alias for upstream nextpnr
+so existing Nix stages continue to use one authoritative toolchain.
+
 # PipelineC patches
 
 `pypeline-boolop-instance-names.patch` disambiguates compiler-generated BoolOp

@@ -2,7 +2,7 @@
   description = "Pinned minimal PipelineC + OpenXC7 synthesis environment";
 
   inputs = {
-    openxc7.url = "github:openXC7/toolchain-nix/9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f";
+    openxc7.url = "github:openXC7/toolchain-nix/4d553f85479ca7da47dd46194a992a35a83df425";
     nixpkgs.follows = "openxc7/nixpkgs";
   };
 
@@ -17,14 +17,9 @@
           tc = openxc7.packages.${system};
           py = pkgs.python312Packages;
 
-          # Carry the two openXC7 fixes validated by fpgatool until the pinned
-          # toolchain-nix nextpnr revision contains them upstream.
-          nextpnrPatched = tc.nextpnr.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [
-              ./patches/openxc7-xdc-pullup-normalization.patch
-              ./patches/openxc7-mmcm-fasm-with-tests.patch
-            ];
-          });
+          # The shared upstream revision includes XDC pull-property and MMCM
+          # FASM fixes. Keep the public package name for existing stage consumers.
+          nextpnrPatched = tc.nextpnr;
 
           # PipelineC still emits nextpnr's legacy --pre-pack clocks.py hook.
           # Himbächel is built without Python hooks, so use a deliberately narrow

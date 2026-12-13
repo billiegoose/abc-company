@@ -38,17 +38,17 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1790409557,
-        "narHash": "sha256-smti/abJTr6OasK1HAHD1zJJbY3lhIs4k3O2YLiHzVA=",
+        "lastModified": 1796609608,
+        "narHash": "sha256-Q4apxLqH11svDe26CGuhb5zJ+v4sB7e73jFD5FXfNuQ=",
         "owner": "openXC7",
         "repo": "toolchain-nix",
-        "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f",
+        "rev": "4d553f85479ca7da47dd46194a992a35a83df425",
         "type": "github"
       },
       "original": {
         "owner": "openXC7",
         "repo": "toolchain-nix",
-        "rev": "9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f",
+        "rev": "4d553f85479ca7da47dd46194a992a35a83df425",
         "type": "github"
       }
     },
