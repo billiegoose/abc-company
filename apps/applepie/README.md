@@ -52,3 +52,18 @@ On first launch, A.P.P.L.E.P.I.E. copies any existing camera mappings and captur
 ## Complete lab activity
 
 See the [consolidated operator guide and compatibility audit](../../docs/engineering/lab-broker-migration-closeout.md). Run `python3 scripts/test-history.py` for the isolated native history regression; run `swift run ApplePie --ui-preview` for offline mock activity (add `--history-warning` to see the unavailable-history state). Neither opens production hardware.
+
+History projects each board activity into one row using its public `operation_id`
+and `activity_id`. An admitted operation can contain several activities, so both
+IDs are required; filenames, actors, times and secret tokens never determine a
+pair. Records missing either ID remain separate, including unmatched legacy
+starts and completions. Checkout, release and photos retain their own rows.
+
+An activity keeps its first event ID and start position while its latest journal
+outcome updates in place. Completion durations of **two seconds or more** show
+both start and end times, including dates across midnight; shorter activities
+show only the start time. Clock rollback never changes pairing or which outcome
+is latest. Pending attempts, verified writes/activations, no-ops, failures,
+interruptions and unresolved outcomes remain distinct. Projection uses all
+loaded pages, rebuilds on refresh/restart, and leaves the audit journal and its
+individual event IDs untouched.

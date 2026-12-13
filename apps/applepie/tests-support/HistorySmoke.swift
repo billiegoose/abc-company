@@ -11,6 +11,10 @@ import ApplePieCore
             while true {
                 let page = try await broker.historyPage(after: cursor)
                 rows += page.events
+                if cursor == 0 {
+                    let upload = BrokerHistoryOperation.project(rows).filter { $0.latest.filename == "scene.bin" }
+                    precondition(upload.count == 1 && upload[0].latest.outcome == "attempted")
+                }
                 cursor = page.nextCursor
                 if !page.hasMore { break }
             }
@@ -29,7 +33,13 @@ import ApplePieCore
         let leases = try LeaseHistoryStore(fileURL: root.appendingPathComponent("lease-history.json")).load()
         let photos = try CaptureHistoryStore(fileURL: root.appendingPathComponent("capture-history.jsonl")).load()
         let merged = HistoryTimelineEntry.merge(broker: rows, leases: leases, photos: photos)
-        precondition(merged.count == rows.filter(\.isVisible).count + 2)
+        let projected = BrokerHistoryOperation.project(rows)
+        precondition(merged.count == projected.count + 2)
+        let activityCount = rows.contains { $0.filename == "interrupted.bin" } ? 7 : 6
+        precondition(projected.filter { $0.first.event == "board_activity" }.count == activityCount)
+        precondition(projected.filter { $0.eventIDs.count == 2 }.count == activityCount)
+        precondition(projected.contains { $0.latest.filename == "scene.bin" && $0.latest.outcomeLabel == "Write verified" })
+        precondition(projected.contains { $0.latest.filename == "scene.bin" && $0.latest.outcomeLabel == "Failed · contents not assured" })
         precondition(zip(merged, merged.dropFirst()).allSatisfy { $0.date >= $1.date })
         precondition(photos.count == 1 && photos[0].thread?.canLinkToT3 == true)
         precondition(photos[0].filename.hasSuffix("legacy.jpg"))
@@ -41,6 +51,8 @@ import ApplePieCore
             for _ in 0..<200 {
                 try await Task.sleep(for: .milliseconds(50))
                 do { try await refresh() } catch { continue }
+                let activities = BrokerHistoryOperation.project(rows).filter { $0.latest.filename == "interrupted.bin" }
+                precondition(activities.count <= 1)
                 if rows.contains(where: { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" }) { break }
             }
             precondition(rows.contains { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" })
@@ -49,6 +61,10 @@ import ApplePieCore
         } else {
             precondition(rows.contains { $0.filename == "interrupted.bin" && $0.outcome == "uncertain" })
         }
+        let interrupted = BrokerHistoryOperation.project(rows).filter { $0.latest.filename == "interrupted.bin" }
+        precondition(interrupted.count == 1 && interrupted[0].eventIDs.count == 2)
+        precondition(interrupted[0].id == interrupted[0].first.id)
+        precondition(interrupted[0].latest.outcomeLabel == "Interrupted · contents not assured")
         let corrupt = CaptureHistoryStore(fileURL: root.appendingPathComponent("corrupt.jsonl"))
         let evidence = Data("broken\n".utf8)
         try evidence.write(to: corrupt.fileURL)

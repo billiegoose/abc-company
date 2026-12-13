@@ -30,9 +30,12 @@ public struct BrokerHistoryEvent: Decodable, Identifiable, Equatable, Sendable {
     public let outcome: String?
     public let evidence: String?
     public let reason: String?
+    public let operationID: UUID?
+    public let activityID: UUID?
 
     private enum CodingKeys: String, CodingKey {
         case eventId, timestamp, event, client, kind, destination, filename, sourceBasename, outcome, evidence, reason
+        case operationId, activityId
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +56,8 @@ public struct BrokerHistoryEvent: Decodable, Identifiable, Equatable, Sendable {
         outcome = try c.decodeIfPresent(String.self, forKey: .outcome)
         evidence = try c.decodeIfPresent(String.self, forKey: .evidence)
         reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        operationID = try c.decodeIfPresent(UUID.self, forKey: .operationId)
+        activityID = try c.decodeIfPresent(UUID.self, forKey: .activityId)
         if event == "board_activity", (actor == nil || kind == nil || destination == nil || filename == nil || outcome == nil || evidence == nil) {
             throw DecodingError.dataCorruptedError(forKey: .event, in: c, debugDescription: "Incomplete board activity")
         }
@@ -99,10 +104,64 @@ public struct BrokerHistoryEvent: Decodable, Identifiable, Equatable, Sendable {
             }
         case "no_op": return kind == "file_upload" && evidence == "already_current" ? "No change · already current" : "Unrecognized outcome · not verified"
         case "failed": return "Failed · contents not assured"
-        case "uncertain": return "Uncertain · contents not assured"
+        case "uncertain":
+            return ["interrupted", "broker_restart", "operation_expired"].contains(evidence)
+                ? "Interrupted · contents not assured" : "Unresolved · contents not assured"
         case .some: return "Unrecognized outcome · not verified"
         case nil: return nil
         }
+    }
+}
+
+/// Read-only projection over journal order (oldest first), never wall-clock proximity.
+/// A bounded broker operation may contain several independently reported activities.
+public struct BrokerHistoryOperation: Identifiable, Equatable, Sendable {
+    public let first: BrokerHistoryEvent
+    public private(set) var latest: BrokerHistoryEvent
+    public private(set) var eventIDs: [UUID]
+    public var id: UUID { first.id }
+    public var date: Date { first.date }
+    public var endDate: Date? {
+        first.outcome == "attempted" && latest.outcome != "attempted" ? latest.date : nil
+    }
+
+    /// Two seconds is inclusive. Negative durations after clock changes show only the start.
+    public static let durationThreshold: TimeInterval = 2
+    public func timeLabel(now: Date = Date(), calendar: Calendar = .current,
+                          locale: Locale = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = locale
+        func label(_ date: Date) -> String {
+            formatter.dateStyle = calendar.isDate(date, inSameDayAs: now) ? .none : .medium
+            formatter.timeStyle = .medium
+            return formatter.string(from: date)
+        }
+        let start = label(date)
+        guard let endDate, endDate.timeIntervalSince(date) >= Self.durationThreshold else { return start }
+        return "\(start) – \(label(endDate))"
+    }
+
+    public static func project(_ events: [BrokerHistoryEvent]) -> [Self] {
+        struct Key: Hashable { let operation: UUID; let activity: UUID }
+        var positions: [Key: Int] = [:]
+        var seen = Set<UUID>()
+        var rows: [Self] = []
+        for event in events where event.isVisible && seen.insert(event.id).inserted {
+            let key: Key? = if event.event == "board_activity",
+                              let operation = event.operationID, let activity = event.activityID {
+                Key(operation: operation, activity: activity)
+            } else { nil }
+            if let key, let index = positions[key] {
+                rows[index].latest = event
+                rows[index].eventIDs.append(event.id)
+            } else {
+                if let key { positions[key] = rows.count }
+                rows.append(Self(first: event, latest: event, eventIDs: [event.id]))
+            }
+        }
+        return rows
     }
 }
 
@@ -116,21 +175,25 @@ public struct BrokerHistoryPage: Sendable {
 /// lease event; old GUI-only events and photo IDs retain their original identity.
 public enum HistoryTimelineEntry: Identifiable, Equatable, Sendable {
     case broker(BrokerHistoryEvent)
+    case operation(BrokerHistoryOperation)
     case lease(LeaseHistoryEntry)
     case photo(CaptureHistoryEntry)
 
     public var id: UUID {
-        switch self { case .broker(let e): e.id; case .lease(let e): e.id; case .photo(let e): e.id }
+        switch self { case .broker(let e): e.id; case .operation(let e): e.id; case .lease(let e): e.id; case .photo(let e): e.id }
     }
     public var date: Date {
-        switch self { case .broker(let e): e.date; case .lease(let e): e.date; case .photo(let e): e.capturedAt }
+        switch self { case .broker(let e): e.date; case .operation(let e): e.date; case .lease(let e): e.date; case .photo(let e): e.capturedAt }
     }
 
     public static func merge(broker: [BrokerHistoryEvent], leases: [LeaseHistoryEntry], photos: [CaptureHistoryEntry]) -> [Self] {
         // Input broker rows are oldest first; reversing preserves journal order
         // for identical timestamps. Stable sort also handles wall-clock changes.
         var seen = Set<UUID>()
-        let all = broker.reversed().filter(\.isVisible).map(Self.broker) + leases.map(Self.lease) + photos.map(Self.photo)
+        let projected = BrokerHistoryOperation.project(broker).reversed().map {
+            $0.first.event == "board_activity" ? Self.operation($0) : Self.broker($0.latest)
+        }
+        let all = projected + leases.map(Self.lease) + photos.map(Self.photo)
         return all.filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
     }
 }
