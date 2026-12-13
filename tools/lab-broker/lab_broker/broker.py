@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 RESOURCE = 'basys3-and-cameras'
 ADMIN = {'authorize', 'revoke'}
 COMMANDS = ADMIN | {'status', 'history', 'checkout', 'refresh', 'cancel',
-                    'check_in', 'begin_operation', 'finish_operation'}
+                    'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}
 
 
 class Denied(Exception):
@@ -169,7 +169,7 @@ class Broker:
             require(isinstance(r.get('admin_token'), str) and
                     hmac.compare_digest(r['admin_token'].encode('utf-8', errors='replace'),
                                         self.store.admin.encode()), 'unauthorized_admin')
-        if c in {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'finish_operation'}:
+        if c in {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
             fields |= {'client_id'}
             require(identifier(r.get('client_id')), 'invalid_request')
         if c == 'checkout':
@@ -185,7 +185,7 @@ class Broker:
             require(uuid(r.get('ticket')), 'invalid_request')
         if 'ticket' in r:
             require(uuid(r['ticket']), 'invalid_request')
-        if c in {'check_in', 'begin_operation', 'finish_operation'}:
+        if c in {'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
             fields |= {'lease_token'}
             require(uuid(r.get('lease_token')), 'invalid_request')
         if c == 'begin_operation':
@@ -206,7 +206,9 @@ class Broker:
             return dict(ok=True, authorized=s['authorized'], checkout_epoch=s['epoch'],
                         resource=RESOURCE, owner=owner['client'] if owner else None,
                         waiting=[w['client'] for w in s['waiters']],
+                        lease_age=max(0, now - owner['at']) if owner else None,
                         operation_unresolved=op is not None,
+                        recovery_required=bool(op and (owner is None or now >= op['deadline'])),
                         operation_overdue=bool(op and now >= op['deadline']),
                         draining=bool(owner and (owner['releasing'] or
                                       (s['waiters'] and now >= owner['at'] + 600))),
@@ -261,6 +263,9 @@ class Broker:
             s['operation'] = None
             s['receipts'][receipt] = r['client_id']
             return dict(ok=True)
+        if c == 'begin_capture':
+            # Camera adapters do not consume the FPGA client's persisted sequence.
+            return self.begin(r, owner, camera=True)
         return self.begin(r, owner)
 
     def checkout(self, r):
@@ -298,23 +303,30 @@ class Broker:
             return dict(ok=True, lease_token=s['owner']['token'])
         return dict(ok=True, ticket=waiter['token'])
 
-    def begin(self, r, owner):
+    def begin(self, r, owner, camera=False):
         s, op = self.state, self.state['operation']
-        if op and op['sequence'] == r['sequence']:
+        if not camera and op and op['sequence'] == r['sequence']:
             require(op['budget'] == r['budget_seconds'] and op['pid'] == r.get('executor_pid'), 'invalid_sequence')
             return dict(ok=self.now() < op['deadline'], operation_token=op['token'],
                         **({'code': 'operation_overdue'} if self.now() >= op['deadline'] else {}))
-        require(r['sequence'] > owner['sequence'], 'invalid_sequence')
+        if not camera:
+            require(r['sequence'] > owner['sequence'], 'invalid_sequence')
         require(s['authorized'], 'unauthorized')
         require(not owner['releasing'] and not (s['waiters'] and self.now() >= owner['at'] + 600), 'lease_yielding')
         require(op is None, 'operation_in_progress')
         require(not self.exited(r.get('executor_pid')), 'executor_exited')
+        # Camera admission is deliberately not retryable: a lost reply must
+        # retain the interlock rather than start a second capture.
+        sequence = None if camera else r['sequence']
+        budget = 20 if camera else r['budget_seconds']
         # This state is the recovery interlock; commit it with admission's event.
         op = dict(id=str(uuid4()), token=str(uuid4()), holder=deepcopy(owner),
-                  sequence=r['sequence'], budget=r['budget_seconds'],
-                  deadline=self.now() + r['budget_seconds'], pid=r.get('executor_pid'))
-        owner['sequence'] = r['sequence']
+                  sequence=sequence, budget=budget,
+                  deadline=self.now() + budget, pid=r.get('executor_pid'))
+        if not camera:
+            owner['sequence'] = sequence
         s['operation'] = op
         self.event('operation_admitted', owner, operation_id=op['id'],
-                   budget_seconds=op['budget'], executor_pid=op['pid'])
-        return dict(ok=True, operation_token=op['token'])
+                   budget_seconds=op['budget'], executor_pid=op['pid'],
+                   operation_kind='camera' if camera else 'fpga')
+        return dict(ok=True, operation_token=op['token'], **({'client': owner['client']} if camera else {}))

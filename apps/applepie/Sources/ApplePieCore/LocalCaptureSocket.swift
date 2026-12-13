@@ -25,23 +25,18 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     public typealias Handler = @Sendable (CaptureRequest, CaptureDeadline) async throws -> CaptureResponse
 
     public let socketURL: URL
-    public let leases: LocalLeaseCoordinator
+    public let leases: HeadlessBrokerClient
     private let handler: Handler
     private let lock = NSLock()
     private var listeningFD: Int32 = -1
     private var lockFD: Int32 = -1
+    private var legacyFD: Int32 = -1
     private let acceptQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.accept")
     private let clientQueue = DispatchQueue(label: "com.ananabanana.APPLEPIE.socket.client", attributes: .concurrent)
 
-    public convenience init(socketURL: URL, now: (@Sendable () -> Duration)? = nil,
-                            handler: @escaping Handler) {
-        self.init(socketURL: socketURL, now: now, markerLookup: LocalLeaseCoordinator.markerExists, handler: handler)
-    }
-
-    init(socketURL: URL, now: (@Sendable () -> Duration)?, markerLookup: @escaping @Sendable (URL) -> Bool,
-         handler: @escaping Handler) {
+    public init(socketURL: URL, broker: HeadlessBrokerClient = HeadlessBrokerClient(), handler: @escaping Handler) {
         self.socketURL = socketURL
-        self.leases = LocalLeaseCoordinator(socketURL: socketURL, now: now, markerLookup: markerLookup)
+        self.leases = broker
         self.handler = handler
     }
 
@@ -62,18 +57,34 @@ public final class LocalCaptureSocket: @unchecked Sendable {
         }
         let parent = socketURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        var parentInfo = stat()
+        guard lstat(parent.path, &parentInfo) == 0, parentInfo.st_uid == getuid(),
+              parentInfo.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR) else { throw LocalSocketError.occupiedByOtherFile }
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
-        let guardFD = Darwin.open(parent.appendingPathComponent("capture.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard guardFD >= 0 else { throw LocalSocketError.systemCall("open lock", errno) }
-        guard flock(guardFD, LOCK_EX | LOCK_NB) == 0 else {
-            Darwin.close(guardFD)
-            throw LocalSocketError.socketAlreadyRunning
-        }
-        defer {
-            if listeningFD == -1 {
-                flock(guardFD, LOCK_UN)
-                Darwin.close(guardFD)
+        // A shared lock excludes every old Swift authority, including on rollback.
+        // The separate exclusive endpoint lock serializes new GUI instances.
+        func acquire(_ name: String, _ mode: Int32) throws -> Int32 {
+            let fd = Darwin.open(parent.appendingPathComponent(name).path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0o600)
+            guard fd >= 0 else { throw LocalSocketError.systemCall("open lock", errno) }
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_uid == getuid(), info.st_nlink == 1,
+                  info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_mode & 0o7777 == 0o600,
+                  flock(fd, mode | LOCK_NB) == 0 else {
+                Darwin.close(fd)
+                throw LocalSocketError.socketAlreadyRunning
             }
+            return fd
+        }
+        let oldAuthority = try acquire("capture.lock", LOCK_SH)
+        defer { if listeningFD == -1 { Darwin.close(oldAuthority) } }
+        let guardFD = try acquire("capture-endpoint.lock", LOCK_EX)
+        defer { if listeningFD == -1 { Darwin.close(guardFD) } }
+        var marker = stat()
+        let fence = parent.appendingPathComponent("operation-unresolved")
+        guard lstat(fence.path, &marker) == 0, marker.st_uid == getuid(),
+              marker.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR), marker.st_mode & 0o7777 == 0o700,
+              try FileManager.default.contentsOfDirectory(atPath: fence.path).isEmpty else {
+            throw LocalSocketError.socketAlreadyRunning
         }
         var current = stat()
         if lstat(path, &current) == 0 {
@@ -106,8 +117,8 @@ public final class LocalCaptureSocket: @unchecked Sendable {
             guard acceptFD >= 0 else { throw LocalSocketError.systemCall("duplicate listener", errno) }
             listeningFD = acceptFD
             lockFD = guardFD
+            legacyFD = oldAuthority
             Darwin.close(fd)
-            Task { [leases] in await leases.checkStartupInterlock() }
             acceptQueue.async { [weak self] in
                 defer { Darwin.close(acceptFD) }
                 self?.acceptLoop(fd: acceptFD)
@@ -128,13 +139,14 @@ public final class LocalCaptureSocket: @unchecked Sendable {
     private func stopLocked(fd: Int32) {
         guard fd >= 0, listeningFD == fd else { return }
         let oldLockFD = lockFD
+        let oldLegacyFD = legacyFD
         listeningFD = -1
         lockFD = -1
+        legacyFD = -1
         Darwin.shutdown(fd, SHUT_RDWR)
         unlink(socketURL.path)
-        if oldLockFD >= 0 {
-            Darwin.close(oldLockFD)
-        }
+        if oldLockFD >= 0 { Darwin.close(oldLockFD) }
+        if oldLegacyFD >= 0 { Darwin.close(oldLegacyFD) }
     }
 
     deinit { stop() }
@@ -154,18 +166,21 @@ public final class LocalCaptureSocket: @unchecked Sendable {
                 return
             }
             let guardFD = fcntl(lockFD, F_DUPFD_CLOEXEC, 0)
+            let oldFD = fcntl(legacyFD, F_DUPFD_CLOEXEC, 0)
             lock.unlock()
-            guard guardFD >= 0 else {
+            guard guardFD >= 0, oldFD >= 0 else {
+                if guardFD >= 0 { Darwin.close(guardFD) }
+                if oldFD >= 0 { Darwin.close(oldFD) }
                 Darwin.close(client)
                 continue
             }
-            clientQueue.async { [self] in handleClient(client, guardFD: guardFD) }
+            clientQueue.async { [self] in handleClient(client, guardFD: guardFD, oldFD: oldFD) }
         }
     }
 
-    private func handleClient(_ client: Int32, guardFD: Int32) {
+    private func handleClient(_ client: Int32, guardFD: Int32, oldFD: Int32) {
         var handedOff = false
-        defer { if !handedOff { Darwin.close(guardFD) } }
+        defer { if !handedOff { Darwin.close(guardFD); Darwin.close(oldFD) } }
         var noSIGPIPE: Int32 = 1
         withUnsafePointer(to: &noSIGPIPE) {
             _ = setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, $0, socklen_t(MemoryLayout<Int32>.size))
@@ -210,6 +225,7 @@ public final class LocalCaptureSocket: @unchecked Sendable {
         Task.detached { [self] in
             let response = await leases.handle(request, capture: handler)
             Darwin.close(guardFD)
+            Darwin.close(oldFD)
             sendResponse(response, to: client)
         }
     }
@@ -248,6 +264,14 @@ public enum LocalCaptureClient {
     }
 
     public static func sendRaw(_ request: Data, socketURL: URL) throws -> CaptureResponse {
+        let bytes = try exchange(request, socketURL: socketURL, timeout: 25, maximumBytes: 4096)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(CaptureResponse.self, from: bytes)
+    }
+
+    static func exchange(_ request: Data, socketURL: URL, timeout: Int, maximumBytes: Int) throws -> Data {
         let pathBytes = Array(socketURL.path.utf8CString)
         var address = sockaddr_un()
         guard pathBytes.count <= MemoryLayout.size(ofValue: address.sun_path) else {
@@ -265,26 +289,43 @@ public enum LocalCaptureClient {
             }
         }
         guard connected == 0 else { throw LocalSocketError.systemCall("connect", errno) }
-        var timeout = timeval(tv_sec: 25, tv_usec: 0)
-        withUnsafePointer(to: &timeout) {
-            _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+        var noSIGPIPE: Int32 = 1
+        _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSIGPIPE, socklen_t(MemoryLayout<Int32>.size))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
+        func setTimeout(_ option: Int32) throws {
+            let remaining = ContinuousClock.now.duration(to: deadline)
+            guard remaining > .zero else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
+            let parts = remaining.components
+            var value = timeval(tv_sec: Int(parts.seconds), tv_usec: Int32(max(1, parts.attoseconds / 1_000_000_000_000)))
+            guard setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<timeval>.size)) == 0 else {
+                throw LocalSocketError.systemCall("socket timeout", errno)
+            }
         }
-        let written = request.withUnsafeBytes { buffer in
-            Darwin.send(fd, buffer.baseAddress, buffer.count, 0)
+        try request.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { throw ProtocolError.invalidJSON }
+            var offset = 0
+            while offset < buffer.count {
+                try setTimeout(SO_SNDTIMEO)
+                let written = Darwin.send(fd, base.advanced(by: offset), buffer.count - offset, 0)
+                guard written > 0 else { throw LocalSocketError.systemCall("send", errno) }
+                offset += written
+            }
         }
-        guard written == request.count else { throw LocalSocketError.systemCall("send", errno) }
         var bytes = Data()
-        while bytes.count < 4096 {
-            var byte: UInt8 = 0
-            let received = Darwin.recv(fd, &byte, 1, 0)
-            guard received == 1 else { throw ProtocolError.invalidJSON }
-            if byte == 0x0A { break }
-            bytes.append(byte)
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        while bytes.count < maximumBytes {
+            try setTimeout(SO_RCVTIMEO)
+            let received = Darwin.recv(fd, &chunk, min(chunk.count, maximumBytes - bytes.count), 0)
+            guard received > 0 else { throw ProtocolError.invalidJSON }
+            let part = chunk.prefix(received)
+            if let newline = part.firstIndex(of: 10) {
+                guard newline == received - 1 else { throw ProtocolError.invalidJSON }
+                bytes.append(contentsOf: part.prefix(upTo: newline))
+                return bytes
+            }
+            bytes.append(contentsOf: part)
         }
-        guard bytes.count < 4096 else { throw ProtocolError.oversized }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(CaptureResponse.self, from: bytes)
+        throw ProtocolError.oversized
     }
+
 }

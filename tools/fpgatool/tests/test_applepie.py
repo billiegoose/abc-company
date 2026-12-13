@@ -729,14 +729,14 @@ class BrokerTests(unittest.TestCase):
         fake = Mock(spec=socket.socket)
         fake.__enter__ = Mock(return_value=fake)
         fake.__exit__ = Mock(return_value=False)
-        fake.recv.return_value = json.dumps(dict(ok=False, version=3, code='stale_lease',
+        fake.recv.return_value = json.dumps(dict(ok=False, version=1, code='stale_lease',
                                                   error=self.lease)).encode() + b'\n'
-        with patch('applepie.socket.socket', return_value=fake):
+        with patch('applepie.socket.socket', return_value=fake), patch('applepie.private'):
             with self.assertRaisesRegex(applepie.Denied, r'\(stale_lease\)\Z') as error:
                 type(self).wire('test-session', 'check_in', lease_token=self.lease)
         self.assertNotIn(self.lease, str(error.exception))
         self.assertEqual(json.loads(fake.sendall.call_args.args[0]),
-                         dict(version=3, session='test-session', command='check_in',
+                         dict(version=1, client_id='test-session', command='check_in',
                               lease_token=self.lease))
 
     wire = staticmethod(applepie.request)

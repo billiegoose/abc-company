@@ -323,6 +323,10 @@ private struct LeaseBar: View {
             }
             if let age = status.leaseAge {
                 Text("Checked out for \(age.formatted(.time(pattern: .hourMinuteSecond)))")
+                if !status.waiters.isEmpty && age < .seconds(600) {
+                    let remaining = Duration.seconds(600) - age
+                    Text("Contested tenure remaining \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")
+                }
             }
             if let remaining = status.idleRemaining {
                 Text("Idle expiry in \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")

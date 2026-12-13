@@ -6,9 +6,10 @@ do not affect checkout. It contains no hardware drivers or camera capture code.
 It requires Python 3.10+ and the standard library on macOS or Linux, without
 Swift, AVFoundation, T3, PGC, Yardmaster, a display server, or a network listener.
 
-Task #91 introduces this service in isolation. APPLEPIE and all current FPGA
-clients still use their existing production authority and socket. Do not point
-this service at that socket or use its staging leases to operate the board.
+Task #92 makes this service the sole production lease authority. APPLEPIE is
+an optional operator interface and native camera executor; FPGA work does not
+require the app, a camera, or a T3 session. Staging namespaces remain isolated
+software fixtures and cannot be selected by maintained physical clients.
 
 ## Running and administration
 
@@ -28,8 +29,7 @@ The default directory is `$HOME/.local/state/anana-lab-broker-staging` on both
 platforms. `--state-dir` selects the resource namespace and can be anywhere on a
 local filesystem with working POSIX advisory locks, Unix sockets, SQLite
 locking, and fsync. Do not use network filesystems. Use short paths: Unix socket
-path lengths are limited, particularly on macOS. No login/startup service is
-installed. Run in the foreground under a supervisor if needed after cutover.
+path lengths are limited, particularly on macOS. No login/startup service is installed automatically. See production service management below.
 SIGINT/SIGTERM close the listener and remove its socket; an active operation's
 interlock remains durable. SIGKILL may leave a stale socket; the next authority
 removes it only after obtaining the namespace lock.
@@ -96,6 +96,7 @@ All requests include `version: 1` and `command`:
 | `refresh`, `cancel` | `client_id`, `ticket` | Renewal or cancellation of a queued request |
 | `check_in` | `client_id`, `lease_token` | Drain/release request |
 | `begin_operation` | `client_id`, `lease_token`, `sequence`, `budget_seconds`; optional `executor_pid` | `operation_token`, only after durable admission |
+| `begin_capture` | `client_id`, `lease_token` | Fixed 20-second operation token and authoritative client display identity; no FPGA sequence consumed |
 | `finish_operation` | `client_id`, `lease_token`, `operation_token` | Completion reported by the cooperative executor |
 
 `client_id` is 1–128 ASCII letters, digits, `_ . : -`. `display_name` is nonempty,
@@ -132,8 +133,7 @@ that conservative deadline for their work and cleanup, and never begin work on
 an error or missing admission reply. A retry after the deadline returns
 `operation_overdue` with the original operation token solely for completion
 reporting. `finish_operation` asserts that handles/children/device work have
-drained; the broker cannot verify that assertion. A future camera adapter must
-use the same lease/operation admission as FPGA executors. Board and camera work
+drained; the broker cannot verify that assertion. The native camera adapter uses `begin_capture` and `finish_operation`. A lost camera admission reply is not retryable as the same operation; no capture starts and the interlock remains. Board and camera work
 cannot overlap merely because they have separate transports.
 
 ## Policy, recovery, and durability
@@ -181,22 +181,108 @@ Restart appends interruption/release events without rewriting original IDs.
 The database retains the complete journal; the CLI's 100-row view is not a
 retention limit. Archive/retention management is a future operational concern.
 
-## Planned coordinated cutover (next task)
+## Production cutover and rollback (operator only)
 
-1. Keep the existing production broker authoritative until all adapters are
-   ready: FPGA admission, camera executor, and APPLEPIE's operator UI.
-2. Under operator authorization, revoke new production work, drain executors,
-   and inspect existing unresolved markers/reservations. Record actual hardware
-   observations when required; a timeout or PID exit alone is insufficient.
-3. Stop the Swift authority and ensure its launch mechanism cannot restart it.
-   Preserve its recovery state/history. Do not run both brokers for the same lab.
-4. Establish one shared private namespace, migrate any unresolved interlock
-   explicitly (never reset it implicitly), and start the Python authority.
-5. Switch all supported clients and the operator UI together. Obtain fresh
-   authorization and test FIFO, camera/FPGA exclusion, drain, and restart before
-   allowing ordinary hardware work. Keep rollback drain/stop-first as well.
+From a stable checkout's `tools/lab-broker` directory:
 
-No step of that cutover is performed by this change or its tests.
+1. Revoke the legacy APPLEPIE authority, drain its work, check for unresolved
+   operations and verify the hardware is safe. Quit the old app and disable
+   its automatic relaunch. Do not remove an unresolved marker or reservation
+   to force cutover.
+2. Run `python3 -m lab_broker --production cutover`. This requires exclusive
+   access to the old permanent `capture.lock` and an absent Yardmaster board
+   reservation. It creates a durable private **directory** named
+   `operation-unresolved` in APPLEPIE's support directory. The old Swift
+   authority treats this nonregular marker as an indefinite interlock. Never
+   delete it manually. Both the headless service and new GUI require it and
+   hold shared locks on the old lock inode; the GUI also takes an exclusive
+   `capture-endpoint.lock`. No two GUI endpoints can bind simultaneously.
+3. Start the service with `python3 -m lab_broker --production serve`. The
+   canonical namespace is `~/.local/state/anana-lab-broker`; the staging
+   override cannot select that path. The compatibility reservation is retained
+   for all maintained FPGA operations. The service also refuses startup over
+   an existing compatibility reservation. Reconcile stale reservations before
+   retrying; do not force-delete them. Restart preserves durable interrupted
+   operation recovery and requires fresh authorization.
+4. In another terminal run `python3 -m lab_broker --production status`, then
+   explicitly `authorize` when ready. `history` and `revoke` use the same
+   prefix. The optional new GUI offers the same authorization controls. Use
+   the maintained `./fpga lease` client; see its [checkout instructions](../fpgatool/docs/applepie-lease.md).
+5. PGC camera users require the v3 camera client (existing PGC task #39 branch,
+   commits `c35e9d5` and `9441e20`; integration into PGC main is a separate
+   deployment prerequisite). The v2 client cannot capture. Install the newly
+   built native APPLEPIE app for photos only, retaining its signing identity.
+
+To roll back, revoke and drain, check status, stop the supervisor/service and
+quit the new GUI (including all active request handlers). Run
+`python3 -m lab_broker --production rollback`. It requires exclusive legacy
+and production namespace locks, an absent compatibility reservation and no
+persisted authorization, owner, queue or operation. Only then does it remove
+the directory fence. A restarted headless service refuses to start without
+it. Re-enable the old app and matching old FPGA clients only after successful
+rollback. If a service stopped while authorized, restart and revoke before
+rollback; if unresolved work exists, reconcile before attempting rollback.
+The fence persists across process death and host reboot. The old regular
+operation marker, credentials and history are not overwritten by cutover.
+
+### Service management
+
+Foreground operation is sufficient: start with `serve`, inspect with `status`,
+revoke/drain before stopping with Ctrl-C or SIGTERM. Closing the GUI is not a
+service stop and does not revoke a checkout. A supervised restart starts a
+new broker epoch, not a new GUI-owned lease.
+
+For unattended operation use an ordinary per-user supervisor. Substitute
+absolute paths to a stable installed checkout and Python 3.10+ interpreter;
+never point a service at a disposable agent worktree. Do not enable either
+example until the explicit cutover succeeds.
+
+macOS: create `~/Library/LaunchAgents/com.ananabanana.lab-broker.plist` with:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.ananabanana.lab-broker</string>
+<key>ProgramArguments</key><array>
+<string>/absolute/path/to/python3</string><string>-m</string>
+<string>lab_broker</string><string>--production</string><string>serve</string>
+</array>
+<key>WorkingDirectory</key><string>/absolute/path/to/abc-company/tools/lab-broker</string>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+<key>ThrottleInterval</key><integer>10</integer>
+</dict></plist>
+```
+
+Start with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ananabanana.lab-broker.plist`.
+Inspect with `launchctl print gui/$(id -u)/com.ananabanana.lab-broker` and broker
+`status`. After revoke/drain, stop with
+`launchctl bootout gui/$(id -u)/com.ananabanana.lab-broker` and remove or disable
+the plist before rollback. This login agent does not need camera permission.
+
+Linux: create `~/.config/systemd/user/anana-lab-broker.service`:
+
+```ini
+[Unit]
+Description=ANANA headless lab broker
+[Service]
+WorkingDirectory=/absolute/path/to/abc-company/tools/lab-broker
+ExecStart=/absolute/path/to/python3 -m lab_broker --production serve
+Restart=on-failure
+RestartSec=10
+UMask=0077
+[Install]
+WantedBy=default.target
+```
+
+Run `systemctl --user daemon-reload`, then `systemctl --user enable --now anana-lab-broker`.
+Inspect with `systemctl --user status anana-lab-broker` and broker `status`.
+After revoke/drain, stop with `systemctl --user disable --now anana-lab-broker`.
+If service lifetime must extend past login, configure user lingering separately
+with the system administrator. Linux has no native APPLEPIE camera endpoint;
+FPGA admission still works without one. Supervisor examples are instructions,
+not installed or exercised on the live machine by this task.
 
 ## Verification
 

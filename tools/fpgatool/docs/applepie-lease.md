@@ -1,9 +1,11 @@
-# APPLEPIE FPGA checkout
+# Headless lab FPGA checkout
 
-Launch APPLEPIE and have the operator select **AUTHORIZE**. Set
-`PGC_SESSION_ID` in the environment of the FPGA command or local web server to
-the active PGC routing session. This identifier is distinct from the T3 thread
-ID.
+The [headless broker](../../lab-broker/README.md) must be started in production
+mode after the operator-controlled cutover. The operator authorizes checkout
+using the broker CLI or the optional APPLEPIE GUI. APPLEPIE need not be running
+for FPGA operations. Set `PGC_SESSION_ID` to the active PGC routing session
+(not the T3 thread ID), or use `ANANA_LAB_CLIENT_ID` for a generic local client
+and omit `--thread-id`. `PGC_SESSION_ID` takes precedence when both are set.
 
 ```sh
 export PGC_SESSION_ID=your-pgc-session
@@ -24,7 +26,8 @@ not access hardware and needs no additional authorization.
 
 ## PGC adapter contract
 
-Use the protocol v3 socket at
+FPGA commands use broker protocol v1 directly at
+`~/.local/state/anana-lab-broker/broker.sock`. Only camera capture uses the protocol v3 socket at
 `~/Library/Application Support/APPLEPIE/capture.sock`. The FPGA client stores
 the current checkout at
 `~/Library/Application Support/APPLEPIE/fpga-sessions/<sha256(session)>.json`,
@@ -39,7 +42,7 @@ client.
 The adapter reads this file directly under the same Unix account, validates
 owner, modes and embedded session, and supplies only that session and its
 `lease_token` in the v3 capture request. Read it afresh for each capture and
-allow the broker to reject stale tokens, including across app restarts. The
+allow the broker to reject stale tokens, including across broker restarts (not GUI restarts). The
 adapter should treat missing state or a ticket-only file as a missing lease.
 It does not need to change state or allocate operation sequences for capture.
 Keep tokens, tickets, raw broker replies and state-file contents out of
@@ -67,7 +70,7 @@ This is a cooperative boundary for the supported workspace commands and shared
 host backends. Direct third-party utilities and historical project-specific
 bench scripts that open their own USB or serial connections are outside it.
 
-The compatibility lock is `~/.yardmaster/resources/abc-company/basys3.lock`.
+The compatibility lock remains mandatory; it has not become a second lease authority. The compatibility lock is `~/.yardmaster/resources/abc-company/basys3.lock`.
 Clients reserve it before requesting broker admission. Normal cleanup releases
 it immediately. An abandoned operation and checkout are released automatically
 when the executor PID exits, or 20 minutes after the admitted operation budget

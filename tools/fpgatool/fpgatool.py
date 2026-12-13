@@ -752,7 +752,7 @@ def parser() -> argparse.ArgumentParser:
     describe = command('describe', 'Show a named recipe and its build settings as JSON.')
     describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
 
-    hardware = 'Requires an APPLEPIE board lease (see fpga lease --help).'
+    hardware = 'Requires a headless lab broker lease (see fpga lease --help).'
     run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
     run_parser.add_argument('source', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
     comb(run_parser)
@@ -799,12 +799,12 @@ def parser() -> argparse.ArgumentParser:
     for name, description in CLI_DESCRIPTIONS.items():
         configure_qualification(command(name, description), name, positive_int)
 
-    lease = command('lease', 'Manage exclusive APPLEPIE board access.',
+    lease = command('lease', 'Manage exclusive headless lab broker access.',
                     epilog='Use fpga lease ACTION --help for action-specific options.')
     actions = lease.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
     checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
-    checkout.add_argument('--thread-id', required=True, help='actual T3 thread ID')
-    checkout.add_argument('--display-name', required=True, help='thread name displayed to the operator')
+    checkout.add_argument('--thread-id', help='actual T3 thread ID (optional for non-T3 clients)')
+    checkout.add_argument('--display-name', required=True, help='client or thread name displayed to the operator')
     for action, summary in (
         ('status', 'Show this session’s board access and queue status.'),
         ('check-in', 'Release the current session’s board lease.'),

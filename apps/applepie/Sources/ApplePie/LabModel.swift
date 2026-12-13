@@ -32,6 +32,7 @@ final class LabModel: ObservableObject {
     private let storageWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-storage")
     // A stalled history lookup must also leave the capture writer free.
     private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
+    private let broker = HeadlessBrokerClient()
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
     private var deviceObservers: [NSObjectProtocol] = []
@@ -84,6 +85,7 @@ final class LabModel: ObservableObject {
         cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
         refreshDevices()
         startSocket()
+        startBrokerUpdates()
         if let migrationFailure {
             notice = "Previous camera settings or history could not be migrated: \(migrationFailure)"
         }
@@ -194,15 +196,16 @@ final class LabModel: ObservableObject {
     }
 
     func setCheckoutAuthorization(_ authorized: Bool) {
-        guard let socket, !changingAuthorization else { return }
+        guard !changingAuthorization else { return }
         changingAuthorization = true
         Task {
-            if authorized {
-                await socket.leases.authorize()
-            } else {
-                await socket.leases.revoke()
+            do {
+                try await broker.setAuthorization(authorized)
+                leaseStatus = try await broker.operatorStatus()
+            } catch {
+                leaseStatus = nil
+                notice = "Headless broker unavailable or authorization rejected"
             }
-            leaseStatus = await socket.leases.operatorStatus()
             changingAuthorization = false
         }
     }
@@ -325,25 +328,28 @@ final class LabModel: ObservableObject {
     private func startSocket() {
         do {
             let url = try LocalCaptureSocket.defaultSocketURL()
-            let server = LocalCaptureSocket(socketURL: url) { [weak self] request, budget in
+            let server = LocalCaptureSocket(socketURL: url, broker: broker) { [weak self] request, budget in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
                 return try await self.performAutomatedRequest(request, budget: budget)
             }
             try server.start()
             socket = server
-            leaseUpdates = Task { [weak self, leases = server.leases] in
-                while !Task.isCancelled {
-                    let status = await leases.operatorStatus()
-                    guard self != nil else { return }
-                    if self?.changingAuthorization == false { self?.leaseStatus = status }
-                    self?.updateLeaseHistory(status.history)
-                    do { try await Task.sleep(for: .seconds(1)) }
-                    catch { return }
-                }
-            }
             socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only"
         } catch {
             socketStatus = "LOCAL SOCKET UNAVAILABLE: \(error.localizedDescription)"
         }
     }
+    private func startBrokerUpdates() {
+        leaseUpdates = Task { [weak self, broker] in
+            while !Task.isCancelled {
+                let status = try? await broker.operatorStatus()
+                guard let self else { return }
+                if !self.changingAuthorization { self.leaseStatus = status }
+                if let status { self.updateLeaseHistory(status.history) }
+                do { try await Task.sleep(for: .seconds(1)) }
+                catch { return }
+            }
+        }
+    }
+
 }
