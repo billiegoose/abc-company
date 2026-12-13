@@ -542,43 +542,8 @@ def positive_int(value: str) -> int:
 
 
 def prepare_native_runtime(pipelinec: Path) -> Path:
-    """Prepare the same patched runtime for native simulation and development."""
-    modules = ("pypeline.py", "PY_TO_LOGIC.py", "OPEN_TOOLS.py", "pypeline_sim.py",
-               "AUTO_PIPELINE.py")
-    patches = (
-        "pypeline-native-clock-wires.patch",
-        "pypeline-sim-factory-annotations.patch",
-        "pypeline-boolop-instance-names.patch",
-        "pipelinec-timing-snapshot-memory.patch",
-    )
-    sources = [pipelinec / "src" / name for name in modules]
-    patch_files = [TOOLCHAIN_DIR / "patches" / name for name in patches]
-    digest = hashlib.sha256()
-    for path in sources + patch_files:
-        digest.update(path.name.encode())
-        digest.update(path.read_bytes())
-    fingerprint = digest.hexdigest()
-    compat = STATE_DIR / "sim-runtime"
-    stamp = compat / "fingerprint"
-    if (stamp.is_file() and stamp.read_text() == fingerprint
-            and all((compat / "src" / name).is_file() for name in modules)):
-        return compat / "src"
-
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=STATE_DIR) as temp:
-        staging = Path(temp)
-        (staging / "src").mkdir()
-        for source in sources:
-            shutil.copy2(source, staging / "src" / source.name)
-        for patch in patch_files:
-            run([require_tool("patch"), "--batch", "--forward", "-p1", "-d", str(staging),
-                 "-i", str(patch)], log_path=staging / f"{patch.stem}.log")
-        # Drop old bytecode as well as sources when the toolchain or patches change.
-        if compat.exists():
-            shutil.rmtree(compat)
-        staging.rename(compat)
-    stamp.write_text(fingerprint)
-    return compat / "src"
+    from native_runtime import prepare_native_runtime as prepare
+    return prepare(pipelinec, state_dir=STATE_DIR, toolchain_dir=TOOLCHAIN_DIR)
 
 
 def cmd_sim(args: argparse.Namespace) -> None:

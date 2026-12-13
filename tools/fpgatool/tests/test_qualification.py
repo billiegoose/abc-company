@@ -332,10 +332,43 @@ class QualificationTests(unittest.TestCase):
         manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact],engine='nix',nix=nix,source=source,implementation_acceptance=metrics,recipe_sha256=recipe_digest(recipe),recipe=q.resolved_recipe(recipe,tool.ROOT.parent.parent),options=q.targets.effective_options(recipe,tool))))
         evidence = dict(source=q.compact_source(source), artifact=artifact, manifest=file_identity(manifest,directory), nix=nix, metrics=metrics)
         patch.object(q,'identity',return_value=source).start()
+        patch.object(q, 'current_qualification_graph', return_value={'graph': nix['graph']}).start()
         with patch.object(q,'build_evidence',return_value=(bit,evidence)), patch.object(q,'run_check',side_effect=self.check):
             record, data = q.qualify_one(tool,recipe,existing=manifest)
         self.assertTrue(q.software_passed(data))
         return record,bit
+
+    def test_semantic_qualification_replays_across_host_provenance_changes(self):
+        record, bit = self.ready_record(self.blink)
+        original = record.read_bytes()
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': False, 'commit': 'new-host-commit'}):
+            _, verified = q.verify_qualification(tool, self.blink, record)
+            self.assertEqual(verified, bit)
+            q.observation_context(tool, record)
+        self.assertEqual(record.read_bytes(), original)
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': True}):
+            with self.assertRaisesRegex(q.QualificationError, 'clean recorded and current inputs'):
+                q.observation_context(tool, record)
+        with patch.object(q, 'semantic_qualification', return_value={'schema': 1, 'files': [], 'sha256': 'b'*64}):
+            with self.assertRaisesRegex(q.QualificationError, 'semantic inputs differ'):
+                q.verify_qualification(tool, self.blink, record)
+        with patch.object(q, 'current_qualification_graph', return_value={'graph': {'pack': {'drv': 'changed'}}}):
+            with self.assertRaisesRegex(q.QualificationError, 'graph differs'):
+                q.verify_qualification(tool, self.blink, record)
+        data = q.read_json(record)
+        log = record.parent/data['behavioral']['checks']['blink-native']['log']['path']
+        log.write_text('forged transcript')
+        with self.assertRaisesRegex(q.QualificationError, 'evidence identity mismatch'):
+            q.verify_qualification(tool, self.blink, record)
+
+    def test_legacy_qualification_without_semantic_inventory_fails_closed(self):
+        record, _ = self.ready_record(self.blink)
+        data = q.read_json(record)
+        del data['semantic_qualification']
+        q.atomic_json(record, data)
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': False}):
+            with self.assertRaisesRegex(q.QualificationError, 'qualification inputs differ'):
+                q.verify_qualification(tool, self.blink, record)
 
     def test_write_preflight_and_execution_update_exact_record(self):
         from test_flash_write_runner import FakeTransport

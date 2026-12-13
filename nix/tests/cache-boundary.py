@@ -56,6 +56,10 @@ def graph(*, check_oracles=True):
             'source': semantic_source(ROOT, registry.resolve(target))['input_sha256'],
         }
 
+    import fpgatool as tool
+    from qualification import semantic_qualification
+    for recipe in registry.recipes:
+        result['qualification:'+recipe.id] = {'sha256': semantic_qualification(tool, recipe)['sha256']}
     return result
 
 
@@ -64,7 +68,9 @@ def mutation(path, change):
     path = ROOT/path
     original = path.read_bytes() if path.exists() else None
     try:
-        path.write_bytes(change(original or b''))
+        updated = change(original or b'')
+        assert updated != original, f'mutation did not change {path}'
+        path.write_bytes(updated)
         if original is None:
             run('git', 'add', '-N', '--', str(path))
         yield
@@ -84,6 +90,7 @@ def delta(before, after):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--alternate-compiler', type=Path, help='JSON from nix flake prefetch for a different PipelineC revision')
     args = parser.parse_args()
     if run('git', 'status', '--porcelain'):
         raise SystemExit('requires clean dedicated worktree')
@@ -103,7 +110,7 @@ def run_probes(args):
         results['probes'][label] = {'file':path, 'changed':changed, 'identities':{k:after[k] for k in changed}}
         print(label, len(changed), flush=True)
         if expected is not None:
-            assert not [k for k in changed if not k.startswith('check:')], (label,changed)
+            assert changed == ['check:target-modules'], (label,changed)
         return changed
     comment = lambda data: data+b'\n# cache-boundary host-only probe\n'
     cli = 'tools/fpgatool/fpgatool.py'
@@ -117,12 +124,39 @@ def run_probes(args):
             changed = delta(base, after)
             results['probes']['new-cli-feature'] = {'changed':changed, 'identities':{k:after[k] for k in changed}}
             print('new-cli-feature',len(changed),flush=True)
-            assert not [k for k in changed if not k.startswith('check:')], changed
+            assert changed == ['check:target-modules'], changed
     for label,path in [('cli-help',cli),('host-registry','tools/fpgatool/recipes.py'),('launcher','fpga'),('guard','tools/fpgatool/build_guard.py'),('broker-client','tools/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','tools/fpgatool/storage_reclaim.py'),('logging','tools/fpgatool/bounded_podman.py'),('compression','tools/fpgatool/netlist_compression.py'),('documentation','tools/fpgatool/README.md')]:
         change = (lambda d: d+b'\n// cache-boundary probe\n') if path.endswith('.swift') else comment
         if label == 'cli-help':
             change = lambda d:d.replace(b'List available named build and simulation recipes.',b'List all available named build and simulation recipes.')
         probe(label,path,change,expected=[])
+    changed = probe('native-verifier', 'tools/fpgatool/tests/test_peripheral_demos.py', comment)
+    assert 'qualification:examples/blink' in changed
+    assert all(k.startswith(('check:', 'qualification:')) for k in changed), changed
+    if args.alternate_compiler:
+        alternate = json.loads(args.alternate_compiler.read_text())
+        old = json.loads((ROOT/'flake.lock').read_text())['nodes']['pipelinec']['locked']['rev']
+        new = alternate['locked']['rev']
+        assert new != old and alternate['locked']['repo'] == 'PipelineC' and alternate['locked']['owner'] == 'billiegoose'
+        def lock(data):
+            value = json.loads(data)
+            row = value['nodes']['pipelinec']
+            row['locked'].update(rev=new, lastModified=alternate['locked']['lastModified'], narHash=alternate['hash'])
+            row['original']['rev'] = new
+            return (json.dumps(value, indent=2)+'\n').encode()
+        with mutation('flake.nix', lambda data: data.replace(old.encode(), new.encode())):
+            with mutation('tools/fpgatool/toolchain.lock.toml', lambda data: data.replace(old.encode(), new.encode())):
+                with mutation('flake.lock', lock):
+                    # Historical compiler-oracle assertions deliberately bind the
+                    # production pin. Test all actual package and private graphs.
+                    after = graph(check_oracles=False)
+        reference = {k:v for k,v in base.items() if not k.startswith('check:')}
+        changed = delta(reference, after)
+        assert 'examples--blink--elaborate' in changed and 'examples--blink--bitstream' in changed
+        assert all('component--fixture-'+name not in changed for name in ('a','b','c'))
+        assert 'machine--abc--linked' not in changed and 'development:simulation' in changed
+        results['probes']['compiler-pin'] = {'from':old, 'to':new, 'narHash':alternate['hash'], 'changed':changed, 'identities':{k:after[k] for k in changed}}
+        print('compiler-pin', len(changed), flush=True)
     changed = probe('blink-design','tools/fpgatool/examples/hardware/blink.py',comment)
     assert 'examples--blink--elaborate' in changed and 'examples--blink--bitstream' in changed
     assert 'component--uart' not in changed
