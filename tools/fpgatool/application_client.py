@@ -4,13 +4,13 @@ import os
 import re
 import secrets
 import stat
+import tempfile
 from uuid import uuid4
 
 import applepie
 from shell_client import process
 
 NAME = re.compile(r'[a-z][a-z0-9-]{0,47}')
-KEY = re.compile(r'[0-9a-f]{64}')
 
 
 def credential_path(name):
@@ -30,15 +30,38 @@ def credential_path(name):
 
 def read_key(path):
     try:
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'r') as stream:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
             applepie.private(stream.fileno(), 0o600, stat.S_ISREG)
             if os.fstat(stream.fileno()).st_nlink != 1:
                 raise applepie.LeaseError('unsafe application credential')
-            key = stream.read(65)
-    except (OSError, UnicodeError):
+            raw = stream.read(65)
+    except FileNotFoundError:
         raise applepie.Denied('app_credential_unavailable') from None
-    if not KEY.fullmatch(key):
+    except OSError:
+        raise applepie.LeaseError('cannot safely access application credential') from None
+    if not re.fullmatch(rb'[0-9a-f]{64}', raw):
         raise applepie.Denied('app_credential_invalid')
+    return raw.decode('ascii')
+
+
+def create_key(path):
+    """Publish only complete, fsynced 0600 credentials under the admin lock."""
+    from lab_broker.storage import directory_sync
+    key = secrets.token_hex(32)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='wb', dir=path.parent, prefix='.app-key-', delete=False) as stream:
+            temporary = type(path)(stream.name)
+            stream.write(key.encode('ascii'))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        directory_sync(path.parent)
+    except OSError:
+        raise applepie.LeaseError('cannot publish private application credential') from None
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return key
 
 
@@ -69,32 +92,25 @@ def administer(action, name=None):
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         if action == 'register-app':
             try:
-                key_fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-            except FileExistsError:
-                pass  # Retry with the identical key after an ambiguous registration reply.
-            else:
-                with os.fdopen(key_fd, 'w') as stream:
-                    stream.write(secrets.token_hex(32))
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                directory_sync(path.parent)
+                key = read_key(path)
+            except applepie.Denied as exc:
+                if exc.code not in ('app_credential_unavailable', 'app_credential_invalid'):
+                    raise
+                # Recover an interrupted pre-registration write, but never
+                # silently replace a key for an active registration.
+                apps = applepie.request('', 'list_apps', admin_token=admin)['applications']
+                if any(app['name'] == name and not app['revoked'] for app in apps):
+                    raise applepie.LeaseError('active application credential missing or incomplete; revoke and register again') from None
+                key = create_key(path)
             try:
-                applepie.request('', 'register_app', app_name=name, app_key=read_key(path), admin_token=admin)
+                applepie.request('', 'register_app', app_name=name, app_key=key, admin_token=admin)
             except applepie.Denied as exc:
                 if exc.code != 'app_key_revoked':
                     raise
-                # A crash between remote revocation and local unlink can leave
-                # a retired key. Never reenable it; the operator has confirmed
-                # a new registration, so create a fresh key.
-                path.unlink()
-                directory_sync(path.parent)
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-                with os.fdopen(fd, 'w') as stream:
-                    stream.write(secrets.token_hex(32))
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                directory_sync(path.parent)
-                applepie.request('', 'register_app', app_name=name, app_key=read_key(path), admin_token=admin)
+                # A crash after broker revocation may leave a retired key.
+                # Replace it atomically, never reenable it.
+                key = create_key(path)
+                applepie.request('', 'register_app', app_name=name, app_key=key, admin_token=admin)
             print(f'{name}: registered')
         else:
             applepie.request('', 'revoke_app', app_name=name, admin_token=admin)

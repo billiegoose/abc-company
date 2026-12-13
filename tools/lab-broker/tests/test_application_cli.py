@@ -56,3 +56,35 @@ class ApplicationCliTests(unittest.TestCase):
             self.assertNotIn(key, json.dumps(data))
             self.assertNotIn(keypath.read_text(), json.dumps(data))
         self.assertIsNone(self.status()['owner'])
+
+    def test_incomplete_credentials_recover_without_rotating_active_registration(self):
+        self.fixture()
+        term = self.terminal('zsh')
+        directory = self.app / 'fpga-applications'
+        directory.mkdir(mode=0o700)
+        for name, raw in [('empty', b''), ('partial', b'1234'), ('corrupt', b'\xff')]:
+            path = directory / (name + '.key')
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(raw)
+            command = './fpga lease register-app ' + name
+            prompt = ('Type REGISTER APP to confirm ' + name + ': ').encode()
+            term.command(command, confirm='REGISTER APP', prompt=prompt)
+            key = path.read_text()
+            self.assertRegex(key, r'^[0-9a-f]{64}$')
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            path.write_bytes(raw)
+            term.command(command, confirm='REGISTER APP', prompt=prompt, expected=1)
+            self.assertEqual(path.read_bytes(), raw)
+            self.assertIn(name + ': registered', term.command('./fpga lease list-apps'))
+            term.command('./fpga lease revoke-app ' + name, confirm='REVOKE APP',
+                         prompt=('Type REVOKE APP to confirm ' + name + ': ').encode())
+            term.command(command, confirm='REGISTER APP', prompt=prompt)
+            self.assertNotEqual(path.read_text(), key)
+        unsafe = directory / 'unsafe.key'
+        unsafe.symlink_to(directory / 'empty.key')
+        term.command('./fpga lease register-app unsafe', confirm='REGISTER APP',
+                     prompt=b'Type REGISTER APP to confirm unsafe: ', expected=1)
+        self.assertTrue(unsafe.is_symlink())
+        self.assertNotIn('unsafe:', term.command('./fpga lease list-apps'))
+        self.assertFalse(list(directory.glob('.app-key-*')))

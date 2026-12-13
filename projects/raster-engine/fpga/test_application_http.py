@@ -118,12 +118,12 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertTrue(self.broker_call('register_app', app_name='raster-engine', app_key=self.key)['ok'])
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
 
-    def upload(self, font='Anana-Regular-v2.bin', cold=False):
+    def upload(self, font='Anana-Regular-v2.bin', cold=False, headers=None):
         # Real editor shape/font schema, not precompiled bytes or a mocked HTTP handler.
         scene = dict(width=1920, height=1080, font=font, shapes=[], palette=['#000000'] + ['#ffffff'] * 63,
                      paletteEvents=[], texts=[], textBuffers={})
         request = Request(self.origin + '/api/fpga/program', data=json.dumps(dict(scene=scene, allowColdRestart=cold)).encode(),
-                          headers={'Content-Type': 'application/json', 'Origin': self.origin})
+                          headers={'Content-Type': 'application/json', 'Origin': self.origin} if headers is None else headers)
         try:
             response = urlopen(request, timeout=30)
         except HTTPError as error:
@@ -132,6 +132,23 @@ class ApplicationHTTPTests(unittest.TestCase):
             data = response.read().decode()
             self.assertNotIn(self.key, data)
             return response.status, json.loads(data)
+
+    def test_untrusted_http_requests_do_not_admit_hardware(self):
+        port = self.origin.rsplit(':', 1)[1]
+        foreign = 'untrusted.example:' + port
+        for headers in (
+            {'Host': foreign, 'Origin': 'http://' + foreign},
+            {'Host': foreign, 'Origin': self.origin},
+            {},
+            {'Origin': 'null'},
+            {'Origin': 'https://foreign.example', 'X-Forwarded-Host': '127.0.0.1:' + port},
+        ):
+            with self.subTest(headers=headers):
+                status, data = self.upload(cold=True, headers={'Content-Type': 'application/json', **headers})
+                self.assertEqual(status, 403, data)
+                self.assert_released()
+                self.assertEqual(self.hardware_log(), '')
+        self.assertFalse(self.recovery.exists())
 
     def assert_released(self):
         status = self.broker_call('status')

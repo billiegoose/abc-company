@@ -300,3 +300,16 @@ The maintained Basys 3 firmware uses ordinary RAM staging and single-bank VBI co
 Use `./fpga build --target raster-engine` from the workspace root. The maintained source overlay is in `projects/raster-engine/firmware/`, and the implementation profile is in `nix/targets/raster-engine/runtime/default.nix`. The production build does not require a scene fixture.
 
 Scenes are loaded and hot-replaced from the filesystem. The current qualified firmware still embeds its RFV2 font during elaboration; restoring runtime font loading is the next hardware milestone. Shared default font exports live in `projects/font/exports/`.
+
+### HTTP upload trust boundary
+
+Programming requests must carry an exact trusted Host and Origin and use
+`application/json`. The default listener is loopback-only; its actual bound
+port determines the permitted local authorities. A reverse proxy such as
+Tailscale Serve must set `RASTER_PUBLIC_ORIGIN` to its exact external HTTP(S)
+origin (no path, query or credentials). The proxy may retain its configured
+public Host or rewrite it to an allowed local Host. Untrusted Host headers,
+missing or opaque programming origins, and arbitrary forwarded headers cannot
+authorize publication. This check prevents browser-origin attacks; it does not
+authenticate arbitrary HTTP clients. Only expose the editor through a trusted
+access-controlled network or proxy.

@@ -6,8 +6,8 @@ import {createFpgaControls} from './controls.js';
 import {blankScene} from '../scene.js';
 
 const scene=()=>({...blankScene(),width:1920,height:1080});
-const request=(path,source=scene(),extra={})=>new Request('http://localhost'+path,{
-  method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify({scene:source})
+const request=(path,source=scene(),extra={})=>new Request('http://localhost:3000'+path,{
+  method:'POST',headers:{'Content-Type':'application/json',Host:'localhost:3000',Origin:'http://localhost:3000',...extra},body:JSON.stringify({scene:source})
 });
 
 test('default export produces a downloadable RDC2 scene with raw Unicode',async()=>{
@@ -23,7 +23,7 @@ test('default export produces a downloadable RDC2 scene with raw Unicode',async(
     expect(data.version).toBe(2);
     expect(data.fileName).toBe('rounded-scene.bin');
     expect(data.textObjects).toBe(1);
-    const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
+    const download=await handle(new Request('http://localhost:3000'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
     expect(bytes.subarray(0,4).toString()).toBe('RDC2');
     expect(bytes.readUInt32LE(4)).toBe(1920|(1080<<16));
@@ -39,8 +39,8 @@ test('legacy formats and palette events are rejected before compilation or progr
   for(const action of ['export','program']){
     const path='/api/fpga/'+action;
     for(const engine of ['baked','scene','demand','unknown']){
-      const response=await handle(new Request('http://localhost'+path,{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:scene(),engine})
+      const response=await handle(new Request('http://localhost:3000'+path,{
+        method:'POST',headers:{'Content-Type':'application/json',Host:'localhost:3000',Origin:'http://localhost:3000'},body:JSON.stringify({scene:scene(),engine})
       }),path);
       expect(response.status).toBe(400);
     }
@@ -52,7 +52,7 @@ test('legacy formats and palette events are rejected before compilation or progr
   }
   for(const prefix of ['x','y','d']){
     const path='/api/fpga/files/'+prefix+'-programs-test.bin';
-    expect((await handle(new Request('http://localhost'+path),path)).status).toBe(400);
+    expect((await handle(new Request('http://localhost:3000'+path),path)).status).toBe(400);
   }
   expect(calls).toHaveLength(0);
 });
@@ -143,15 +143,15 @@ test('rounded export regenerates curves from unsaved geometry and emits an RDC2 
   const source=scene();
   source.shapes=[{id:1,x:10,y:20,w:40,h:30,radius:[8,0,4,0],layerId:'layer-1'}];
   source.precomputedCurves={version:1,profiles:[{radius:3,insets:[1,0,0]}]};
-  const response=await handle(new Request('http://localhost/api/fpga/export',{
-    method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await handle(new Request('http://localhost:3000/api/fpga/export',{
+    method:'POST',headers:{'Content-Type':'application/json',Host:'localhost:3000',Origin:'http://localhost:3000'},
     body:JSON.stringify({scene:source,engine:'rounded'})
   }),'/api/fpga/export');
   expect(response.status).toBe(200);
   const data=await response.json();
   try{
     expect(data.fileName).toBe('rounded-scene.bin');
-    const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
+    const download=await handle(new Request('http://localhost:3000'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
     expect(bytes.subarray(0,4).toString()).toBe('RDC2');
     expect(bytes.readUInt32LE(12)).toBe(2);
@@ -169,7 +169,7 @@ test('production editor exports Paint with its original radius-42 geometry',asyn
   const data=await response.json();
   try{
     expect(data.version).toBe(2);
-    const download=await handle(new Request('http://localhost'+data.downloadUrl),data.downloadUrl);
+    const download=await handle(new Request('http://localhost:3000'+data.downloadUrl),data.downloadUrl);
     const bytes=Buffer.from(await download.arrayBuffer());
     expect(bytes.subarray(0,4).toString()).toBe('RDC2');
     expect(bytes.length).toBe(9472);

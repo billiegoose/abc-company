@@ -111,6 +111,12 @@ Registration survives broker restart; general lab authorization does not.
 Revoke drains already admitted work, cancels queued requests and prevents new
 admission. Registering again creates a new credential; old passkeys stay invalid.
 If a reply or local cleanup is interrupted, repeat the confirmed operator action.
+New keys are written to a private temporary file, fsynced and atomically
+published before registration. A malformed leftover key for an unregistered
+or revoked application is replaced after confirmation. If the broker still
+records an active registration but the local key is missing or damaged,
+explicitly revoke it before registering again; registration never silently
+rotates an active key.
 
 The maintained Raster Engine and Flash Atlas server entrypoints select their
 fixed application names server-side. They need no T3, PGC or shell checkout.
