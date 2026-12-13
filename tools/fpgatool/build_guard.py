@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 import fcntl
 import json
+import os
+import stat
 from pathlib import Path
 import shutil
 import uuid
@@ -11,6 +13,7 @@ from storage_policy import capacity_lease_path, load_policy, require_no_unresolv
 
 # Stop early enough to leave room for log writes, writeback and termination.
 STOP_MARGIN = 2 * 1024**3
+INHERITED_GUARD = 'FPGATOOL_INHERITED_BUILD_GUARD'
 _active = ContextVar('active_build_guard', default=None)
 
 
@@ -96,6 +99,46 @@ def current_guard():
 
 
 @contextmanager
+def inherited_guard(workspace, owner, lease, payload):
+    data = json.loads(payload)
+    if set(data) != {'fd', 'workspace', 'owner', 'explicit'} or data['workspace'] != str(workspace) or (owner is not None and owner != data['owner']):
+        raise ValueError('inherited build guard identity differs')
+    fd = data['fd']
+    if type(fd) is not int or fd < 3 or not isinstance(data['owner'], str) or len(data['owner']) != 64 or data['explicit'] not in (None, data['owner']):
+        raise ValueError('invalid inherited build guard')
+    actual = os.fstat(fd)
+    expected = lease.with_suffix('.scratch.lock').stat()
+    if not stat.S_ISREG(actual.st_mode) or (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino):
+        raise ValueError('inherited descriptor does not identify the shared scratch lock')
+    # A separate open must be excluded; the inherited open description must
+    # retain the exclusive flock. Never unlock it from the child.
+    with lease.with_suffix('.scratch.lock').open('a') as probe:
+        try:
+            fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            raise ValueError('inherited build guard is not locked')
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if data['explicit'] is not None:
+        raw, _ = read_capacity_owner(data['explicit'])
+        if json.loads(raw).get('workspace') != str(workspace):
+            raise ValueError('inherited explicit lease workspace differs')
+    elif lease.exists() or lease.is_symlink():
+        raise ValueError('unexpected explicit lease during inherited build')
+    with os.fdopen(os.dup(fd), 'a') as lock:
+        guard = BuildGuard(workspace, lock, data['explicit'])
+        guard.owner_sha256 = data['owner']
+        require_no_unresolved_nix()
+        token = _active.set(guard)
+        try:
+            guard.check()
+            yield guard
+        finally:
+            _active.reset(token)
+
+
+@contextmanager
 def build_guard(workspace, owner=None):
     workspace = Path(workspace).resolve()
     existing = current_guard()
@@ -105,6 +148,10 @@ def build_guard(workspace, owner=None):
         yield existing
         return
     lease = capacity_lease_path()
+    if INHERITED_GUARD in os.environ:
+        with inherited_guard(workspace, owner, lease, os.environ[INHERITED_GUARD]) as guard:
+            yield guard
+        return
     lease.parent.mkdir(parents=True, exist_ok=True)
     # Use the same stable inode as historical maintenance and build commands.
     with lease.with_suffix('.scratch.lock').open('a') as lock:

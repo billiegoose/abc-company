@@ -32,6 +32,34 @@ class BuildGuardTests(unittest.TestCase):
             self.assertIs(bg.current_guard(), guard)
         self.assertIsNone(bg.current_guard())
 
+    def test_cross_process_guard_inherits_exclusive_descriptor(self):
+        import json, os, subprocess, sys
+        script = """
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+import build_guard as bg
+workspace = Path(sys.argv[1])
+with patch.object(bg, 'capacity_lease_path', return_value=workspace/'capacity.lock'), patch.object(bg, 'require_no_unresolved_nix'), patch.object(bg.shutil, 'disk_usage', return_value=SimpleNamespace(free=40*10**9)):
+    with bg.build_guard(workspace) as guard:
+        assert guard.owner_sha256 == sys.argv[2]
+        with guard.lock_scratch():
+            guard.check()
+"""
+        with bg.build_guard(self.workspace) as guard:
+            fd = guard.lock.fileno()
+            env = dict(os.environ, PYTHONPATH=str(Path(bg.__file__).parent))
+            env[bg.INHERITED_GUARD] = json.dumps(dict(fd=fd, workspace=str(self.workspace), owner=guard.owner_sha256, explicit=None))
+            argv = [sys.executable, '-c', script, str(self.workspace), guard.owner_sha256]
+            subprocess.run(argv, env=env, pass_fds=(fd,), check=True, timeout=20)
+            with self.lease.with_suffix('.scratch.lock').open('a') as contender:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            forged = dict(env)
+            forged[bg.INHERITED_GUARD] = json.dumps(dict(fd=fd, workspace=str(self.workspace/'other'), owner=guard.owner_sha256, explicit=None))
+            self.assertNotEqual(subprocess.run(argv, env=forged, pass_fds=(fd,), capture_output=True, timeout=20).returncode, 0)
+
     def test_contention(self):
         with self.lease.with_suffix('.scratch.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

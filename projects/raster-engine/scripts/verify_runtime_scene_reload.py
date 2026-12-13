@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exact scene replacement regression on the maintained runtime-font firmware.
 
-Requires the normal pinned HDL toolchain and a host build-capacity reservation.
+Requires the normal pinned HDL toolchain and the shared free-space build guard.
 No physical hardware is accessed. Only the staged simulation top is modified.
 """
 import argparse
