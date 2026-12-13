@@ -40,7 +40,8 @@ origin and a loopback Host header. `POST /api/dump` starts a capture;
 `GET /api/dump/ID` returns its progress/state; `GET /api/dump/ID/image` returns
 the completed binary. The API accepts no file paths or shell commands.
 
-For hardware capture, first run `./fpga lease register-app flash-atlas` from an
+For hardware capture, register `flash-atlas` in APPLEPIE’s **Applications** section,
+or run `./fpga lease register-app flash-atlas` from an
 ordinary operator terminal at the workspace root and authorize the headless lab
 broker. Each capture takes one application checkout and releases it after the
 read-only mailbox transaction. Busy, revoked and unresolved access is reported

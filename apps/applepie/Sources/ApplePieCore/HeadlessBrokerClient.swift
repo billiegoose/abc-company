@@ -31,10 +31,12 @@ public struct HeadlessBrokerClient: Sendable {
         let events: [BrokerHistoryEvent]?
         let nextCursor: Int64?
         let hasMore: Bool?
+        let applications: [RegisteredApplication]?
     }
     private struct Unavailable: Error {}
     private struct Denial: Error { let code: String }
     public let directory: URL
+    private let applicationWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.application-admin")
     private let worker = SerialWorker(label: "com.ananabanana.APPLEPIE.headless-broker")
 
     public init(directory: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -62,23 +64,86 @@ public struct HeadlessBrokerClient: Sendable {
         return String(decoding: bytes.prefix(64), as: UTF8.self)
     }
 
+    private func exchange(_ command: String, fields: [String: String] = [:], after: Int64? = nil, admin: Bool = false) throws -> Reply {
+        try privateFile(directory, kind: mode_t(S_IFDIR), mode: 0o700)
+        let path = directory.appendingPathComponent("broker.sock")
+        try privateFile(path, kind: mode_t(S_IFSOCK), mode: 0o600)
+        var payload = fields.merging(["command": command]) { _, new in new } as [String: Any]
+        payload["version"] = 1
+        if let after { payload["after"] = after }
+        if admin { payload["admin_token"] = try adminToken() }
+        let request = try JSONSerialization.data(withJSONObject: payload) + Data([10])
+        let bytes = try LocalCaptureClient.exchange(request, socketURL: path, timeout: 2, maximumBytes: 262144)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let reply = try decoder.decode(Reply.self, from: bytes)
+        guard reply.version == 1 else { throw Unavailable() }
+        guard reply.ok else { throw Denial(code: reply.code ?? "request_rejected") }
+        return reply
+    }
+
     private func call(_ command: String, fields: [String: String] = [:], after: Int64? = nil, admin: Bool = false) async throws -> Reply {
-        try await worker.run {
-            try privateFile(directory, kind: mode_t(S_IFDIR), mode: 0o700)
-            let path = directory.appendingPathComponent("broker.sock")
-            try privateFile(path, kind: mode_t(S_IFSOCK), mode: 0o600)
-            var payload = fields.merging(["command": command]) { _, new in new } as [String: Any]
-            payload["version"] = 1
-            if let after { payload["after"] = after }
-            if admin { payload["admin_token"] = try adminToken() }
-            let request = try JSONSerialization.data(withJSONObject: payload) + Data([10])
-            let bytes = try LocalCaptureClient.exchange(request, socketURL: path, timeout: 2, maximumBytes: 262144)
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
-            let reply = try decoder.decode(Reply.self, from: bytes)
-            guard reply.version == 1 else { throw Unavailable() }
-            guard reply.ok else { throw Denial(code: reply.code ?? "request_rejected") }
-            return reply
+        try await worker.run { try exchange(command, fields: fields, after: after, admin: admin) }
+    }
+
+    private func registeredApplications() throws -> [RegisteredApplication] {
+        let reply = try exchange("list_apps", admin: true)
+        guard let apps = reply.applications, apps.allSatisfy({ ApplicationID.isValid($0.name) }),
+              Set(apps.map(\.name)).count == apps.count else { throw Unavailable() }
+        return apps.sorted { $0.name < $1.name }
+    }
+
+    public func applications(in store: ApplicationCredentialStore = .defaultStore) async throws -> [ApplicationRegistration] {
+        try await applicationWorker.run {
+            do {
+                return try registeredApplications().map {
+                    ApplicationRegistration(name: $0.name, revoked: $0.revoked, credential: store.status($0.name))
+                }
+            } catch { throw ApplicationAdminError.brokerUnavailable }
+        }
+    }
+
+    // Called only by the native operator UI after confirmation. Never routed through capture IPC.
+    public func administerApplication(_ name: String, register: Bool,
+                                      in store: ApplicationCredentialStore = .defaultStore) async throws {
+        guard ApplicationID.isValid(name) else { throw ApplicationAdminError.invalidName }
+        try await applicationWorker.run {
+            try store.withLock {
+                do {
+                    if register {
+                        var key: String
+                        do { key = try store.read(name) }
+                        catch ApplicationAdminError.missingCredential {
+                            guard try !registeredApplications().contains(where: { $0.name == name && !$0.revoked }) else {
+                                throw ApplicationAdminError.activeCredentialMissing
+                            }
+                            key = try store.create(name)
+                        }
+                        do { _ = try exchange("register_app", fields: ["app_name": name, "app_key": key], admin: true) }
+                        catch let denial as Denial where denial.code == "app_key_revoked" {
+                            // Recover a retired key left behind by interrupted revocation.
+                            // Do not replace it if a different active registration exists.
+                            guard try !registeredApplications().contains(where: { $0.name == name && !$0.revoked }) else {
+                                throw ApplicationAdminError.duplicate
+                            }
+                            key = try store.create(name)
+                            _ = try exchange("register_app", fields: ["app_name": name, "app_key": key], admin: true)
+                        }
+                    } else {
+                        _ = try exchange("revoke_app", fields: ["app_name": name], admin: true)
+                        // Never delete the local credential before broker revocation commits.
+                        try store.remove(name)
+                    }
+                } catch let error as ApplicationAdminError { throw error }
+                catch let denial as Denial {
+                    switch denial.code {
+                    case "app_already_registered": throw ApplicationAdminError.duplicate
+                    case "app_unknown": throw ApplicationAdminError.unknown
+                    case "unauthorized_admin": throw ApplicationAdminError.adminRejected
+                    default: throw ApplicationAdminError.requestRejected
+                    }
+                } catch { throw ApplicationAdminError.outcomeUncertain }
+            }
         }
     }
 

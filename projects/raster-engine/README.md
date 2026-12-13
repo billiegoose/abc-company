@@ -15,7 +15,7 @@ The commands below run from this project's directory.
 bun run dev
 ```
 
-Open http://localhost:3000. For hardware uploads, first register `raster-engine` with `./fpga lease register-app raster-engine` from an ordinary operator terminal at the workspace root and separately authorize the headless broker. Editing and simulation require no registration.
+Open http://localhost:3000. For hardware uploads, first register `raster-engine` in APPLEPIE’s **Applications** section (or use `./fpga lease register-app raster-engine` from an ordinary operator terminal at the workspace root) and separately authorize the headless broker. Editing and simulation require no registration.
 
 Run tests with `bun test` and `python3 -m unittest discover -p "test_*.py"`.
 The simulator uses the Python reference backend. It uses the system `python3` (or `RASTER_PYTHON=/path/to/python`), with no

@@ -15,8 +15,9 @@ readback. The host holds the shared Basys 3 lease throughout the operation.
 Hardware operations have a 180-second budget (including cleanup); the host
 child has a 210-second timeout. Failed uploads retain the exported scene.
 
-Before starting the editor, register its fixed backend application identity from
-an ordinary operator terminal at the workspace root:
+Before starting the editor, register its fixed backend application identity
+`raster-engine` in APPLEPIE’s **Applications** section and confirm. Alternatively,
+use an ordinary operator terminal at the workspace root:
 
 ```sh
 ./fpga lease register-app raster-engine
