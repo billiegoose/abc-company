@@ -48,11 +48,46 @@ def broker_directory():
     return Path.home() / '.local/state/anana-lab-broker'
 
 
+_SHELL_SESSION = ContextVar('fpga_shell_session', default=None)
+_IMPLICIT_SHELL = ContextVar('fpga_implicit_shell', default=False)
+
+
+def agent_session():
+    for key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID'):
+        if key in os.environ:
+            session = os.environ[key]
+            if not IDENTIFIER.fullmatch(session) or session.startswith(('shell:', 'shell-command:')):
+                raise LeaseError(f'invalid {key}; agent identity cannot select a terminal lease')
+            return session
+    return None
+
+
+def terminal_identity():
+    from shell_client import terminal
+    identity = terminal()
+    if identity is None:
+        raise LeaseError('no client identity: use an authorized foreground Bash/Zsh terminal or an explicit agent checkout')
+    return identity
+
+
 def session_id():
-    session = os.environ.get('PGC_SESSION_ID') or os.environ.get('ANANA_LAB_CLIENT_ID', '')
-    if not IDENTIFIER.fullmatch(session):
-        raise LeaseError('set PGC_SESSION_ID to the routing session or ANANA_LAB_CLIENT_ID to a stable local client ID')
-    return session
+    agent = agent_session()
+    if agent is not None:
+        return agent
+    if _SHELL_SESSION.get() is not None:
+        return _SHELL_SESSION.get()
+    from shell_client import identity
+    return identity(terminal_identity()[0])[0]
+
+
+@contextmanager
+def operator_command():
+    """Only maintained interactive CLI entrypoints can request one-off leases."""
+    context = _IMPLICIT_SHELL.set(True)
+    try:
+        yield
+    finally:
+        _IMPLICIT_SHELL.reset(context)
 
 
 def token(value):
@@ -76,7 +111,7 @@ def request(session, command, *, timeout=5, **fields):
         if 'pid' in fields:
             fields['executor_pid'] = fields.pop('pid')
         payload_fields = dict(version=1, command=command, **fields)
-        if command != 'status':
+        if command not in ('status', 'authorize_shell'):
             payload_fields['client_id'] = session
     payload = json.dumps(payload_fields, ensure_ascii=False).encode() + b'\n'
     if len(payload) > (4096 if camera else 8192):
@@ -121,7 +156,7 @@ def request(session, command, *, timeout=5, **fields):
                  'invalid_sequence', 'operation_already_completed', 'stale_checkout', 'stale_operation',
                  'invalid_budget', 'executor_exited', 'broker_unavailable', 'app_unavailable', 'stale_checkout_epoch', 'checkout_retired',
                  'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
-                 'camera_disconnected', 'capture_busy', 'capture_failed')
+                 'camera_disconnected', 'capture_busy', 'capture_failed', 'shell_not_authorized', 'unauthorized_admin')
         raise Denied(code if code in known else 'request_rejected')
     if command == 'status':
         waiting = response.get('waiting')
@@ -188,8 +223,95 @@ def credentials(session):
         raise LeaseError('cannot access private APPLEPIE session state') from None
 
 
+def checkout(session, state, save, identity):
+    status = request(session, 'status').get('lease_status')
+    epoch = token(status.get('checkout_epoch') if isinstance(status, dict) else None)
+    if state.get('checkout_epoch') != epoch:
+        state.clear()
+        state.update(session=session, checkout_epoch=epoch,
+                     checkout_id=str(uuid4()), sequence=0, **identity)
+    elif any(state.get(key) != value for key, value in identity.items()):
+        raise LeaseError('check in or cancel before changing checkout identity')
+    save()  # Preserve request identity even if the reply is lost.
+    fields = {key: state[key] for key in ('checkout_epoch', 'checkout_id', *identity)}
+    if 'ticket' in state:
+        fields['ticket'] = token(state['ticket'])
+    try:
+        reply = request(session, 'checkout', **fields)
+    except Denied as exc:
+        if exc.code in ('stale_ticket', 'stale_lease', 'stale_checkout_epoch', 'checkout_retired', 'stale_checkout'):
+            state.clear()
+            state['session'] = session
+            save()
+        raise
+    key = 'lease_token' if 'lease_token' in reply else 'ticket'
+    state[key] = token(reply.get(key))
+    if key == 'lease_token':
+        state.pop('ticket', None)
+    save()
+    return key
+
+
+def release_checkout(session, state, save, action):
+    key = 'lease_token' if action == 'check-in' else 'ticket'
+    if key not in state:
+        raise LeaseError(f'no local APPLEPIE {action} credential for this session')
+    stale = 'stale_lease' if key == 'lease_token' else 'stale_ticket'
+    try:
+        request(session, action.replace('-', '_'), **{key: token(state[key])})
+    except Denied as exc:
+        if exc.code == stale:
+            state.clear()
+            state['session'] = session
+            save()
+        raise
+    state.clear()
+    state['session'] = session
+    save()
+
+
+def authorize_terminal(shell):
+    # Deliberately separate from general lab authorization and checkout. No
+    # agent identity, TTY, or process name alone grants operator access.
+    print(f'Authorize hardware commands from this {shell.name} shell (PID {shell.pid})?')
+    try:
+        confirmed = input('Type AUTHORIZE SHELL to confirm: ') == 'AUTHORIZE SHELL'
+    except EOFError:
+        confirmed = False
+    if not confirmed:
+        raise LeaseError('terminal authorization not confirmed')
+    root = broker_directory()
+    try:
+        private(root, 0o700, stat.S_ISDIR)
+        fd = os.open(root / 'admin.key', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'r') as stream:
+            private(stream.fileno(), 0o600, stat.S_ISREG)
+            if os.fstat(stream.fileno()).st_nlink != 1:
+                raise LeaseError('unsafe operator administrative credential')
+            key = stream.read(65)
+    except OSError:
+        raise LeaseError('cannot access operator administrative credential') from None
+    if not re.fullmatch(r'[0-9a-f]{64}', key):
+        raise LeaseError('invalid operator administrative credential')
+    request('', 'authorize_shell', shell=shell.ref, admin_token=key)
+    print('Terminal authorized')
+
+
 def lease_command(args):
-    session = session_id()
+    agent = agent_session()
+    explicit_shell = getattr(args, 'shell', False)
+    if agent is not None and (explicit_shell or args.action == 'authorize-shell'):
+        raise LeaseError('agent identity is set; refusing terminal authorization or checkout')
+    identity = None
+    if agent is None:
+        from shell_client import identity as shell_identity
+        shell, _ = terminal_identity()
+        session, identity = shell_identity(shell)
+        if args.action == 'authorize-shell':
+            authorize_terminal(shell)
+            return
+    else:
+        session = agent
     if args.action == 'status':
         status = request(session, 'status').get('lease_status')
         if not isinstance(status, dict):
@@ -198,58 +320,73 @@ def lease_command(args):
             value = status.get(key)
             if type(value) in (bool, int):
                 print(f'{key}: {value}')
+        if identity is not None:
+            print('shell_authorized:', identity['shell'] in status.get('authorized_shells', []))
+            print('shell_checked_out:', (status.get('owner') or {}).get('client_id') == session)
+            print('shell_queued:', any(w.get('client_id') == session for w in status.get('waiting', [])))
         return
     with credentials(session) as (state, save):
         if args.action == 'checkout':
-            name = args.display_name
-            if ((args.thread_id is not None and not IDENTIFIER.fullmatch(args.thread_id)) or not name.strip() or
-                    len(name.encode(errors='replace')) > 128 or
-                    any(unicodedata.category(char) in ('Cc', 'Cf', 'Cs') for char in name)):
-                raise LeaseError('supply a valid T3 thread ID and display name')
-            status = request(session, 'status').get('lease_status')
-            epoch = token(status.get('checkout_epoch') if isinstance(status, dict) else None)
-            identity = dict(thread_id=args.thread_id, display_name=args.display_name)
-            if state.get('checkout_epoch') != epoch:
-                state.clear()
-                state.update(session=session, checkout_epoch=epoch,
-                             checkout_id=str(uuid4()), sequence=0, **identity)
-            elif any(state.get(key) != value for key, value in identity.items()):
-                raise LeaseError('check in or cancel before changing T3 identity')
-            save()  # Preserve the request identity even if the reply is lost.
-            fields = {key: state[key] for key in ('checkout_epoch', 'checkout_id', *identity)}
-            if 'ticket' in state:
-                fields['ticket'] = token(state['ticket'])
-            try:
-                reply = request(session, 'checkout', **fields)
-            except Denied as exc:
-                if exc.code in ('stale_ticket', 'stale_lease', 'stale_checkout_epoch', 'checkout_retired', 'stale_checkout'):
-                    state.clear()
-                    state['session'] = session
-                    save()
-                raise
-            key = 'lease_token' if 'lease_token' in reply else 'ticket'
-            state[key] = token(reply.get(key))
-            if key == 'lease_token':
-                state.pop('ticket', None)
-            save()
+            if identity is not None:
+                if not explicit_shell:
+                    raise LeaseError('use fpga lease checkout --shell for terminal checkout')
+            else:
+                name = args.display_name
+                if ((args.thread_id is not None and not IDENTIFIER.fullmatch(args.thread_id)) or not name or not name.strip() or
+                        len(name.encode(errors='replace')) > 128 or
+                        any(unicodedata.category(char) in ('Cc', 'Cf', 'Cs') for char in name)):
+                    raise LeaseError('supply a valid T3 thread ID and display name')
+                identity = dict(thread_id=args.thread_id, display_name=name)
+            key = checkout(session, state, save, identity)
             print('Checked out' if key == 'lease_token' else 'Queued. Repeat checkout within 30 seconds.')
         else:
-            key = 'lease_token' if args.action == 'check-in' else 'ticket'
-            if key not in state:
-                raise LeaseError(f'no local APPLEPIE {args.action} credential for this session')
-            stale = 'stale_lease' if key == 'lease_token' else 'stale_ticket'
-            try:
-                request(session, args.action.replace('-', '_'), **{key: token(state[key])})
-            except Denied as exc:
-                if exc.code == stale:
-                    state.clear()
-                    state['session'] = session
-                    save()
-                raise
-            state.clear()
-            state['session'] = session
-            save()
-            print('Check-in requested' if key == 'lease_token' else 'Checkout cancelled')
+            release_checkout(session, state, save, args.action)
+            print('Check-in requested' if args.action == 'check-in' else 'Checkout cancelled')
+
+
+@contextmanager
+def checkout_for_operation():
+    agent = agent_session()
+    if agent is not None or _SHELL_SESSION.get() is not None:
+        yield session_id()
+        return
+    from shell_client import identity
+    shell, current = terminal_identity()
+    session, _ = identity(shell)
+    with credentials(session) as (state, _):
+        explicit = 'checkout_id' in state or 'lease_token' in state or 'ticket' in state
+    if explicit:
+        yield session
+        return
+    if not _IMPLICIT_SHELL.get():
+        raise LeaseError('check out a shell lease before hardware access')
+    session, fields = identity(shell, current)
+    context = _SHELL_SESSION.set(session)
+    try:
+        # The command has its own process-lifetime checkout, distinct from
+        # the persistent shell identity and any agent. Renew its FIFO ticket.
+        try:
+            queued = False
+            while True:
+                with credentials(session) as (state, save):
+                    if checkout(session, state, save, fields) == 'lease_token':
+                        break
+                if not queued:
+                    print('Queued for FPGA access; Ctrl-C cancels.', file=sys.stderr)
+                    queued = True
+                time.sleep(1)
+            yield session
+        finally:
+            with credentials(session) as (state, save):
+                action = 'check-in' if 'lease_token' in state else 'cancel' if 'ticket' in state else None
+                if action:
+                    try:
+                        release_checkout(session, state, save, action)
+                    except Denied as exc:
+                        if exc.code not in ('stale_lease', 'stale_ticket'):
+                            raise
+    finally:
+        _SHELL_SESSION.reset(context)
 
 
 _ACTIVE = ContextVar('fpga_operation', default=None)
@@ -436,6 +573,20 @@ def expire_board_lock(lock):
 
 @contextmanager
 def reserve_board(*, root=None, owner=None):
+    if _RESERVED.get() is not None:
+        raise LeaseError('a board reservation is already active')
+    with checkout_for_operation() as session:
+        context = _SHELL_SESSION.set(session) if agent_session() is None else None
+        try:
+            with _reserve_board(root=root, owner=owner) as reservation:
+                yield reservation
+        finally:
+            if context is not None:
+                _SHELL_SESSION.reset(context)
+
+
+@contextmanager
+def _reserve_board(*, root=None, owner=None):
     """Keep the compatibility lock across separate operations on one checkout."""
     if _RESERVED.get() is not None:
         raise LeaseError('a board reservation is already active')

@@ -22,7 +22,7 @@ import tomllib
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
-from applepie import LeaseError, guarded, lease_command, operation, run_hardware
+from applepie import LeaseError, guarded, lease_command, operation, operator_command, run_hardware
 
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / ".fpgatool"
@@ -804,8 +804,10 @@ def parser() -> argparse.ArgumentParser:
     actions = lease.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
     checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
     checkout.add_argument('--thread-id', help='actual T3 thread ID (optional for non-T3 clients)')
-    checkout.add_argument('--display-name', required=True, help='client or thread name displayed to the operator')
+    checkout.add_argument('--shell', action='store_true', help='retain a checkout for this authorized terminal shell')
+    checkout.add_argument('--display-name', help='client or thread name displayed to the operator')
     for action, summary in (
+        ('authorize-shell', 'Explicitly authorize this terminal for interactive FPGA commands.'),
         ('status', 'Show this session’s board access and queue status.'),
         ('check-in', 'Release the current session’s board lease.'),
         ('cancel', 'Cancel a queued checkout request.'),
@@ -823,6 +825,11 @@ def parser() -> argparse.ArgumentParser:
 
 def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> None:
     """Validate dependencies between options before discovery or execution."""
+    if args.command == 'lease' and args.action == 'checkout':
+        if args.shell and (args.thread_id is not None or args.display_name is not None):
+            p.error('--shell cannot be combined with agent identity options')
+        if not args.shell and not args.display_name:
+            p.error('checkout requires --shell or --display-name')
     if args.command in ('build', 'build-prod'):
         if args.command == 'build' and args.source and args.source.startswith('.#'):
             from nix_developer import validate_installable
@@ -914,7 +921,7 @@ def main() -> int:
     try:
         from recipes import RecipeError
         from targets import list_targets, describe_target
-        {
+        commands = {
             "targets": lambda a: list_targets(a.project, check=a.check, as_json=a.json),
             "describe": lambda a: describe_target(sys.modules[__name__], a.source),
             "test": cmd_test,
@@ -928,7 +935,12 @@ def main() -> int:
             "program-file": cmd_program_file,
             "doctor": cmd_doctor,
             "shell": cmd_shell,
-        }[args.command](args)
+        }
+        if args.command in ('load', 'run', 'program', 'program-data', 'program-file'):
+            with operator_command():
+                commands[args.command](args)
+        else:
+            commands[args.command](args)
         return 0
     except (FPGAToolError, LeaseError, OSError, subprocess.SubprocessError, RecipeError) as exc:
         print(f"fpgatool: error: {exc}", file=sys.stderr)

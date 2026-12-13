@@ -24,6 +24,70 @@ retain their existing explicit commands and options. Physical qualification requ
 separate permission for any persistent effects. The observation recorder does
 not access hardware and needs no additional authorization.
 
+## Ordinary Bash and Zsh terminals
+
+No T3 thread, PGC session, or synthetic agent ID is needed. Start and authorize
+the headless broker as described above, then, from your interactive terminal:
+
+```sh
+./fpga lease authorize-shell
+# Type AUTHORIZE SHELL at the prompt.
+./fpga lease status
+./fpga load build/basys3/blink/blink.bit  # substitute your actual artifact
+```
+
+The separate operator grant authorizes this particular foreground terminal
+shell, not every process lacking an agent ID. It uses the broker's existing
+private administrative credential and requires explicit typed confirmation.
+The broker checks the live shell's UID, controlling terminal, Bash/Zsh process
+identity, PID and creation time. The grant expires with that shell, broker
+restart, operator revocation, or the broker's ordinary idle authorization
+expiry. A replacement process with the same PID does not inherit the grant.
+
+For a sequence of commands, explicitly retain the checkout:
+
+```sh
+./fpga lease checkout --shell
+./fpga lease status
+# Run the authorized hardware commands, including from other worktrees.
+./fpga lease check-in
+```
+
+Repeat a queued explicit checkout within 30 seconds, or use `lease cancel`.
+Without an explicit checkout, the interactive `load`, `run` (after compilation),
+`program`, `program-data` and `program-file` commands obtain a short-lived
+checkout, renew their FIFO ticket while waiting, and check in after the bounded
+operation/reservation unwinds. Ctrl-C cancels a queued one-off request. Flash
+commands and their existing scope options remain explicit; authorization to
+use a terminal is not blanket permission for persistent changes. Inspect the
+actual artifact and requested effect before invoking those commands.
+
+Direct foreground invocations from the authorized shell are supported;
+noninteractive scripts, redirected terminals, background jobs, and unknown
+automation do not inherit implicit operator access. Maintained clients invoked
+outside these CLI entrypoints still require an explicit checkout. If either
+`PGC_SESSION_ID` or `ANANA_LAB_CLIENT_ID` is present, the agent route is selected
+(PGC takes precedence), including when the identity is invalid or stale. There
+is no retry through the terminal route after agent denial. Do not unset agent
+identity to circumvent admission. Shell status reports the grant, checkout and
+queue separately without exposing credentials.
+
+All clients share the same FIFO, contested tenure, compatibility reservation,
+and durable operation interlock. Shell exit retires its queued requests or
+marks its checkout for release; active work drains before another checkout
+can proceed. Executor loss and deadline-plus-grace recovery retain the existing
+policy and do not establish physical quiescence. A failed/ambiguous request
+never starts hardware work; after a stale explicit checkout, check in/cancel
+or repeat checkout as appropriate and obtain fresh authorization if needed.
+Do not remove the broker database, compatibility lock, or cutover fence to
+force access.
+
+This is a cooperative same-UID boundary, not authentication of a human against
+malicious local code. A process with access to the account's private admin key
+can impersonate the operator. A TTY, shell PID, or missing PGC variable alone
+is deliberately insufficient. Build, test and simulation do not consult shell
+authorization, broker state or hardware credentials.
+
 ## PGC adapter contract
 
 FPGA commands use broker protocol v1 directly at

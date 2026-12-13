@@ -106,12 +106,12 @@ def serve_namespace(root, *, production=False):
             signal.signal(sig, handler)
 
 
-def request(root, command):
+def request(root, command, **fields):
     root = Path(root).absolute()
     private(root, 0o700, stat.S_ISDIR)
     path = root / 'broker.sock'
     private(path, 0o600, stat.S_ISSOCK)
-    payload = dict(version=1, command=command)
+    payload = dict(version=1, command=command, **fields)
     if command in ADMIN:
         fd = os.open(root / 'admin.key', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'r') as stream:

@@ -92,7 +92,8 @@ All requests include `version: 1` and `command`:
 | `status` | none | Authorization, `checkout_epoch`, generic owner and waiting identities, drain/unresolved/overdue flags, idle seconds remaining |
 | `history` | none | Latest 100 credential-free events, newest first |
 | `authorize`, `revoke` | `admin_token` | Explicit operator authorization or drain request |
-| `checkout` | `client_id`, `display_name`, `checkout_id`, `checkout_epoch`; optional `ticket`, `t3` | `lease_token` if granted, otherwise renewable `ticket` |
+| `authorize_shell` | `admin_token`, `shell` | Explicit terminal-specific grant while the lab is authorized |
+| `checkout` | `client_id`, `display_name`, `checkout_id`, `checkout_epoch`; optional `ticket`, `t3`, or terminal identity fields described below | `lease_token` if granted, otherwise renewable `ticket` |
 | `refresh`, `cancel` | `client_id`, `ticket` | Renewal or cancellation of a queued request |
 | `check_in` | `client_id`, `lease_token` | Drain/release request |
 | `begin_operation` | `client_id`, `lease_token`, `sequence`, `budget_seconds`; optional `executor_pid` | `operation_token`, only after durable admission |
@@ -104,6 +105,26 @@ at most 128 UTF-8 bytes, with no control, formatting, or surrogate characters.
 Optional `t3` is exactly `{ "thread_id": "...", "display_name": "..." }`, with the
 same identifier and display restrictions. Non-T3 clients need no T3 metadata or
 PGC session. Every checkout ID, epoch, and token is a canonical lowercase UUID.
+
+Terminal clients reserve the `shell:` and `shell-command:` identity prefixes.
+Their checkout includes `shell: {pid, birth}` and, for a one-off command,
+`command_process: {pid, birth}`. The identifier must exactly match the relevant
+process reference; T3 metadata is not allowed on this route. `birth` is derived
+from Darwin's kernel process creation timestamp (microsecond resolution) or
+Linux's boot ID and `/proc` start ticks. The service independently checks live
+same-UID Bash/Zsh and terminal identity; a one-off executor must be a direct
+child of the authorized shell. A separate admin-authorized shell grant is
+mandatory. Status includes `authorized_shells` (process references, not tokens).
+Grants do not survive restart, revocation, idle expiry or the shell's lifetime.
+Unknown process identity fails admission closed without claiming that the
+process has exited. Existing generic/PGC clients retain their protocol and
+credentials; no generic identity becomes a terminal identity implicitly.
+
+Reconciliation retires a departed shell's waiters and marks its owner for
+release. It does not clear an active operation merely because the shell or
+command identity vanished; the established executor-exit/deadline recovery
+and completion paths govern that interlock. All terminal requests use the same
+queue and lease authority. See the [terminal commands](../fpgatool/docs/applepie-lease.md#ordinary-bash-and-zsh-terminals).
 
 Example checkout after reading `checkout_epoch` from status:
 
