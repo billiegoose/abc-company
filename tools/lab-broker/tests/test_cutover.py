@@ -20,6 +20,7 @@ class CutoverTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
         self.env = dict(os.environ, HOME=str(self.home), PGC_SESSION_ID='test-client')
+        self.env.pop('T3CODE_THREAD_ID', None)
         self.app = self.home / ('Library/Application Support/APPLEPIE' if sys.platform == 'darwin' else '.local/state/anana-applepie')
         self.root = self.home / '.local/state/anana-lab-broker'
         self.lock = self.home / '.yardmaster/resources/abc-company/basys3.lock'

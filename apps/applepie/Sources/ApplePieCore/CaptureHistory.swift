@@ -3,6 +3,8 @@ import Foundation
 public enum CaptureOrigin: String, Codable, Sendable {
     case manual
     case pgc
+    case codex
+    case agent
 }
 
 public struct CaptureHistoryEntry: Codable, Identifiable, Equatable, Sendable {

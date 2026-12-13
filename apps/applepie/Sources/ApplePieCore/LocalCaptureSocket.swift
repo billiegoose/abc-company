@@ -296,7 +296,14 @@ public enum LocalCaptureClient {
             let remaining = ContinuousClock.now.duration(to: deadline)
             guard remaining > .zero else { throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT) }
             let parts = remaining.components
-            var value = timeval(tv_sec: Int(parts.seconds), tv_usec: Int32(max(1, parts.attoseconds / 1_000_000_000_000)))
+            // Darwin rounds socket timeouts to clock ticks. Round down to
+            // milliseconds before passing a normalized timeval; values just
+            // below a whole second can otherwise be rejected with EINVAL.
+            let micros = parts.attoseconds / 1_000_000_000_000
+            var value = timeval(tv_sec: Int(parts.seconds), tv_usec: Int32(micros / 1_000 * 1_000))
+            if value.tv_sec == 0 && value.tv_usec == 0 {
+                throw LocalSocketError.systemCall("socket deadline", ETIMEDOUT)
+            }
             guard setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<timeval>.size)) == 0 else {
                 throw LocalSocketError.systemCall("socket timeout", errno)
             }

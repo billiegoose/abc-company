@@ -24,6 +24,48 @@ retain their existing explicit commands and options. Physical qualification requ
 separate permission for any persistent effects. The observation recorder does
 not access hardware and needs no additional authorization.
 
+## Native Codex in T3 Code
+
+Native Codex uses the same agent checkout, queue, lease credentials, operation
+admission and camera adapter as PGC. Do not use a human terminal authorization
+or invent a PGC session ID. T3 injects `T3CODE_THREAD_ID` into Codex command
+shells; the client verifies it using `t3 thread show --json --messages 0` and
+checks the reported provider and environment/thread link. A missing, invalid,
+contradictory or unavailable identity fails closed. Use the installed T3 CLI
+(`T3CODE_CLI_PATH`, PATH, or the installed `~/.t3/bin/t3` shim).
+
+After explicit operator authorization, run these commands in the native T3 thread:
+
+```sh
+./fpga lease checkout
+./fpga lease status
+# Only after separate operator permission for the requested camera:
+./fpga capture board
+./fpga capture monitor
+./fpga lease check-in
+```
+
+A successful capture prints an absolute JPEG path. Use Codex's native
+`view_image` tool on that path promptly (APPLEPIE clears JPEGs older than ten minutes on the next successful capture). The command verifies role, private file ownership and mode, bounded
+size and SHA-256; it never opens a camera itself. APPLEPIE's per-camera allowlist,
+macOS Camera permission, and the broker's 20-second capture admission remain
+mandatory. A photo does not authorize programming or establish temporal behavior.
+
+The stable native routing ID is `t3-codex:` followed by SHA-256 of the actual T3
+environment ID, a NUL byte, and the exact T3 thread ID, including any percent
+characters. It is not a secret or a credential. Random checkout IDs, tickets
+and lease tokens use the existing private atomic credential store. Renaming or
+continuing the thread does not create a new identity; a different environment
+or thread does. A provider change is not an implicit transfer of a lease.
+No external T3 or PGC source changes are required for this client. This is a cooperative
+same-account boundary, not protection against malicious same-UID programs.
+
+PGC keeps its existing routing session and credential filename. When T3
+supplies its thread ID, the client verifies the matching PGC thread and records
+provider/environment metadata; legacy PGC sessions without that variable retain
+the explicit `--thread-id` and `--display-name` workflow. Neither agent may
+select a reserved native or shell client ID through a generic override.
+
 ## PGC adapter contract
 
 FPGA commands use broker protocol v1 directly at

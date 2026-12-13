@@ -32,7 +32,7 @@ class CommandLineTests(unittest.TestCase):
         help_text = self.help()
         for name in ('test', 'build', 'sim', 'targets', 'describe', 'run', 'load',
                      'program', 'program-data', 'program-file', 'qualify',
-                     'qualify-physical', 'qualify-observe', 'lease', 'storage', 'doctor', 'shell'):
+                     'qualify-physical', 'qualify-observe', 'lease', 'capture', 'storage', 'doctor', 'shell'):
             with self.subTest(command=name):
                 self.assertRegex(help_text, rf'(?m)^\s+{name}\s+\S')
                 self.assertIn(f'usage: fpga {name}', self.help(name))
@@ -75,7 +75,7 @@ class CommandLineTests(unittest.TestCase):
             ('program-file', 'a.txt', '--offset', '0x230000'),
             ('run', '--target', 'blink'),
             ('qualify-physical', '--record', 'record.json'),
-            ('lease', 'checkout', '--thread-id', 'thread'), ('lease', 'status', '--thread-id', 'thread'),
+            ('capture', 'invalid-camera'), ('lease', 'status', '--thread-id', 'thread'),
             ('storage', 'plan'), ('storage', 'guest', '--capacity-owner-sha256', 'owner', '--pressure'),
             ('storage', 'admit', '--capacity-owner-sha256', 'owner'),
         ):

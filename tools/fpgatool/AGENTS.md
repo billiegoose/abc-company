@@ -8,6 +8,15 @@
   `.venv/bin/python scripts/setup-dev.py`. Repeat after recreating `.venv` or
   changing the toolchain pin or patches; no manual `PYTHONPATH` is required.
 
+# Agent lab access
+
+Follow [the shared lab checkout contract](docs/applepie-lease.md). Native Codex
+threads use T3's actual injected identity and `./fpga lease checkout`; PGC
+uses its actual routing session. Do not substitute a human shell authorization.
+After operator permission, `./fpga capture board` or `./fpga capture monitor`
+returns an APPLEPIE JPEG path for the native image tool. Check in when finished.
+No lease is required for software-only work.
+
 # Human FPGA qualification
 
 When a physical FPGA qualification step needs the operator's attention (for

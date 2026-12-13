@@ -115,9 +115,10 @@ struct CaptureHistoryPanel: View {
         return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
+    @ViewBuilder
     private func threadLink(_ thread: LeaseDisplay) -> some View {
         Group {
-            if let destination = T3ThreadLink.destination(for: thread.threadID) {
+            if let destination = T3ThreadLink.destination(for: thread.threadID, environmentID: thread.environmentID ?? T3ThreadLink.localEnvironmentID) {
                 Link(destination: destination) {
                     Label(thread.displayName, systemImage: "arrow.up.right")
                 }
@@ -131,6 +132,9 @@ struct CaptureHistoryPanel: View {
         }
         .font(.callout)
         .lineLimit(2)
+        if let provider = thread.provider {
+            Text(provider == "codex" ? "Native Codex" : "PGC").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 

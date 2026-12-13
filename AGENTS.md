@@ -10,6 +10,11 @@
 - Keep the repository README in the voice of the Anana Banana Computing Company; low-level environment and toolchain details can live in engineering documentation.
 
 
+## Lab access from coding agents
+
+- Native Codex T3 threads use their injected `T3CODE_THREAD_ID` and `./fpga lease checkout`; PGC uses its real routing session. Follow [the shared agent checkout contract](tools/fpgatool/docs/applepie-lease.md). Never invent a session identity or obtain a human terminal lease as an agent.
+- After operator permission for the requested camera, native Codex can run `./fpga capture board` or `./fpga capture monitor` and read the returned JPEG with its native image tool. All hardware and camera operations require the shared broker's admission; persistent effects still require separate permission. Builds, simulations and software qualification remain lease-free.
+
 ## Interactive human validation
 
 When a task requires human observation or judgment, conduct the validation interactively in the active T3 conversation with the operator. Do not treat a pending human observation as an engineering failure or rely exclusively on a final Kanban review handoff. Complete available automated checks first, then explain the remaining human acceptance criteria and ask the operator to participate.

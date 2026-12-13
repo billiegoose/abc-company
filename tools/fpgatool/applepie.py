@@ -21,6 +21,8 @@ import time
 import unicodedata
 from uuid import UUID, uuid4
 
+import agent_client
+
 IDENTIFIER = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}')
 
 
@@ -48,11 +50,33 @@ def broker_directory():
     return Path.home() / '.local/state/anana-lab-broker'
 
 
+def agent_identity():
+    try:
+        return agent_client.resolve()
+    except agent_client.IdentityError as exc:
+        raise LeaseError(str(exc)) from None
+
+
+def agent_session():
+    agent = agent_identity()
+    return agent.client_id if agent else None
+
+
 def session_id():
-    session = os.environ.get('PGC_SESSION_ID') or os.environ.get('ANANA_LAB_CLIENT_ID', '')
-    if not IDENTIFIER.fullmatch(session):
-        raise LeaseError('set PGC_SESSION_ID to the routing session or ANANA_LAB_CLIENT_ID to a stable local client ID')
+    session = agent_session()
+    if session is None:
+        raise LeaseError('no agent identity; use the supported T3 or PGC checkout workflow')
     return session
+
+
+def agent_checkout_fields(args, agent=None):
+    try:
+        agent = agent if agent is not None else agent_identity()
+        if agent is None:
+            raise LeaseError('no agent identity')
+        return agent.checkout_fields(args.thread_id, args.display_name)
+    except agent_client.IdentityError as exc:
+        raise LeaseError(str(exc)) from None
 
 
 def token(value):
@@ -71,8 +95,9 @@ def request(session, command, *, timeout=5, **fields):
         path = broker_directory() / 'broker.sock'
         if command == 'checkout':
             thread = fields.pop('thread_id')
+            metadata = {key: fields.pop(key) for key in ('provider', 'environment_id') if key in fields}
             if thread is not None:
-                fields['t3'] = dict(thread_id=thread, display_name=fields['display_name'])
+                fields['t3'] = dict(thread_id=thread, display_name=fields['display_name'], **metadata)
         if 'pid' in fields:
             fields['executor_pid'] = fields.pop('pid')
         payload_fields = dict(version=1, command=command, **fields)
@@ -189,7 +214,10 @@ def credentials(session):
 
 
 def lease_command(args):
-    session = session_id()
+    agent = agent_identity()
+    if agent is None:
+        raise LeaseError('no agent identity; use the supported T3 or PGC checkout workflow')
+    session = agent.client_id
     if args.action == 'status':
         status = request(session, 'status').get('lease_status')
         if not isinstance(status, dict):
@@ -198,25 +226,30 @@ def lease_command(args):
             value = status.get(key)
             if type(value) in (bool, int):
                 print(f'{key}: {value}')
+        if 'owner' in status:
+            print('checked_out:', (status.get('owner') or {}).get('client_id') == session)
+            print('queued:', any(w.get('client_id') == session for w in status.get('waiting', [])))
         return
     with credentials(session) as (state, save):
         if args.action == 'checkout':
-            name = args.display_name
-            if ((args.thread_id is not None and not IDENTIFIER.fullmatch(args.thread_id)) or not name.strip() or
+            identity = agent_checkout_fields(args, agent)
+            if args.display_name is None and state.get('thread_id') == identity['thread_id'] and 'display_name' in state:
+                identity['display_name'] = state['display_name']
+            name, thread = identity['display_name'], identity['thread_id']
+            if ((thread is not None and not agent_client.THREAD_IDENTIFIER.fullmatch(thread)) or not name or not name.strip() or
                     len(name.encode(errors='replace')) > 128 or
                     any(unicodedata.category(char) in ('Cc', 'Cf', 'Cs') for char in name)):
                 raise LeaseError('supply a valid T3 thread ID and display name')
             status = request(session, 'status').get('lease_status')
             epoch = token(status.get('checkout_epoch') if isinstance(status, dict) else None)
-            identity = dict(thread_id=args.thread_id, display_name=args.display_name)
             if state.get('checkout_epoch') != epoch:
                 state.clear()
                 state.update(session=session, checkout_epoch=epoch,
                              checkout_id=str(uuid4()), sequence=0, **identity)
-            elif any(state.get(key) != value for key, value in identity.items()):
+            elif any(state.get(key) != value for key, value in identity.items() if key not in ('provider', 'environment_id') or key in state):
                 raise LeaseError('check in or cancel before changing T3 identity')
             save()  # Preserve the request identity even if the reply is lost.
-            fields = {key: state[key] for key in ('checkout_epoch', 'checkout_id', *identity)}
+            fields = {key: state[key] for key in ('checkout_epoch', 'checkout_id', *identity) if key in state}
             if 'ticket' in state:
                 fields['ticket'] = token(state['ticket'])
             try:
@@ -250,6 +283,39 @@ def lease_command(args):
             state['session'] = session
             save()
             print('Check-in requested' if key == 'lease_token' else 'Checkout cancelled')
+
+
+def capture_command(camera):
+    """Use only the camera adapter's admitted capture and validate its artifact."""
+    if camera not in ('board', 'monitor'):
+        raise LeaseError('unknown camera role')
+    session = session_id()
+    with credentials(session) as (state, _):
+        if 'lease_token' not in state:
+            raise LeaseError('check out an APPLEPIE lease before camera access')
+        reply = request(session, 'capture', timeout=22, lease_token=token(state['lease_token']), camera=camera)
+    root = app_directory() / 'captures'
+    try:
+        private(root, 0o700, stat.S_ISDIR)
+        path = Path(reply['filename'])
+        if (reply.get('camera') != camera or path.parent != root or
+                not re.fullmatch(camera + r'-[0-9a-fA-F-]{36}\.jpg', path.name)):
+            raise ValueError
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as stream:
+            private(stream.fileno(), 0o600, stat.S_ISREG)
+            info = os.fstat(stream.fileno())
+            if info.st_nlink != 1 or not 4 <= info.st_size <= 16 * 1024 * 1024:
+                raise ValueError
+            data = stream.read(16 * 1024 * 1024 + 1)
+        if (len(data) != info.st_size or reply.get('byte_count') != len(data) or
+                not data.startswith(b'\xff\xd8') or not data.endswith(b'\xff\xd9') or
+                reply.get('sha256') != hashlib.sha256(data).hexdigest()):
+            raise ValueError
+    except (OSError, ValueError, TypeError, KeyError, LeaseError):
+        raise LeaseError('APPLEPIE returned an invalid or unavailable JPEG artifact') from None
+    # A path only, suitable for Codex view_image; no lease metadata or tokens.
+    print(path)
 
 
 _ACTIVE = ContextVar('fpga_operation', default=None)

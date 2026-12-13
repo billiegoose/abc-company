@@ -22,7 +22,7 @@ import tomllib
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
-from applepie import LeaseError, guarded, lease_command, operation, run_hardware
+from applepie import LeaseError, capture_command, guarded, lease_command, operation, run_hardware
 
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / ".fpgatool"
@@ -804,13 +804,15 @@ def parser() -> argparse.ArgumentParser:
     actions = lease.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
     checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
     checkout.add_argument('--thread-id', help='actual T3 thread ID (optional for non-T3 clients)')
-    checkout.add_argument('--display-name', required=True, help='client or thread name displayed to the operator')
+    checkout.add_argument('--display-name', help='client or thread name (native Codex defaults to its T3 identity)')
     for action, summary in (
         ('status', 'Show this session’s board access and queue status.'),
         ('check-in', 'Release the current session’s board lease.'),
         ('cancel', 'Cancel a queued checkout request.'),
     ):
         actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+    capture = command('capture', 'Capture an authorized board or monitor JPEG under the current lab lease.')
+    capture.add_argument('camera', choices=('board', 'monitor'))
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
 
     doctor = command('doctor', 'Check the toolchain, board, and selected design source.')
@@ -892,9 +894,12 @@ def main() -> int:
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])
-    if args.command == 'lease':
+    if args.command in ('lease', 'capture'):
         try:
-            lease_command(args)
+            if args.command == 'capture':
+                capture_command(args.camera)
+            else:
+                lease_command(args)
             return 0
         except LeaseError as exc:
             print(f'fpgatool: {exc}', file=sys.stderr)

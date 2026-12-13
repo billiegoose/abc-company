@@ -16,12 +16,18 @@ public struct OperatorLeaseStatus: Sendable {
 /// Transport only. All lease and operation state belongs to the headless service.
 public struct HeadlessBrokerClient: Sendable {
     private struct Client: Decodable, Sendable {
-        struct T3: Decodable, Sendable { let threadId: String; let displayName: String }
+        struct T3: Decodable, Sendable {
+            let threadId: String
+            let displayName: String
+            let provider: String?
+            let environmentId: String?
+        }
         let clientId: String
         let displayName: String
         let t3: T3?
         var display: LeaseDisplay {
-            LeaseDisplay(threadID: t3?.threadId ?? clientId, displayName: t3?.displayName ?? displayName)
+            LeaseDisplay(threadID: t3?.threadId ?? clientId, displayName: t3?.displayName ?? displayName,
+                         provider: t3?.provider, environmentID: t3?.environmentId)
         }
     }
     private struct Event: Decodable, Sendable {
