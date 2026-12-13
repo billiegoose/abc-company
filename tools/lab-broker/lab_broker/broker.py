@@ -8,9 +8,11 @@ import time
 import unicodedata
 from uuid import UUID, uuid4
 
+from . import process
+
 
 RESOURCE = 'basys3-and-cameras'
-ADMIN = {'authorize', 'revoke'}
+ADMIN = {'authorize', 'revoke', 'authorize_shell'}
 COMMANDS = ADMIN | {'status', 'history', 'checkout', 'refresh', 'cancel',
                     'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}
 
@@ -55,14 +57,15 @@ def process_exited(pid):
 
 class Broker:
     def __init__(self, store, *, now=time.monotonic, wall=time.time,
-                 exited=process_exited, boot='unknown'):
+                 exited=process_exited, boot='unknown', inspect=process.inspect):
         self.store, self.now, self.wall, self.exited = store, now, wall, exited
+        self.inspect = inspect
         self.poisoned = False
         self.events = []
         old = store.load()
         self.state = dict(epoch=str(uuid4()), authorized=False, owner=None,
                           waiters=[], operation=None, retired=[], receipts={},
-                          idle_since=None, boot=boot)
+                          idle_since=None, boot=boot, shell_grants=[])
         if old:
             self.state['operation'] = old['operation']
             if old['owner']:
@@ -95,8 +98,39 @@ class Broker:
             self.event('released', owner, reason=reason)
             self.state['owner'] = None
 
+    def shell_live(self, ref):
+        return process.match(ref, shell=True, query=self.inspect)
+
+    def holder_live(self, holder):
+        shell = holder.get('shell')
+        if shell is None:
+            return True
+        live = self.shell_live(shell)
+        command = holder.get('command_process')
+        if command is not None:
+            command_live = process.match(command, query=self.inspect)
+            if command_live is False or live is False:
+                return False
+            if command_live is None:
+                return None
+        return live
+
+    def require_shell(self, holder):
+        if 'shell' in holder:
+            require(holder['shell'] in self.state['shell_grants'] and
+                    self.holder_live(holder) is True, 'shell_not_authorized')
+
     def reconcile(self):
         s, now = self.state, self.now()
+        s['shell_grants'] = [ref for ref in s['shell_grants'] if self.shell_live(ref) is not False]
+        owner = s['owner']
+        if owner and self.holder_live(owner) is False:
+            owner['releasing'] = True
+        for waiter in s['waiters'][:]:
+            if self.holder_live(waiter) is False:
+                self.retire(waiter)
+                self.event('ticket_expired', waiter, reason='shell_or_command_exit')
+                s['waiters'].remove(waiter)
         op = s['operation']
         exited = bool(op and self.exited(op['pid']))
         if op and (exited or now >= op['deadline'] + 1200):
@@ -124,6 +158,7 @@ class Broker:
                 s['idle_since'] = last_expiry if last_expiry is not None else now
             if now >= s['idle_since'] + 3600:
                 s['authorized'] = False
+                s['shell_grants'] = []
                 s['idle_since'] = None
                 self.event('authorization_expired')
 
@@ -172,7 +207,20 @@ class Broker:
         if c in {'checkout', 'refresh', 'cancel', 'check_in', 'begin_operation', 'begin_capture', 'finish_operation'}:
             fields |= {'client_id'}
             require(identifier(r.get('client_id')), 'invalid_request')
+        if c == 'authorize_shell':
+            fields |= {'shell'}
+            require(process.valid_ref(r.get('shell')), 'invalid_request')
         if c == 'checkout':
+            fields |= {'shell', 'command_process'}
+            shell_id = r['client_id'].startswith(('shell:', 'shell-command:'))
+            require(shell_id == ('shell' in r), 'invalid_request')
+            if shell_id:
+                require(process.valid_ref(r['shell']) and 't3' not in r, 'invalid_request')
+                command = r.get('command_process')
+                require('command_process' not in r or process.valid_ref(command), 'invalid_request')
+                require(r['client_id'] == process.client_id(command or r['shell'], command=command is not None), 'invalid_request')
+            else:
+                require('command_process' not in r, 'invalid_request')
             fields |= {'display_name', 't3', 'checkout_id', 'checkout_epoch', 'ticket'}
             require(display(r.get('display_name')) and uuid(r.get('checkout_id')) and
                     uuid(r.get('checkout_epoch')), 'invalid_request')
@@ -205,6 +253,7 @@ class Broker:
             op, owner = s['operation'], s['owner']
             return dict(ok=True, authorized=s['authorized'], checkout_epoch=s['epoch'],
                         resource=RESOURCE, owner=owner['client'] if owner else None,
+                        authorized_shells=s['shell_grants'],
                         waiting=[w['client'] for w in s['waiters']],
                         lease_age=max(0, now - owner['at']) if owner else None,
                         operation_unresolved=op is not None,
@@ -216,9 +265,18 @@ class Broker:
                         max(0, s['idle_since'] + 3600 - now))
         if c == 'history':
             return dict(ok=True, events=self.store.history())
+        if c == 'authorize_shell':
+            require(s['authorized'], 'unauthorized')
+            ref = r['shell']
+            require(self.shell_live(ref) is True, 'shell_not_authorized')
+            if ref not in s['shell_grants']:
+                s['shell_grants'].append(ref)
+                self.event('shell_authorized', shell=ref)
+            return dict(ok=True)
         if c in ADMIN:
             s['authorized'] = c == 'authorize'
             if c == 'revoke':
+                s['shell_grants'] = []
                 for waiter in s['waiters']:
                     self.retire(waiter)
                 s['waiters'] = []
@@ -236,6 +294,7 @@ class Broker:
                            and w['token'] == r['ticket']), None)
             require(waiter is not None, 'stale_ticket')
             if c == 'refresh':
+                self.require_shell(waiter)
                 waiter['expires'] = now + 30
                 return dict(ok=True, ticket=waiter['token'])
             s['waiters'].remove(waiter)
@@ -272,13 +331,22 @@ class Broker:
         s, now = self.state, self.now()
         require(r['checkout_epoch'] == s['epoch'], 'stale_checkout_epoch')
         require(s['authorized'], 'unauthorized')
+        self.require_shell(r)
+        if 'command_process' in r:
+            try:
+                command = self.inspect(r['command_process']['pid'])
+            except OSError:
+                command = None
+            require(command and command.ref == r['command_process'] and
+                    command.parent == r['shell']['pid'], 'shell_not_authorized')
         require(s['owner'] is not None or s['operation'] is None, 'operation_unresolved')
         require([r['client_id'], r['checkout_id']] not in s['retired'], 'checkout_retired')
         owner = s['owner']
         waiter = next((w for w in s['waiters'] if w['client']['client_id'] == r['client_id']), None)
         existing = owner if owner and owner['client']['client_id'] == r['client_id'] else waiter
         if existing:
-            require(existing['checkout_id'] == r['checkout_id'], 'stale_checkout')
+            require(existing['checkout_id'] == r['checkout_id'] and
+                    all(existing.get(k) == r.get(k) for k in ('shell', 'command_process')), 'stale_checkout')
             claimed = existing.get('claimed_ticket') if existing is owner else existing['token']
             require('ticket' not in r or r['ticket'] == claimed, 'stale_ticket')
             require(not existing.get('releasing'), 'lease_yielding')
@@ -291,6 +359,7 @@ class Broker:
             if 't3' in r:
                 client['t3'] = r['t3']
             waiter = dict(client=client, checkout_id=r['checkout_id'], token=str(uuid4()), expires=now + 30)
+            waiter.update({k: r[k] for k in ('shell', 'command_process') if k in r})
             s['waiters'].append(waiter)
             self.event('queued', waiter)
         if s['owner'] is None and s['waiters'][0] is waiter:
@@ -299,12 +368,18 @@ class Broker:
             s['owner'] = dict(client=waiter['client'], checkout_id=waiter['checkout_id'],
                               token=str(uuid4()), claimed_ticket=waiter['token'],
                               at=now, releasing=False, sequence=0)
+            s['owner'].update({k: waiter[k] for k in ('shell', 'command_process') if k in waiter})
             self.event('checked_out', s['owner'])
             return dict(ok=True, lease_token=s['owner']['token'])
         return dict(ok=True, ticket=waiter['token'])
 
     def begin(self, r, owner, camera=False):
         s, op = self.state, self.state['operation']
+        if 'shell' in owner:
+            self.require_shell(owner)
+            require(not owner['releasing'], 'lease_yielding')
+            if not camera and owner.get('command_process') is not None:
+                require(r.get('executor_pid') == owner['command_process']['pid'], 'invalid_request')
         if not camera and op and op['sequence'] == r['sequence']:
             require(op['budget'] == r['budget_seconds'] and op['pid'] == r.get('executor_pid'), 'invalid_sequence')
             return dict(ok=self.now() < op['deadline'], operation_token=op['token'],
@@ -312,6 +387,7 @@ class Broker:
         if not camera:
             require(r['sequence'] > owner['sequence'], 'invalid_sequence')
         require(s['authorized'], 'unauthorized')
+        self.require_shell(owner)
         require(not owner['releasing'] and not (s['waiters'] and self.now() >= owner['at'] + 600), 'lease_yielding')
         require(op is None, 'operation_in_progress')
         require(not self.exited(r.get('executor_pid')), 'executor_exited')
