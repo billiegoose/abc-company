@@ -1,6 +1,6 @@
 # Final Nix architecture verification — 2026-12-12
 
-Task #90 verifies the consolidated Nix architecture following the implementation migration and retirement of the legacy backend. This report records software evidence and remaining verification gaps; it does not establish new physical qualification.
+Task #90 verifies the consolidated Nix architecture following the implementation migration and retirement of the legacy backend. This report records software evidence and its qualification boundaries; it does not establish new physical qualification.
 
 ## Architecture and ownership
 
@@ -8,33 +8,39 @@ The root `./fpga` launcher is the supported entry point. The Nix target registry
 
 The implementation graph separates preparation, elaboration, mapping or component synthesis and composition, routing, acceptance and packing. Acceptance gates bitstream publication. Independently mapped components can be reused, but logical composition is not a claim of physical placement preservation. The corrected raster timing database is an explicit graph dependency. Private Vivado execution remains bounded by its verified installation identity and execution receipt. Independent incremental implementation research and the Asgard compiler workflow remain separate from the supported production path.
 
-Ordinary Nix operations use the shared automatic build guard and interrupted-execution recovery. Explicit maintenance and private toolchain admissions retain their separate ownership requirements. Physical FPGA operations remain subject to APPLEPIE authority and operator authorization. Flash recovery inputs and irreplaceable research evidence are not ordinary reproducible caches.
+Ordinary Nix operations use the shared automatic build guard and interrupted-execution recovery. Explicit maintenance retains its separate ownership requirements. Ordinary private Vivado enrollment and builds use the same measured-space guard as OpenXC7. Physical FPGA operations remain subject to APPLEPIE authority and operator authorization. Flash recovery inputs and irreplaceable research evidence are not ordinary reproducible caches.
 
 See `tools/fpgatool/docs/nix-developer.md`, `tools/fpgatool/docs/nix-target-modules.md`, `tools/fpgatool/docs/build-attempts.md`, `tools/fpgatool/docs/storage-retention.md` and the generated target inventory for operational details.
 
 ## Passing verification
 
-- All 22 exported Nix checks passed during task #90. Derivation reconciliation matched 19 earlier passing runs, including compiler compatibility, and freshly realized the remaining three: blink-elaboration, machine-generation and target-modules.
+- All 22 exported Nix checks passed. At implementation commit `e1ec2e96`, 18 derivation identities matched previously passing checks exactly. Machine generation, raster preparation, target modules and UART text HDL capture were freshly realized successfully.
 - The architecture check retained identical cold and warm derivation/output identities. Independent pack reproducibility passed.
-- Fresh software qualification passed for 17 registered targets: blink, five flash examples, four VGA bars examples, composed kitchen sink, LED chaser, mouse demo, UART echo, both OpenXC7 Pypeline parity variants and UART text capture.
-- UART text capture initially failed its host image-verification adapter because Pillow was missing. The HDL realization succeeded. After provision of pinned native dependencies, the complete software qualification passed.
-- The consolidated host regression selection passed 202 tests, including seven isolated stage tests, target discovery, source-build contracts, storage, recovery, compression, manifests, qualification and private Vivado integration contracts.
-- Native setup was verified offline using the pinned compiler and cached Python dependencies.
-- Ad hoc automatic and explicit-register development builds passed.
-- Raster runtime native font and scene suites each passed six tests. The production raster Nix realization, including acceptance and packing, passed cold.
+- All 21 canonical targets received successful fresh software qualification during task #90: 17 OpenXC7 implementations, three private Vivado implementations and UART text HDL capture. These are observations at their respective recorded source identities, not a claim that every target was rebuilt at the final documentation commit.
+- Following the storage-policy changes, fresh OpenXC7 Blink, Vivado Blink and production raster builds passed software qualification without an explicit predicted-capacity reservation.
+- The complete regression launcher passed at `e1ec2e96`: 706 tests, 702 passed, four platform-specific skips, no failures. The skipped tests require Darwin/APFS compression semantics; the separate native compression suite passed earlier in the task, and real compressed exports independently demonstrated byte preservation.
+- Retained project suites passed: font (93 tests), Asgard (1,434 tests), raster-engine (430 tests). Ad hoc automatic and explicit-register development builds passed. The independent entrant BRAM experiment was not freshly requalified in this task.
+- Native setup now provisions pinned image verification and serial dependencies. The regression environment uses the pinned Nix simulation shell and supports linked Git worktrees. The verified environment contained the locked nixpkgs source in the guest store.
 
-## Retained evidence and compression
+## Production raster evidence
 
-The verified Nix exporter retains sufficient stage evidence for independent identity and acceptance replay. Host-side APFS compression remains supported for retained netlists; compression occurs after successful verification and before publication. The compression tests cover nested reservation exclusion, verified replacement, and failure preservation. Actual Blink mapped allocation decreased from 10,231,808 to 987,136 bytes, and routed allocation from 262,144 to 24,576 bytes. The bitstream SHA-256 remained `f3b0bd1133595ee1883c925487a25003e424cac3505ab6c59d99c1b9911f6de5`. Flash write exports also demonstrated substantial allocation reductions.
+The fresh build under the measured-space policy passed acceptance and packing. Its 2,192,113-byte bitstream has SHA-256 `5667c4388e686fc3dc969631862b133cbba3bf3bc444a92ab1528f7360ac8a78`, identical to the preceding successful task build.
 
-This compression does not eliminate the transient allocation required for the initial uncompressed export. The raster graph's measured stage outputs total approximately 2.57 GB, including approximately 2.28 GB for mapping alone. The conservative raster export bound remains 4 GiB. Do not reduce the admission bound merely to force a successful qualification.
+- Build: `tools/fpgatool/build/basys3/raster_engine_runtime_20261213_023257_0af6d6b3317842d5abbd1aef0e1e3f58/build-manifest.json`.
+- Qualification: `tools/fpgatool/build/qualification/basys3/raster_engine_runtime_20261213_023255_9910532fda8841cc9ec21069e3d3ac5b/qualification.json`.
+- All three behavioral checks passed: six native font tests, six native scene tests, and exact HDL verification of 21 admitted frames plus two black frames, 47,692,800 active pixels and 24,414 ordered asset writes, with zero faults.
+- The external tool-call timeout interrupted observation, not the completed FPGA build. The existing simulator continued and produced a successful qualification record. No duplicate realization was necessary.
 
-## Outstanding verification
+## Storage policy and retained evidence
 
-- Production raster: cold Nix realization passed, but the host export was stopped by the storage guard. The successful pack derivation is `/nix/store/9i290vpfj8bvj9w786lhxrcx506n90sd-fpga-raster-runtime-bitstream.drv`, output `/nix/store/hwbgkypvlv76afa58jx499d61qxzlzbk-fpga-raster-runtime-bitstream`. Exact HDL qualification requires a separately admitted capacity lease. Neither a fresh complete software qualification nor fresh physical qualification is claimed.
-- Private Vivado: the three registered targets have not been freshly qualified in this task. Existing receipts predate execution/recovery changes and require explicit re-enrollment and verification under a valid capacity admission. Historical observations are not substitutes for this step.
-- Full regression launcher: the earlier 652-test run reported nine failures and 98 errors. Investigation identified missing exact pinned nixpkgs input in the guest, native dependency omissions and shell-environment problems. Native dependencies and fixture Bash discovery have been repaired, and the 202-test host subset passed. The complete guest regression suite has not subsequently passed; its environment provisioning remains unresolved.
-- Retained project suites: the font setup was attempted offline but lacked cached `brotli==1.2.0`. The full font, raster-engine and Asgard project suites and a fresh entrant BRAM probe build have not been completed in this task.
-- Storage maintenance preserved the 20 GB host/external reserve. Routine reclamation held unreleased worktrees and declined an ambiguous Nix store path; it did not recover sufficient additional host capacity. Do not bypass these checks or delete unknown inputs.
+The intended storage policy is to monitor actual available space on filesystems used by builds, preserve a 20 GB physical free-space reserve with additional shutdown headroom, reclaim reproducible caches under pressure, and protect irreplaceable artifacts and qualification evidence. Exclusive ownership and interrupted-execution recovery remain mandatory. Ordinary supported build paths no longer require speculative peak reservations or fixed resource ceilings. Explicit operator-requested controls and legacy maintenance interfaces remain distinct from ordinary admission. The guard monitors host and backing storage; guest writers also check actual guest free space. The shutdown cushion is not a build size limit.
 
-No physical hardware operations were performed during this task. Existing target-local historical qualification records were preserved. The completed software evidence supports the architecture and the listed targets, but the remaining gaps preclude declaring the complete final qualification matrix green.
+The live guest XFS project quota for project 53001 was independently verified before and after removal. The byte hard limit changed from 45,047,255,040 to zero (unlimited); the inode hard limit is also zero (unlimited). Accounting remains available. Recovery removed obsolete unreferenced source snapshots and reclaimed approximately 50.9 GB of internal allocation. At final verification the host reported approximately 60 GiB free and the guest `/var` approximately 52 GiB free.
+
+The verified Nix exporter retains sufficient stage evidence for independent identity and acceptance replay. APFS compression occurs after verification and before publication. Actual Blink mapped allocation decreased from 10,231,808 to 987,136 bytes, and routed allocation from 262,144 to 24,576 bytes, without changing the bitstream. The final raster export reduced its seven large retained netlists from approximately 2.38 GB to 70.3 MB of allocated space. The transient export still requires space for uncompressed data; known-size copies are checked against actual availability rather than an arbitrary target ceiling.
+
+Qualification subprocesses inherit the actual shared lock descriptor, including the intermediate raster verifier launcher. Tests verify continued exclusion of competing builds, rejection of mismatched workspaces, pressure-driven reclamation before a writer starts, and rejection when actual free space is inadequate. A newly enrolled private Vivado receipt (`ba055d3f8fe57a283ee594a7df6506ef17196e82dd0ccf658dba67145a3c457a`) was successfully used for a fresh Blink qualification.
+
+## Qualification boundaries
+
+No physical hardware operations were performed. Historical target-local qualification records were preserved; fresh physical qualification remains pending. Private Vivado installation bytes were not published. The independent research experiments remain distinct from the canonical production targets. Historical build and qualification records retain their original identities, and are not relabeled as evidence of later source revisions.
