@@ -1,0 +1,28 @@
+{
+  "bitstream_sha256": "f3b0bd1133595ee1883c925487a25003e424cac3505ab6c59d99c1b9911f6de5",
+  "host_mutation_replay": "passed",
+  "named_build_replay": "passed",
+  "native_checks": {
+    "blink-native": {
+      "argv": [
+        "${WORKSPACE}/tools/fpgatool/test.sh",
+        "-v",
+        "test_peripheral_demos.BlinkTests"
+      ],
+      "kind": "native",
+      "log": {
+        "bytes": 681,
+        "path": "blink-native.log",
+        "sha256": "6d5c076cc16cc1d5f927ff9934de79a5dfd5be18f76170124f6573dd6d803e2d"
+      },
+      "status": "passed",
+      "tests": 2
+    }
+  },
+  "physical_dirty_rejection": "passed",
+  "physical_status": "pending",
+  "record": "tools/fpgatool/build/qualification/basys3/examples_blink_20261213_055231_e4c96cd467ea4804af66285c838b3b44/qualification.json",
+  "record_sha256": "c847f99e376fde865e74aa7c701ce908aa2076b2ec2313ec00addf8337b74f20",
+  "semantic_qualification_sha256": "ddfc574c99f07386e33ca7329ac2c060f6b83d94bb672d2527f99ec47b0bdebb",
+  "verifier_change_rejection": "passed"
+}

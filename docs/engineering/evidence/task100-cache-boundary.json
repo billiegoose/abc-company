@@ -65,8 +65,8 @@
       "output": "/nix/store/cwxbq1bgjxlm0df3dbw1h3qj8xmjnbi2-fpga-raster-preparation-check"
     },
     "check:target-modules": {
-      "drv": "/nix/store/01bba8yz6icclyjgrvhffsmmaqzy3aw5-fpga-target-modules-check.drv",
-      "output": "/nix/store/4s0i4lbfl5d25xy628ppj0kg92xbbj50-fpga-target-modules-check"
+      "drv": "/nix/store/6jnlrpggkvsprg336brahrc0jp2m58w9-fpga-target-modules-check.drv",
+      "output": "/nix/store/qikm7pg4pv0h9lhhggrrhsq597ibjr73-fpga-target-modules-check"
     },
     "check:uart-components": {
       "drv": "/nix/store/nd3aph5fv68iwjgch0h9571dbbdq84nn-fpga-uart-components-check.drv",
@@ -966,6 +966,69 @@
         "target": "tests/regression-suite/pypeline-parity-registers-vivado"
       },
       "source": "fa0c0ad211c1c29148fb908b0978e44324a52fd937d582336f84fad64f43b3df"
+    },
+    "qualification:examples/blink": {
+      "sha256": "ddfc574c99f07386e33ca7329ac2c060f6b83d94bb672d2527f99ec47b0bdebb"
+    },
+    "qualification:examples/blink-vivado": {
+      "sha256": "ddfc574c99f07386e33ca7329ac2c060f6b83d94bb672d2527f99ec47b0bdebb"
+    },
+    "qualification:examples/flash-dspi-read": {
+      "sha256": "138b198856f4ed08ad095c93f5d29ddd6a3bd6dffe3c37f6c1feb8095600fd72"
+    },
+    "qualification:examples/flash-qspi-read": {
+      "sha256": "138b198856f4ed08ad095c93f5d29ddd6a3bd6dffe3c37f6c1feb8095600fd72"
+    },
+    "qualification:examples/flash-qspi-write": {
+      "sha256": "2509b4f3b32a0745662d71c0aa1f42f00e46c9b20a52a79e26ac2cfa5b60d4ca"
+    },
+    "qualification:examples/flash-spi-read": {
+      "sha256": "138b198856f4ed08ad095c93f5d29ddd6a3bd6dffe3c37f6c1feb8095600fd72"
+    },
+    "qualification:examples/flash-spi-write": {
+      "sha256": "2509b4f3b32a0745662d71c0aa1f42f00e46c9b20a52a79e26ac2cfa5b60d4ca"
+    },
+    "qualification:examples/vga-1080p-bars": {
+      "sha256": "4419d057057f5710e9a6a76a10ea7ed19dd342a6e467a51d7360f039fe15630a"
+    },
+    "qualification:examples/vga-480p-bars": {
+      "sha256": "4419d057057f5710e9a6a76a10ea7ed19dd342a6e467a51d7360f039fe15630a"
+    },
+    "qualification:examples/vga-600p-bars": {
+      "sha256": "4419d057057f5710e9a6a76a10ea7ed19dd342a6e467a51d7360f039fe15630a"
+    },
+    "qualification:examples/vga-720p-bars": {
+      "sha256": "4419d057057f5710e9a6a76a10ea7ed19dd342a6e467a51d7360f039fe15630a"
+    },
+    "qualification:fpgatool/kitchen-sink-composed": {
+      "sha256": "be06109e5cf484661a6ddf0d8faa83d7b96043e3d69aa37f5b2223bcd5aea353"
+    },
+    "qualification:fpgatool/led-chaser": {
+      "sha256": "97df8da7aff6b96409af4db6b54142e1857efb700a29c5f962b16a799ebd0702"
+    },
+    "qualification:fpgatool/mouse-demo": {
+      "sha256": "61660c70afc9e61810c069d18e309aadb64dfaefbd2dd7ce6264977520b76c10"
+    },
+    "qualification:fpgatool/uart-echo": {
+      "sha256": "ddfc574c99f07386e33ca7329ac2c060f6b83d94bb672d2527f99ec47b0bdebb"
+    },
+    "qualification:raster-engine/runtime": {
+      "sha256": "bb7732d591c067b16cef662811dfb56ca30647fffd39aab8a73a251409dff5f7"
+    },
+    "qualification:tests/regression-suite/pypeline-parity-auto": {
+      "sha256": "12ebbb0ab0ee8cffb6d13eabacd1066731f040b811bbd66d87194d23ff5bce7b"
+    },
+    "qualification:tests/regression-suite/pypeline-parity-auto-vivado": {
+      "sha256": "12ebbb0ab0ee8cffb6d13eabacd1066731f040b811bbd66d87194d23ff5bce7b"
+    },
+    "qualification:tests/regression-suite/pypeline-parity-registers": {
+      "sha256": "036c873a2b675018e3c55eb57784892790ed610ad1d27aac7df151864142209b"
+    },
+    "qualification:tests/regression-suite/pypeline-parity-registers-vivado": {
+      "sha256": "036c873a2b675018e3c55eb57784892790ed610ad1d27aac7df151864142209b"
+    },
+    "qualification:tests/uart-text-capture": {
+      "sha256": "fc91c58d824dc05c68869bce15f038ab42d22b90bb1d8498e37251b6820010fa"
     },
     "raster-engine--runtime": {
       "drv": "/nix/store/iznij5wkdlcwxd7dnkyhg7aag0zcfcvz-fpga-raster-runtime-bitstream.drv",
@@ -2030,14 +2093,18 @@
         "check:target-modules",
         "private:tests/regression-suite/pypeline-parity-auto-vivado",
         "private:tests/regression-suite/pypeline-parity-registers-vivado",
+        "qualification:tests/regression-suite/pypeline-parity-auto",
+        "qualification:tests/regression-suite/pypeline-parity-auto-vivado",
+        "qualification:tests/regression-suite/pypeline-parity-registers",
+        "qualification:tests/regression-suite/pypeline-parity-registers-vivado",
         "tests--regression-suite--pypeline-parity-auto--verify-rtl",
         "tests--regression-suite--pypeline-parity-registers--verify-rtl"
       ],
       "file": "tools/fpgatool/pypeline_parity.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/4xi0rs83rgkxbgjlvckahh1izfmk1363-fpga-target-modules-check.drv",
-          "output": "/nix/store/njhsdxxvsypyi933ak298za7bcmqka7y-fpga-target-modules-check"
+          "drv": "/nix/store/wfn4kdjx0yr7wajamgnzjcq8bnxwi0b5-fpga-target-modules-check.drv",
+          "output": "/nix/store/gmpyksdxr5im91xn1hqb5p9nm7nglbqn-fpga-target-modules-check"
         },
         "private:tests/regression-suite/pypeline-parity-auto-vivado": {
           "graph": {
@@ -2167,6 +2234,18 @@
           },
           "source": "f9560c62d73ba8251f52c904a08ef8b4ec38b69e7c68f003496e321dc3c5fb01"
         },
+        "qualification:tests/regression-suite/pypeline-parity-auto": {
+          "sha256": "68daf66aa80651fca8a1e275966c47ae49531b2361c2794b6dfac3fc207f0703"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-auto-vivado": {
+          "sha256": "68daf66aa80651fca8a1e275966c47ae49531b2361c2794b6dfac3fc207f0703"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-registers": {
+          "sha256": "3f4bcfe6401b45133836068b662e9ed57ddbef1849053e9db2c476ef27cd078d"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-registers-vivado": {
+          "sha256": "3f4bcfe6401b45133836068b662e9ed57ddbef1849053e9db2c476ef27cd078d"
+        },
         "tests--regression-suite--pypeline-parity-auto--verify-rtl": {
           "drv": "/nix/store/jvq6b6ga4x9vql8ab6fx1gza3i7b8qwi-fpga-parity-auto-exact-rtl.drv",
           "output": "/nix/store/iwnzvd00qjir6fdnld0smr4gzyhhhb3y-fpga-parity-auto-exact-rtl"
@@ -2197,6 +2276,22 @@
         "examples--blink--pack",
         "examples--blink--route",
         "private:examples/blink-vivado",
+        "qualification:examples/blink",
+        "qualification:examples/blink-vivado",
+        "qualification:examples/flash-dspi-read",
+        "qualification:examples/flash-qspi-read",
+        "qualification:examples/flash-qspi-write",
+        "qualification:examples/flash-spi-read",
+        "qualification:examples/flash-spi-write",
+        "qualification:examples/vga-1080p-bars",
+        "qualification:examples/vga-480p-bars",
+        "qualification:examples/vga-600p-bars",
+        "qualification:examples/vga-720p-bars",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser",
+        "qualification:fpgatool/mouse-demo",
+        "qualification:fpgatool/uart-echo",
+        "qualification:raster-engine/runtime",
         "raster-engine--runtime",
         "raster-engine--runtime--accept",
         "raster-engine--runtime--bitstream",
@@ -2236,8 +2331,8 @@
           "output": "/nix/store/6drvhayv161xi2ssvjyzn3qkjz4cdj7l-fpga-raster-preparation-check"
         },
         "check:target-modules": {
-          "drv": "/nix/store/5laxkwkgkqh7k0szds6xvwfdpm143qdi-fpga-target-modules-check.drv",
-          "output": "/nix/store/md4w54sghfn2sqlngr79lavn5dbsz1c9-fpga-target-modules-check"
+          "drv": "/nix/store/gy2krjwq9fbnm79bmx8yq9ay44kjqv8v-fpga-target-modules-check.drv",
+          "output": "/nix/store/ym1nsknb23yzvdvx9gwz1yqk2mndkdrs-fpga-target-modules-check"
         },
         "development:simulation": {
           "drv": "/nix/store/jvd8qrnljhcdp4kp7zbi16khh0dsa4fs-fpga-simulation-elaborate.drv"
@@ -2338,6 +2433,54 @@
           },
           "source": "d773878d44a1d0cb15a12439499494f374650d75e8377aa0387ad2a959005188"
         },
+        "qualification:examples/blink": {
+          "sha256": "75b1b335958474d020b2e9c5bf1e40f9c51c46f4246e6fe209d8421e9590f68a"
+        },
+        "qualification:examples/blink-vivado": {
+          "sha256": "75b1b335958474d020b2e9c5bf1e40f9c51c46f4246e6fe209d8421e9590f68a"
+        },
+        "qualification:examples/flash-dspi-read": {
+          "sha256": "d7225111c54cc3ff5c2c6e1ac3f39d96ef74bebfa33be00bb55b844428dca424"
+        },
+        "qualification:examples/flash-qspi-read": {
+          "sha256": "d7225111c54cc3ff5c2c6e1ac3f39d96ef74bebfa33be00bb55b844428dca424"
+        },
+        "qualification:examples/flash-qspi-write": {
+          "sha256": "d1636ad63aeb14165e342310a658e627300e9888fe0f7fc8a944bb0866e14767"
+        },
+        "qualification:examples/flash-spi-read": {
+          "sha256": "d7225111c54cc3ff5c2c6e1ac3f39d96ef74bebfa33be00bb55b844428dca424"
+        },
+        "qualification:examples/flash-spi-write": {
+          "sha256": "d1636ad63aeb14165e342310a658e627300e9888fe0f7fc8a944bb0866e14767"
+        },
+        "qualification:examples/vga-1080p-bars": {
+          "sha256": "933b04e0e31bddc54f46d53ea21be817636a491a34ebaabb16ad4a04d5b664b8"
+        },
+        "qualification:examples/vga-480p-bars": {
+          "sha256": "933b04e0e31bddc54f46d53ea21be817636a491a34ebaabb16ad4a04d5b664b8"
+        },
+        "qualification:examples/vga-600p-bars": {
+          "sha256": "933b04e0e31bddc54f46d53ea21be817636a491a34ebaabb16ad4a04d5b664b8"
+        },
+        "qualification:examples/vga-720p-bars": {
+          "sha256": "933b04e0e31bddc54f46d53ea21be817636a491a34ebaabb16ad4a04d5b664b8"
+        },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "4eaadf497e7d137b23576f88e7b496908404e18b6def5834ed77fc04fc66a228"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "bb98648734fb8b6862a483087b1fbc4e057b75729ea33ae0de38df313b2e7b0d"
+        },
+        "qualification:fpgatool/mouse-demo": {
+          "sha256": "f86aea5782e36724f37b6e8d5db9f70c57d4bac844b190461bcba6faab83b2a7"
+        },
+        "qualification:fpgatool/uart-echo": {
+          "sha256": "75b1b335958474d020b2e9c5bf1e40f9c51c46f4246e6fe209d8421e9590f68a"
+        },
+        "qualification:raster-engine/runtime": {
+          "sha256": "534d6161b723dcb0211f1e3b3e6f2147f89f34e1d2fb8c69756c4e3da2378fea"
+        },
         "raster-engine--runtime": {
           "drv": "/nix/store/rhyrsjpaj6ry7b6sf235rpgwf7wfnlp3-fpga-raster-runtime-bitstream.drv",
           "output": "/nix/store/c4vlz16cg7dsxchb32kgdqljcinzv5fl-fpga-raster-runtime-bitstream"
@@ -2375,8 +2518,8 @@
       "file": "apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/40pd89pag7w1hmr9y306qj0kjfgz4gqa-fpga-target-modules-check.drv",
-          "output": "/nix/store/dddl7rif6fjvqqbarw2n015pg3dlprdr-fpga-target-modules-check"
+          "drv": "/nix/store/1dnvxjx32996isr23k20y0smgsh19cl8-fpga-target-modules-check.drv",
+          "output": "/nix/store/94rzdrhw9zr1nwgnr77q50fbkqlhlzqv-fpga-target-modules-check"
         }
       }
     },
@@ -2387,8 +2530,8 @@
       "file": "tools/fpgatool/applepie.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/xwv7dak85swvbbg1d6qryiihwvdvnhsy-fpga-target-modules-check.drv",
-          "output": "/nix/store/i9mqfcb0shxsqdasdjjkjgixnvqi2n5h-fpga-target-modules-check"
+          "drv": "/nix/store/ybsmv7wn02crl1g5b7acz0kx0zv7n6qv-fpga-target-modules-check.drv",
+          "output": "/nix/store/qaa5qbdwhwb2gwm13m1mw1zskxmn0lsq-fpga-target-modules-check"
         }
       }
     },
@@ -2399,10 +2542,1077 @@
       "file": "tools/fpgatool/fpgatool.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/abysxy27xdcicij6izsmncsd11nf3r65-fpga-target-modules-check.drv",
-          "output": "/nix/store/1632hkcvvjv9fmf0y55dys8vcibhh6a1-fpga-target-modules-check"
+          "drv": "/nix/store/dbzl13dda76sz58ikasw32m065ms48br-fpga-target-modules-check.drv",
+          "output": "/nix/store/3jsn2895gyifh3zqjk75klicxlalswi9-fpga-target-modules-check"
         }
       }
+    },
+    "compiler-pin": {
+      "changed": [
+        "component--button",
+        "component--mouse-video",
+        "component--registered-inverter",
+        "component--uart",
+        "component--uart-echo-policy",
+        "component--user-io",
+        "component--video-bars",
+        "component--video-black",
+        "development:simulation",
+        "examples--blink",
+        "examples--blink--accept",
+        "examples--blink--bitstream",
+        "examples--blink--elaborate",
+        "examples--blink--elaborate-explicit",
+        "examples--blink--map",
+        "examples--blink--pack",
+        "examples--blink--route",
+        "examples--flash-dspi-read",
+        "examples--flash-dspi-read--accept",
+        "examples--flash-dspi-read--bitstream",
+        "examples--flash-dspi-read--elaborate",
+        "examples--flash-dspi-read--map",
+        "examples--flash-dspi-read--pack",
+        "examples--flash-dspi-read--route",
+        "examples--flash-qspi-read",
+        "examples--flash-qspi-read--accept",
+        "examples--flash-qspi-read--bitstream",
+        "examples--flash-qspi-read--elaborate",
+        "examples--flash-qspi-read--map",
+        "examples--flash-qspi-read--pack",
+        "examples--flash-qspi-read--route",
+        "examples--flash-qspi-write",
+        "examples--flash-qspi-write--accept",
+        "examples--flash-qspi-write--bitstream",
+        "examples--flash-qspi-write--elaborate",
+        "examples--flash-qspi-write--map",
+        "examples--flash-qspi-write--pack",
+        "examples--flash-qspi-write--route",
+        "examples--flash-spi-read",
+        "examples--flash-spi-read--accept",
+        "examples--flash-spi-read--bitstream",
+        "examples--flash-spi-read--elaborate",
+        "examples--flash-spi-read--map",
+        "examples--flash-spi-read--pack",
+        "examples--flash-spi-read--route",
+        "examples--flash-spi-write",
+        "examples--flash-spi-write--accept",
+        "examples--flash-spi-write--bitstream",
+        "examples--flash-spi-write--elaborate",
+        "examples--flash-spi-write--map",
+        "examples--flash-spi-write--pack",
+        "examples--flash-spi-write--route",
+        "examples--vga-1080p-bars",
+        "examples--vga-1080p-bars--accept",
+        "examples--vga-1080p-bars--bitstream",
+        "examples--vga-1080p-bars--elaborate",
+        "examples--vga-1080p-bars--map",
+        "examples--vga-1080p-bars--pack",
+        "examples--vga-1080p-bars--route",
+        "examples--vga-480p-bars",
+        "examples--vga-480p-bars--accept",
+        "examples--vga-480p-bars--bitstream",
+        "examples--vga-480p-bars--elaborate",
+        "examples--vga-480p-bars--map",
+        "examples--vga-480p-bars--pack",
+        "examples--vga-480p-bars--route",
+        "examples--vga-600p-bars",
+        "examples--vga-600p-bars--accept",
+        "examples--vga-600p-bars--bitstream",
+        "examples--vga-600p-bars--elaborate",
+        "examples--vga-600p-bars--map",
+        "examples--vga-600p-bars--pack",
+        "examples--vga-600p-bars--route",
+        "examples--vga-720p-bars",
+        "examples--vga-720p-bars--accept",
+        "examples--vga-720p-bars--bitstream",
+        "examples--vga-720p-bars--elaborate",
+        "examples--vga-720p-bars--map",
+        "examples--vga-720p-bars--pack",
+        "examples--vga-720p-bars--route",
+        "fpgatool--kitchen-sink-composed--accept",
+        "fpgatool--kitchen-sink-composed--bitstream",
+        "fpgatool--kitchen-sink-composed--map",
+        "fpgatool--kitchen-sink-composed--route",
+        "fpgatool--kitchen-sink-demo",
+        "fpgatool--kitchen-sink-demo--accept",
+        "fpgatool--kitchen-sink-demo--bitstream",
+        "fpgatool--kitchen-sink-demo--map",
+        "fpgatool--kitchen-sink-demo--route",
+        "fpgatool--led-chaser",
+        "fpgatool--led-chaser--accept",
+        "fpgatool--led-chaser--bitstream",
+        "fpgatool--led-chaser--map",
+        "fpgatool--led-chaser--route",
+        "fpgatool--mouse-demo",
+        "fpgatool--mouse-demo--accept",
+        "fpgatool--mouse-demo--bitstream",
+        "fpgatool--mouse-demo--elaborate",
+        "fpgatool--mouse-demo--map",
+        "fpgatool--mouse-demo--pack",
+        "fpgatool--mouse-demo--route",
+        "fpgatool--uart-echo",
+        "fpgatool--uart-echo--accept",
+        "fpgatool--uart-echo--bitstream",
+        "fpgatool--uart-echo--elaborate",
+        "fpgatool--uart-echo--map",
+        "fpgatool--uart-echo--pack",
+        "fpgatool--uart-echo--route",
+        "machine--kitchen-sink-bars",
+        "machine--kitchen-sink-bars--accepted",
+        "machine--kitchen-sink-bars--mapped",
+        "machine--kitchen-sink-bars--routed",
+        "machine--kitchen-sink-black",
+        "machine--kitchen-sink-black--accepted",
+        "machine--kitchen-sink-black--mapped",
+        "machine--kitchen-sink-black--routed",
+        "machine--uart-echo--linked--mapped",
+        "machine--user-io",
+        "machine--user-io--accepted",
+        "machine--user-io--mapped",
+        "machine--user-io--routed",
+        "machine--video-bars--mapped",
+        "machine--video-bars--routed",
+        "machine--video-black--mapped",
+        "machine--video-black--routed",
+        "pipelinec-board",
+        "pipelinec-board-environment",
+        "pipelinec-simulation",
+        "pipelinec-simulation-environment",
+        "pipelinec-vivado",
+        "pipelinec-vivado-environment",
+        "private:examples/blink-vivado",
+        "private:tests/regression-suite/pypeline-parity-auto-vivado",
+        "private:tests/regression-suite/pypeline-parity-registers-vivado",
+        "qualification:examples/blink",
+        "qualification:examples/blink-vivado",
+        "qualification:examples/flash-dspi-read",
+        "qualification:examples/flash-qspi-read",
+        "qualification:examples/flash-qspi-write",
+        "qualification:examples/flash-spi-read",
+        "qualification:examples/flash-spi-write",
+        "qualification:examples/vga-1080p-bars",
+        "qualification:examples/vga-480p-bars",
+        "qualification:examples/vga-600p-bars",
+        "qualification:examples/vga-720p-bars",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser",
+        "qualification:fpgatool/mouse-demo",
+        "qualification:fpgatool/uart-echo",
+        "qualification:raster-engine/runtime",
+        "qualification:tests/regression-suite/pypeline-parity-auto",
+        "qualification:tests/regression-suite/pypeline-parity-auto-vivado",
+        "qualification:tests/regression-suite/pypeline-parity-registers",
+        "qualification:tests/regression-suite/pypeline-parity-registers-vivado",
+        "qualification:tests/uart-text-capture",
+        "raster-engine--runtime",
+        "raster-engine--runtime--accept",
+        "raster-engine--runtime--bitstream",
+        "raster-engine--runtime--elaborate",
+        "raster-engine--runtime--map",
+        "raster-engine--runtime--route",
+        "tests--regression-suite--pypeline-parity-auto",
+        "tests--regression-suite--pypeline-parity-auto--accept",
+        "tests--regression-suite--pypeline-parity-auto--bitstream",
+        "tests--regression-suite--pypeline-parity-auto--elaborate",
+        "tests--regression-suite--pypeline-parity-auto--map",
+        "tests--regression-suite--pypeline-parity-auto--pack",
+        "tests--regression-suite--pypeline-parity-auto--route",
+        "tests--regression-suite--pypeline-parity-auto--verify-rtl",
+        "tests--regression-suite--pypeline-parity-registers",
+        "tests--regression-suite--pypeline-parity-registers--accept",
+        "tests--regression-suite--pypeline-parity-registers--bitstream",
+        "tests--regression-suite--pypeline-parity-registers--elaborate",
+        "tests--regression-suite--pypeline-parity-registers--map",
+        "tests--regression-suite--pypeline-parity-registers--pack",
+        "tests--regression-suite--pypeline-parity-registers--route",
+        "tests--regression-suite--pypeline-parity-registers--verify-rtl",
+        "tests--uart-text-capture",
+        "tests--uart-text-capture--elaborate",
+        "tests--uart-text-capture--simulator"
+      ],
+      "from": "b5a81c92f22ae613ffb1bfcad30db7410922f2c7",
+      "identities": {
+        "component--button": {
+          "drv": "/nix/store/vq0qjrb16ldbk6bh1xgwnc4f62p39ws7-fpga-component-button-events-openxc7.drv",
+          "output": "/nix/store/nr01n45dg23k9cjvzlqjbmi5rpiajksg-fpga-component-button-events-openxc7"
+        },
+        "component--mouse-video": {
+          "drv": "/nix/store/cg3wcw858n25alq3jxfh9lmmn427a19a-fpga-mouse-video-openxc7.drv",
+          "output": "/nix/store/niry3rxwyy390gr9b4jwpzc0alk4pm5k-fpga-mouse-video-openxc7"
+        },
+        "component--registered-inverter": {
+          "drv": "/nix/store/r0kb18mifmbvv3sxrk7kf78rcc74x2wx-fpga-component-registered-inverter-openxc7.drv",
+          "output": "/nix/store/47769mq35kb7wrcw4jik2givh05k4y9r-fpga-component-registered-inverter-openxc7"
+        },
+        "component--uart": {
+          "drv": "/nix/store/yjgmp11v4qppyrq7h6rvd3kazhxrnkds-fpga-component-uart-115200-openxc7.drv",
+          "output": "/nix/store/pghzqx2wn0ny2821qadz021ld9ndgw5i-fpga-component-uart-115200-openxc7"
+        },
+        "component--uart-echo-policy": {
+          "drv": "/nix/store/0sjq3lfx318xvsrz9sskppgzb2xfqd9z-fpga-component-echo-policy-openxc7.drv",
+          "output": "/nix/store/i2dgqcg4lw8lyiga73y3a5mx7nclmh2c-fpga-component-echo-policy-openxc7"
+        },
+        "component--user-io": {
+          "drv": "/nix/store/36zxwkmby4b2nck2pyydil3f2qnyij8c-fpga-user-io-openxc7.drv",
+          "output": "/nix/store/js76c99cpyxpq1qcx9c66q9fg2iycn0j-fpga-user-io-openxc7"
+        },
+        "component--video-bars": {
+          "drv": "/nix/store/3scq7pwrrbmmwrryj4ffsr5r4l0vk5h4-fpga-video-bars-openxc7.drv",
+          "output": "/nix/store/phdj7xykhw3p09vv8rpkfjmy1r90nig3-fpga-video-bars-openxc7"
+        },
+        "component--video-black": {
+          "drv": "/nix/store/4rjls8dfqk4wx78mpbx7ybs4rp1xnsfr-fpga-video-black-openxc7.drv",
+          "output": "/nix/store/3f9dwy28k21xdw4qdyqfsqpp5hwma1xa-fpga-video-black-openxc7"
+        },
+        "development:simulation": {
+          "drv": "/nix/store/m4c3fylgnndfh03wrsmlrqx4d4sbjq40-fpga-simulation-elaborate.drv"
+        },
+        "examples--blink": {
+          "drv": "/nix/store/49n611bzxmgicbh0sz7aq69agxnmnjvp-fpga-blink-bitstream.drv",
+          "output": "/nix/store/jjpzf2gqqlmsg476ps36jpas4ysrqfsj-fpga-blink-bitstream"
+        },
+        "examples--blink--accept": {
+          "drv": "/nix/store/1h98wkyrpp53r22rwmwi1nqq10m0wf59-fpga-accept-openxc7.drv",
+          "output": "/nix/store/7amryhlvz4bjhb13rai5lkx003fll122-fpga-accept-openxc7"
+        },
+        "examples--blink--bitstream": {
+          "drv": "/nix/store/49n611bzxmgicbh0sz7aq69agxnmnjvp-fpga-blink-bitstream.drv",
+          "output": "/nix/store/jjpzf2gqqlmsg476ps36jpas4ysrqfsj-fpga-blink-bitstream"
+        },
+        "examples--blink--elaborate": {
+          "drv": "/nix/store/6m3vjy8nh9q4dmvkbm7gzgg1dx9r9d5l-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/ha7mknvqy4ymjay9mxbv6a5fd9apv8s4-fpga-elaborate-auto-pipelined"
+        },
+        "examples--blink--elaborate-explicit": {
+          "drv": "/nix/store/40yh12v37cik43rcw157ixj1m26m6psj-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/v9dsjyrlmayny0v4nf63fn7zlzny1b0z-fpga-elaborate-explicit-registers"
+        },
+        "examples--blink--map": {
+          "drv": "/nix/store/xg8vfgmvih91jn8zryzw9l42sdy63inz-fpga-map-openxc7.drv",
+          "output": "/nix/store/a2p759xw0dbifbbw5jlm6qa76g6m44k9-fpga-map-openxc7"
+        },
+        "examples--blink--pack": {
+          "drv": "/nix/store/49n611bzxmgicbh0sz7aq69agxnmnjvp-fpga-blink-bitstream.drv",
+          "output": "/nix/store/jjpzf2gqqlmsg476ps36jpas4ysrqfsj-fpga-blink-bitstream"
+        },
+        "examples--blink--route": {
+          "drv": "/nix/store/nj4v255jl4ishj2b9xapkcby84kc3d4r-fpga-route-openxc7.drv",
+          "output": "/nix/store/h3v4yiphzsggyccy5w5fv4wjn4760hwp-fpga-route-openxc7"
+        },
+        "examples--flash-dspi-read": {
+          "drv": "/nix/store/ha90dv29w45gngxymidj16c0smlk97hq-fpga-flash_dspi_read-bitstream.drv",
+          "output": "/nix/store/w6g265c3vs3p3igw44n05chzkdyfpjwb-fpga-flash_dspi_read-bitstream"
+        },
+        "examples--flash-dspi-read--accept": {
+          "drv": "/nix/store/zngrc80mbl17wrgvjrwwalxg3m469i5k-fpga-accept-openxc7.drv",
+          "output": "/nix/store/041jmb28ibwcb2yz2qw9lkzxlnj13v0y-fpga-accept-openxc7"
+        },
+        "examples--flash-dspi-read--bitstream": {
+          "drv": "/nix/store/ha90dv29w45gngxymidj16c0smlk97hq-fpga-flash_dspi_read-bitstream.drv",
+          "output": "/nix/store/w6g265c3vs3p3igw44n05chzkdyfpjwb-fpga-flash_dspi_read-bitstream"
+        },
+        "examples--flash-dspi-read--elaborate": {
+          "drv": "/nix/store/j7qr06y2kyi50qzk092d2a95ri8mg24z-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/ivl38gwbxs3vv0hnvcypin9zjhxspa16-fpga-elaborate-explicit-registers"
+        },
+        "examples--flash-dspi-read--map": {
+          "drv": "/nix/store/0zwzzaklw749y0hnipbp3f6mmgv8mp46-fpga-map-openxc7.drv",
+          "output": "/nix/store/r8k4k3b93alij1j1lpm28g6k8hfbx480-fpga-map-openxc7"
+        },
+        "examples--flash-dspi-read--pack": {
+          "drv": "/nix/store/ha90dv29w45gngxymidj16c0smlk97hq-fpga-flash_dspi_read-bitstream.drv",
+          "output": "/nix/store/w6g265c3vs3p3igw44n05chzkdyfpjwb-fpga-flash_dspi_read-bitstream"
+        },
+        "examples--flash-dspi-read--route": {
+          "drv": "/nix/store/fyyxwwkh3a0p0d8sk1qqa1w51zfqcm0p-fpga-route-openxc7.drv",
+          "output": "/nix/store/rl51qm0cfac2mf9547cbab2y42gvkwl8-fpga-route-openxc7"
+        },
+        "examples--flash-qspi-read": {
+          "drv": "/nix/store/j62widhz0d3jgyqm1zyqlr4qfpdx418s-fpga-flash_qspi_read-bitstream.drv",
+          "output": "/nix/store/rik8cgnsj86zya91ga665ygrqri77s0l-fpga-flash_qspi_read-bitstream"
+        },
+        "examples--flash-qspi-read--accept": {
+          "drv": "/nix/store/i6i31rb6ykdi1rm0zyfmkmkxn6kfpzqg-fpga-accept-openxc7.drv",
+          "output": "/nix/store/7fyfayjqq9m1inwvirmrry3ck834683j-fpga-accept-openxc7"
+        },
+        "examples--flash-qspi-read--bitstream": {
+          "drv": "/nix/store/j62widhz0d3jgyqm1zyqlr4qfpdx418s-fpga-flash_qspi_read-bitstream.drv",
+          "output": "/nix/store/rik8cgnsj86zya91ga665ygrqri77s0l-fpga-flash_qspi_read-bitstream"
+        },
+        "examples--flash-qspi-read--elaborate": {
+          "drv": "/nix/store/0w40sqspjifw1wiq0pf09594y5kqr419-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/8w147lwxjcd4lg9jkhxnm3jd4jc8mqj7-fpga-elaborate-explicit-registers"
+        },
+        "examples--flash-qspi-read--map": {
+          "drv": "/nix/store/37405bwnd5243dcydbrdy7sg5ihs01pd-fpga-map-openxc7.drv",
+          "output": "/nix/store/xg7rz7war0w2d8402qp8bfi6plh129a1-fpga-map-openxc7"
+        },
+        "examples--flash-qspi-read--pack": {
+          "drv": "/nix/store/j62widhz0d3jgyqm1zyqlr4qfpdx418s-fpga-flash_qspi_read-bitstream.drv",
+          "output": "/nix/store/rik8cgnsj86zya91ga665ygrqri77s0l-fpga-flash_qspi_read-bitstream"
+        },
+        "examples--flash-qspi-read--route": {
+          "drv": "/nix/store/ikxbjjpsryml5y28afsfah68cf00q2wy-fpga-route-openxc7.drv",
+          "output": "/nix/store/7hpz9spgh8l0dg1hrmylk61jdpyn4y89-fpga-route-openxc7"
+        },
+        "examples--flash-qspi-write": {
+          "drv": "/nix/store/j0z7qplgldchvpj51a4zf2xcc8aaxbdd-fpga-flash_qspi_write-bitstream.drv",
+          "output": "/nix/store/svnlhq6s45kyfrg61fg4m7ml4axq0dpq-fpga-flash_qspi_write-bitstream"
+        },
+        "examples--flash-qspi-write--accept": {
+          "drv": "/nix/store/bzcv25kwb5sdpv7k29723hl6b28lgqwh-fpga-accept-openxc7.drv",
+          "output": "/nix/store/px5rrq6yj5sijdl0jjrfm52j2zyn4l47-fpga-accept-openxc7"
+        },
+        "examples--flash-qspi-write--bitstream": {
+          "drv": "/nix/store/j0z7qplgldchvpj51a4zf2xcc8aaxbdd-fpga-flash_qspi_write-bitstream.drv",
+          "output": "/nix/store/svnlhq6s45kyfrg61fg4m7ml4axq0dpq-fpga-flash_qspi_write-bitstream"
+        },
+        "examples--flash-qspi-write--elaborate": {
+          "drv": "/nix/store/gl7vgsqcdzg2lvz0r070f810zvw85dv0-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/z50hzb03wkxzak6j09d3inc7g81pmy3x-fpga-elaborate-explicit-registers"
+        },
+        "examples--flash-qspi-write--map": {
+          "drv": "/nix/store/2qwbk9ybfrh1sjmbja2zacadznxzaj4g-fpga-map-openxc7.drv",
+          "output": "/nix/store/j3zc71igvl6jklfw84cx6bhblibid0ha-fpga-map-openxc7"
+        },
+        "examples--flash-qspi-write--pack": {
+          "drv": "/nix/store/j0z7qplgldchvpj51a4zf2xcc8aaxbdd-fpga-flash_qspi_write-bitstream.drv",
+          "output": "/nix/store/svnlhq6s45kyfrg61fg4m7ml4axq0dpq-fpga-flash_qspi_write-bitstream"
+        },
+        "examples--flash-qspi-write--route": {
+          "drv": "/nix/store/7gmbnw98wxhfcmzj0gxk51091813vcnf-fpga-route-openxc7.drv",
+          "output": "/nix/store/khwqqpj4w80n5p690v8770z29lvrcnz4-fpga-route-openxc7"
+        },
+        "examples--flash-spi-read": {
+          "drv": "/nix/store/a4x813bc78c4d5gajpkf1b3cm388s1v5-fpga-flash_spi_read-bitstream.drv",
+          "output": "/nix/store/k74hfyll4qd56jv9hfi7j8dwp2yvkwyp-fpga-flash_spi_read-bitstream"
+        },
+        "examples--flash-spi-read--accept": {
+          "drv": "/nix/store/b7slgwlxvykm0f8ba2gs8hkd3rdl8ai0-fpga-accept-openxc7.drv",
+          "output": "/nix/store/4x3sqrqha4wid6k01v08zbnca80dk9kk-fpga-accept-openxc7"
+        },
+        "examples--flash-spi-read--bitstream": {
+          "drv": "/nix/store/a4x813bc78c4d5gajpkf1b3cm388s1v5-fpga-flash_spi_read-bitstream.drv",
+          "output": "/nix/store/k74hfyll4qd56jv9hfi7j8dwp2yvkwyp-fpga-flash_spi_read-bitstream"
+        },
+        "examples--flash-spi-read--elaborate": {
+          "drv": "/nix/store/xz3bk8c3bm7r89hcrbj6x5pzfs8815my-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/gm4w07n9m70ln70la2qmi1fadimrdzq8-fpga-elaborate-explicit-registers"
+        },
+        "examples--flash-spi-read--map": {
+          "drv": "/nix/store/gd6mrgr2p3912vji5696r03a7gf96j37-fpga-map-openxc7.drv",
+          "output": "/nix/store/41g44364csgif92f3vgzbxnp3a3638az-fpga-map-openxc7"
+        },
+        "examples--flash-spi-read--pack": {
+          "drv": "/nix/store/a4x813bc78c4d5gajpkf1b3cm388s1v5-fpga-flash_spi_read-bitstream.drv",
+          "output": "/nix/store/k74hfyll4qd56jv9hfi7j8dwp2yvkwyp-fpga-flash_spi_read-bitstream"
+        },
+        "examples--flash-spi-read--route": {
+          "drv": "/nix/store/n25lhp9n4pca5jlr2zsbys5l6dszbn4y-fpga-route-openxc7.drv",
+          "output": "/nix/store/sl4skpcf59xi5q4gq7xjpcaa6nznfdz7-fpga-route-openxc7"
+        },
+        "examples--flash-spi-write": {
+          "drv": "/nix/store/i3h7vwy0g28nl7byk8hg9ns4f4b6jmwz-fpga-flash_spi_write-bitstream.drv",
+          "output": "/nix/store/70ip78bkl42r7h2ia8av15wk9lffl156-fpga-flash_spi_write-bitstream"
+        },
+        "examples--flash-spi-write--accept": {
+          "drv": "/nix/store/cmxwaasrjrdm85iwia6rbzxf8df9hihg-fpga-accept-openxc7.drv",
+          "output": "/nix/store/c0725pczwv00l7l2bs1k470zb1925iqp-fpga-accept-openxc7"
+        },
+        "examples--flash-spi-write--bitstream": {
+          "drv": "/nix/store/i3h7vwy0g28nl7byk8hg9ns4f4b6jmwz-fpga-flash_spi_write-bitstream.drv",
+          "output": "/nix/store/70ip78bkl42r7h2ia8av15wk9lffl156-fpga-flash_spi_write-bitstream"
+        },
+        "examples--flash-spi-write--elaborate": {
+          "drv": "/nix/store/a571j46253nl6xdnnm89mm2f6jwynvys-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/xwy5r6izhcbrsl14q1734vm0cs7hwa9d-fpga-elaborate-explicit-registers"
+        },
+        "examples--flash-spi-write--map": {
+          "drv": "/nix/store/k62ljaw3ijqq6prcpp3p1xhk52bki3rz-fpga-map-openxc7.drv",
+          "output": "/nix/store/spqwv5vvxg5q4r6g8lhhnfjkkk32iqlh-fpga-map-openxc7"
+        },
+        "examples--flash-spi-write--pack": {
+          "drv": "/nix/store/i3h7vwy0g28nl7byk8hg9ns4f4b6jmwz-fpga-flash_spi_write-bitstream.drv",
+          "output": "/nix/store/70ip78bkl42r7h2ia8av15wk9lffl156-fpga-flash_spi_write-bitstream"
+        },
+        "examples--flash-spi-write--route": {
+          "drv": "/nix/store/dkjzi4h42alfxlx7yasdk32pzsdvsqp7-fpga-route-openxc7.drv",
+          "output": "/nix/store/8hcgnmb22y26xpgb6wi0wz13bxjxix47-fpga-route-openxc7"
+        },
+        "examples--vga-1080p-bars": {
+          "drv": "/nix/store/mb6lgimm2jad26f91bidv41a8arq6q53-fpga-vga_1920_1080_test_bars-bitstream.drv",
+          "output": "/nix/store/j7mw2vmfqgcdmz9dxm5vgvz40g4nqqkd-fpga-vga_1920_1080_test_bars-bitstream"
+        },
+        "examples--vga-1080p-bars--accept": {
+          "drv": "/nix/store/cjszj3yaq1fshrwk4c3vk97vvhi0lllg-fpga-accept-openxc7.drv",
+          "output": "/nix/store/xxqsbhg3i1jqfp6kgkc8vyq2cb0zm8x6-fpga-accept-openxc7"
+        },
+        "examples--vga-1080p-bars--bitstream": {
+          "drv": "/nix/store/mb6lgimm2jad26f91bidv41a8arq6q53-fpga-vga_1920_1080_test_bars-bitstream.drv",
+          "output": "/nix/store/j7mw2vmfqgcdmz9dxm5vgvz40g4nqqkd-fpga-vga_1920_1080_test_bars-bitstream"
+        },
+        "examples--vga-1080p-bars--elaborate": {
+          "drv": "/nix/store/c2wan5hh36k74sn1ap4zs3vlfpd0dzw2-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/83qaj3ri6xp645ww39cb193qq6ka62rm-fpga-elaborate-auto-pipelined"
+        },
+        "examples--vga-1080p-bars--map": {
+          "drv": "/nix/store/2mg5a4dz9d0n3mlmh2rv6pdpbg2shvpv-fpga-map-openxc7.drv",
+          "output": "/nix/store/0cwng71msbj0jcq8c0dcc5ik6g6kggl4-fpga-map-openxc7"
+        },
+        "examples--vga-1080p-bars--pack": {
+          "drv": "/nix/store/mb6lgimm2jad26f91bidv41a8arq6q53-fpga-vga_1920_1080_test_bars-bitstream.drv",
+          "output": "/nix/store/j7mw2vmfqgcdmz9dxm5vgvz40g4nqqkd-fpga-vga_1920_1080_test_bars-bitstream"
+        },
+        "examples--vga-1080p-bars--route": {
+          "drv": "/nix/store/gkv8fi8xv941jx1zkhgxihimg3m9cm4z-fpga-route-openxc7.drv",
+          "output": "/nix/store/851myb9ycx02zsg2sqhmrf3mcbq0l8yy-fpga-route-openxc7"
+        },
+        "examples--vga-480p-bars": {
+          "drv": "/nix/store/rs90xnp4ll3x8m51ss8x10yl0fp4wll3-fpga-vga_test_bars-bitstream.drv",
+          "output": "/nix/store/bn8wv4fbs3pv2xyc6n36mqazvjjzfxr2-fpga-vga_test_bars-bitstream"
+        },
+        "examples--vga-480p-bars--accept": {
+          "drv": "/nix/store/9r727klr7k665p5cagnszizyqqw6rwfl-fpga-accept-openxc7.drv",
+          "output": "/nix/store/88g3kqbdlmyjjrcwxw6zr75z16z2ig71-fpga-accept-openxc7"
+        },
+        "examples--vga-480p-bars--bitstream": {
+          "drv": "/nix/store/rs90xnp4ll3x8m51ss8x10yl0fp4wll3-fpga-vga_test_bars-bitstream.drv",
+          "output": "/nix/store/bn8wv4fbs3pv2xyc6n36mqazvjjzfxr2-fpga-vga_test_bars-bitstream"
+        },
+        "examples--vga-480p-bars--elaborate": {
+          "drv": "/nix/store/wq4p94p595d6dlmm8q27sczmqnkqijvg-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/m794k6id84v21zy601w6jrd7rh731mrp-fpga-elaborate-auto-pipelined"
+        },
+        "examples--vga-480p-bars--map": {
+          "drv": "/nix/store/1w7kn8ywqb8k0j119klp7c4vmg2n2pa8-fpga-map-openxc7.drv",
+          "output": "/nix/store/qc318f95dfs2ylacq4g7bc12s1zp5ns3-fpga-map-openxc7"
+        },
+        "examples--vga-480p-bars--pack": {
+          "drv": "/nix/store/rs90xnp4ll3x8m51ss8x10yl0fp4wll3-fpga-vga_test_bars-bitstream.drv",
+          "output": "/nix/store/bn8wv4fbs3pv2xyc6n36mqazvjjzfxr2-fpga-vga_test_bars-bitstream"
+        },
+        "examples--vga-480p-bars--route": {
+          "drv": "/nix/store/29zw88dh0m7nzm3i5v8fvc1iyc3v3pi5-fpga-route-openxc7.drv",
+          "output": "/nix/store/cqndbccwavwskqblwqmjhpb6sjri58s5-fpga-route-openxc7"
+        },
+        "examples--vga-600p-bars": {
+          "drv": "/nix/store/mw02wil0lcw0wblpbga9qrawm6awax89-fpga-vga_800_600_test_bars-bitstream.drv",
+          "output": "/nix/store/6956kn3w8zwn0gxdgvwbm2509vfh6xap-fpga-vga_800_600_test_bars-bitstream"
+        },
+        "examples--vga-600p-bars--accept": {
+          "drv": "/nix/store/2g5nrxf3lbv2rbnnkqa8cjrdd9hm7fcb-fpga-accept-openxc7.drv",
+          "output": "/nix/store/my4p11y9ddb7bc3syldwpmlw5f0wy5n9-fpga-accept-openxc7"
+        },
+        "examples--vga-600p-bars--bitstream": {
+          "drv": "/nix/store/mw02wil0lcw0wblpbga9qrawm6awax89-fpga-vga_800_600_test_bars-bitstream.drv",
+          "output": "/nix/store/6956kn3w8zwn0gxdgvwbm2509vfh6xap-fpga-vga_800_600_test_bars-bitstream"
+        },
+        "examples--vga-600p-bars--elaborate": {
+          "drv": "/nix/store/cvnx91q66yajrga75sp1d53msv0axq87-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/krbmk7r390l2j9czysfjjng1k4hnij8m-fpga-elaborate-auto-pipelined"
+        },
+        "examples--vga-600p-bars--map": {
+          "drv": "/nix/store/5b3svlv8n6yjl19rnbw9m741k7z2r9vx-fpga-map-openxc7.drv",
+          "output": "/nix/store/vicm552mg8h5iirkmxpnaprgigb47zl7-fpga-map-openxc7"
+        },
+        "examples--vga-600p-bars--pack": {
+          "drv": "/nix/store/mw02wil0lcw0wblpbga9qrawm6awax89-fpga-vga_800_600_test_bars-bitstream.drv",
+          "output": "/nix/store/6956kn3w8zwn0gxdgvwbm2509vfh6xap-fpga-vga_800_600_test_bars-bitstream"
+        },
+        "examples--vga-600p-bars--route": {
+          "drv": "/nix/store/g229nja1vxl8rl5n4fx0wyicnrs7c9bs-fpga-route-openxc7.drv",
+          "output": "/nix/store/8wx71w67zyxxgmm7qvqqw29arddyswzz-fpga-route-openxc7"
+        },
+        "examples--vga-720p-bars": {
+          "drv": "/nix/store/pr2n9wf595q8zp1k90cxix0ji3y28k3q-fpga-vga_1280_720_test_bars-bitstream.drv",
+          "output": "/nix/store/rismc690sngaq6qf2dsgdkby4sh9vyli-fpga-vga_1280_720_test_bars-bitstream"
+        },
+        "examples--vga-720p-bars--accept": {
+          "drv": "/nix/store/cfjm9q4mqzi1g9lgn2pslmrlv7wmc6li-fpga-accept-openxc7.drv",
+          "output": "/nix/store/1g6xr47jkny5yvix9c6la0m2md7xkpr6-fpga-accept-openxc7"
+        },
+        "examples--vga-720p-bars--bitstream": {
+          "drv": "/nix/store/pr2n9wf595q8zp1k90cxix0ji3y28k3q-fpga-vga_1280_720_test_bars-bitstream.drv",
+          "output": "/nix/store/rismc690sngaq6qf2dsgdkby4sh9vyli-fpga-vga_1280_720_test_bars-bitstream"
+        },
+        "examples--vga-720p-bars--elaborate": {
+          "drv": "/nix/store/4q6js6bypgmjz9rbqq7ypkiv30yvkqmn-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/g23jgj27rs5978bf4dxj2zqz1aa10a4z-fpga-elaborate-auto-pipelined"
+        },
+        "examples--vga-720p-bars--map": {
+          "drv": "/nix/store/rvv6zvn2rihpgz6p863w2xplsjgg1yja-fpga-map-openxc7.drv",
+          "output": "/nix/store/1nd0mhn5b011ihpgs85igaybv7k7ha57-fpga-map-openxc7"
+        },
+        "examples--vga-720p-bars--pack": {
+          "drv": "/nix/store/pr2n9wf595q8zp1k90cxix0ji3y28k3q-fpga-vga_1280_720_test_bars-bitstream.drv",
+          "output": "/nix/store/rismc690sngaq6qf2dsgdkby4sh9vyli-fpga-vga_1280_720_test_bars-bitstream"
+        },
+        "examples--vga-720p-bars--route": {
+          "drv": "/nix/store/3zl3hn95jxdfssb6laail3igby536vsk-fpga-route-openxc7.drv",
+          "output": "/nix/store/gqxsw0slpi8w6j9mhm3cv0mvv4as8nfc-fpga-route-openxc7"
+        },
+        "fpgatool--kitchen-sink-composed--accept": {
+          "drv": "/nix/store/3wksghag87srahf9ki01d32xa73zppnb-fpga-accept-openxc7.drv",
+          "output": "/nix/store/lfmgh0qak6m7iav1zqgp31pk8y22kra5-fpga-accept-openxc7"
+        },
+        "fpgatool--kitchen-sink-composed--bitstream": {
+          "drv": "/nix/store/1kx1bfhi0dp7p2vszdday2iinq8paz1l-fpga-kitchen-sink-bars-bitstream.drv",
+          "output": "/nix/store/gpm1665n4k8l914hb07nhidnsfiwfffh-fpga-kitchen-sink-bars-bitstream"
+        },
+        "fpgatool--kitchen-sink-composed--map": {
+          "drv": "/nix/store/fy214127jq0kxp29i9fz1l37nl1mxrkb-fpga-kitchen-sink-bars-map.drv",
+          "output": "/nix/store/vhbrbsf1ynnkrfxh6l9jmj0fhy302l63-fpga-kitchen-sink-bars-map"
+        },
+        "fpgatool--kitchen-sink-composed--route": {
+          "drv": "/nix/store/ba3rrj22sff4b7c72hda29q7aksl7is0-fpga-route-openxc7.drv",
+          "output": "/nix/store/24hrdpmjgyyy49d6dcw9qkha0zcmzrq4-fpga-route-openxc7"
+        },
+        "fpgatool--kitchen-sink-demo": {
+          "drv": "/nix/store/1kx1bfhi0dp7p2vszdday2iinq8paz1l-fpga-kitchen-sink-bars-bitstream.drv",
+          "output": "/nix/store/gpm1665n4k8l914hb07nhidnsfiwfffh-fpga-kitchen-sink-bars-bitstream"
+        },
+        "fpgatool--kitchen-sink-demo--accept": {
+          "drv": "/nix/store/3wksghag87srahf9ki01d32xa73zppnb-fpga-accept-openxc7.drv",
+          "output": "/nix/store/lfmgh0qak6m7iav1zqgp31pk8y22kra5-fpga-accept-openxc7"
+        },
+        "fpgatool--kitchen-sink-demo--bitstream": {
+          "drv": "/nix/store/1kx1bfhi0dp7p2vszdday2iinq8paz1l-fpga-kitchen-sink-bars-bitstream.drv",
+          "output": "/nix/store/gpm1665n4k8l914hb07nhidnsfiwfffh-fpga-kitchen-sink-bars-bitstream"
+        },
+        "fpgatool--kitchen-sink-demo--map": {
+          "drv": "/nix/store/fy214127jq0kxp29i9fz1l37nl1mxrkb-fpga-kitchen-sink-bars-map.drv",
+          "output": "/nix/store/vhbrbsf1ynnkrfxh6l9jmj0fhy302l63-fpga-kitchen-sink-bars-map"
+        },
+        "fpgatool--kitchen-sink-demo--route": {
+          "drv": "/nix/store/ba3rrj22sff4b7c72hda29q7aksl7is0-fpga-route-openxc7.drv",
+          "output": "/nix/store/24hrdpmjgyyy49d6dcw9qkha0zcmzrq4-fpga-route-openxc7"
+        },
+        "fpgatool--led-chaser": {
+          "drv": "/nix/store/qd864xmc3kqj1snx60s7vjv9px7q10n7-fpga-led-chaser-bitstream.drv",
+          "output": "/nix/store/qch8rnkklibagydkm2zrsmn3sw0yaans-fpga-led-chaser-bitstream"
+        },
+        "fpgatool--led-chaser--accept": {
+          "drv": "/nix/store/ppnhanmd4hbbpxcrwmncbaghrr6xsf3q-fpga-accept-openxc7.drv",
+          "output": "/nix/store/740mrjqj913ysj08cfp7l1flpkc51vlv-fpga-accept-openxc7"
+        },
+        "fpgatool--led-chaser--bitstream": {
+          "drv": "/nix/store/qd864xmc3kqj1snx60s7vjv9px7q10n7-fpga-led-chaser-bitstream.drv",
+          "output": "/nix/store/qch8rnkklibagydkm2zrsmn3sw0yaans-fpga-led-chaser-bitstream"
+        },
+        "fpgatool--led-chaser--map": {
+          "drv": "/nix/store/wbwl7m137lq7q1f66yns579zai3nlx7b-fpga-led-chaser-map.drv",
+          "output": "/nix/store/ji8hlb71skxka94i69bxdxzlky160bvv-fpga-led-chaser-map"
+        },
+        "fpgatool--led-chaser--route": {
+          "drv": "/nix/store/l0nbs6191np9vxfd7zg1ilfbpz1qkykj-fpga-route-openxc7.drv",
+          "output": "/nix/store/qh5iz8pkfbq70jqyl10xhcdmf20783w1-fpga-route-openxc7"
+        },
+        "fpgatool--mouse-demo": {
+          "drv": "/nix/store/3r8hqcshhffiapf34pa5mhymrd7v300i-fpga-mouse_demo-bitstream.drv",
+          "output": "/nix/store/zqzqyz5dy3vbsvzar6yw12sygsh0603w-fpga-mouse_demo-bitstream"
+        },
+        "fpgatool--mouse-demo--accept": {
+          "drv": "/nix/store/8wrz387ffv29kk8l27iwgjy9rq63b3by-fpga-accept-openxc7.drv",
+          "output": "/nix/store/37crgsrkvxfg4x37yjdg8n61f09hgvs8-fpga-accept-openxc7"
+        },
+        "fpgatool--mouse-demo--bitstream": {
+          "drv": "/nix/store/3r8hqcshhffiapf34pa5mhymrd7v300i-fpga-mouse_demo-bitstream.drv",
+          "output": "/nix/store/zqzqyz5dy3vbsvzar6yw12sygsh0603w-fpga-mouse_demo-bitstream"
+        },
+        "fpgatool--mouse-demo--elaborate": {
+          "drv": "/nix/store/rssii2j5r149n1f6ir3b3f38x5pqlla7-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/b4ggynimx3cpchv0b5dhf7qix4bfy9al-fpga-elaborate-auto-pipelined"
+        },
+        "fpgatool--mouse-demo--map": {
+          "drv": "/nix/store/rbfqljhxl3c87p94nsj5bcwa15wp7j5g-fpga-map-openxc7.drv",
+          "output": "/nix/store/7spbhzwfbvxfkxyf1jg5a63gv72528cr-fpga-map-openxc7"
+        },
+        "fpgatool--mouse-demo--pack": {
+          "drv": "/nix/store/3r8hqcshhffiapf34pa5mhymrd7v300i-fpga-mouse_demo-bitstream.drv",
+          "output": "/nix/store/zqzqyz5dy3vbsvzar6yw12sygsh0603w-fpga-mouse_demo-bitstream"
+        },
+        "fpgatool--mouse-demo--route": {
+          "drv": "/nix/store/h90xbb8vpvc69ibmmkx67ngd07a3lv0y-fpga-route-openxc7.drv",
+          "output": "/nix/store/5k3xhwkgpfrklk9yn84gi4ip02w1cc0a-fpga-route-openxc7"
+        },
+        "fpgatool--uart-echo": {
+          "drv": "/nix/store/bx263akp5jcsc4b0f4dvdh6nrnrhnglh-fpga-uart_echo-bitstream.drv",
+          "output": "/nix/store/kpr02igc4q5rfsdsqy1hlnlzkzf7nrm0-fpga-uart_echo-bitstream"
+        },
+        "fpgatool--uart-echo--accept": {
+          "drv": "/nix/store/43jzps5nign5vw5cvz68xgicirakdaw4-fpga-accept-openxc7.drv",
+          "output": "/nix/store/0cd0bs9sdndk0ap7z5597nal682ga7j3-fpga-accept-openxc7"
+        },
+        "fpgatool--uart-echo--bitstream": {
+          "drv": "/nix/store/bx263akp5jcsc4b0f4dvdh6nrnrhnglh-fpga-uart_echo-bitstream.drv",
+          "output": "/nix/store/kpr02igc4q5rfsdsqy1hlnlzkzf7nrm0-fpga-uart_echo-bitstream"
+        },
+        "fpgatool--uart-echo--elaborate": {
+          "drv": "/nix/store/601hbfz4bbri6y44wdyr0l8838nbi0xd-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/6b6rxdbls17gbjnnni6gy7ki2fnyf30j-fpga-elaborate-auto-pipelined"
+        },
+        "fpgatool--uart-echo--map": {
+          "drv": "/nix/store/ghaj39rslwfvz3w02nigwlh531ziyrxj-fpga-map-openxc7.drv",
+          "output": "/nix/store/5qaxxad2gzi0q902wfcmh5chl9lkzwyj-fpga-map-openxc7"
+        },
+        "fpgatool--uart-echo--pack": {
+          "drv": "/nix/store/bx263akp5jcsc4b0f4dvdh6nrnrhnglh-fpga-uart_echo-bitstream.drv",
+          "output": "/nix/store/kpr02igc4q5rfsdsqy1hlnlzkzf7nrm0-fpga-uart_echo-bitstream"
+        },
+        "fpgatool--uart-echo--route": {
+          "drv": "/nix/store/7lfs92ky5kh428kvswwm7cjf9ng1hfyl-fpga-route-openxc7.drv",
+          "output": "/nix/store/6npnm0ypb41qkqxaay5m5ldi4r90lnd5-fpga-route-openxc7"
+        },
+        "machine--kitchen-sink-bars": {
+          "drv": "/nix/store/1kx1bfhi0dp7p2vszdday2iinq8paz1l-fpga-kitchen-sink-bars-bitstream.drv",
+          "output": "/nix/store/gpm1665n4k8l914hb07nhidnsfiwfffh-fpga-kitchen-sink-bars-bitstream"
+        },
+        "machine--kitchen-sink-bars--accepted": {
+          "drv": "/nix/store/3wksghag87srahf9ki01d32xa73zppnb-fpga-accept-openxc7.drv",
+          "output": "/nix/store/lfmgh0qak6m7iav1zqgp31pk8y22kra5-fpga-accept-openxc7"
+        },
+        "machine--kitchen-sink-bars--mapped": {
+          "drv": "/nix/store/fy214127jq0kxp29i9fz1l37nl1mxrkb-fpga-kitchen-sink-bars-map.drv",
+          "output": "/nix/store/vhbrbsf1ynnkrfxh6l9jmj0fhy302l63-fpga-kitchen-sink-bars-map"
+        },
+        "machine--kitchen-sink-bars--routed": {
+          "drv": "/nix/store/ba3rrj22sff4b7c72hda29q7aksl7is0-fpga-route-openxc7.drv",
+          "output": "/nix/store/24hrdpmjgyyy49d6dcw9qkha0zcmzrq4-fpga-route-openxc7"
+        },
+        "machine--kitchen-sink-black": {
+          "drv": "/nix/store/ch2cp4nvq4wxh4557xz1dvb8il4ysp4p-fpga-kitchen-sink-black-bitstream.drv",
+          "output": "/nix/store/vqcfav3v081lxc0xkd2c6fiamzpy4kvp-fpga-kitchen-sink-black-bitstream"
+        },
+        "machine--kitchen-sink-black--accepted": {
+          "drv": "/nix/store/m3g2wwy5s8l5gcd6a6s08d2xbnm400yd-fpga-accept-openxc7.drv",
+          "output": "/nix/store/71qllrvs9fwg5aai3jp64j6y3pbzgnf9-fpga-accept-openxc7"
+        },
+        "machine--kitchen-sink-black--mapped": {
+          "drv": "/nix/store/3qgf8srg3yqwky8mlmh9qgfp6divssz0-fpga-kitchen-sink-black-map.drv",
+          "output": "/nix/store/9i84sd67mp8s0zpqwgsjgf5avx74kqcp-fpga-kitchen-sink-black-map"
+        },
+        "machine--kitchen-sink-black--routed": {
+          "drv": "/nix/store/zg2wplp74kp0qa414xp2jmi48ihldh20-fpga-route-openxc7.drv",
+          "output": "/nix/store/7d8455kw87vdg6hkr7jd97ys3zlsg5sc-fpga-route-openxc7"
+        },
+        "machine--uart-echo--linked--mapped": {
+          "drv": "/nix/store/c9qr7y9mvlins0i4vsikyvhb9z479gw6-fpga-machine-uart-echo-linked-map.drv",
+          "output": "/nix/store/cx7fc1yajfjjds289918vvff2xrwki8s-fpga-machine-uart-echo-linked-map"
+        },
+        "machine--user-io": {
+          "drv": "/nix/store/qd864xmc3kqj1snx60s7vjv9px7q10n7-fpga-led-chaser-bitstream.drv",
+          "output": "/nix/store/qch8rnkklibagydkm2zrsmn3sw0yaans-fpga-led-chaser-bitstream"
+        },
+        "machine--user-io--accepted": {
+          "drv": "/nix/store/ppnhanmd4hbbpxcrwmncbaghrr6xsf3q-fpga-accept-openxc7.drv",
+          "output": "/nix/store/740mrjqj913ysj08cfp7l1flpkc51vlv-fpga-accept-openxc7"
+        },
+        "machine--user-io--mapped": {
+          "drv": "/nix/store/wbwl7m137lq7q1f66yns579zai3nlx7b-fpga-led-chaser-map.drv",
+          "output": "/nix/store/ji8hlb71skxka94i69bxdxzlky160bvv-fpga-led-chaser-map"
+        },
+        "machine--user-io--routed": {
+          "drv": "/nix/store/l0nbs6191np9vxfd7zg1ilfbpz1qkykj-fpga-route-openxc7.drv",
+          "output": "/nix/store/qh5iz8pkfbq70jqyl10xhcdmf20783w1-fpga-route-openxc7"
+        },
+        "machine--video-bars--mapped": {
+          "drv": "/nix/store/p4dpfc5i26ndv32vy7z7ii293cyx2nfm-fpga-video-bars-platform-map.drv",
+          "output": "/nix/store/0pnfg865wyn30qjpj6kblhnzp0hdvfzc-fpga-video-bars-platform-map"
+        },
+        "machine--video-bars--routed": {
+          "drv": "/nix/store/cpwzjsgv00j3zg6z3mripkhaygbsvw4m-fpga-route-openxc7.drv",
+          "output": "/nix/store/jac08c2fms7m680f6q1xh2nqx9nbpc4c-fpga-route-openxc7"
+        },
+        "machine--video-black--mapped": {
+          "drv": "/nix/store/ca3zgdxalq4dpfjdcv5lz5bij425rv5k-fpga-video-black-platform-map.drv",
+          "output": "/nix/store/9mxs7djldlngp1n7by0nqnkr4k6g4vmk-fpga-video-black-platform-map"
+        },
+        "machine--video-black--routed": {
+          "drv": "/nix/store/mswzc2wzbbpwyv0kpnkk2gvyw02ibagr-fpga-route-openxc7.drv",
+          "output": "/nix/store/wfpcxd1wngrdm7dp8q9cp7b4lj1lq9jj-fpga-route-openxc7"
+        },
+        "pipelinec-board": {
+          "drv": "/nix/store/bhki0yjywvsbc6ia2kw76l8wqyar4l75-pipelinec-board-2fe880d19852.drv",
+          "output": "/nix/store/pywgw7pijcf58kjamsn8pdjafmc5smjh-pipelinec-board-2fe880d19852"
+        },
+        "pipelinec-board-environment": {
+          "drv": "/nix/store/fp4mfz9hdlwrk9c1pb7g5gryql70jjym-pipelinec-board-environment.drv",
+          "output": "/nix/store/xpw7jpahcs1x4bqx5lwf6lqvxgim4a8y-pipelinec-board-environment"
+        },
+        "pipelinec-simulation": {
+          "drv": "/nix/store/dmr3hanrra7kbid2s9m76zx6drrj4h9p-pipelinec-simulation-2fe880d19852.drv",
+          "output": "/nix/store/pn33zjj2in1bbj2x7dymzidzwb1a18fd-pipelinec-simulation-2fe880d19852"
+        },
+        "pipelinec-simulation-environment": {
+          "drv": "/nix/store/4wj9d1rl354mm2md7gp7lqs4ab816fig-pipelinec-simulation-environment.drv",
+          "output": "/nix/store/icnzwj48pmxjbf2c8igvnwpf9blpylyb-pipelinec-simulation-environment"
+        },
+        "pipelinec-vivado": {
+          "drv": "/nix/store/pgalnayy1ikb2srnizx1bj77xwv4639p-pipelinec-vivado-2fe880d19852.drv",
+          "output": "/nix/store/iw6x0490rbkisbvqci4lm0x4z2pgj22k-pipelinec-vivado-2fe880d19852"
+        },
+        "pipelinec-vivado-environment": {
+          "drv": "/nix/store/6cpr1pbbd7yaymnjrphp7cgbbb6xx3cj-pipelinec-vivado-environment.drv",
+          "output": "/nix/store/k7vy12d2xzxkm2gk567af7322irxfbbb-pipelinec-vivado-environment"
+        },
+        "private:examples/blink-vivado": {
+          "graph": {
+            "backend": "fpgatool-vivado",
+            "batchSeconds": null,
+            "elaboration": {
+              "characterizationBackend": null,
+              "compilerBackend": "vivado",
+              "fixedElaboration": true,
+              "jobs": 1,
+              "synthesis": "explicit-registers"
+            },
+            "environment": {
+              "drv": "/nix/store/6cpr1pbbd7yaymnjrphp7cgbbb6xx3cj-pipelinec-vivado-environment.drv",
+              "output": "/nix/store/k7vy12d2xzxkm2gk567af7322irxfbbb-pipelinec-vivado-environment"
+            },
+            "privateInputSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "recipeSha256": "17ff6a11112d6d4ed7c044a95ec9b53f878fd7a8237995cabb57bbb809f425b5",
+            "schema": 1,
+            "stages": {
+              "accept": {
+                "dependencies": [
+                  "elaborate",
+                  "map",
+                  "route"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "elaborate": {
+                "dependencies": [
+                  "private-input",
+                  "pinned-pipelinec",
+                  "nix-environment",
+                  "source"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "map": {
+                "dependencies": [
+                  "elaborate",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "pack": {
+                "dependencies": [
+                  "route",
+                  "accept",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "route": {
+                "dependencies": [
+                  "map",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              }
+            },
+            "system": "x86_64-linux",
+            "target": "examples/blink-vivado"
+          },
+          "source": "d44625dfb967a08afb70ad3e3ee301e741571ea7e6224c4a248c0728fdf47bd4"
+        },
+        "private:tests/regression-suite/pypeline-parity-auto-vivado": {
+          "graph": {
+            "backend": "fpgatool-vivado",
+            "batchSeconds": null,
+            "elaboration": {
+              "characterizationBackend": "vivado",
+              "compilerBackend": "vivado",
+              "fixedElaboration": false,
+              "jobs": 1,
+              "synthesis": "auto-pipelined"
+            },
+            "environment": {
+              "drv": "/nix/store/6cpr1pbbd7yaymnjrphp7cgbbb6xx3cj-pipelinec-vivado-environment.drv",
+              "output": "/nix/store/k7vy12d2xzxkm2gk567af7322irxfbbb-pipelinec-vivado-environment"
+            },
+            "privateInputSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "recipeSha256": "70f3fb00c294b22ac41e63b9af7ab3b555b3f22499c2e053ceea21f8a0d846ba",
+            "schema": 1,
+            "stages": {
+              "accept": {
+                "dependencies": [
+                  "elaborate",
+                  "map",
+                  "route"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "elaborate": {
+                "dependencies": [
+                  "private-input",
+                  "pinned-pipelinec",
+                  "nix-environment",
+                  "source"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "map": {
+                "dependencies": [
+                  "elaborate",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "pack": {
+                "dependencies": [
+                  "route",
+                  "accept",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "route": {
+                "dependencies": [
+                  "map",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              }
+            },
+            "system": "x86_64-linux",
+            "target": "tests/regression-suite/pypeline-parity-auto-vivado"
+          },
+          "source": "3ea9162ac97c312055a907c8dfa0db2408ba0ebe5493ded530381de6755c8365"
+        },
+        "private:tests/regression-suite/pypeline-parity-registers-vivado": {
+          "graph": {
+            "backend": "fpgatool-vivado",
+            "batchSeconds": null,
+            "elaboration": {
+              "characterizationBackend": null,
+              "compilerBackend": "vivado",
+              "fixedElaboration": true,
+              "jobs": 1,
+              "synthesis": "explicit-registers"
+            },
+            "environment": {
+              "drv": "/nix/store/6cpr1pbbd7yaymnjrphp7cgbbb6xx3cj-pipelinec-vivado-environment.drv",
+              "output": "/nix/store/k7vy12d2xzxkm2gk567af7322irxfbbb-pipelinec-vivado-environment"
+            },
+            "privateInputSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "recipeSha256": "55329182a6acaa77ddeeb02699678798354e90b9201ccd8c6ad3e236c4b189fe",
+            "schema": 1,
+            "stages": {
+              "accept": {
+                "dependencies": [
+                  "elaborate",
+                  "map",
+                  "route"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "elaborate": {
+                "dependencies": [
+                  "private-input",
+                  "pinned-pipelinec",
+                  "nix-environment",
+                  "source"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "map": {
+                "dependencies": [
+                  "elaborate",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "pack": {
+                "dependencies": [
+                  "route",
+                  "accept",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              },
+              "route": {
+                "dependencies": [
+                  "map",
+                  "private-input"
+                ],
+                "executor": "offline-rootless-podman-v1"
+              }
+            },
+            "system": "x86_64-linux",
+            "target": "tests/regression-suite/pypeline-parity-registers-vivado"
+          },
+          "source": "fa0c0ad211c1c29148fb908b0978e44324a52fd937d582336f84fad64f43b3df"
+        },
+        "qualification:examples/blink": {
+          "sha256": "65ebb9bbbe231c0a02b2e0bfc40c55ea6c0eeb706a0f591e1262187e9f000f9f"
+        },
+        "qualification:examples/blink-vivado": {
+          "sha256": "65ebb9bbbe231c0a02b2e0bfc40c55ea6c0eeb706a0f591e1262187e9f000f9f"
+        },
+        "qualification:examples/flash-dspi-read": {
+          "sha256": "ae0a0802c701bea450cae95e18a91c5c468be9071d950eba20c10260169c887e"
+        },
+        "qualification:examples/flash-qspi-read": {
+          "sha256": "ae0a0802c701bea450cae95e18a91c5c468be9071d950eba20c10260169c887e"
+        },
+        "qualification:examples/flash-qspi-write": {
+          "sha256": "d5356ff68ed581930e23ab97c63164e2c4a0ed7388732bf19fb5316e707f2b3f"
+        },
+        "qualification:examples/flash-spi-read": {
+          "sha256": "ae0a0802c701bea450cae95e18a91c5c468be9071d950eba20c10260169c887e"
+        },
+        "qualification:examples/flash-spi-write": {
+          "sha256": "d5356ff68ed581930e23ab97c63164e2c4a0ed7388732bf19fb5316e707f2b3f"
+        },
+        "qualification:examples/vga-1080p-bars": {
+          "sha256": "5ba1ec2342762c8a7dd992caa8418668540415b8f553886c0fa2d52e9ae6f68b"
+        },
+        "qualification:examples/vga-480p-bars": {
+          "sha256": "5ba1ec2342762c8a7dd992caa8418668540415b8f553886c0fa2d52e9ae6f68b"
+        },
+        "qualification:examples/vga-600p-bars": {
+          "sha256": "5ba1ec2342762c8a7dd992caa8418668540415b8f553886c0fa2d52e9ae6f68b"
+        },
+        "qualification:examples/vga-720p-bars": {
+          "sha256": "5ba1ec2342762c8a7dd992caa8418668540415b8f553886c0fa2d52e9ae6f68b"
+        },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "07a7c37cd209aed99923fcf68f6ad8c1272fe9058a0a63c47f439e206c40fe16"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "9a45361ba822e899949c93588cd6aa07fdac85a905b22e5ada3e7ddc5645d67d"
+        },
+        "qualification:fpgatool/mouse-demo": {
+          "sha256": "65c17975e457368bd1805d104dee9373faab6e2645ebfdc471ddeac274dd790c"
+        },
+        "qualification:fpgatool/uart-echo": {
+          "sha256": "65ebb9bbbe231c0a02b2e0bfc40c55ea6c0eeb706a0f591e1262187e9f000f9f"
+        },
+        "qualification:raster-engine/runtime": {
+          "sha256": "02d58fa0c855a7a2b791459f786ec524495797fc18a7627cda47f526ad62e031"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-auto": {
+          "sha256": "03a4890960a7c12be0a327316455f7e57398746e65e42615a88fb9607052aef6"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-auto-vivado": {
+          "sha256": "03a4890960a7c12be0a327316455f7e57398746e65e42615a88fb9607052aef6"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-registers": {
+          "sha256": "3725132ee5f3baa3cddab9d01a17b624383f2a6013c06116478c5df3dc678c89"
+        },
+        "qualification:tests/regression-suite/pypeline-parity-registers-vivado": {
+          "sha256": "3725132ee5f3baa3cddab9d01a17b624383f2a6013c06116478c5df3dc678c89"
+        },
+        "qualification:tests/uart-text-capture": {
+          "sha256": "3dff18a2886efa058ae947f94a8a9038cc850a20c8ffffadedbd72040211b7f8"
+        },
+        "raster-engine--runtime": {
+          "drv": "/nix/store/gr3hixk58r21xhrjka3kha1grcv7s30s-fpga-raster-runtime-bitstream.drv",
+          "output": "/nix/store/l1sxhk9cqc6vw1j8ka532k72m93j3lbs-fpga-raster-runtime-bitstream"
+        },
+        "raster-engine--runtime--accept": {
+          "drv": "/nix/store/0j5yhl549k055r8jy112il6ffb30zpj0-fpga-accept-openxc7.drv",
+          "output": "/nix/store/xmzi839s30y04ykpdir0kz4bl82yg9vm-fpga-accept-openxc7"
+        },
+        "raster-engine--runtime--bitstream": {
+          "drv": "/nix/store/gr3hixk58r21xhrjka3kha1grcv7s30s-fpga-raster-runtime-bitstream.drv",
+          "output": "/nix/store/l1sxhk9cqc6vw1j8ka532k72m93j3lbs-fpga-raster-runtime-bitstream"
+        },
+        "raster-engine--runtime--elaborate": {
+          "drv": "/nix/store/j0jnlnpryyl6cswr33b2s0z3s10anad3-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/fwrcadvis5nwykrps9hjfvqd2yibkgjx-fpga-elaborate-explicit-registers"
+        },
+        "raster-engine--runtime--map": {
+          "drv": "/nix/store/frhkav81s4l8s34b3sjgamc82fpanvrj-fpga-map-openxc7.drv",
+          "output": "/nix/store/qlfm9dk7i3ryh9gwv5kq7alhsr9pv3fz-fpga-map-openxc7"
+        },
+        "raster-engine--runtime--route": {
+          "drv": "/nix/store/kb9087kyiahvqm7mmgfj3fc0j2nl2v96-fpga-route-openxc7.drv",
+          "output": "/nix/store/xqk0ina4fhb0x6rg819xpm9d4l1g962p-fpga-route-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-auto": {
+          "drv": "/nix/store/xwn5sf37srykbijzja86ldsb1r545spj-fpga-pypeline-parity-auto-bitstream.drv",
+          "output": "/nix/store/yqjkc1xargdzzka7jkrh9whmn67p0xyg-fpga-pypeline-parity-auto-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-auto--accept": {
+          "drv": "/nix/store/qqj8j3q5hi9wk113c4z8z5w92gfd38lj-fpga-accept-openxc7.drv",
+          "output": "/nix/store/zm5mdjk1qnhmaks0qsk5809kcqfiamay-fpga-accept-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-auto--bitstream": {
+          "drv": "/nix/store/xwn5sf37srykbijzja86ldsb1r545spj-fpga-pypeline-parity-auto-bitstream.drv",
+          "output": "/nix/store/yqjkc1xargdzzka7jkrh9whmn67p0xyg-fpga-pypeline-parity-auto-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-auto--elaborate": {
+          "drv": "/nix/store/l853hpjq55cj4svi2f5yb53cjc12gyxq-fpga-elaborate-auto-pipelined.drv",
+          "output": "/nix/store/chfkgk7pagswj4254ffnf1s5xf0lzrs0-fpga-elaborate-auto-pipelined"
+        },
+        "tests--regression-suite--pypeline-parity-auto--map": {
+          "drv": "/nix/store/rvfx0nk27cqqd7bdy81rjcm5kxfs90qr-fpga-map-openxc7.drv",
+          "output": "/nix/store/vaffqd82hm06dk43wl75piqpdik672l5-fpga-map-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-auto--pack": {
+          "drv": "/nix/store/xwn5sf37srykbijzja86ldsb1r545spj-fpga-pypeline-parity-auto-bitstream.drv",
+          "output": "/nix/store/yqjkc1xargdzzka7jkrh9whmn67p0xyg-fpga-pypeline-parity-auto-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-auto--route": {
+          "drv": "/nix/store/m3ssx5c2q7nj9igryfvy5hl92zwn5izn-fpga-route-openxc7.drv",
+          "output": "/nix/store/waq676j4j5chp89qww4b6lrrhxdzl8yh-fpga-route-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-auto--verify-rtl": {
+          "drv": "/nix/store/awxaz760qv0gqr9snb0aqd64xxbz18a6-fpga-parity-auto-exact-rtl.drv",
+          "output": "/nix/store/wza7kdmlv908hfaypksm8a2w32ajqd0l-fpga-parity-auto-exact-rtl"
+        },
+        "tests--regression-suite--pypeline-parity-registers": {
+          "drv": "/nix/store/vknw8wh1yg9srb0908p95g6bi9r6z1a0-fpga-pypeline-parity-registers-bitstream.drv",
+          "output": "/nix/store/waw8pqiryjhd9w6ci2zih08hkv4hcrd4-fpga-pypeline-parity-registers-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-registers--accept": {
+          "drv": "/nix/store/p033gv54nzcsls0i50k0q10cd5xpj47x-fpga-accept-openxc7.drv",
+          "output": "/nix/store/64fmsag52xs1jfr1wi3sh342zbfjkmzy-fpga-accept-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-registers--bitstream": {
+          "drv": "/nix/store/vknw8wh1yg9srb0908p95g6bi9r6z1a0-fpga-pypeline-parity-registers-bitstream.drv",
+          "output": "/nix/store/waw8pqiryjhd9w6ci2zih08hkv4hcrd4-fpga-pypeline-parity-registers-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-registers--elaborate": {
+          "drv": "/nix/store/apd4gd665377ybbcnwnlvlpr55kj0q1x-fpga-elaborate-explicit-registers.drv",
+          "output": "/nix/store/3y02hdn3a9bhn0axisbnxx7x8dp36934-fpga-elaborate-explicit-registers"
+        },
+        "tests--regression-suite--pypeline-parity-registers--map": {
+          "drv": "/nix/store/p95ig7j8j40vbakma2cqvcgqg62qg892-fpga-map-openxc7.drv",
+          "output": "/nix/store/87n8pnxgr78y3rl7k30ivd82lpjf0kg8-fpga-map-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-registers--pack": {
+          "drv": "/nix/store/vknw8wh1yg9srb0908p95g6bi9r6z1a0-fpga-pypeline-parity-registers-bitstream.drv",
+          "output": "/nix/store/waw8pqiryjhd9w6ci2zih08hkv4hcrd4-fpga-pypeline-parity-registers-bitstream"
+        },
+        "tests--regression-suite--pypeline-parity-registers--route": {
+          "drv": "/nix/store/zr8vlar2gb584yj15g9mdwvxrdkwg7am-fpga-route-openxc7.drv",
+          "output": "/nix/store/n3njhbxgr1135alkibkx23vpfcbs1g1b-fpga-route-openxc7"
+        },
+        "tests--regression-suite--pypeline-parity-registers--verify-rtl": {
+          "drv": "/nix/store/sisb0kyqxld62b1fbibgjcn4h6q2g5da-fpga-parity-registers-exact-rtl.drv",
+          "output": "/nix/store/5nb1grgkanpdp1bd22pljycldj0h9qr5-fpga-parity-registers-exact-rtl"
+        },
+        "tests--uart-text-capture": {
+          "drv": "/nix/store/czqb21ljkrbrvmqxc3c0cq5jg48i68y9-uart-text-hdl-capture.drv",
+          "output": "/nix/store/jh111xm3p7xf7pkxzh312vbibd4qab2j-uart-text-hdl-capture"
+        },
+        "tests--uart-text-capture--elaborate": {
+          "drv": "/nix/store/05xki1psnzbws4jzirjy9dcz2gkx6h2b-fpga-simulation-elaborate.drv",
+          "output": "/nix/store/y3kd09jignvfnas80zzgg4xlk89wdydr-fpga-simulation-elaborate"
+        },
+        "tests--uart-text-capture--simulator": {
+          "drv": "/nix/store/c2mjpgj4d6aahv3hsm459f2gw4zk57an-fpga-hdl-simulator.drv",
+          "output": "/nix/store/2k07vbp3w5h2xiciwmy11jv5jiwr5ws9-fpga-hdl-simulator"
+        }
+      },
+      "narHash": "sha256-l4lIKfzqDSa59vGm5d/HSpTwzh/0i82aJ8hG++rTXSc=",
+      "to": "2fe880d19852b8df0df1aae00f469c8be6fe8ce1"
     },
     "component-b": {
       "changed": [
@@ -2422,7 +3632,9 @@
         "machine--abc--monolithic-control",
         "machine--abc--monolithic-control--accepted",
         "machine--abc--monolithic-control--mapped",
-        "machine--abc--monolithic-control--routed"
+        "machine--abc--monolithic-control--routed",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser"
       ],
       "file": "nix/hardware/additive-fixture/layer_b.v",
       "identities": {
@@ -2493,6 +3705,12 @@
         "machine--abc--monolithic-control--routed": {
           "drv": "/nix/store/6avcv6yzj7csq1n4v1rw5dv5s3qwmg11-fpga-route-openxc7.drv",
           "output": "/nix/store/pl5xlx9v03gya5c4cry5h7pd1z4q3dd7-fpga-route-openxc7"
+        },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "bf9aba5d4d166aa378289c3f94d4d3991cb3986652c3e18e1336b1ab73a02371"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "66efa80931fe2bd9a8a4f5ed52103680f76f29264989d7de8a30b06ff2ddce75"
         }
       }
     },
@@ -2503,8 +3721,8 @@
       "file": "tools/fpgatool/netlist_compression.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/xigyycd2ym1vvn0xbb3z17iwmh7sjqgv-fpga-target-modules-check.drv",
-          "output": "/nix/store/6a5sb6gq2ykzj30vvqivkd2vdbq5z2hj-fpga-target-modules-check"
+          "drv": "/nix/store/y0s22ngxzzbfbaav2d9scna570194n7k-fpga-target-modules-check.drv",
+          "output": "/nix/store/my32r6yxqxki4ka5pc0c8k0vsg9m9b5z-fpga-target-modules-check"
         }
       }
     },
@@ -2637,6 +3855,8 @@
         "private:examples/blink-vivado",
         "private:tests/regression-suite/pypeline-parity-auto-vivado",
         "private:tests/regression-suite/pypeline-parity-registers-vivado",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser",
         "raster-engine--runtime",
         "raster-engine--runtime--accept",
         "raster-engine--runtime--bitstream",
@@ -2692,8 +3912,8 @@
           "output": "/nix/store/lk0yvn3dy2r7xdbwzz043wx3qhbkff1z-fpga-raster-preparation-check"
         },
         "check:target-modules": {
-          "drv": "/nix/store/2kb4ns5gskkzvrdq7fjkdcfr8z8fi5wx-fpga-target-modules-check.drv",
-          "output": "/nix/store/13dhym9b48zd22r1xyfrqmxzfady7x4k-fpga-target-modules-check"
+          "drv": "/nix/store/qba0xvi4gxp5fbxgnv6zy9z9nwjrz55q-fpga-target-modules-check.drv",
+          "output": "/nix/store/warxdfh0lggp53bld0xri008fham92z5-fpga-target-modules-check"
         },
         "check:user-io": {
           "drv": "/nix/store/b4p136xj0f190hqfkw1ngszxbl3w0ms2-fpga-user-io-check.drv",
@@ -3351,6 +4571,12 @@
           },
           "source": "82217b9c8eddfee9d8e35ce6c68624e3f5bb0eb6a0942537038fe86c8e56f3e5"
         },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "3c1d22117a05fd89114723528f92b020975436415ab8e0c6d2fcf2a949c0d5ad"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "95224be2f27c5ee9415b7b426182ececd80d6484fb370aafd430f18bfbe8b6f9"
+        },
         "raster-engine--runtime": {
           "drv": "/nix/store/8iz54x76crcar2rd28vklw44ygxasqlf-fpga-raster-runtime-bitstream.drv",
           "output": "/nix/store/7w94wldy6lyz2krdz71bsdin884f14rk-fpga-raster-runtime-bitstream"
@@ -3452,8 +4678,8 @@
       "file": "tools/fpgatool/README.md",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/n2qlig4hqjj447r9sq1drs5xv888my4n-fpga-target-modules-check.drv",
-          "output": "/nix/store/2mhdbkjay9xlvkx4pby6zwy9hcsdh7pn-fpga-target-modules-check"
+          "drv": "/nix/store/w4ayizbmwkhkyijyycmd2hxdsk05nvaz-fpga-target-modules-check.drv",
+          "output": "/nix/store/zcvnfvyw4h233dkcbch1ljhciraabmpq-fpga-target-modules-check"
         }
       }
     },
@@ -3464,8 +4690,8 @@
       "file": "tools/fpgatool/build_guard.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/ccgnjlvczh18i6z7mfdsgmwsgcpyp6l5-fpga-target-modules-check.drv",
-          "output": "/nix/store/irjj66b5q8qzz2bi6whczykswrqxvrjc-fpga-target-modules-check"
+          "drv": "/nix/store/lwxpb72qn1jngg98f5y56ag6al42fdq9-fpga-target-modules-check.drv",
+          "output": "/nix/store/b0r5jd8r2a1k7h9p78i6n2hg5kwpih4v-fpga-target-modules-check"
         }
       }
     },
@@ -3476,8 +4702,8 @@
       "file": "tools/fpgatool/recipes.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/fr04adw3w2lpql6y0akhhyj9kv8f6pdn-fpga-target-modules-check.drv",
-          "output": "/nix/store/wsvmhy7h6h47z57rdi2gf3x0i2zs53aa-fpga-target-modules-check"
+          "drv": "/nix/store/5gjx4yysisfac5n793yzv417s9jd15n0-fpga-target-modules-check.drv",
+          "output": "/nix/store/9g7g0ac5q8sdqb9vs2apgpwwgdqny2yc-fpga-target-modules-check"
         }
       }
     },
@@ -3488,8 +4714,8 @@
       "file": "fpga",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/2zgkvjs4v3bsr6rqgvc8fsgqnw9cclbn-fpga-target-modules-check.drv",
-          "output": "/nix/store/5qw6q071zrja0cdm44mqlnabimikghy8-fpga-target-modules-check"
+          "drv": "/nix/store/p5ny9bv112ffzzrlfpqh85nwa3l5jfir-fpga-target-modules-check.drv",
+          "output": "/nix/store/mvvcdycx2hn12qd6banfsxrd7z2gpyp7-fpga-target-modules-check"
         }
       }
     },
@@ -3500,8 +4726,52 @@
       "file": "tools/fpgatool/bounded_podman.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/453s0gkb3jkyxi5xv8vm0h1zypvjxa8c-fpga-target-modules-check.drv",
-          "output": "/nix/store/5vj8v4fiqzwll9mznwgm7mfpsvb9rwix-fpga-target-modules-check"
+          "drv": "/nix/store/n46ndfb5vrnz0zbkk8raqxyacha3kd4w-fpga-target-modules-check.drv",
+          "output": "/nix/store/jkrgz484jwm9biwpky958c98kha01j6p-fpga-target-modules-check"
+        }
+      }
+    },
+    "native-verifier": {
+      "changed": [
+        "check:blink-elaboration",
+        "check:kitchen-sink-evidence",
+        "check:peripheral-libraries",
+        "check:target-modules",
+        "check:uart-components",
+        "qualification:examples/blink",
+        "qualification:examples/blink-vivado",
+        "qualification:fpgatool/uart-echo"
+      ],
+      "file": "tools/fpgatool/tests/test_peripheral_demos.py",
+      "identities": {
+        "check:blink-elaboration": {
+          "drv": "/nix/store/f91hnwc2hfb0syw6wm3ghh61z862h8fc-blink-elaboration-check.drv",
+          "output": "/nix/store/3r78h77mr8daz03gi9nsf1d867qdm12z-blink-elaboration-check"
+        },
+        "check:kitchen-sink-evidence": {
+          "drv": "/nix/store/vc2njpmzhw4p6p2b9mmd8wjr9gfmxqa8-fpga-kitchen-sink-behavior-proof.drv",
+          "output": "/nix/store/g6slq59zrvk0045cw83c4shszz0g2pvr-fpga-kitchen-sink-behavior-proof"
+        },
+        "check:peripheral-libraries": {
+          "drv": "/nix/store/s7890g4wblpgrqx05qysgv64zc3sz0aj-fpga-peripheral-libraries-check.drv",
+          "output": "/nix/store/d56z7rcpyflihwipjgcj8cpn237r55bj-fpga-peripheral-libraries-check"
+        },
+        "check:target-modules": {
+          "drv": "/nix/store/d1pgiyf9v7vrhzb7vmm2376n2dsqwib3-fpga-target-modules-check.drv",
+          "output": "/nix/store/9dxr48jgb9ixk8lsjlry3vra0v0j5654-fpga-target-modules-check"
+        },
+        "check:uart-components": {
+          "drv": "/nix/store/1d2j5vyjbvwg7b1ymsv4mn6930dvlfsa-fpga-uart-components-check.drv",
+          "output": "/nix/store/15hq25c566np230bk1z9zjvvnckm93xa-fpga-uart-components-check"
+        },
+        "qualification:examples/blink": {
+          "sha256": "17d84ad96bc02856d914f9c331d80a766ff38e52e83b523f2666e1e2a9403828"
+        },
+        "qualification:examples/blink-vivado": {
+          "sha256": "17d84ad96bc02856d914f9c331d80a766ff38e52e83b523f2666e1e2a9403828"
+        },
+        "qualification:fpgatool/uart-echo": {
+          "sha256": "17d84ad96bc02856d914f9c331d80a766ff38e52e83b523f2666e1e2a9403828"
         }
       }
     },
@@ -3511,8 +4781,8 @@
       ],
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/c2vycmbnw7yy41vk442bsflrg1s3g9p2-fpga-target-modules-check.drv",
-          "output": "/nix/store/hri6s378las8yzwy0i6v3d7y33c1sipq-fpga-target-modules-check"
+          "drv": "/nix/store/658l23r8rykw563qcqqs3334wa4c7q0q-fpga-target-modules-check.drv",
+          "output": "/nix/store/sv9qp3hbyaxfnn06rk1gqxdayi9yxfl6-fpga-target-modules-check"
         }
       }
     },
@@ -3520,6 +4790,7 @@
       "changed": [
         "check:raster-preparation",
         "check:target-modules",
+        "qualification:raster-engine/runtime",
         "raster-engine--runtime",
         "raster-engine--runtime--accept",
         "raster-engine--runtime--bitstream",
@@ -3535,8 +4806,11 @@
           "output": "/nix/store/s6a9s4x2gxqd4cb8n318zisx8ii535cs-fpga-raster-preparation-check"
         },
         "check:target-modules": {
-          "drv": "/nix/store/cxcv1rwagsmq6rgxdrwc4gn0pzhybkp4-fpga-target-modules-check.drv",
-          "output": "/nix/store/cm7v3xb4nb1k36vhznz460nrxcs7j258-fpga-target-modules-check"
+          "drv": "/nix/store/zjsxwv9h9prc64bil3q0nadp76y55fkb-fpga-target-modules-check.drv",
+          "output": "/nix/store/hl79xhbn9wr5dk8pjvcn70ykhcyivfy8-fpga-target-modules-check"
+        },
+        "qualification:raster-engine/runtime": {
+          "sha256": "cd837aadb0487350c32960fd2d48e0c8906e6b593577ef6b944167d29b10e7e3"
         },
         "raster-engine--runtime": {
           "drv": "/nix/store/8hiv3chyxrxk7l6mwmngflf81acbznzb-fpga-raster-runtime-bitstream.drv",
@@ -3575,8 +4849,8 @@
       "file": "tools/fpgatool/storage_reclaim.py",
       "identities": {
         "check:target-modules": {
-          "drv": "/nix/store/2f4wz82csy6j5dpw6g9q5b782gyzbd94-fpga-target-modules-check.drv",
-          "output": "/nix/store/rfff1n4v0csp53jym6lyr4kkadda9ngg-fpga-target-modules-check"
+          "drv": "/nix/store/kqcnc23b1prf7qr6rnvx1y5n7fsadi8v-fpga-target-modules-check.drv",
+          "output": "/nix/store/pxya2r3x7niad9lj6z91jph2q1ic7lkv-fpga-target-modules-check"
         }
       }
     },
@@ -3590,7 +4864,9 @@
         "examples--blink--accept",
         "examples--blink--bitstream",
         "examples--blink--pack",
-        "examples--blink--route"
+        "examples--blink--route",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser"
       ],
       "file": "nix/targets/examples/blink/default.nix",
       "identities": {
@@ -3607,8 +4883,8 @@
           "output": "/nix/store/smfs3l8lhs86nlkavlpsy2khd2lcdblc-openxc7-pack-reproducibility-check"
         },
         "check:target-modules": {
-          "drv": "/nix/store/3w1zf27v4yz1pd4dvifwlap80cifsk6i-fpga-target-modules-check.drv",
-          "output": "/nix/store/pz9sahh8z2ba1za2kfkcbiv4s7q9n6rk-fpga-target-modules-check"
+          "drv": "/nix/store/ar2k0ch3zlj1fjc7kn9n8y0jgjl3xlcw-fpga-target-modules-check.drv",
+          "output": "/nix/store/i4kijzfwf5iv758fljy040qhh0lxdy1a-fpga-target-modules-check"
         },
         "examples--blink": {
           "drv": "/nix/store/ljy11sd72qx751p4xs1f84q60qydr4dc-fpga-blink-bitstream.drv",
@@ -3629,6 +4905,12 @@
         "examples--blink--route": {
           "drv": "/nix/store/lzigmjvv6pfm0vjdyandxw5iamz32ks6-fpga-route-openxc7.drv",
           "output": "/nix/store/87igyhnhyqqj5kszyd6fy9l3chlm06p0-fpga-route-openxc7"
+        },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "99889e319a7adeaefb87f87a91193d0960da0f4c819870635a4f257ecb246a1a"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "2e7519fccb5a3aa6f22846b858a1aa839222f24f36d1d97f86f6cdcb3f6c6edc"
         }
       }
     },
@@ -3728,6 +5010,8 @@
         "private:examples/blink-vivado",
         "private:tests/regression-suite/pypeline-parity-auto-vivado",
         "private:tests/regression-suite/pypeline-parity-registers-vivado",
+        "qualification:fpgatool/kitchen-sink-composed",
+        "qualification:fpgatool/led-chaser",
         "raster-engine--runtime",
         "raster-engine--runtime--accept",
         "raster-engine--runtime--bitstream",
@@ -3770,8 +5054,8 @@
           "output": "/nix/store/npk9r2gz0y7i9dl8yxqa2v012d8v1dcy-openxc7-pack-reproducibility-check"
         },
         "check:target-modules": {
-          "drv": "/nix/store/x7cvinb341qpxl31c8wm5abfahpr4b9i-fpga-target-modules-check.drv",
-          "output": "/nix/store/6g2wn69bawh8mly28rd1qmrg35rayqan-fpga-target-modules-check"
+          "drv": "/nix/store/r0zd6v647yicnv00snvykbazzk76c8ri-fpga-target-modules-check.drv",
+          "output": "/nix/store/hmmwnk6pn9wav1ckx0z55n61f7rf4mz2-fpga-target-modules-check"
         },
         "check:video-timing": {
           "drv": "/nix/store/mdszgi45f0iscjnslbxx9dbvgjb57gka-fpga-video-timing-check.drv",
@@ -4308,6 +5592,12 @@
             "target": "tests/regression-suite/pypeline-parity-registers-vivado"
           },
           "source": "42a056d5856033706f6e222f08b0f072ff14decb47ffb7655cb5fec65e54b5de"
+        },
+        "qualification:fpgatool/kitchen-sink-composed": {
+          "sha256": "99b36fb60de32adeeee2b72e3e653cef53850eae021f03926ceda2f8bc88eec3"
+        },
+        "qualification:fpgatool/led-chaser": {
+          "sha256": "742fee6244c6fd250d72a6fa634c10c25fb664763004ec5a19025509dda712d6"
         },
         "raster-engine--runtime": {
           "drv": "/nix/store/3f1z8291jpw455lgb1wq1ry3fl60pr9s-fpga-raster-runtime-bitstream.drv",
