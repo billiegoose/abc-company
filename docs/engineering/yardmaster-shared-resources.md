@@ -23,6 +23,8 @@ Prefer not to hold both locks at once: finish and verify a build before acquirin
 
 ## Physical board lease
 
+Maintained FPGA commands now obtain their authoritative lease from the [headless broker](../../tools/lab-broker/README.md). The existing directory reservation remains mandatory for compatibility across worktrees; a directory alone does not authorize a maintained FPGA operation. Do not use a legacy direct-access path alongside the production broker. The migration retains the reservation until all supported consumers have been audited and migrated.
+
 Before touching the physical board, obtain the operator's explicit authorization for the intended operation or bounded nondestructive qualification batch. Acquiring a lock is not authorization. Flash writes/erases need separate explicit permission identifying their intended addresses/files and effects, including write-capable firmware that may modify flash when exercised. Camera permission remains separate and session-scoped; use actual captures only.
 
 Acquire the board lease before USB/JTAG/UART board interaction, programming, physical test stimulus, flash access, or use of the attached board/monitor for qualification. Keep it across programming, verification, stimulus, observation and any authorized restoration. No other agent may issue these operations or change the attached display, reset or cable state during the lease. Software compilation and simulation do not require the board lease.

@@ -1,4 +1,4 @@
-"""Host-only APPLEPIE v3 client and cooperative FPGA admission."""
+"""Host-only lab broker client and APPLEPIE v3 camera adapter transport."""
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -39,13 +39,19 @@ class Denied(LeaseError):
 
 
 def app_directory():
-    return Path.home() / 'Library/Application Support/APPLEPIE'
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support/APPLEPIE'
+    return Path.home() / '.local/state/anana-applepie'
+
+
+def broker_directory():
+    return Path.home() / '.local/state/anana-lab-broker'
 
 
 def session_id():
-    session = os.environ.get('PGC_SESSION_ID', '')
+    session = os.environ.get('PGC_SESSION_ID') or os.environ.get('ANANA_LAB_CLIENT_ID', '')
     if not IDENTIFIER.fullmatch(session):
-        raise LeaseError('set PGC_SESSION_ID to the current PGC routing session')
+        raise LeaseError('set PGC_SESSION_ID to the routing session or ANANA_LAB_CLIENT_ID to a stable local client ID')
     return session
 
 
@@ -57,22 +63,38 @@ def token(value):
 
 
 def request(session, command, *, timeout=5, **fields):
-    payload = json.dumps(dict(version=3, session=session, command=command, **fields),
-                         ensure_ascii=False).encode() + b'\n'
-    if len(payload) > 4096:
+    camera = command == 'capture'
+    if camera:
+        path = app_directory() / 'capture.sock'
+        payload_fields = dict(version=3, session=session, command=command, **fields)
+    else:
+        path = broker_directory() / 'broker.sock'
+        if command == 'checkout':
+            thread = fields.pop('thread_id')
+            if thread is not None:
+                fields['t3'] = dict(thread_id=thread, display_name=fields['display_name'])
+        if 'pid' in fields:
+            fields['executor_pid'] = fields.pop('pid')
+        payload_fields = dict(version=1, command=command, **fields)
+        if command != 'status':
+            payload_fields['client_id'] = session
+    payload = json.dumps(payload_fields, ensure_ascii=False).encode() + b'\n'
+    if len(payload) > (4096 if camera else 8192):
         raise LeaseError('APPLEPIE request exceeds the protocol limit')
     deadline = time.monotonic() + timeout
     try:
+        private(path.parent, 0o700, stat.S_ISDIR)
+        private(path, 0o600, stat.S_ISSOCK)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as wire:
             wire.settimeout(timeout)
             try:
-                wire.connect(str(app_directory() / 'capture.sock'))
+                wire.connect(str(path))
             except OSError:
-                raise Unavailable('APPLEPIE unavailable') from None
+                raise Unavailable('APPLEPIE camera endpoint unavailable' if camera else 'lab broker unavailable') from None
             wire.settimeout(max(0.001, deadline - time.monotonic()))
             wire.sendall(payload)
             reply = bytearray()
-            while b'\n' not in reply and len(reply) < 16384:
+            while b'\n' not in reply and len(reply) < (16384 if camera else 262144):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError
@@ -83,8 +105,12 @@ def request(session, command, *, timeout=5, **fields):
                 reply.extend(chunk)
         line, separator, _ = reply.partition(b'\n')
         response = json.loads(line) if separator else None
-        if not isinstance(response, dict) or response.get('version') != 3 or type(response.get('ok')) is not bool:
+        if (not separator or _ or len(reply) > (16384 if camera else 262144) or
+                not isinstance(response, dict) or type(response.get('version')) is not int or
+                response.get('version') != (3 if camera else 1) or type(response.get('ok')) is not bool):
             raise ValueError
+    except FileNotFoundError:
+        raise Unavailable('APPLEPIE camera endpoint unavailable' if camera else 'lab broker unavailable') from None
     except (OSError, ValueError):
         raise LeaseError('APPLEPIE unavailable or returned an invalid reply') from None
     if not response['ok']:
@@ -92,10 +118,16 @@ def request(session, command, *, timeout=5, **fields):
         code = response.get('code')
         known = ('unauthorized', 'stale_lease', 'stale_ticket', 'lease_yielding',
                  'operation_in_progress', 'operation_unresolved', 'operation_overdue',
-                 'invalid_sequence', 'operation_already_completed', 'stale_checkout_epoch', 'checkout_retired',
+                 'invalid_sequence', 'operation_already_completed', 'stale_checkout', 'stale_operation',
+                 'invalid_budget', 'executor_exited', 'broker_unavailable', 'app_unavailable', 'stale_checkout_epoch', 'checkout_retired',
                  'camera_not_mapped', 'camera_not_allowed', 'camera_permission_denied',
                  'camera_disconnected', 'capture_busy', 'capture_failed')
         raise Denied(code if code in known else 'request_rejected')
+    if command == 'status':
+        waiting = response.get('waiting')
+        if not isinstance(waiting, list):
+            raise LeaseError('invalid lab broker status reply')
+        response = dict(lease_status=dict(response, waiting_count=len(waiting)))
     return response
 
 
@@ -111,6 +143,7 @@ def credentials(session):
     key = hashlib.sha256(session.encode()).hexdigest()
     path = root / (key + '.json')
     try:
+        root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         private(root.parent, 0o700, stat.S_ISDIR)
         root.mkdir(mode=0o700, exist_ok=True)
         private(root, 0o700, stat.S_ISDIR)
@@ -141,6 +174,11 @@ def credentials(session):
                         stream.flush()
                         os.fsync(stream.fileno())
                         os.replace(temporary, path)
+                        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+                        try:
+                            os.fsync(fd)
+                        finally:
+                            os.close(fd)
                         original = state.copy()
                     finally:
                         temporary.unlink(missing_ok=True)
@@ -164,7 +202,7 @@ def lease_command(args):
     with credentials(session) as (state, save):
         if args.action == 'checkout':
             name = args.display_name
-            if (not IDENTIFIER.fullmatch(args.thread_id) or not name.strip() or
+            if ((args.thread_id is not None and not IDENTIFIER.fullmatch(args.thread_id)) or not name.strip() or
                     len(name.encode(errors='replace')) > 128 or
                     any(unicodedata.category(char) in ('Cc', 'Cf', 'Cs') for char in name)):
                 raise LeaseError('supply a valid T3 thread ID and display name')
@@ -184,7 +222,7 @@ def lease_command(args):
             try:
                 reply = request(session, 'checkout', **fields)
             except Denied as exc:
-                if exc.code in ('stale_ticket', 'stale_lease', 'stale_checkout_epoch', 'checkout_retired'):
+                if exc.code in ('stale_ticket', 'stale_lease', 'stale_checkout_epoch', 'checkout_retired', 'stale_checkout'):
                     state.clear()
                     state['session'] = session
                     save()
@@ -457,7 +495,7 @@ def capture_board(deadline):
         raise
     except Denied as exc:
         reservation.safe = exc.code not in ('operation_unresolved', 'operation_in_progress',
-                                             'request_rejected')
+                                             'request_rejected', 'operation_overdue', 'broker_unavailable')
         raise
     reservation.safe = True
     return reply
@@ -496,7 +534,8 @@ def operation(budget=180, *, root=None, owner=None):
             reservation.safe = True
             raise
         except Denied as exc:
-            reservation.safe = exc.code != 'operation_overdue'
+            reservation.safe = exc.code not in ('operation_overdue', 'operation_in_progress',
+                                                 'operation_unresolved', 'request_rejected')
             raise
         operation_token = token(reply.get('operation_token'))
 

@@ -49,6 +49,24 @@ class PolicyTests(unittest.TestCase):
     def kinds(self):
         return [e['event'] for e in self.store.history()]
 
+    def test_camera_and_fpga_share_admission_without_sharing_sequence(self):
+        owner = self.owner()
+        self.assertEqual(self.call('begin_capture', client_id='other', lease_token=owner['lease_token'])['code'], 'stale_lease')
+        fpga = self.begin(owner)
+        self.assertEqual(self.call('begin_capture', **owner)['code'], 'operation_in_progress')
+        self.assertTrue(self.call('finish_operation', **owner, operation_token=fpga['operation_token'])['ok'])
+        camera = self.call('begin_capture', **owner)
+        self.assertTrue(camera['ok'])
+        self.assertEqual(camera['client']['client_id'], 'build')
+        self.assertEqual(self.call('begin_capture', **owner)['code'], 'operation_in_progress')
+        self.assertEqual(self.begin(owner, sequence=2)['code'], 'operation_in_progress')
+        self.clock += 20
+        status = self.call('status')
+        self.assertTrue(status['recovery_required'])
+        self.assertEqual(status['lease_age'], 20)
+        self.assertTrue(self.call('finish_operation', **owner, operation_token=camera['operation_token'])['ok'])
+        self.assertTrue(self.begin(owner, sequence=2)['ok'])
+
     def test_idle_authorization_exact_boundary_and_polling(self):
         self.clock += 3599.999
         self.assertTrue(self.call('status')['authorized'])

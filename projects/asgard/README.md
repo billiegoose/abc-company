@@ -161,7 +161,7 @@ mise run verify
 `mise run fpga <file>` compiles a program for the installed standalone Basys 3
 machine, programs and verifies its data flash through fpgatool, and restarts the
 FPGA to load it. The program persists across power cycles. Both this command
-and the live board runner require [APPLEPIE checkout](../../tools/fpgatool/docs/applepie-lease.md).
+and the live board runner require [Headless lab checkout](../../tools/fpgatool/docs/applepie-lease.md).
 The standalone command requires separate permission for the flash write, a
 previously flashed board, and the qualified build artifacts. The current graph
 holds 256 words and selects a program budget from the [board profiles](scripts/boards/red2_standalone/programs.toml):

@@ -13,6 +13,7 @@ import time
 
 from .broker import ADMIN, Broker
 from .storage import Store, private
+from .production import app_directory, compatibility_gate, compatibility_lock, legacy_exclusion, state_directory, install_fence, remove_fence
 
 
 def boot_identity():
@@ -39,7 +40,15 @@ def read_frame(wire, limit):
     return json.loads(line)
 
 
-def serve(root):
+def serve(root, *, production=False):
+    if production:
+        # Hold the old authority interlock until the new listener has closed.
+        with legacy_exclusion(app_directory()):
+            return serve_namespace(root, production=True)
+    return serve_namespace(root)
+
+
+def serve_namespace(root, *, production=False):
     os.umask(0o077)
     store = Store(root)
     wire = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -53,7 +62,13 @@ def serve(root):
 
     previous = {sig: signal.signal(sig, stop) for sig in (signal.SIGTERM, signal.SIGINT)}
     try:
-        broker = Broker(store, boot=boot_identity())
+        if production:
+            # No transition over a live compatibility reservation. A stopped
+            # service with unresolved work must be reconciled before restart.
+            with compatibility_gate(compatibility_lock()):
+                broker = Broker(store, boot=boot_identity())
+        else:
+            broker = Broker(store, boot=boot_identity())
         if path.exists() or path.is_symlink():
             private(path, 0o600, stat.S_ISSOCK)
             path.unlink()  # Only the namespace lock holder can remove a stale socket.
@@ -110,21 +125,47 @@ def request(root, command):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Isolated headless lab lease authority (no hardware access)')
+    parser = argparse.ArgumentParser(description='Headless lab lease authority (no hardware drivers)')
     parser.add_argument('--state-dir', type=Path,
-                        default=Path.home() / '.local/state/anana-lab-broker-staging')
-    parser.add_argument('command', choices=['serve', 'status', 'history', 'authorize', 'revoke'])
+                        default=None)
+    parser.add_argument('--production', action='store_true', help='use the canonical physical-lab namespace and legacy exclusion')
+    parser.add_argument('command', choices=['serve', 'status', 'history', 'authorize', 'revoke', 'cutover', 'rollback'])
     args = parser.parse_args()
+    if args.production and args.state_dir is not None:
+        parser.error('--production cannot be combined with --state-dir')
+    root = state_directory() if args.production else (args.state_dir or Path.home() / '.local/state/anana-lab-broker-staging')
+    if not args.production and root.resolve() == state_directory().resolve():
+        parser.error('the canonical namespace requires --production')
     try:
         if args.command == 'serve':
-            serve(args.state_dir)
+            serve(root, production=args.production)
             return 0
-        response = request(args.state_dir, args.command)
+        if args.command == 'cutover':
+            if not args.production:
+                parser.error('cutover requires --production')
+            install_fence(app_directory(), compatibility_lock())
+            print('Legacy authority fenced. Start the headless service and authorize separately.')
+            return 0
+        if args.command == 'rollback':
+            if not args.production:
+                parser.error('rollback requires --production')
+            with legacy_exclusion(app_directory(), exclusive=True), compatibility_gate(compatibility_lock()):
+                store = Store(root)
+                try:
+                    old = store.load()
+                    if old and (old['authorized'] or old['owner'] or old['waiters'] or old['operation']):
+                        raise ValueError('revoke and drain headless authority before rollback')
+                    remove_fence(app_directory())
+                finally:
+                    store.close()
+            print('Stopped and drained; legacy fence removed. Keep the headless service disabled.')
+            return 0
+        response = request(root, args.command)
         print(json.dumps(response, indent=2))
         return 0 if response['ok'] else 1
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         # Never include request bodies, credentials, or raw database contents.
-        print('lab-broker: cannot access private authority (' + type(error).__name__ + ')', file=sys.stderr)
+        print('lab-broker: cannot access private authority (' + type(error).__name__ + '). Check service, legacy authority, compatibility reservation and recovery state.', file=sys.stderr)
         return 1
 
 

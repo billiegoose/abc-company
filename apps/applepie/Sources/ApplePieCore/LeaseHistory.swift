@@ -8,9 +8,9 @@ public struct LeaseHistoryEntry: Codable, Identifiable, Equatable, Sendable {
     public let event: Event
     public let thread: LeaseDisplay
 
-    init(event: Event, thread: LeaseDisplay) {
-        id = UUID()
-        date = Date()
+    init(id: UUID = UUID(), date: Date = Date(), event: Event, thread: LeaseDisplay) {
+        self.id = id
+        self.date = date
         self.event = event
         self.thread = thread
     }
