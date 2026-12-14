@@ -94,7 +94,7 @@ The original receipt, vendor installation and Vivado scripts were unchanged.
 The interrupted attempts and one guest free-space-probe timeout were retried
 through normal guarded entry points; no monitoring threshold was relaxed.
 
-Fresh physical qualification is in progress on 2026-12-14. Both Blink
+Fresh physical qualification completed for all twelve artifacts on 2026-12-14. Both Blink
 artifacts and all four VGA bars artifacts passed actual operator observations.
 The composed kitchen sink passed exact UART echo (`414e414e4121`, 115200
 8-N-1), all switch/button/LED/segment controls, and stable 1080p video with
@@ -114,7 +114,8 @@ was freshly reloaded before its passing observation.
 
 The broker granted exclusive checkout. USB enumeration identified Digilent
 FTDI `210183735787`; configuration checks identified XC7A35T IDCODE
-`0x0362d093` and reported DONE. SPI, DSPI and QSPI reads passed their exact ten-byte UART assertions, with
+`0x0362d093` and reported DONE. SPI, DSPI and QSPI reads passed their exact
+ten-byte UART assertions, with
 transport flags `01`, `05` and `19`. Independently read flash at `0x3e0000`
 matched the complete 497-byte ebook fixture (SHA-256
 `2ae1cecec05d341a7580d9c39e9413cd60fb874b111e4644975bfb0af35f6d80`).
@@ -122,19 +123,31 @@ Two complete 4,194,304-byte backups matched SHA-256
 `49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b`.
 The journal audit accepted 66 committed records with no overlap of the final
 sector. That sector held the old BCD 0067 record `a5006798` and otherwise erased
-bytes. SR/CR were `0002`: quad enable was already set. Exact-plan array-write
-approvals remain pending. Both read-only preflights accepted the same original
-array and SR/CR. The exact SPI plan is
-`4634853a4aca99b0032a0d0e6f96b4b6731ef943c6ff2b658cc13149cc6acf76`;
-the QSPI plan is
-`f46ebd7fe468f7fea3b2e923116ad1880ed901718c717929f1014d13238e3385`.
-Each specifies one BCD 2468 save, persistence verification and full original
-array restoration, limited to the final sector. No write firmware was loaded
-and no flash array write or camera operation has occurred in this session.
-While awaiting exact-plan approval, the qualified kitchen-sink image was
-restored with SHA-256 and FPGA DONE verification and the checkout released.
-Ten of twelve artifacts have complete fresh physical passes; only the two
-write cycles await approval.
+bytes. SR/CR were `0002`: quad enable was already set. Both read-only
+preflights accepted the same original array and registers. The operator then
+explicitly approved both exact array-write plans ("Approve both exact plans"):
+
+- SPI: `4634853a4aca99b0032a0d0e6f96b4b6731ef943c6ff2b658cc13149cc6acf76`.
+- QSPI: `f46ebd7fe468f7fea3b2e923116ad1880ed901718c717929f1014d13238e3385`.
+
+Both approved cycles passed under broker admission, each within its bounded
+1,820-second operation. Each sent `Q14SAVE!` exactly once, saved BCD 2468
+(`a52468b3`), independently verified the exact full-array mutation, reloaded the
+same volatile firmware and verified persistence. SPI save/reload flags were
+`01`/`01`; QSPI flags were `39`/`19`. Written and reloaded arrays had SHA-256
+`6c2d498664e64fbddeb446fd458e759296b377317e4faa5441c2008491404b6a`.
+Each recovery restored the final sector's original bytes and independently
+verified the entire original 4 MiB array against
+`49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b`.
+SR/CR stayed `0002` throughout; no configuration-register update was needed.
+No configuration-image programming or camera access occurred.
+
+The agreed kitchen-sink bitstream was finally restored, its exact SHA-256
+`ef68ae7bf3cb28f536b979291c43a93960da40ca7176cd3a3d28a6d0c7e24fe9`
+and FPGA `isc_done 1`/`done 1` verified. The checkout was released, with no
+unresolved broker operation. All applicable implementation, behavioral and
+physical checks passed; no human observations remain pending. Target-local
+`qualification.yaml` records bind these results to the exact artifacts below.
 
 | Target | Exact bitstream SHA-256 |
 | --- | --- |

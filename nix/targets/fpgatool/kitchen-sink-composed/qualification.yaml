@@ -20,3 +20,8 @@ evidence: |
   video-and-mouse:
   Assistant: Kitchen-sink video/mouse: stable 1080p bars and geometry markers; cursor moves coherently on both axes to all edges; left, middle and right buttons change its color; exercising board controls does not disrupt video?
   Operator: Pass: video and mouse match
+  Session closeout: after both approved flash-write cycles, restored this exact
+  kitchen-sink bitstream at 2026-12-14T19:44:12.125559+00:00.
+  SHA-256 rechecked; FPGA reported isc_done 1 and done 1.
+  Restoration transcript SHA-256: 4ae8f2dd5983f8b486a712db83303ec30a1f99ec2a703cb749513c075378efdc.
+  Board checkout released; no unresolved broker operation.
