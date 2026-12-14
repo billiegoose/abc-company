@@ -123,8 +123,18 @@ Two complete 4,194,304-byte backups matched SHA-256
 The journal audit accepted 66 committed records with no overlap of the final
 sector. That sector held the old BCD 0067 record `a5006798` and otherwise erased
 bytes. SR/CR were `0002`: quad enable was already set. Exact-plan array-write
-approvals remain pending. No flash array write or camera operation has occurred
-in this session.
+approvals remain pending. Both read-only preflights accepted the same original
+array and SR/CR. The exact SPI plan is
+`4634853a4aca99b0032a0d0e6f96b4b6731ef943c6ff2b658cc13149cc6acf76`;
+the QSPI plan is
+`f46ebd7fe468f7fea3b2e923116ad1880ed901718c717929f1014d13238e3385`.
+Each specifies one BCD 2468 save, persistence verification and full original
+array restoration, limited to the final sector. No write firmware was loaded
+and no flash array write or camera operation has occurred in this session.
+While awaiting exact-plan approval, the qualified kitchen-sink image was
+restored with SHA-256 and FPGA DONE verification and the checkout released.
+Ten of twelve artifacts have complete fresh physical passes; only the two
+write cycles await approval.
 
 | Target | Exact bitstream SHA-256 |
 | --- | --- |
