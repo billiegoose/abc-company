@@ -105,9 +105,13 @@ require newly generated, live backup-bound plans and separate approval.
 
 The broker granted exclusive checkout. USB enumeration identified Digilent
 FTDI `210183735787`; the first OpenXC7 Blink load identified XC7A35T IDCODE
-`0x0362d093` and reported DONE. Its visual observation is pending. No flash
-array write or camera operation has occurred. Subsequent checklist results
-will be recorded against the exact artifacts below.
+`0x0362d093` and reported DONE. Its visual observation is pending. While awaiting the operator's reply, the
+agreed kitchen-sink artifact was restored and its exact SHA-256 and DONE status
+verified; the board checkout was returned. This restoration is not a physical
+qualification result. No flash array write or camera operation occurred.
+Physical testing must resume with the pending Blink observation, followed by
+the remaining exact-artifact checks. Array-write preflights and their plan
+approvals remain pending.
 
 | Target | Bitstream SHA-256 (physical pending) |
 | --- | --- |
