@@ -1,13 +1,13 @@
 target: "examples/blink"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "ajj2jq62yw5hnvvhm663my7k34yf55vm"
-bitstream_sha256: "f3b0bd1133595ee1883c925487a25003e424cac3505ab6c59d99c1b9911f6de5"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "8y7yxywys2zl0d6x7xgkd3zzp14czf9f"
+bitstream_sha256: "43e69700bef206ee3e91b3d4c37b8365850d4377d6dbc485e1a33c6762c609f4"
+date: "2026-12-14"
 
 physical:
   "blink-visible": true
 
 evidence: |
   blink-visible:
-  Assistant: LD0 blinks approximately once per second; all other user LEDs and seven-segment display dark.
-  Billie: everything looks correct
+  Assistant: LD0 completes approximately one on/off cycle per second; other user LEDs and seven-segment display stay dark.
+  Operator: it's blinking as expected

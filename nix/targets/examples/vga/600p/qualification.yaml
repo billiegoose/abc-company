@@ -1,13 +1,13 @@
 target: "examples/vga-600p-bars"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "hpmy2d5fc7za1lqwi9fnsks5824x38w2"
-bitstream_sha256: "f8e23fecdce5f61deea299105322f3dbef4b5df4380be00975313b4898da4f88"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "qszap46m6g6lnr64wyk88inbh4i6y32r"
+bitstream_sha256: "85ad9dc2e52b24c9f0dd30bbdd6cd14e82096daad96869130196f891b9331f49"
+date: "2026-12-14"
 
 physical:
   "monitor-pattern": true
 
 evidence: |
   monitor-pattern:
-  Assistant: Monitor reports 800x600 approximately 60 Hz; all seven color bars in correct order; all corner markers, edge-center ticks and centered X visible; no cropping, distortion, flickering or loss of sync.
-  Billie: yes
+  Assistant: Stable 800x600 at about 60 Hz (design 60.32 Hz), all seven bars, four corner markers, edge-center ticks and centered X; no cropping, distortion, flicker or sync loss.
+  Operator: Pass: all observations match
