@@ -16,7 +16,7 @@ GENERATED_FILES = frozenset({'capture.json', 'developer.json'})
 SOURCE_SUFFIXES = frozenset({'.py', '.bin', '.txt', '.json'})
 
 
-def source_files(source, examples, limit=None):
+def source_files(source, examples, limit=None, *, shared_roots=()):
     """Select local design sources and shared examples, not producer outputs.
 
     Exclusions are relative to each selected root: an explicitly staged design
@@ -92,7 +92,7 @@ def source_files(source, examples, limit=None):
         roots = (examples,)
     else:
         roots = (source.parent, examples)
-    for root in roots:
+    for root in (*roots, *shared_roots):
         if root.is_symlink():
             raise ValueError(f'symlink in simulation inputs: {root}')
         if root.is_dir():
@@ -108,9 +108,10 @@ def elaborate(source, admission, *, profile='default'):
     source = Path(source).absolute()
     if source.resolve(strict=True) != source:
         raise ValueError(f'symlink in simulation inputs: {source}')
-    source.relative_to(tool.ROOT)
-    files = source_files(source, tool.ROOT/'examples')
     workspace = tool.ROOT.parent.parent
+    source.relative_to(workspace)
+    files = source_files(source, tool.ROOT/'examples',
+                         shared_roots=(tool.ROOT.parent.parent/'projects/anana-i/anana_i',))
     paths = set(files)
     for path in files:
         paths.update(p for p in path.parents if p.is_relative_to(workspace))

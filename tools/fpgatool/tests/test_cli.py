@@ -183,6 +183,7 @@ class CommandLineTests(unittest.TestCase):
             output = target.with_name('_inputs.nix')
             with patch.object(fpgatool, 'ROOT', workspace / 'tools/fpgatool'), \
                  patch.object(generated, 'GENERATED_TARGETS', generated.GENERATED_TARGETS[:1]), \
+                 patch.object(generated, 'SHARED_IMPORT_ROOTS', ()), \
                  patch('generate_inputs.subprocess.check_output', return_value='entry.py'), \
                  patch('nix_targets.discover', return_value=(Mock(), {})) as registry, \
                  patch('source_build.named_recipe'), \

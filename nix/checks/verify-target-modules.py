@@ -1,5 +1,6 @@
 """Exercise the real host validator on evaluated recipe JSON, without adapters."""
 import copy
+from functools import partial
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -14,7 +15,11 @@ BOARDS = json.loads(Path(sys.argv.pop(1)).read_text())
 sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
 import recipes
 import nix_targets
-from python_source_closure import discover, render_nix_inputs
+from python_source_closure import render_nix_inputs, source_paths
+from generate_inputs import SHARED_IMPORT_ROOTS
+
+render_nix_inputs = partial(render_nix_inputs, import_roots=SHARED_IMPORT_ROOTS)
+source_paths = partial(source_paths, import_roots=SHARED_IMPORT_ROOTS)
 
 
 def validate(data, target_id, workspace=WORKSPACE):
@@ -53,10 +58,8 @@ class TargetModules(unittest.TestCase):
         self.assertEqual(generated.read_text(), render_nix_inputs(
             WORKSPACE, entry, external=('pypeline', 'fractions')),
             'Regenerate Blink inputs with tools/fpgatool/generate_inputs.py')
-        root = entry.parent
-        self.assertEqual(design['inputs'], [
-            (root / name).as_posix() for name in discover(
-                WORKSPACE / root, entry.name, external=('pypeline', 'fractions'))])
+        self.assertEqual(design['inputs'], source_paths(
+            WORKSPACE, entry, external=('pypeline', 'fractions')))
 
     def test_flash_exact_static_import_closures(self):
         from generate_inputs import GENERATED_TARGETS
@@ -70,8 +73,7 @@ class TargetModules(unittest.TestCase):
                 entry = Path(design['entry'])
                 self.assertEqual(path.with_name('_inputs.nix').read_text(),
                                  render_nix_inputs(WORKSPACE, entry, external=external))
-                self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
-                    for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+                self.assertEqual(design['inputs'], source_paths(WORKSPACE, entry, external=external))
                 self.assertEqual(PROJECTION[target]['acceptance']['checks'], ['flash-pins'])
                 self.assertEqual(PROJECTION[target]['implementation']['route']['seed'],
                                  2 if variant.startswith('qspi-') or variant.endswith('-write') else 1)
@@ -91,8 +93,7 @@ class TargetModules(unittest.TestCase):
                 entry = Path(design['entry'])
                 self.assertEqual(path.with_name('_inputs.nix').read_text(),
                                  render_nix_inputs(WORKSPACE, entry, external=external))
-                self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
-                    for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+                self.assertEqual(design['inputs'], source_paths(WORKSPACE, entry, external=external))
                 self.assertEqual(any(p.endswith('/hardware/xilinx7_clock.py') for p in design['inputs']), mode != '480p')
                 self.assertNotIn(f'fpgatool/vga-{mode}-bars', PROJECTION)
 
@@ -105,8 +106,7 @@ class TargetModules(unittest.TestCase):
         self.assertEqual(path.with_name('_inputs.nix').read_text(),
                          render_nix_inputs(WORKSPACE, design['entry'], external=external))
         entry = Path(design['entry'])
-        self.assertEqual(design['inputs'], [(entry.parent / name).as_posix()
-            for name in discover(WORKSPACE / entry.parent, entry.name, external=external)])
+        self.assertEqual(design['inputs'], source_paths(WORKSPACE, entry, external=external))
 
     def test_peripheral_exact_static_import_closures(self):
         from generate_inputs import GENERATED_TARGETS

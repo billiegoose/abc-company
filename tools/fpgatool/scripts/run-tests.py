@@ -28,7 +28,8 @@ def main():
         pipelinec = Path('/opt/PipelineC')
         runtime = fpgatool.prepare_native_runtime(pipelinec)
         paths = [runtime, pipelinec / 'src', pipelinec / 'include' / 'pypeline',
-                 ROOT / 'examples', ROOT, ROOT / 'tests']
+                 ROOT / 'examples', ROOT.parent.parent / 'projects/anana-i',
+                 ROOT.parent.parent / 'projects/anana-i/tests', ROOT, ROOT / 'tests']
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)))
         # Match simulation/run.py: preserve typed arithmetic while avoiding
         # per-bit operator implementation tests in application regressions.
@@ -64,8 +65,9 @@ def cases(suite):
             yield item
 
 discovered = unittest.defaultTestLoader.discover('tests')
+project = unittest.TestLoader().discover('/repository/projects/anana-i/tests')
 unique = {}
-for test in cases(discovered):
+for test in cases(unittest.TestSuite([discovered, project])):
     unique.setdefault(test.id(), test)
 result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(unique.values()))
 sys.exit(not result.wasSuccessful())

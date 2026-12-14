@@ -42,7 +42,7 @@ in rec {
   board-contracts = pkgs.writeText "fpga-board-contracts-check" (builtins.toJSON (import ./board-contracts.nix { inherit (pkgs) lib; }));
   hardware-contracts = pkgs.writeText "fpga-hardware-contracts-check" (builtins.toJSON hardwareTests);
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
-    python3 -B ${../..}/tools/fpgatool/generate_error_codes.py --check
+    python3 -B ${../..}/projects/anana-i/scripts/generate_error_codes.py --check
     python3 -B ${../..}/tools/fpgatool/tests/test_python_source_closure.py
     python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)} ${pkgs.writeText "fpga-board-projection.json" (builtins.toJSON boardProjection)}
     touch "$out"

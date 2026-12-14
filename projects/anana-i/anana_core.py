@@ -5,7 +5,7 @@ from pypeline import *
 import fpgatool_board.basys3.part35t
 import fpgatool_board.basys3.qspi as board_flash
 import fpgatool_board.basys3.seven_segment_display as board_display
-from hardware.anana_core import make_anana_core
+from anana_i.core import make_anana_core
 
 _core = make_anana_core()
 

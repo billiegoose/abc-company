@@ -4,7 +4,10 @@
   id = "development/anana-core";
   board = "basys3";
   backend = "fpgatool-openxc7";
-  design = import ./design.nix;
+  design = {
+    entry = "projects/anana-i/anana_core.py";
+    inputs = import ./_inputs.nix;
+  };
   implementation = {
     synthesis = "explicit-registers";
     bitstream = "anana-core";

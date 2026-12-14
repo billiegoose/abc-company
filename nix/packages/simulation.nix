@@ -33,7 +33,7 @@ let
     mkdir -p "$out"
     export HOME="$TMPDIR" PYTHONDONTWRITEBYTECODE=1
     export PYPELINEC_CACHE_DIR="$TMPDIR/compiler-cache"
-    export PYTHONPATH="${compiler}/src:${compiler}/include/pypeline:${source}/${builtins.dirOf entry}:${source}/tools/fpgatool/examples"
+    export PYTHONPATH="${compiler}/src:${compiler}/include/pypeline:${source}/${builtins.dirOf entry}:${source}/tools/fpgatool/examples:${source}/projects/anana-i"
     export PYPELINEC_YOSYS_GHDL_PLUGIN="${pkgs.yosys-ghdl}/share/yosys/plugins/ghdl.so"
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}") environment)}
     ${python}/bin/python3 ${../../tools/fpgatool/simulation/elaborate.py} \

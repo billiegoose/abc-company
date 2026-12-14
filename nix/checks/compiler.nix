@@ -17,7 +17,7 @@ in pkgs.runCommand "pipelinec-compatibility-check" {
   from pathlib import Path
   import PY_TO_LOGIC, AUTO_PIPELINE, pypeline, pypeline_sim, pyrtl
 
-  sys.path[:0] = [str(Path.cwd() / 'examples'), str(Path.cwd() / 'tests')]
+  sys.path[:0] = [str(Path.cwd() / 'examples'), str(Path.cwd() / '../../projects/anana-i'), str(Path.cwd() / 'tests')]
   suite = unittest.defaultTestLoader.loadTestsFromNames([
       'test_clock_compiler', 'test_flash_demo_compiler',
       'test_vga_compiler', 'test_timing_snapshots',

@@ -11,13 +11,14 @@ from python_source_closure import ClosureError, render_nix_inputs
 WORKSPACE = Path(__file__).resolve().parents[2]
 
 
-def generate(workspace, target, *, external=(), check=False):
+def generate(workspace, target, *, external=(), check=False, import_roots=None):
     workspace = Path(workspace).resolve(strict=True)
     target = workspace / target
     if (target.resolve() != target or not target.is_file()
-            or not target.is_relative_to(workspace / 'nix/targets')
+            or not any(target.is_relative_to(workspace / directory)
+                       for directory in ('nix/targets', 'nix/machines'))
             or target.name != 'default.nix'):
-        raise ClosureError('target must be a regular default.nix under nix/targets')
+        raise ClosureError('target must be a regular default.nix under nix/targets or nix/machines')
     # Nix is lazy: this reads only the authored entry, even if _inputs.nix
     # is missing or stale. No flake evaluation, toolchain fetch or build.
     entry = subprocess.check_output([
@@ -25,7 +26,9 @@ def generate(workspace, target, *, external=(), check=False):
         '--offline', '--read-only', '--raw', '--file', str(target),
         'design.entry',
     ], cwd=workspace, text=True, timeout=30)
-    content = render_nix_inputs(workspace, entry, external=external).encode()
+    if import_roots is None:
+        import_roots = SHARED_IMPORT_ROOTS if target.relative_to(workspace).as_posix() in dict(GENERATED_TARGETS) else ()
+    content = render_nix_inputs(workspace, entry, external=external, import_roots=import_roots).encode()
     output = target.with_name('_inputs.nix')
     if output.is_symlink() or (output.exists() and not output.is_file()):
         raise ClosureError(f'not a regular generated file: {output}')
@@ -52,7 +55,9 @@ def generate(workspace, target, *, external=(), check=False):
 FLASH_EXTERNAL = ('pypeline', 'fractions', 'os', 're', 'pathlib')
 VGA_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math')
 PERIPHERAL_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math', 'os', 're', 'pathlib')
+SHARED_IMPORT_ROOTS = ('tools/fpgatool/examples', 'projects/anana-i')
 GENERATED_TARGETS = (
+    ('nix/machines/anana-core/default.nix', FLASH_EXTERNAL),
     ('nix/targets/tests/uart-text-capture/default.nix', PERIPHERAL_EXTERNAL + ('ram', 'fifo')),
     *((f'nix/targets/fpgatool/{name}/default.nix', PERIPHERAL_EXTERNAL)
       for name in ('mouse-demo', 'uart-echo')),
@@ -79,10 +84,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', type=Path, help='repository-relative path to a target default.nix')
     parser.add_argument('--external', action='append', default=[], help='import supplied by the pinned environment; repeat as needed')
+    parser.add_argument('--import-root', action='append', default=None,
+                        help='additional repository-relative import root; repeat as needed')
     parser.add_argument('--check', action='store_true', help='fail if generated inputs are missing or stale')
     args = parser.parse_args()
     try:
-        output = generate(WORKSPACE, args.target, external=args.external, check=args.check)
+        output = generate(WORKSPACE, args.target, external=args.external, check=args.check,
+                          import_roots=args.import_root)
     except (ClosureError, OSError, subprocess.SubprocessError) as exc:
         parser.exit(1, f'{exc}\n')
     print(output.relative_to(WORKSPACE))

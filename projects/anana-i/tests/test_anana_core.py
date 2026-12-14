@@ -1,8 +1,8 @@
 """Boot fault priority, mount completion, and complete display scan vectors."""
 import unittest
 import pypeline as p
-from hardware.anana_core import core_boot_policy
-from hardware.error_codes import QSPI_QUAD_DISABLED, FILESYSTEM_INVALID_HEADER
+from anana_i.core import core_boot_policy
+from anana_i.error_codes import QSPI_QUAD_DISABLED, FILESYSTEM_INVALID_HEADER
 
 
 class CoreBootTests(unittest.TestCase):

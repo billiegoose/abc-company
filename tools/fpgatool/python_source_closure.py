@@ -1,6 +1,6 @@
 """Discover static local Python imports without importing or executing source code.
 
-One explicit import root; external modules are supplied by the pinned environment.
+Explicit import roots; external modules are supplied by the pinned environment.
 This is a conservative static closure, not a general Python runtime resolver.
 Non-Python assets and dynamically selected modules need explicit declarations.
 """
@@ -16,9 +16,23 @@ class ClosureError(ValueError):
     pass
 
 
-def discover(root, entry, *, external=()):
-    """Return sorted POSIX file paths relative to the explicit import root."""
+def discover(root, entry, *, external=(), import_roots=(), workspace=None):
+    """Return source paths relative to workspace (or root for a local closure).
+
+    Additional import roots are explicit and must stay inside the workspace.
+    Ambiguous local modules fail instead of depending on sys.path ordering.
+    """
     root = Path(root).resolve(strict=True)
+    base = Path(workspace).resolve(strict=True) if workspace is not None else root
+    roots = [root]
+    for extra in import_roots:
+        path = Path(extra).absolute()
+        if path.resolve(strict=True) != path or not path.is_relative_to(base):
+            raise ClosureError(f'invalid or symlinked import root: {extra}')
+        roots.append(path)
+    roots = tuple(dict.fromkeys(roots))
+    if not root.is_relative_to(base):
+        raise ClosureError('import root must be inside the workspace')
     external = frozenset(external)
     seen = set()
     namespaces = set()
@@ -38,7 +52,7 @@ def discover(root, entry, *, external=()):
         path = Path(relative)
         if path.is_absolute() or not path.parts or any(p in ('.', '..') for p in path.parts):
             raise ClosureError(f'invalid source path: {relative}')
-        current = root
+        current = base
         for part in path.parts[:-1]:
             current /= part
             if kind(current) != 'directory':
@@ -48,9 +62,9 @@ def discover(root, entry, *, external=()):
             raise ClosureError(f'not a regular Python source: {current}')
         return current
 
-    def resolve(parts):
+    def resolve_in(import_root, parts):
         """Return (source files, is_package), or None for absent modules."""
-        current = root
+        current = import_root
         files = []
         for index, part in enumerate(parts):
             if not part.isidentifier():
@@ -68,10 +82,21 @@ def discover(root, entry, *, external=()):
                 return files + [module], False
             elif directory_kind == 'directory':
                 current = directory  # implicit namespace package
-                namespaces.add(current.relative_to(root).as_posix())
+                namespaces.add(current.relative_to(base).as_posix())
             else:
                 return None
         return files, True
+
+    def resolve(parts):
+        found = [value for import_root in roots
+                 if (value := resolve_in(import_root, parts)) is not None]
+        if len(found) > 1:
+            raise ClosureError(f'ambiguous import across roots: {".".join(parts)}')
+        return found[0] if found else None
+
+    def package_parts(path):
+        owner = max((r for r in roots if path.is_relative_to(r)), key=lambda r: len(r.parts))
+        return path.parent.relative_to(owner).parts
 
     def visit_import(parts, *, names=(), relative=False):
         found = resolve(parts)
@@ -91,20 +116,20 @@ def discover(root, entry, *, external=()):
                 if child is not None:
                     for path in child[0]:
                         visit(path)
-                elif not files or files[-1].parent.relative_to(root).parts != parts or files[-1].name != '__init__.py':
+                elif not files or package_parts(files[-1]) != parts or files[-1].name != '__init__.py':
                     # A namespace package cannot define attributes itself.
                     raise ClosureError(f'unresolved namespace import: {".".join(parts + (name,))}')
                 # Regular packages may export ordinary attributes from __init__.
 
     def visit(path):
-        relative = path.relative_to(root).as_posix()
+        relative = path.relative_to(base).as_posix()
         if relative in seen:
             return
         checked_file(relative)
         seen.add(relative)
         with tokenize.open(path) as source:
             tree = ast.parse(source.read(), filename=relative)
-        package = path.parent.relative_to(root).parts
+        package = package_parts(path)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -122,7 +147,7 @@ def discover(root, entry, *, external=()):
             ):
                 raise ClosureError(f'dynamic import requires explicit review: {relative}:{node.lineno}')
 
-    path = checked_file(entry)
+    path = checked_file((root.relative_to(base) / entry).as_posix())
     if path.parent != root:
         raise ClosureError('entry must be a script directly under the import root')
     visit(path)
@@ -135,8 +160,8 @@ def discover(root, entry, *, external=()):
     return sorted(seen)
 
 
-def render_nix_inputs(workspace, entry, *, external=()):
-    """Render a deterministic Nix list of repository-relative source paths."""
+def source_paths(workspace, entry, *, external=(), import_roots=()):
+    """Resolve a repository entry and explicit repository-relative import roots."""
     workspace = Path(workspace).resolve(strict=True)
     entry = Path(entry)
     if entry.is_absolute() or '..' in entry.parts or not entry.parts:
@@ -144,10 +169,19 @@ def render_nix_inputs(workspace, entry, *, external=()):
     root = workspace / entry.parent
     if root.resolve() != root:
         raise ClosureError(f'symlink in import root: {root}')
-    files = discover(root, entry.name, external=external)
-    paths = [(entry.parent / name).as_posix() for name in files]
+    for path in map(Path, import_roots):
+        if path.is_absolute() or '..' in path.parts:
+            raise ClosureError(f'invalid repository-relative import root: {path}')
+    paths = discover(root, entry.name, external=external, workspace=workspace,
+                     import_roots=[workspace / path for path in import_roots])
     if not all(re.fullmatch(r'[A-Za-z0-9_./-]+', name) for name in paths):
         raise ClosureError('Nix inputs require simple repository-relative paths')
+    return paths
+
+
+def render_nix_inputs(workspace, entry, *, external=(), import_roots=()):
+    """Render a deterministic Nix list of repository-relative source paths."""
+    paths = source_paths(workspace, entry, external=external, import_roots=import_roots)
     return ('# Generated by tools/fpgatool/generate_inputs.py; do not edit.\n[\n'
             + ''.join('  ' + json.dumps(name) + '\n' for name in paths) + ']\n')
 
@@ -157,14 +191,15 @@ def main():
     parser.add_argument('root', type=Path)
     parser.add_argument('entry')
     parser.add_argument('--external', action='append', default=[])
+    parser.add_argument('--import-root', action='append', default=[],
+                        help='additional repository-relative import root (requires --nix-design)')
     parser.add_argument('--nix-design', action='store_true',
                         help='emit a Nix design declaration; root must be repository-relative')
     args = parser.parse_args()
-    files = discover(args.root, args.entry, external=args.external)
     if args.nix_design:
         prefix = args.root.as_posix()
-        paths = [(args.root / name).as_posix() for name in files]
         entry = (args.root / args.entry).as_posix()
+        paths = source_paths(Path.cwd(), entry, external=args.external, import_roots=args.import_root)
         if (args.root.is_absolute() or '..' in args.root.parts
                 or not all(re.fullmatch(r'[A-Za-z0-9_./-]+', name)
                            for name in [prefix, entry, *paths])):
@@ -175,6 +210,9 @@ def main():
             print('    ' + json.dumps(name))
         print('  ];\n}')
     else:
+        if args.import_root:
+            parser.error('--import-root requires --nix-design')
+        files = discover(args.root, args.entry, external=args.external)
         print(json.dumps(files, indent=2))
 
 

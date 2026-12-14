@@ -9,7 +9,7 @@ bytes have no backpressure, matching qspi_burst's one byte per 20 clocks.
 from pypeline import *
 from hardware import QSPI
 from hardware.qspi_burst import read_burst
-from hardware.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
+from anana_i.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
     FILESYSTEM_INVALID_HEADER, FILESYSTEM_FILE_NOT_FOUND,
     FILESYSTEM_READ_OUT_OF_RANGE, FILESYSTEM_READ_FAILED)
 

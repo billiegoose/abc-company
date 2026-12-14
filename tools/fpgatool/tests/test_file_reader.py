@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pypeline as p
 from hardware import mini_filesystem as fs
 from hardware import QSPI
-from hardware.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
+from anana_i.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
     FILESYSTEM_INVALID_HEADER, FILESYSTEM_FILE_NOT_FOUND,
     FILESYSTEM_READ_OUT_OF_RANGE)
 from hardware.qspi_burst import read_burst, qspi_burst_t
@@ -289,7 +289,7 @@ class FileReaderTests(unittest.TestCase):
                     self.fail('mount did not reject the volume')
 
     def test_core_boot_fault_classifies_qe_before_filesystem(self):
-        from hardware.anana_core import make_anana_core
+        from anana_i.core import make_anana_core
         cases = ((False, False, False, QSPI_QUAD_DISABLED),
                  (False, False, True, QSPI_QUAD_DISABLED),
                  (True, True, False, QSPI_STARTUP_FAILED),
@@ -321,7 +321,7 @@ class FileReaderTests(unittest.TestCase):
                 self.assertEqual(set(self.startup_policies), {1})
 
     def test_core_mount_then_named_read_uses_one_owner(self):
-        from hardware.anana_core import make_anana_core
+        from anana_i.core import make_anana_core
         self.entry(2, 'app.bin', b'CORE')
         core = make_anana_core(('app.bin',))
         def tick(open_request=0, read_request=0, selection=0):

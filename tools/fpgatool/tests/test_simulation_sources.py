@@ -9,9 +9,20 @@ from unittest.mock import patch
 
 import fpgatool as tool
 from simulation.nix import elaborate
+from simulation.nix import source_files
 
 
 class SimulationSourceTests(unittest.TestCase):
+    def test_declared_project_library_is_selected_without_build_outputs(self):
+        library = self.workspace/'projects/anana-i/anana_i'
+        library.mkdir(parents=True)
+        (library/'error_codes.py').write_text('NO_FAULT = 0\n')
+        (library/'build').mkdir()
+        (library/'build/generated.py').write_text('must not select\n')
+        selected = source_files(self.entry, self.root/'examples', shared_roots=(library,))
+        self.assertIn(library/'error_codes.py', selected)
+        self.assertNotIn(library/'build/generated.py', selected)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

@@ -10,7 +10,7 @@ from hardware.fault_reporter import fault_reporter, fault_display_t
 from hardware.mini_filesystem import make_filesystem_reader, file_bank_read_t
 from hardware.QSPI import qspi_flash_byte_io_t
 
-from hardware.error_codes import NO_FAULT
+from anana_i.error_codes import NO_FAULT
 
 
 @struct

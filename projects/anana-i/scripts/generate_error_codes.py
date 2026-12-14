@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parent / 'examples' / 'hardware'
+ROOT = Path(__file__).resolve().parents[1] / 'anana_i'
 TABLE = ROOT / 'error_codes.tsv'
 OUTPUT = ROOT / 'error_codes.py'
 

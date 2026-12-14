@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from python_source_closure import ClosureError, discover, render_nix_inputs
+from python_source_closure import ClosureError, discover, render_nix_inputs, source_paths
 from generate_inputs import generate
 from unittest.mock import patch
 
@@ -121,6 +121,48 @@ class PythonSourceClosure(unittest.TestCase):
             self.assertEqual(output.read_bytes(), original)
             generate(self.root, target)
             self.assertIn(b'design/missing.py', output.read_bytes())
+
+    def test_explicit_shared_import_roots_and_relative_imports(self):
+        self.put('project/entry.py', 'from machine.core import run\n')
+        self.put('project/machine/__init__.py')
+        self.put('project/machine/core.py', 'from hardware.driver import run\n')
+        self.put('library/hardware/__init__.py')
+        self.put('library/hardware/driver.py', 'from . import protocol\nfrom machine import constants\nrun = 1\n')
+        self.put('library/hardware/protocol.py')
+        self.put('project/machine/constants.py', 'value = 1\n')
+        self.put('library/unused.py', 'not valid Python !!!')
+        expected = ['library/hardware/__init__.py', 'library/hardware/driver.py',
+                    'library/hardware/protocol.py', 'project/entry.py',
+                    'project/machine/__init__.py', 'project/machine/constants.py',
+                    'project/machine/core.py']
+        self.assertEqual(source_paths(self.root, 'project/entry.py', import_roots=('library',)), expected)
+        with self.assertRaisesRegex(ClosureError, 'unresolved import'):
+            source_paths(self.root, 'project/entry.py')
+        rendered = render_nix_inputs(self.root, 'project/entry.py', import_roots=('library',))
+        self.assertNotIn('../', rendered)
+        self.assertIn('"library/hardware/driver.py"', rendered)
+
+    def test_shared_roots_reject_ambiguity_symlinks_and_escape(self):
+        self.put('project/entry.py', 'import duplicate\n')
+        self.put('project/duplicate.py')
+        self.put('library/duplicate.py')
+        with self.assertRaisesRegex(ClosureError, 'ambiguous import'):
+            source_paths(self.root, 'project/entry.py', import_roots=('library',))
+        (self.root/'alias').symlink_to(self.root/'library', target_is_directory=True)
+        with self.assertRaisesRegex(ClosureError, 'symlinked import root'):
+            source_paths(self.root, 'project/entry.py', import_roots=('alias',))
+        with self.assertRaisesRegex(ClosureError, 'invalid repository-relative import root'):
+            source_paths(self.root, 'project/entry.py', import_roots=('../library',))
+
+    def test_machine_recipe_inputs_use_the_same_generator(self):
+        target = self.put('nix/machines/demo/default.nix')
+        self.put('project/entry.py', 'import shared\n')
+        self.put('library/shared.py')
+        with patch('generate_inputs.subprocess.check_output', return_value='project/entry.py'):
+            output = generate(self.root, target, import_roots=('library',))
+            self.assertEqual(output.name, '_inputs.nix')
+            self.assertIn('"library/shared.py"', output.read_text())
+            self.assertEqual(generate(self.root, target, import_roots=('library',), check=True), output)
 
     def test_dynamic_and_relative_imports_rejected(self):
         for text in ('__import__("local")', 'import importlib\nimportlib.import_module("local")', 'from . import local'):

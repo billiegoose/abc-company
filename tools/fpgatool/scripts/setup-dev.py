@@ -16,7 +16,7 @@ def setup():
     pipelinec = fpgatool.ensure_pipelinec()
     runtime = fpgatool.prepare_native_runtime(pipelinec)
     paths = (runtime, pipelinec / 'src', pipelinec / 'include' / 'pypeline',
-             ROOT / 'examples', ROOT)
+             ROOT / 'examples', ROOT.parent.parent / 'projects/anana-i', ROOT)
     destination = Path(sysconfig.get_path('purelib')) / 'fpgatool-dev.pth'
     # .pth paths also work for direct Python invocations and IDE interpreters.
     destination.write_text(''.join(f'{path}\n' for path in paths))
