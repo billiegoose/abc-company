@@ -1,0 +1,57 @@
+target: "development/anana-core"
+commit: "78a31ff1c77fab93c9b7fdfe721dc9c9417c1cdc"
+nix_input_hash: "hppjzy6zl4hpgmhwny2w7v9gz2lrdlcx"
+bitstream_sha256: "e7d64390931880ef576c5aedcb93ff5fc01aa737e86c42a5fb73d3eec3cc3df2"
+date: "2026-12-14"
+
+physical:
+  "qe-disabled-0101": true
+  "qe-enabled-blank-display": true
+  "full-flash-unchanged": true
+  "original-registers-restored": true
+  "anana-left-in-sram": true
+  "cold-power-qe-persistence": null
+
+evidence: |
+  Scope: supervised development-recipe qualification on Basys 3; no production target registration.
+  The bitstream was built from frozen dirty source /nix/store/rsa4cwva3k7359r6apy6qr22cg0jcnhw-source.
+  All 17 source/constraint files in its elaboration receipt were rehashed against the implementation commit above; they matched.
+  Pack derivation: /nix/store/hppjzy6zl4hpgmhwny2w7v9gz2lrdlcx-fpga-anana-core-bitstream.drv.
+  Bitstream size: 2192113 bytes. Same exact artifact used for both fault-policy cases and final SRAM load.
+  Operator authorized FPGA configuration, QE writes and the board camera, and selected ANANA in SRAM for cleanup.
+  The maintained host client verified the native Codex thread and obtained the production lab-broker board lease.
+  FPGA IDCODE 0x0362d093; part xc7a35tcpg236-1; FTDI serial 210183735787; flash JEDEC 010215.
+  Pinned SOJ v2 bridge gzip SHA-256: 7fa2a5bb9445990939fbf4d84421f5c30f9e6e8f79737206cde309bd3efa0040. USER4 version 02.00 verified.
+  Uncompressed bridge SHA-256: edc0c84bbb5a76d7a9ec56f08e45b41264e47f20674235e7af389949be5f8881.
+  QE provisioning transport SHA-256: ec6ffd9fb7f96454d61d8d2a4225613c7530229440c2d3fc09d842e821b9bde2.
+  Initial SR/CR: 00/02. Two independent 4194304-byte array readbacks matched exactly; MFS1 header at 0x240000 was valid.
+  Original array SHA-256: 49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b.
+  Stimulus 1: external WRR preserved SR=00 and changed CR 02->00; verified readback 00/00.
+  ANANA SRAM load acknowledged isc_done=1, done=1. Assistant inspected board-camera capture: 0101.
+  Operator response, verbatim: "Confirmed: 0101".
+  Stimulus 2: reload independent bridge; registers still 00/00 after the disabled-QE ANANA run; full array matched original.
+  External WRR preserved SR=00 and changed CR 00->02; verified readback 00/02.
+  Same ANANA SRAM load acknowledged isc_done=1, done=1. Assistant inspected board-camera capture: all digits dark.
+  Operator response, verbatim: "Confirmed: display stays blank".
+  Final audit: fourth complete array readback matched original exactly; SR/CR 00/02 matched the saved original.
+  Restoration helper required no additional WRR because QE was already back to its original enabled value.
+  Same ANANA artifact loaded into SRAM with DONE acknowledged; assistant inspected final camera capture: display dark.
+  Broker check-in acknowledged; status checked_out=False, queued=False, operation_unresolved=False, operation_overdue=False.
+  No array program or erase commands or configuration-flash writes were issued. Only QE was changed persistently during the test.
+  Cold-power persistence and invalid-filesystem physical behavior were not tested; no internal boot-ready measurement was made.
+  Still images establish visible codes only. The operator blank-display observation is not an instrumented temporal measurement.
+  Thread: https://app.t3.codes/threads/a04b34df-91f8-4044-8cca-ed382e1b1441/b8daa77a-3842-4c51-856c-9d52e4932552
+  Local evidence directory: tools/fpgatool/build/physical-qualification/basys3/anana_core_20261214_0339/.
+  Preserve original flash backups and qualification evidence; ordinary Nix build artifacts remain disposable caches.
+  step.py SHA-256: 19b959b7c31f6eedc11d09605652d6fc90202eae0cb981f393b3ce19fd8df960.
+  plan.json SHA-256: 8db2fe412dd504544f460a7c6f19a39d14050df418546b471e71913b5366f8a0.
+  backup-result.json SHA-256: 8d4432169e218287ab5c107eb630e93111bf42c3dd2f4f9c76cac39d2181c948.
+  qe-off-result.json SHA-256: 824d54b8d0f459a633f4716a87d33833420c606fee02ef77b07f6c96f43d08b6.
+  qe-off-observation.json SHA-256: 140c36676315b9e6a3fba2925d6597863e38131a40624531a12c04591468be96.
+  qe-off-board.jpg SHA-256: f8348e2db6d4a3bd659f0156d0c4e437dca4f154b95c9fe55d07af455f9dd773.
+  qe-on-result.json SHA-256: 7b7821c1d5825fc5d9fa052a5c6ce2882e4425ba188ea514181f4c7b5cb77fae.
+  qe-on-observation.json SHA-256: e1904d748c3a63ea84fa554ee7400f640c841677cf234effc4021a3b9722158f.
+  qe-on-board.jpg SHA-256: b88af59424f8259993a0c35d3d4f4bfb428b8ddc52354b7a1e974ef02925ec65.
+  restore-result.json SHA-256: 0d470818e3572d82afcf20f1b74dc633ce11ac6169b6639d04ea264426c57536.
+  restoration-observation.json SHA-256: 267ea1d29455ee41055d34120de76355683775650bdd595c3f34b51dff43413b.
+  restored-board.jpg SHA-256: b086d21f80487843df5f6e2377de56f202b3799db2ab009658d1b81a20208b91.
