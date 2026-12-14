@@ -24,7 +24,10 @@ let
     ABC = "9086011f290c7b074d6b4fa735c8ff3b41e7812fa7ea24d0decba5ebec2eca54";
   };
   machineHashes = builtins.mapAttrs (_: plan: hash (plan // { backend = "vivado"; })) plans;
-  decoderLockSha256 = builtins.hashFile "sha256" ../../tools/fpgatool/toolchain/flake.lock;
+  # Provenance of the retained experiment, not the current production compiler.
+  # Actual replay separately requires this original lock; upgrading shared
+  # builds must neither rewrite the old manifests nor requalify their evidence.
+  decoderLockSha256 = "daa9d4e8f602c760ba509015f7122fc2af1d6643775109c1ce2e22ba79c0eeeb";
   common = {
     schema = 1;
     strategy = "strict-additive-v1";

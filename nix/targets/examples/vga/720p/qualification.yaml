@@ -1,13 +1,13 @@
 target: "examples/vga-720p-bars"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "vhja86lgiynbqs1c160b5s82rh2bskqn"
-bitstream_sha256: "ddfceb434994599ab6fd98345c0e05f136acb08e5f4acc18b7f1e5a99496b156"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "d1vy4ir3gfr0d6dlc9g83xflyim7acpz"
+bitstream_sha256: "df6527769784b393e34a88e1be9ed9de07e65672eb47b23f4b13e83b4f1ec523"
+date: "2026-12-14"
 
 physical:
   "monitor-pattern": true
 
 evidence: |
   monitor-pattern:
-  Assistant: Monitor reports 1280x720 approximately 60 Hz; all seven color bars in correct order; all corner markers, edge-center ticks and centered X visible; no cropping, distortion, flickering or loss of sync.
-  Billie: yup
+  Assistant: Stable 1280x720 at about 60 Hz, all seven bars, four corner markers, edge-center ticks and centered X; no cropping, distortion, flicker or sync loss.
+  Operator: Pass: all observations match

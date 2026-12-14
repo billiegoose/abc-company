@@ -1,8 +1,8 @@
 target: "fpgatool/kitchen-sink-composed"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "aj1qk2b5rl3mqf1z86jiw8hfydxd92wd"
-bitstream_sha256: "18ea3590a4816aa9d460efdbdcae82a943ff51daa2be49d6711fd6d758c23fed"
-date: "2026-12-12"
+commit: "8a37f78cb445b109490bfde172410b5a466a633f"
+nix_input_hash: "qlfpyzhygknxfjb4905mha42g96qikv4"
+bitstream_sha256: "ef68ae7bf3cb28f536b979291c43a93960da40ca7176cd3a3d28a6d0c7e24fe9"
+date: "2026-12-14"
 
 physical:
   "controls": true
@@ -11,12 +11,17 @@ physical:
 
 evidence: |
   controls:
-  Assistant: All 16 switches individually invert corresponding LED and two display segments; left/right change direction; up/down double/halve speed; center pauses and release resumes.
-  Billie: indeed they do
+  Assistant: Kitchen-sink controls (ef68ae7b…): with all switches off, one LED and segment move; each of SW0–SW15 inverts its LED and two segment positions; left/right choose opposite directions, up/down approximately double/halve speed, and center pauses while held then resumes on release?
+  Operator: Pass: all controls match
 
   echo-bytes:
   {"assertion": "uart-echo", "baud": 115200, "format": "8-N-1", "received_hex": "414e414e4121", "sent_hex": "414e414e4121"}
 
   video-and-mouse:
-  Assistant: Stable 1080p color bars and geometry markers; cursor moves correctly to all screen boundaries; all three mouse buttons independently change cursor color; operating board controls does not disrupt video.
-  Billie: indeed they do
+  Assistant: Kitchen-sink video/mouse: stable 1080p bars and geometry markers; cursor moves coherently on both axes to all edges; left, middle and right buttons change its color; exercising board controls does not disrupt video?
+  Operator: Pass: video and mouse match
+  Session closeout: after both approved flash-write cycles, restored this exact
+  kitchen-sink bitstream at 2026-12-14T19:44:12.125559+00:00.
+  SHA-256 rechecked; FPGA reported isc_done 1 and done 1.
+  Restoration transcript SHA-256: 4ae8f2dd5983f8b486a712db83303ec30a1f99ec2a703cb749513c075378efdc.
+  Board checkout released; no unresolved broker operation.

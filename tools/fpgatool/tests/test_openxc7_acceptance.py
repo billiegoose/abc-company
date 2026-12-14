@@ -54,6 +54,46 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(self.check()['hold'], 'passed-modeled-paths')
         self.assertEqual(a.clock_aliases(self.top, 'clk_100p0'), {'clk_100p0', 'intermediate', self.name})
 
+    def test_router2_completion_and_existing_timing_gates(self):
+        prefix = ('Info: Running router2...\n'
+                  'Info:     iter=1 wires=1130 overused=8 overuse=8 archfail=NA\n'
+                  'Info:     iter=3 wires=1138 overused=0 overuse=0 archfail=0\n'
+                  'Info: Checksum: 0xbdc0b961\nInfo: Router2 time 1.89s\n')
+        original = self.log.replace('Info: Routing complete.\n', prefix)
+        for counts in ('', 'resources=7 overused=0 overuse=0 ', 'tmgfail=0 ',
+                       'resources=7 overused=0 overuse=0 tmgfail=0 '):
+            with self.subTest(counts=counts):
+                self.log = original.replace('overuse=0 archfail=0', 'overuse=0 ' + counts + 'archfail=0')
+                self.assertEqual(self.check()['hold'], 'passed-modeled-paths')
+        self.log = original + 'Info: Hold/min time violation\n'
+        with self.assertRaises(a.TimingError):
+            self.check()
+        self.log = original.replace('125.00 MHz', '124.00 MHz')
+        with self.assertRaisesRegex(a.TimingError, 'report disagree'):
+            self.check()
+
+    def test_router2_incomplete_or_illegal_transcripts_fail(self):
+        prefix = ('Info: Running router2...\n'
+                  'Info:     iter=3 wires=1138 overused=0 overuse=0 archfail=0\n'
+                  'Info: Checksum: 0xbdc0b961\nInfo: Router2 time 1.89s\n')
+        original = self.log.replace('Info: Routing complete.\n', prefix)
+        for old, new in [('Info: Running router2...\n', ''),
+                         ('Info: Checksum: 0xbdc0b961\n', ''),
+                         ('overused=0', 'overused=1'), ('overuse=0', 'overuse=1'),
+                         ('archfail=0', 'archfail=NA'), ('archfail=0', 'tmgfail=1 archfail=0'),
+                         ('archfail=0', 'resources=2 overused=1 overuse=1 archfail=0'),
+                         ('archfail=0', 'unexpected=0 archfail=0'),
+                         ('time 1.89s', 'time nans'),
+                         ('Info: Program finished normally.\n', ''),
+                         ('Info: Router2 time 1.89s\n', 'Info: Router2 time 1.89s\n' * 2)]:
+            with self.subTest(old=old, new=new):
+                self.log = original.replace(old, new)
+                with self.assertRaises(a.TimingError):
+                    self.check()
+        self.log = 'Info: Routing complete.\n' + original
+        with self.assertRaises(a.TimingError):
+            self.check()
+
     def test_wrong_or_ambiguous_clock(self):
         clock = self.report['fmax'].pop(self.name)
         self.report['fmax']['unrelated'] = clock

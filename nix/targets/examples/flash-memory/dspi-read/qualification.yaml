@@ -1,8 +1,8 @@
 target: "examples/flash-dspi-read"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "q3w93l8n4wcqy546zwmxcr4isxaxgk70"
-bitstream_sha256: "98a77d0c95832e96ea6ab34b1fb71b17242248741a43fd061db2db5f502c5b60"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "y3yzsa9r8yivz1djqpkbs8az6zmikgsb"
+bitstream_sha256: "e95ecfed2d44d7b173996ff8f32ba79f12e56388682100f026ef3799932177b7"
+date: "2026-12-14"
 
 physical:
   "known-text": true

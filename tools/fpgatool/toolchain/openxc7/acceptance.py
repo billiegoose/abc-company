@@ -263,13 +263,41 @@ def check_routed_port(routed, cell_name, port, bit, *, driver):
         raise TimingError(f'Detailed timing routed {role} port is missing, disconnected or has wrong direction: {cell_name}.{port}')
 
 
+def final_route_analysis(log):
+    """Locate final timing after the pinned router's legal-route checks."""
+    legacy = 'Info: Routing complete.'
+    router2 = 'Info: Router2 time '
+    if log.count(legacy) + log.count(router2) != 1:
+        raise TimingError('Missing or ambiguous completed routing transcript')
+    if legacy in log:
+        if 'Info: Running router2...' in log:
+            raise TimingError('Ambiguous router completion transcript')
+        return log.split(legacy, 1)[1]
+    # Router2 logs its checksum and elapsed time only after checkRoutedDesign.
+    # Also require the final negotiation iteration to have no remaining wire,
+    # shared-resource, timing-ripup or architecture binding failures.
+    completion = re.search(r'(?m)^Info: Checksum: 0x[0-9a-f]{8}\n'
+                           r'Info: Router2 time [0-9]+\.[0-9]{2}s\n', log)
+    start = 'Info: Running router2...\n'
+    if completion is None or log.count(start) != 1 or log.index(start) >= completion.start():
+        raise TimingError('Incomplete Router2 legal-route transcript')
+    iterations = [line for line in log[log.index(start):completion.start()].splitlines()
+                  if re.match(r'^Info:\s+iter=', line)]
+    final = re.fullmatch(r'Info: +iter=[0-9]+ wires=[0-9]+ overused=0 overuse=0'
+                         r'(?: resources=[0-9]+ overused=0 overuse=0)?'
+                         r'(?: tmgfail=0)? archfail=0', iterations[-1] if iterations else '')
+    if final is None:
+        raise TimingError('Router2 final iteration is missing or not legal')
+    return log[completion.end():]
+
+
 def check_route(report, log, routed, *, clock_free=False):
     """Require the completed pinned final analysis, not a placement estimate."""
     if not isinstance(report, dict) or not isinstance(report.get('fmax'), dict):
         raise TimingError('Missing routed fmax clock report')
-    if log.count('Info: Routing complete.') != 1 or log.count('Info: Program finished normally.') != 1:
+    if log.count('Info: Program finished normally.') != 1:
         raise TimingError('Missing or ambiguous completed routing transcript')
-    final = log.split('Info: Routing complete.', 1)[1]
+    final = final_route_analysis(log)
     if not final.rstrip().endswith('Info: Program finished normally.'):
         raise TimingError('Incomplete final routing transcript')
     if re.search(r'(?im)^\s*(?:ERROR|Fatal):', log) or re.search(r'(?im)^.*(?:unrouted|failed to route)\b', final):
