@@ -78,6 +78,16 @@ class StrategyTests(unittest.TestCase):
 
 
 class FullAdmissionTests(unittest.TestCase):
+    def test_changed_shared_decoder_cannot_relabel_historical_replay(self):
+        import replay_strategy as strategy
+        import replay_warm as warm
+        with patch.object(strategy, 'digest', return_value='changed'), patch.object(strategy, 'evaluate') as evaluate:
+            with self.assertRaisesRegex(ValueError, 'original decoder lock'):
+                strategy.pinned_decoder(Path('/unused'))
+            with self.assertRaisesRegex(ValueError, 'original decoder lock'):
+                warm.warm_audit(Path('/unused'), 'owner', 1)
+            evaluate.assert_not_called()
+
     def test_exact_fresh_result_required(self):
         reviewed = {'strict_software_admission': 'passed', 'configuration': {'database_files_sha256': {'db': 'expected'}, 'transitions': {'AB': {'protected_changes': []}}}}
         validate_full_admission(copy.deepcopy(reviewed), reviewed)
@@ -130,7 +140,7 @@ class EvaluationTests(unittest.TestCase):
         def reject(*_):
             events.append('evaluate')
             raise ValueError('probe stops at evaluation')
-        with patch.object(nix_execution, 'Admission', return_value=admission), patch('storage_policy.require_no_unresolved_nix'), patch.object(warm, 'evaluate', side_effect=reject) as evaluate:
+        with patch('replay_strategy.require_historical_decoder'), patch.object(nix_execution, 'Admission', return_value=admission), patch('storage_policy.require_no_unresolved_nix'), patch.object(warm, 'evaluate', side_effect=reject) as evaluate:
             admission.begin.side_effect = ValueError('admission denied')
             with self.assertRaisesRegex(ValueError, 'admission denied'):
                 warm.warm_audit(Path('/unused'), 'owner', 1)

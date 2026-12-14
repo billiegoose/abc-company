@@ -60,6 +60,13 @@ connectivity, clock coverage and resource limits remain mandatory. Incomplete,
 ambiguous and nonlegal Router2 transcripts are covered by rejection tests.
 No implementation setting or acceptance threshold was relaxed.
 
+The historical strict-additive manifests keep their original decoder-lock hash
+as provenance, independently of the current production pin. Actual direct and
+warm replay still require that exact original lock and reject the upgraded
+shared decoder before running an audit. Replay of that experiment belongs at
+its original source revision; its original evidence and rejection gates are
+unchanged. No second toolchain installation or new experiment was introduced.
+
 ## Validation
 
 Validation is in progress. The 21-target registry check passes. Software,
