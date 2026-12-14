@@ -6,6 +6,9 @@ from unittest.mock import patch
 import pypeline as p
 from hardware import mini_filesystem as fs
 from hardware import QSPI
+from hardware.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
+    FILESYSTEM_INVALID_HEADER, FILESYSTEM_FILE_NOT_FOUND,
+    FILESYSTEM_READ_OUT_OF_RANGE)
 from hardware.qspi_burst import read_burst, qspi_burst_t
 from programming.mini_filesystem import content_id, encode_entry, HEADER_MAGIC
 
@@ -21,6 +24,12 @@ def pins(**overrides):
 
 class FileReaderWireTests(unittest.TestCase):
     def test_startup_adapter_uses_single_spi_and_preserves_configuration(self):
+        self.check_startup_policy(False)
+
+    def test_anana_startup_verifies_qe_without_register_writes(self):
+        self.check_startup_policy(True)
+
+    def check_startup_policy(self, verify_only):
         import inspect
         timers = dict(_BYTE_POWERUP_CYCLES=4, _HALF_PERIOD_CYCLES=2,
                       _STARTUP_PRIME_CYCLES=2, _BYTE_NORMAL_CS_HIGH_CYCLES=2,
@@ -36,7 +45,7 @@ class FileReaderWireTests(unittest.TestCase):
                     bits = raw = command = 0
                     transactions = []
                     for _ in range(5000):
-                        bus = p.sim_call(fs.initialize_quad, dq, 0)
+                        bus = p.sim_call(fs.verify_quad if verify_only else fs.initialize_quad, dq, 0)
                         self.assertEqual(tuple(map(int, (bus.dq0_t, bus.dq1_t, bus.dq2_t, bus.dq3_t))),
                                          (0, 1, 0, 0))
                         self.assertEqual((int(bus.dq2), int(bus.dq3)), (1, 1))
@@ -57,11 +66,15 @@ class FileReaderWireTests(unittest.TestCase):
                                 self.assertEqual((raw >> 8) & 255, status)
                                 config = raw & 255
                         if bus.ready:
-                            self.assertTrue(bus.quad_enabled)
-                            self.assertFalse(bus.error)
-                            self.assertEqual(config, 0x82)
+                            disabled = verify_only and initial_config == 0x80
+                            self.assertEqual(bool(bus.quad_enabled), not disabled)
+                            self.assertEqual(bool(bus.error), disabled)
+                            self.assertEqual(config, initial_config if verify_only else 0x82)
                             writes = [item for item in transactions if item[0] == 0x01]
-                            self.assertEqual(len(writes), int(initial_config == 0x80))
+                            self.assertEqual(len(writes), int(not verify_only and initial_config == 0x80))
+                            if verify_only:
+                                self.assertIn(0x35, [item[0] for item in transactions])
+                                self.assertFalse(any(item[0] in (0x01, 0x06, 0x02, 0x32, 0xd8, 0xc7) for item in transactions))
                             break
                         previous_clock, previous_cs = int(bus.cclk), int(bus.cs_n)
                     else:
@@ -154,12 +167,15 @@ class FileReaderTests(unittest.TestCase):
         self.requests = []
         self.initializations = 0
         self.quad_enabled = True
+        self.startup_error = False
+        self.startup_policies = []
         owner = self
 
         class Init:
             def __call__(self, *args):
                 owner.initializations += 1
-                return pins(quad_enabled=int(owner.quad_enabled))
+                owner.startup_policies.append(int(args[5]) if len(args) > 5 else 0)
+                return pins(quad_enabled=int(owner.quad_enabled), error=int(owner.startup_error))
 
         class Burst:
             def __init__(self):
@@ -239,6 +255,128 @@ class FileReaderTests(unittest.TestCase):
             if out.done or out.error:
                 return bytes(data), out
         self.fail('file read timed out')
+
+    def test_mount_needs_no_named_file_and_reads_only_the_header(self):
+        mount = fs.make_filesystem_mount()
+        p.sim_call(mount, 0, 1)
+        for _ in range(1000):
+            out = p.sim_call(mount, 0, 0)
+            if out.done:
+                self.assertFalse(out.error)
+                self.assertFalse(out.opened)
+                self.assertEqual(self.requests, [(fs.INDEX_START, fs.INDEX_HEADER_BYTES)])
+                break
+        else:
+            self.fail('mount did not complete')
+
+    def test_mount_rejects_bad_header_and_qe_failure(self):
+        for bad_header, quad_enabled in ((True, True), (False, False)):
+            with self.subTest(bad_header=bad_header, quad_enabled=quad_enabled):
+                p.sim_reset()
+                self.requests.clear()
+                self.memory[fs.INDEX_START] = 0 if bad_header else HEADER_MAGIC[0]
+                self.quad_enabled = quad_enabled
+                mount = fs.make_filesystem_mount()
+                p.sim_call(mount, 0, 1)
+                for _ in range(1000):
+                    out = p.sim_call(mount, 0, 0)
+                    self.assertFalse(out.done)
+                    if out.error:
+                        self.assertFalse(out.opened)
+                        self.assertEqual(self.requests, [(fs.INDEX_START, fs.INDEX_HEADER_BYTES)] if bad_header else [])
+                        break
+                else:
+                    self.fail('mount did not reject the volume')
+
+    def test_core_boot_fault_classifies_qe_before_filesystem(self):
+        from hardware.anana_core import make_anana_core
+        cases = ((False, False, False, QSPI_QUAD_DISABLED),
+                 (False, False, True, QSPI_QUAD_DISABLED),
+                 (True, True, False, QSPI_STARTUP_FAILED),
+                 (True, False, True, FILESYSTEM_INVALID_HEADER))
+        for qe, startup_error, bad_header, expected in cases:
+            with self.subTest(qe=qe, startup_error=startup_error, bad_header=bad_header):
+                p.sim_reset()
+                self.requests.clear()
+                self.startup_policies.clear()
+                self.quad_enabled = qe
+                self.startup_error = startup_error
+                self.memory[fs.INDEX_START] = 0 if bad_header else HEADER_MAGIC[0]
+                core = make_anana_core(('app.bin',))
+                for _ in range(1000):
+                    # Premature app commands and faults cannot obscure boot failure.
+                    out = p.sim_call(core, 0, 1, 0x0301, 1, 0, 0, 0, 1)
+                    self.assertFalse(out.ready or out.command_ready)
+                    if out.failed:
+                        self.assertEqual(int(out.boot_fault), expected)
+                        break
+                else:
+                    self.fail('core did not report boot fault')
+                for _ in range(8):
+                    out = p.sim_call(core, 0, 0, 0, 1, 0, 0, 0, 1)
+                    self.assertTrue(out.failed)
+                    self.assertEqual(int(out.boot_fault), expected)
+                self.assertEqual(self.requests, [(fs.INDEX_START, fs.INDEX_HEADER_BYTES)] if qe and not startup_error else [])
+                self.assertTrue(self.startup_policies)
+                self.assertEqual(set(self.startup_policies), {1})
+
+    def test_core_mount_then_named_read_uses_one_owner(self):
+        from hardware.anana_core import make_anana_core
+        self.entry(2, 'app.bin', b'CORE')
+        core = make_anana_core(('app.bin',))
+        def tick(open_request=0, read_request=0, selection=0):
+            return p.sim_call(core, 0, 0, 0, open_request, read_request, selection, 0, 4)
+        for _ in range(1000):
+            out = tick()
+            self.assertFalse(out.failed)
+            if out.command_ready:
+                self.assertTrue(out.ready)
+                break
+        else:
+            self.fail('core never mounted')
+        self.assertEqual(self.requests, [(fs.INDEX_START, fs.INDEX_HEADER_BYTES)])
+        self.assertTrue(tick(open_request=1, selection=1).command_rejected)
+        self.assertTrue(tick(open_request=1, read_request=1).command_rejected)
+        self.assertEqual(self.requests, [(fs.INDEX_START, fs.INDEX_HEADER_BYTES)])
+        self.assertFalse(tick(open_request=1).command_rejected)
+        for _ in range(2000):
+            out = tick()
+            self.assertFalse(out.files.file.error)
+            if out.command_ready and out.files.file.opened:
+                break
+        else:
+            self.fail('core never opened file')
+        tick(read_request=1)
+        received = bytearray()
+        for _ in range(100):
+            out = tick()
+            self.assertFalse(out.files.file.error)
+            if out.files.file.valid:
+                received.append(int(out.files.file.data))
+            if out.files.file.done:
+                break
+        else:
+            self.fail('core never completed read')
+        self.assertEqual(received, b'CORE')
+        self.assertEqual(self.requests[-1], (fs.DATA_START, 4))
+        self.assertTrue(out.ready)
+        self.assertEqual(int(out.boot_fault), 0)
+        # A named lookup failure after a good mount is an application-visible
+        # filesystem error, not a boot failure.
+        self.memory[fs.INDEX_START + 256 + 2 * 64:fs.INDEX_START + 256 + 3 * 64] = b'\xff' * 64
+        for _ in range(10):
+            if tick().command_ready:
+                break
+        tick(open_request=1)
+        for _ in range(2000):
+            out = tick()
+            if out.files.file.error:
+                self.assertEqual(int(out.files.fault_code), FILESYSTEM_FILE_NOT_FOUND)
+                self.assertTrue(out.ready)
+                self.assertFalse(out.failed)
+                break
+        else:
+            self.fail('missing file was not reported')
 
     def test_newest_record_after_hole_wins_and_torn_or_bad_crc_records_are_skipped(self):
         self.entry(0, 'font.bin', b'OLD', address=0x220000)

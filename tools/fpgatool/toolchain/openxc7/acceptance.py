@@ -149,7 +149,7 @@ def check_flash_pads(mapped, routed, package_pins):
     routed_name, physical = routed_startups[0]
     if name != routed_name or physical.get('attributes',{}).get('X_ORIG_TYPE') != 'STARTUPE2' or physical.get('attributes',{}).get('NEXTPNR_BEL') != 'STARTUP_X0Y0/STARTUP':
         raise TimingError('wrong routed STARTUPE2 identity')
-    def driver(top, cell, port, routed_stage):
+    def driver(top, cell, port, routed_stage, mapped_type=None):
         bits=cell['connections'].get(port,[])
         if len(bits)!=1 or type(bits[0]) is not int:
             raise TimingError(f'STARTUPE2 {port} must be fabric-driven')
@@ -158,16 +158,26 @@ def check_flash_pads(mapped, routed, package_pins):
             raise TimingError(f'STARTUPE2 {port} requires a unique fabric driver')
         n,c,p=drivers[0]
         if routed_stage:
-            valid=c['type']=='SLICE_LUTX' and p in ('O5','O6') and bool(re.fullmatch(r'SLICE_X\d+Y\d+/[A-D][56]LUT',c.get('attributes',{}).get('NEXTPNR_BEL','')))
+            attrs=c.get('attributes',{})
+            if mapped_type == 'FDRE':
+                valid=(c['type']=='SLICE_FFX' and p=='Q'
+                       and attrs.get('X_ORIG_TYPE')=='FDRE'
+                       and bool(re.fullmatch(r'SLICE_X\d+Y\d+/[A-D]5?FF',attrs.get('NEXTPNR_BEL',''))))
+            else:
+                valid=c['type']=='SLICE_LUTX' and p in ('O5','O6') and bool(re.fullmatch(r'SLICE_X\d+Y\d+/[A-D][56]LUT',attrs.get('NEXTPNR_BEL','')))
         else:
-            valid=bool(re.fullmatch(r'LUT[1-6]',c['type'])) and p=='O'
+            # A sole flash owner can drive registered SCK directly, while
+            # synthesis represents a one-input LUT inversion as INV. Both
+            # remain real fabric drivers; constants are still forbidden.
+            valid=((bool(re.fullmatch(r'LUT[1-6]',c['type'])) or c['type']=='INV') and p=='O'
+                   or port=='USRCCLKO' and c['type']=='FDRE' and p=='Q')
         if not valid:
-            raise TimingError(f'STARTUPE2 {port} is not driven by the reviewed fabric LUT')
-        return n
+            raise TimingError(f'STARTUPE2 {port} is not driven by a reviewed fabric driver')
+        return n,c['type']
     bindings={}
     for port in ('USRCCLKO','USRCCLKTS'):
-        mapped_driver=driver(mapped,startup,port,False)
-        routed_driver=driver(routed,physical,port,True)
+        mapped_driver,mapped_type=driver(mapped,startup,port,False)
+        routed_driver,_=driver(routed,physical,port,True,mapped_type)
         if mapped_driver!=routed_driver:
             raise TimingError(f'STARTUPE2 {port} driver differs after routing')
         bindings[port]=mapped_driver

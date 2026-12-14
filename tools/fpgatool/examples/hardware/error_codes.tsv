@@ -1,0 +1,26 @@
+code	subsystem	symbol	status	meaning
+0000	None	NO_FAULT	reserved	No fault; healthy display is blank
+0101	QSPI	QSPI_QUAD_DISABLED	active	Flash configuration register QE bit is clear; provision externally
+0102	QSPI	QSPI_STARTUP_FAILED	active	Flash startup reported an error despite QE being set
+0201	Filesystem	FILESYSTEM_INVALID_HEADER	active	MFS1 volume header is invalid
+0202	Filesystem	FILESYSTEM_FILE_NOT_FOUND	active	No live matching file record resolves to a valid blob
+0203	Filesystem	FILESYSTEM_READ_OUT_OF_RANGE	active	Read without an open handle or beyond file bounds
+0204	Filesystem	FILESYSTEM_READ_FAILED	active	Flash burst failed during file data read
+0301-03FF	JTAG		reserved	Reserved for future ANANA JTAG faults; no producer assigned yet
+1000	Legacy raster		legacy	Asset loader failure in rounded player
+1001-1008	Legacy raster probes		legacy	Asset load, curve, descriptor, codepoint, palette, entrant, lease and stage-switch diagnostic failures respectively
+1000-1FFF	Legacy raster		legacy	Renderer fault kind 1 with row payload; contextual interpretation
+2000-2FFF	Legacy raster		legacy	Renderer kind 2 with row payload or unexpected entrant write/index
+3000-3FFF	Legacy raster		legacy	Renderer kind 3 with row payload or invalid entrant padding/width
+4000-4FFF	Legacy raster		legacy	Renderer kind 4 with row payload or entrant load count mismatch
+5000-5FFF	Legacy raster		legacy	Renderer kind 5 with row payload or entrant RAM valid mismatch
+6000-6FFF	Legacy raster		legacy	Row packet failure or entrant RAM address mismatch; embedded row/index
+7000-7FFF	Legacy raster		legacy	Pixel deadline or entrant RAM data mismatch; embedded index
+7A00-7A1F	Legacy raster		legacy	First entrant data mismatch detail flags
+8000-8FFF	Legacy raster		legacy	Pixel FIFO fault or competing entrant RAM write; embedded address
+9000-9FFF	Legacy raster		legacy	Entrant asset error with count payload
+B000-B3FF	Legacy RAM probes		legacy	RAM data mismatch with polarity and count payload
+C000-C3FF	Legacy RAM probes		legacy	RAM probe valid mismatch with count payload
+D000-D3FF	Legacy RAM probes		legacy	RAM probe address mismatch with count payload
+E000-E6FF	Legacy RAM probes		legacy	RAM probe observed byte values, diagnostic payload
+600D	Legacy RAM probes		legacy	RAM probe success marker, not an ANANA error

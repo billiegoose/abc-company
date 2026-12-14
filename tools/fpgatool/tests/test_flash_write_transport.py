@@ -14,6 +14,45 @@ from qualification_checks import QualificationError
 
 
 class TransportTests(unittest.TestCase):
+    def test_quad_provisioning_preserves_all_other_register_bits(self):
+        for enabled in (False, True):
+            for status in (0, 0x1c, 0x9c):
+                for config in (0, 0x40, 0xfd):
+                    before = bytes((status, (config & ~2) | (0 if enabled else 2)))
+                    after = bytes((status, before[1] ^ 2))
+                    bridge = Bridge(None, None, 0, StringIO())
+                    bridge.identify = Mock(return_value=before)
+                    bridge.registers = Mock(return_value=bytes((status | 2, before[1])))
+                    bridge.idle = Mock(return_value=after)
+                    bridge.exchange = Mock()
+                    with patch('flash_write_transport.set_flash_write_pending') as pending:
+                        self.assertEqual(bridge.set_quad_enabled(enabled), after)
+                    self.assertEqual([call.args for call in bridge.exchange.call_args_list],
+                                     [(0x06,), (0x01, after)])
+                    self.assertEqual([call.args for call in pending.call_args_list], [(True,), (False,)])
+
+    def test_quad_provisioning_noop_and_uncertain_write_interlock(self):
+        bridge = Bridge(None, None, 0, StringIO())
+        bridge.identify = Mock(return_value=b'\x1c\x42')
+        bridge.exchange = Mock()
+        with patch('flash_write_transport.set_flash_write_pending') as pending:
+            self.assertEqual(bridge.set_quad_enabled(True), b'\x1c\x42')
+            bridge.exchange.assert_not_called()
+            pending.assert_not_called()
+        bridge.registers = Mock(return_value=b'\x1e\x42')
+        bridge.idle = Mock(return_value=b'\x1c\x42')
+        with patch('flash_write_transport.set_flash_write_pending') as pending:
+            with self.assertRaisesRegex(QualificationError, 'readback differs'):
+                bridge.set_quad_enabled(False)
+            pending.assert_called_once_with(True)
+        bridge.identify.side_effect = QualificationError('unexpected JEDEC identity')
+        bridge.exchange.reset_mock()
+        with patch('flash_write_transport.set_flash_write_pending') as pending:
+            with self.assertRaises(QualificationError):
+                bridge.set_quad_enabled(False)
+            bridge.exchange.assert_not_called()
+            pending.assert_not_called()
+
     def transport(self, directory, quad=False):
         t = Transport.__new__(Transport)
         t.directory = Path(directory)

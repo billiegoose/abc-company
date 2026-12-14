@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 import sys
 
-from applepie import confirm_cleanup, reserve_usb, remaining, run_hardware
+from applepie import confirm_cleanup, reserve_usb, remaining, run_hardware, set_flash_write_pending
 from flash_qualification import FLASH_SIZE, SCRATCH_START, require, FIXED_RECORD, machine_frame
 from flash_write_runner import save_bytes, FIXED_STIMULUS, BRIDGE_SHA256
 
@@ -80,6 +80,30 @@ class Bridge:
             result.extend(data[3:])
         require(len(result) == FLASH_SIZE, 'incomplete independent array dump')
         return bytes(result)
+
+    def set_quad_enabled(self, enabled):
+        """Provision S25FL032P CR[1], preserving every other SR/CR bit.
+
+        The caller must have explicit register-write authorization. Retain the
+        broker's pending-write interlock if completion or readback is uncertain.
+        No memory-array program or erase command is issued.
+        """
+        require(type(enabled) is bool, 'quad enable must be a boolean')
+        before = self.identify()
+        expected = bytes((before[0], (before[1] & ~2) | (2 if enabled else 0)))
+        if expected == before:
+            return before
+        set_flash_write_pending(True)
+        self.exchange(0x06, read=False)
+        require(self.registers() == bytes((before[0] | 2, before[1])),
+                'flash WEL not established or other registers changed')
+        self.log.write(f'WRR SR/CR {before.hex()} -> {expected.hex()}\n')
+        self.log.flush()
+        self.exchange(0x01, expected, read=False)
+        after = self.idle()
+        require(after == expected, 'quad provisioning register readback differs')
+        set_flash_write_pending(False)
+        return after
 
     def mutate(self, command, address, payload=b''):
         require(command in (0xd8, 0x02) and SCRATCH_START <= address < FLASH_SIZE, 'out-of-scope recovery command')

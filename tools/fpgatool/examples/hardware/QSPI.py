@@ -105,8 +105,14 @@ def flash_byte_io(
     address: uint32_t,
     write_data: uint8_t,
     reset: uint1_t = 0,
+    verify_only: uint1_t = 0,
 ) -> qspi_flash_byte_io_t:
     """Generic quad-output/quad-program access to arbitrary flash byte addresses.
+
+    With verify_only=1, startup checks the externally provisioned QE bit and
+    never attempts to set it. Disabled QE completes startup with error set;
+    dispatch rejects all array operations. Existing provisioning clients use
+    the default policy. ANANA holds op=NONE and verify_only=1 permanently.
 
     A nonzero ``op`` is sampled only while ``ready`` is high and should normally
     be presented for one clock. ``FLASH_OP_READ`` returns one byte.
@@ -287,6 +293,10 @@ def flash_byte_io(
         config_saved = rx_shift[7:0]
         if rx_shift[1]:
             quad_enabled = 1
+            state = _BYTE_ST_READY
+        elif verify_only:
+            quad_enabled = 0
+            error = 1
             state = _BYTE_ST_READY
         else:
             state = _BYTE_ST_QE_WREN

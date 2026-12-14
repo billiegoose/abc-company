@@ -82,6 +82,25 @@ class ElectricalEvidenceTests(unittest.TestCase):
             bad=deepcopy(routed); bad['cells'][cell][field]=value
             with self.assertRaises(TimingError): check_flash_pads(mapped,bad,csv)
 
+        # A single flash owner exposes its registered SCK without a mux; an
+        # inversion of busy becomes an INV before nextpnr packs it as a LUT1.
+        mapped['cells']['clock']={'type':'FDRE','connections':{'Q':[100]},'port_directions':{'Q':'output'}}
+        mapped['cells']['tristate']['type']='INV'
+        routed['cells']['clock']={'type':'SLICE_FFX','connections':{'Q':[200]},'port_directions':{'Q':'output'},'attributes':{'X_ORIG_TYPE':'FDRE','NEXTPNR_BEL':'SLICE_X1Y2/A5FF'}}
+        self.assertTrue(check_flash_pads(mapped,routed,csv)['startup_fabric_clock'])
+        for mutation in ('wrong-type','wrong-origin','wrong-bel','wrong-port','duplicate-driver','constant'):
+            with self.subTest(mutation=mutation):
+                m,bad=deepcopy(mapped),deepcopy(routed)
+                clock=bad['cells']['clock']
+                if mutation=='wrong-type': clock['type']='SLICE_LUTX'
+                elif mutation=='wrong-origin': clock['attributes']['X_ORIG_TYPE']='FDCE'
+                elif mutation=='wrong-bel': clock['attributes']['NEXTPNR_BEL']='SLICE_X1Y2/A6LUT'
+                elif mutation=='wrong-port':
+                    clock['connections']={'D':[200]}; clock['port_directions']={'D':'input'}
+                elif mutation=='duplicate-driver': bad['cells']['second-clock']=deepcopy(clock)
+                else: m['cells']['startup']['connections']['USRCCLKO']=['0']
+                with self.assertRaises(TimingError): check_flash_pads(m,bad,csv)
+
 
 class PersistenceTests(unittest.TestCase):
     def test_automated_write_recipe_preserves_destructive_scope(self):

@@ -29,6 +29,7 @@ let
     "tools/fpgatool/examples/hardware/blink.py"
     "tools/fpgatool/examples/hardware/buttons.py"
     "tools/fpgatool/examples/hardware/dual_clock_ram.py"
+    "tools/fpgatool/examples/hardware/error_codes.py"
     "tools/fpgatool/examples/hardware/fault_reporter.py"
     "tools/fpgatool/examples/hardware/file_bus.py"
     "tools/fpgatool/examples/hardware/flash.py"

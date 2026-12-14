@@ -9,6 +9,9 @@ bytes have no backpressure, matching qspi_burst's one byte per 20 clocks.
 from pypeline import *
 from hardware import QSPI
 from hardware.qspi_burst import read_burst
+from hardware.error_codes import (QSPI_QUAD_DISABLED, QSPI_STARTUP_FAILED,
+    FILESYSTEM_INVALID_HEADER, FILESYSTEM_FILE_NOT_FOUND,
+    FILESYSTEM_READ_OUT_OF_RANGE, FILESYSTEM_READ_FAILED)
 
 INDEX_START = 0x240000
 INDEX_HEADER_BYTES = 256
@@ -52,6 +55,7 @@ class file_read_t(NamedTuple):
 class file_bank_read_t(NamedTuple):
     file: file_read_t
     digest: uint128_t
+    fault_code: uint16_t = 0
 
 
 @hw_func
@@ -59,6 +63,21 @@ def initialize_quad(dq: uint4_t, reset: uint1_t) -> QSPI.qspi_flash_byte_io_t:
     setup = QSPI.flash_byte_io(dq, uint2_t(0), uint32_t(0), uint8_t(0), reset)
     # With no application operation, this engine only wakes the flash and
     # reads/writes its status/configuration registers using single-bit SPI.
+    # Exclude its unused quad-payload pad decoder from the startup bus.
+    return QSPI.qspi_flash_byte_io_t(
+        cclk=setup.cclk, cs_n=setup.cs_n, dq0=setup.dq0, dq0_t=0,
+        dq1=1, dq1_t=1, dq2=1, dq2_t=0, dq3=1, dq3_t=0,
+        read_data=0, ready=setup.ready, busy=setup.busy,
+        done=setup.done, error=setup.error, quad_enabled=setup.quad_enabled,
+        quad_activity=0, quad_write_activity=0)
+
+
+@hw_func
+def verify_quad(dq: uint4_t, reset: uint1_t) -> QSPI.qspi_flash_byte_io_t:
+    setup = QSPI.flash_byte_io(dq, uint2_t(0), uint32_t(0), uint8_t(0), reset, uint1_t(1))
+    # With no application operation, this engine only wakes the flash and
+    # reads its status/configuration registers using single-bit SPI.
+    # QE is an external provisioning invariant; no register writes are allowed.
     # Exclude its unused quad-payload pad decoder from the startup bus.
     return QSPI.qspi_flash_byte_io_t(
         cclk=setup.cclk, cs_n=setup.cs_n, dq0=setup.dq0, dq0_t=0,
@@ -110,21 +129,53 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
     return read_file
 
 
+def make_filesystem_mount(initialize_flash: bool = True, require_provisioned_quad: bool = False):
+    """Mount an MFS1 volume without requiring any application file.
+
+    The mount checks the complete format header, not the journal or payloads.
+    Its completion is reported through file.done (success) or file.error.
+    The underlying engine has no named-file clients in this specialization.
+    """
+    reader = make_filesystem_reader((), initialize_flash, require_provisioned_quad)
+
+    @hw_func
+    def mount(dq: uint4_t, request: uint1_t) -> file_read_t:
+        result = reader(dq, uint1_t(0), uint1_t(0), uint24_t(0),
+                        uint13_t(0), uint1_t(0), uint2_t(0), request)
+        return result.file
+
+    return mount
+
+
 def make_file_reader_bank(filenames, initialize_flash: bool = True):
-    """Create one reader for up to four UTF-8 names (1–32 bytes, case-sensitive).
+    if not 1 <= len(filenames) <= 4:
+        raise ValueError('file reader bank supports one to four addressed names')
+    return make_filesystem_reader(filenames, initialize_flash)
+
+
+def make_filesystem_reader(filenames=(), initialize_flash: bool = True,
+                           require_provisioned_quad: bool = False):
+    """Create one mount/read owner for zero to four UTF-8 names.
+
+    An empty application name table supports mount only. It has no valid
+    selection and must never receive an open or read request.
 
     open_request initializes QE and scans the complete journal, including holes.
     The latest committed CRC-valid matching record determines the handle;
     deleted/superseded records hide older versions. A read is range checked
     against the opened file and accepts at most 8191 bytes per burst. abort
     cancels a transfer, retaining the handle. A new open discards the handle.
-    The caller owns physical pins and routes flash through the resident proxy.
+    A mount_request instead initializes flash and checks only the header; it
+    discards any handle and emits done on success. Requests must not overlap.
+    The caller owns physical pins; a resident proxy is optional.
     Set initialize_flash=False only after caller-completed startup/quad setup;
     this allows timing the file-reader core separately from initialization.
     """
-    if not 1 <= len(filenames) <= 4:
-        raise ValueError('file reader bank supports one to four addressed names')
-    encoded_names = tuple(name.encode('utf-8') for name in filenames)
+    if len(filenames) > 4:
+        raise ValueError('filesystem reader supports at most four addressed names')
+    # A never-selected placeholder avoids zero-width compile-time tables in
+    # the mount-only specialization. It is not a required on-flash file.
+    encoded_names = tuple(name.encode('utf-8') for name in filenames) or (b'_',)
     for encoded in encoded_names:
         if not encoded or len(encoded) > 32 or b'\0' in encoded:
             raise ValueError('filename must contain 1–32 UTF-8 bytes without NUL')
@@ -135,18 +186,23 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
                                 'little') for encoded in encoded_names)
     name_lengths = tuple(len(encoded) for encoded in encoded_names)
     name_count = len(names)
-    initialize = initialize_quad if initialize_flash else preinitialized_quad
+    if require_provisioned_quad and not initialize_flash:
+        raise ValueError('provisioned QE must be verified, not assumed')
+    initialize = verify_quad if require_provisioned_quad else (initialize_quad if initialize_flash else preinitialized_quad)
 
     @hw_func
     def read_file(dq: uint4_t, open_request: uint1_t, start: uint1_t,
                   offset: uint24_t, length: uint13_t, abort: uint1_t,
-                  selection: uint2_t = 0) -> file_bank_read_t:
+                  selection: uint2_t = 0, mount_request: uint1_t = 0) -> file_bank_read_t:
         # INIT, QE wait, idle, header start/read, record start/read/check,
         # open finish, data start/read, record commit, read bounds/check.
         phase: Reg[uint4_t] = 2
         cycle_phase: uint4_t = phase
         opened: Reg[uint1_t] = 0
+        mounting: Reg[uint1_t] = 0
+        cycle_mounting: uint1_t = mounting
         error: Reg[uint1_t] = 0
+        failure: Reg[uint16_t] = 0
         file_address: Reg[uint24_t] = 0
         file_length: Reg[uint24_t] = 0
         file_type: Reg[uint8_t] = 0
@@ -188,6 +244,7 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
         done: Reg[uint1_t] = 0
         saved_opened: uint1_t = opened
         saved_error: uint1_t = error
+        saved_failure: uint16_t = failure
         saved_type: uint8_t = file_type
         saved_length: uint24_t = file_length
         saved_data: uint8_t = data
@@ -209,7 +266,7 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
         burst = read_burst(dq, burst_start, burst_address, burst_length, burst_abort)
         initialization_reset = cycle_phase == 0
         burst_start = 0
-        burst_abort = abort | open_request | uint1_t(cycle_phase <= 1)
+        burst_abort = abort | open_request | mount_request | uint1_t(cycle_phase <= 1)
         if cycle_phase == 3:
             burst_start = 1
             burst_address = uint24_t(INDEX_START)
@@ -239,6 +296,9 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
                     phase = 3
                 else:
                     error = 1
+                    failure = QSPI_STARTUP_FAILED
+                    if not initialization.quad_enabled:
+                        failure = QSPI_QUAD_DISABLED
                     phase = 2
         elif cycle_phase == 2:
             if start:
@@ -277,6 +337,10 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
             if (cycle_index == INDEX_HEADER_BYTES) & burst.pins.ready:
                 if saved_header_bad:
                     error = 1
+                    failure = FILESYSTEM_INVALID_HEADER
+                    phase = 2
+                elif cycle_mounting:
+                    done = 1
                     phase = 2
                 else:
                     phase = 5
@@ -348,12 +412,15 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
         elif cycle_phase == 8:
             opened = found
             error = ~found
+            if not found:
+                failure = FILESYSTEM_FILE_NOT_FOUND
             phase = 2
         elif cycle_phase == 9:
             phase = 10
         elif cycle_phase == 10:
             if burst.pins.error:
                 error = 1
+                failure = FILESYSTEM_READ_FAILED
                 phase = 2
             elif burst.pins.done:
                 phase = 2
@@ -363,6 +430,7 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
         elif cycle_phase == 13:
             if read_invalid:
                 error = 1
+                failure = FILESYSTEM_READ_OUT_OF_RANGE
                 phase = 2
             elif read_length == 0:
                 done = 1
@@ -378,12 +446,14 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
             done = 0
             saved_valid = 0
             saved_done = 0
-        if open_request:
+        if open_request | mount_request:
+            mounting = mount_request
             selected_name = selection
             phase = 0
             burst_start = 0
             opened = 0
             error = 0
+            failure = 0
             found = 0
             slot = 0
             pending_valid = 0
@@ -391,6 +461,7 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
             done = 0
             saved_opened = 0
             saved_error = 0
+            saved_failure = 0
             saved_valid = 0
             saved_done = 0
         flash = burst.pins
@@ -399,6 +470,6 @@ def make_file_reader_bank(filenames, initialize_flash: bool = True):
         file = file_read_t(flash=registered_flash_bus(flash), opened=saved_opened, object_type=saved_type,
             length=saved_length, busy=uint1_t(cycle_phase != 2), error=saved_error,
             data=saved_data, valid=saved_valid, done=saved_done)
-        return file_bank_read_t(file=file, digest=saved_digest)
+        return file_bank_read_t(file=file, digest=saved_digest, fault_code=saved_failure)
 
     return read_file
