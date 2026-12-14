@@ -21,7 +21,7 @@ bundle = replay.bundle
 fixture = load_module('acceptance_fixture', ROOT/'tools/fpgatool/tests/test_openxc7_acceptance.py')
 from transforms import post_map
 from acceptance import indicator_pin_map
-from recipes import parse_implementation
+from stage_contracts import parse_implementation
 
 
 class ReplayTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 --- a/himbaechel/uarch/xilinx/xilinx.cc
 +++ b/himbaechel/uarch/xilinx/xilinx.cc
-@@ -74,6 +74,8 @@
+@@ -78,6 +78,8 @@
      specific.add_options()("fasm", po::value<std::string>(), "fasm bitstream output file");
      specific.add_options()("route-checkpoint", po::value<std::string>(),
                             "write a reloadable packed design before route legalization");
@@ -9,7 +9,7 @@
      specific.add_options()("xdc", po::value<std::string>(), "name of constraints file");
      specific.add_options()("placement", po::value<std::string>(),
                             "placement dump (JSON: cell -> tile/site/bel/type) for external LVS");
-@@ -340,6 +342,9 @@
+@@ -463,6 +465,9 @@
 
  bool XilinxImpl::is_pip_unavail(PipId pip) const
  {
@@ -19,7 +19,7 @@
      const auto &pip_data = chip_pip_info(ctx->chip_info, pip);
      const auto &extra_data = *reinterpret_cast<const XlnxPipExtraDataPOD *>(pip_data.extra_data.get());
      unsigned pip_type = pip_data.flags;
-@@ -811,6 +816,25 @@
+@@ -1386,6 +1391,25 @@
              ctx->nets.at(ctx->id("$PACKER_VCC_NET"))->constant_value = id_VCC;
          }
      }
@@ -43,11 +43,11 @@
 +                              ctx->nameOfPip(wire.second.pip));
 +    }
      find_source_sink_locs();
-     route_clocks();
- }
+     pr_window_reserve();
+     pr_window_index_nets();
 --- a/himbaechel/uarch/xilinx/xilinx.h
 +++ b/himbaechel/uarch/xilinx/xilinx.h
-@@ -154,6 +154,7 @@
+@@ -177,6 +177,7 @@
      // but fasm.cc emits it anyway" (fine).  Built once on first use.
      mutable dict<PseudoPipKey, std::vector<std::string>> pseudo_pip_config;
      mutable bool pseudo_pip_keys_valid = false;

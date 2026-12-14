@@ -10,15 +10,13 @@ let
     root = ../..;
     name = "hdl-simulation-support";
     files = map (p: "tools/fpgatool/" + p) [
-      "simulation/compiled.py" "simulation/vga.py" "simulation/elaborate.py"
-      "simulation/capture.py" "simulation/vendor/vga-monitor-sim/vga_monitor.cpp"
-      "fpgatool.py" "applepie.py"
+      "simulation/receiver.py" "simulation/vga.py" "simulation/capture.py"
     ];
   };
   driverSupport = (import ../lib/sources.nix { inherit lib; }).select {
     root = ../..;
     name = "hdl-simulation-driver";
-    files = [ "tools/fpgatool/simulation/compiled.py" "tools/fpgatool/simulation/vga.py" ];
+    files = [ "tools/fpgatool/simulation/driver.py" ];
   };
   inputs = pkgs.writeText "simulation-inputs.json" (builtins.toJSON {
     schema = 1;
@@ -47,7 +45,7 @@ let
     nativeBuildInputs = [ pkgs.verilator pkgs.gnumake pkgs.gcc python ];
   } ''
     export PYTHONPATH=${driverSupport}/tools/fpgatool PYTHONDONTWRITEBYTECODE=1
-    python3 -c 'from simulation.compiled import driver_source; from pathlib import Path; Path("driver.cpp").write_text(driver_source(Path("${elaboration}/top.v").read_text()))'
+    python3 -c 'from simulation.driver import driver_source; from pathlib import Path; Path("driver.cpp").write_text(driver_source(Path("${elaboration}/top.v").read_text()))'
     verilator --cc --exe --top-module top --Mdir obj -Wno-fatal -O3 --preproc-token-limit 1000000 \
       -CFLAGS '-O3 -std=c++14' ${elaboration}/top.v "$PWD/driver.cpp" \
       ${../../tools/fpgatool/simulation/vendor/vga-monitor-sim/vga_monitor.cpp}
@@ -59,7 +57,7 @@ let
       inherit elaboration;
       verilator = toString pkgs.verilator;
       cxx = toString pkgs.gcc;
-      driverSource = "${driverSupport}/tools/fpgatool/simulation/compiled.py";
+      driverSource = "${driverSupport}/tools/fpgatool/simulation/driver.py";
       monitor = ../../tools/fpgatool/simulation/vendor/vga-monitor-sim/vga_monitor.cpp;
     })} "$out/compilation-inputs.json"
     cp ${inputs} "$out/inputs.json"

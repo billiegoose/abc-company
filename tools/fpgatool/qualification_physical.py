@@ -74,7 +74,7 @@ def validate_plan(tool, recipe, tests, serial, uart_port, *, flash_register_auth
     if recipe.id == 'fpgatool/kitchen-sink-composed':
         require(recipe.machine == 'kitchen-sink-bars' and recipe.backend == 'fpgatool-openxc7' and recipe.entry is None and recipe.preparation is None and recipe.implementation.bitstream == 'kitchen_sink_composed_bars' and dict(recipe.acceptance.clocks) == {'board': 100.0, 'pixel': 148.5}, 'composed physical profile differs from reviewed machine')
         require(all(t.id in ('echo-bytes', 'controls', 'video-and-mouse') and t in recipe.physical_tests for t in tests), 'unreviewed composed physical stimulus')
-    if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/scripts/prepare_raster_engine.py'):
+    if recipe.id == 'raster-engine/runtime' and (recipe.backend != 'fpgatool-openxc7' or recipe.preparation is None or recipe.preparation.script != tool.ROOT.parent.parent/'projects/raster-engine/fpga/staging.py'):
         raise QualificationError('raster preparation differs from reviewed target')
     if recipe.id in PARITY_TARGETS:
         name = recipe.id.rsplit('/', 1)[1]
@@ -159,8 +159,11 @@ def load(tool, recipe, bitstream, directory, serial, deadline):
         prefix += ['--ftdi-serial', serial]
     detected, detect_log = transcript(prefix+['--detect'], directory, 'detect', deadline)
     idcode = validate_detection(detected)
-    loaded, load_log = transcript(prefix+command[3:], directory, 'volatile-load', deadline)
-    validate_configuration(loaded)
+    from programming.activity import activity, artifact
+    with activity('configuration_sram', **artifact(bitstream)) as complete:
+        loaded, load_log = transcript(prefix+command[3:], directory, 'volatile-load', deadline)
+        validate_configuration(loaded)
+        complete('fpga_done')
     return {'idcode': idcode, 'part': board['fpga']['part'], 'mode': 'volatile-sram',
             'detect_log': detect_log, 'load_log': load_log}
 

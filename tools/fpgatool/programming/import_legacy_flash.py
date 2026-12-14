@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             fs = MiniFileSystem(
                 flash, start=index_start, end=int(config['size_bytes']),
                 sector_size=int(config['erase_block_bytes']),
-                legacy_start=legacy_start)
+                legacy_start=legacy_start, journal=True)
             entries, free_slot = fs.read_index()
             print(f'Index at 0x{index_start:06x}: {len(entries)} committed records, '
                   f'next slot {free_slot}')
@@ -96,13 +96,16 @@ def main(argv: list[str] | None = None) -> int:
                     print(f'{"REGISTERED" if changed else "ALREADY INDEXED"} '
                           f'{blob.name}: slot {entry.slot}')
                 if changed_any:
-                    mailbox.send(RELOAD)
-                    expected_generation = (generation + 1) & 0xffff
-                    mailbox.wait(
-                        lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                        and s >> 16 == expected_generation,
-                        'device did not acknowledge filesystem reload',
-                        fail_on_error=True, timeout=args.reload_timeout)
+                    from programming.activity import activity
+                    with activity('runtime_activation', filename='MFS1-legacy-reload') as complete:
+                        mailbox.send(RELOAD)
+                        expected_generation = (generation + 1) & 0xffff
+                        mailbox.wait(
+                            lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                            and s >> 16 == expected_generation,
+                            'device did not acknowledge filesystem reload',
+                            fail_on_error=True, timeout=args.reload_timeout)
+                        complete('generation_ack')
                 else:
                     mailbox.send(RELEASE)
                     mailbox.wait(lambda s: not s & (GRANTED | BUSY),

@@ -3,6 +3,8 @@ import Foundation
 public enum CaptureOrigin: String, Codable, Sendable {
     case manual
     case pgc
+    case codex
+    case agent
 }
 
 public struct CaptureHistoryEntry: Codable, Identifiable, Equatable, Sendable {
@@ -68,6 +70,7 @@ public struct CaptureHistoryStore: Sendable {
                 throw CocoaError(.fileWriteUnknown)
             }
         }
+        _ = try load() // Never append to corrupt history evidence.
         let encoder = JSONEncoder()
         // Keep subsecond order when a photo and release occur in the same second.
         encoder.dateEncodingStrategy = .custom { date, encoder in

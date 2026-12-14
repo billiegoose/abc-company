@@ -255,6 +255,8 @@ class QualificationTests(unittest.TestCase):
              patch.object(nx, 'graph', return_value=('x86_64-linux', graph)), \
              patch.object(nx, 'verify', return_value=(metrics, exported)) as verify:
             self.assertEqual(replay(data)[0], bit)
+            with patch.object(nx, 'source_identity', side_effect=AssertionError('historical host scope must not be a cache key')):
+                self.assertEqual(replay(data)[0], bit)
             for changed, message in (
                     (dict(data, source=dict(source, input_sha256='changed')), 'inputs or evaluated graph differ'),
                     (dict(data, stages=data['stages'][:-1]), 'incomplete Nix build stages'),
@@ -278,16 +280,16 @@ class QualificationTests(unittest.TestCase):
         bit = self.root/'blink.bit'; bit.write_bytes(b'mock')
         detect = 'empty\nindex 0:\n\tidcode 0x362d093\n'
         done = 'Load SRAM: 100.00%\nDone\nir: 1 isc_done 1 isc_ena 0 init 1 done 1\n'
-        with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),(done,{})]) as transcript:
+        with patch('applepie.operation', return_value=nullcontext()), patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None)), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),(done,{})]) as transcript:
             result = p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
         self.assertEqual(result['idcode'],'0x0362d093')
         self.assertEqual(transcript.call_args_list[0].args[0],['openFPGALoader','--board','basys3','--ftdi-serial','ABC123','--detect'])
         self.assertNotIn('-f',transcript.call_args_list[1].args[0])
         for invalid in ('index 0:\n idcode 0x12345678\n', detect+'index 1:\n idcode 0x362d093\n'):
-            with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',return_value=(invalid,{})) as transcript, self.assertRaisesRegex(q.QualificationError,'expected XC7A35T'):
+            with patch('applepie.operation', return_value=nullcontext()), patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None)), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',return_value=(invalid,{})) as transcript, self.assertRaisesRegex(q.QualificationError,'expected XC7A35T'):
                 p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
             transcript.assert_called_once()
-        with patch('applepie.operation', return_value=nullcontext()), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),('Done\n',{})]), self.assertRaisesRegex(q.QualificationError,'DONE evidence'):
+        with patch('applepie.operation', return_value=nullcontext()), patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None)), patch.object(tool,'openfpgaloader_command',return_value=['openFPGALoader','--board','basys3','--bitstream',str(bit)]), patch.object(p,'transcript',side_effect=[(detect,{}),('Done\n',{})]), self.assertRaisesRegex(q.QualificationError,'DONE evidence'):
             p.load(tool,self.blink,bit,self.root,'ABC123',deadline)
 
     def test_blink_variants_share_qualification_contract(self):
@@ -330,10 +332,43 @@ class QualificationTests(unittest.TestCase):
         manifest.write_text(json.dumps(dict(schema=1,status='succeeded',failure=None,finished_at='fixture',target=recipe.id,attempt_id=directory.name,bitstream=artifact,artifacts=[artifact],engine='nix',nix=nix,source=source,implementation_acceptance=metrics,recipe_sha256=recipe_digest(recipe),recipe=q.resolved_recipe(recipe,tool.ROOT.parent.parent),options=q.targets.effective_options(recipe,tool))))
         evidence = dict(source=q.compact_source(source), artifact=artifact, manifest=file_identity(manifest,directory), nix=nix, metrics=metrics)
         patch.object(q,'identity',return_value=source).start()
+        patch.object(q, 'current_qualification_graph', return_value={'graph': nix['graph']}).start()
         with patch.object(q,'build_evidence',return_value=(bit,evidence)), patch.object(q,'run_check',side_effect=self.check):
             record, data = q.qualify_one(tool,recipe,existing=manifest)
         self.assertTrue(q.software_passed(data))
         return record,bit
+
+    def test_semantic_qualification_replays_across_host_provenance_changes(self):
+        record, bit = self.ready_record(self.blink)
+        original = record.read_bytes()
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': False, 'commit': 'new-host-commit'}):
+            _, verified = q.verify_qualification(tool, self.blink, record)
+            self.assertEqual(verified, bit)
+            q.observation_context(tool, record)
+        self.assertEqual(record.read_bytes(), original)
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': True}):
+            with self.assertRaisesRegex(q.QualificationError, 'clean recorded and current inputs'):
+                q.observation_context(tool, record)
+        with patch.object(q, 'semantic_qualification', return_value={'schema': 1, 'files': [], 'sha256': 'b'*64}):
+            with self.assertRaisesRegex(q.QualificationError, 'semantic inputs differ'):
+                q.verify_qualification(tool, self.blink, record)
+        with patch.object(q, 'current_qualification_graph', return_value={'graph': {'pack': {'drv': 'changed'}}}):
+            with self.assertRaisesRegex(q.QualificationError, 'graph differs'):
+                q.verify_qualification(tool, self.blink, record)
+        data = q.read_json(record)
+        log = record.parent/data['behavioral']['checks']['blink-native']['log']['path']
+        log.write_text('forged transcript')
+        with self.assertRaisesRegex(q.QualificationError, 'evidence identity mismatch'):
+            q.verify_qualification(tool, self.blink, record)
+
+    def test_legacy_qualification_without_semantic_inventory_fails_closed(self):
+        record, _ = self.ready_record(self.blink)
+        data = q.read_json(record)
+        del data['semantic_qualification']
+        q.atomic_json(record, data)
+        with patch.object(q, 'identity', return_value={'input_sha256': 'b'*64, 'dirty': False}):
+            with self.assertRaisesRegex(q.QualificationError, 'qualification inputs differ'):
+                q.verify_qualification(tool, self.blink, record)
 
     def test_write_preflight_and_execution_update_exact_record(self):
         from test_flash_write_runner import FakeTransport
@@ -347,7 +382,7 @@ class QualificationTests(unittest.TestCase):
         args = (recipe.id, data['build']['artifact']['sha256'], 'serial', '/dev/fake')
         authorization = digest(canonical(plan(*args, t.before, t.before, t.registers, quad=False)))
         original = record.read_bytes()
-        with patch.object(q, 'observation_context', return_value=(recipe, data, bit)), patch.object(p, 'board_lease', return_value=nullcontext()) as lease, patch('flash_write_transport.Transport', return_value=t), patch('flash_write_runner.set_flash_write_pending') as pending:
+        with patch.object(q, 'observation_context', return_value=(recipe, data, bit)), patch.object(p, 'board_lease', return_value=nullcontext()) as lease, patch('flash_write_transport.Transport', return_value=t), patch('flash_write_runner.set_flash_write_pending') as pending, patch('programming.activity.activity', side_effect=lambda *a, **kw: nullcontext(lambda *a, **kw: None)):
             self.assertEqual(q.load_and_check(tool, record, 'serial', '/dev/fake', flash_preflight=True), 0)
             self.assertEqual(record.read_bytes(), original)
             self.assertEqual(t.events, ['backup','repeat'])

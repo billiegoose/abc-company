@@ -22,6 +22,8 @@ WEB_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from fpgatool import FPGAToolError, board_config
+from applepie import Denied
+from application_client import denial_message
 from programming.live_flash import Mailbox
 from programming.mini_filesystem import JtagSpiFlash
 from examples.hardware.live_flash_protocol import BEGIN, RELEASE, READY, GRANTED, BUSY
@@ -121,6 +123,9 @@ class DumpService:
             name = self.jobs[job_id]['fileName']
         try:
             self.capture(self.output_dir / name, progress, serial=self.serial)
+        except Denied as error:
+            with self.lock:
+                self.jobs[job_id].update(state='failed', error=denial_message(error, 'flash-atlas'), code=error.code)
         except Exception as error:
             with self.lock:
                 self.jobs[job_id].update(state='failed', error=str(error))
@@ -236,6 +241,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if int(board_config('basys3')['flash']['size_bytes']) != FLASH_BYTES:
         parser.error('Flash Atlas expects the Basys 3 4 MiB flash layout')
+    # The web server, not the browser or a request field, selects its identity.
+    os.environ['ANANA_LAB_APPLICATION'] = 'flash-atlas'
     service = DumpService(args.output_dir, serial=args.ftdi_serial)
     server = ThreadingHTTPServer(('127.0.0.1', args.port), partial(Handler, service=service))
     print(f'Flash Atlas: http://127.0.0.1:{server.server_port}/', flush=True)

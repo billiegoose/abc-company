@@ -1,12 +1,17 @@
 target: "examples/flash-spi-write"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "m1dqbwa7spl3khi2chawwn9qin12favb"
-bitstream_sha256: "cc08f0e7f12b05cba362d0efb92740942f6a41ae5ecfded4d2fa8b5625d4d0eb"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "x740yf4r9xxpszm2nm61baw36zlf3m8k"
+bitstream_sha256: "077304d0cd3bd40a1bea8d7731e2356d9340a41da03eba507afae6ed1acaedd3"
+date: "2026-12-14"
 
 physical:
   "scratch-persistence": true
 
 evidence: |
   scratch-persistence:
-  Recorded automated verdict: passed. Test criterion: Exact record a52468b3, successful save and reload UART diagnostics with transport flags 0x01, independent full-array comparison, and byte-identical original array restoration with register preservation.
+  {"assertion": "flash-scratch-persistence", "boot_uart": {"path": "reload.uart", "sha256": "d3dbdb61cb6f81e8a941545604c8a322990f1534320ef1f2bf9e0de8ec5d8201", "size": 10}, "initial_uart": {"path": "initial.uart", "sha256": "03b495ce98c5e782bdba9736e4b55ae20503ffa6673cb34ac02e4103e185d91d", "size": 10}, "load": {"detect_log": {"bytes": 159, "path": "detect.log", "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"}, "idcode": "0x0362d093", "load_log": {"bytes": 383, "path": "volatile-load.log", "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"}, "mode": "volatile-sram", "part": "xc7a35tcpg236-1"}, "plan_sha256": "4634853a4aca99b0032a0d0e6f96b4b6731ef943c6ff2b658cc13149cc6acf76", "registers_after": "0002", "registers_before": "0002", "registers_reloaded": "0002", "registers_written": "0002", "reload": {"detect_log": {"bytes": 159, "path": "detect.log", "sha256": "ea9a89106d1b397fc7cf208069596d0d3035c3f0516d4aa956762f980e6181a0"}, "idcode": "0x0362d093", "load_log": {"bytes": 383, "path": "volatile-load.log", "sha256": "bda3c49c8a701ccb1cbb2751c46b29cac3a691c2885668913aae73fa41cc88a0"}, "mode": "volatile-sram", "part": "xc7a35tcpg236-1"}, "reloaded": {"path": "reloaded.bin", "sha256": "6c2d498664e64fbddeb446fd458e759296b377317e4faa5441c2008491404b6a", "size": 4194304}, "restored": {"path": "restored.bin", "sha256": "49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b", "size": 4194304}, "restored_sha256": "49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b", "saved_uart": {"path": "save.uart", "sha256": "d3dbdb61cb6f81e8a941545604c8a322990f1534320ef1f2bf9e0de8ec5d8201", "size": 10}, "written": {"path": "written.bin", "sha256": "6c2d498664e64fbddeb446fd458e759296b377317e4faa5441c2008491404b6a", "size": 4194304}, "written_sha256": "6c2d498664e64fbddeb446fd458e759296b377317e4faa5441c2008491404b6a"}
+  Operator authorization: "Approve both exact plans" (2026-12-14).
+  Approved SPI plan: 4634853a4aca99b0032a0d0e6f96b4b6731ef943c6ff2b658cc13149cc6acf76.
+  Scope: one Q14SAVE! stimulus saving BCD 2468, reload/readback, recovery of the
+  final 64 KiB sector to old record a5006798 and otherwise erased bytes, full-array
+  verification and register preservation; maximum 1,820 seconds for the cycle.

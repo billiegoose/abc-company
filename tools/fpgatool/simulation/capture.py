@@ -57,14 +57,14 @@ def verify(directory):
 
 
 def main():
-    from simulation.compiled import launch
+    from simulation.receiver import launch
     binary, stimulus, directory = map(Path, sys.argv[1:])
     args = Namespace(source='uart-text-capture', no_open=True, frames=4, cycles=100_000_000,
                      uart_file=str(stimulus), uart_baud=115200, screenshot=None)
     # Only used inside the immutable Nix check; host callers require admission.
-    launch(binary, args, directory, admission=None)
+    launch(binary, args, directory)
     args.uart_file = None
-    launch(binary, args, directory/'control', admission=None)
+    launch(binary, args, directory/'control')
     metrics = verify(directory)
     (directory/'pixel-check.json').write_text(json.dumps(metrics, sort_keys=True)+'\n')
     files = sorted(p for p in directory.rglob('*') if p.is_file())

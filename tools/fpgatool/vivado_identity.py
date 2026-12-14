@@ -22,6 +22,25 @@ SCRIPTS = ('vivado_identity.py', 'vivado_backend.py', 'vivado_nix.py', 'bounded_
            'toolchain/vivado/Containerfile', 'toolchain/vivado/bin/vivado',
            'toolchain/vivado/implement.tcl', 'toolchain/vivado/bitstream.tcl',
            'toolchain/vivado/blink.xdc', 'toolchain/vivado/identity.tcl')
+# Host supervision and receipt publication are provenance, not vendor inputs.
+SEMANTIC_SCRIPTS = tuple(name for name in SCRIPTS if name.startswith('toolchain/'))
+
+
+def semantic_scripts(rows):
+    if not isinstance(rows, list) or any(not isinstance(row, dict) or set(row) != {'path', 'bytes', 'sha256'} for row in rows):
+        raise ValueError('invalid private Vivado script inventory')
+    names = [row['path'] for row in rows]
+    if len(names) != len(set(names)) or not set(SEMANTIC_SCRIPTS).issubset(names):
+        raise ValueError('incomplete private Vivado script inventory')
+    return [row for row in rows if row['path'] in SEMANTIC_SCRIPTS]
+
+
+def check_scripts(receipt, current):
+    enrolled = receipt['identity']['scripts']
+    if semantic_scripts(enrolled) != semantic_scripts(current):
+        raise ValueError('private Vivado input changed; explicitly review and enroll a new receipt')
+
+
 HEX = re.compile(r'[0-9a-f]{64}')
 
 
@@ -124,7 +143,12 @@ def build_identity(receipt, guest, scripts):
 def verify(receipt, observed):
     if not isinstance(receipt, dict) or set(receipt) != {'identity', 'sha256'} or receipt['sha256'] != digest(receipt['identity']):
         raise ValueError('invalid private Vivado receipt digest')
-    if receipt != observed:
+    if observed['sha256'] != digest(observed['identity']):
+        raise ValueError('invalid observed private Vivado identity')
+    check_scripts(receipt, observed['identity']['scripts'])
+    enrolled = {k:v for k,v in receipt['identity'].items() if k != 'scripts'}
+    current = {k:v for k,v in observed['identity'].items() if k != 'scripts'}
+    if enrolled != current:
         raise ValueError('private Vivado input changed; explicitly review and enroll a new receipt')
     return receipt['sha256']
 

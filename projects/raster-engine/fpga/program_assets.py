@@ -17,8 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fpga.workspace import resolve_tool_root
 sys.path.insert(0, str(resolve_tool_root()))
-from applepie import guarded, run_hardware
+from applepie import Denied, guarded, run_hardware
+from application_client import denial_message
 from fpgatool import board_config, openfpgaloader_command, FPGAToolError
+from programming.activity import activity, artifact, finish_configuration
 from programming.live_flash import Mailbox, flash_grant, release_flash
 from programming.mini_filesystem import MiniFileSystem, JtagSpiFlash, TYPE_NAMES, content_id
 from examples.hardware.live_flash_protocol import RELEASE, RELOAD, READY, BUSY, GRANTED, ERROR
@@ -122,7 +124,9 @@ def recovery_mailbox(mailbox_factory, *, pending, allow_cold, board, loader):
             stack.close()
             bitstream = verified_bitstream()
             command = openfpgaloader_command(board, bitstream, persistent=False)
-            loader(command, capture_output=True, text=True, check=True)
+            with activity('configuration_sram', **artifact(bitstream)) as complete:
+                loaded = loader(command, capture_output=True, text=True, check=True)
+                finish_configuration(complete, loaded.stdout + loaded.stderr)
             mailbox = stack.enter_context(mailbox_factory())
             initial = mailbox.read()
         yield mailbox, initial
@@ -172,7 +176,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=ru
         with flash_grant(mailbox):
             fs = MiniFileSystem(flash_factory(mailbox.engine), start=flash['filesystem_index_offset'],
                                 end=flash['size_bytes'], sector_size=flash['erase_block_bytes'],
-                                legacy_start=flash['user_data_offset'])
+                                legacy_start=flash['user_data_offset'], journal=True)
             resident = latest(fs, FONT_FILENAME, 'font')
             resident_scene = latest(fs, FILENAME, 'scene')
             try:
@@ -189,7 +193,7 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=ru
                             error='Selected font layout differs from the resident font; a coordinated cold restart is required')
             bitstream = verified_bitstream() if cold else None
             command = openfpgaloader_command(board, bitstream, persistent=False) if cold else None
-            writes, entries = planned_pair(fs, scene, font)
+            _, entries = planned_pair(fs, scene, font)
             if cold and recovery is not None:
                 # Leave this marker on any interruption or unverified activation.
                 # It is shared across all editor worktrees, not an in-memory flag.
@@ -198,26 +202,36 @@ def publish(scene, font, *, allow_cold=False, mailbox_factory=Mailbox, loader=ru
                                'font': hashlib.sha256(font).hexdigest()}, stream)
                     stream.flush()
                     os.fsync(stream.fileno())
-            for address, data, clear in writes:
-                (fs.flash.clear_bits if clear else fs.flash.program)(address, data)
-            for name, kind, expected in ((FONT_FILENAME, 'font', font), (FILENAME, 'scene', scene)):
+            # The overlay preflights the entire pair before any physical write.
+            # Execute each deterministic commit separately so a later failure
+            # cannot erase the first file's verified publication history.
+            for (name, kind, expected), planned in zip(((FONT_FILENAME, 'font', font), (FILENAME, 'scene', scene)), entries):
+                actual = fs.add(expected, name, TYPE_NAMES[kind])
+                if actual != planned:
+                    raise FPGAToolError('physical publication differed from preflight')
                 if latest(fs, name, kind) != expected:
                     raise FPGAToolError(f'Published {name} differs from selected bytes')
             if not cold:
                 # Request validation even for an unchanged journal: the running
                 # application, not the disk index, establishes activation.
-                mailbox.send(RELOAD)
-                expected = ((initial >> 16) + 1) & 65535
-                mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
-                             and s >> 16 == expected, 'Device did not acknowledge reload',
-                             fail_on_error=True, timeout=15)
+                with activity('runtime_activation', filename='Raster-reload') as complete:
+                    mailbox.send(RELOAD)
+                    expected = ((initial >> 16) + 1) & 65535
+                    mailbox.wait(lambda s: bool(s & READY) and not s & (BUSY | GRANTED)
+                                 and s >> 16 == expected, 'Device did not acknowledge reload',
+                                 fail_on_error=True, timeout=15)
+                    complete('generation_ack')
                 return dict(ok=True, coldRestart=False)
             release_flash(mailbox)
     # The proxy connection must be closed before opening the native programmer.
-    loader(command, capture_output=True, text=True, check=True)
-    with mailbox_factory() as mailbox:
-        mailbox.wait(lambda s: bool(s & READY) and not s & (GRANTED | BUSY) and s >> 16 == 1,
-                     'Cold-started runtime did not become ready', fail_on_error=True, timeout=15)
+    with activity('configuration_sram', **artifact(bitstream)) as complete:
+        loaded = loader(command, capture_output=True, text=True, check=True)
+        finish_configuration(complete, loaded.stdout + loaded.stderr)
+    with activity('runtime_activation', **artifact(bitstream)) as complete:
+        with mailbox_factory() as mailbox:
+            mailbox.wait(lambda s: bool(s & READY) and not s & (GRANTED | BUSY) and s >> 16 == 1,
+                         'Cold-started runtime did not become ready', fail_on_error=True, timeout=15)
+            complete('boot_ready')
     if recovery is not None:
         recovery.unlink(missing_ok=True)
     return dict(ok=True, coldRestart=True)
@@ -235,6 +249,8 @@ def main():
         validate_pair(scene, font)
         result = publish(scene, font, allow_cold=args.allow_cold_restart,
                          recovery=Path.home()/'.yardmaster/resources/abc-company/raster-font-recovery.json')
+    except Denied as exc:
+        result = dict(ok=False, code=exc.code, error=denial_message(exc, 'raster-engine'))
     except Exception as exc:
         result = dict(ok=False, error=str(exc))
     print(json.dumps(result))

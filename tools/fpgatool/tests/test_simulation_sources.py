@@ -98,6 +98,16 @@ class SimulationSourceTests(unittest.TestCase):
         with patch.dict('os.environ', {'FPGATOOL_FONT_RELOAD_CAPTURE': '1'}):
             self.assertNotEqual(before, self.snapshot(entry))
 
+    def test_host_only_modules_are_not_design_inputs(self):
+        before = self.snapshot()
+        for name in ('fpgatool.py', 'applepie.py', 'build_guard.py',
+                     'nix_execution.py', 'storage-policy.json', 'new_host_command.py',
+                     'simulation/compiled.py', 'tests/test_new_command.py'):
+            self.put(name, 'unrelated host implementation')
+        self.assertEqual(before, self.snapshot())
+        self.put('local.py', 'value = 42')
+        self.assertNotEqual(before, self.snapshot())
+
     def test_large_inputs_and_symlinks(self):
         self.put('oversized.bin', b'x'*8192)
         self.assertIn('oversized.bin', self.snapshot()[0])

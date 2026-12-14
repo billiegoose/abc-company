@@ -12,7 +12,25 @@ font and scene. The firmware still looks up the font under its historical
 `Anana-Regular-v2.bin` storage name, irrespective of the selected font's source
 filename. Scene uploads use `rounded-scene.bin`. Both names are verified by
 readback. The host holds the shared Basys 3 lease throughout the operation.
-Uploads use a 180-second timeout; failed uploads retain the exported scene.
+Hardware operations have a 180-second budget (including cleanup); the host
+child has a 210-second timeout. Failed uploads retain the exported scene.
+
+Before starting the editor, register its fixed backend application identity
+`raster-engine` in APPLEPIE’s **Applications** section and confirm. Alternatively,
+use an ordinary operator terminal at the workspace root:
+
+```sh
+./fpga lease register-app raster-engine
+./fpga lease list-apps
+```
+
+The headless broker must be running and the operator must separately authorize
+lab access. The backend automatically checks out and checks in for each complete
+publication, without PGC or T3. The browser never receives a passkey. A busy or
+queued upload reports contention without touching hardware; retry manually only
+when the lab is available. A revoked registration must be explicitly registered
+again by the operator. Uncertain cleanup retains the broker interlock. See
+[registered application access](../../../tools/fpgatool/docs/applepie-lease.md#registered-local-applications).
 
 A compatible font layout uses the resident reload mailbox. A different layout
 requires an explicit confirmation in the editor before any asset writes. Configure
@@ -283,3 +301,16 @@ The maintained Basys 3 firmware uses ordinary RAM staging and single-bank VBI co
 Use `./fpga build --target raster-engine` from the workspace root. The maintained source overlay is in `projects/raster-engine/firmware/`, and the implementation profile is in `nix/targets/raster-engine/runtime/default.nix`. The production build does not require a scene fixture.
 
 Scenes are loaded and hot-replaced from the filesystem. The current qualified firmware still embeds its RFV2 font during elaboration; restoring runtime font loading is the next hardware milestone. Shared default font exports live in `projects/font/exports/`.
+
+### HTTP upload trust boundary
+
+Programming requests must carry an exact trusted Host and Origin and use
+`application/json`. The default listener is loopback-only; its actual bound
+port determines the permitted local authorities. A reverse proxy such as
+Tailscale Serve must set `RASTER_PUBLIC_ORIGIN` to its exact external HTTP(S)
+origin (no path, query or credentials). The proxy may retain its configured
+public Host or rewrite it to an allowed local Host. Untrusted Host headers,
+missing or opaque programming origins, and arbitrary forwarded headers cannot
+authorize publication. This check prevents browser-origin attacks; it does not
+authenticate arbitrary HTTP clients. Only expose the editor through a trusted
+access-controlled network or proxy.

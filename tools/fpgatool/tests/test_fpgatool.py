@@ -635,7 +635,7 @@ class FPGAToolTests(unittest.TestCase):
                          reload=False, ftdi_serial=None)
         with mock.patch.object(fpgatool, "validate_data_flash_write", return_value=(0x220000, 4, 0x10000)) as validate_mock, mock.patch.object(
             fpgatool, "openfpgaloader_data_command", return_value=["loader"]
-        ), mock.patch.object(fpgatool, "run_data_programmer"):
+        ), mock.patch.object(fpgatool, "program_raw_data"):
             fpgatool.cmd_program_data(args)
         self.assertEqual(validate_mock.call_args.args[1], external.resolve())
 

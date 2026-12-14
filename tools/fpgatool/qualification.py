@@ -79,7 +79,7 @@ def parity_evidence(root, backend, mode, inventory):
 
 
 def build_evidence(tool, recipe, manifest_path):
-    """Accept only a terminal named build for the current exact source scope."""
+    """Accept a terminal named build after semantic graph and artifact replay."""
     root = manifest_path.parent
     manifest = read_json(manifest_path)
     workspace = tool.ROOT.parent.parent
@@ -101,7 +101,8 @@ def qualification_scope(tool, recipe):
     paths = [*scope(workspace, recipe), tool.ROOT/'tests', tool.ROOT/'simulation', tool.ROOT/'test.sh',
              tool.ROOT/'qualification.py', tool.ROOT/'qualification_checks.py', tool.ROOT/'qualification_physical.py',
              tool.ROOT/'flash_qualification.py', tool.ROOT/'flash_write_runner.py',
-             tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py']
+             tool.ROOT/'flash_write_transport.py', tool.ROOT/'applepie.py',
+             tool.ROOT/'programming/activity.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
         paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
@@ -111,6 +112,88 @@ def qualification_scope(tool, recipe):
 
 def identity(tool, recipe):
     return source_identity(tool.ROOT.parent.parent, qualification_scope(tool, recipe))
+
+
+def semantic_qualification(tool, recipe):
+    """Versioned test/physical contract inputs, not the execution environment.
+
+    The implementation graph is verified separately against the retained manifest.
+    Host provenance is still captured and compared across the live execution.
+    Native suites intentionally share the reviewed examples library, while their
+    test modules are selected by the registered check IDs.
+    """
+    from build_manifest import source_files, digest
+    from qualification_checks import NATIVE
+    root = tool.ROOT
+    workspace = root.parent.parent
+    paths = [*recipe.inputs, *recipe.qualification.fixtures,
+             root/'qualification_checks.py', root/'qualification.py',
+             root/'stage_contracts.py', root/'toolchain.lock.toml',
+             workspace/'flake.lock']
+    if recipe.entry is not None:
+        paths.append(recipe.entry)
+    if recipe.kind == 'board':
+        # Keep the reviewed physical protocol and authorization semantics bound
+        # to the record, but not the broker implementation or its client.
+        paths += [root/'qualification_physical.py', root/'flash_qualification.py',
+                  root/'flash_write_runner.py', root/'flash_write_transport.py',
+                  root/'implementation.py', root/'toolchain/openxc7/acceptance.py']
+    native = [name for name in recipe.qualification.checks if name in NATIVE]
+    if native:
+        paths += [root/'examples', root/'test.sh', root/'scripts/run-tests.py',
+                  root/'native_runtime.py', root/'toolchain/flake.nix',
+                  root/'toolchain/flake.lock', root/'toolchain/patches']
+        if recipe.owner != 'raster-engine':
+            for name in native:
+                for arg in NATIVE[name][1]:
+                    if arg.startswith('test_'):
+                        paths.append(root/'tests'/(arg.split('.')[0]+'.py'))
+    if recipe.owner == 'raster-engine':
+        project = workspace/'projects/raster-engine'
+        paths += [project/'scripts', project/'scenes', project/'experiments/amber-components',
+                  root/'programming/mini_filesystem.py']
+        paths += sorted(project.glob('*.py')) + sorted(project.glob('*.js'))
+        # The native tests dynamically import fixture modules from this package.
+        paths += sorted((project/'fpga').glob('test_*.py'))
+    if 'parity-exact-rtl' in recipe.qualification.checks:
+        paths += [root/'pypeline_parity.py', root/'toolchain/tests/pypeline-parity/check.vhd']
+    if recipe.kind == 'simulation' or 'raster-runtime-exact-hdl' in recipe.qualification.checks:
+        paths += [root/'simulation'/name for name in ('capture.py','driver.py','receiver.py','elaborate.py','vga.py')]
+    files = source_files(workspace, paths)
+    return {'schema': 1, 'files': files, 'sha256': digest(files)}
+
+
+def current_qualification_graph(tool, recipe, published=None):
+    """Evaluate semantic implementation and behavior identities, without realization."""
+    from nix_targets import graph, behavior_graph, MACHINE_TARGETS, PARITY_OPENXC7
+    workspace = tool.ROOT.parent.parent
+    if recipe.kind == 'simulation':
+        import subprocess
+        return json.loads(subprocess.check_output(['nix', '--extra-experimental-features', 'nix-command flakes',
+            '--offline', '--option', 'eval-cache', 'false', 'eval', '--read-only', '--json',
+            '.#checks.x86_64-linux.uart-text-hdl-capture', '--apply',
+            'p: { drv = p.drvPath; output = p.outPath; }'], cwd=workspace, text=True, timeout=120))
+    if recipe.backend == 'fpgatool-vivado':
+        from vivado_nix import graph as private_graph, semantic_source
+        _, raw = discover(workspace)
+        old = published['nix']['graph']
+        return {'graph': private_graph(workspace, raw[recipe.id], {'sha256': old['privateInputSha256']}),
+                'source': semantic_source(workspace, recipe)}
+    system, rows = graph(workspace, recipe.id)
+    result = {'system': system, 'graph': rows}
+    if recipe.id in MACHINE_TARGETS | PARITY_OPENXC7:
+        result['behavior_graph'] = behavior_graph(workspace, system, recipe.id)
+    return result
+
+
+def verify_current_graph(tool, recipe, published):
+    current = current_qualification_graph(tool, recipe, published)
+    nix = published['nix']
+    if recipe.backend == 'fpgatool-vivado':
+        require(current['graph'] == nix['graph'] and current['source'] == published.get('semantic_source'),
+                'qualification private implementation inputs differ')
+    else:
+        require(all(nix.get(k) == v for k, v in current.items()), 'qualification implementation or behavior graph differs')
 
 
 def compact_source(source):
@@ -151,6 +234,10 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             capacity_owner_sha256=prepare_capacity()
         before = identity(tool, recipe)
         data['source'] = compact_source(before)
+        semantic = semantic_qualification(tool, recipe)
+        data['semantic_qualification'] = semantic
+        if recipe.kind == 'simulation':
+            data['simulation_graph'] = current_qualification_graph(tool, recipe)
         if recipe.kind == 'board':
             try:
                 if existing is None:
@@ -183,7 +270,9 @@ def qualify_one(tool, recipe, *, existing=None, build=True, capacity_check=lambd
             atomic_json(path, data)
         data['behavioral']['status'] = aggregate(data['behavioral']['checks'].values(), empty='not-applicable' if recipe.kind == 'board' else 'failed')
         capacity_check()
-        require(identity(tool, recipe) == before, 'qualification inputs changed during execution')
+        require(identity(tool, recipe) == before and semantic_qualification(tool, recipe) == semantic, 'qualification inputs changed during execution')
+        if recipe.kind == 'simulation':
+            require(data['simulation_graph'] == current_qualification_graph(tool, recipe), 'simulation graph changed during execution')
     except Exception as exc:
         data['behavioral'].update(status='failed', error=str(exc))
     except BaseException:
@@ -206,10 +295,17 @@ def verify_qualification(tool, recipe, path):
             data.get('target') == recipe.id and software_passed(data), 'software qualification has not passed')
     require(data.get('engine') == 'nix', 'qualification requires Nix evidence')
     require(data.get('recipe_sha256') == recipe_digest(recipe), 'qualification recipe differs')
-    require(data['source']['input_sha256'] == identity(tool, recipe)['input_sha256'], 'qualification inputs differ')
+    if 'semantic_qualification' in data:
+        require(data['semantic_qualification'] == semantic_qualification(tool, recipe), 'qualification semantic inputs differ')
+    else:
+        # Legacy compact records do not contain a semantic inventory. Never
+        # silently reinterpret their old digest or modify historical evidence.
+        require(data['source']['input_sha256'] == identity(tool, recipe)['input_sha256'], 'qualification inputs differ')
     checks = data['behavioral']['checks']
     require(set(checks) == set(recipe.qualification.checks) and all(row['status'] == 'passed' for row in checks.values()), 'incomplete behavioral checks')
     if recipe.kind == 'simulation':
+        if 'semantic_qualification' in data:
+            require(data.get('simulation_graph') == current_qualification_graph(tool, recipe), 'qualification simulation graph differs')
         row = checks['uart-text-hdl-capture']
         proof = read_json(verify_file(path.parent, row['verification']))
         require(proof == row['proof'], 'capture proof differs from qualification')
@@ -242,6 +338,10 @@ def verify_qualification(tool, recipe, path):
     require(published.get('bitstream') == data['build']['artifact'] and
             published['bitstream'] in published.get('artifacts', []),
             'checklist artifact differs from published build bitstream')
+    if 'semantic_qualification' in data:
+        verify_current_graph(tool, recipe, published)
+        for row in checks.values():
+            verify_file(path.parent, row['log'])
     bit = verify_file(manifest.parent, published['bitstream'])
     return data, bit
 
@@ -260,8 +360,8 @@ def observation_context(tool, record):
     recipe = discover(tool.ROOT.parent.parent)[0].resolve(data['target'])
     data, bit = verify_qualification(tool, recipe, record)
     require(bit is not None, 'simulation has no physical checklist')
-    require(not data['source']['dirty'] and not data['build']['source']['dirty'],
-            'qualification requires clean recorded inputs')
+    require(not data['source']['dirty'] and not data['build']['source']['dirty'] and not identity(tool, recipe)['dirty'],
+            'qualification requires clean recorded and current inputs')
     require(set(data['physical']['tests']) == {test.id for test in recipe.physical_tests},
             'physical checklist differs from recipe')
     return recipe, data, bit
@@ -460,7 +560,7 @@ def qualify_flash_write(tool, record, recipe, data, bit, serial, uart_port, *,
             atomic_json(record, data)
             started = True
             evidence = execute(transport, directory, recipe.id, artifact['sha256'], serial, uart_port,
-                               quad=quad, authorization=authorization)
+                               quad=quad, authorization=authorization, journal=True)
             data['physical']['load'].update(status='passed', device=evidence['load'], serial=serial)
             atomic_json(directory/'result.json', evidence)
             update_observation(data, 'scratch-persistence', 'passed', json.dumps(evidence, sort_keys=True))

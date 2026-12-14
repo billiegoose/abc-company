@@ -17,6 +17,7 @@ struct APPLEPIEApp: App {
             CameraCommands(lab: lab, board: lab.boardChannel, monitor: lab.monitorChannel)
         }
     }
+
 }
 
 private struct CameraCommands: Commands {
@@ -44,6 +45,7 @@ struct Workbench: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var showConnection = false
+    @State private var showApplications = CommandLine.arguments.contains("--ui-preview") && CommandLine.arguments.contains("--applications")
 
     var body: some View {
         windowGlass
@@ -71,7 +73,7 @@ struct Workbench: View {
     private var content: some View {
         VStack(spacing: 0) {
             if lab.cameraAuthorization != .authorized { PermissionBanner(lab: lab) }
-            LeaseBar(lab: lab)
+            LeaseBar(lab: lab, showApplications: $showApplications)
             separator
             HSplitView {
                 VStack(spacing: 12) {
@@ -110,6 +112,7 @@ struct Workbench: View {
             .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
         }
         .controlSize(.large)
+        .sheet(isPresented: $showApplications) { ApplicationsPanel(preview: lab.isPreview) }
     }
 
     private var separatorColor: Color {
@@ -270,6 +273,7 @@ private struct InstrumentPanel: View {
 
 private struct LeaseBar: View {
     @ObservedObject var lab: LabModel
+    @Binding var showApplications: Bool
     @State private var showDetails = false
 
     var body: some View {
@@ -279,12 +283,14 @@ private struct LeaseBar: View {
                 Text(stateLabel).font(.headline)
                     .foregroundStyle(lab.leaseStatus?.reconciliationRequired == true || lab.leaseStatus?.draining == true ? Color.orange : Color.primary)
                 if let owner = lab.leaseStatus?.owner {
-                    Text(owner.displayName).lineLimit(1).help(owner.threadID)
+                    Text(owner.displayName).lineLimit(1)
                 } else {
                     Text("FPGA + cameras").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
+            Button("Applications", systemImage: "app.badge.checkmark") { showApplications = true }
+                .help("Manage registered local application identities")
             if let status = lab.leaseStatus {
                 if !status.waiters.isEmpty {
                     Text("\(status.waiters.count) waiting").font(.caption).foregroundStyle(.secondary)
@@ -319,10 +325,14 @@ private struct LeaseBar: View {
             Text(stateLabel).font(.headline)
             if let owner = status.owner {
                 Text(owner.displayName).bold()
-                Text(owner.threadID).font(.caption.monospaced()).textSelection(.enabled)
+                if owner.canLinkToT3 { Text(owner.threadID).font(.caption.monospaced()).textSelection(.enabled) }
             }
             if let age = status.leaseAge {
                 Text("Checked out for \(age.formatted(.time(pattern: .hourMinuteSecond)))")
+                if !status.waiters.isEmpty && age < .seconds(600) {
+                    let remaining = Duration.seconds(600) - age
+                    Text("Contested tenure remaining \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")
+                }
             }
             if let remaining = status.idleRemaining {
                 Text("Idle expiry in \(remaining.formatted(.time(pattern: .hourMinuteSecond)))")
@@ -333,7 +343,7 @@ private struct LeaseBar: View {
                     ForEach(Array(status.waiters.enumerated()), id: \.offset) { index, waiter in
                         VStack(alignment: .leading) {
                             Text("\(index + 1). \(waiter.displayName)")
-                            Text(waiter.threadID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            if waiter.canLinkToT3 { Text(waiter.threadID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
                         }
                     }
                 }

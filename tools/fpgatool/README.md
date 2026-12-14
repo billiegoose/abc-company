@@ -6,7 +6,7 @@ reproducible build/simulation environments, Basys 3 board support, examples,
 and regression tests. We retain useful reusable modules without promising
 unverified boards, backends, or public extension interfaces.
 
-For board access, see [APPLEPIE FPGA checkout](docs/applepie-lease.md).
+For board access, see [Headless FPGA checkout](docs/applepie-lease.md).
 
 FPGA implementation uses the root typed Nix graph exclusively, with pinned PipelineC/OpenXC7 and explicitly enrolled private Vivado backends under Podman;
 programming stays on the host so USB/JTAG passthrough is not part of the build

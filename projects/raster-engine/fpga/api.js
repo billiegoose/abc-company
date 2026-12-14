@@ -9,16 +9,51 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{
 async function python(action,scene,allowColdRestart=false){
   const child=Bun.spawn([process.env.RASTER_PYTHON||'python3','fpga/backend.py',action],{
     cwd:new URL('../',import.meta.url).pathname,
+    // The server chooses the application identity; no browser input is a credential.
+    env:action==='program'?{...process.env,ANANA_LAB_APPLICATION:'raster-engine'}:process.env,
     stdin:Buffer.from(JSON.stringify({scene,allowColdRestart})),stdout:'pipe',stderr:'pipe'
   });
-  const [stdout,stderr,code]=await Promise.all([
+  const [stdout,,code]=await Promise.all([
     new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited
   ]);
   try{return JSON.parse(stdout);}
-  catch{throw Error(stderr.trim()||`Python RDC2 compiler exited with status ${code}`);}
+  catch{throw Error(`Python RDC2 compiler exited with status ${code}`);}
 }
 
-export function createFpgaApi({runPython=python}={}){
+// Build the trust boundary from listener configuration, never Host, URL or
+// forwarded headers supplied by a request. A configured reverse proxy can
+// preserve its public Host or rewrite it to a trusted local Host.
+function requestPolicy(port,hostname,publicOrigin){
+  const local=new Map();
+  for(const name of new Set(['localhost','127.0.0.1','[::1]',hostname])){
+    if(!name||['0.0.0.0','::','[::]','*'].includes(name))continue;
+    const host=name.includes(':')&&!name.startsWith('[')?`[${name}]`:name;
+    const url=new URL(`http://${host}:${port}`);
+    if(url.username||url.password||url.pathname!=='/'||url.search||url.hash)
+      throw Error('Invalid Raster listener hostname');
+    local.set(url.host,url.origin);
+  }
+  let proxy=null;
+  if(publicOrigin){
+    proxy=new URL(publicOrigin);
+    if(!['http:','https:'].includes(proxy.protocol)||proxy.username||proxy.password||
+       proxy.pathname!=='/'||proxy.search||proxy.hash||
+       ![proxy.origin,proxy.origin+'/'].includes(publicOrigin))
+      throw Error('RASTER_PUBLIC_ORIGIN must be an exact HTTP(S) origin');
+  }
+  return (request,action)=>{
+    const host=request.headers.get('host');
+    const origin=request.headers.get('origin');
+    if(!local.has(host)&&host!==proxy?.host)return false;
+    if(origin===null)return action==='export'; // Hardware is browser POST only.
+    return (local.has(host)&&origin===local.get(host))||
+      (proxy!==null&&origin===proxy.origin&&(local.has(host)||host===proxy.host));
+  };
+}
+
+export function createFpgaApi({runPython=python,port=Number(process.env.PORT||3000),
+  hostname=process.env.RASTER_HOST||'127.0.0.1',publicOrigin=process.env.RASTER_PUBLIC_ORIGIN}={}){
+  const allowed=requestPolicy(port,hostname,publicOrigin);
   let programming=false;
   return async function handle(request,pathname){
     if(!pathname.startsWith('/api/fpga/'))return null;
@@ -33,12 +68,10 @@ export function createFpgaApi({runPython=python}={}){
     }
     if(!['/api/fpga/export','/api/fpga/program'].includes(pathname))return json({error:'Not found'},404);
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
-    const origin=request.headers.get('origin');
-    // Tailscale Serve terminates HTTPS before forwarding to localhost.
-    const publicOrigin=process.env.RASTER_PUBLIC_ORIGIN?.replace(/\/$/,'');
-    if(origin&&origin!==new URL(request.url).origin&&origin!==publicOrigin)
-      return json({error:'Cross-origin programming is not allowed'},403);
     const action=pathname.endsWith('/program')?'program':'export';
+    if(!allowed(request,action))return json({error:'Untrusted Host or Origin for FPGA request'},403);
+    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')
+      return json({error:'Expected application/json'},415);
     if(action==='program'&&programming)return json({error:'An FPGA upload is already running'},409);
     let locked=false;
     try{
@@ -60,7 +93,9 @@ export function createFpgaApi({runPython=python}={}){
       }
       const result=await runPython(action,compiled,allowColdRestart);
       if(result.filename)result.downloadUrl='/api/fpga/files/'+encodeURIComponent(result.filename);
-      return json(result,result.ok?200:(result.path?502:400));
+      const denied=['unauthorized','app_unknown','app_revoked','app_credential_unavailable','app_credential_invalid','app_process_invalid'];
+      const busy=['app_queued','operation_unresolved','operation_in_progress','lease_yielding'];
+      return json(result,result.ok?200:denied.includes(result.code)?403:busy.includes(result.code)?409:(result.path?502:400));
     }catch(error){return json({error:error.message},400);}
     finally{if(locked)programming=false;}
   };

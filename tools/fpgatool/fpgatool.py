@@ -22,7 +22,7 @@ import tomllib
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
-from applepie import LeaseError, guarded, lease_command, operation, run_hardware
+from applepie import LeaseError, capture_command, guarded, lease_command, operation, operator_command, run_hardware
 
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / ".fpgatool"
@@ -405,7 +405,7 @@ def openfpgaloader_command(board: dict, bitstream: Path, *, persistent: bool) ->
     exe = require_tool("openFPGALoader")
     cmd = [exe, "--board", programmer["board"]]
     if persistent:
-        cmd.append("-f")
+        cmd.extend(["-f", "--verify"])
     cmd += ["--bitstream", str(bitstream)]
     return cmd
 
@@ -417,6 +417,7 @@ def require_bitstream(path: str | Path) -> Path:
     return bitstream
 
 
+@guarded()
 def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = None) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
@@ -427,12 +428,16 @@ def load_bitstream(board_name: str, bitstream: Path, *, serial: str | None = Non
         command = openfpgaloader_command(board, bitstream, persistent=False)
         if serial:
             command += ['--ftdi-serial', serial]
-        run_programmer(command, log_path=load_log)
+        from programming.activity import activity, artifact, finish_configuration
+        with activity('configuration_sram', **artifact(bitstream)) as complete:
+            run_programmer(command, log_path=load_log)
+            finish_configuration(complete, load_log.read_text(errors='replace'))
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"load failed; see {load_log}") from exc
     print(f"✓ Loaded {board['name']}")
 
 
+@guarded()
 def program_bitstream(board_name: str, bitstream: Path) -> None:
     board = board_config(board_name)
     if not bitstream.is_file():
@@ -440,7 +445,11 @@ def program_bitstream(board_name: str, bitstream: Path) -> None:
     program_log = bitstream.parent / "program.log"
     print(f"Programming {board['name']} flash (persistent)...")
     try:
-        run_programmer(openfpgaloader_command(board, bitstream, persistent=True), log_path=program_log)
+        from programming.activity import activity, artifact, finish_configuration
+        command = openfpgaloader_command(board, bitstream, persistent=True)
+        with activity('configuration_flash', **artifact(bitstream)) as complete:
+            run_programmer(command, log_path=program_log)
+            finish_configuration(complete, program_log.read_text(errors='replace'), persistent=True)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"programming failed; see {program_log}") from exc
     print(f"✓ Programmed {board['name']} flash")
@@ -452,6 +461,14 @@ def cmd_load(args: argparse.Namespace) -> None:
 
 def cmd_program(args: argparse.Namespace) -> None:
     program_bitstream(args.board, require_bitstream(args.source))
+
+
+@guarded()
+def program_raw_data(binary, command, *, log_path, on_start=None):
+    from programming.activity import activity, artifact
+    with activity('raw_flash', **artifact(binary)) as complete:
+        run_data_programmer(command, log_path=log_path, on_start=on_start)
+        complete('programmer_readback')
 
 
 def cmd_program_data(args: argparse.Namespace) -> None:
@@ -483,12 +500,12 @@ def cmd_program_data(args: argparse.Namespace) -> None:
         if live:
             from programming.live_flash import program_live_data
             serial = args.ftdi_serial
-            program_live_data(binary, lambda relay: run_data_programmer(openfpgaloader_data_command(
+            program_live_data(binary, lambda relay: program_raw_data(binary, openfpgaloader_data_command(
                 board, binary, offset, live=True, xvc_port=relay.port), log_path=log,
                 on_start=relay.expect_programmer), serial=serial,
                 reload=reload, reload_timeout=getattr(args, 'reload_timeout', 3))
         else:
-            run_data_programmer(openfpgaloader_data_command(board, binary, offset,
+            program_raw_data(binary, openfpgaloader_data_command(board, binary, offset,
                 serial=getattr(args, "ftdi_serial", None)), log_path=log)
     except subprocess.CalledProcessError as exc:
         raise FPGAToolError(f"data programming failed; see {log}") from exc
@@ -542,43 +559,8 @@ def positive_int(value: str) -> int:
 
 
 def prepare_native_runtime(pipelinec: Path) -> Path:
-    """Prepare the same patched runtime for native simulation and development."""
-    modules = ("pypeline.py", "PY_TO_LOGIC.py", "OPEN_TOOLS.py", "pypeline_sim.py",
-               "AUTO_PIPELINE.py")
-    patches = (
-        "pypeline-native-clock-wires.patch",
-        "pypeline-sim-factory-annotations.patch",
-        "pypeline-boolop-instance-names.patch",
-        "pipelinec-timing-snapshot-memory.patch",
-    )
-    sources = [pipelinec / "src" / name for name in modules]
-    patch_files = [TOOLCHAIN_DIR / "patches" / name for name in patches]
-    digest = hashlib.sha256()
-    for path in sources + patch_files:
-        digest.update(path.name.encode())
-        digest.update(path.read_bytes())
-    fingerprint = digest.hexdigest()
-    compat = STATE_DIR / "sim-runtime"
-    stamp = compat / "fingerprint"
-    if (stamp.is_file() and stamp.read_text() == fingerprint
-            and all((compat / "src" / name).is_file() for name in modules)):
-        return compat / "src"
-
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=STATE_DIR) as temp:
-        staging = Path(temp)
-        (staging / "src").mkdir()
-        for source in sources:
-            shutil.copy2(source, staging / "src" / source.name)
-        for patch in patch_files:
-            run([require_tool("patch"), "--batch", "--forward", "-p1", "-d", str(staging),
-                 "-i", str(patch)], log_path=staging / f"{patch.stem}.log")
-        # Drop old bytecode as well as sources when the toolchain or patches change.
-        if compat.exists():
-            shutil.rmtree(compat)
-        staging.rename(compat)
-    stamp.write_text(fingerprint)
-    return compat / "src"
+    from native_runtime import prepare_native_runtime as prepare
+    return prepare(pipelinec, state_dir=STATE_DIR, toolchain_dir=TOOLCHAIN_DIR)
 
 
 def cmd_sim(args: argparse.Namespace) -> None:
@@ -787,7 +769,7 @@ def parser() -> argparse.ArgumentParser:
     describe = command('describe', 'Show a named recipe and its build settings as JSON.')
     describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
 
-    hardware = 'Requires an APPLEPIE board lease (see fpga lease --help).'
+    hardware = 'Requires a headless lab broker lease (see fpga lease --help).'
     run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
     run_parser.add_argument('source', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
     comb(run_parser)
@@ -834,18 +816,26 @@ def parser() -> argparse.ArgumentParser:
     for name, description in CLI_DESCRIPTIONS.items():
         configure_qualification(command(name, description), name, positive_int)
 
-    lease = command('lease', 'Manage exclusive APPLEPIE board access.',
+    lease = command('lease', 'Manage exclusive headless lab broker access.',
                     epilog='Use fpga lease ACTION --help for action-specific options.')
     actions = lease.add_subparsers(dest='action', required=True, title='actions', metavar='ACTION')
     checkout = actions.add_parser('checkout', help='Request or resume checkout of a board lease.', allow_abbrev=False)
-    checkout.add_argument('--thread-id', required=True, help='actual T3 thread ID')
-    checkout.add_argument('--display-name', required=True, help='thread name displayed to the operator')
+    checkout.add_argument('--thread-id', help='actual T3 thread ID (optional for non-T3 clients)')
+    checkout.add_argument('--shell', action='store_true', help='retain a checkout for this authorized terminal shell')
+    checkout.add_argument('--display-name', help='client or thread name (native Codex defaults to its T3 identity)')
     for action, summary in (
+        ('authorize-shell', 'Explicitly authorize this terminal for interactive FPGA commands.'),
         ('status', 'Show this session’s board access and queue status.'),
+        ('history', 'Show the durable lab activity journal without a checkout.'),
         ('check-in', 'Release the current session’s board lease.'),
         ('cancel', 'Cancel a queued checkout request.'),
     ):
         actions.add_parser(action, help=summary, description=summary, allow_abbrev=False)
+    for action in ('register-app', 'revoke-app'):
+        actions.add_parser(action, help='Explicitly manage a local application credential.', allow_abbrev=False).add_argument('name')
+    actions.add_parser('list-apps', help='List registered and revoked applications (no credentials).', allow_abbrev=False)
+    capture = command('capture', 'Capture an authorized board or monitor JPEG under the current lab lease.')
+    capture.add_argument('camera', choices=('board', 'monitor'))
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
 
     doctor = command('doctor', 'Check the toolchain, board, and selected design source.')
@@ -858,6 +848,11 @@ def parser() -> argparse.ArgumentParser:
 
 def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> None:
     """Validate dependencies between options before discovery or execution."""
+    if args.command == 'lease' and args.action == 'checkout':
+        if args.shell and (args.thread_id is not None or args.display_name is not None):
+            p.error('--shell cannot be combined with agent identity options')
+        # Agent checkout validates its name after identity resolution; a
+        # verified T3 thread supplies its own default display name.
     if args.command in ('build', 'build-prod'):
         if args.command == 'build' and args.source and args.source.startswith('.#'):
             from nix_developer import validate_installable
@@ -927,9 +922,12 @@ def main() -> int:
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])
-    if args.command == 'lease':
+    if args.command in ('lease', 'capture'):
         try:
-            lease_command(args)
+            if args.command == 'capture':
+                capture_command(args.camera)
+            else:
+                lease_command(args)
             return 0
         except LeaseError as exc:
             print(f'fpgatool: {exc}', file=sys.stderr)
@@ -949,7 +947,7 @@ def main() -> int:
     try:
         from recipes import RecipeError
         from targets import list_targets, describe_target
-        {
+        commands = {
             "targets": lambda a: list_targets(a.project, check=a.check, as_json=a.json),
             "describe": lambda a: describe_target(sys.modules[__name__], a.source),
             "test": cmd_test,
@@ -963,7 +961,12 @@ def main() -> int:
             "program-file": cmd_program_file,
             "doctor": cmd_doctor,
             "shell": cmd_shell,
-        }[args.command](args)
+        }
+        if args.command in ('load', 'run', 'program', 'program-data', 'program-file'):
+            with operator_command():
+                commands[args.command](args)
+        else:
+            commands[args.command](args)
         return 0
     except (FPGAToolError, LeaseError, OSError, subprocess.SubprocessError, RecipeError) as exc:
         print(f"fpgatool: error: {exc}", file=sys.stderr)

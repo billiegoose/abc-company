@@ -10,6 +10,8 @@ from replay_strategy import REPO, digest, evaluate, require
 
 
 def warm_audit(attempt, owner, peak):
+    from replay_strategy import require_historical_decoder
+    require_historical_decoder()
     sys.path.insert(0, str(REPO / 'tools/fpgatool'))
     from nix_execution import (Admission, WRITE_MARGIN, container_command,
                                create_marker, provisioned_store, remove_container,

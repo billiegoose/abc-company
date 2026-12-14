@@ -40,7 +40,7 @@ class BrokerTests(unittest.TestCase):
         # Evaluate the real board projection before mocking the global Popen.
         board = fpgatool.board_config('basys3')
         for fixture in (patch.object(fpgatool, 'board_config', return_value=board),
-                        patch.dict('os.environ', self.env),
+                        patch.dict('os.environ', self.env, clear=True),
                         patch('applepie.Path.home', return_value=self.home),
                         patch('applepie.app_directory', return_value=self.app),
                         patch.object(fpgatool, 'require_tool', return_value='loader'),
@@ -54,6 +54,13 @@ class BrokerTests(unittest.TestCase):
         self.child = self.process.return_value
         self.child.communicate.return_value = (None, None)
         self.child.returncode = 0
+        def fake_programmer(*args, **kwargs):
+            stream = kwargs.get('stdout')
+            if hasattr(stream, 'write'):
+                stream.write('ir: 1 isc_done 1 isc_ena 0 init 1 done 1\n')
+                stream.flush()
+            return self.child
+        self.process.side_effect = fake_programmer
 
     def reply(self, session, command, **fields):
         self.assertEqual(session, 'test-session')
@@ -82,6 +89,62 @@ class BrokerTests(unittest.TestCase):
     def load(self):
         with redirect_stdout(io.StringIO()):
             fpgatool.load_bitstream('basys3', self.bitstream)
+
+    def test_typed_programming_actions_and_exact_retry(self):
+        self.checkout()
+        records = []
+        lost = {'begin_activity', 'end_activity'}
+        def broker(session, command, **fields):
+            if command in ('begin_activity', 'end_activity'):
+                records.append((command, dict(fields)))
+                if command in lost:
+                    lost.remove(command)
+                    raise applepie.LeaseError('lost reply')
+            return self.reply(session, command, **fields)
+        self.request.side_effect = broker
+        self.load()
+        self.process.assert_called_once()
+        self.assertEqual(records[0], records[1])
+        self.assertEqual(records[2], records[3])
+        self.assertEqual(records[0][1]['activity_id'], records[2][1]['activity_id'])
+        self.assertEqual(records[0][1]['kind'], 'configuration_sram')
+        self.assertEqual(records[0][1]['filename'], self.bitstream.name)
+        self.assertEqual(records[2][1]['outcome'], 'successful')
+        self.assertEqual(records[2][1]['evidence'], 'fpga_done')
+        self.assertFalse(self.lock.exists())
+
+    def test_journal_denial_prevents_programming_and_completion_loss_retains_lock(self):
+        self.checkout()
+        def broker(session, command, **fields):
+            if command == 'begin_activity':
+                raise applepie.Denied('stale_operation')
+            return self.reply(session, command, **fields)
+        self.request.side_effect = broker
+        with redirect_stderr(io.StringIO()), self.assertRaises(applepie.Denied):
+            self.load()
+        self.process.assert_not_called()
+        self.assertFalse(self.lock.exists())
+        def lost(session, command, **fields):
+            if command == 'end_activity':
+                raise applepie.LeaseError('lost journal reply')
+            return self.reply(session, command, **fields)
+        self.request.reset_mock()
+        self.request.side_effect = lost
+        with redirect_stderr(io.StringIO()), self.assertRaisesRegex(applepie.LeaseError, 'outcome not confirmed'):
+            self.load()
+        self.process.assert_called_once()
+        self.child.stdout.close.assert_called_once()
+        self.assertNotIn('finish_operation', [c.args[1] for c in self.request.call_args_list])
+        self.assertTrue(self.lock.exists())
+
+    def test_programming_without_done_is_uncertain(self):
+        self.checkout()
+        self.process.side_effect = None
+        with self.assertRaisesRegex(applepie.LeaseError, 'verification'):
+            self.load()
+        end = next(c.kwargs for c in self.request.call_args_list if c.args[1] == 'end_activity')
+        self.assertEqual(end['outcome'], 'uncertain')
+        self.assertFalse(self.lock.exists())
 
     def test_abandoned_compatibility_lock_expires(self):
         self.checkout()
@@ -173,7 +236,7 @@ class BrokerTests(unittest.TestCase):
             self.load()
             self.assertEqual(applepie.capture_board(applepie.time.monotonic()+30), {'camera': 'board'})
             self.assertTrue(self.lock.is_dir())
-        self.assertEqual(commands, ['begin_operation', 'finish_operation', 'capture'])
+        self.assertEqual(commands, ['begin_operation', 'begin_activity', 'end_activity', 'finish_operation', 'capture'])
         self.assertFalse(self.lock.exists())
 
     def test_ambiguous_camera_reply_keeps_lock_and_prevents_more_hardware(self):
@@ -552,7 +615,7 @@ class BrokerTests(unittest.TestCase):
             self.load()
         self.assertFalse(self.lock.exists())
         self.assertEqual([c.args[1] for c in self.request.call_args_list],
-                         ['status', 'checkout', 'begin_operation', 'finish_operation'])
+                         ['status', 'checkout', 'begin_operation', 'begin_activity', 'end_activity', 'finish_operation'])
 
     def test_check_in_and_queue_cancel_clear_private_state(self):
         path = self.checkout()
@@ -729,14 +792,14 @@ class BrokerTests(unittest.TestCase):
         fake = Mock(spec=socket.socket)
         fake.__enter__ = Mock(return_value=fake)
         fake.__exit__ = Mock(return_value=False)
-        fake.recv.return_value = json.dumps(dict(ok=False, version=3, code='stale_lease',
+        fake.recv.return_value = json.dumps(dict(ok=False, version=1, code='stale_lease',
                                                   error=self.lease)).encode() + b'\n'
-        with patch('applepie.socket.socket', return_value=fake):
+        with patch('applepie.socket.socket', return_value=fake), patch('applepie.private'):
             with self.assertRaisesRegex(applepie.Denied, r'\(stale_lease\)\Z') as error:
                 type(self).wire('test-session', 'check_in', lease_token=self.lease)
         self.assertNotIn(self.lease, str(error.exception))
         self.assertEqual(json.loads(fake.sendall.call_args.args[0]),
-                         dict(version=3, session='test-session', command='check_in',
+                         dict(version=1, client_id='test-session', command='check_in',
                               lease_token=self.lease))
 
     wire = staticmethod(applepie.request)

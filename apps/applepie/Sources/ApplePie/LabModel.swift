@@ -13,10 +13,10 @@ final class LabModel: ObservableObject {
     @Published private(set) var captureHistory: [CaptureHistoryEntry] = []
     @Published private(set) var leaseHistory: [LeaseHistoryEntry] = []
     @Published private(set) var leaseHistoryWarning: String?
-    private var savedLeaseIDs: [UUID] = []
-    private var savingLeaseHistory = false
-    private let leaseHistoryWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.lease-history")
-    private var leaseHistoryStore: LeaseHistoryStore?
+    @Published private(set) var brokerHistory: [BrokerHistoryEvent] = []
+    @Published private(set) var brokerHistoryWarning: String? = "Loading broker activity…"
+    private var historyCursor: Int64 = 0
+    private var historyIDs = Set<UUID>()
     @Published private(set) var historyWarning: String?
     @Published private(set) var activeCapture: CameraRole?
     @Published private(set) var leaseStatus: OperatorLeaseStatus?
@@ -32,11 +32,13 @@ final class LabModel: ObservableObject {
     private let storageWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-storage")
     // A stalled history lookup must also leave the capture writer free.
     private let metadataWorker = SerialWorker(label: "com.ananabanana.APPLEPIE.capture-metadata")
+    private let broker = HeadlessBrokerClient()
     private var socket: LocalCaptureSocket?
     private var leaseUpdates: Task<Void, Never>?
     private var deviceObservers: [NSObjectProtocol] = []
 
     private let preview: Bool
+    var isPreview: Bool { preview }
 
     init(preview: Bool = false) {
         self.preview = preview
@@ -47,6 +49,13 @@ final class LabModel: ObservableObject {
             configuration = AppConfiguration()
             cameraAuthorization = .notDetermined
             notice = "UI preview · no camera or broker connection"
+            brokerHistoryWarning = nil
+            brokerHistory = HistoryPreview.events
+            leaseHistory = HistoryPreview.leases
+            captureHistory = HistoryPreview.photos
+            if CommandLine.arguments.contains("--history-warning") {
+                brokerHistoryWarning = "Mock: history unavailable; showing last loaded activity."
+            }
             return
         }
         var migrationFailure: String?
@@ -67,23 +76,41 @@ final class LabModel: ObservableObject {
             notice = "Could not load settings: \(error.localizedDescription). Automation is disabled."
         }
         if let historyStore {
-            do { captureHistory = try historyStore.load() }
-            catch { historyWarning = "Could not read existing capture history: \(error.localizedDescription)" }
+            let legacy = CaptureHistoryStore(fileURL: historyStore.fileURL.deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent(AppIdentity.legacySupportDirectoryName)
+                .appendingPathComponent("capture-history.jsonl"))
+            var seen = Set<UUID>()
+            var loaded: [CaptureHistoryEntry] = []
+            for source in [historyStore, legacy] {
+                do { loaded += try source.load().filter { seen.insert($0.id).inserted } }
+                catch { historyWarning = "Some existing capture history could not be read; original files preserved." }
+            }
+            captureHistory = loaded.sorted { $0.capturedAt > $1.capturedAt }
         } else {
             historyWarning = "Capture history storage is unavailable"
         }
         do {
             let store = try LeaseHistoryStore.defaultStore()
-            let loaded = try store.load()
+            let legacy = LeaseHistoryStore(fileURL: store.fileURL.deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent(AppIdentity.legacySupportDirectoryName)
+                .appendingPathComponent("lease-history.json"))
+            var seen = Set<UUID>()
+            var loaded: [LeaseHistoryEntry] = []
+            for source in [store, legacy] {
+                do {
+                    loaded += try source.load().filter { seen.insert($0.id).inserted }
+                } catch {
+                    leaseHistoryWarning = "Some legacy checkout history could not be read; original files preserved."
+                }
+            }
             leaseHistory = loaded
-            savedLeaseIDs = loaded.map(\.id)
-            leaseHistoryStore = store
         } catch {
-            leaseHistoryWarning = "Checkout history could not be loaded: \(error.localizedDescription)"
+            leaseHistoryWarning = "Checkout history storage is unavailable."
         }
         cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
         refreshDevices()
         startSocket()
+        startBrokerUpdates()
         if let migrationFailure {
             notice = "Previous camera settings or history could not be migrated: \(migrationFailure)"
         }
@@ -194,21 +221,22 @@ final class LabModel: ObservableObject {
     }
 
     func setCheckoutAuthorization(_ authorized: Bool) {
-        guard let socket, !changingAuthorization else { return }
+        guard !changingAuthorization else { return }
         changingAuthorization = true
         Task {
-            if authorized {
-                await socket.leases.authorize()
-            } else {
-                await socket.leases.revoke()
+            do {
+                try await broker.setAuthorization(authorized)
+                leaseStatus = try await broker.operatorStatus()
+            } catch {
+                leaseStatus = nil
+                notice = "Headless broker unavailable or authorization rejected"
             }
-            leaseStatus = await socket.leases.operatorStatus()
             changingAuthorization = false
         }
     }
 
     private func performAutomatedRequest(_ request: CaptureRequest, budget: CaptureDeadline) async throws -> CaptureResponse {
-        notice = "PGC session \(request.session) requested \(request.camera.rawValue); checking authorization"
+        notice = "Lab client \(request.session) requested \(request.camera.rawValue); checking authorization"
         if let denied = AutomationDenial.forMapping(configuration.mapping(for: request.camera)) {
             notice = "Automation DENIED for \(request.camera.rawValue) / \(request.session): \(denied.rawValue)"
             return .failure(denied.rawValue, "A.P.P.L.E.P.I.E. has not enabled automated capture of \(request.camera.rawValue)", camera: request.camera)
@@ -226,7 +254,8 @@ final class LabModel: ObservableObject {
         notice = "● AUTOMATED CAPTURE REQUESTED: \(request.camera.rawValue)"
         do {
             let artifact = try await performCapture(
-                request.camera, origin: .pgc, session: request.session, thread: request.thread, budget: budget
+                request.camera, origin: request.thread?.provider == "codex" ? .codex :
+                    (request.thread?.provider == "pgc" ? .pgc : .agent), session: request.session, thread: request.thread, budget: budget
             )
             lastCaptures[request.camera] = artifact
             notice = "● Automated \(request.camera.rawValue) photo saved; available to authorized local client"
@@ -277,7 +306,7 @@ final class LabModel: ObservableObject {
             return (artifact, record, warning)
         }
         captureHistory.insert(record, at: 0)
-        historyWarning = warning
+        if let warning { historyWarning = warning }
         return artifact
     }
 
@@ -304,46 +333,49 @@ final class LabModel: ObservableObject {
         return true
     }
 
-    private func updateLeaseHistory(_ live: [LeaseHistoryEntry]) {
-        let ids = Set(live.map(\.id))
-        let combined = Array((live + leaseHistory.filter { !ids.contains($0.id) }).prefix(500))
-        if combined != leaseHistory { leaseHistory = combined }
-        guard let leaseHistoryStore, !savingLeaseHistory, combined.map(\.id) != savedLeaseIDs else { return }
-        savingLeaseHistory = true
-        Task {
-            defer { savingLeaseHistory = false }
-            do {
-                try await leaseHistoryWorker.run { try leaseHistoryStore.save(combined) }
-                savedLeaseIDs = combined.map(\.id)
-                leaseHistoryWarning = nil
-            } catch {
-                leaseHistoryWarning = "Checkout history could not be saved: \(error.localizedDescription)"
+    private func refreshHistory() async {
+        do {
+            // Keep the poll bounded; subsequent polls continue catch-up.
+            for _ in 0..<4 {
+                let page = try await broker.historyPage(after: historyCursor)
+                guard !Task.isCancelled else { return }
+                let new = page.events.filter { historyIDs.insert($0.id).inserted }
+                let visible = new.filter(\.isVisible)
+                if !visible.isEmpty { brokerHistory.append(contentsOf: visible) }
+                historyCursor = page.nextCursor
+                brokerHistoryWarning = page.hasMore ? "Loading broker activity…" : nil
+                if !page.hasMore { break }
             }
+        } catch {
+            brokerHistoryWarning = "Broker history unavailable; showing previously loaded activity. Check service and journal."
         }
     }
 
     private func startSocket() {
         do {
             let url = try LocalCaptureSocket.defaultSocketURL()
-            let server = LocalCaptureSocket(socketURL: url) { [weak self] request, budget in
+            let server = LocalCaptureSocket(socketURL: url, broker: broker) { [weak self] request, budget in
                 guard let self else { return .failure("app_unavailable", "A.P.P.L.E.P.I.E. is shutting down") }
                 return try await self.performAutomatedRequest(request, budget: budget)
             }
             try server.start()
             socket = server
-            leaseUpdates = Task { [weak self, leases = server.leases] in
-                while !Task.isCancelled {
-                    let status = await leases.operatorStatus()
-                    guard self != nil else { return }
-                    if self?.changingAuthorization == false { self?.leaseStatus = status }
-                    self?.updateLeaseHistory(status.history)
-                    do { try await Task.sleep(for: .seconds(1)) }
-                    catch { return }
-                }
-            }
             socketStatus = "LOCAL SOCKET LISTENING · \(url.path) · user-only"
         } catch {
             socketStatus = "LOCAL SOCKET UNAVAILABLE: \(error.localizedDescription)"
         }
     }
+    private func startBrokerUpdates() {
+        leaseUpdates = Task { [weak self, broker] in
+            while !Task.isCancelled {
+                let status = try? await broker.operatorStatus()
+                guard let self else { return }
+                if !self.changingAuthorization { self.leaseStatus = status }
+                await self.refreshHistory()
+                do { try await Task.sleep(for: .seconds(1)) }
+                catch { return }
+            }
+        }
+    }
+
 }

@@ -63,6 +63,12 @@ def verify_file(root, record):
 
 GRAPH_ATTRIBUTE = 'fpgaMachineStrategies.additiveFixture'
 DECODER_ATTRIBUTE = 'fpgaStrictAdditiveDecoder.x86_64-linux'
+HISTORICAL_DECODER_LOCK = 'daa9d4e8f602c760ba509015f7122fc2af1d6643775109c1ce2e22ba79c0eeeb'
+
+
+def require_historical_decoder():
+    require(digest(REPO/'tools/fpgatool/toolchain/flake.lock') == HISTORICAL_DECODER_LOCK,
+            'Historical replay requires its original decoder lock; use the original source revision')
 
 
 def pinned_source(node):
@@ -129,6 +135,7 @@ def expected_graph():
 
 
 def pinned_decoder(database, expected=None):
+    require_historical_decoder()
     require(platform.system() == 'Linux' and platform.machine() == 'x86_64', 'Full replay requires the pinned x86_64-linux decoder environment')
     if expected is None:
         expected = evaluate(DECODER_ATTRIBUTE)

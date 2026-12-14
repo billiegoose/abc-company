@@ -9,6 +9,18 @@ let
   generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
   boardProjection = builtins.mapAttrs (_: lib.hostBoard) (import ../boards.nix { inherit (pkgs) lib; });
+  source = import ../lib/sources.nix { inherit (pkgs) lib; };
+  machineGenerationSource = source.select {
+    root = ../..;
+    name = "machine-generation-oracles";
+    files = [ "tools/fpgatool/experiments/additive/effective_constraints.py"
+              "tools/fpgatool/experiments/additive/layers.v"
+              "tools/fpgatool/experiments/additive/layers_tb.v"
+              "tools/fpgatool/experiments/additive/a.xdc"
+              "tools/fpgatool/experiments/additive/b.xdc"
+              "tools/fpgatool/experiments/additive/c.xdc" ]
+      ++ pkgs.lib.unique (pkgs.lib.concatMap (artifact: map (ref: ref.path) artifact.manifest.sources) (builtins.attrValues generationTests.generated));
+  };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
 in rec {
   uart-text-hdl-capture = packages.tests--uart-text-capture;
@@ -24,7 +36,7 @@ in rec {
   machine-linking = import ./machine-linking.nix { inherit pkgs packages; };
   component-synthesis = import ./components.nix { inherit pkgs packages; };
   machine-generation = pkgs.runCommand "fpga-machine-generation-check" { nativeBuildInputs = [ pkgs.python312 pkgs.iverilog ]; } ''
-    python3 ${./verify-machine-generation.py} ${../..} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
+    python3 ${./verify-machine-generation.py} ${machineGenerationSource} ${pkgs.writeText "machine-generation-tests.json" (builtins.toJSON generationTests)}
     touch "$out"
   '';
   board-contracts = pkgs.writeText "fpga-board-contracts-check" (builtins.toJSON (import ./board-contracts.nix { inherit (pkgs) lib; }));
