@@ -1,8 +1,8 @@
 target: "examples/flash-spi-read"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "f87nnzdxvq7yd8nvfbq8qwfgx4rj90ky"
-bitstream_sha256: "b1e3dab65537c61fe9ecbbc8f086124f254e5cce650cd74dcd171e601374d4ad"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "a9gy6paynnnv9nnmwl1i9h3b1n22liw9"
+bitstream_sha256: "f33911251cf1046918ded4b572da81a3131c8942d1a01c62d7aa13c24819c5dd"
+date: "2026-12-14"
 
 physical:
   "known-text": true

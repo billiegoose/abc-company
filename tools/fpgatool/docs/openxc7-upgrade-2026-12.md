@@ -114,9 +114,17 @@ was freshly reloaded before its passing observation.
 
 The broker granted exclusive checkout. USB enumeration identified Digilent
 FTDI `210183735787`; configuration checks identified XC7A35T IDCODE
-`0x0362d093` and reported DONE. Flash read checks, independent backup/audit and
-exact-plan array-write approvals remain pending. No flash array write or camera
-operation has occurred in this session.
+`0x0362d093` and reported DONE. SPI, DSPI and QSPI reads passed their exact ten-byte UART assertions, with
+transport flags `01`, `05` and `19`. Independently read flash at `0x3e0000`
+matched the complete 497-byte ebook fixture (SHA-256
+`2ae1cecec05d341a7580d9c39e9413cd60fb874b111e4644975bfb0af35f6d80`).
+Two complete 4,194,304-byte backups matched SHA-256
+`49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b`.
+The journal audit accepted 66 committed records with no overlap of the final
+sector. That sector held the old BCD 0067 record `a5006798` and otherwise erased
+bytes. SR/CR were `0002`: quad enable was already set. Exact-plan array-write
+approvals remain pending. No flash array write or camera operation has occurred
+in this session.
 
 | Target | Exact bitstream SHA-256 |
 | --- | --- |
