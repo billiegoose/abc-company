@@ -1,13 +1,13 @@
 target: "examples/vga-1080p-bars"
-commit: "2d4ff3a08d7f8021c3d150d5c0cf1ed060eb1344"
-nix_input_hash: "mv68a8724qh00i0xqp4i0lpw3a7naqn7"
-bitstream_sha256: "3efb62bf80f190f778a31383b69fee5c5d177ce1060632246e1286129965cac5"
-date: "2026-12-12"
+commit: "217bec852eae74969e19db348e4c8bc4adb5c159"
+nix_input_hash: "6drnhlhw75ikq86mpiv5pgaindaanpx8"
+bitstream_sha256: "7f2e7b84f04a0c76993d5da4bd475e8407886e36bf083d762bac97d7d6074dec"
+date: "2026-12-14"
 
 physical:
   "monitor-pattern": true
 
 evidence: |
   monitor-pattern:
-  Assistant: Monitor reports 1920x1080 approximately 60 Hz; all seven color bars in correct order; corner markers, edge-center ticks and centered X visible; no cropping, distortion, flickering or loss of sync.
-  Billie: everything looks correct!
+  Assistant: After the reported board reboot, the exact 1080p artifact was reloaded and DONE confirmed. Stable 1920x1080 at about 60 Hz, all seven bars, four corner markers, edge-center ticks and centered X; no cropping, distortion, flicker or sync loss.
+  Operator: Pass: all observations match

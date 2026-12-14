@@ -94,26 +94,31 @@ The original receipt, vendor installation and Vivado scripts were unchanged.
 The interrupted attempts and one guest free-space-probe timeout were retried
 through normal guarded entry points; no monitoring threshold was relaxed.
 
-The following exact artifacts await fresh physical qualification. Build and
-qualification records remain in the worktree while testing is pending. Existing
-target-local `qualification.yaml` files still describe their historical
-artifacts; they do not qualify these new bitstreams. The operator authorized a bounded one-hour session of volatile loads, UART
-checks and read-only flash backups, with conditional CR[1] quad-enable permitted.
-The initial design was unspecified (operator: "doesn't matter"); the agreed
-restoration state is the new kitchen sink (`ef68ae7b...`). Array writes still
-require newly generated, live backup-bound plans and separate approval.
+Fresh physical qualification is in progress on 2026-12-14. Both Blink
+artifacts and all four VGA bars artifacts passed actual operator observations.
+The composed kitchen sink passed exact UART echo (`414e414e4121`, 115200
+8-N-1), all switch/button/LED/segment controls, and stable 1080p video with
+mouse motion, edges and all three mouse buttons. The operator confirmed both
+kitchen-sink checklists: "Pass: all controls match" and "Pass: video and mouse
+match". Exact observations and artifact identities are in target-local
+`qualification.yaml` files.
+
+The operator authorized a bounded one-hour session of volatile loads, UART
+checks and read-only flash backups, with conditional CR[1] quad-enable permitted,
+then explicitly renewed that scope for another hour. The initial design was
+unspecified (operator: "doesn't matter"); the agreed final state is the new
+kitchen sink (`ef68ae7b...`). The session was interrupted by exhausted agent
+credits and intentional board unplugging while the operator moved the laptop.
+The operator confirmed no files changed and no hardware fault. The 1080p image
+was freshly reloaded before its passing observation.
 
 The broker granted exclusive checkout. USB enumeration identified Digilent
-FTDI `210183735787`; the first OpenXC7 Blink load identified XC7A35T IDCODE
-`0x0362d093` and reported DONE. Its visual observation is pending. While awaiting the operator's reply, the
-agreed kitchen-sink artifact was restored and its exact SHA-256 and DONE status
-verified; the board checkout was returned. This restoration is not a physical
-qualification result. No flash array write or camera operation occurred.
-Physical testing must resume with the pending Blink observation, followed by
-the remaining exact-artifact checks. Array-write preflights and their plan
-approvals remain pending.
+FTDI `210183735787`; configuration checks identified XC7A35T IDCODE
+`0x0362d093` and reported DONE. Flash read checks, independent backup/audit and
+exact-plan array-write approvals remain pending. No flash array write or camera
+operation has occurred in this session.
 
-| Target | Bitstream SHA-256 (physical pending) |
+| Target | Exact bitstream SHA-256 |
 | --- | --- |
 | `examples/blink` | `43e69700bef206ee3e91b3d4c37b8365850d4377d6dbc485e1a33c6762c609f4` |
 | `examples/blink-vivado` | `2b0ac77483978f13ca21be75f08d13e95196cdcd05893d3087996b480db85a72` |
