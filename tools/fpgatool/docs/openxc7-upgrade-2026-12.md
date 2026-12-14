@@ -97,10 +97,17 @@ through normal guarded entry points; no monitoring threshold was relaxed.
 The following exact artifacts await fresh physical qualification. Build and
 qualification records remain in the worktree while testing is pending. Existing
 target-local `qualification.yaml` files still describe their historical
-artifacts; they do not qualify these new bitstreams. No board, flash or camera
-operation has yet been performed for this upgrade. The operator must authorize
-the session and provide the required visual/control observations; flash writes
-also require the newly generated, live backup-bound plans.
+artifacts; they do not qualify these new bitstreams. The operator authorized a bounded one-hour session of volatile loads, UART
+checks and read-only flash backups, with conditional CR[1] quad-enable permitted.
+The initial design was unspecified (operator: "doesn't matter"); the agreed
+restoration state is the new kitchen sink (`ef68ae7b...`). Array writes still
+require newly generated, live backup-bound plans and separate approval.
+
+The broker granted exclusive checkout. USB enumeration identified Digilent
+FTDI `210183735787`; the first OpenXC7 Blink load identified XC7A35T IDCODE
+`0x0362d093` and reported DONE. Its visual observation is pending. No flash
+array write or camera operation has occurred. Subsequent checklist results
+will be recorded against the exact artifacts below.
 
 | Target | Bitstream SHA-256 (physical pending) |
 | --- | --- |
