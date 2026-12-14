@@ -69,11 +69,53 @@ unchanged. No second toolchain installation or new experiment was introduced.
 
 ## Validation
 
-Validation is in progress. The 21-target registry check passes. Software,
-compiler/HDL and exact implementation results will be recorded here after
-execution. Physical qualification must bind new bitstreams and actual operator
-observations in target-local `qualification.yaml`; previous records continue to
-identify their historical artifacts until fresh qualification is completed.
+Software qualification completed on 2026-12-13/14. All ten OpenXC7 examples,
+the composed kitchen sink and the unchanged Vivado Blink example passed their
+existing implementation and behavioral acceptance checks. All upgraded OpenXC7
+artifacts passed setup, modeled hold, endpoint connectivity and applicable
+clock, device, resource and pin checks. No target hardware or route seed changed.
+
+- `./fpga targets --check`: 21 registrations validated.
+- `./fpga test`: 723 Python tests (four Darwin-only skips in Linux), plus all
+  12 Node tests passed. The Darwin module passed all seven tests on the host.
+- Focused acceptance/stage tests: 26 passed, including Router2 rejection cases.
+- Historical strategy regressions: 11 passed, including refusal to replay with
+  the upgraded decoder. No historical continuation audit was rerun.
+- Nix `architecture` and `compiler-compatibility` checks passed. The retained
+  `nextpnr-route-checkpoint` package built; both patches applied without fuzz.
+- `./fpga qualify --target ...`: all 12 targets below passed. Kitchen sink also
+  passed its bound UART, video, user-I/O and integrated bars/black HDL proofs.
+
+The default local Vivado receipt predates the already-merged staged Tcl adapter.
+A separate task receipt was explicitly enrolled after reviewing that existing
+change, and selected with `FPGATOOL_VIVADO_RECEIPT`. Its identity is
+`44b2b6bb27a3c63d48b8395df065d88af44ba628e00ca8b44a66ec4a3a9ff4ac`.
+The original receipt, vendor installation and Vivado scripts were unchanged.
+The interrupted attempts and one guest free-space-probe timeout were retried
+through normal guarded entry points; no monitoring threshold was relaxed.
+
+The following exact artifacts await fresh physical qualification. Build and
+qualification records remain in the worktree while testing is pending. Existing
+target-local `qualification.yaml` files still describe their historical
+artifacts; they do not qualify these new bitstreams. No board, flash or camera
+operation has yet been performed for this upgrade. The operator must authorize
+the session and provide the required visual/control observations; flash writes
+also require the newly generated, live backup-bound plans.
+
+| Target | Bitstream SHA-256 (physical pending) |
+| --- | --- |
+| `examples/blink` | `43e69700bef206ee3e91b3d4c37b8365850d4377d6dbc485e1a33c6762c609f4` |
+| `examples/blink-vivado` | `2b0ac77483978f13ca21be75f08d13e95196cdcd05893d3087996b480db85a72` |
+| `examples/flash-dspi-read` | `e95ecfed2d44d7b173996ff8f32ba79f12e56388682100f026ef3799932177b7` |
+| `examples/flash-qspi-read` | `68e85e7012b67e2ab73959a188931be2462b8cca2fd3ca18c200ad8857b40497` |
+| `examples/flash-qspi-write` | `012dac477ddeb1764402d58caec6390f77f4900ea597fbb034c61e1a3678f19d` |
+| `examples/flash-spi-read` | `f33911251cf1046918ded4b572da81a3131c8942d1a01c62d7aa13c24819c5dd` |
+| `examples/flash-spi-write` | `077304d0cd3bd40a1bea8d7731e2356d9340a41da03eba507afae6ed1acaedd3` |
+| `examples/vga-1080p-bars` | `7f2e7b84f04a0c76993d5da4bd475e8407886e36bf083d762bac97d7d6074dec` |
+| `examples/vga-480p-bars` | `f3c39edc84ded990b95bc071561950b36f1f11ab734dea9be8f9fe9a2ae9ee89` |
+| `examples/vga-600p-bars` | `85ad9dc2e52b24c9f0dd30bbdd6cd14e82096daad96869130196f891b9331f49` |
+| `examples/vga-720p-bars` | `df6527769784b393e34a88e1be9ed9de07e65672eb47b23f4b13e83b4f1ec523` |
+| `fpgatool/kitchen-sink-composed` | `ef68ae7bf3cb28f536b979291c43a93960da40ca7176cd3a3d28a6d0c7e24fe9` |
 
 Acceptance is limited to the maintained `examples/*` targets and composed
 kitchen sink. Raster qualification is not an upgrade gate. No known runtime
