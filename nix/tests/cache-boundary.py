@@ -125,7 +125,7 @@ def run_probes(args):
             results['probes']['new-cli-feature'] = {'changed':changed, 'identities':{k:after[k] for k in changed}}
             print('new-cli-feature',len(changed),flush=True)
             assert changed == ['check:target-modules'], changed
-    for label,path in [('cli-help',cli),('host-registry','platform/fpgatool/recipes.py'),('launcher','fpga'),('guard','platform/fpgatool/build_guard.py'),('broker-client','platform/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','platform/fpgatool/storage_reclaim.py'),('logging','platform/fpgatool/bounded_podman.py'),('compression','platform/fpgatool/netlist_compression.py'),('documentation','platform/fpgatool/README.md')]:
+    for label,path in [('cli-help',cli),('host-registry','platform/fpgatool/recipes.py'),('launcher','platform/fpgatool/fpgatool.sh'),('guard','platform/fpgatool/build_guard.py'),('broker-client','platform/fpgatool/applepie.py'),('broker','platform/lab_broker/lab_broker/broker.py'),('camera-client','apps/applepie/Sources/ApplePieCore/HeadlessBrokerClient.swift'),('reclamation','platform/fpgatool/storage_reclaim.py'),('logging','platform/fpgatool/bounded_podman.py'),('compression','platform/fpgatool/netlist_compression.py'),('documentation','platform/fpgatool/README.md')]:
         change = (lambda d: d+b'\n// cache-boundary probe\n') if path.endswith('.swift') else comment
         if label == 'cli-help':
             change = lambda d:d.replace(b'List available named build and simulation recipes.',b'List all available named build and simulation recipes.')
