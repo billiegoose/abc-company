@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from .font import AutoKerning, load_glyphs
+from .glyphs import AutoKerning, load_glyphs
 from .defaults import SPACING, KERNING_SLACK, WIDEN_PAIRS, EXPORT_FORMATS
 from .kerning import (STRATEGIES, TableKerning, compress_classes, prepare_baseline,
                       select_candidate, verify_required_history)

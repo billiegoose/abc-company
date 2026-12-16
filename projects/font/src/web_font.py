@@ -15,7 +15,7 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.misc.timeTools import timestampNow
 
-from .font import AutoKerning
+from .glyphs import AutoKerning
 from .kerning import verify_two_glyph_history
 
 

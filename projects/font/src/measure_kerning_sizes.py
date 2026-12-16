@@ -22,7 +22,7 @@ import uharfbuzz as hb
 
 from .analyze_kerning import TableKerning, dependent_triplets, widen_pairs
 from .web_font import UNITS_PER_PIXEL, build_font, build_kerning_states
-from .font import AutoKerning, layout_line, load_glyphs
+from .glyphs import AutoKerning, layout_line, load_glyphs
 
 
 def class_groups(vectors):
@@ -120,7 +120,7 @@ def main():
     root = ROOT
     output = root / "previews/kerning-analysis/font-sizes"
     output.mkdir(parents=True, exist_ok=True)
-    glyphs = load_glyphs(root / "Anana Regular.aseprite", "aseprite")
+    glyphs = load_glyphs(DEFAULT_SOURCE, "aseprite")
     original = AutoKerning(glyphs)
     codes = sorted(glyphs)
     table = {a: {b: original.advance(a, b) for b in codes} for a in codes}
