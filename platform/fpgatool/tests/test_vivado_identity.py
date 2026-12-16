@@ -155,7 +155,7 @@ class VivadoIdentityTests(unittest.TestCase):
                   patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(receipt)]),
                   patch('build_guard.build_guard', return_value=nullcontext(reservation)),
                   patch('vivado_identity.verify_machine_connection') as guard,
-                  patch('podman_host.podman_storage', return_value=()),
+                  patch('vivado_backend.podman_storage', return_value=()),
                   patch('vivado_backend.VivadoContainer', return_value=guest),
                   patch('vivado_identity.observe', side_effect=observe_under_lock),
                   redirect_stdout(StringIO()) as output):
@@ -177,7 +177,7 @@ class VivadoIdentityTests(unittest.TestCase):
                   patch('sys.argv', ['vivado_identity.py', 'enroll', '--receipt', str(path)]),
                   patch('build_guard.build_guard', return_value=nullcontext(reservation)),
                   patch.dict('os.environ', {'CONTAINER_CONNECTION': 'other'}, clear=True),
-                  patch('podman_host.podman_storage') as storage):
+                  patch('vivado_backend.podman_storage') as storage):
                 with self.assertRaisesRegex(ValueError, 'override'):
                     main()
             storage.assert_not_called()

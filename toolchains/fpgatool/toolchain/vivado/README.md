@@ -23,7 +23,7 @@ a matching capacity lease before using the revised contract.
 ## Build the maintained PipelineC target
 
 With a matching admitted worktree capacity record
-(see [storage retention](../../docs/storage-retention.md)), run:
+(see [storage retention](../../../../platform/fpgatool/docs/storage-retention.md)), run:
 
 ```sh
 ./fpga build --target examples/blink --backend vivado
@@ -35,7 +35,7 @@ Podman/Nix environment. Vivado synthesizes the ordered VHDL closure and
 implements it with the reviewed Basys 3 XDC. Routing, timing coverage,
 setup, hold and exact pin assignments gate bitstream generation.
 
-The [Pypeline parity targets](../../docs/pypeline-backend-parity.md) opt in
+The [Pypeline parity targets](../../../../platform/fpgatool/docs/pypeline-backend-parity.md) opt in
 to Vivado during Pypeline elaboration and the throughput sweep as well.
 They reuse this installation, runtime image and provisioned Nix profile.
 

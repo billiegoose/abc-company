@@ -29,7 +29,7 @@ def main():
         runtime = fpgatool.prepare_native_runtime(pipelinec)
         paths = [runtime, pipelinec / 'src', pipelinec / 'include' / 'pypeline',
                  ROOT / 'examples', ROOT.parent.parent / 'hardware/python', ROOT.parent.parent / 'hardware/boards/basys3/python', ROOT.parent.parent / 'projects/anana-i',
-                 ROOT.parent.parent / 'projects/anana-i/tests', ROOT.parent.parent / 'platform', ROOT, ROOT / 'tests']
+                 ROOT.parent.parent / 'projects/anana-i/tests', ROOT.parent.parent / 'platform', ROOT.parent.parent / 'toolchains/fpgatool', ROOT, ROOT / 'tests']
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)))
         # Match simulation/run.py: preserve typed arithmetic while avoiding
         # per-bit operator implementation tests in application regressions.

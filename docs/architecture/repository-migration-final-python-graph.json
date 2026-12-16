@@ -1,0 +1,34 @@
+{
+  "scope": "tracked non-Asgard Python files; static AST imports including deferred imports; ambiguous module names omitted; not a Nix closure oracle",
+  "python_files": 583,
+  "edges": 1706,
+  "cycles": [
+    [
+      "platform/fpgatool/development_build.py",
+      "platform/fpgatool/flash_qualification.py",
+      "platform/fpgatool/flash_write_runner.py",
+      "platform/fpgatool/flash_write_transport.py",
+      "platform/fpgatool/nix_targets.py",
+      "platform/fpgatool/qualification.py",
+      "platform/fpgatool/qualification_checks.py",
+      "platform/fpgatool/qualification_physical.py",
+      "platform/fpgatool/source_build.py",
+      "platform/fpgatool/targets.py",
+      "platform/fpgatool/vivado_nix.py"
+    ],
+    [
+      "platform/fpgatool/build_guard.py",
+      "platform/fpgatool/nix_execution.py",
+      "platform/fpgatool/nix_recovery.py",
+      "platform/fpgatool/storage_reclaim.py"
+    ],
+    [
+      "platform/fpgatool/experiments/additive/replay_strategy.py",
+      "platform/fpgatool/experiments/additive/replay_warm.py"
+    ],
+    [
+      "projects/raster-engine/compiler/demand_tool.py",
+      "projects/raster-engine/compiler/tool.py"
+    ]
+  ]
+}
