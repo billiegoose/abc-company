@@ -18,7 +18,7 @@ from .defaults import KERNING_SLACK
 from PIL import Image, ImageDraw
 
 from .analyze_kerning import TableKerning, dependent_triplets, label, widen_pairs, write_csv
-from .font import AutoKerning, compose, load_glyphs
+from .glyphs import AutoKerning, compose, load_glyphs
 
 
 from .kerning import (STRATEGIES, ClassTable, exact_classes, compress_classes,

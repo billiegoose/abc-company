@@ -388,20 +388,21 @@ class ExampleRenderTest(unittest.TestCase):
                         self.assertGreaterEqual(x, left_x + kern.advance(left, right))
 
     def test_example_render(self):
-        """Render the real font sample and leave example.png for the README."""
+        """Render the real font sample without modifying checked-in previews."""
         directory = Path(__file__).resolve().parents[1]
-        output = directory / "example.png"
-        warnings = io.StringIO()
-        with contextlib.redirect_stderr(warnings):
-            size = render(EXAMPLE_TEXT, directory / "Anana Regular.aseprite",
-                          output, "aseprite", kerning_slack=0)
-        self.assertEqual(warnings.getvalue(), "", "Sample text has missing glyphs")
-        with Image.open(output) as image:
-            self.assertEqual(image.size, size)
-            self.assertGreater(image.width, 1)
-            self.assertGreater(image.height, 1)
-            self.assertEqual(image.getchannel("A").getextrema(), (255, 255))
-            self.assertIsNotNone(image.convert("RGB").getbbox(), "Sample has no glyph pixels")
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "example.png"
+            warnings = io.StringIO()
+            with contextlib.redirect_stderr(warnings):
+                size = render(EXAMPLE_TEXT, directory / "Anana Regular.aseprite",
+                              output, "aseprite", kerning_slack=0)
+            self.assertEqual(warnings.getvalue(), "", "Sample text has missing glyphs")
+            with Image.open(output) as image:
+                self.assertEqual(image.size, size)
+                self.assertGreater(image.width, 1)
+                self.assertGreater(image.height, 1)
+                self.assertEqual(image.getchannel("A").getextrema(), (255, 255))
+                self.assertIsNotNone(image.convert("RGB").getbbox(), "Sample has no glyph pixels")
 
 
 if __name__ == "__main__":

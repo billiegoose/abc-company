@@ -6,7 +6,22 @@ In the ANANA monorepo, run `./setup anana-regular` from the workspace root to pr
 the validated dependencies. See [the workspace engineering notes](../../docs/engineering/anana-regular.md)
 for test and export commands. The local commands below run from this directory.
 
-![Example render](./example.png)
+![Example render](./previews/example.png)
+
+## Project layout
+
+- `sources/anana/`: editable Regular and Small Aseprite artwork.
+- `sources/chikarego2/`: attributed upstream bitmap source.
+- `src/`: glyph primitives, kerning preparation, rendering and format encoders.
+- `scripts/`: publication commands (run with `python -m scripts.<command>`).
+- `tests/`: software regression suite.
+- `exports/`: canonical published web and RFV2 assets consumed by other projects.
+- `previews/`: specimens and retained analysis results; `references/inspiration/`: design references.
+- `dist/`: disposable locally generated output.
+
+The original artwork paths are compatibility symlinks for standalone FPGA generators
+and Raster's Unicode generator. Root command names and Python imports remain
+supported. No browser or FPGA consumer needs to change its published asset paths.
 
 ## Generate font assets
 
@@ -50,7 +65,7 @@ python generate_font.py --kerning-slack 2 --export bram --output-dir dist/fpga
 | `--widen-pairs` | Enforce placement using only the immediately preceding glyph | Off |
 | `--export FORMATS` | Comma-separated `woff`, `woff2`, `ttf`, `bram`, `v2` | `woff,ttf,bram` |
 | `--output-dir PATH` | Destination directory | `dist` |
-| `--source PATH` | Input artwork | `Anana Regular.aseprite` beside the entry points |
+| `--source PATH` | Input artwork | `sources/anana/Anana Regular.aseprite` |
 | `--aseprite PATH` | Aseprite executable | `aseprite` on PATH |
 | `--layer NAME` | Artwork layer to export | `Glyphs` |
 
@@ -304,6 +319,7 @@ font = prepare_font(load_glyphs(DEFAULT_SOURCE, "aseprite"),
 compose("HELLO, WORLD!", font.glyphs, font.kerning).save("hello.png")
 ```
 
+`src.glyphs` owns the glyph loader and bitmap/kerning primitives; the compatibility module
 `src.font` also provides `AutoKerning`, `layout_line`, `contours`, and
 `horizontal_ink_metrics`. `src.kerning` contains class grouping, deterministic
 widening, and history proofs. `src.web_font` and `src.bram` consume prepared

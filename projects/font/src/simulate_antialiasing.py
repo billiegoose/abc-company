@@ -63,7 +63,7 @@ def comparison(source, smoothed, labels=("ORIGINAL", "SIMULATED ANTI-ALIASING"))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=ROOT / "example.png")
+    parser.add_argument("--input", type=Path, default=ROOT / "previews/example.png")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "previews")
     args = parser.parse_args()
     with Image.open(args.input) as image:

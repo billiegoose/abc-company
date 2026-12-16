@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .kerning import TableKerning, dependent_triplets, widen_pairs
 
-from .font import AutoKerning, compose, load_glyphs
+from .glyphs import AutoKerning, compose, load_glyphs
 
 
 def label(code):
