@@ -18,16 +18,16 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 WORKSPACE = Path(__file__).resolve().parents[2]
-ROOT = WORKSPACE / 'tools/fpgatool'
+ROOT = WORKSPACE / 'platform/fpgatool'
 WEB_ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(WORKSPACE / 'platform')]
 
-from fpgatool import FPGAToolError, board_config
+from host_environment import FPGAToolError, board_config
 from applepie import Denied
 from application_client import denial_message
 from programming.live_flash import Mailbox
 from programming.mini_filesystem import JtagSpiFlash
-from examples.hardware.live_flash_protocol import BEGIN, RELEASE, READY, GRANTED, BUSY
+from hardware.live_flash_protocol import BEGIN, RELEASE, READY, GRANTED, BUSY
 
 FLASH_BYTES = 0x400000
 CHUNK_BYTES = 0x4000

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'tools/fpgatool/toolchain/openxc7'))
+sys.path.insert(0, str(ROOT/'toolchains/fpgatool/toolchain/openxc7'))
 from acceptance import check_device
 
 spec = importlib.util.spec_from_file_location('bundle', Path(__file__).with_name('implementation-bundle.py'))

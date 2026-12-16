@@ -32,7 +32,7 @@ def read_timing(path):
 
 def verify_data_lanes(path, *, all_memories=False, packet_mode=False):
     from fpga.workspace import resolve_tool_root
-    sys.path.insert(0, str(resolve_tool_root()/'toolchain/openxc7'))
+    sys.path.insert(0, str(resolve_tool_root().parent.parent/'toolchains/fpgatool/toolchain/openxc7'))
     from raster_lane_contract import verify_data_lanes as check
     return check(json.loads(Path(path).read_text()), all_memories=all_memories, packet_mode=packet_mode)
 

@@ -111,7 +111,7 @@ let
     placementBounds = rejects (placed ++ [ { placement.groups.global = crossGroup // { footprint = group.footprint // { maxWidth = 0; }; }; } ]);
     placementAbsoluteLocal = rejects (placed ++ [ { components.src = lib.mkForce (placedSource // { placement.groups.local = { kind = "fixed"; members = [ "launch" ]; enforcement = "required"; sites = [ "X1Y2" ]; }; }); } ]);
 
-    ownership = base.ownership == builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
+    ownership = base.ownership == builtins.fromJSON (builtins.readFile ../../platform/fpgatool/experiments/additive/ownership.example.json);
     prefixes = fixture.plans.A.order == [ "a" ] && fixture.plans.A.ownership.interfaces == {} && fixture.plans.AB.order == [ "a" "b" ] && builtins.attrNames fixture.plans.AB.ownership.interfaces == [ "AB" ];
     order = builtins.all (modules: evalMachine modules == evalMachine (lib.reverseList modules)) (builtins.attrValues fixture.modules ++ [ multi ]);
     qualification = base.qualification == [ "fixture.ab-handoff" "fixture.bc-handoff" "fixture.counter" "fixture.route" "fixture.rtl" "fixture.timing" ];

@@ -2,7 +2,7 @@
 let
   bars = packages.machine--kitchen-sink-bars--mapped;
   black = packages.machine--kitchen-sink-black--mapped;
-  fixture = ../../tools/fpgatool/tests/uart_serial_fixture.py;
+  fixture = ../../platform/fpgatool/tests/uart_serial_fixture.py;
 in pkgs.runCommand "fpga-kitchen-sink-composed-check" {
   nativeBuildInputs = [ pkgs.python312 pkgs.iverilog pkgs.yosys ];
 } ''

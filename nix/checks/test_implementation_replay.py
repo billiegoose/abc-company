@@ -18,7 +18,7 @@ def load_module(name, path):
 
 replay = load_module('replay', ROOT/'nix/checks/verify-blink-implementation.py')
 bundle = replay.bundle
-fixture = load_module('acceptance_fixture', ROOT/'tools/fpgatool/tests/test_openxc7_acceptance.py')
+fixture = load_module('acceptance_fixture', ROOT/'platform/fpgatool/tests/test_openxc7_acceptance.py')
 from transforms import post_map
 from acceptance import indicator_pin_map
 from stage_contracts import parse_implementation

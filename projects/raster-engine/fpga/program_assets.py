@@ -19,11 +19,12 @@ from fpga.workspace import resolve_tool_root
 sys.path.insert(0, str(resolve_tool_root()))
 from applepie import Denied, guarded, run_hardware
 from application_client import denial_message
-from fpgatool import board_config, openfpgaloader_command, FPGAToolError
+from host_environment import board_config, FPGAToolError
+from programming.commands import openfpgaloader_command
 from programming.activity import activity, artifact, finish_configuration
 from programming.live_flash import Mailbox, flash_grant, release_flash
 from programming.mini_filesystem import MiniFileSystem, JtagSpiFlash, TYPE_NAMES, content_id
-from examples.hardware.live_flash_protocol import RELEASE, RELOAD, READY, BUSY, GRANTED, ERROR
+from hardware.live_flash_protocol import RELEASE, RELOAD, READY, BUSY, GRANTED, ERROR
 from fpga.font_v2 import FONT_FILENAME, FontImage
 from fpga.demand_layout import font_layout_signature
 from fpga.rounded_format import FILENAME, RDC2_MAGIC

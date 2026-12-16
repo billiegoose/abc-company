@@ -4,7 +4,7 @@ let
   adapter = import ./openxc7-adapter.nix { stage = "pack"; };
   source = builtins.path { name = "openxc7-pack-publication"; path = ../..; filter = path: type:
     let root = toString ../..; rel = lib.removePrefix (root + "/") (toString path);
-        files = [ "nix/packages/pack-bundle.py" "nix/packages/implementation-bundle.py" "tools/fpgatool/toolchain/openxc7/acceptance.py" ];
+        files = [ "nix/packages/pack-bundle.py" "nix/packages/implementation-bundle.py" "toolchains/fpgatool/toolchain/openxc7/acceptance.py" ];
     in if type == "directory" then toString path == root || builtins.any (f: lib.hasPrefix (rel + "/") f) files else builtins.elem rel files;
   };
   # Only the native frame-to-bitstream process sees frozen wall-clock time.

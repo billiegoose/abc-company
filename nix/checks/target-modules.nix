@@ -17,7 +17,7 @@ let
   changed = attrs: api.evalTarget [ (blink // attrs) ];
 in
 # Independent contract assertions, not duplicate target definitions.
-assert blink.design.entry == "tools/fpgatool/examples/blink.py";
+assert blink.design.entry == "platform/fpgatool/examples/blink.py";
 assert blink.acceptance.clocks.board == 100.0;
 assert blink.backend == "fpgatool-openxc7";
 assert registry."examples/blink-vivado".design == blink.design;

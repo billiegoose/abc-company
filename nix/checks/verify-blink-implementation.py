@@ -9,7 +9,7 @@ import tempfile
 from types import SimpleNamespace
 
 root = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(root/'tools/fpgatool'))
+sys.path.insert(0, str(root/'platform/fpgatool'))
 from implementation import generic_route_acceptance
 from stage_contracts import parse_implementation, parse_acceptance
 from transforms import config_for, evidence_files

@@ -1,7 +1,7 @@
 # Only the exact shared scripts needed by this stage enter its source closure.
 { stage }:
 let
-  root = ../../tools/fpgatool;
+  root = ../../toolchains/fpgatool;
   files = [ "toolchain/openxc7/stage.py" "toolchain/openxc7/${stage}.sh" ]
     ++ (if stage == "map" then [ "toolchain/openxc7/transforms.py"
       "scripts/pad_bram_data_lanes.py" "scripts/buffer_bram_inputs.py" ] else []);

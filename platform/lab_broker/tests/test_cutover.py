@@ -82,7 +82,7 @@ class CutoverTests(unittest.TestCase):
         self.cli('authorize')
         # Exercise the actual FPGA client, including credential storage and
         # compatibility reservation. No USB, UART, camera or Swift process.
-        host = Path(__file__).resolve().parents[3] / 'tools/fpgatool'
+        host = Path(__file__).resolve().parents[3] / 'platform/fpgatool'
         script = '''from argparse import Namespace
 import applepie
 applepie.lease_command(Namespace(action='checkout', thread_id='mock-thread', display_name='Mock FPGA'))

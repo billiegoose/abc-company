@@ -30,7 +30,7 @@ publication, without PGC or T3. The browser never receives a passkey. A busy or
 queued upload reports contention without touching hardware; retry manually only
 when the lab is available. A revoked registration must be explicitly registered
 again by the operator. Uncertain cleanup retains the broker interlock. See
-[registered application access](../../../tools/fpgatool/docs/applepie-lease.md#registered-local-applications).
+[registered application access](../../../platform/fpgatool/docs/applepie-lease.md#registered-local-applications).
 
 A compatible font layout uses the resident reload mailbox. A different layout
 requires an explicit confirmation in the editor before any asset writes. Configure
@@ -240,7 +240,7 @@ physical MMCM behavior, routed timing, VGA voltage, or monitor compatibility.
 ### Read the first hardware fault over USB UART
 
 The engine transmits repeating 115200-baud 8-N-1 diagnostic packets on the
-Basys 3 USB UART. After [APPLEPIE checkout](../../../tools/fpgatool/docs/applepie-lease.md),
+Basys 3 USB UART. After [APPLEPIE checkout](../../../platform/fpgatool/docs/applepie-lease.md),
 read them with:
 
 ```sh

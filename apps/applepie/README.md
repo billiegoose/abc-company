@@ -66,7 +66,7 @@ An active missing, damaged or mismatched credential requires explicit revocation
 before registration again. If local cleanup fails after revocation, use **Retry
 cleanup…** after correcting the storage problem. For uncertain replies, refresh
 and repeat the confirmed action. No credential value is displayed or sent to a
-browser or camera client. See the [application access contract](../../tools/fpgatool/docs/applepie-lease.md#registered-local-applications).
+browser or camera client. See the [application access contract](../../platform/fpgatool/docs/applepie-lease.md#registered-local-applications).
 
 Offline UI preview: `swift run ApplePie --ui-preview --applications` (synthetic
 registrations, no real credentials or broker access).

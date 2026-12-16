@@ -1,8 +1,8 @@
 { pkgs, packages }:
 let
   source = pkgs.lib.fileset.toSource {
-    root = ../../tools/fpgatool/toolchain/openxc7;
-    fileset = ../../tools/fpgatool/toolchain/openxc7;
+    root = ../../toolchains/fpgatool/toolchain/openxc7;
+    fileset = ../../toolchains/fpgatool/toolchain/openxc7;
   };
   routed = packages.machine--video-bars--routed;
   mapped = packages.machine--video-bars--mapped;

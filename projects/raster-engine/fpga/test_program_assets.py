@@ -11,7 +11,7 @@ from uuid import uuid4
 from fpga.program_assets import (publish, validate_pair, latest, planned_pair,
     MiniFileSystem, FPGAToolError, FONT_FILENAME, FILENAME, TYPE_NAMES,
     RELEASE, RELOAD, READY, GRANTED, BUSY, ERROR)
-from examples.hardware.live_flash_protocol import BEGIN
+from hardware.live_flash_protocol import BEGIN
 import applepie
 from fpga.font_v2 import load_scene_font, DEFAULT_FONT
 from fpga.rounded_format import compile_rounded_scene

@@ -12,7 +12,7 @@ from unittest.mock import patch
 WORKSPACE = Path(sys.argv.pop(1)).resolve()
 PROJECTION = json.loads(Path(sys.argv.pop(1)).read_text())
 BOARDS = json.loads(Path(sys.argv.pop(1)).read_text())
-sys.path.insert(0, str(WORKSPACE / 'tools/fpgatool'))
+sys.path.insert(0, str(WORKSPACE / 'platform/fpgatool'))
 import recipes
 import nix_targets
 from python_source_closure import render_nix_inputs, source_paths
@@ -24,7 +24,7 @@ source_paths = partial(source_paths, import_roots=SHARED_IMPORT_ROOTS)
 
 def validate(data, target_id, workspace=WORKSPACE):
     owner, name = target_id.rsplit('/', 1)
-    root = workspace / ('tools/fpgatool' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else f'projects/{owner}')
+    root = workspace / ('platform/fpgatool' if owner in ('fpgatool', 'examples', 'tests/regression-suite') else f'projects/{owner}')
     path = nix_targets.registration_path(workspace, owner, name)
     return recipes.validate_recipe(data, path, workspace, owner, name, root, BOARDS)
 
@@ -36,7 +36,7 @@ class TargetModules(unittest.TestCase):
         # authored module. Shared parameterized modules are not registrations.
         expected_ids = set(PROJECTION)
         self.assertEqual(len(expected_ids), 21)
-        self.assertFalse(list(WORKSPACE.glob('tools/fpgatool/targets/*/target.nix')))
+        self.assertFalse(list(WORKSPACE.glob('platform/fpgatool/targets/*/target.nix')))
         self.assertFalse(list(WORKSPACE.glob('projects/*/fpga-targets/*/target.nix')))
         for target_id in expected_ids:
             path = nix_targets.registration_path(WORKSPACE, *target_id.rsplit('/', 1))
@@ -57,7 +57,7 @@ class TargetModules(unittest.TestCase):
         generated = WORKSPACE / 'nix/targets/examples/blink/_inputs.nix'
         self.assertEqual(generated.read_text(), render_nix_inputs(
             WORKSPACE, entry, external=('pypeline', 'fractions')),
-            'Regenerate Blink inputs with tools/fpgatool/generate_inputs.py')
+            'Regenerate Blink inputs with platform/fpgatool/generate_inputs.py')
         self.assertEqual(design['inputs'], source_paths(
             WORKSPACE, entry, external=('pypeline', 'fractions')))
 
@@ -202,7 +202,7 @@ class TargetModules(unittest.TestCase):
                     self.assertEqual(raw["qualification"]["checks"], ["parity-exact-rtl"])
                     self.assertTrue(all(path.endswith(".py") for path in raw["design"]["inputs"]))
                     self.assertEqual(impl.synthesis, synthesis)
-                    self.assertEqual(raw["qualification"]["fixtures"], ["tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
+                    self.assertEqual(raw["qualification"]["fixtures"], ["toolchains/fpgatool/toolchain/tests/pypeline-parity/check.vhd"])
                     self.assertEqual(set(raw["implementation"]), {"synthesis", "bitstream", "verify"})
         self.assertNotIn("fpgatool/kitchen-sink-monolithic", PROJECTION)
         composed = PROJECTION["fpgatool/kitchen-sink-composed"]
@@ -238,13 +238,13 @@ class TargetModules(unittest.TestCase):
     def test_preparation_and_physical_are_data_only(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp).resolve()
-            script = workspace / 'tools/fpgatool/prepare.py'
+            script = workspace / 'platform/fpgatool/prepare.py'
             script.parent.mkdir(parents=True)
             marker = workspace / 'executed'
             script.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
             data = copy.deepcopy(PROJECTION['examples/blink'])
-            data['design'] = {'inputs': ['tools/fpgatool/prepare.py'], 'prepare': {
-                'script': 'tools/fpgatool/prepare.py', 'generated_entry': 'staged/top.py'}}
+            data['design'] = {'inputs': ['platform/fpgatool/prepare.py'], 'prepare': {
+                'script': 'platform/fpgatool/prepare.py', 'generated_entry': 'staged/top.py'}}
             data['qualification'] = {'checks': []}
             with patch('subprocess.run') as execute:
                 result = validate(data, 'examples/blink', workspace)

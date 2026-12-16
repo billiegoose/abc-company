@@ -117,11 +117,11 @@ class ShellTests(unittest.TestCase):
         roots = []
         for name in ('checkout-a', 'checkout-b'):
             root = self.home / name
-            host = root / 'tools/fpgatool'
-            shutil.copytree(source / 'tools/fpgatool', host, ignore=shutil.ignore_patterns('.venv', '.fpgatool', 'build', '__pycache__', 'tests', 'node_modules', '.git'))
+            host = root / 'platform/fpgatool'
+            shutil.copytree(source / 'platform/fpgatool', host, ignore=shutil.ignore_patterns('.venv', '.fpgatool', 'build', '__pycache__', 'tests', 'node_modules', '.git'))
             shutil.copytree(source / 'platform/lab_broker/lab_broker', root / 'platform/lab_broker/lab_broker', ignore=shutil.ignore_patterns('__pycache__'))
             shutil.copytree(source / 'platform/fpga_contracts', root / 'platform/fpga_contracts', ignore=shutil.ignore_patterns('__pycache__'))
-            (root / 'fpga').symlink_to('tools/fpgatool/fpgatool.sh')
+            (root / 'fpga').symlink_to('platform/fpgatool/fpgatool.sh')
             (host / 'fixture.bit').write_bytes(b'mocked bitstream')
             (host / 'asset.bin').write_bytes(b'mocked asset')
             (host / '.venv/bin').mkdir(parents=True)
@@ -160,7 +160,7 @@ class ShellTests(unittest.TestCase):
                 self.assertIn('shell_authorized: True', term.command('./fpga lease status'))
                 term.command('./fpga load fixture.bit')
                 self.assertIsNone(self.status()['owner'])
-                term.command('./fpga program-data tools/fpgatool/asset.bin')
+                term.command('./fpga program-data platform/fpgatool/asset.bin')
                 self.assertIsNone(self.status()['owner'])
                 term.command('./fpga lease checkout --shell')
                 owner = self.status()['owner']['client_id']
@@ -186,7 +186,7 @@ class ShellTests(unittest.TestCase):
         term.command('./fpga lease authorize-shell', confirm='AUTHORIZE SHELL')
         term.command('./fpga load fixture.bit')
         term.command('./fpga program fixture.bit')
-        term.command('./fpga program-data tools/fpgatool/asset.bin')
+        term.command('./fpga program-data platform/fpgatool/asset.bin')
         history = term.command('./fpga lease history')
         self.assertIn('board_activity', history)
         self.assertIn('configuration_flash', history)
@@ -255,7 +255,7 @@ class ShellTests(unittest.TestCase):
     def test_software_dispatch_without_broker_or_credentials(self):
         # Exercise real argument parsing and command dispatch, replacing only
         # the expensive software implementations. No service is started.
-        host = Path(__file__).resolve().parents[3] / 'tools/fpgatool'
+        host = Path(__file__).resolve().parents[3] / 'platform/fpgatool'
         env = self.env.copy()
         env.pop('PGC_SESSION_ID', None)
         env.pop('ANANA_LAB_CLIENT_ID', None)

@@ -1,8 +1,8 @@
 { pkgs, pipelinec, simulationShell, openxc7Shell, openxc7Packages }:
 let
   inherit (pkgs) lib;
-  pin = (builtins.fromTOML (builtins.readFile ../../tools/fpgatool/toolchain.lock.toml)).pipelinec;
-  patchDir = ../../tools/fpgatool/toolchain/patches;
+  pin = (builtins.fromTOML (builtins.readFile ../../toolchains/fpgatool/toolchain.lock.toml)).pipelinec;
+  patchDir = ../../toolchains/fpgatool/toolchain/patches;
   nativeClock = "pypeline-native-clock-wires.patch";
   factory = "pypeline-sim-factory-annotations.patch";
   boolop = "pypeline-boolop-instance-names.patch";

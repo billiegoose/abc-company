@@ -58,7 +58,7 @@ let
     deterministic = lib.all (prefix: generated.${prefix}.files == (project (lib.toLower prefix) (evalMachine (lib.reverseList fixture.modules.${prefix}))).files) (builtins.attrNames generated);
     fixtureRequirements = generated.ABC.manifest.qualification == abc.qualification;
     noPhysicalClaim = generated.ABC.manifest.status == "logical-unbound" && !(generated.ABC.manifest ? ownership);
-    ownership = abc.ownership == builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
+    ownership = abc.ownership == builtins.fromJSON (builtins.readFile ../../platform/fpgatool/experiments/additive/ownership.example.json);
     missingDriver = rejects (project "abc" (change { links = lib.mkForce { inherit (abc.links) BC; }; }));
     duplicateDriver = rejects (project "abc" (change { links.duplicate = abc.links.AB; }));
     conflictingPin = rejects (project "abc" (change { pinBindings.c_out = lib.mkForce (abc.pinBindings.c_out // { pads = [ "led1" ]; }); }));

@@ -145,13 +145,13 @@ Aseprite when operating on existing binaries or fixtures:
 # Reproduce an FPGA simulation snapshot from legacy BRAM Python constants.
 ./generate_font.py v2-reference ../../hardware/python/hardware/anana_row_data.py \
   --output ../../hardware/python/hardware/anana_font_v2_data.py \
-  --binary ../../tools/fpgatool/build/reference-font-v2.bin
+  --binary ../../platform/fpgatool/build/reference-font-v2.bin
 
 # Verify complete old/new frames across the FPGA's spacing-change regression.
 ./generate_font.py verify-v2-reload \
-  ../../tools/fpgatool/build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
-  ../../tools/fpgatool/assets/anana-regular-v2-notdef.txt \
-  --font ../../tools/fpgatool/build/reference-font-v2.bin --new-spacing 9
+  ../../platform/fpgatool/build/basys3/vga_uart_1920_1080_font_v2_capture/sim \
+  ../../platform/fpgatool/assets/anana-regular-v2-notdef.txt \
+  --font ../../platform/fpgatool/build/reference-font-v2.bin --new-spacing 9
 ```
 
 The reference fixture is an intentionally fixed historical snapshot. Normal

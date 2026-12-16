@@ -65,7 +65,7 @@ case "${1:-fpga}" in
         exit 2
         ;;
 esac
-TOOL="$WORKSPACE/tools/fpgatool"
+TOOL="$WORKSPACE/platform/fpgatool"
 
 if [[ ! -x "$TOOL/.venv/bin/python" ]]; then
     if ! command -v uv >/dev/null 2>&1; then

@@ -9,7 +9,7 @@ original case and contents.
 From the repository root:
 
 ```sh
-tools/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py
+platform/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py
 ```
 
 Open <http://127.0.0.1:8765/>. The backend uses Python's standard HTTP server and
@@ -27,12 +27,12 @@ capture fails. Only one capture runs at a time, and an existing hardware owner
 is left alone. Closing the browser does not interrupt capture; stopping the
 server cancels after the current read chunk and releases ownership.
 
-Completed captures are retained in `tools/fpgatool/build/filesystem-visualizer/dumps/` with
+Completed captures are retained in `platform/fpgatool/build/filesystem-visualizer/dumps/` with
 unique timestamped filenames. Partial captures are removed on failure and are
 never loaded. Select an adapter or a different port/output folder with:
 
 ```sh
-tools/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py --ftdi-serial SERIAL --port 8765 --output-dir build/my-captures
+platform/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py --ftdi-serial SERIAL --port 8765 --output-dir build/my-captures
 ```
 
 The backend binds only to `127.0.0.1`. The capture POST requires the app's same
@@ -90,14 +90,14 @@ unindexed. Unreferenced programmed pages are shown separately. Their owner canno
 inferred safely from their contents. Erased pages are not necessarily reusable
 by the append-only allocator, and this tool does not estimate reclaimable space.
 It does not format, repair, or program flash. The wire-format
-reference remains [the filesystem docs](../../tools/fpgatool/docs/mini-filesystem.md) and
-`tools/fpgatool/programming/mini_filesystem.py`.
+reference remains [the filesystem docs](../../platform/fpgatool/docs/mini-filesystem.md) and
+`platform/fpgatool/programming/mini_filesystem.py`.
 
 Validate the parser (Node 18+ and Python 3):
 
 ```sh
 node --test platform/filesystem_visualizer/filesystem.test.mjs
-tools/fpgatool/test.sh discover -s tests -p 'test_filesystem_visualizer.py' -v
+platform/fpgatool/test.sh discover -s tests -p 'test_filesystem_visualizer.py' -v
 ```
 
 One test regenerates the fixture using `MiniFileSystem` and compares it with

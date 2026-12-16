@@ -3,7 +3,7 @@
 let
   name = "pypeline-parity-${mode}";
   suffix = if backend == "fpgatool-vivado" then "-vivado" else "";
-  entry = "tools/fpgatool/examples/pypeline_parity_${mode}.py";
+  entry = "platform/fpgatool/examples/pypeline_parity_${mode}.py";
 in {
   id = "tests/regression-suite/${name}${suffix}";
   kind = "board";
@@ -24,7 +24,7 @@ in {
   };
   qualification = {
     checks = [ "parity-exact-rtl" ];
-    fixtures = [ "tools/fpgatool/toolchain/tests/pypeline-parity/check.vhd" ];
+    fixtures = [ "toolchains/fpgatool/toolchain/tests/pypeline-parity/check.vhd" ];
   };
   physical = {
     tests = [ {

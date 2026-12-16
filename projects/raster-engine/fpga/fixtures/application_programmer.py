@@ -14,11 +14,11 @@ home = Path.home()
 assert (home / 'mock-hardware-only').is_file()
 script = Path(sys.argv[1]).resolve()
 project = script.parents[1]
-sys.path[:0] = [str(project), str(project.parents[1] / 'tools/fpgatool')]
+sys.path[:0] = [str(project), str(project.parents[1] / 'platform/fpgatool')]
 import applepie
-import fpgatool
+import host_environment as fpgatool
 from programming import live_flash, mini_filesystem
-from examples.hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY
+from hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY
 from fpga.test_program_assets import MemoryFlash
 
 flash_path = home / 'mock-flash.bin'

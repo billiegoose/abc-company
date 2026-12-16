@@ -4,7 +4,7 @@
   backend = "fpgatool-openxc7";
   id = "examples/flash-spi-write";
   design = {
-    entry = "tools/fpgatool/examples/flash_spi_write.py";
+    entry = "platform/fpgatool/examples/flash_spi_write.py";
     inputs = import ./_inputs.nix;
   };
   implementation = {
@@ -18,7 +18,7 @@
     checks = [ "flash-pins" ];
   };
   qualification = {
-    references = [ "tools/fpgatool/docs/flash-qualification.md" ];
+    references = [ "platform/fpgatool/docs/flash-qualification.md" ];
     checks = [ "flash-spi-write-native" "flash-compiler-elaboration" ];
   };
   physical = {

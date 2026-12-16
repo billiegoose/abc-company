@@ -8,7 +8,7 @@ import unittest
 
 PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent.parent
-TOOL = WORKSPACE / 'tools/fpgatool'
+TOOL = WORKSPACE / 'platform/fpgatool'
 SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
             'test_x_program_analysis', 'test_demand_curve_compile', 'test_rounded_format_v2', 'test_rounded_pixel_reference', 'test_workspace', 'fpga.test_image',
             'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile', 'fpga.test_program_assets']
@@ -124,7 +124,7 @@ def main():
                       '--env', 'PYTHONPATH=' + ':'.join(paths),
                       '--env', 'PYPELINE_SIM_SOFT_OPS=none']
         cmd += ['nix', '--extra-experimental-features', 'nix-command flakes',
-                'develop', 'path:/workspace/toolchain#simulation', '--command',
+                'develop', 'path:/opt/fpgatool-toolchain#simulation', '--command',
                 'python3', '/anana/projects/raster-engine/scripts/test.py', '--native-child']
         for name in args.native_test or ():
             cmd.extend(['--native-test', name])

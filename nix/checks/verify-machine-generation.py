@@ -7,7 +7,7 @@ import tempfile
 
 
 def verify(root, result):
-    historical = root / 'tools/fpgatool/experiments/additive'
+    historical = root / 'platform/fpgatool/experiments/additive'
     sys.path.insert(0, str(historical))
     from effective_constraints import projection
 

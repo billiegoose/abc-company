@@ -5,8 +5,8 @@ let
     nativeBuildInputs = [ pkgs.python312 pkgs.patch ];
   } ''
     mkdir -p "$TMPDIR/inputs/scripts" "$TMPDIR/inputs/toolchain/patches"
-    cp ${../../tools/fpgatool/scripts/build_font_v2_timing_db.py} "$TMPDIR/inputs/scripts/build_font_v2_timing_db.py"
-    cp ${../../tools/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch} "$TMPDIR/inputs/toolchain/patches/openxc7-font-v2-timing-probe.patch"
+    cp ${../../toolchains/fpgatool/scripts/build_font_v2_timing_db.py} "$TMPDIR/inputs/scripts/build_font_v2_timing_db.py"
+    cp ${../../toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch} "$TMPDIR/inputs/toolchain/patches/openxc7-font-v2-timing-probe.patch"
     export PRJXRAY_DB_DIR=${nextpnr}/share/nextpnr/external/prjxray-db
     python3 "$TMPDIR/inputs/scripts/build_font_v2_timing_db.py" --output "$TMPDIR/db"
     mkdir "$out"

@@ -21,5 +21,5 @@ in assert equal abc.components.u_a replacement.components.u_a;
    assert builtins.all (stage: !(equal abc.${stage} replacement.${stage})) [ "mapped" "routed" "accepted" ];
    assert !(equal abc replacement);
    pkgs.runCommand "fpga-machine-linking-check" { nativeBuildInputs = [ pkgs.python312 pkgs.yosys pkgs.iverilog ]; } ''
-     python3 -B ${./verify-machine-linking.py} ${bridge}/link-machine.py ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v ${matrix} ${../../tools/fpgatool/experiments/additive/layers_tb.v} "$out"
+     python3 -B ${./verify-machine-linking.py} ${bridge}/link-machine.py ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v ${matrix} ${../../platform/fpgatool/experiments/additive/layers_tb.v} "$out"
    ''

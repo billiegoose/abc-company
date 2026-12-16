@@ -2,7 +2,7 @@
 { lib }:
 { backend, plans }:
 let
-  fixture = ../../tools/fpgatool/experiments/additive;
+  fixture = ../../platform/fpgatool/experiments/additive;
   indexPath = fixture + "/sequential-evidence.json";
   index = builtins.fromJSON (builtins.readFile indexPath);
   chain = index.vivado.standalone_chain;

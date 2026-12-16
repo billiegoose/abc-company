@@ -10,7 +10,7 @@ let
     entry = recipe.design.entry;
     name = recipe.implementation.bitstream;
   };
-  retired = "tools/fpgatool/examples/kitchen_sink_demo.py";
+  retired = "platform/fpgatool/examples/kitchen_sink_demo.py";
 in
 assert recipe.kind == "board" && recipe.backend == "fpgatool-openxc7";
 assert recipe.design ? entry && !(recipe.design ? prepare) && !(recipe.design ? machine);
