@@ -11,7 +11,7 @@ and implementation fixtures. Board qualification remains a separate procedure.
 2. Start the existing x86-64 Podman machine and use its rootless connection.
    Confirm the local `localhost/abc-vivado-runtime:2024.2` image, read-only
    Vivado 2024.2 SquashFS and pinned Nix environment are available. The
-   [Vivado setup and recovery procedure](../toolchain/vivado/README.md) covers
+   [Vivado setup and recovery procedure](../../../toolchains/fpgatool/toolchain/vivado/README.md) covers
    provisioning the environment under the existing capacity policy.
 3. Run setup and builds serially while the reservation is active. Both parity
    backends use the provisioned Nix environment.

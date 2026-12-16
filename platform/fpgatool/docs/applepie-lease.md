@@ -1,6 +1,6 @@
 # Headless lab FPGA checkout
 
-The [headless broker](../../lab-broker/README.md) must be started in production
+The [headless broker](../../lab_broker/README.md) must be started in production
 mode after the operator-controlled cutover. The operator authorizes checkout
 using the broker CLI or the optional APPLEPIE GUI. APPLEPIE need not be running
 for FPGA operations. Set `PGC_SESSION_ID` to the active PGC routing session

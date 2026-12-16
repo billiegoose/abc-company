@@ -323,12 +323,12 @@ unused reservations, whole-site ownership and configuration coupling.
 
 ### OpenXC7
 
-The [tool lock](../../toolchain/flake.lock) selects
+The [tool lock](../../../../toolchains/fpgatool/toolchain/flake.lock) selects
 openXC7/toolchain-nix `9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f`.
 That [derivation](https://github.com/openXC7/toolchain-nix/blob/9ab9e2d7f549e6665ccd2a3a94f75f1dafacf29f/nix/nextpnr.nix)
 selects nextpnr `93b4a52731d006e1504fd6a455a5d820820e080f`
 (package 1.0.0, Himbächel Xilinx, Python disabled). This repository applies the
-two patches and shim in its [flake](../../toolchain/flake.nix).
+two patches and shim in its [flake](../../../../toolchains/fpgatool/toolchain/flake.nix).
 
 - `--write` emits packed connectivity and placement/routing annotations.
   The generic frontend imports `NEXTPNR_BEL` and `BEL_STRENGTH` and

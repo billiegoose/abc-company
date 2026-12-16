@@ -2,8 +2,7 @@
 
 This is the ANANA workspace's opinionated FPGA build and programming tool, not
 an independently packaged, board-agnostic product. It owns the host CLI,
-reproducible build/simulation environments, Basys 3 board support, examples,
-and regression tests. We retain useful reusable modules without promising
+build/simulation orchestration, examples, and regression tests. Reusable hardware and Basys 3 board support live in `hardware/`; pinned compiler inputs live in `toolchains/fpgatool/`. We retain useful reusable modules without promising
 unverified boards, backends, or public extension interfaces.
 
 For board access, see [Headless FPGA checkout](docs/applepie-lease.md).
@@ -413,8 +412,8 @@ The three read demos consume the same raw text directly from the reserved flash 
 Build either persistent-number demo without accessing the physical board:
 
 ```sh
-./fpgatool.sh build examples/flash_spi_write.py --comb
-./fpgatool.sh build examples/flash_qspi_write.py --comb
+./fpgatool.sh build examples/flash_spi_write.py
+./fpgatool.sh build examples/flash_qspi_write.py
 ```
 
 Building and software testing do not program physical flash. Both demos use the shared seven-segment glyph decoder, digit scanner, and Basys 3 display driver; the digits remain disabled until the initial record read completes.
@@ -465,11 +464,11 @@ With the generic flash API now in place, the next flash-specific goal is dual/qu
 
 - `fpgatool.py`: host orchestration only; Python standard library.
 - `../../hardware/boards/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
-- `toolchain/flake.nix`: reproducible synthesis dependencies.
+- `../../toolchains/fpgatool/toolchain/flake.nix`: reproducible synthesis dependencies.
 - `../../nix/packages/`: authoritative staged implementation graph; the host adapters execute and verify its artifacts.
 - `openFPGALoader`: native host programmer; never runs in the container.
 
-PipelineC and OpenXC7 are pinned independently. See `toolchain.lock.toml`.
+PipelineC and OpenXC7 are pinned independently. See `../../toolchains/fpgatool/toolchain.lock.toml`.
 
 This intentionally starts with one proven implementation per boundary rather than
 pretending untested boards and synthesis backends are supported. More board

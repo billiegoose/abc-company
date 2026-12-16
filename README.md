@@ -28,9 +28,11 @@ Tests and builds do **not** program a board. To load an existing bitstream into 
 
 The full command reference, board examples, host programming protocols, and toolchain recipes are documented in [the FPGA engineering manual](platform/fpgatool/README.md). The original `platform/fpgatool/fpgatool.sh` and `platform/fpgatool/test.sh` entry points remain available for compatibility and filtered test runs.
 
+See the [workspace architecture](docs/architecture/README.md) for ownership, dependency boundaries and maintained documentation.
+
 ## Current departments
 
-- **FPGA engineering** — `platform/fpgatool/`: build/programming tools, Basys 3 board support, examples, source-level hardware modules, and their tests.
+- **FPGA engineering** — `platform/fpgatool/`: host build/programming tools, examples and tests; `hardware/`: reusable hardware IP and board support; `toolchains/fpgatool/`: pinned compiler inputs.
 - **Type foundry** — `projects/font/`: the company's Anana Regular lettering, font-making apparatus, and web and hardware editions. Prepare the foundry with `./setup font`; see [the foundry engineering notes](docs/engineering/anana-regular.md) for tests and exports.
 - **Display apparatus** — `projects/raster-engine/`: a scene editor, reference rasterizer, and FPGA display engines. See [the display engineering notes](docs/engineering/raster-engine.md).
 - **Reduction machinery** — `projects/asgard/`: THOR and RED2 models, language tools, and processor research, with its archives and thesis kept together. See [the reduction engineering notes](docs/engineering/asgard.md).

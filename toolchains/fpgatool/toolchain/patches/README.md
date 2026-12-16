@@ -2,7 +2,7 @@
 
 The shared toolchain is pinned in `../flake.nix`, `../flake.lock`, the root
 `flake.lock` and `../../toolchain.lock.toml`. See
-[the December 2026 upgrade record](../../docs/openxc7-upgrade-2026-12.md).
+[the December 2026 upgrade record](../../../../platform/fpgatool/docs/openxc7-upgrade-2026-12.md).
 
 - Removed `openxc7-xdc-pullup-normalization.patch`: upstream nextpnr
   `12b4fb47e13de471fe434ef957baebbf2c090545` handles XDC pull selection and
