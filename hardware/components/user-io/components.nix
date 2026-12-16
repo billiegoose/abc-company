@@ -16,7 +16,7 @@ let
     identity = { vendor = "anana"; library = "user-io"; inherit name; version = "1"; };
     kind = "integration";
     inherit clocks ports registers integration;
-    views.rtl = { inherit top; format = "verilog"; sources = [ "nix/hardware/user-io/${file}.v" ]; backends = [ "openxc7" ]; };
+    views.rtl = { inherit top; format = "verilog"; sources = [ "hardware/components/user-io/${file}.v" ]; backends = [ "openxc7" ]; };
     qualification = [ "user-io.${name}.cycles" ];
   };
   sys = { sys_clk = clock; };

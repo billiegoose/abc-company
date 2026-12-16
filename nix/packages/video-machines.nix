@@ -17,7 +17,7 @@ let
       nativeBuildInputs = [ pkgs.yosys pkgs.python312 ];
       passthru = { inherit generator mouse planFile; };
     } ''
-      python3 ${./video-machine.py} ${planFile} ${../hardware/video/platform.v} ${generator} ${mouse} ${receipt} ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v "$out" || { tail -5 map.log 2>/dev/null || true; exit 1; }
+      python3 ${./video-machine.py} ${planFile} ${../../hardware/components/video/platform.v} ${generator} ${mouse} ${receipt} ${pkgs.yosys}/share/yosys/xilinx/cells_sim.v "$out" || { tail -5 map.log 2>/dev/null || true; exit 1; }
     '';
     routed = import ./route.nix {
       inherit pkgs mapped; part = plan.platform.part; seed = 1;

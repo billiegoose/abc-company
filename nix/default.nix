@@ -11,7 +11,7 @@ let
 in {
   inherit lib fpgaTargets;
   fpgaBoards = import ./boards.nix { inherit (nixpkgs) lib; };
-  fpgaPlatforms.basys3.clockGeneration = import ./hardware/basys3/clock-generation.nix;
+  fpgaPlatforms.basys3.clockGeneration = import ../hardware/boards/basys3/clock-generation.nix;
   fpgaModules = import ./schemas;
   fpgaMachines = import ./machines { inherit (nixpkgs) lib; };
   fpgaStrictAdditiveDecoder = forSystems (system: let

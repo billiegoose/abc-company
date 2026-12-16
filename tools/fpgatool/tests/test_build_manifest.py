@@ -127,9 +127,9 @@ class ManifestTests(unittest.TestCase):
                          'recipes.py', 'implementation.py', 'nix_boards.py', 'build_manifest.py',
                          'netlist_compression.py', 'storage_policy.py', 'build_guard.py', 'storage-policy.json'):
                 (tool/name).write_text('fixture\n')
-            for name in ('nix/targets', 'nix/schemas', 'nix/lib', 'nix/hardware/basys3'):
+            for name in ('nix/targets', 'nix/schemas', 'nix/lib', 'hardware/boards/basys3'):
                 (root/name).mkdir(parents=True)
-            for name in ('nix/schemas/target.nix', 'nix/lib/targets.nix', 'flake.lock', 'nix/boards.nix', 'nix/schemas/board.nix', 'nix/lib/boards.nix', 'nix/hardware/basys3/board.nix', 'tools/fpgatool/nix_targets.py'):
+            for name in ('nix/schemas/target.nix', 'nix/lib/targets.nix', 'flake.lock', 'nix/boards.nix', 'nix/schemas/board.nix', 'nix/lib/boards.nix', 'hardware/boards/basys3/board.nix', 'tools/fpgatool/nix_targets.py'):
                 (root/name).write_text('fixture\n')
             contracts = root/'platform/fpga_contracts'
             contracts.mkdir(parents=True)

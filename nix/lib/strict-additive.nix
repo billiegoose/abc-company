@@ -17,13 +17,31 @@ let
   inputs = chain.inputs // reviewed.inputs;
   sourceHashes = builtins.mapAttrs (name: _: builtins.hashFile "sha256" (fixture + "/${name}")) inputs;
   reservations = builtins.fromJSON (builtins.readFile (fixture + "/reservations-vivado.json"));
-  componentHashes = lib.genAttrs [ "a" "b" "c" ] (name: builtins.hashFile "sha256" (../hardware/additive-fixture + "/layer_${name}.v"));
+  componentHashes = lib.genAttrs [ "a" "b" "c" ] (name: builtins.hashFile "sha256" (../../hardware/components/additive-fixture + "/layer_${name}.v"));
   reviewedMachineHashes = {
     A = "f1ee31baa078fb17bfc852e4609e9025b846548a651b93daf31ce77234f3c19b";
     AB = "d2ffdcc1d8fbf7317073e38234023be2094453a419f3ff9d05a009329323fb89";
     ABC = "9086011f290c7b074d6b4fa735c8ff3b41e7812fa7ea24d0decba5ebec2eca54";
   };
-  machineHashes = builtins.mapAttrs (_: plan: hash (plan // { backend = "vivado"; })) plans;
+  # Only these three source names were relocated by the repository migration.
+  # Restore their original spelling for historical replay identity, not for
+  # current compilation. All other plan fields and content checks stay exact.
+  historicalPaths = builtins.listToAttrs (map (name: {
+    name = "hardware/components/additive-fixture/layer_${name}.v";
+    value = "nix/hardware/additive-fixture/layer_${name}.v";
+  }) [ "a" "b" "c" ]);
+  historicalView = view: view // {
+    sources = map (source: historicalPaths.${source} or source) view.sources;
+  };
+  historicalPlan = plan: plan // {
+    components = builtins.mapAttrs (_: component: component // {
+      views = builtins.mapAttrs (_: historicalView) component.views;
+    }) plan.components;
+    instances = builtins.mapAttrs (_: instance: instance // {
+      selectedView = historicalView instance.selectedView;
+    }) plan.instances;
+  };
+  machineHashes = builtins.mapAttrs (_: plan: hash ((historicalPlan plan) // { backend = "vivado"; })) plans;
   # Provenance of the retained experiment, not the current production compiler.
   # Actual replay separately requires this original lock; upgrading shared
   # builds must neither rewrite the old manifests nor requalify their evidence.

@@ -29,7 +29,7 @@ let
   # Versioned ANANA user-I/O definitions have fixed interface semantics. A
   # protocol marker is not permission to rename their ports or claim another
   # latency. Other integration libraries retain their extensible protocols.
-  userIoDefinitions = values (import ../hardware/user-io/components.nix);
+  userIoDefinitions = values (import ../../hardware/components/user-io/components.nix);
   validUserIo = key: c:
     if c.identity.vendor != "anana" || c.identity.library != "user-io" then true
     else let

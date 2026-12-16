@@ -18,7 +18,7 @@ pkgs.runCommand "fpga-video-hdl-check" {
       cat "$mode-$top.log"
     done
   done
-  iverilog -g2012 -DVIDEO_GENERATOR=video_bars -s platform_test -o sim "$tests/platform.v" ${../hardware/video/platform.v} "$cells"
+  iverilog -g2012 -DVIDEO_GENERATOR=video_bars -s platform_test -o sim "$tests/platform.v" ${../../hardware/components/video/platform.v} "$cells"
   vvp sim > platform.log 2>&1 || { cat platform.log; exit 1; }
   cat platform.log
   mkdir "$out"; cp coarse-*.log mapped-*.log platform.log "$out/"

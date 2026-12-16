@@ -1,7 +1,7 @@
 { lib }:
 let
   inherit (import ../lib/hardware.nix { inherit lib; }) evalMachine;
-  components = import ../hardware/additive-fixture/components.nix;
+  components = import ../../hardware/components/additive-fixture/components.nix;
   platform = {
     backend = "openxc7";
     platform = {

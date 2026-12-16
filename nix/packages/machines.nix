@@ -7,7 +7,7 @@ let
   replacement = evalMachine (fixture.modules.ABC ++ [{
     components.b = lib.mkForce (b // {
       identity = b.identity // { version = "2"; };
-      views.rtl = b.views.rtl // { sources = [ "nix/hardware/additive-fixture/layer_b_replacement.v" ]; };
+      views.rtl = b.views.rtl // { sources = [ "hardware/components/additive-fixture/layer_b_replacement.v" ]; };
     });
   }]);
   plans = fixture.plans // { ABCReplacement = replacement; };

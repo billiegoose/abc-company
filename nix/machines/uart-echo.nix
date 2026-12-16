@@ -1,6 +1,6 @@
 { lib }:
 let
-  components = import ../hardware/uart/components.nix;
+  components = import ../../hardware/components/uart/components.nix;
   inherit (import ../lib { inherit lib; }) evalMachine;
   endpoint = instance: port: { inherit instance port; };
   link = a: p: b: q: { from = endpoint a p; to = endpoint b q; };
