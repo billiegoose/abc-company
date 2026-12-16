@@ -10,9 +10,9 @@ exactly as in the existing packed split renderer.
 """
 from pypeline import *
 from vga.types import vga_timing_signals_t,vga_12bpp_t
-from fpga.demand_row_handoff import row_request_t
+from firmware.fpga.demand_row_handoff import row_request_t
 from fpga.pingpong import decode_schedule,schedule_timing_t
-from fpga.demand_pixels import make_packet_scanout
+from firmware.fpga.demand_pixels import make_packet_scanout
 from fpga.loader import load_t
 from fpga.scanout import scanout_t
 from hardware.ram_ownership import synchronize_bit

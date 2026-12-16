@@ -20,7 +20,7 @@ from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 from fpga.rounded_format import verify_composition_budget
 from fpga.demand_fixed_compile import compile_fixed_scene
 from fpga.font_v2 import load_font
-from fpga.tool import stage
+from compiler.tool import stage
 from scripts.analyze_x_programs import compile_scene as read_scene
 from scripts.rounded_pixel_reference import RoundedPixelReference
 
@@ -32,8 +32,8 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
     if flash_all:
         flash_write = flash_descriptors = flash_codepoints = flash_palette = flash_entrants = True
     _, source = stage(name + ('-sim' if simulation else ''))
-    for path in sorted((PROJECT/'firmware/fpga').glob('*.py')):
-        shutil.copy2(path, source/'fpga'/path.name)
+    from fpga.staging import stage_production_modules
+    stage_production_modules(source)
     if simulation:
         capture = source/'fpga/demand_capture.py'
         body = capture.read_text()

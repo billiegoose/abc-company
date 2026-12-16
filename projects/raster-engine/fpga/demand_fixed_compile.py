@@ -1,7 +1,7 @@
 """Compile the fixed-radius ROM fixture and certify its frontier storage."""
 from dataclasses import dataclass
 
-from engine import _expand_radii, normalize_rect
+from compiler.engine import _expand_radii, normalize_rect
 from fpga.demand_compile import WIDTH, HEIGHT, compile_scene
 from fpga.demand_fixed_profile import MAX_LEFT_STEP, PENDING_CAPACITY, RADIUS
 from scripts.analyze_endpoint_frontier import frontier_cycles

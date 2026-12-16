@@ -19,7 +19,7 @@ import applepie
 import host_environment as fpgatool
 from programming import live_flash, mini_filesystem
 from hardware.live_flash_protocol import BEGIN, RELEASE, RELOAD, READY, GRANTED, BUSY
-from fpga.test_program_assets import MemoryFlash
+from tests.python.test_program_assets import MemoryFlash
 
 flash_path = home / 'mock-flash.bin'
 status_path = home / 'mock-mailbox.json'

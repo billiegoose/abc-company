@@ -91,16 +91,16 @@ real application pins until GRANTED; JTAG CDC stays in the resident proxy.
 (cd ../anana-regular && python3 generate_font.py --export v2)
 fpgatool program-file ../anana-regular/dist/Anana-Regular-v2.bin \
   --name Anana-Regular-v2.bin --type font --reload-timeout 15
-python3 fpga/tool.py export --dynamic scene
+python3 compiler/tool.py export --dynamic scene
 fpgatool program-file PATH_TO_Y_PROGRAMS.bin \
   --name scene.bin --type scene --reload-timeout 15
 
 # Build and load the new target after a passing routed timing report.
-python3 fpga/tool.py build --dynamic scene
-python3 fpga/tool.py load --dynamic scene
+python3 compiler/tool.py build --dynamic scene
+python3 compiler/tool.py load --dynamic scene
 
 # Later font and simulator scene uploads use program-file and the global RELOAD.
-python3 fpga/tool.py program-font --font ../anana-regular/dist/Anana-Regular-v2.bin
+python3 compiler/tool.py program-font --font ../anana-regular/dist/Anana-Regular-v2.bin
 ```
 
 The simulator's dynamic TEXT/RECT upload uses `program-file --name scene.bin
@@ -212,7 +212,7 @@ Full raster timing and board evidence are separate from isolated block probes.
 Run the shared reload regression in fpgatool's pinned simulation environment:
 
 ```sh
-python3 -c "from fpga.tool import stage; stage('reload-tests')"
+python3 -c "from compiler.tool import stage; stage('reload-tests')"
 (cd ../fpgatool && ./test.sh discover \
   -s build/raster-engine-source/reload-tests/fpga \
   -t build/raster-engine-source/reload-tests -p test_scene_reload.py -v)
@@ -231,8 +231,8 @@ is registered before entering either consumer.
 ```sh
 python3 -m unittest fpga.test_scene_compile fpga.test_font_v2.FontV2Tests fpga.test_image
 bun test fpga/integration.test.js
-python3 fpga/tool.py sim --dynamic scene --boot
-python3 fpga/tool.py sim --dynamic scene --font PATH_TO_FONT.bin
+python3 compiler/tool.py sim --dynamic scene --boot
+python3 compiler/tool.py sim --dynamic scene --font PATH_TO_FONT.bin
 ```
 
 With fpgatool's native Pypeline runtime/library/examples on `PYTHONPATH`:

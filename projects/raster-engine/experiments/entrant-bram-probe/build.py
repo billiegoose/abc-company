@@ -15,7 +15,7 @@ TOOL = WORKSPACE/'platform/fpgatool'
 sys.path[:0] = [str(PROJECT), str(TOOL)]
 from build_guard import build_guard
 from development_build import staged_build, staged_design_files
-from fpga.tool import stage_sources
+from compiler.tool import stage_sources
 
 
 def implementation(variant, seed):

@@ -6,7 +6,7 @@ coverage rather than reproducing the hardware compositor's overlap counters.
 """
 from dataclasses import replace
 
-from engine import canvas_size
+from compiler.engine import canvas_size
 from fpga.demand import Instruction, Node, TextRenderer, execute
 from fpga.demand_compile import unpack_text
 from fpga.font_v2 import load_scene_font

@@ -6,7 +6,7 @@ helpers intentionally remain independent of successor-bank hardware.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from engine import canvas_size, normalize_rect, _span_for_rect
+from compiler.engine import canvas_size, normalize_rect, _span_for_rect
 from fpga.demand import Program
 from fpga.demand_compile import prepare_visual_text, pack_edge, unpack_edge
 from fpga.font_v2 import load_font

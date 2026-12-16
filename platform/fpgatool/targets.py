@@ -77,9 +77,8 @@ def source_scope(recipe):
     if recipe.implementation and recipe.implementation.verify:
         paths.extend((root/'pypeline_parity.py', root/'bounded_podman.py'))
     if recipe.preparation is not None and recipe.id == 'raster-engine/runtime':
-        # The existing preparation stages all top-level Python modules, not just
-        # the production import subset. Record that actual input scope.
-        paths.extend(sorted((WORKSPACE/'projects/raster-engine').glob('*.py')))
+        # The explicit preparation manifest already covers the compiler inputs.
+        # Do not add host-only orchestration to the design source scope.
         paths.append(WORKSPACE/'projects/raster-engine/fonts/Anana-Regular-v2.bin')
     # Resolved input coverage does not establish the identity of the lexical
     # entry itself. It may be an alias outside the declared input scopes.

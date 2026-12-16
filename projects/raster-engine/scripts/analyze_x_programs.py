@@ -20,7 +20,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from engine import initial_palette, iter_scanlines  # noqa: E402
+from compiler.engine import initial_palette, iter_scanlines  # noqa: E402
 
 
 # CTA-style progressive timings, matching the neighboring fpgatool examples.
@@ -45,7 +45,7 @@ def timing_metrics(mode):
 
 
 def compile_scene(path):
-    script = ('import {compileScene} from "./scene-model.js"; '
+    script = ('import {compileScene} from "./shared/scene-model.js"; '
               'console.log(JSON.stringify(compileScene('
               'await Bun.file(process.argv[1]).json())));')
     return json.loads(subprocess.check_output(

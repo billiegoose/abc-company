@@ -1,5 +1,5 @@
 """Scene-independent constants for the fixed-radius demand renderer."""
-from engine import circle_insets
+from compiler.engine import circle_insets
 
 RADIUS = 8
 INSETS = tuple(circle_insets(RADIUS))

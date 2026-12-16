@@ -1,7 +1,7 @@
 """Prepare the immutable, per-corner deltas used by the endpoint successor."""
 from dataclasses import dataclass
 
-from engine import circle_insets
+from compiler.engine import circle_insets
 from fpga.demand_compile import HEIGHT, WIDTH, DemandImage
 from fpga.demand_curve_layout import RDC1_CURVES
 from fpga.demand_fixed_compile import compile_ordered_scene

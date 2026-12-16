@@ -87,7 +87,7 @@ def simulate_file(directory, entry, build, scene, font, *, version=1, lease_cycl
             font_mock = font_mock.replace(old,new)
         font_mock = font_mock.replace('import SCENE, OPEN, idle_file','import FONT, OPEN, idle_file')
         if font_cycle:
-            from fpga.test_font_v2 import changed_font
+            from tests.python.test_font_v2 import changed_font
             from fpga.demand_layout import font_layout_signature
             from fpga.demand_font36_image import pack_font
             alternative = changed_font(font, pattern=0x15555)

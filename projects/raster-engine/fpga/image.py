@@ -57,7 +57,7 @@ def rgb444(color):
 
 
 def bake(scene):
-    from engine import canvas_size, iter_scanlines
+    from compiler.engine import canvas_size, iter_scanlines
     if canvas_size(scene) != (WIDTH, HEIGHT):
         raise ValueError(f'This FPGA design requires a {WIDTH} × {HEIGHT} scene')
     if scene.get('paletteEvents'):

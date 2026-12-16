@@ -29,8 +29,8 @@ NATIVE = {
     'led-chaser-native': ('fpgatool/led-chaser', ['-v', 'test_peripheral_demos.ChaserTests']),
     'uart-echo-native': ('fpgatool/uart-echo', ['-v', 'test_peripheral_demos.UartEchoTests']),
     'mouse-demo-native': ('fpgatool/mouse-demo', ['-v', 'test_mouse_video.MouseVideoTests']),
-    'raster-runtime-font-native': ('raster-engine/runtime', ['fpga.test_runtime_font.RuntimeFontTests', 'fpga.test_font_ram_commit.FontRamCommitTests']),
-    'raster-runtime-scene-native': ('raster-engine/runtime', ['fpga.test_scene_reload.ReloadAcknowledgementTests', 'fpga.test_scene_reload.SceneReloadTests', 'fpga.test_staged_rounded_assets.StagedRoundedAssetTests']),
+    'raster-runtime-font-native': ('raster-engine/runtime', ['tests.python.test_runtime_font.RuntimeFontTests', 'tests.python.test_font_ram_commit.FontRamCommitTests']),
+    'raster-runtime-scene-native': ('raster-engine/runtime', ['tests.python.test_scene_reload.ReloadAcknowledgementTests', 'tests.python.test_scene_reload.SceneReloadTests', 'tests.python.test_staged_rounded_assets.StagedRoundedAssetTests']),
 }
 
 

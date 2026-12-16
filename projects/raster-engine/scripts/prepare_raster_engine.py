@@ -14,7 +14,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 HARDWARE = PROJECT / 'firmware'
 sys.path.insert(0, str(PROJECT))
 from fpga.staging import overlay_firmware, prepare_immutable
-from fpga.tool import stage
+from compiler.tool import stage
 
 
 def prepare_firmware(name, build, font, *, rdc2, legacy=False, reserved=False):
@@ -25,7 +25,7 @@ def prepare_firmware(name, build, font, *, rdc2, legacy=False, reserved=False):
 def prepare_target(name, *, reserved=False):
     if not name.isidentifier():
         raise ValueError('Build name must be a Python identifier')
-    from fpga.workspace import resolve_tool_root
+    from compiler.workspace import resolve_tool_root
     tool = resolve_tool_root()
     build = tool / 'build/basys3' / name
     staged = tool / 'build/raster-engine-source' / name

@@ -105,8 +105,7 @@ def qualification_scope(tool, recipe):
              tool.ROOT/'programming', tool.ROOT/'host_environment.py']
     if recipe.owner == 'raster-engine':
         project = workspace/'projects/raster-engine'
-        paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes'))
-        paths.extend(project.glob('*.js'))
+        paths.extend(project/name for name in ('scripts', 'experiments/amber-components', 'scenes', 'tests', 'shared', 'compiler', 'firmware', 'browser', 'http'))
     return paths
 
 
@@ -152,9 +151,9 @@ def semantic_qualification(tool, recipe):
         project = workspace/'projects/raster-engine'
         paths += [project/'scripts', project/'scenes', project/'experiments/amber-components',
                   root/'programming/mini_filesystem.py', root/'programming/live_filesystem.py']
-        paths += sorted(project.glob('*.py')) + sorted(project.glob('*.js'))
-        # The native tests dynamically import fixture modules from this package.
-        paths += sorted((project/'fpga').glob('test_*.py'))
+        paths += [project/'compiler', project/'shared', project/'firmware', project/'browser', project/'http', project/'tests/js']
+        # Native tests explicitly import fixture modules from the test package.
+        paths += [project/'tests/python']
     if 'parity-exact-rtl' in recipe.qualification.checks:
         paths += [root/'pypeline_parity.py', (workspace/'toolchains/fpgatool')/'toolchain/tests/pypeline-parity/check.vhd']
     if recipe.kind == 'simulation' or 'raster-runtime-exact-hdl' in recipe.qualification.checks:

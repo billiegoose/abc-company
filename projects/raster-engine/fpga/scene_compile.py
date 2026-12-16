@@ -38,7 +38,7 @@ def square_scene(scene):
 
 
 def placed_glyphs(spec, buffers, font):
-    from binary_text import TextSource, decode_utf8, LINE_ADVANCE
+    from compiler.binary_text import TextSource, decode_utf8, LINE_ADVANCE
     source = TextSource.create(spec, buffers)
     # Preserve the legacy RY04 default font leading; native alternates use
     # their own line cell. Production RD03/RDC2 has no extra leading.
@@ -110,9 +110,9 @@ class SceneProgram:
 
 
 def compile_scene(scene, font=None):
-    from binary_text import normalize_text
+    from compiler.binary_text import normalize_text
     font = load_scene_font(scene) if font is None else font
-    from engine import canvas_size, normalize_rect
+    from compiler.engine import canvas_size, normalize_rect
     if canvas_size(scene) != (WIDTH, HEIGHT):
         raise ValueError('Dynamic engine requires 1920 × 1080')
     palette = tuple(rgb444(c) for c in scene['palette'])

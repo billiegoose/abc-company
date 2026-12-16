@@ -17,19 +17,31 @@ bun run dev
 
 Open http://localhost:3000. For hardware uploads, first register `raster-engine` in APPLEPIE’s **Applications** section (or use `./fpga lease register-app raster-engine` from an ordinary operator terminal at the workspace root) and separately authorize the headless broker. Editing and simulation require no registration.
 
-Run tests with `bun test` and `python3 -m unittest discover -p "test_*.py"`.
+Run tests with `bun test` and `python3 scripts/test.py --software`.
 The simulator uses the Python reference backend. It uses the system `python3` (or `RASTER_PYTHON=/path/to/python`), with no
-third-party packages. `python_backend.py` accepts `{ "scene": ... }` on stdin
-and returns JSON pixels and execution traces. `engine.py` provides
+third-party packages. `python3 -m compiler.python_backend` accepts `{ "scene": ... }` on stdin
+and returns JSON pixels and execution traces. `compiler/engine.py` provides
 `compile_y(scene)`, `run_y_program(scene, program)`, `rasterize(scene)`,
 `advance_y(machine, y)`, and the memory-efficient `iter_scanlines(scene)` generator.
 Each scanline contains a mutable `bytearray` of 64-layer palette indices and a
 per-line palette snapshot, suitable for feeding a Python text rasterizer.
-`demo-scene.json` is a snapshot of `scene.js` and is parity-tested against it.
+`demo-scene.json` is a snapshot of `shared/scene.js` and is parity-tested against it.
 
 Run tests with `bun test`. The default Paint-style 720p demo scales the earlier
 640 × 480 scene uniformly by 1.5 and centers it horizontally; the desktop fills
 the entire 1280 × 720 frame. All geometry uses square pixels.
+
+## Source ownership
+
+- `browser/`: editor, canvas, controls, HTML and styles.
+- `shared/`: scene model, geometry and rendering JavaScript shared with HTTP.
+- `http/`: Bun server, scene storage and upload API; no hardware code is served.
+- `compiler/`: host Python reference, legacy text ROM data, export and publication tools.
+- `fpga/`: compiler-visible reusable hardware and format contracts.
+- `firmware/fpga/`: explicit production variants; staging preserves qualified compiler module names without modifying Python package search paths.
+- `tests/js/`, `tests/python/`: software and pinned native regressions.
+
+Generated artifacts remain under the existing ignored `fpga/build/` directory.
 
 ## Browser/server boundary
 

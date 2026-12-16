@@ -68,7 +68,7 @@ termination, inspect its owner and confirm exclusive access before removing it.
 The service never formats or erases flash. Journal slots and allocation space
 are finite. Use `./setup` to install the host fpgatool Python environment.
 
-For a CLI upload of a compiled scene, use `python3 fpga/backend.py program --scene
+For a CLI upload of a compiled scene, use `python3 compiler/backend.py program --scene
 <scene.json>` (add `--allow-cold-restart` only after authorizing a cold restart and
 configuring the verified bitstream).
 
@@ -105,7 +105,7 @@ The RX01 baked-ROM board producer is retired. Its original commands and source a
 
 ## Historical baked export
 
-The standalone engineering command `python3 fpga/tool.py export` still exports RX01 for the old baked target. It is not used by the GUI or HTTP upload backend.
+The standalone engineering command `python3 compiler/tool.py export` still exports RX01 for the old baked target. It is not used by the GUI or HTTP upload backend.
 
 ## Fixed flash ABI, version RX01
 
@@ -193,7 +193,7 @@ Current build and programming results are recorded in `fpga/build/verification.j
 ```sh
 python3 -m unittest fpga.test_image
 bun test fpga/integration.test.js
-python3 fpga/tool.py sim
+python3 compiler/tool.py sim
 ```
 
 The HDL capture harness uses the same exported binary and the same Pypeline
@@ -220,8 +220,8 @@ To reproduce the exact binary uploaded to the board, including its quantized
 palette, run:
 
 ```sh
-python3 fpga/tool.py sim --binary fpga/build/amber-components.bin
-python3 fpga/tool.py sim --boot --binary fpga/build/amber-components.bin
+python3 compiler/tool.py sim --binary fpga/build/amber-components.bin
+python3 compiler/tool.py sim --boot --binary fpga/build/amber-components.bin
 ```
 
 The first command writes `fpga/build/simulation.png` using preinitialized
@@ -244,7 +244,7 @@ Basys 3 USB UART. After [APPLEPIE checkout](../../../platform/fpgatool/docs/appl
 read them with:
 
 ```sh
-python3 fpga/debug.py --port /dev/cu.usbserial-2101837357871 --binary fpga/build/amber-components.bin
+python3 compiler/debug.py --port /dev/cu.usbserial-2101837357871 --binary fpga/build/amber-components.bin
 ```
 
 The host prints JSON and saves `fpga/build/uart-diagnostics.json`. The first

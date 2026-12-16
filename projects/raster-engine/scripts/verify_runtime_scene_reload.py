@@ -12,7 +12,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT / 'experiments/amber-components'))
 from fpga.font_v2 import load_font
-from fpga.workspace import resolve_tool_root
+from compiler.workspace import resolve_tool_root
 from scripts.analyze_x_programs import compile_scene
 from scripts.prepare_raster_engine import prepare_target
 from simulate_file import simulate_file
