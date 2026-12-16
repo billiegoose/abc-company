@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 # This is host-only code, shared with the broker's process identity verifier.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lab-broker'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'platform/lab_broker'))
 from lab_broker import process
 
 

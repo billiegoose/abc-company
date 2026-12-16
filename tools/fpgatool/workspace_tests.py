@@ -21,4 +21,4 @@ def dispatch(args, *, root, run, require_tool, error):
         return
     run([str(root / "test.sh")], cwd=root)
     node = require_tool("node")
-    run([node, "--test", str(root / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=root)
+    run([node, "--test", str(root.parent.parent / "platform/filesystem_visualizer" / "filesystem.test.mjs")], cwd=root)

@@ -36,7 +36,7 @@ characters. T3 metadata is for display and is supplied by cooperative clients.
 | `capture` | `lease_token`, `camera` (`board` or `monitor`) | JPEG reference and capture metadata |
 
 The camera-only endpoint accepts capture; lease commands go directly to the
-[headless broker](../../../tools/lab-broker/README.md). Its UI controls send
+[headless broker](../../../platform/lab_broker/README.md). Its UI controls send
 administrative requests to that same authority. The per-camera allowlist and macOS permission also
 apply to `capture`. The broker's 20-second budget starts at admission and
 covers startup, warm-up, frame acquisition, and saving. A startup that

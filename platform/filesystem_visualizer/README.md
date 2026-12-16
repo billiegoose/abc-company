@@ -9,7 +9,7 @@ original case and contents.
 From the repository root:
 
 ```sh
-.venv/bin/python tools/filesystem-visualizer/server.py
+tools/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py
 ```
 
 Open <http://127.0.0.1:8765/>. The backend uses Python's standard HTTP server and
@@ -19,7 +19,7 @@ Open or drop a binary dump, or click **Read flash** to capture the connected boa
 and load it automatically. Opened files are parsed in the browser and are not uploaded.
 
 **Read flash** requires the Basys 3 to be connected with a compatible resident
-compatible live-flash bridge already running, such as the maintained `raster-engine/runtime` firmware.
+live-flash bridge already running, such as the maintained `raster-engine/runtime` firmware.
 The backend claims exclusive flash access through USER2, reads all 4 MiB using
 USER1 SPI, then releases ownership. It sends no erase, program, FPGA reset,
 or reload commands. The UI shows byte progress and keeps the current image if
@@ -27,12 +27,12 @@ capture fails. Only one capture runs at a time, and an existing hardware owner
 is left alone. Closing the browser does not interrupt capture; stopping the
 server cancels after the current read chunk and releases ownership.
 
-Completed captures are retained in `build/filesystem-visualizer/dumps/` with
+Completed captures are retained in `tools/fpgatool/build/filesystem-visualizer/dumps/` with
 unique timestamped filenames. Partial captures are removed on failure and are
 never loaded. Select an adapter or a different port/output folder with:
 
 ```sh
-.venv/bin/python tools/filesystem-visualizer/server.py --ftdi-serial SERIAL --port 8765 --output-dir build/my-captures
+tools/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py --ftdi-serial SERIAL --port 8765 --output-dir build/my-captures
 ```
 
 The backend binds only to `127.0.0.1`. The capture POST requires the app's same
@@ -48,7 +48,7 @@ read-only mailbox transaction. Busy, revoked and unresolved access is reported
 in the capture status; no browser credentials or T3/PGC session are needed.
 
 For file-only viewing, the previous static-server command still works:
-`python3 -m http.server 8765 --bind 127.0.0.1 --directory tools/filesystem-visualizer`.
+`python3 -m http.server 8765 --bind 127.0.0.1 --directory platform/filesystem_visualizer`.
 Read flash reports that the backend is required when using a static server.
 
 Accepted images:
@@ -90,21 +90,21 @@ unindexed. Unreferenced programmed pages are shown separately. Their owner canno
 inferred safely from their contents. Erased pages are not necessarily reusable
 by the append-only allocator, and this tool does not estimate reclaimable space.
 It does not format, repair, or program flash. The wire-format
-reference remains [the filesystem docs](../../docs/mini-filesystem.md) and
-`programming/mini_filesystem.py`.
+reference remains [the filesystem docs](../../tools/fpgatool/docs/mini-filesystem.md) and
+`tools/fpgatool/programming/mini_filesystem.py`.
 
 Validate the parser (Node 18+ and Python 3):
 
 ```sh
-node --test tools/filesystem-visualizer/filesystem.test.mjs
-./test.sh discover -s tests -p 'test_filesystem_visualizer.py' -v
+node --test platform/filesystem_visualizer/filesystem.test.mjs
+tools/fpgatool/test.sh discover -s tests -p 'test_filesystem_visualizer.py' -v
 ```
 
 One test regenerates the fixture using `MiniFileSystem` and compares it with
 the checked-in compact image. To refresh it after intentional format changes:
 
 ```sh
-python3 tools/filesystem-visualizer/generate_demo.py
+python3 platform/filesystem_visualizer/generate_demo.py
 ```
 
 `demo.json` stores raw index records and runs of identical data bytes. The

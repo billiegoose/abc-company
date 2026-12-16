@@ -68,7 +68,7 @@ async function openFile(file) {
 async function captureRequest(path, options) {
   const response = await fetch(path, {cache: 'no-store', ...options});
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Read flash needs the local backend. Start .venv/bin/python tools/filesystem-visualizer/server.py');
+    throw new Error('Read flash needs the local backend. Start tools/fpgatool/.venv/bin/python platform/filesystem_visualizer/server.py');
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Flash capture request failed');

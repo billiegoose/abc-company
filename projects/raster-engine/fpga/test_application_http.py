@@ -24,7 +24,7 @@ from fpga.test_program_assets import MemoryFlash, pair
 from fpga.program_assets import FONT_FILENAME, FILENAME, TYPE_NAMES, latest, MiniFileSystem
 
 WORKSPACE = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(WORKSPACE / 'tools/lab-broker'))
+sys.path.insert(0, str(WORKSPACE / 'platform/lab_broker'))
 from lab_broker.__main__ import request as broker_request
 
 
@@ -43,7 +43,7 @@ class ApplicationHTTPTests(unittest.TestCase):
             if key.startswith(('T3CODE_', 'T3_ACP_MCP_', 'CODEX_')) or key in ('PGC_SESSION_ID', 'ANANA_LAB_CLIENT_ID', 'ANANA_LAB_APPLICATION', 'RASTER_PUBLIC_ORIGIN', 'PYTHONPATH', 'PYTHONHOME'):
                 self.env.pop(key, None)
         self.env['PYTHONDONTWRITEBYTECODE'] = '1'
-        self.broker_dir = WORKSPACE / 'tools/lab-broker'
+        self.broker_dir = WORKSPACE / 'platform/lab_broker'
         self.broker_argv = [sys.executable, '-m', 'lab_broker', '--production']
         self.children = []
         self.addCleanup(self.stop_children)
@@ -59,7 +59,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         # Copy the maintained source tree, preserving the checked-in font symlink.
         self.workspace = self.home / 'workspace'
         ignore = shutil.ignore_patterns('build', '__pycache__', '.venv', 'node_modules', '.git', '.fpgatool')
-        for part in ('projects/raster-engine', 'projects/font', 'tools/fpgatool', 'tools/lab-broker', 'platform/fpga_contracts'):
+        for part in ('projects/raster-engine', 'projects/font', 'tools/fpgatool', 'platform/lab_broker', 'platform/fpga_contracts'):
             shutil.copytree(WORKSPACE / part, self.workspace / part, symlinks=True, ignore=ignore)
         self.project = self.workspace / 'projects/raster-engine'
         host = self.workspace / 'tools/fpgatool/.venv/bin/python'

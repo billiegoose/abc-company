@@ -107,7 +107,7 @@ class FPGAToolTests(unittest.TestCase):
             fpgatool.cmd_test(args)
         self.assertEqual(run_mock.call_args_list, [
             mock.call([str(ROOT / "test.sh")], cwd=ROOT),
-            mock.call(["/usr/bin/node", "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT),
+            mock.call(["/usr/bin/node", "--test", str(ROOT.parent.parent / "platform/filesystem_visualizer" / "filesystem.test.mjs")], cwd=ROOT),
         ])
 
     def test_bare_cli_has_no_default_action(self):

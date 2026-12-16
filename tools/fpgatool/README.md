@@ -101,7 +101,7 @@ Native tests use the simulator's typed arithmetic mode for speed. To exercise
 the arithmetic operators' per-bit implementations as well, use
 `PYPELINE_SIM_SOFT_OPS=all ./test.sh`.
 The browser visualizer has a separate Node test suite:
-`node --test tools/filesystem-visualizer/filesystem.test.mjs`.
+`node --test ../../platform/filesystem_visualizer/filesystem.test.mjs`.
 
 Run `./fpga --help` from the repository root for the command index. Each
 command has its own help and accepts only its applicable options, for example:

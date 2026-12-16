@@ -15,7 +15,7 @@ private final class Fixture: @unchecked Sendable {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.createDirectory(at: root.appendingPathComponent("operation-unresolved"), withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        process.currentDirectoryURL = repo.appendingPathComponent("tools/lab-broker")
+        process.currentDirectoryURL = repo.appendingPathComponent("platform/lab_broker")
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["python3", "-m", "lab_broker", "--state-dir", state.path, "serve"]
         do {
