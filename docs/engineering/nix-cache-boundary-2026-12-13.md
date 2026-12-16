@@ -4,7 +4,7 @@
 
 A Nix stage consumes its declared design and assets, evaluated interface and board contracts, pinned compiler and tools, stage-specific scripts and effective semantic options. The root Git checkout remains a provenance source, not an implicit compilation input. Do not add the CLI, launcher, broker or client, host lease and storage management, recovery, logging, compression, transport or documentation to an elaboration, mapping, linking, routing, acceptance or packing source set. Extract shared semantic code into complete dedicated modules rather than hashing selected lines of host files.
 
-- Raster preparation: explicit `nix/lib/source-files.nix` manifest and pure `fpga/staging.py`; no CLI or host raster management modules in its source set.
+- Raster preparation: explicit target-local `nix/targets/raster-engine/runtime/_inputs.nix` manifest and pure `fpga/staging.py`; no CLI or host raster management modules in its source set.
 - Ordinary source targets: declared static Python closure, board sources and constraints. Acceptance receives implementation/acceptance projection rather than full registry metadata; stage contract parsing lives in `stage_contracts.py`.
 - Components and machines: typed component views, integration and pin projections, independent netlists, linker and implementation tools. A component change propagates only through its consumers.
 - HDL simulation: declared design source, compiler, pure driver and receiver modules. Root-level development entries select their local Python import closure, shared examples, sibling binary assets and same-stem asset directory rather than every host Python module. Generated outputs remain excluded. Use a dedicated design directory for dynamic imports and additional assets.

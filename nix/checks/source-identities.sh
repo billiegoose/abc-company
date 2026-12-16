@@ -30,7 +30,7 @@ actual = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()
 assert actual == sorted(set(json.loads(sys.argv[2]))), (actual, sys.argv[2])
 PY
   mkdir -p "$scratch/excluded/tools/fpgatool/build" "$scratch/excluded/tools/fpgatool/.venv" "$scratch/excluded/projects/asgard" "$scratch/excluded/.git" "$scratch/excluded/.pgc"
-  for file in tools/fpgatool/build/generated.py tools/fpgatool/.venv/secret.py projects/asgard/unrelated.py .git/config .pgc/state; do
+  for file in tools/fpgatool/build/generated.py tools/fpgatool/.venv/secret.py projects/asgard/unrelated.py .git/config .pgc/state tools/fpgatool/nix_targets.py tools/fpgatool/applepie.py tools/fpgatool/nix_execution.py; do
     printf 'not an input\n' > "$scratch/excluded/$file"
   done
   test "$a" = "$(source_id excluded)"
@@ -42,6 +42,13 @@ PY
   if source_id included >/dev/null 2>&1; then
     echo "symlink input unexpectedly accepted: $first" >&2; exit 1
   fi
-  echo "$name: identical snapshots, excluded files stable, included file invalidates, symlinks rejected"
+  # Reject a symlink in an intermediate component, not just at the leaf.
+  parent=${first%/*}
+  rm -rf "$scratch/included/$parent"
+  ln -s "$scratch/a/$parent" "$scratch/included/$parent"
+  if source_id included >/dev/null 2>&1; then
+    echo "symlink parent unexpectedly accepted: $parent" >&2; exit 1
+  fi
+  echo "$name: identical snapshots, excluded files stable, included file invalidates, file and directory symlinks rejected"
   rm -rf "$scratch/a" "$scratch/b" "$scratch/excluded" "$scratch/included"
 done
