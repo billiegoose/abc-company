@@ -15,7 +15,7 @@ import time
 import zlib
 
 from applepie import confirm_cleanup, remaining, require_flash_idle, set_flash_write_pending
-from fpgatool import FPGAToolError
+from fpga_contracts.errors import FPGAToolError
 
 
 INDEX_HEADER_BYTES = 256

@@ -17,11 +17,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'platform'))
+
+from fpga_contracts.errors import FPGAToolError
+from fpga_contracts.configuration import load_toml
 from applepie import LeaseError, capture_command, guarded, lease_command, operation, operator_command, run_hardware
 
 ROOT = Path(__file__).resolve().parent
@@ -36,10 +39,6 @@ NIX_VOLUME = "fpgatool-nix"
 DEFAULT_BOARD = "basys3"
 DEFAULT_SOURCE = ROOT / "examples" / "blink.py"
 VERBOSE = False
-
-
-class FPGAToolError(RuntimeError):
-    pass
 
 
 def run(
@@ -131,21 +130,13 @@ def output(cmd: list[str], *, cwd: Path | None = None) -> str:
     return subprocess.check_output(cmd, cwd=cwd, text=True).strip()
 
 
-def load_toml(path: Path) -> dict:
-    with path.open("rb") as f:
-        return tomllib.load(f)
-
-
 def lock_config() -> dict:
     return load_toml(LOCK_FILE)
 
 
 def board_config(name: str) -> dict:
-    from nix_boards import BoardError, board_config as evaluate_board
-    try:
-        return evaluate_board(ROOT.parent.parent, name)
-    except BoardError as exc:
-        raise FPGAToolError(str(exc)) from exc
+    from fpga_contracts.configuration import board_config as evaluate
+    return evaluate(ROOT.parent.parent, name)
 
 
 def require_tool(name: str) -> str:

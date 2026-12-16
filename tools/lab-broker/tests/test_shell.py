@@ -120,6 +120,7 @@ class ShellTests(unittest.TestCase):
             host = root / 'tools/fpgatool'
             shutil.copytree(source / 'tools/fpgatool', host, ignore=shutil.ignore_patterns('.venv', '.fpgatool', 'build', '__pycache__', 'tests', 'node_modules', '.git'))
             shutil.copytree(source / 'tools/lab-broker/lab_broker', root / 'tools/lab-broker/lab_broker', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(source / 'platform/fpga_contracts', root / 'platform/fpga_contracts', ignore=shutil.ignore_patterns('__pycache__'))
             (root / 'fpga').symlink_to('tools/fpgatool/fpgatool.sh')
             (host / 'fixture.bit').write_bytes(b'mocked bitstream')
             (host / 'asset.bin').write_bytes(b'mocked asset')

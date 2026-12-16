@@ -59,7 +59,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         # Copy the maintained source tree, preserving the checked-in font symlink.
         self.workspace = self.home / 'workspace'
         ignore = shutil.ignore_patterns('build', '__pycache__', '.venv', 'node_modules', '.git', '.fpgatool')
-        for part in ('projects/raster-engine', 'projects/font', 'tools/fpgatool', 'tools/lab-broker'):
+        for part in ('projects/raster-engine', 'projects/font', 'tools/fpgatool', 'tools/lab-broker', 'platform/fpga_contracts'):
             shutil.copytree(WORKSPACE / part, self.workspace / part, symlinks=True, ignore=ignore)
         self.project = self.workspace / 'projects/raster-engine'
         host = self.workspace / 'tools/fpgatool/.venv/bin/python'
