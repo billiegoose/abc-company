@@ -82,6 +82,8 @@ def simulate(args, viewer):
     sys.path[:0] = [args.compat, str(Path(args.pipelinec) / 'src'),
                     str(Path(args.pipelinec) / 'include' / 'pypeline'),
                     str(Path(__file__).resolve().parents[1] / 'examples'),
+                    str(Path(__file__).resolve().parents[3] / 'hardware/python'),
+                    str(Path(__file__).resolve().parents[3] / 'hardware/boards/basys3/python'),
                     str(Path(__file__).resolve().parents[3] / 'projects/anana-i')]
     if sys.version_info >= (3, 14):
         # Pinned Pypeline discovers module wire annotations while decorating

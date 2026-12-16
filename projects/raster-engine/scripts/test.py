@@ -118,7 +118,7 @@ def main():
         runtime = fpgatool.prepare_native_runtime(compiler)
         paths = [str(Path('/workspace') / runtime.relative_to(TOOL)),
                  '/opt/PipelineC/src', '/opt/PipelineC/include/pypeline',
-                 '/workspace/examples', '/workspace', '/anana/projects/raster-engine']
+                 '/workspace/examples', '/anana/hardware/python', '/anana/hardware/boards/basys3/python', '/anana/projects/anana-i', '/workspace', '/anana/projects/raster-engine']
         cmd = fpgatool.podman_base(pipelinec_dir=compiler)
         cmd[-1:-1] = ['-v', str(WORKSPACE) + ':/anana:ro',
                       '--env', 'PYTHONPATH=' + ':'.join(paths),

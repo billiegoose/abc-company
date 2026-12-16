@@ -8,7 +8,7 @@
   };
   design = {
     machine = "user-io";
-    inputs = [ "flake.nix" "flake.lock" "nix" "tools/fpgatool/examples/hardware" "tools/fpgatool/boards" "tools/fpgatool/toolchain" ];
+    inputs = [ "flake.nix" "flake.lock" "nix" "hardware/python" "hardware/boards/basys3" "tools/fpgatool/toolchain" ];
   };
   implementation = {
     timing_model = "pinned-default";

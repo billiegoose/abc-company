@@ -111,7 +111,7 @@ def elaborate(source, admission, *, profile='default'):
     workspace = tool.ROOT.parent.parent
     source.relative_to(workspace)
     files = source_files(source, tool.ROOT/'examples',
-                         shared_roots=(tool.ROOT.parent.parent/'projects/anana-i/anana_i',))
+                         shared_roots=(workspace/'hardware/python', workspace/'hardware/boards/basys3/python', workspace/'projects/anana-i/anana_i'))
     paths = set(files)
     for path in files:
         paths.update(p for p in path.parents if p.is_relative_to(workspace))

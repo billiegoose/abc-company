@@ -54,7 +54,7 @@ def main():
         for start in range(0, len(values), 16):
             lines.append('    ' + ', '.join(map(str, values[start:start+16])) + ',')
         lines.append(')\n')
-    output = ROOT / 'examples/hardware/anana_aa_uart_data.py'
+    output = ROOT.parent.parent / 'hardware/python/hardware/anana_aa_uart_data.py'
     output.write_text('\n'.join(lines))
     # Crop vertical blank margins and dictionary-code row-major scanout data.
     # Compute how far any future glyph can reach back from this glyph's origin.
@@ -147,7 +147,7 @@ def main():
         for start in range(0, len(values), 16):
             row_lines.append('    ' + ', '.join(map(str, values[start:start+16])) + ',')
         row_lines.append(')\n')
-    (ROOT / 'examples/hardware/anana_aa_row_data.py').write_text('\n'.join(row_lines))
+    (ROOT.parent.parent / 'hardware/python/hardware/anana_aa_row_data.py').write_text('\n'.join(row_lines))
     (ROOT / 'assets/anana-readme-example.txt').write_text(EXAMPLE_TEXT)
     print(f'Generated {len(glyphs)} glyphs, {len(columns)} columns and glyph-ID pair advances: {output}')
 

@@ -23,7 +23,7 @@ let
     ghdlPlugin = "${pkgs.yosys-ghdl}/share/yosys/plugins/ghdl.so";
     inherit entry;
     preparedSource = recipe.design ? prepare;
-    constraints = "${source}/tools/fpgatool/${board.backend.constraints}";
+    constraints = "${source}/${board.backend.constraints}";
     inherit (board.fpga) part;
     chipdbName = board.fpga.chipdb;
   };

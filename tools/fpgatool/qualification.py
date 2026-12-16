@@ -140,7 +140,7 @@ def semantic_qualification(tool, recipe):
                   root/'implementation.py', root/'toolchain/openxc7/acceptance.py']
     native = [name for name in recipe.qualification.checks if name in NATIVE]
     if native:
-        paths += [root/'examples', root/'test.sh', root/'scripts/run-tests.py',
+        paths += [root/'examples', workspace/'hardware/python', workspace/'hardware/boards/basys3/python', root/'test.sh', root/'scripts/run-tests.py',
                   root/'native_runtime.py', root/'toolchain/flake.nix',
                   root/'toolchain/flake.lock', root/'toolchain/patches']
         if recipe.owner != 'raster-engine':

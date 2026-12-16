@@ -14,7 +14,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
-    "clock_under_test", ROOT / "examples/hardware/xilinx7_clock.py"
+    "clock_under_test", ROOT.parent.parent / "hardware/python/hardware/xilinx7_clock.py"
 )
 clock = importlib.util.module_from_spec(SPEC)
 # Stub only the decorators/types; clock parameter validation runs unchanged.

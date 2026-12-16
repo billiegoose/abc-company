@@ -5,7 +5,7 @@ import sys
 import pypeline as p
 
 root = Path(sys.argv[1])
-sys.path.insert(0, str(root / 'tools/fpgatool/examples'))
+sys.path.insert(0, str(root / 'hardware/python'))
 from hardware.led_chaser import led_chaser
 from hardware.buttons import make_button
 

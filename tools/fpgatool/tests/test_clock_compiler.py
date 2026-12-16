@@ -82,7 +82,7 @@ class ClockCompilerTests(unittest.TestCase):
         self.assertEqual(next(iter(report.path_reports.values())).path_delay_ns, 0)
 
     def test_distinct_factory_configs_and_native_clock_ports(self):
-        examples = str(Path(__file__).resolve().parents[1] / "examples")
+        examples = str(Path(__file__).resolve().parents[3] / "hardware/python")
         state = self.parse(f"""
             import sys
             sys.path.insert(0, {examples!r})

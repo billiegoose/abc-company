@@ -33,6 +33,10 @@ PY
   for file in tools/fpgatool/build/generated.py tools/fpgatool/.venv/secret.py projects/asgard/unrelated.py .git/config .pgc/state tools/fpgatool/nix_targets.py tools/fpgatool/applepie.py tools/fpgatool/nix_execution.py; do
     printf 'not an input\n' > "$scratch/excluded/$file"
   done
+  for file in hardware/python/unrelated.py hardware/boards/basys3/python/unrelated.py tools/fpgatool/examples/unrelated.py; do
+    mkdir -p "$scratch/excluded/${file%/*}"
+    printf "# unrelated source\n" > "$scratch/excluded/$file"
+  done
   test "$a" = "$(source_id excluded)"
   first=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0])' "$manifest")
   printf '\n# changed design input\n' >> "$scratch/included/$first"

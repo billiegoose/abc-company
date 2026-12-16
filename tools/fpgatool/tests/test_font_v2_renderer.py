@@ -4,7 +4,7 @@ import random
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 try:
     import pypeline as p
 except ImportError:

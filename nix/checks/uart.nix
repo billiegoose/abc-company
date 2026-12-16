@@ -10,7 +10,7 @@ let
       "tools/fpgatool/tests/uart_serial_fixture.py"
       "tools/fpgatool/tests/test_uart_components.py"
       "tools/fpgatool/tests/test_uart_mailbox_equivalence.py"
-      "tools/fpgatool/examples/hardware/uart_mailbox.py"
+      "hardware/python/hardware/uart_mailbox.py"
       "tools/fpgatool/tests/test_uart_serial_fixture.py"
       "tools/fpgatool/tests/test_peripheral_demos.py"
       "tools/fpgatool/tests/reference/uart.py"

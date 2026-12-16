@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pypeline as p
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 from hardware import uart_mailbox
 sys.path.insert(0, str(Path(__file__).resolve().parent / "reference"))
 import uart

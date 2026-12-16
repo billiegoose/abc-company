@@ -19,7 +19,7 @@ let
     # Integration-profile state is not the exhaustive strict linker register ABI.
     registers = [];
     views.pypeline = { top = builtins.replaceStrings [ "-" ] [ "_" ] name; format = "pipelinec"; backends = [ "openxc7" ];
-      sources = map (file: "tools/fpgatool/examples/${file}") ([ "hardware/__init__.py" ] ++ files); };
+      sources = map (file: "hardware/python/${file}") ([ "hardware/__init__.py" ] ++ files); };
     latency = builtins.listToAttrs (map (name: { inherit name; value = { kind = "registered"; inherit cycles; }; }) outputs);
     qualification = [ "video.${name}.hdl" "video.${name}.native" ];
   };

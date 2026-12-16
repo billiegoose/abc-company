@@ -6,7 +6,7 @@ import sys
 from font_glyph_ids import edited_glyph_ids
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'examples'))
+sys.path.insert(0, str(ROOT.parent.parent / 'hardware/python'))
 from hardware.anana_uart_data import COLUMNS, DESCRIPTORS, ADVANCES, UNICODE_CODEPOINTS
 
 

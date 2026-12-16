@@ -14,8 +14,8 @@ class StagedDevelopmentTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.tool = self.root/'tools/fpgatool'
-        self.pins = self.put('boards/basys3/pins.xdc')
-        self.shared = self.put('examples/hardware/shared.py')
+        self.pins = self.put('../../hardware/boards/basys3/pins.xdc').resolve()
+        self.shared = self.put('../../hardware/python/hardware/shared.py').resolve()
         self.impl = dict(synthesis='explicit-registers', bitstream='probe')
         self.acceptance = dict(clocks={'board': 100})
 
@@ -35,12 +35,12 @@ class StagedDevelopmentTests(unittest.TestCase):
         second, _ = self.request(b, [self.shared])
         self.assertEqual(first, second)
         self.assertEqual(files[first['design']['entry']], a)
-        self.assertIn('tools/fpgatool/examples/hardware/shared.py', files)
-        self.assertIn('tools/fpgatool/boards/basys3/pins.xdc', files)
+        self.assertIn('hardware/python/hardware/shared.py', files)
+        self.assertIn('hardware/boards/basys3/pins.xdc', files)
 
     def test_explicit_example_entry_is_not_relocated(self):
         raw, files = self.request(self.shared, [])
-        self.assertEqual(raw['design']['entry'], 'tools/fpgatool/examples/hardware/shared.py')
+        self.assertEqual(raw['design']['entry'], 'hardware/python/hardware/shared.py')
         self.assertEqual(files[raw['design']['entry']], self.shared)
 
     def test_reject_symlink_outside_root_and_retired_entry(self):

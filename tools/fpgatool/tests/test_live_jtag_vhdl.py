@@ -10,7 +10,7 @@ import unittest
 
 def _source_vhdl_templates():
     """Test actual VHDL strings without needing the Pypeline Python runtime."""
-    source = Path(__file__).resolve().parents[1] / 'examples/fpgatool_board/basys3/jtag_flash.py'
+    source = Path(__file__).resolve().parents[3] / 'hardware/boards/basys3/python/fpgatool_board/basys3/jtag_flash.py'
     values = {}
 
     def evaluate(node):

@@ -9,7 +9,7 @@ except ImportError:
     p = None
 
 if p:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+    sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
     from hardware.video_1080p import make_video_generator, black
     from hardware.vga_test_bars import make_vga_test_bars
     from hardware.mouse_video_1080p import make_mouse_video

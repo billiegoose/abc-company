@@ -154,7 +154,7 @@ def stage_capture(name, image, entrants, font, *, simulation, curves=None, boot_
             digest.update(path.name.encode() + path.read_bytes())
     entry = source/ENTRY
     entry.write_text('import sys\nfrom pathlib import Path\n'
-                     'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
+                     'sys.path[:0] = [str(Path(__file__).resolve().parents[5]/p) for p in ("hardware/python", "hardware/boards/basys3/python", "projects/anana-i")]\n'
                      f'from fpga.demand_capture import *\n# input hash: {digest.hexdigest()}\n')
     return entry
 

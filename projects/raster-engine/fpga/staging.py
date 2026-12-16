@@ -42,7 +42,7 @@ def stage_sources(directory):
         if source.name in HARDWARE_SOURCES:
             digest.update(source.name.encode()+source.read_bytes())
     setup = ('import sys\nfrom pathlib import Path\n'
-             'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n')
+             'sys.path[:0] = [str(Path(__file__).resolve().parents[5]/p) for p in ("hardware/python", "hardware/boards/basys3/python", "projects/anana-i")]\n')
     for filename, module in [('raster_rom.py', 'top'), ('raster_capture.py', 'capture'),
                              ('raster_boot_capture.py', 'boot_capture'),
                              ('raster_dynamic.py', 'dynamic_top'),
@@ -78,7 +78,7 @@ def overlay_firmware(directory, build, font, *, rdc2, legacy=False, reserved=Fal
     (build/'live-rounded.json').write_text(json.dumps(dict(version=2 if rdc2 else 1))+'\n')
     entry = directory/'raster_rounded.py'
     entry.write_text('import sys\nfrom pathlib import Path\n'
-                     'sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"examples"))\n'
+                     'sys.path[:0] = [str(Path(__file__).resolve().parents[5]/p) for p in ("hardware/python", "hardware/boards/basys3/python", "projects/anana-i")]\n'
                      'from fpga.rounded_top import *\n')
     return directory, entry
 

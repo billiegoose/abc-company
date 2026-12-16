@@ -20,7 +20,7 @@ let
   base = name: top: files: ports: registers: {
     identity = { vendor = "anana"; library = "uart"; inherit name; version = "1"; };
     views.pypeline = { inherit top; format = "pipelinec"; backends = [ "openxc7" ];
-      sources = map (file: "tools/fpgatool/examples/${file}") files; };
+      sources = map (file: "hardware/python/${file}") files; };
     clocks.sys_clk = { rateHz = 100000000; port = "clk"; edge = "rising";
       reset = { kind = "none"; port = null; active = null; release = null; }; };
     inherit ports registers;

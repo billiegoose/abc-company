@@ -157,7 +157,7 @@ def run_probes(args):
         assert 'machine--abc--linked' not in changed and 'development:simulation' in changed
         results['probes']['compiler-pin'] = {'from':old, 'to':new, 'narHash':alternate['hash'], 'changed':changed, 'identities':{k:after[k] for k in changed}}
         print('compiler-pin', len(changed), flush=True)
-    changed = probe('blink-design','tools/fpgatool/examples/hardware/blink.py',comment)
+    changed = probe('blink-design','hardware/python/hardware/blink.py',comment)
     assert 'examples--blink--elaborate' in changed and 'examples--blink--bitstream' in changed
     assert 'component--uart' not in changed
     changed = probe('route-seed','nix/targets/examples/blink/default.nix',lambda d:d.replace(b'route.seed = 1;',b'route.seed = 2;'))
@@ -166,7 +166,7 @@ def run_probes(args):
     changed = probe('component-b','hardware/components/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n', check_oracles=False)
     assert 'component--fixture-b' in changed and 'machine--abc--linked' in changed
     assert 'component--fixture-a' not in changed and 'component--fixture-c' not in changed
-    changed = probe('constraints','tools/fpgatool/boards/basys3/pins.xdc',comment)
+    changed = probe('constraints','hardware/boards/basys3/pins.xdc',comment)
     assert 'examples--blink--elaborate' in changed
     changed = probe('stage-script','tools/fpgatool/toolchain/openxc7/elaborate.sh',comment)
     assert 'examples--blink--elaborate' in changed

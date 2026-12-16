@@ -6,7 +6,7 @@ import struct
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 from hardware.font_v2.format import HEADER_WORDS
 from hardware import anana_font_v2_data as reference
 try:

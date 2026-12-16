@@ -17,7 +17,7 @@ in {
   };
   backend = {
     type = "pipelinec-openxc7";
-    constraints = "boards/basys3/pins.xdc";
+    constraints = "hardware/boards/basys3/pins.xdc";
   };
   programmer = {
     type = "openfpgaloader";

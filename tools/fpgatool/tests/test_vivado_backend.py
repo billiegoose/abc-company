@@ -231,7 +231,7 @@ class VivadoBackendTests(unittest.TestCase):
                     acceptance.check_device(bit, 'xc7a35tcpg236-1', vivado=True)
 
     def test_pin_gate_rejects_swapped_valid_assignments(self):
-        board = (fpgatool.ROOT/'boards/basys3/pins.xdc').read_text()
+        board = (fpgatool.ROOT.parent.parent / 'hardware/boards/basys3/pins.xdc').read_text()
         pins = {line.split()[2]: line.split()[4].rstrip(']') for line in board.splitlines()
                 if line.startswith('set_property LOC ') and line.split()[4].rstrip(']') in BLINK_PORTS}
         report = '\n'.join(

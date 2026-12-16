@@ -20,7 +20,7 @@ from vivado_backend import monitor_command
 
 class OpenXC7ParityTests(unittest.TestCase):
     def test_routed_pad_swap_is_rejected_even_with_correct_loc(self):
-        board = (fpgatool.ROOT/'boards/basys3/pins.xdc').read_text()
+        board = (fpgatool.ROOT.parent.parent / 'hardware/boards/basys3/pins.xdc').read_text()
         pins = acceptance.indicator_pin_map(board)
         top = {'cells': {}, 'ports': {}}
         rows = ['pin,site']

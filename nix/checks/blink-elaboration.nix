@@ -26,7 +26,7 @@ in pkgs.runCommand "blink-elaboration-check" {
   PY
   done
   export PYPELINE_SIM_SOFT_OPS=none
-  pipelinec-python - ${source}/tools/fpgatool/examples ${test} <<'PY'
+  pipelinec-python - ${source}/hardware/python ${test} <<'PY'
   import importlib.util, sys, unittest
   sys.path.insert(0, sys.argv[1])
   spec = importlib.util.spec_from_file_location('peripheral', sys.argv[2])

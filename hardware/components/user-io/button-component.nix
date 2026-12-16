@@ -28,6 +28,6 @@ in {
   registers = [ meta (reg "sync_value" 1) stable (reg "count" 21)
     (reg "repeat_count" 26) (reg "repeating" 1) pressed released repeat ];
   views.pypeline = { top = "button_events"; format = "pipelinec"; backends = [ "openxc7" ]; parameters = {};
-    sources = map (p: "tools/fpgatool/examples/${p}") [ "hardware/__init__.py" "hardware/buttons.py" "button_component.py" ]; };
+    sources = map (p: "hardware/python/${p}") [ "hardware/__init__.py" "hardware/buttons.py" "button_component.py" ]; };
   qualification = [ "button.events.cycles" ];
 }
