@@ -66,10 +66,11 @@ def source_scope(recipe):
              root/'scripts', root/'fpgatool.py', root/'targets.py', root/'recipes.py',
              root/'implementation.py', root/'nix_boards.py', root/'build_manifest.py', root/'netlist_compression.py',
              root/'storage_policy.py', root/'build_guard.py', root/'storage-policy.json', root/'examples']
+    paths.append(WORKSPACE/'platform/fpga_contracts')
     paths.extend((WORKSPACE/'nix/targets', WORKSPACE/'nix/schemas/target.nix',
                   WORKSPACE/'nix/lib/targets.nix', WORKSPACE/'flake.lock',
                   WORKSPACE/'nix/boards.nix', WORKSPACE/'nix/schemas/board.nix',
-                  WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'nix/hardware/basys3/board.nix',
+                  WORKSPACE/'nix/lib/boards.nix', WORKSPACE/'hardware/boards/basys3/board.nix',
                   root/'nix_targets.py'))
     if recipe.backend == 'fpgatool-vivado' or (recipe.implementation and recipe.implementation.verify):
         paths.append(root/'vivado_backend.py')

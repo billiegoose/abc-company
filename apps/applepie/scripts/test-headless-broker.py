@@ -17,7 +17,7 @@ import time
 from uuid import uuid4
 
 APP = Path(__file__).resolve().parents[1]
-BROKER = APP.parents[1] / 'tools/lab-broker'
+BROKER = APP.parents[1] / 'platform/lab_broker'
 HOST = APP.parents[1] / 'tools/fpgatool'
 sys.path.insert(0, str(BROKER))
 from lab_broker.__main__ import request

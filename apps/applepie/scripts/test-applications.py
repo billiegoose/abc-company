@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 APP = Path(__file__).resolve().parents[1]
-BROKER = APP.parents[1] / 'tools/lab-broker'
+BROKER = APP.parents[1] / 'platform/lab_broker'
 sys.path[:0] = [str(BROKER), str(BROKER / 'tests')]
 from lab_broker.__main__ import request
 import test_shell

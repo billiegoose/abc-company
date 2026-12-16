@@ -12,7 +12,7 @@ from applepie import (confirm_cleanup, mark_uncertain, operation, remaining,
                       require_flash_idle, reserve_usb, set_flash_write_pending)
 from programming.mini_filesystem import JtagSpiFlash
 
-from fpgatool import FPGAToolError
+from fpga_contracts.errors import FPGAToolError
 from programming.jtag_xvc import JtagRelay
 from examples.hardware.live_flash_protocol import (
     MAGIC, BEGIN, RELOAD, RELEASE, READY, GRANTED, BUSY, ERROR, USER2, IR_BITS,

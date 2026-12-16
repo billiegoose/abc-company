@@ -13,7 +13,7 @@ import subprocess
 import threading
 
 from applepie import confirm_cleanup, remaining
-from fpgatool import FPGAToolError
+from fpga_contracts.errors import FPGAToolError
 
 
 def receive(connection, size):

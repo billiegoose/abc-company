@@ -4,9 +4,9 @@
 let
   t = import ../schemas/hardware-types.nix { inherit lib; };
   inherit (t) types required fields;
-  definitions = import ../hardware/video/components.nix;
+  definitions = import ../../hardware/components/video/components.nix;
   boards = import ../boards.nix { inherit lib; };
-  generation = (import ../hardware/basys3/clock-generation.nix).generated.pixel;
+  generation = (import ../../hardware/boards/basys3/clock-generation.nix).generated.pixel;
   endpoint = instance: port: { inherit instance port; };
   fieldsToLink = [ "x" "y" "active" "r" "g" "b" "hs" "vs" ];
   authored = generator: {

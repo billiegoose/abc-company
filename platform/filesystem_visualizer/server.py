@@ -17,9 +17,10 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE = Path(__file__).resolve().parents[2]
+ROOT = WORKSPACE / 'tools/fpgatool'
 WEB_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(WORKSPACE / 'platform')]
 
 from fpgatool import FPGAToolError, board_config
 from applepie import Denied

@@ -4,8 +4,9 @@ from itertools import groupby
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+WORKSPACE = Path(__file__).resolve().parents[2]
+ROOT = WORKSPACE / 'tools/fpgatool'
+sys.path[:0] = [str(ROOT), str(WORKSPACE / 'platform')]
 from programming.mini_filesystem import MiniFileSystem, encode_entry, content_id
 
 START, END, SECTOR = 0x220000, 0x400000, 0x10000

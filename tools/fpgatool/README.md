@@ -101,7 +101,7 @@ Native tests use the simulator's typed arithmetic mode for speed. To exercise
 the arithmetic operators' per-bit implementations as well, use
 `PYPELINE_SIM_SOFT_OPS=all ./test.sh`.
 The browser visualizer has a separate Node test suite:
-`node --test tools/filesystem-visualizer/filesystem.test.mjs`.
+`node --test ../../platform/filesystem_visualizer/filesystem.test.mjs`.
 
 Run `./fpga --help` from the repository root for the command index. Each
 command has its own help and accepts only its applicable options, for example:
@@ -464,7 +464,7 @@ With the generic flash API now in place, the next flash-specific goal is dual/qu
 ## Boundaries
 
 - `fpgatool.py`: host orchestration only; Python standard library.
-- `../../nix/hardware/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
+- `../../hardware/boards/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
 - `toolchain/flake.nix`: reproducible synthesis dependencies.
 - `../../nix/packages/`: authoritative staged implementation graph; the host adapters execute and verify its artifacts.
 - `openFPGALoader`: native host programmer; never runs in the container.

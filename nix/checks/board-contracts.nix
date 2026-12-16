@@ -2,7 +2,7 @@
 let
   inherit (import ../lib/boards.nix { inherit lib; }) evalBoard hostBoard machineBoard;
   board = (import ../boards.nix { inherit lib; }).basys3;
-  base = ../hardware/basys3/board.nix;
+  base = ../../hardware/boards/basys3/board.nix;
   rejects = changes: !(builtins.tryEval (builtins.deepSeq (evalBoard [ base changes ]) true)).success;
   checks = {
     device = board.fpga.part == "xc7a35tcpg236-1";

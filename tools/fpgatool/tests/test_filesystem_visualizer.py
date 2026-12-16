@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
-    'filesystem_visualizer_server', ROOT / 'tools/filesystem-visualizer/server.py')
+    'filesystem_visualizer_server', ROOT.parent.parent / 'platform/filesystem_visualizer/server.py')
 backend = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backend)
 

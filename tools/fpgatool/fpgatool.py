@@ -17,11 +17,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 # CLI discovery and description must not persist Python import caches.
 sys.dont_write_bytecode = True
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'platform'))
+
+from fpga_contracts.errors import FPGAToolError
+from fpga_contracts.configuration import load_toml
 from applepie import LeaseError, capture_command, guarded, lease_command, operation, operator_command, run_hardware
 
 ROOT = Path(__file__).resolve().parent
@@ -36,10 +39,6 @@ NIX_VOLUME = "fpgatool-nix"
 DEFAULT_BOARD = "basys3"
 DEFAULT_SOURCE = ROOT / "examples" / "blink.py"
 VERBOSE = False
-
-
-class FPGAToolError(RuntimeError):
-    pass
 
 
 def run(
@@ -131,21 +130,13 @@ def output(cmd: list[str], *, cwd: Path | None = None) -> str:
     return subprocess.check_output(cmd, cwd=cwd, text=True).strip()
 
 
-def load_toml(path: Path) -> dict:
-    with path.open("rb") as f:
-        return tomllib.load(f)
-
-
 def lock_config() -> dict:
     return load_toml(LOCK_FILE)
 
 
 def board_config(name: str) -> dict:
-    from nix_boards import BoardError, board_config as evaluate_board
-    try:
-        return evaluate_board(ROOT.parent.parent, name)
-    except BoardError as exc:
-        raise FPGAToolError(str(exc)) from exc
+    from fpga_contracts.configuration import board_config as evaluate
+    return evaluate(ROOT.parent.parent, name)
 
 
 def require_tool(name: str) -> str:
@@ -623,27 +614,8 @@ def cmd_doctor(args: argparse.Namespace) -> None:
 
 
 def cmd_test(args: argparse.Namespace) -> None:
-    """Run the selected workspace project's complete regression suites."""
-    project = getattr(args, 'project', None) or 'fpgatool'
-    if project == 'asgard':
-        root = ROOT.parent.parent / 'projects/asgard'
-        run([require_tool('uv'), 'run', '--frozen', '--project', str(root),
-             'python', '-m', 'pytest', '-n', '4', '--dist', 'loadfile'], cwd=root)
-        return
-    if project == 'raster-engine':
-        root = ROOT.parent.parent / 'projects/raster-engine'
-        run([require_tool('python3'), str(root / 'scripts/test.py')], cwd=root)
-        return
-    if project in ('font', 'anana-regular'):
-        root = ROOT.parent.parent / 'projects/font'
-        python = root / '.venv/bin/python'
-        if not python.is_file():
-            raise FPGAToolError('run the workspace ./setup font first')
-        run([str(python), '-m', 'unittest', 'discover', '-s', 'tests', '-v'], cwd=root)
-        return
-    run([str(ROOT / "test.sh")], cwd=ROOT)
-    node = require_tool("node")
-    run([node, "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT)
+    from workspace_tests import dispatch
+    dispatch(args, root=ROOT, run=run, require_tool=require_tool, error=FPGAToolError)
 
 
 def cmd_shell(args: argparse.Namespace) -> None:

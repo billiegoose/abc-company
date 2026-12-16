@@ -27,9 +27,9 @@ let
   registers = builtins.listToAttrs (map (r: { name = r.name; value = r; }) component.registers);
   validRegister = r: identifier r.name && r.clock == builtins.head (builtins.attrNames component.clocks) && r.width > 0 && r.initialization.kind == "power-up" && builtins.match "[01]+" r.initialization.bits != null && builtins.stringLength r.initialization.bits == r.width;
   uartFamily = component.identity.vendor == "anana" && component.identity.library == "uart" && builtins.elem component.identity.name [ "uart-115200" "echo-policy" ] && component.identity.version == "1";
-  uartDefinition = (import ../hardware/uart/components.nix).${if uart then "uart" else "echo"};
+  uartDefinition = (import ../../hardware/components/uart/components.nix).${if uart then "uart" else "echo"};
   uart = component.identity.vendor == "anana" && component.identity.library == "uart" && component.identity.name == "uart-115200" && component.identity.version == "1";
-  buttonDefinition = import ../hardware/user-io/button-component.nix;
+  buttonDefinition = import ../../hardware/components/user-io/button-component.nix;
   button = component.identity == buttonDefinition.identity;
   validPort = p: (builtins.elem p.protocol [ "registered-sample-v1" "registered-vector-v1" ] || ((uart || button) && p.protocol == "async-pin-v1" && p.direction == "input" && p.width == 1 && p.register == (if button then "sync_meta" else "meta"))) && p.clock == builtins.head (builtins.attrNames component.clocks) && p.register != null && builtins.hasAttr p.register registers && p.width == registers.${p.register}.width && p.initialization == registers.${p.register}.initialization && (p.protocol != "registered-sample-v1" || (p.width == 1 && p.initialization.bits == "0"));
   elaboration = pkgs.runCommand "fpga-component-${component.identity.name}-elaborate" {

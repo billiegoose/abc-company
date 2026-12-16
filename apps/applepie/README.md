@@ -6,7 +6,7 @@
 
 The laboratory is pleased to announce **A.P.P.L.E.P.I.E.**, an unusually scrupulous machine observer. Its present remit is to inspect the Digilent Basys 3 experimental computing apparatus (`board`) and the associated VGA monitor (`monitor`) using ordinary webcams. While the acronym is an administrative triumph, the photographic evidence is quite real.
 
-A.P.P.L.E.P.I.E. is a native macOS camera endpoint and optional operator interface for the [headless lab broker](../../tools/lab-broker/README.md). It owns no leases. The company assures its operators that no instrument will be reprogrammed in the course of observation.
+A.P.P.L.E.P.I.E. is a native macOS camera endpoint and optional operator interface for the [headless lab broker](../../platform/lab_broker/README.md). It owns no leases. The company assures its operators that no instrument will be reprogrammed in the course of observation.
 
 ## Commissioning
 

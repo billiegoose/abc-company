@@ -1,5 +1,7 @@
 # Headless lab lease broker
 
+Repository location: `platform/lab_broker` (formerly `tools/lab-broker`). Existing service installations must update their working directory during an operator-controlled, drained upgrade. The production socket, state directory, credential namespace and authority fences are unchanged. Do not start a second authority to migrate the path.
+
 This standalone Python service owns a cooperative exclusive lease for the
 **combined Basys 3, board camera, and monitor camera** resource. Missing cameras
 do not affect checkout. It contains no hardware drivers or camera capture code.
@@ -13,7 +15,7 @@ software fixtures and cannot be selected by maintained physical clients.
 
 ## Running and administration
 
-From `tools/lab-broker`, the supported standalone commands are:
+From `platform/lab_broker`, the supported standalone commands are:
 
 ```sh
 python3 -m lab_broker --help
@@ -225,7 +227,7 @@ retention limit. APPLEPIE uses `history_page` with an integer `after` cursor (0 
 
 ## Production cutover and rollback (operator only)
 
-From a stable checkout's `tools/lab-broker` directory:
+From a stable checkout's `platform/lab_broker` directory:
 
 1. Revoke the legacy APPLEPIE authority, drain its work, check for unresolved
    operations and verify the hardware is safe. Quit the old app and disable
@@ -290,7 +292,7 @@ macOS: create `~/Library/LaunchAgents/com.ananabanana.lab-broker.plist` with:
 <string>/absolute/path/to/python3</string><string>-m</string>
 <string>lab_broker</string><string>--production</string><string>serve</string>
 </array>
-<key>WorkingDirectory</key><string>/absolute/path/to/abc-company/tools/lab-broker</string>
+<key>WorkingDirectory</key><string>/absolute/path/to/abc-company/platform/lab_broker</string>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><true/>
 <key>ThrottleInterval</key><integer>10</integer>
@@ -309,7 +311,7 @@ Linux: create `~/.config/systemd/user/anana-lab-broker.service`:
 [Unit]
 Description=ANANA headless lab broker
 [Service]
-WorkingDirectory=/absolute/path/to/abc-company/tools/lab-broker
+WorkingDirectory=/absolute/path/to/abc-company/platform/lab_broker
 ExecStart=/absolute/path/to/python3 -m lab_broker --production serve
 Restart=on-failure
 RestartSec=10
@@ -329,7 +331,7 @@ not installed or exercised on the live machine by this task.
 ## Verification
 
 ```sh
-cd tools/lab-broker
+cd platform/lab_broker
 python3 -m unittest discover -s tests -v
 ```
 

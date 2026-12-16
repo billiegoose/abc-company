@@ -1,6 +1,6 @@
 { lib }:
 let
-  components = import ../hardware/user-io/components.nix;
+  components = import ../../hardware/components/user-io/components.nix;
   inherit (import ../lib/hardware.nix { inherit lib; }) evalMachine;
   instance = component: { inherit component; view = if component == "buttonInput" then "pypeline" else "rtl"; clocks = builtins.mapAttrs (n: _: n) components.${component}.clocks; };
   endpoint = instance: port: { inherit instance port; };

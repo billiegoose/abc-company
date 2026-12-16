@@ -119,14 +119,15 @@ class ShellTests(unittest.TestCase):
             root = self.home / name
             host = root / 'tools/fpgatool'
             shutil.copytree(source / 'tools/fpgatool', host, ignore=shutil.ignore_patterns('.venv', '.fpgatool', 'build', '__pycache__', 'tests', 'node_modules', '.git'))
-            shutil.copytree(source / 'tools/lab-broker/lab_broker', root / 'tools/lab-broker/lab_broker', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(source / 'platform/lab_broker/lab_broker', root / 'platform/lab_broker/lab_broker', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(source / 'platform/fpga_contracts', root / 'platform/fpga_contracts', ignore=shutil.ignore_patterns('__pycache__'))
             (root / 'fpga').symlink_to('tools/fpgatool/fpgatool.sh')
             (host / 'fixture.bit').write_bytes(b'mocked bitstream')
             (host / 'asset.bin').write_bytes(b'mocked asset')
             (host / '.venv/bin').mkdir(parents=True)
             (host / '.venv/bin/python').symlink_to(sys.executable)
             # Mock only the board evaluation, not CLI, admission or programmer orchestration.
-            (host / 'nix_boards.py').write_text('class BoardError(ValueError): pass\ndef board_config(workspace, name):\n    return ' + repr(dict(name='mock board', programmer=dict(type='openfpgaloader', board='basys3', load_mode='sram', program_mode='flash'), flash=dict(size_bytes=0x1000000, user_data_offset=0x400000, erase_block_bytes=0x10000))) + '\n')
+            (root / 'platform/fpga_contracts/nix_boards.py').write_text('class BoardError(ValueError): pass\ndef board_config(workspace, name):\n    return ' + repr(dict(name='mock board', programmer=dict(type='openfpgaloader', board='basys3', load_mode='sram', program_mode='flash'), flash=dict(size_bytes=0x1000000, user_data_offset=0x400000, erase_block_bytes=0x10000))) + '\n')
             roots.append(root)
         bin_dir = self.home / 'bin'
         bin_dir.mkdir()
@@ -254,7 +255,7 @@ class ShellTests(unittest.TestCase):
     def test_software_dispatch_without_broker_or_credentials(self):
         # Exercise real argument parsing and command dispatch, replacing only
         # the expensive software implementations. No service is started.
-        host = Path(__file__).resolve().parents[2] / 'fpgatool'
+        host = Path(__file__).resolve().parents[3] / 'tools/fpgatool'
         env = self.env.copy()
         env.pop('PGC_SESSION_ID', None)
         env.pop('ANANA_LAB_CLIENT_ID', None)

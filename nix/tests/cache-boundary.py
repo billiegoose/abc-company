@@ -163,7 +163,7 @@ def run_probes(args):
     changed = probe('route-seed','nix/targets/examples/blink/default.nix',lambda d:d.replace(b'route.seed = 1;',b'route.seed = 2;'))
     assert 'examples--blink--route' in changed and 'examples--blink--bitstream' in changed
     assert 'examples--blink--elaborate' not in changed and 'examples--blink--map' not in changed
-    changed = probe('component-b','nix/hardware/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n', check_oracles=False)
+    changed = probe('component-b','hardware/components/additive-fixture/layer_b.v',lambda d:d+b'\n// component mutation\n', check_oracles=False)
     assert 'component--fixture-b' in changed and 'machine--abc--linked' in changed
     assert 'component--fixture-a' not in changed and 'component--fixture-c' not in changed
     changed = probe('constraints','tools/fpgatool/boards/basys3/pins.xdc',comment)

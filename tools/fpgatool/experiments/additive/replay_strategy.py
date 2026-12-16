@@ -194,7 +194,7 @@ def replay(root, graph, expected, backend, database=None, *, full_audit=None):
     historical = (FIXTURE / 'layers.v').read_text()
     for layer in 'abc':
         matches = re.findall(rf'^module layer_{layer}\b.*?^endmodule$', historical, re.M | re.S)
-        require(len(matches) == 1 and matches[0] == (REPO / f'nix/hardware/additive-fixture/layer_{layer}.v').read_text().strip(), f'Changed component RTL: {layer}')
+        require(len(matches) == 1 and matches[0] == (REPO / f'hardware/components/additive-fixture/layer_{layer}.v').read_text().strip(), f'Changed component RTL: {layer}')
     verified, = prebound_check(attempt, standalone=True)
     require(verified[1] == graph['stages']['A']['manifest']['implementation']['sha256'], 'Wrong standalone predecessor')
     previous = None
