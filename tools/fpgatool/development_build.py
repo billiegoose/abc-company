@@ -76,7 +76,7 @@ def staged_request(workspace, entry, files, implementation, acceptance, stage='p
     workspace = Path(workspace).resolve(strict=True)
     entry = Path(entry).absolute()
     files = set(Path(p).absolute() for p in files) | {entry}
-    constraints = workspace/'tools/fpgatool/boards/basys3/pins.xdc'
+    constraints = workspace/'hardware/boards/basys3/pins.xdc'
     files.add(constraints)
     if stage not in STAGES:
         raise RecipeError('invalid staged development request')
@@ -91,7 +91,7 @@ def staged_request(workspace, entry, files, implementation, acceptance, stage='p
     examples = workspace / "tools/fpgatool/examples"
     rename = {}
     for path in sorted(files):
-        if path == constraints or path.is_relative_to(examples):
+        if path == constraints or any(path.is_relative_to(p) for p in (examples, workspace/'hardware/python', workspace/'hardware/boards/basys3/python', workspace/'projects/anana-i')):
             logical = path.relative_to(workspace).as_posix()
         elif path.is_relative_to(parent):
             logical = 'tools/fpgatool/staged/experiments/design/' + path.relative_to(parent).as_posix()
@@ -165,4 +165,4 @@ def staged_build(workspace, entry, files, implementation, acceptance, *, stages=
 
 def staged_design_files(workspace, entry):
     from simulation.nix import source_files
-    return source_files(Path(entry), Path(workspace)/'tools/fpgatool/examples')
+    return source_files(Path(entry), Path(workspace)/'tools/fpgatool/examples', shared_roots=(Path(workspace)/'hardware/python', Path(workspace)/'hardware/boards/basys3/python', Path(workspace)/'projects/anana-i/anana_i'))

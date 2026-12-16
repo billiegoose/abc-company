@@ -71,7 +71,7 @@ These contain `@MAIN` declarations but supply simulation-specific clock or input
 ## Inventory boundary
 
 - Include every top-level `examples/*.py` file containing `@MAIN` exactly once in the inventory.
-- Exclude nested reusable modules in `examples/hardware/` and `examples/fpgatool_board/`, non-Python assets, generated sources and ignored build trees.
+- Exclude nested reusable modules in `../../hardware/python/hardware/` and `../../hardware/boards/basys3/python/fpgatool_board/`, non-Python assets, generated sources and ignored build trees.
 - `fault_reporter_demo.py` is currently untracked in the working tree. It is included as a candidate; it must be checked in before becoming a reproducible target. Several flash examples also have existing uncommitted changes. This inventory does not change those files.
 - The older [hardware validation checklist](../../../docs/migrations/fpgatool-basys3-hardware-validation.md) lists 25 programs total (22 board designs and three simulation harnesses). The current inventory adds the packed RFV2 renderer, shared RAM clock probe and fault reporter demo.
 - Separate project-specific entrypoints exist in Raster Engine (`projects/raster-engine/fpga/tool.py`, `fpga/demand_tool.py`, `experiments/amber-components/build.py`, `experiments/entrant-bram-probe/build.py`) and Asgard (`projects/asgard/scripts/boards/red2_basys3/prepare.py`, `red2_standalone/prepare.py`, and experimental builders). These are outside this initial standalone example matrix and will need separate inventories of their configurations.

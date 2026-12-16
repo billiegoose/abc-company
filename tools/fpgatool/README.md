@@ -273,7 +273,7 @@ See [font-v2 renderer notes](docs/font-v2-renderer.md) and [font-v2 module histo
 
 ## Example structure
 
-Top-level `examples/*.py` files are complete board-facing designs: they own `@MAIN` entry points and physical board interfaces. Reusable, board-agnostic hardware functions live under `examples/hardware/` and contain neither `@MAIN` declarations nor `board.*` imports. The composed `kitchen-sink` target combines independently synthesized user I/O, UART and video components.
+Top-level `examples/*.py` files are complete board-facing designs: they own `@MAIN` entry points and physical board interfaces. Reusable, board-agnostic hardware functions live under `../../hardware/python/hardware/` and contain neither `@MAIN` declarations nor `board.*` imports. The composed `kitchen-sink` target combines independently synthesized user I/O, UART and video components.
 
 The kitchen-sink demo outputs 1920x1080 at 60 Hz using the same 148.5 MHz
 MMCM chain as the standalone 1080p example. Video and PS/2 run in that pixel
@@ -350,7 +350,7 @@ its timing counters. `AsyncWire` explicitly permits the asynchronous connection;
 the synchronizer provides asynchronous clear and a two-edge release in the pixel
 domain. `AsyncWire` itself inserts no synchronization.
 
-`examples/hardware/xilinx7_clock.py` provides the reusable `make_mmcm_clock()`
+`../../hardware/python/hardware/xilinx7_clock.py` provides the reusable `make_mmcm_clock()`
 factory and `MmcmStage` configuration. The example supplies the
 hardware-verified integer chain: 100 MHz × 27 / 4 / 5 = 135 MHz, then 135 MHz ×
 11 / 2 / 5 = 148.5 MHz. The VCOs run at 675 and 742.5 MHz, and the second MMCM
@@ -393,7 +393,7 @@ examples can double as reference designs for individual board features.
 | USB-UART bridge | Supported at 115200 baud by the reusable UART transport example. |
 | USB HID mouse through the PIC24 PS/2 bridge | Supported, including three buttons and IntelliMouse wheel negotiation. |
 | USB HID keyboard through the PIC24 PS/2 bridge | Deferred. The bridge recognized tested keyboards at attach time but did not forward keypress scan codes; see the investigation note below. |
-| 32-Mbit QSPI configuration flash | SPI, dual-output SPI, and QSPI transports live in `examples/hardware/SPI.py`, `DSPI.py`, and `QSPI.py`, with shared protocol constants in `flash.py`. The example matrix makes the bus-width progression explicit: `flash_spi_read.py` and `flash_spi_write.py` use ordinary 1-1-1 SPI, `flash_dspi_read.py` uses 1-1-2 Dual Output Read, and `flash_qspi_read.py` plus `flash_qspi_write.py` use 1-1-4 reads and quad page program. Quad reads/writes and persistence are hardware-verified on Basys 3. |
+| 32-Mbit QSPI configuration flash | SPI, dual-output SPI, and QSPI transports live in `../../hardware/python/hardware/SPI.py`, `DSPI.py`, and `QSPI.py`, with shared protocol constants in `flash.py`. The example matrix makes the bus-width progression explicit: `flash_spi_read.py` and `flash_spi_write.py` use ordinary 1-1-1 SPI, `flash_dspi_read.py` uses 1-1-2 Dual Output Read, and `flash_qspi_read.py` plus `flash_qspi_write.py` use 1-1-4 reads and quad page program. Quad reads/writes and persistence are hardware-verified on Basys 3. |
 | Digital Pmod connectors | Planned; deliberately left out of the built-in-peripheral pass. |
 
 ### Flash examples
@@ -421,9 +421,9 @@ Building and software testing do not program physical flash. Both demos use the 
 
 Physical qualification is a separate, explicitly authorized operation. Persistent programming replaces the configuration image, and pressing BTNC erases the entire final 64 KiB sector (`0x3f0000`–`0x3fffff`) before writing the four-byte record. Preserve any existing data there first and do not exercise either write-capable firmware without authorization covering its effects. QSPI initialization may also update the flash configuration register to enable quad access.
 
-After the board boots, BTNU increments the four-digit decimal value, BTND decrements it, and BTNC saves it to the final 64 KiB flash block (not reserved by MFS1; audit and explicit authorization required). The buttons use the shared synchronized/debounced `examples/hardware/buttons.py` input block. LD15 means QUAD mode is enabled, LD12 proves a four-lane read payload has occurred, LD10 proves a four-lane page-program payload has occurred, LD14 means a valid checked record is present, LD13 reports a save/readback error, and LD11 is flash busy.
+After the board boots, BTNU increments the four-digit decimal value, BTND decrements it, and BTNC saves it to the final 64 KiB flash block (not reserved by MFS1; audit and explicit authorization required). The buttons use the shared synchronized/debounced `../../hardware/python/hardware/buttons.py` input block. LD15 means QUAD mode is enabled, LD12 proves a four-lane read payload has occurred, LD10 proves a four-lane page-program payload has occurred, LD14 means a valid checked record is present, LD13 reports a save/readback error, and LD11 is flash busy.
 
-Persistence was previously hardware-verified on Basys 3. For a separately authorized physical qualification of the refactored demos, choose a recognizable number, press BTNC, wait for LD11 to turn off, check that LD13 is off and LD14 is on, and then power-cycle the board without running `fpgatool program` again. The same number should be restored at boot. Cold-boot recovery and QSPI transactions are centralized in `examples/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
+Persistence was previously hardware-verified on Basys 3. For a separately authorized physical qualification of the refactored demos, choose a recognizable number, press BTNC, wait for LD11 to turn off, check that LD13 is off and LD14 is on, and then power-cycle the board without running `fpgatool program` again. The same number should be restored at boot. Cold-boot recovery and QSPI transactions are centralized in `../../hardware/python/hardware/QSPI.py`; the demo keeps only its small application-specific record state machine.
 
 ### Flash read demos
 

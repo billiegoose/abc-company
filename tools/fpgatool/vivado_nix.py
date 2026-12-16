@@ -194,7 +194,7 @@ def acceptance(tool, root, recipe):
     for stage in ('map','route'):
         if not (root/stage/'version.txt').read_text().startswith('Vivado v2024.2 '):
             raise ValueError('incorrect Vivado version')
-    evidence = implementation_evidence(root,tool.ROOT/tool.board_config(recipe.board)['backend']['constraints'])
+    evidence = implementation_evidence(root,tool.ROOT.parent.parent/tool.board_config(recipe.board)['backend']['constraints'])
     rows = [line.split('\t') for line in (root/'drc.tsv').read_text().splitlines()]
     if any(len(r)!=2 or r[0] not in ('Warning','Advisory','Info') or not r[1] for r in rows):
         raise ValueError('blocking or invalid Vivado DRC evidence')
@@ -241,9 +241,9 @@ def native(tool, root, guest, plan, attempt, stage, *args):
     # Resolve PATH inside the read-only public Nix closure. Keep the vendor
     # wrapper first when the elaborator selects Vivado characterization.
     argv = guest.container_prefix(name,'-v',f'{tool.NIX_VOLUME}:/nix:ro',
-                                  '-v',f'{tool.ROOT}:/workspace:ro',*scratch.mounts(work),workdir=work)
+                                  '-v',f'{tool.ROOT}:/workspace:ro','-v',f'{tool.ROOT.parent.parent}/hardware:/hardware:ro','-v',f'{tool.ROOT.parent.parent}/projects/anana-i:/anana-i:ro',*scratch.mounts(work),workdir=work)
     argv += ['sh','-ec','env=$1; shift; export PATH="$(cat "$env/tool-path"):/usr/bin:/bin"; '
-             'export FPGA_TOOL_PIPELINEC_PYTHON="$env/python/bin/python3" FPGA_STAGE_PREPATCHED=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1; '
+             'export PYTHONPATH=/hardware/python:/hardware/boards/basys3/python:/anana-i; export FPGA_TOOL_PIPELINEC_PYTHON="$env/python/bin/python3" FPGA_STAGE_PREPATCHED=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1; '
              'exec "$@"','pinned-environment',env,*args]
     log = root/(stage+'.log')
     attempt.stage(stage,lambda:guest.run_bounded(argv,log,scratch,name).check_returncode(),argv=argv,log=log)
@@ -272,8 +272,8 @@ def semantic_source(workspace, recipe):
     paths = [*recipe.inputs, tool/'toolchain/openxc7/elaborate.sh',
              tool/'toolchain/vivado/implement.tcl', tool/'toolchain/vivado/bitstream.tcl',
              tool/'toolchain/vivado/blink.xdc', tool/'toolchain/vivado/bin/vivado',
-             tool/'toolchain/vivado/Containerfile', tool/'boards/basys3/pins.xdc',
-             tool/'vivado_backend.py', tool/'implementation.py', tool/'stage_contracts.py',
+             tool/'toolchain/vivado/Containerfile', workspace/'hardware/boards/basys3/pins.xdc',
+             tool/'vivado_backend.py', tool/'vivado_nix.py', tool/'implementation.py', tool/'stage_contracts.py',
              tool/'toolchain/openxc7/acceptance.py']
     if recipe.implementation.verify:
         paths += [tool/'pypeline_parity.py', tool/'toolchain/tests/pypeline-parity/check.vhd']

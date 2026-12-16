@@ -45,7 +45,7 @@ class ReplayTests(unittest.TestCase):
         self.mapped.mkdir()
         self.routed.mkdir()
         for stage in (self.mapped, self.routed):
-            (stage/'pins.xdc').write_text((ROOT/'tools/fpgatool/boards/basys3/pins.xdc').read_text())
+            (stage/'pins.xdc').write_text((ROOT/'hardware/boards/basys3/pins.xdc').read_text())
             (stage/'clocks.py').write_text('ctx.addClock("clk", 100.0)\n')
             bundle.write(stage/'clocks.json', {'unit': 'MHz', 'clocks': {'clk': 100.0}})
         (self.routed/'reports').mkdir()
@@ -119,7 +119,7 @@ class ReplayTests(unittest.TestCase):
     def test_optional_pin_audit_replayed(self):
         self.raw['implementation']['verify'] = 'parity-auto'
         bundle.write(self.mapped/'netlist.json', {'modules': {'top': self.fixture.top}})
-        expected = indicator_pin_map((ROOT/'tools/fpgatool/boards/basys3/pins.xdc').read_text())
+        expected = indicator_pin_map((ROOT/'hardware/boards/basys3/pins.xdc').read_text())
         top = self.fixture.routed['modules']['top']
         top['ports'] = {}
         rows = ['site,pin']

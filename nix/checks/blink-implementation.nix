@@ -14,7 +14,7 @@ let
     "tools/fpgatool/toolchain/openxc7/raster_lane_contract.py"
     "tools/fpgatool/scripts/pad_bram_data_lanes.py"
     "tools/fpgatool/scripts/buffer_bram_inputs.py"
-    "tools/fpgatool/boards/basys3/pins.xdc"
+    "hardware/boards/basys3/pins.xdc"
     "tools/fpgatool/tests/test_openxc7_acceptance.py"
     "nix/checks/test_implementation_replay.py"
     "nix/checks/test_pack_bundle.py"

@@ -18,8 +18,8 @@ def prepare(source, out, script, entry):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     out.mkdir()
-    for name in ('examples', 'boards'):
-        shutil.copytree(source/'tools/fpgatool'/name, out/'tools/fpgatool'/name)
+    shutil.copytree(source/'hardware', out/'hardware')
+    shutil.copytree(source/'projects/anana-i', out/'projects/anana-i')
     generated = module.prepare_immutable((out/entry).parent, out/'runtime-metadata')
     if generated != out/entry:
         raise ValueError('unexpected generated raster entry')

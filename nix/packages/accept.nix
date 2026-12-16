@@ -13,7 +13,7 @@ let
     "tools/fpgatool/toolchain/openxc7/raster_lane_contract.py"
     "tools/fpgatool/scripts/pad_bram_data_lanes.py"
     "tools/fpgatool/scripts/buffer_bram_inputs.py"
-    "tools/fpgatool/boards/basys3/pins.xdc"
+    "hardware/boards/basys3/pins.xdc"
   ];
   source = pkgs.lib.fileset.toSource {
     inherit root;

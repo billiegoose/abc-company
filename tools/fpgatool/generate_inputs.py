@@ -55,7 +55,7 @@ def generate(workspace, target, *, external=(), check=False, import_roots=None):
 FLASH_EXTERNAL = ('pypeline', 'fractions', 'os', 're', 'pathlib')
 VGA_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math')
 PERIPHERAL_EXTERNAL = ('pypeline', 'fractions', 'vga', 'dataclasses', 'math', 'os', 're', 'pathlib')
-SHARED_IMPORT_ROOTS = ('tools/fpgatool/examples', 'projects/anana-i')
+SHARED_IMPORT_ROOTS = ('tools/fpgatool/examples', 'hardware/python', 'hardware/boards/basys3/python', 'projects/anana-i')
 GENERATED_TARGETS = (
     ('nix/machines/anana-core/default.nix', FLASH_EXTERNAL),
     ('nix/targets/tests/uart-text-capture/default.nix', PERIPHERAL_EXTERNAL + ('ram', 'fifo')),

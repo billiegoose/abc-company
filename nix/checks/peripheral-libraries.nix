@@ -2,13 +2,13 @@
 let
   source = (import ../lib/sources.nix { inherit (pkgs) lib; }).select {
     root = ../..; name = "peripheral-library-test-source";
-    files = map (n: "tools/fpgatool/" + n) [
-      "examples/hardware/__init__.py" "examples/hardware/buttons.py"
-      "examples/hardware/blink.py" "examples/hardware/led_chaser.py"
-      "examples/hardware/uart_rx.py" "examples/hardware/uart_tx.py"
-      "examples/hardware/uart_mailbox.py" "tests/reference/uart.py"
-      "tests/test_button_library.py" "tests/test_peripheral_demos.py"
-      "tests/test_uart_mailbox_equivalence.py" "tests/uart_serial_fixture.py"
+    files = [
+      "hardware/python/hardware/__init__.py" "hardware/python/hardware/buttons.py"
+      "hardware/python/hardware/blink.py" "hardware/python/hardware/led_chaser.py"
+      "hardware/python/hardware/uart_rx.py" "hardware/python/hardware/uart_tx.py"
+      "hardware/python/hardware/uart_mailbox.py" "tools/fpgatool/tests/reference/uart.py"
+      "tools/fpgatool/tests/test_button_library.py" "tools/fpgatool/tests/test_peripheral_demos.py"
+      "tools/fpgatool/tests/test_uart_mailbox_equivalence.py" "tools/fpgatool/tests/uart_serial_fixture.py"
     ];
   };
 in pkgs.runCommand "fpga-peripheral-libraries-check" {

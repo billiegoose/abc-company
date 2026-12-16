@@ -12,7 +12,7 @@ except ImportError:
     PYPELINE_AVAILABLE = False
 else:
     PYPELINE_AVAILABLE = True
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+    sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
     from hardware.uart_utf8 import make_uart_utf8_decoder
     from hardware.uart_rx import uart_rx_t
     from hardware.anana_row_data import UNICODE_CODEPOINTS

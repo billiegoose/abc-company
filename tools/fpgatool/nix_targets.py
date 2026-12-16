@@ -512,7 +512,7 @@ def verify(workspace, directory, recipe, raw, graph_rows, system, part, machine=
         else:
             from nix_boards import discover as discover_boards
             board = discover_boards(workspace)[recipe.board]
-            expected_files = set(raw['design']['inputs']) | {'tools/fpgatool/' + board['backend']['constraints']}
+            expected_files = set(raw['design']['inputs']) | {board['backend']['constraints']}
             if set(source['files']) != expected_files or any(sha256(workspace/relative_path(name)) != value for name,value in source['files'].items()):
                 raise RecipeError('Nix elaboration source differs from exact declared checkout inputs')
         compiler = manifests['elaborate']['tools']['compilerIdentity']

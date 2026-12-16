@@ -20,7 +20,7 @@ in volatile SRAM. Programming persistent configuration flash is a separate step.
 ```sh
 # Optional: regenerate the checked-in simulation reference (not the live font).
 ../../projects/font/.venv/bin/python ../../projects/font/generate_font.py v2-reference \
-  examples/hardware/anana_row_data.py --output examples/hardware/anana_font_v2_data.py \
+  ../../hardware/python/hardware/anana_row_data.py --output ../../hardware/python/hardware/anana_font_v2_data.py \
   --binary build/reference-font-v2.bin
 ./fpgatool.sh sim examples/vga_uart_1920_1080_font_v2_capture.py \
   --no-open --uart-file assets/anana-regular-v2-stress.txt --frames 8

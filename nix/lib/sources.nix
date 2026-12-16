@@ -36,7 +36,7 @@ let
   # Update them when adding an actual design dependency.
   boardDesignFiles = _root: recipe:
     let board = (import ../boards.nix { inherit lib; }).${recipe.board};
-    in recipe.design.inputs ++ [ "tools/fpgatool/${board.backend.constraints}" ];
+    in recipe.design.inputs ++ [ "${board.backend.constraints}" ];
   boardDesign = root: recipe: select {
     inherit root;
     files = boardDesignFiles root recipe;

@@ -7,10 +7,10 @@
     entry = "tools/fpgatool/experiments/nix-development/${mode}.py";
     inputs = [
       "tools/fpgatool/experiments/nix-development/${mode}.py"
-      "tools/fpgatool/examples/fpgatool_board/__init__.py"
-      "tools/fpgatool/examples/fpgatool_board/basys3/__init__.py"
-      "tools/fpgatool/examples/fpgatool_board/basys3/part35t.py"
-      "tools/fpgatool/examples/fpgatool_board/basys3/leds.py"
+      "hardware/boards/basys3/python/fpgatool_board/__init__.py"
+      "hardware/boards/basys3/python/fpgatool_board/basys3/__init__.py"
+      "hardware/boards/basys3/python/fpgatool_board/basys3/part35t.py"
+      "hardware/boards/basys3/python/fpgatool_board/basys3/leds.py"
     ];
   };
   implementation = {

@@ -150,7 +150,7 @@ class NixTargets(unittest.TestCase):
     def test_standard_pin_acceptance_rejects_wrong_inventory_and_bindings(self):
         from toolchain.openxc7 import acceptance as a
         import copy
-        xdc = (tool.ROOT/'boards/basys3/pins.xdc').read_text()
+        xdc = (tool.ROOT.parent.parent / 'hardware/boards/basys3/pins.xdc').read_text()
         import re
         locations = {port:pin for pin,port in re.findall(r'^set_property LOC (\w+) \[get_ports (\w+)\]$', xdc, re.M)}
         for target, directions in a.STANDARD_PORTS.items():

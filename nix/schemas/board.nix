@@ -28,7 +28,7 @@ in {
     }) "Physical FPGA device and implementation database.";
     backend = option (record {
       type = option (types.enum [ "pipelinec-openxc7" ]) "Supported legacy build adapter identifier (not a target backend selection).";
-      constraints = option (types.strMatching "boards/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+[.]xdc") "XDC constraints path relative to tools/fpgatool.";
+      constraints = option (types.strMatching "hardware/boards/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+[.]xdc") "XDC constraints path relative to repository.";
     }) "Board-specific build adapter configuration.";
     programmer = option (record {
       type = option (types.enum [ "openfpgaloader" ]) "Supported host programming tool.";

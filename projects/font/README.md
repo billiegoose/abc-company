@@ -143,8 +143,8 @@ Aseprite when operating on existing binaries or fixtures:
 ./generate_font.py validate-v2 dist/Anana-Regular-v2.bin
 
 # Reproduce an FPGA simulation snapshot from legacy BRAM Python constants.
-./generate_font.py v2-reference ../../tools/fpgatool/examples/hardware/anana_row_data.py \
-  --output ../../tools/fpgatool/examples/hardware/anana_font_v2_data.py \
+./generate_font.py v2-reference ../../hardware/python/hardware/anana_row_data.py \
+  --output ../../hardware/python/hardware/anana_font_v2_data.py \
   --binary ../../tools/fpgatool/build/reference-font-v2.bin
 
 # Verify complete old/new frames across the FPGA's spacing-change regression.

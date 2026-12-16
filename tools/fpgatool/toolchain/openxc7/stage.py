@@ -161,7 +161,7 @@ def run(stage, args):
         if stage == 'elaborate':
             env['FPGA_TOOL_PIPELINEC_PYTHON'] = str(args.python)
             env['FPGA_STAGE_PREPATCHED'] = str(int(args.prepatched))
-            env['PYTHONPATH'] = ':'.join(filter(None, (args.python_path, str(args.source_root), str(args.source_root/'examples'), str(args.source_root/'tools/fpgatool/examples'), str(args.source_root/'projects/anana-i'))))
+            env['PYTHONPATH'] = ':'.join(filter(None, (args.python_path, str(args.source_root), str(args.source_root/'examples'), str(args.source_root/'tools/fpgatool/examples'), str(args.source_root/'hardware/python'), str(args.source_root/'hardware/boards/basys3/python'), str(args.source_root/'projects/anana-i'))))
             flags = (['--comb'] if args.comb else []) + (['--fixed-only'] if args.fixed_only else [])
             command = [args.compiler, args.source, build, args.constraints, args.part, args.chipdb.name, *flags]
             invoke(stage, command, env, work)

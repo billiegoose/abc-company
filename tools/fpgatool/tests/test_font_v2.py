@@ -4,7 +4,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT/'examples'), str(ROOT/'scripts')]
+sys.path[:0] = [str(ROOT.parent.parent/'hardware/python'), str(ROOT.parent.parent/'hardware/boards/basys3/python'), str(ROOT/'examples'), str(ROOT/'scripts')]
 from hardware import anana_font_v2_data as font
 from hardware import anana_row_data as old
 from hardware.anana_uart_data import COLUMNS, DESCRIPTORS, ADVANCES

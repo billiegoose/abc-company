@@ -2,7 +2,7 @@
 
 > Historical engineering record: standalone board experiment build commands in this document were retired on 2026-12-12. Reusable hardware modules and simulation tests remain supported; historical results refer to the original source revisions.
 
-The hardware lives in `examples/hardware/font_v2/`. Add this repository's
+The hardware lives in `../../hardware/python/hardware/font_v2/`. Add this repository's
 `examples` directory to your design's Python import path alongside Pypeline's
 library. The package imports no board pins, UART, VGA timing, clock generator,
 or demo text buffer. It does not instantiate memories on import.

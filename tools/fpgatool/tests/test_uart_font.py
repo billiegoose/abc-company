@@ -4,7 +4,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'examples'))
+sys.path[:0] = [str(ROOT.parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from hardware import anana_row_data as row
 from hardware import anana_uart_data as column

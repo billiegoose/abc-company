@@ -14,7 +14,7 @@ except ImportError:
     PYPELINE_AVAILABLE = False
 else:
     PYPELINE_AVAILABLE = True
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+    sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
     from hardware.vga_test_bars import make_vga_test_bars
 
 

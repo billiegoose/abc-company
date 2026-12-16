@@ -29,7 +29,7 @@ def check(source, prepared):
     assert (project/'scene-font-metrics.json').read_bytes() == (staged/'scene-font-metrics.json').read_bytes()
     assert (source/'projects/font/exports/Anana-Regular-v2.bin').read_bytes() == (staged/'fonts/Anana-Regular-v2.bin').read_bytes()
     assert not (staged/'fpga/font.bin').exists() and not (staged/'fpga/scene.bin').exists()
-    assert (entry.parents[3]/'examples/hardware/font_v2/memory.py').is_file()
+    assert (prepared/'hardware/python/hardware/font_v2/memory.py').is_file()
     subprocess.run([sys.executable, '-B', '-c', 'from fpga.font_v2 import load_font; assert len(load_font().binary) == 4256'], cwd=staged, check=True)
 
 

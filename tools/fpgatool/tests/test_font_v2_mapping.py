@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 import unittest
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1].parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 import pypeline as p
 from hardware.font_v2.mapping import lookup_unicode_page_serial
 from hardware.font_v2.types import font_v2_config_t

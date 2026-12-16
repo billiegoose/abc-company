@@ -241,7 +241,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertNotIn("PYPELINEC_PATH_DELAY_CACHE_DIR", script)
 
     def test_basys3_ps2_uses_split_unidirectional_io(self):
-        ps2 = (ROOT / "examples" / "fpgatool_board" / "basys3" / "ps2.py").read_text()
+        ps2 = (ROOT.parent.parent / 'hardware/boards/basys3/python/fpgatool_board' / "basys3" / "ps2.py").read_text()
         self.assertNotIn("OpenDrain", ps2)
         self.assertIn("PS2Clk_I: Input[uint1_t]", ps2)
         self.assertIn("PS2Clk_T: Output[uint1_t]", ps2)
@@ -252,7 +252,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("unsigned\'(0 => \'0\')", ps2)
 
     def test_ps2_release_controls_are_explicit_uint1_t_locals(self):
-        ps2 = (ROOT / "examples" / "hardware" / "ps2_mouse.py").read_text()
+        ps2 = (ROOT.parent.parent / 'hardware/python/hardware' / "ps2_mouse.py").read_text()
         # These annotations are semantically important to PipelineC elaboration.
         # Without them, the generated return struct collapsed both tristate
         # controls to constant zero, permanently holding the PS/2 pads low.
@@ -262,7 +262,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertNotIn("\n    data_release = 1\n", ps2)
 
     def test_basys3_qspi_uses_internal_startupe2_for_cclk(self):
-        qspi = (ROOT / "examples" / "fpgatool_board" / "basys3" / "qspi.py").read_text()
+        qspi = (ROOT.parent.parent / 'hardware/boards/basys3/python/fpgatool_board' / "basys3" / "qspi.py").read_text()
         self.assertIn("STARTUPE2", qspi)
         self.assertIn("USRCCLKO => cclk(0)", qspi)
         self.assertIn(
@@ -283,7 +283,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("@final(syn=True)", qspi)
         self.assertIn("_bind_basys3_qspi_pads", qspi)
         self.assertIn("when {enable} = unsigned'(0 => '0')", qspi)
-        pins = (ROOT / "boards" / "basys3" / "pins.xdc").read_text()
+        pins = (ROOT.parent.parent / 'hardware/boards/basys3/pins.xdc').read_text()
         self.assertIn("LOC D18 [get_ports QspiDQ0]", pins)
         self.assertIn("LOC D19 [get_ports QspiDQ1]", pins)
         self.assertIn("LOC G18 [get_ports QspiDQ2]", pins)
@@ -300,7 +300,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn('PULLTYPE.PULLUP', build_script)
 
     def test_qspi_flash_jedec_id_path_remains_read_only(self):
-        hw = (ROOT / "examples" / "hardware" / "SPI.py").read_text()
+        hw = (ROOT.parent.parent / 'hardware/python/hardware' / "SPI.py").read_text()
         jedec_start = hw.index("def read_jedec_id(")
         generic_start = hw.index("# Generic single-SPI byte/block access")
         jedec = hw[jedec_start:generic_start]
@@ -313,7 +313,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertNotIn("0xD8", jedec)
 
     def test_flash_protocol_and_spi_transport_are_split(self):
-        hardware = ROOT / "examples" / "hardware"
+        hardware = ROOT.parent.parent / 'hardware/python/hardware'
         protocol = (hardware / "flash.py").read_text()
         spi = (hardware / "SPI.py").read_text()
         self.assertIn("FLASH_OP_READ = 1", protocol)
@@ -326,19 +326,19 @@ class FPGAToolTests(unittest.TestCase):
         self.assertFalse((hardware / "qspi_text_reader.py").exists())
 
     def test_qspi_flash_status_diagnostic_uses_canonical_flash_module(self):
-        hw = (ROOT / "examples" / "hardware" / "SPI.py").read_text()
+        hw = (ROOT.parent.parent / 'hardware/python/hardware' / "SPI.py").read_text()
         self.assertIn("def read_status_and_test_wren(", hw)
         self.assertIn("_STATUS_RDSR_COMMAND = 0x0500000000000000", hw)
         self.assertIn("_STATUS_WREN_COMMAND = 0x0600000000000000", hw)
         self.assertNotIn("0xD8", hw[hw.index("# Status/WREN diagnostic"):])
         self.assertFalse((ROOT / "examples" / "qspi_flash_status.py").exists())
-        self.assertFalse((ROOT / "examples" / "hardware" / "qspi_flash_status.py").exists())
+        self.assertFalse((ROOT.parent.parent / 'hardware/python/hardware' / "qspi_flash_status.py").exists())
 
     def test_qspi_flash_exposes_generic_arbitrary_byte_access(self):
-        hw = (ROOT / "examples" / "hardware" / "SPI.py").read_text()
+        hw = (ROOT.parent.parent / 'hardware/python/hardware' / "SPI.py").read_text()
         self.assertIn("class qspi_flash_byte_io_t", hw)
         self.assertIn("def flash_byte_io(", hw)
-        protocol = (ROOT / "examples" / "hardware" / "flash.py").read_text()
+        protocol = (ROOT.parent.parent / 'hardware/python/hardware' / "flash.py").read_text()
         self.assertIn("FLASH_OP_READ = 1", protocol)
         self.assertIn("FLASH_OP_PROGRAM = 2", protocol)
         self.assertIn("FLASH_OP_ERASE_BLOCK = 3", protocol)
@@ -397,7 +397,7 @@ class FPGAToolTests(unittest.TestCase):
 
 
     def test_dspi_and_qspi_transports_use_real_wide_data_phases(self):
-        hardware = ROOT / "examples" / "hardware"
+        hardware = ROOT.parent.parent / 'hardware/python/hardware'
         protocol = (hardware / "flash.py").read_text()
         dspi = (hardware / "DSPI.py").read_text()
         qspi = (hardware / "QSPI.py").read_text()
@@ -438,7 +438,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertIn("dq3_t=dq3_t", qspi)
 
     def test_reusable_button_module_is_used_by_all_button_demos(self):
-        button_hw = (ROOT / "examples" / "hardware" / "buttons.py").read_text()
+        button_hw = (ROOT.parent.parent / 'hardware/python/hardware' / "buttons.py").read_text()
         self.assertIn("def make_button(", button_hw)
         self.assertIn("DEBOUNCE_CYCLES=2_000_000", button_hw)
         self.assertIn("REPEAT_DELAY_CYCLES=50_000_000", button_hw)
@@ -473,7 +473,7 @@ class FPGAToolTests(unittest.TestCase):
         self.assertNotIn("debounce: Reg", flash_rw)
 
     def test_button_timing_is_elaboration_time_factory_configuration(self):
-        button_hw = (ROOT / "examples" / "hardware" / "buttons.py").read_text()
+        button_hw = (ROOT.parent.parent / 'hardware/python/hardware' / "buttons.py").read_text()
         self.assertIn('raise ValueError("DEBOUNCE_CYCLES must be positive")', button_hw)
         self.assertIn('raise ValueError("REPEAT_DELAY_CYCLES must be positive")', button_hw)
         self.assertIn('raise ValueError("REPEAT_INTERVAL_CYCLES must be positive")', button_hw)

@@ -5,7 +5,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'examples'))
+sys.path[:0] = [str(ROOT.parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 from hardware.font_v2.format import HEADER_WORDS, CHECKSUM_WORD
 from hardware import anana_font_v2_data as font
 try:

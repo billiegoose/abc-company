@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'examples'))
+sys.path[:0] = [str(ROOT.parent.parent / p) for p in ("hardware/python", "hardware/boards/basys3/python", "tools/fpgatool/examples")]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from kerning_history import verify_two_glyph_history
 from hardware.anana_aa_row_data import (ROW_DICTIONARY, ROW_INDICES, FONT_DICTIONARY_COUNT, FONT_ROW_COUNT, FONT_PALETTE, UNICODE_CODEPOINTS, METADATA, KERNING,
