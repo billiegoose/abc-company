@@ -11,12 +11,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from fpga.workspace import font_root
+from compiler.workspace import font_root
 FONT_DIR = font_root()
 sys.path[:0] = [str(ROOT), str(FONT_DIR)]
 
 from render_font import AutoKerning, load_glyphs
-from anana_font_data import FONT_WORDS, METADATA, KERNING, KERNING_RIGHT_COUNT
+from compiler.anana_font_data import FONT_WORDS, METADATA, KERNING, KERNING_RIGHT_COUNT
 
 TRIANGLES = (0x25B2, 0x25B6, 0x25BC, 0x25C0)
 BOX_DRAWING = (0x2500, 0x2502, 0x250C, 0x2510, 0x2514, 0x2518,
@@ -152,7 +152,7 @@ def main():
     lines.append(fmt_dict('NOTDEF_AS_RIGHT_ADVANCES', {
         left: kerning.advance(left, 0) for left in sorted(glyphs)}))
     lines.append(f'NOTDEF_SELF_ADVANCE = {kerning.advance(0, 0)}')
-    output = ROOT / 'anana_unicode_data.py'
+    output = ROOT / 'compiler/anana_unicode_data.py'
     output.write_text('\n'.join(lines) + '\n')
     print(f'Generated {len(TRIANGLES)} fixed-width triangles, {len(BOX_DRAWING)} box glyphs, '
           f'{len(sparse_triangle)} triangle and {len(sparse_box)} box pair adjustments: {output}')

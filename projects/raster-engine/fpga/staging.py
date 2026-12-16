@@ -14,7 +14,7 @@ HARDWARE_SOURCES = {'__init__.py', 'board.py', 'format.py', 'image.py', 'loader.
     'demand_text.py', 'demand_x.py', 'demand_y.py', 'demand_compile.py', 'demand_producer.py', 'compositor.py', 'font_v2.py', 'scene_font.py', 'scene_compile.py', 'scene_memory.py', 'scene_loader.py', 'scene_y.py',
     'scene_dynamic.py', 'scene_live.py', 'scene_assets.py', 'asset_probe.py', 'scene_top.py', 'scene_capture.py', 'scene_boot_capture.py', 'scene_diagnostics.py'}
 
-HARDWARE_SOURCES |= {p.name for p in (ROOT/'fpga').glob('demand*.py')}
+HARDWARE_SOURCES |= {p.name for p in (ROOT/'fpga').glob('demand*.py') if p.name != 'demand_tool.py'}
 HARDWARE_SOURCES |= {'endpoint_frontier.py', 'endpoint_sort.py', 'geometry_memory.py', 'rounded_format.py', 'composition_cost.py', 'rounded_assets.py'}
 
 
@@ -30,17 +30,21 @@ def stage_sources(directory):
     shutil.copy2(ROOT/'scene-font-metrics.json', directory/'scene-font-metrics.json')
     # Host-side scene validation and staged tests use the same text/layout
     # helpers as the simulator, rather than depending on a sibling mount.
-    for source in ROOT.glob('*.py'):
-        shutil.copy2(source, directory/source.name)
+    for name in ('anana_font_data.py', 'anana_unicode_data.py', 'binary_text.py', 'engine.py', 'python_backend.py'):
+        source = ROOT/'compiler'/name
+        text = source.read_text().replace('from compiler.', 'from ').replace('from compiler import ', 'import ')
+        if source.name == 'engine.py':
+            text = text.replace("(Path(__file__).resolve().parents[1]/'demo-scene.json')", "Path(__file__).with_name('demo-scene.json')")
+        (directory/source.name).write_text(text)
     digest=hashlib.sha256()
     for source in sorted((ROOT/'fpga').glob('*.py')):
         destination = package/source.name
-        shutil.copy2(source, destination)
+        destination.write_text(source.read_text().replace('from compiler.', 'from ').replace('from compiler import ', 'import '))
         # Nix source files are read-only; staged firmware is a writable copy
         # that the canonical overlay may replace. Never change the input.
         destination.chmod(destination.stat().st_mode | 0o200)
         if source.name in HARDWARE_SOURCES:
-            digest.update(source.name.encode()+source.read_bytes())
+            digest.update(source.name.encode()+destination.read_bytes())
     setup = ('import sys\nfrom pathlib import Path\n'
              'sys.path[:0] = [str(Path(__file__).resolve().parents[5]/p) for p in ("hardware/python", "hardware/boards/basys3/python", "projects/anana-i")]\n')
     for filename, module in [('raster_rom.py', 'top'), ('raster_capture.py', 'capture'),
@@ -57,9 +61,24 @@ def stage_sources(directory):
         (directory/filename).write_text(setup+f'from fpga.{module} import *\n# source: {digest.hexdigest()}\n')
 
 
+# The generated compiler package deliberately retains its qualified module names.
+# Checkout imports, by contrast, always name the production variant explicitly.
+PRODUCTION_MODULES = (
+    'demand_capture', 'demand_fixed_banks', 'demand_fixed_profile',
+    'demand_pixels', 'demand_row_handoff', 'endpoint_frontier',
+    'fixed_components_clock', 'moving_scanout', 'rounded_top',
+)
+
+
+def stage_production_modules(directory):
+    for name in PRODUCTION_MODULES:
+        source = HARDWARE/'fpga'/(name+'.py')
+        destination = directory/'fpga'/source.name
+        destination.write_text(source.read_text().replace('from firmware.fpga.', 'from fpga.').replace('from compiler.', 'from ').replace('from compiler import ', 'import '))
+
+
 def overlay_firmware(directory, build, font, *, rdc2, legacy=False, reserved=False):
-    for path in sorted((HARDWARE/'fpga').glob('*.py')):
-        shutil.copy2(path, directory/'fpga'/path.name)
+    stage_production_modules(directory)
     source = directory/'fpga/rounded_top.py'
     if legacy:
         shutil.copy2(PROJECT/'experiments/amber-components/legacy_rounded_top.py', source)

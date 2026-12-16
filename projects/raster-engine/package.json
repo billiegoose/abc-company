@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch server.ts",
-    "start": "bun server.ts",
+    "dev": "bun --watch http/server.ts",
+    "start": "bun http/server.ts",
     "test": "bun test"
   },
   "devDependencies": {

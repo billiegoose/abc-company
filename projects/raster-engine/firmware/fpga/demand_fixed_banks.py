@@ -4,11 +4,11 @@ from pypeline import *
 from hardware.font_v2.types import packed_font_config_t
 from fpga.demand_compile import HEIGHT
 from fpga.demand_loader import demand_load_t
-from fpga.demand_fixed_profile import INSETS, MAX_LEFT_STEP
+from firmware.fpga.demand_fixed_profile import INSETS, MAX_LEFT_STEP
 from fpga.demand_producer import make_demand_producer
 from fpga.demand_x import x_pixels_t
 from fpga.demand_y import bank_edge_response_t, y_upload_t
-from fpga.endpoint_frontier import END_OF_ROW, make_endpoint_frontier, frontier_request_t
+from firmware.fpga.endpoint_frontier import END_OF_ROW, make_endpoint_frontier, frontier_request_t
 from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 from fpga.endpoint_sort import uint56_t
 from fpga.geometry_memory import make_data_ram

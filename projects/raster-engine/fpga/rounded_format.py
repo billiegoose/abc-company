@@ -57,7 +57,7 @@ class RoundedImage:
 
 
 def compile_rounded_scene(scene, font=None, *, version=1):
-    from engine import canvas_size
+    from compiler.engine import canvas_size
     if version not in (1, 2):
         raise ValueError('Unsupported rounded scene version')
     layout = RDC1_CURVES if version == 1 else RDC2_CURVES

@@ -9,41 +9,41 @@ import unittest
 PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent.parent
 TOOL = WORKSPACE / 'platform/fpgatool'
-SOFTWARE = ['test_binary_text', 'test_engine', 'test_resolution',
-            'test_x_program_analysis', 'test_demand_curve_compile', 'test_rounded_format_v2', 'test_rounded_pixel_reference', 'test_workspace', 'fpga.test_image',
-            'fpga.test_scene_compile', 'fpga.test_font_v2.FontV2Tests', 'fpga.test_demand', 'fpga.test_demand_compile', 'fpga.test_program_assets']
-HARDWARE = ['fpga.test_hardware.HardwareTests', 'fpga.test_pingpong.PingPongTests',
-            'fpga.test_scene_hardware.SceneHardwareTests',
-            'fpga.test_font_v2.FontV2HardwareTests',
-            'fpga.test_scene_reload.ReloadAcknowledgementTests',
-            'fpga.test_scene_reload.SceneReloadTests',
-            'fpga.test_runtime_font.RuntimeFontTests',
-            'fpga.test_font_ram_commit.FontRamCommitTests',
-            'fpga.test_demand_text.DemandTextHardwareTests',
-            'fpga.test_demand_x.DemandXHardwareTests',
-            'fpga.test_demand_y.DemandYHardwareTests',
-            'fpga.test_demand_producer.DemandProducerHardwareTests',
-            'fpga.test_demand_pixels.DemandPixelHardwareTests',
-            'fpga.test_demand_engine.DemandEngineHardwareTests',
-            'fpga.test_demand_loader.DemandLoaderHardwareTests',
-            'fpga.test_demand_assets.DemandAssetHardwareTests',
-            'fpga.test_demand_assets.RoundedAssetHardwareTests',
-            'fpga.test_staged_rounded_assets.StagedRoundedAssetTests',
-            'fpga.test_geometry_memory.GeometryMemoryHardwareTests',
-            'fpga.test_geometry_memory.CurveCheckHardwareTests',
-            'fpga.test_geometry_memory.DescriptorBootHardwareTests',
-            'fpga.test_demand_assets.FlashCurveAssetHardwareTests',
-            'fpga.test_demand_assets.FlashDescriptorAssetHardwareTests',
-            'fpga.test_demand_codepoint_boot.CodepointBootHardwareTests',
-            'fpga.test_demand_codepoint_boot.CodepointAssetHardwareTests',
-            'fpga.test_demand_palette_boot.PaletteBootHardwareTests',
-            'fpga.test_demand_entrant_boot.EntrantBootHardwareTests',
-            'fpga.test_demand_entrant_boot.EntrantAssetHardwareTests',
-            'fpga.test_geometry_memory.DescriptorFlashHardwareTests',
-            'fpga.test_demand_font36.PackedFontTests', 'fpga.test_demand_font36.PackedGlyphTests',
-            'fpga.test_rounded_faults.RoundedFaultHardwareTests']
-# These tests exercise the maintained overlay, not the common legacy package.
-OVERLAY_HARDWARE = ['fpga.test_moving_scanout.MovingScanoutHardwareTests']
+SOFTWARE = ['tests.python.test_binary_text', 'tests.python.test_engine', 'tests.python.test_resolution',
+            'tests.python.test_x_program_analysis', 'tests.python.test_demand_curve_compile', 'tests.python.test_rounded_format_v2', 'tests.python.test_rounded_pixel_reference', 'tests.python.test_workspace', 'tests.python.test_image',
+            'tests.python.test_scene_compile', 'tests.python.test_font_v2.FontV2Tests', 'tests.python.test_demand', 'tests.python.test_demand_compile', 'tests.python.test_program_assets']
+HARDWARE = ['tests.python.test_hardware.HardwareTests', 'tests.python.test_pingpong.PingPongTests',
+            'tests.python.test_scene_hardware.SceneHardwareTests',
+            'tests.python.test_font_v2.FontV2HardwareTests',
+            'tests.python.test_scene_reload.ReloadAcknowledgementTests',
+            'tests.python.test_scene_reload.SceneReloadTests',
+            'tests.python.test_runtime_font.RuntimeFontTests',
+            'tests.python.test_font_ram_commit.FontRamCommitTests',
+            'tests.python.test_demand_text.DemandTextHardwareTests',
+            'tests.python.test_demand_x.DemandXHardwareTests',
+            'tests.python.test_demand_y.DemandYHardwareTests',
+            'tests.python.test_demand_producer.DemandProducerHardwareTests',
+            'tests.python.test_demand_pixels.DemandPixelHardwareTests',
+            'tests.python.test_demand_engine.DemandEngineHardwareTests',
+            'tests.python.test_demand_loader.DemandLoaderHardwareTests',
+            'tests.python.test_demand_assets.DemandAssetHardwareTests',
+            'tests.python.test_demand_assets.RoundedAssetHardwareTests',
+            'tests.python.test_staged_rounded_assets.StagedRoundedAssetTests',
+            'tests.python.test_geometry_memory.GeometryMemoryHardwareTests',
+            'tests.python.test_geometry_memory.CurveCheckHardwareTests',
+            'tests.python.test_geometry_memory.DescriptorBootHardwareTests',
+            'tests.python.test_demand_assets.FlashCurveAssetHardwareTests',
+            'tests.python.test_demand_assets.FlashDescriptorAssetHardwareTests',
+            'tests.python.test_demand_codepoint_boot.CodepointBootHardwareTests',
+            'tests.python.test_demand_codepoint_boot.CodepointAssetHardwareTests',
+            'tests.python.test_demand_palette_boot.PaletteBootHardwareTests',
+            'tests.python.test_demand_entrant_boot.EntrantBootHardwareTests',
+            'tests.python.test_demand_entrant_boot.EntrantAssetHardwareTests',
+            'tests.python.test_geometry_memory.DescriptorFlashHardwareTests',
+            'tests.python.test_demand_font36.PackedFontTests', 'tests.python.test_demand_font36.PackedGlyphTests',
+            'tests.python.test_rounded_faults.RoundedFaultHardwareTests']
+# These tests explicitly import production variants, not the common legacy modules.
+PRODUCTION_HARDWARE = ['tests.python.test_moving_scanout.MovingScanoutHardwareTests']
 
 
 def selected_tests(requested, registered):
@@ -66,35 +66,31 @@ def main():
     modes.add_argument('--software', action='store_true')
     modes.add_argument('--hardware', action='store_true')
     modes.add_argument('--native-child', action='store_true', help=argparse.SUPPRESS)
-    modes.add_argument('--native-overlay-child', action='store_true', help=argparse.SUPPRESS)
+    modes.add_argument('--native-production-child', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--native-test', action='append', metavar='NAME')
     args = parser.parse_args()
-    if args.native_test and not (args.hardware or args.native_child or args.native_overlay_child):
+    if args.native_test and not (args.hardware or args.native_child or args.native_production_child):
         parser.error('--native-test requires --hardware')
-    if args.native_test and any(not any(name == test or name.startswith(test+'.') for test in HARDWARE + OVERLAY_HARDWARE) for name in args.native_test):
+    if args.native_test and any(not any(name == test or name.startswith(test+'.') for test in HARDWARE + PRODUCTION_HARDWARE) for name in args.native_test):
         parser.error('--native-test must name a registered native test class or method')
-    if args.native_overlay_child:
-        sys.path.insert(0, str(PROJECT))
-        import fpga
-        fpga.__path__.insert(0, str(PROJECT / 'firmware/fpga'))
-    if args.native_child or args.native_overlay_child:
+    if args.native_child or args.native_production_child:
         from functools import lru_cache
         import pypeline as p
         p.make_uint_t = lru_cache(maxsize=None)(p.make_uint_t)
         p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
-        if args.native_overlay_child:
-            names = selected_tests(args.native_test, OVERLAY_HARDWARE)
+        if args.native_production_child:
+            names = selected_tests(args.native_test, PRODUCTION_HARDWARE)
             if not names or (args.native_test and len(names) != len(args.native_test)):
-                parser.error('overlay child requires registered overlay tests')
+                parser.error('production child requires registered overlay tests')
             return run_suite(names)
         common = selected_tests(args.native_test, HARDWARE)
-        overlay = selected_tests(args.native_test, OVERLAY_HARDWARE)
+        overlay = selected_tests(args.native_test, PRODUCTION_HARDWARE)
         if common and run_suite(common):
             return 1
         if overlay:
-            # Fresh interpreter: do not reuse imported common FPGA modules or
-            # native simulator state when switching to the production overlay.
-            cmd = [sys.executable, str(Path(__file__).resolve()), '--native-overlay-child']
+            # Fresh interpreter: do not reuse native simulator state or
+            # hardware globals when switching to the production variants.
+            cmd = [sys.executable, str(Path(__file__).resolve()), '--native-production-child']
             for name in overlay:
                 cmd.extend(['--native-test', name])
             return subprocess.call(cmd)
@@ -107,7 +103,7 @@ def main():
     if not args.software:
         fixture = PROJECT/'fpga/build/demand-amber-compiled.json'
         fixture.parent.mkdir(parents=True, exist_ok=True)
-        script = ('import {compileScene} from "./scene-model.js"; '
+        script = ('import {compileScene} from "./shared/scene-model.js"; '
                   'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))')
         fixture.write_text(subprocess.check_output(['bun', '-e', script], cwd=PROJECT, text=True))
         sys.path.insert(0, str(TOOL))
@@ -118,7 +114,7 @@ def main():
         runtime = fpgatool.prepare_native_runtime(compiler)
         paths = [str(Path('/workspace') / runtime.relative_to(TOOL)),
                  '/opt/PipelineC/src', '/opt/PipelineC/include/pypeline',
-                 '/workspace/examples', '/anana/hardware/python', '/anana/hardware/boards/basys3/python', '/anana/projects/anana-i', '/workspace', '/anana/projects/raster-engine']
+                 '/workspace/examples', '/anana/platform', '/anana/hardware/python', '/anana/hardware/boards/basys3/python', '/anana/projects/anana-i', '/workspace', '/anana/projects/raster-engine']
         cmd = fpgatool.podman_base(pipelinec_dir=compiler)
         cmd[-1:-1] = ['-v', str(WORKSPACE) + ':/anana:ro',
                       '--env', 'PYTHONPATH=' + ':'.join(paths),

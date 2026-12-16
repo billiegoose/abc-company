@@ -52,7 +52,7 @@ To export a matching RDC2 scene without accessing hardware, run from
 `projects/raster-engine`:
 
 ```sh
-bun -e 'import {compileScene} from "./scene-model.js"; console.log(JSON.stringify({scene:compileScene(await Bun.file("scenes/amber-components.json").json())}));' | python3 fpga/backend.py export --font fonts/ChiKareGo2-RFV2-v2.bin
+bun -e 'import {compileScene} from "./shared/scene-model.js"; console.log(JSON.stringify({scene:compileScene(await Bun.file("scenes/amber-components.json").json())}));' | python3 compiler/backend.py export --font fonts/ChiKareGo2-RFV2-v2.bin
 ```
 
 The JSON response includes the exported binary path. The firmware expects the

@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from fpga.workspace import font_root
+from compiler.workspace import font_root
 sys.path.insert(0, str(font_root()))
 from export_preview import export_preview, SENTINEL
 
@@ -22,8 +22,8 @@ def main():
     for index in range(0, len(codes), 12):
         modules.append('  ' + ', '.join(f'0x{code:04X}' for code in codes[index:index+12]) + ',')
     modules.extend([']);', ''])
-    (ROOT / 'anana-supported-characters.js').write_text('\n'.join(modules), encoding='utf-8')
-    index = ROOT / 'index.html'
+    (ROOT / 'shared/anana-supported-characters.js').write_text('\n'.join(modules), encoding='utf-8')
+    index = ROOT / 'browser/index.html'
     page = index.read_text(encoding='utf-8')
     pattern = r'((?:\./|/)?fonts/anana-regular\.css)(?:\?v=[a-f0-9]+)?'
     next_page, replaced = re.subn(pattern, lambda match: match.group(1) + '?v=' + css_version, page)

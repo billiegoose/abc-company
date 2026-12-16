@@ -69,8 +69,8 @@ remain latched until the controller is disabled/reset.
 ## Exercise the actual HDL
 
 ```sh
-python3 fpga/tool.py sim --dynamic rectangle
-python3 fpga/tool.py sim --dynamic stripes
+python3 compiler/tool.py sim --dynamic rectangle
+python3 compiler/tool.py sim --dynamic stripes
 ```
 
 The rectangle changes its horizontal position and color with Y. The stress
@@ -93,7 +93,7 @@ bank reuse, invalid/stale producer data, deadline boundary clocks and recovery.
 ## Build the separate development bitstream
 
 ```sh
-python3 fpga/tool.py build --dynamic stripes
+python3 compiler/tool.py build --dynamic stripes
 ```
 
 The output is `fpga/build/raster_dynamic.bit`, separate from `raster_rom.bit`.

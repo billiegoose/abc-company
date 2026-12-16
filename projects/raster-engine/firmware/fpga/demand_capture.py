@@ -14,14 +14,14 @@ from fpga.demand_font36_image import pack_font
 from hardware.font_v2.types import packed_font_config_t
 from fpga.demand_compile import decode_scene
 from fpga.board import write_video
-from fpga.demand_fixed_banks import make_fixed_producer
+from firmware.fpga.demand_fixed_banks import make_fixed_producer
 from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES
 from fpga.demand_curve_boot import make_curve_boot
 from fpga.demand_descriptor_boot import make_descriptor_source, make_descriptor_flash_source
 from fpga.demand_loader import demand_load_t
 from fpga.demand_codepoint_boot import make_codepoint_flash_boot
-from fpga.demand_row_handoff import make_row_writer, row_request_t
-from fpga.moving_scanout import make_moving_scanout
+from firmware.fpga.demand_row_handoff import make_row_writer, row_request_t
+from firmware.fpga.moving_scanout import make_moving_scanout
 import fpga.moving_packet_memory as packets
 from hardware.ram_ownership import synchronize_bit
 from hardware.xilinx7_clock import synchronize_clock_lock
@@ -144,7 +144,7 @@ text_response: Wire[uint24_t]
 font_read_enable: Wire[uint1_t]
 
 
-from fpga.fixed_components_clock import components_clock
+from firmware.fpga.fixed_components_clock import components_clock
 
 renderer_clock: Wire[uint1_t] = make_clock(74.25)
 pixel_clock: Wire[uint1_t] = make_clock(148.5)

@@ -20,12 +20,12 @@ from hardware.live_flash import live_flash_application_t
 from hardware.ram_ownership import synchronize_bit
 from hardware.xilinx7_clock import synchronize_clock_lock
 from fpga.board import write_video
-from fpga.demand_fixed_banks import make_fixed_producer
+from firmware.fpga.demand_fixed_banks import make_fixed_producer
 from fpga.demand_loader import demand_load_t
-from fpga.demand_row_handoff import make_row_writer, row_request_t
-from fpga.fixed_components_clock import components_clock
+from firmware.fpga.demand_row_handoff import make_row_writer, row_request_t
+from firmware.fpga.fixed_components_clock import components_clock
 from fpga.moving_scene_lease import scene_lease
-from fpga.moving_scanout import make_moving_scanout
+from firmware.fpga.moving_scanout import make_moving_scanout
 from fpga.staged_rounded_assets import load_staged_rounded_scene
 from fpga.rounded_format import FILENAME
 from fpga.demand_curve_layout import RDC1_CURVES, RDC2_CURVES

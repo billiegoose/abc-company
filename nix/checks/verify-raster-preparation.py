@@ -25,7 +25,8 @@ def check(source, prepared):
     for p in (project/'fpga').glob('*.py'):
         assert p.stat().st_mode & 0o222 == 0, p
     for p in (project/'firmware/fpga').glob('*.py'):
-        assert p.read_bytes() == (staged/'fpga'/p.name).read_bytes(), p.name
+        expected = p.read_text().replace('from firmware.fpga.', 'from fpga.').replace('from compiler.', 'from ').replace('from compiler import ', 'import ')
+        assert expected == (staged/'fpga'/p.name).read_text(), p.name
     assert (project/'scene-font-metrics.json').read_bytes() == (staged/'scene-font-metrics.json').read_bytes()
     assert (source/'projects/font/exports/Anana-Regular-v2.bin').read_bytes() == (staged/'fonts/Anana-Regular-v2.bin').read_bytes()
     assert not (staged/'fpga/font.bin').exists() and not (staged/'fpga/scene.bin').exists()

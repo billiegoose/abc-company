@@ -10,8 +10,8 @@ project = workspace/'projects/raster-engine'
 sys.path[:0] = [str(tool), str(project)]
 
 from simulation import compiled
-from fpga.hdl_capture import capture
-from fpga.verify_capture import read_capture
+from compiler.hdl_capture import capture
+from compiler.verify_capture import read_capture
 
 single_clock_driver = compiled.driver_source
 

@@ -22,7 +22,7 @@ class RasterBuildTargetTests(unittest.TestCase):
         script = """from pathlib import Path
 import tempfile
 from unittest.mock import patch
-from fpga import tool
+from compiler import tool
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     (root/'fpgatool.py').touch()

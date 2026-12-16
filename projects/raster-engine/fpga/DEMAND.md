@@ -53,10 +53,10 @@ with the matching font before text can resume.
 Run these from `projects/raster-engine`:
 
 ```sh
-python3 fpga/tool.py export --dynamic demand --scene scenes/amber-components.json
-python3 fpga/tool.py sim --dynamic demand
-python3 fpga/tool.py sim --dynamic demand --boot
-python3 fpga/tool.py build --dynamic demand
+python3 compiler/tool.py export --dynamic demand --scene scenes/amber-components.json
+python3 compiler/tool.py sim --dynamic demand
+python3 compiler/tool.py sim --dynamic demand --boot
+python3 compiler/tool.py build --dynamic demand
 ```
 
 The boot simulation starts with empty scene and font RAM and exercises both
@@ -73,7 +73,7 @@ Detailed timing JSON and a routed netlist are retained for diagnosis.
 Physical commands are separate and require the user's authorization:
 
 ```sh
-python3 fpga/tool.py load --dynamic demand
+python3 compiler/tool.py load --dynamic demand
 ```
 
 `load` uses SRAM. `program` writes configuration flash and is not part of temporary
