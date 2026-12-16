@@ -11,7 +11,7 @@ import tempfile
 import time
 
 APP = Path(__file__).resolve().parents[1]
-HOST = APP.parents[1] / 'tools/fpgatool'
+HOST = APP.parents[1] / 'platform/fpgatool'
 BROKER = APP.parents[1] / 'platform/lab_broker'
 sys.path[:0] = [str(HOST), str(BROKER)]
 from agent_client import resolve

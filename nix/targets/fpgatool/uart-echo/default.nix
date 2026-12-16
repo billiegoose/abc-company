@@ -14,7 +14,7 @@
     clocks.board = 100.0;
   };
   design = {
-    entry = "tools/fpgatool/examples/uart_echo.py";
+    entry = "platform/fpgatool/examples/uart_echo.py";
     inputs = import ./_inputs.nix;
   };
   qualification = {

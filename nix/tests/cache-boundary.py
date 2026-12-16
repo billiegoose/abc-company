@@ -32,13 +32,13 @@ def graph(*, check_oracles=True):
     # Exercise the actual host-generated development HDL request, not merely
     # the registered capture graph. Intercept realization only after the
     # normal source selector constructs the exact Nix expression.
-    sys.path.insert(0, str(ROOT/'tools/fpgatool'))
+    sys.path.insert(0, str(ROOT/'platform/fpgatool'))
     from simulation.nix import elaborate
     from unittest.mock import patch
     with patch('nix_developer.build') as build:
         build.side_effect = lambda *a, **kw: (_ for _ in ()).throw(StopIteration(kw['apply']))
         try:
-            elaborate(ROOT/'tools/fpgatool/cache_boundary_design.py', SimpleNamespace(peak=1))
+            elaborate(ROOT/'platform/fpgatool/cache_boundary_design.py', SimpleNamespace(peak=1))
         except StopIteration as exc:
             expression = str(exc.value)
         else:
@@ -94,7 +94,7 @@ def main():
     args = parser.parse_args()
     if run('git', 'status', '--porcelain'):
         raise SystemExit('requires clean dedicated worktree')
-    with mutation('tools/fpgatool/cache_boundary_design.py', lambda _: (ROOT/'tools/fpgatool/examples/vga_test_bars.py').read_bytes()):
+    with mutation('platform/fpgatool/cache_boundary_design.py', lambda _: (ROOT/'platform/fpgatool/examples/vga_test_bars.py').read_bytes()):
         run_probes(args)
     assert not run('git','status','--porcelain')
 
@@ -113,8 +113,8 @@ def run_probes(args):
             assert changed == ['check:target-modules'], (label,changed)
         return changed
     comment = lambda data: data+b'\n# cache-boundary host-only probe\n'
-    cli = 'tools/fpgatool/fpgatool.py'
-    with mutation('tools/fpgatool/cache_boundary_host_feature.py', lambda _: b'def run(args):\n    print("host-only feature works")\n'):
+    cli = 'platform/fpgatool/fpgatool.py'
+    with mutation('platform/fpgatool/cache_boundary_host_feature.py', lambda _: b'def run(args):\n    print("host-only feature works")\n'):
         def feature(data):
             data = data.replace(b'    listing = command(\'targets\'', b'    command(\'cache-boundary-probe\', \'Host-only diagnostic feature.\')\n    listing = command(\'targets\'')
             return data.replace(b'    if args.command == \'storage\':', b'    if args.command == \'cache-boundary-probe\':\n        from cache_boundary_host_feature import run\n        run(args)\n        return 0\n    if args.command == \'storage\':',1)
@@ -125,12 +125,12 @@ def run_probes(args):
             results['probes']['new-cli-feature'] = {'changed':changed, 'identities':{k:after[k] for k in changed}}
             print('new-cli-feature',len(changed),flush=True)
             assert changed == ['check:target-modules'], changed
-    for label,path in [('cli-help',cli),('host-registry','tools/fpgatool/recipes.py'),('launcher','fpga'),('guard','tools/fpgatool/build_guard.py'),('broker-client','tools/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','tools/fpgatool/storage_reclaim.py'),('logging','tools/fpgatool/bounded_podman.py'),('compression','tools/fpgatool/netlist_compression.py'),('documentation','tools/fpgatool/README.md')]:
+    for label,path in [('cli-help',cli),('host-registry','platform/fpgatool/recipes.py'),('launcher','fpga'),('guard','platform/fpgatool/build_guard.py'),('broker-client','platform/fpgatool/applepie.py'),('broker','apps/applepie/Sources/ApplePieCore/LocalLeaseCoordinator.swift'),('reclamation','platform/fpgatool/storage_reclaim.py'),('logging','platform/fpgatool/bounded_podman.py'),('compression','platform/fpgatool/netlist_compression.py'),('documentation','platform/fpgatool/README.md')]:
         change = (lambda d: d+b'\n// cache-boundary probe\n') if path.endswith('.swift') else comment
         if label == 'cli-help':
             change = lambda d:d.replace(b'List available named build and simulation recipes.',b'List all available named build and simulation recipes.')
         probe(label,path,change,expected=[])
-    changed = probe('native-verifier', 'tools/fpgatool/tests/test_peripheral_demos.py', comment)
+    changed = probe('native-verifier', 'platform/fpgatool/tests/test_peripheral_demos.py', comment)
     assert 'qualification:examples/blink' in changed
     assert all(k.startswith(('check:', 'qualification:')) for k in changed), changed
     if args.alternate_compiler:
@@ -145,7 +145,7 @@ def run_probes(args):
             row['original']['rev'] = new
             return (json.dumps(value, indent=2)+'\n').encode()
         with mutation('flake.nix', lambda data: data.replace(old.encode(), new.encode())):
-            with mutation('tools/fpgatool/toolchain.lock.toml', lambda data: data.replace(old.encode(), new.encode())):
+            with mutation('toolchains/fpgatool/toolchain.lock.toml', lambda data: data.replace(old.encode(), new.encode())):
                 with mutation('flake.lock', lock):
                     # Historical compiler-oracle assertions deliberately bind the
                     # production pin. Test all actual package and private graphs.
@@ -168,12 +168,12 @@ def run_probes(args):
     assert 'component--fixture-a' not in changed and 'component--fixture-c' not in changed
     changed = probe('constraints','hardware/boards/basys3/pins.xdc',comment)
     assert 'examples--blink--elaborate' in changed
-    changed = probe('stage-script','tools/fpgatool/toolchain/openxc7/elaborate.sh',comment)
+    changed = probe('stage-script','toolchains/fpgatool/toolchain/openxc7/elaborate.sh',comment)
     assert 'examples--blink--elaborate' in changed
     changed = probe('raster-asset','projects/font/exports/Anana-Regular-v2.bin',lambda d:bytes([d[0]^1])+d[1:])
     assert 'raster-engine--runtime--prepare' in changed and 'raster-engine--runtime' in changed
     assert 'examples--blink--elaborate' not in changed
-    changed = probe('behavior-verifier','tools/fpgatool/pypeline_parity.py',comment)
+    changed = probe('behavior-verifier','platform/fpgatool/pypeline_parity.py',comment)
     assert any('verify-rtl' in k for k in changed)
     assert not any(k.endswith('--map') or k.endswith('--route') for k in changed if not k.startswith('check:'))
     args.output.write_text(json.dumps(results,indent=2,sort_keys=True)+'\n')

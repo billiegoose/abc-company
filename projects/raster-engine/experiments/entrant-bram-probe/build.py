@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 WORKSPACE = PROJECT.parents[1]
-TOOL = WORKSPACE/'tools/fpgatool'
+TOOL = WORKSPACE/'platform/fpgatool'
 sys.path[:0] = [str(PROJECT), str(TOOL)]
 from build_guard import build_guard
 from development_build import staged_build, staged_design_files

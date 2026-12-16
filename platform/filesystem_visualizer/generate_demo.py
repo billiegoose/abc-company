@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 WORKSPACE = Path(__file__).resolve().parents[2]
-ROOT = WORKSPACE / 'tools/fpgatool'
+ROOT = WORKSPACE / 'platform/fpgatool'
 sys.path[:0] = [str(ROOT), str(WORKSPACE / 'platform')]
 from programming.mini_filesystem import MiniFileSystem, encode_entry, content_id
 

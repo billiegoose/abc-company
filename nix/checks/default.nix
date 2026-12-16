@@ -1,10 +1,10 @@
 { lib, pkgs, packages, fpgaTargets }:
 let
   plans = (import ../machines { inherit (pkgs) lib; }).additiveFixture;
-  expected = builtins.fromJSON (builtins.readFile ../../tools/fpgatool/experiments/additive/ownership.example.json);
-  nested = (builtins.fromJSON (builtins.readFile ../../tools/fpgatool/toolchain/flake.lock)).nodes;
+  expected = builtins.fromJSON (builtins.readFile ../../platform/fpgatool/experiments/additive/ownership.example.json);
+  nested = (builtins.fromJSON (builtins.readFile ../../toolchains/fpgatool/toolchain/flake.lock)).nodes;
   root = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes;
-  compositionTests = import ../../tools/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
+  compositionTests = import ../../platform/fpgatool/experiments/additive/composition/tests.nix { nixpkgs = pkgs.path; };
   hardwareTests = import ./hardware-contracts.nix { inherit (pkgs) lib; };
   generationTests = import ./machine-generation.nix { inherit (pkgs) lib; };
   targetProjection = import ./target-modules.nix { inherit (pkgs) lib; inherit fpgaTargets; };
@@ -13,12 +13,12 @@ let
   machineGenerationSource = source.select {
     root = ../..;
     name = "machine-generation-oracles";
-    files = [ "tools/fpgatool/experiments/additive/effective_constraints.py"
-              "tools/fpgatool/experiments/additive/layers.v"
-              "tools/fpgatool/experiments/additive/layers_tb.v"
-              "tools/fpgatool/experiments/additive/a.xdc"
-              "tools/fpgatool/experiments/additive/b.xdc"
-              "tools/fpgatool/experiments/additive/c.xdc" ]
+    files = [ "platform/fpgatool/experiments/additive/effective_constraints.py"
+              "platform/fpgatool/experiments/additive/layers.v"
+              "platform/fpgatool/experiments/additive/layers_tb.v"
+              "platform/fpgatool/experiments/additive/a.xdc"
+              "platform/fpgatool/experiments/additive/b.xdc"
+              "platform/fpgatool/experiments/additive/c.xdc" ]
       ++ pkgs.lib.unique (pkgs.lib.concatMap (artifact: map (ref: ref.path) artifact.manifest.sources) (builtins.attrValues generationTests.generated));
   };
   pins = [ "openxc7" "nixpkgs" "flake-utils" "systems" ];
@@ -43,7 +43,7 @@ in rec {
   hardware-contracts = pkgs.writeText "fpga-hardware-contracts-check" (builtins.toJSON hardwareTests);
   target-modules = pkgs.runCommand "fpga-target-modules-check" { nativeBuildInputs = [ pkgs.python312 ]; } ''
     python3 -B ${../..}/projects/anana-i/scripts/generate_error_codes.py --check
-    python3 -B ${../..}/tools/fpgatool/tests/test_python_source_closure.py
+    python3 -B ${../..}/platform/fpgatool/tests/test_python_source_closure.py
     python3 ${./verify-target-modules.py} ${../..} ${pkgs.writeText "fpga-target-projection-v1.json" (builtins.toJSON targetProjection)} ${pkgs.writeText "fpga-board-projection.json" (builtins.toJSON boardProjection)}
     touch "$out"
   '';

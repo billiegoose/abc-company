@@ -29,11 +29,11 @@ root = pathlib.Path(sys.argv[1])
 actual = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
 assert actual == sorted(set(json.loads(sys.argv[2]))), (actual, sys.argv[2])
 PY
-  mkdir -p "$scratch/excluded/tools/fpgatool/build" "$scratch/excluded/tools/fpgatool/.venv" "$scratch/excluded/projects/asgard" "$scratch/excluded/.git" "$scratch/excluded/.pgc"
-  for file in tools/fpgatool/build/generated.py tools/fpgatool/.venv/secret.py projects/asgard/unrelated.py .git/config .pgc/state tools/fpgatool/nix_targets.py tools/fpgatool/applepie.py tools/fpgatool/nix_execution.py; do
+  mkdir -p "$scratch/excluded/platform/fpgatool/build" "$scratch/excluded/platform/fpgatool/.venv" "$scratch/excluded/projects/asgard" "$scratch/excluded/.git" "$scratch/excluded/.pgc"
+  for file in platform/fpgatool/build/generated.py platform/fpgatool/.venv/secret.py projects/asgard/unrelated.py .git/config .pgc/state platform/fpgatool/nix_targets.py platform/fpgatool/applepie.py platform/fpgatool/nix_execution.py; do
     printf 'not an input\n' > "$scratch/excluded/$file"
   done
-  for file in hardware/python/unrelated.py hardware/boards/basys3/python/unrelated.py tools/fpgatool/examples/unrelated.py; do
+  for file in hardware/python/unrelated.py hardware/boards/basys3/python/unrelated.py platform/fpgatool/examples/unrelated.py; do
     mkdir -p "$scratch/excluded/${file%/*}"
     printf "# unrelated source\n" > "$scratch/excluded/$file"
   done

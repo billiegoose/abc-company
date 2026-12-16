@@ -7,7 +7,7 @@ let
   };
   stimulus = ../.. + "/${builtins.head recipe.qualification.fixtures}";
   capture = pkgs.runCommand "uart-text-hdl-capture" { nativeBuildInputs = [ stages.python ]; } ''
-    export PYTHONPATH=${stages.support}/tools/fpgatool PYTHONDONTWRITEBYTECODE=1
+    export PYTHONPATH=${stages.support}/platform/fpgatool PYTHONDONTWRITEBYTECODE=1
     python3 -m simulation.capture ${stages.executable}/bin/simulator ${stimulus} "$out"
   '';
 in assert builtins.length recipe.qualification.fixtures == 1;

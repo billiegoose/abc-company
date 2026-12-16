@@ -11,7 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
-TOOL = PROJECT.parents[1] / 'tools/fpgatool'
+TOOL = PROJECT.parents[1] / 'platform/fpgatool'
 sys.path[:0] = [str(PROJECT), str(TOOL)]
 
 import fpgatool

@@ -104,11 +104,11 @@
         "openxc7": "openxc7"
       },
       "locked": {
-        "path": "./tools/fpgatool/toolchain",
+        "path": "./toolchains/fpgatool/toolchain",
         "type": "path"
       },
       "original": {
-        "path": "./tools/fpgatool/toolchain",
+        "path": "./toolchains/fpgatool/toolchain",
         "type": "path"
       },
       "parent": []

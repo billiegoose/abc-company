@@ -6,7 +6,7 @@ let
   fixed = packages.examples--blink--elaborate-explicit;
   env = packages.pipelinec-simulation-environment;
   source = lib.sources.compilerTests ../..;
-  test = ../../tools/fpgatool/tests/test_peripheral_demos.py;
+  test = ../../platform/fpgatool/tests/test_peripheral_demos.py;
 in pkgs.runCommand "blink-elaboration-check" {
   nativeBuildInputs = [ env pkgs.python3 pkgs.ghdl ];
 } ''

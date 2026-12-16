@@ -8,7 +8,7 @@ Build from the workspace root with:
 ./fpga build --target raster-engine
 ```
 
-This is the sole maintained raster-engine build target. It uses placement seed 4 and the implementation profile in `tools/fpgatool/toolchain/raster-engine/`.
+This is the sole maintained raster-engine build target. It uses placement seed 4 and the implementation profile in `toolchains/fpgatool/toolchain/raster-engine/`.
 
 Both RDC2 scenes and RFV2 fonts are loaded from the named-file filesystem at runtime. No scene or font content is embedded in the bitstream. Separate staging memories permit validated replacements during vertical blanking without interrupting visible frames. Hot font replacements must preserve the active layout signature; coordinated layout-changing scene/font transactions are not yet supported.
 

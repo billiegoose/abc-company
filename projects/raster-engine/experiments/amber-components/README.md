@@ -22,7 +22,7 @@ python3 projects/raster-engine/experiments/amber-components/build.py build
 ```
 
 Builds produce a timing-gated SRAM image under
-`tools/fpgatool/build/basys3/amber_components_fixed_radius_checkpoint/`.
+`platform/fpgatool/build/basys3/amber_components_fixed_radius_checkpoint/`.
 Use `--output` for a fresh build directory. It leaves earlier board images
 and timing reports available for comparison. `--seed` selects the router
 seed.
@@ -215,7 +215,7 @@ Qualified November 29, 2026:
 - Original mapped netlist SHA-256: `747411e75aabd7ea9a57b5feadf113bb31fb6f5dbec802e1896d08a631e1a614`.
 - Ordinary seeds 2 and 4 failed hold timing on direct registered BRAM inputs.
   Two individual identity LUT insertions merely moved violations to other inputs.
-- `tools/fpgatool/scripts/buffer_bram_inputs.py` reproduces the qualified
+- `toolchains/fpgatool/scripts/buffer_bram_inputs.py` reproduces the qualified
   102-LUT transformation exactly. It preserves the input netlist and checks
   exact reverse projection. No pipeline registers or clock cycles are added.
   This is an optional physical implementation transformation, not a timing waiver.

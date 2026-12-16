@@ -12,7 +12,7 @@ def fpgatool_command():
 
 
 def resolve_tool_root():
-    candidate = WORKSPACE / 'tools/fpgatool'
+    candidate = WORKSPACE / 'platform/fpgatool'
     if (candidate / 'fpgatool.py').is_file():
         return candidate
     executable = shutil.which('fpgatool')

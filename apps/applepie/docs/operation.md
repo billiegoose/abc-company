@@ -63,7 +63,7 @@ A successful capture returns `camera`, `filename`, `captured_at`, `width`,
 Captures are saved under `~/Library/Application Support/APPLEPIE/captures/`, directory mode 0700, generated `board-UUID.jpg` or `monitor-UUID.jpg` filenames, file mode 0600. A 16 MiB maximum JPEG size is enforced. Images older than ten minutes are cleared on the next successful capture, but their metadata remains permanently in the private `capture-history.jsonl` history unless explicitly removed outside the app. The PGC client checks the returned path, owner, size, JPEG signature, and SHA-256 and then places the verified bytes into the existing image attachment pipeline. Responses already staged for browser delivery are kept in memory across delivery retries, so capture is not repeated.
 
 Use the PGC protocol v3 client with the
-[explicit FPGA checkout workflow](../../../tools/fpgatool/docs/applepie-lease.md).
+[explicit FPGA checkout workflow](../../../platform/fpgatool/docs/applepie-lease.md).
 In the abc-company shell, set `PGC_SESSION_ID` to the calling PGC routing ID,
 then run `./fpga lease checkout --thread-id '<T3 thread ID>' --display-name '<T3 thread name>'`.
 If queued, repeat that checkout within 30 seconds or use `./fpga lease cancel`.

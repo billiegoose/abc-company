@@ -4,7 +4,7 @@
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {
-    entry = "tools/fpgatool/examples/vga_1920_1080_test_bars.py";
+    entry = "platform/fpgatool/examples/vga_1920_1080_test_bars.py";
     inputs = import ./_inputs.nix;
   };
   implementation = {

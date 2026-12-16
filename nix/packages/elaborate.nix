@@ -7,7 +7,7 @@ let
   # Keep the stage source independent of unrelated repository changes.
   adapter = builtins.path {
     name = "openxc7-elaboration-adapter";
-    path = ../../tools/fpgatool/toolchain/openxc7;
+    path = ../../toolchains/fpgatool/toolchain/openxc7;
     filter = path: type: type == "directory" || builtins.elem (baseNameOf path) [ "stage.py" "elaborate.sh" ];
   };
   publisher = ./publish-rtl.py;

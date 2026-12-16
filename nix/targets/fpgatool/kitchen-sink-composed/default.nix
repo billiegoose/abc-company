@@ -11,7 +11,7 @@
 
   design = {
     machine = "kitchen-sink-bars";
-    inputs = [ "flake.nix" "flake.lock" "nix" "hardware/python" "hardware/boards/basys3/python" "tools/fpgatool/toolchain" "hardware/boards/basys3" ];
+    inputs = [ "flake.nix" "flake.lock" "nix" "hardware/python" "hardware/boards/basys3/python" "toolchains/fpgatool/toolchain" "hardware/boards/basys3" ];
   };
   implementation = {
     timing_model = "pinned-default";

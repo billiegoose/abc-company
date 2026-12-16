@@ -4,7 +4,7 @@
   backend = "fpgatool-openxc7";
   id = "examples/flash-spi-read";
   design = {
-    entry = "tools/fpgatool/examples/flash_spi_read.py";
+    entry = "platform/fpgatool/examples/flash_spi_read.py";
     inputs = import ./_inputs.nix;
   };
   implementation = {
@@ -18,9 +18,9 @@
     checks = [ "flash-pins" ];
   };
   qualification = {
-    references = [ "tools/fpgatool/docs/flash-qualification.md" ];
+    references = [ "platform/fpgatool/docs/flash-qualification.md" ];
     checks = [ "flash-spi-read-native" "flash-compiler-elaboration" ];
-    fixtures = [ "tools/fpgatool/assets/tiny_e_book.txt" ];
+    fixtures = [ "platform/fpgatool/assets/tiny_e_book.txt" ];
   };
   physical = {
     tests = [

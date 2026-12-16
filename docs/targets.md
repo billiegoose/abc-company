@@ -38,7 +38,7 @@ The registry check compares the local evaluation with the offline Git-backed fla
 | `tests/regression-suite/pypeline-parity-registers-vivado` | Private Vivado | [Passed (recorded artifact)](../nix/targets/tests/regression-suite/pypeline-parity-registers-vivado/qualification.yaml) |
 | `tests/uart-text-capture` | HDL simulation | Not applicable |
 
-The December 12, 2026 records cover 23 passed physical checklist items across the 20 board targets. Each identifies its original source commit, Nix input fingerprint, bitstream SHA-256, date and observations. They do **not** qualify arbitrary rebuilds or HEAD. Software qualification is a separate exact-input operation; see [qualification](../tools/fpgatool/docs/qualification.md). The UART capture check compares stimulated and blank 1920×1080 frames, not exact text; no board image is produced.
+The December 12, 2026 records cover 23 passed physical checklist items across the 20 board targets. Each identifies its original source commit, Nix input fingerprint, bitstream SHA-256, date and observations. They do **not** qualify arbitrary rebuilds or HEAD. Software qualification is a separate exact-input operation; see [qualification](../platform/fpgatool/docs/qualification.md). The UART capture check compares stimulated and blank 1920×1080 frames, not exact text; no board image is produced.
 
 ## Compatibility aliases
 
@@ -58,6 +58,6 @@ The December 11 migration baseline contained 22 registrations; retiring `fpgatoo
 
 ## Development and research
 
-Use [explicit Nix development modules](../tools/fpgatool/docs/nix-development-recipes.md) for unregistered sources, and [individual flake stages](../tools/fpgatool/docs/nix-developer.md) for tracked edits and cached development. The retained entrant BRAM experiment uses the same staged graph. Independent additive checkpoint research and the separately pinned Asgard environment do not supply alternative named-target dispatch.
+Use [explicit Nix development modules](../platform/fpgatool/docs/nix-development-recipes.md) for unregistered sources, and [individual flake stages](../platform/fpgatool/docs/nix-developer.md) for tracked edits and cached development. The retained entrant BRAM experiment uses the same staged graph. Independent additive checkpoint research and the separately pinned Asgard environment do not supply alternative named-target dispatch.
 
-Build outputs and execution receipts are disposable caches, not permanent qualification archives. See [storage policy](../tools/fpgatool/docs/storage-retention.md).
+Build outputs and execution receipts are disposable caches, not permanent qualification archives. See [storage policy](../platform/fpgatool/docs/storage-retention.md).

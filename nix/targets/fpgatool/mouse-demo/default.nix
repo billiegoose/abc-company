@@ -14,7 +14,7 @@
     clocks.board = 100.0;
   };
   design = {
-    entry = "tools/fpgatool/examples/mouse_demo.py";
+    entry = "platform/fpgatool/examples/mouse_demo.py";
     inputs = import ./_inputs.nix;
   };
   qualification = {

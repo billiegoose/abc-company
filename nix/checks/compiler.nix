@@ -9,7 +9,7 @@ in pkgs.runCommand "pipelinec-compatibility-check" {
   export PYPELINEC_CACHE_DIR="$TMPDIR/pipelinec-cache"
   mkdir -p "$PYPELINEC_CACHE_DIR"
   export PYPELINE_SIM_SOFT_OPS=none
-  cd ${source}/tools/fpgatool
+  cd ${source}/platform/fpgatool
   # Run existing compiler regressions and treat optional skips as failures.
   pipelinec-python - <<'PY'
   import sys

@@ -4,7 +4,7 @@
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {
-    entry = "tools/fpgatool/examples/blink.py";
+    entry = "platform/fpgatool/examples/blink.py";
     inputs = import ./_inputs.nix;
   };
   implementation = {

@@ -56,7 +56,7 @@ persistence check must prevent the configuration-flash image from enabling QE
 before the register readback; it was not part of the two-case test below.
 Restore the agreed board state after qualification. A reviewed
 external register path is provided by `Bridge.set_quad_enabled` in
-`tools/fpgatool/flash_write_transport.py`, using the pinned SOJ v2 bridge.
+`platform/fpgatool/flash_write_transport.py`, using the pinned SOJ v2 bridge.
 It verifies JEDEC `010215`, preserves every other SR/CR bit, checks WEL and
 exact register readback, and retains the broker interlock on uncertain
 completion. Its caller must hold a board lease and explicit register-write
@@ -71,7 +71,7 @@ the generated static source closure. Regenerate or check that list with the
 shared tool:
 
 ```sh
-python3 tools/fpgatool/generate_inputs.py nix/machines/anana-core/default.nix \
+python3 platform/fpgatool/generate_inputs.py nix/machines/anana-core/default.nix \
   --external pypeline --external fractions --external os --external re --external pathlib
 ```
 
@@ -119,7 +119,7 @@ Project code and tests live here:
 Run the project checks through the pinned shared runner:
 
 ```sh
-(cd tools/fpgatool && ./test.sh -v test_anana_core test_file_reader)
+(cd platform/fpgatool && ./test.sh -v test_anana_core test_file_reader)
 ```
 
 ## Implementation evidence — 2026-12-13
@@ -141,7 +141,7 @@ Pack derivation: `hppjzy6zl4hpgmhwny2w7v9gz2lrdlcx-fpga-anana-core-bitstream.drv
 - Bitstream: 2,192,113 bytes; SHA-256
   `e7d64390931880ef576c5aedcb93ff5fc01aa737e86c42a5fb73d3eec3cc3df2`.
 - Local output cache:
-  `tools/fpgatool/build/nix-developer/e01a1dae332e4f30ac37851d7f3e76cf/7jjri5m6q5dl37g9fhjdadbsczasin80-fpga-anana-core-bitstream/`.
+  `platform/fpgatool/build/nix-developer/e01a1dae332e4f30ac37851d7f3e76cf/7jjri5m6q5dl37g9fhjdadbsczasin80-fpga-anana-core-bitstream/`.
   Its `acceptance.json`, `bitstream-identity.json` and stage manifest bind the
   evidence to the exact artifact. These reproducible outputs are disposable
   caches under the workspace storage policy.
@@ -171,7 +171,7 @@ Every array read contained 4,194,304 bytes with SHA-256
 `49cd54b150840658c5b77c750f1584be8f3fec177726c135151d61fdf2bdc05b`.
 The original array backups, exact stimulus script, register and configuration
 transcripts, observations and photographs are retained locally under
-`tools/fpgatool/build/physical-qualification/basys3/anana_core_20261214_0339/`.
+`platform/fpgatool/build/physical-qualification/basys3/anana_core_20261214_0339/`.
 Preserve the original flash recovery data according to the storage policy.
 
 The evidence establishes these two visible fault-policy cases and unchanged
