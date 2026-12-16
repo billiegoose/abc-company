@@ -64,3 +64,5 @@ Read the [target module guide](../../platform/fpgatool/docs/nix-target-modules.m
 ## Records
 
 The [phase-one audit](repository-migration-phase-one.md), [hardware relocation](repository-migration-phase-two.md), [Raster layout record](../engineering/raster-source-layout-2026-12-16.md), and [font organization](font-project-organization.md) preserve individual migration decisions. See [engineering records](../engineering/) and [historical migration evidence](../migrations/) for recorded artifact identities and observations. Do not rewrite historical paths or promote an old physical result to current HEAD.
+
+The [final migration closeout](repository-migration-closeout.md) records the refreshed dependency audit, cache isolation and regression results, including outstanding failures.
