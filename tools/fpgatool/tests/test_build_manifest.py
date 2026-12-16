@@ -131,6 +131,9 @@ class ManifestTests(unittest.TestCase):
                 (root/name).mkdir(parents=True)
             for name in ('nix/schemas/target.nix', 'nix/lib/targets.nix', 'flake.lock', 'nix/boards.nix', 'nix/schemas/board.nix', 'nix/lib/boards.nix', 'nix/hardware/basys3/board.nix', 'tools/fpgatool/nix_targets.py'):
                 (root/name).write_text('fixture\n')
+            contracts = root/'platform/fpga_contracts'
+            contracts.mkdir(parents=True)
+            (contracts/'nix_boards.py').write_text('fixture\n')
             source = tool/'examples/main.py'
             source.write_text('x = 1\n')
             recipe_path = tool/'target.nix'
