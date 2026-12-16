@@ -623,27 +623,8 @@ def cmd_doctor(args: argparse.Namespace) -> None:
 
 
 def cmd_test(args: argparse.Namespace) -> None:
-    """Run the selected workspace project's complete regression suites."""
-    project = getattr(args, 'project', None) or 'fpgatool'
-    if project == 'asgard':
-        root = ROOT.parent.parent / 'projects/asgard'
-        run([require_tool('uv'), 'run', '--frozen', '--project', str(root),
-             'python', '-m', 'pytest', '-n', '4', '--dist', 'loadfile'], cwd=root)
-        return
-    if project == 'raster-engine':
-        root = ROOT.parent.parent / 'projects/raster-engine'
-        run([require_tool('python3'), str(root / 'scripts/test.py')], cwd=root)
-        return
-    if project in ('font', 'anana-regular'):
-        root = ROOT.parent.parent / 'projects/font'
-        python = root / '.venv/bin/python'
-        if not python.is_file():
-            raise FPGAToolError('run the workspace ./setup font first')
-        run([str(python), '-m', 'unittest', 'discover', '-s', 'tests', '-v'], cwd=root)
-        return
-    run([str(ROOT / "test.sh")], cwd=ROOT)
-    node = require_tool("node")
-    run([node, "--test", str(ROOT / "tools" / "filesystem-visualizer" / "filesystem.test.mjs")], cwd=ROOT)
+    from workspace_tests import dispatch
+    dispatch(args, root=ROOT, run=run, require_tool=require_tool, error=FPGAToolError)
 
 
 def cmd_shell(args: argparse.Namespace) -> None:

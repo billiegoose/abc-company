@@ -1,7 +1,7 @@
 # Logical placement intent only; no claim that a backend implements it.
 { lib, member }:
 let
-  t = import ./hardware-types.nix { inherit lib; };
+  t = import ./primitives.nix { inherit lib; };
   inherit (t) types required defaulted fields list name positive text;
   point = fields { x = types.int; y = types.int; };
   coordinate = fields { coordinateSystem = name; maxWidth = positive; maxHeight = positive; };
