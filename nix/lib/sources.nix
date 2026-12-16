@@ -42,10 +42,15 @@ let
     files = boardDesignFiles root recipe;
   };
   blinkRecipe = import ../targets/examples/blink;
-  manifests = (import ./source-files.nix) // { blink = boardDesignFiles ../.. blinkRecipe; };
+  rasterRecipe = import ../targets/raster-engine/runtime;
+  manifests = {
+    blink = boardDesignFiles ../.. blinkRecipe;
+    raster = boardDesignFiles ../.. rasterRecipe;
+    compilerTests = import ../checks/compiler-inputs.nix;
+  };
 in {
   inherit select manifests boardDesign boardDesignFiles;
   blink = root: boardDesign root blinkRecipe;
-  raster = root: select { inherit root; files = manifests.raster; };
+  raster = root: boardDesign root rasterRecipe;
   compilerTests = root: select { inherit root; files = manifests.compilerTests; };
 }

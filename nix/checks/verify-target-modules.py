@@ -144,6 +144,16 @@ class TargetModules(unittest.TestCase):
             "generated_entry": "raster-engine-source/raster_rounded.py",
         })
         self.assertNotIn("entry", raw["design"])
+        inputs = raw["design"]["inputs"]
+        self.assertEqual(len(inputs), len(set(inputs)))
+        self.assertIn(raw["design"]["prepare"]["script"], inputs)
+        self.assertIn("projects/font/exports/Anana-Regular-v2.bin", inputs)
+        self.assertIn("projects/raster-engine/scene-font-metrics.json", inputs)
+        self.assertNotIn("tools/fpgatool/boards/basys3/pins.xdc", inputs)
+        for relative in inputs:
+            path = WORKSPACE / relative
+            self.assertTrue(path.is_file() and path.resolve() == path, relative)
+            self.assertTrue(relative.startswith(("projects/raster-engine/", "projects/font/exports/", "projects/anana-i/anana_i/", "tools/fpgatool/examples/")), relative)
         impl = raw["implementation"]
         self.assertEqual(impl["route"], {"seed": 4})
         self.assertEqual(impl["synthesis"], "explicit-registers")

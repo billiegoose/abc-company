@@ -1,6 +1,6 @@
 { pkgs, packages, toolchain, system, recipe }:
 let
-  source = (import ../lib/sources.nix { inherit (pkgs) lib; }).raster ../..;
+  source = (import ../lib/sources.nix { inherit (pkgs) lib; }).boardDesign ../.. recipe;
   entry = "tools/fpgatool/build/${builtins.dirOf recipe.design.prepare.generated_entry}/runtime/${builtins.baseNameOf recipe.design.prepare.generated_entry}";
   prepared = pkgs.runCommand "fpga-raster-runtime-prepare" {
     nativeBuildInputs = [ pkgs.python312 ];

@@ -7,19 +7,7 @@
   board = "basys3";
   backend = "fpgatool-openxc7";
   design = {
-    inputs = [
-      "projects/raster-engine/firmware"
-      "projects/raster-engine/scene-font-metrics.json"
-      "projects/raster-engine/fpga"
-      "projects/raster-engine/fpga/staging.py"
-      "projects/font/exports/Anana-Regular-v2.bin"
-      "projects/raster-engine/anana_font_data.py"
-      "projects/raster-engine/anana_unicode_data.py"
-      "projects/raster-engine/binary_text.py"
-      "projects/raster-engine/engine.py"
-      "projects/raster-engine/python_backend.py"
-      "tools/fpgatool/examples"
-    ];
+    inputs = import ./_inputs.nix;
     prepare = {
       script = "projects/raster-engine/fpga/staging.py";
       generated_entry = "raster-engine-source/raster_rounded.py";
