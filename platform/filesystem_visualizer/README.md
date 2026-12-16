@@ -60,7 +60,7 @@ Accepted images:
 The grid contains 30 64 KiB erasable sectors. Sectors 00–01 at
 `0x220000..0x23ffff` preserve legacy assets; sector 02 at `0x240000` holds the
 index; sectors 03–29 at `0x250000..0x3fffff` hold newly allocated blobs. These
-addresses match `nix/hardware/basys3/board.nix`. Index references may point to either blob
+addresses match `hardware/boards/basys3/board.nix`. Index references may point to either blob
 region, but cannot overlap or cross the index sector.
 Each blob appears in every sector it touches, with the bytes and
 percentage belonging to that sector. Empty files appear at their recorded

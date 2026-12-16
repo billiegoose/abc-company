@@ -464,7 +464,7 @@ With the generic flash API now in place, the next flash-specific goal is dual/qu
 ## Boundaries
 
 - `fpgatool.py`: host orchestration only; Python standard library.
-- `../../nix/hardware/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
+- `../../hardware/boards/basys3/board.nix`: authoritative typed board/backend/programmer facts; the host CLI evaluates the pinned Nix module locally and read-only.
 - `toolchain/flake.nix`: reproducible synthesis dependencies.
 - `../../nix/packages/`: authoritative staged implementation graph; the host adapters execute and verify its artifacts.
 - `openFPGALoader`: native host programmer; never runs in the container.

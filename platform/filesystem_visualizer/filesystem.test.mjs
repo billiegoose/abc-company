@@ -27,7 +27,7 @@ test('browser fixture matches the actual Python host writer', () => {
 });
 test('index location matches the board profile and preserves the two legacy sectors', () => {
   const result = spawnSync('python3', ['-B', '-c',
-    "import sys,json; sys.path.insert(0, sys.argv[1]); import fpgatool; print(json.dumps(fpgatool.board_config('basys3')['flash']))",
+    "import sys,json; from pathlib import Path; root=Path(sys.argv[1]); sys.path.insert(0,str(root/'platform')); from fpga_contracts.configuration import board_config; print(json.dumps(board_config(root,'basys3')['flash']))",
     fileURLToPath(new URL('../..', import.meta.url))], {encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr);
   const flash = JSON.parse(result.stdout);
