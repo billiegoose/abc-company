@@ -732,6 +732,10 @@ def parser() -> argparse.ArgumentParser:
     describe = command('describe', 'Show a named recipe and its build settings as JSON.')
     describe.add_argument('source', metavar='TARGET', help='recipe ID or alias')
 
+    from netlist_analysis import configure_parser as configure_analysis
+    configure_analysis(command('analyze', 'Rank structural timing risks in an existing mapped FPGA netlist.',
+                               epilog='Advisory only; no synthesis, routing or hardware access.'))
+
     hardware = 'Requires a headless lab broker lease (see fpga lease --help).'
     run_parser = command('run', 'Build a source and load it into volatile FPGA RAM.', epilog=hardware)
     run_parser.add_argument('source', metavar='SOURCE', help='design source (e.g. examples/blink.py)')
@@ -811,6 +815,9 @@ def parser() -> argparse.ArgumentParser:
 
 def validate_command(args: argparse.Namespace, p: argparse.ArgumentParser) -> None:
     """Validate dependencies between options before discovery or execution."""
+    if args.command == 'analyze':
+        from netlist_analysis import validate_options
+        validate_options(args, p)
     if args.command == 'lease' and args.action == 'checkout':
         if args.shell and (args.thread_id is not None or args.display_name is not None):
             p.error('--shell cannot be combined with agent identity options')
@@ -882,6 +889,12 @@ def main() -> int:
     if args.command == 'build' and args.source and args.source.startswith('.#'):
         from nix_developer import run_cli
         return run_cli(args, args.source)
+    if args.command == 'analyze':
+        from netlist_analysis import run_cli
+        try:
+            return run_cli(args)
+        except KeyboardInterrupt:
+            return 130
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])

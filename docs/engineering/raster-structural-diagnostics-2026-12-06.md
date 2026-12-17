@@ -8,7 +8,8 @@ Analyzed main at `44060da` using the separate research analyzer at `6ff8b4254572
 
 - Netlist SHA-256: `e0213f3c36422e3677907bbc0decbe47f2d17dd9c737630522c6513fa79f1e8d`.
 - Timing report SHA-256: `2de3270ce0b9091d330f2b6c296b1567e9a275d2ba3ba53dca44b7bf8992eb3d`.
-- Reproduce with `python3 /path/to/research/tools/fpgatool/netlist_analysis.py /path/to/attempt/pipelinec/top/top.json --text --limit 15`; use `netlist_corpus.evaluate` to correlate with the sibling `timing.json` only after computing structural rankings.
+- Current workspace equivalent: `./fpga analyze /path/to/attempt/pipelinec/top/top.json --text --limit 15` (integrated December 17). See [structural analyzer guide](../../platform/fpgatool/docs/netlist-structural-analysis.md).
+- Original reproduction: `python3 /path/to/research/tools/fpgatool/netlist_analysis.py /path/to/attempt/pipelinec/top/top.json --text --limit 15`; use `netlist_corpus.evaluate` to correlate with the sibling `timing.json` only after computing structural rankings.
 - Analysis and ranking summary: 6.973 seconds, excluding subsequent hashing and timing correlation. 19,415 endpoint pins, zero reported undriven bits; analysis completed without rejecting unsupported primitives or combinational cycles. Renderer: 18,649 endpoint pins / 7,566 distinct endpoint nets. Pixel: 511 endpoint pins / 305 distinct nets. The remaining endpoints include JTAG and external outputs.
 - All 20 tests matching `test_netlist_*.py` passed in the research checkout (including existing compression tests).
 

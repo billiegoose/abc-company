@@ -46,7 +46,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_root_lists_all_commands_without_command_options(self):
         help_text = self.help()
-        for name in ('test', 'build', 'sim', 'targets', 'describe', 'run', 'load',
+        for name in ('test', 'build', 'sim', 'targets', 'describe', 'analyze', 'run', 'load',
                      'program', 'program-data', 'program-file', 'qualify',
                      'qualify-physical', 'qualify-observe', 'lease', 'capture', 'storage', 'doctor', 'shell'):
             with self.subTest(command=name):
@@ -80,6 +80,20 @@ class CommandLineTests(unittest.TestCase):
             self.assertNotIn('--peak-bytes', self.help('storage', 'plan'))
             self.assertIn('--pressure', self.help('storage', 'plan'))
             self.assertNotIn('--pressure', self.help('storage', 'guest'))
+
+    def test_analysis_options_and_dispatch(self):
+        import netlist_analysis
+        with patch('nix_targets.discover', side_effect=AssertionError('analysis discovered recipes')),              patch('generate_inputs.prepare_build_inputs', side_effect=AssertionError('analysis prepared inputs')):
+            self.assertIn('NETLIST', self.help('analyze'))
+            for argv in (('analyze',), ('analyze', 'netlist.json', '--limit', '0'),
+                         ('analyze', 'netlist.json', '--limit', '-1'),
+                         ('analyze', 'netlist.json', '--text', '--all-endpoints'),
+                         ('analyze', 'netlist.json', '--target', 'blink')):
+                self.rejected(*argv)
+            with patch.object(sys, 'argv', ['fpga', 'analyze', 'netlist.json', '--module', 'component', '--limit', '3']),                  patch.object(netlist_analysis, 'run_cli', return_value=1) as analyze,                  patch.object(fpgatool, 'operator_command', side_effect=AssertionError('analysis touched hardware')):
+                self.assertEqual(fpgatool.main(), 1)
+                args = analyze.call_args.args[0]
+                self.assertEqual((args.netlist, args.module, args.limit), (Path('netlist.json'), 'component', 3))
 
     def test_required_inputs_and_unrelated_flags_are_rejected(self):
         for argv in (

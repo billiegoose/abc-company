@@ -37,6 +37,19 @@ SOURCE` and `fpga build --target ID` invocations retain their old semantics.
 See [interactive Nix development](docs/nix-developer.md) for bounds, examples,
 logs, recovery and the qualification boundary.
 
+## Pre-placement structural diagnostics
+
+```sh
+./fpga build .#packages.x86_64-linux.examples--blink--map
+./fpga analyze /path/to/exported/netlist.json --text --limit 10
+```
+
+`analyze` reads existing mapped XC7 JSON, ranks logic depth, cone size and
+fanout risks by clock domain, and defaults to machine-readable JSON. It is
+advisory, not static timing analysis or qualification. It never invokes the
+compiler, router or lab broker. See [structural analysis and retrospective
+results](docs/netlist-structural-analysis.md).
+
 ## Quick start
 
 From the `abc-company` repository root:
