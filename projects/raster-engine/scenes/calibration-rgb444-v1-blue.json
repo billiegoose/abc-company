@@ -1,0 +1,310 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "font": "Anana-Regular-v2.bin",
+  "layers": [
+    {
+      "id": "background",
+      "name": "Neutral surround",
+      "color": "#777777"
+    },
+    {
+      "id": "layer-1",
+      "name": "top-left",
+      "color": "#ffffff"
+    },
+    {
+      "id": "layer-2",
+      "name": "Registration",
+      "color": "#000000"
+    },
+    {
+      "id": "layer-3",
+      "name": "blue-01",
+      "color": "#000011"
+    },
+    {
+      "id": "layer-4",
+      "name": "blue-02",
+      "color": "#000022"
+    },
+    {
+      "id": "layer-5",
+      "name": "blue-03",
+      "color": "#000033"
+    },
+    {
+      "id": "layer-6",
+      "name": "blue-04",
+      "color": "#000044"
+    },
+    {
+      "id": "layer-7",
+      "name": "blue-05",
+      "color": "#000055"
+    },
+    {
+      "id": "layer-8",
+      "name": "blue-06",
+      "color": "#000066"
+    },
+    {
+      "id": "layer-9",
+      "name": "blue-07",
+      "color": "#000077"
+    },
+    {
+      "id": "layer-10",
+      "name": "blue-08",
+      "color": "#000088"
+    },
+    {
+      "id": "layer-11",
+      "name": "blue-09",
+      "color": "#000099"
+    },
+    {
+      "id": "layer-12",
+      "name": "blue-10",
+      "color": "#0000aa"
+    },
+    {
+      "id": "layer-13",
+      "name": "blue-11",
+      "color": "#0000bb"
+    },
+    {
+      "id": "layer-14",
+      "name": "blue-12",
+      "color": "#0000cc"
+    },
+    {
+      "id": "layer-15",
+      "name": "blue-13",
+      "color": "#0000dd"
+    },
+    {
+      "id": "layer-16",
+      "name": "blue-14",
+      "color": "#0000ee"
+    },
+    {
+      "id": "layer-17",
+      "name": "blue-15",
+      "color": "#0000ff"
+    }
+  ],
+  "shapes": [
+    {
+      "id": 1,
+      "x": 48,
+      "y": 48,
+      "w": 96,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 2,
+      "x": 1824,
+      "y": 48,
+      "w": 48,
+      "h": 96,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 3,
+      "x": 48,
+      "y": 960,
+      "w": 48,
+      "h": 72,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 4,
+      "x": 1800,
+      "y": 984,
+      "w": 72,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 5,
+      "x": 852,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 6,
+      "x": 932,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 7,
+      "x": 1012,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-2"
+    },
+    {
+      "id": 8,
+      "x": 120,
+      "y": 140,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-2"
+    },
+    {
+      "id": 9,
+      "x": 540,
+      "y": 140,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-3"
+    },
+    {
+      "id": 10,
+      "x": 960,
+      "y": 140,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-4"
+    },
+    {
+      "id": 11,
+      "x": 1380,
+      "y": 140,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-5"
+    },
+    {
+      "id": 12,
+      "x": 120,
+      "y": 340,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-6"
+    },
+    {
+      "id": 13,
+      "x": 540,
+      "y": 340,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-7"
+    },
+    {
+      "id": 14,
+      "x": 960,
+      "y": 340,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-8"
+    },
+    {
+      "id": 15,
+      "x": 1380,
+      "y": 340,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-9"
+    },
+    {
+      "id": 16,
+      "x": 120,
+      "y": 540,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-10"
+    },
+    {
+      "id": 17,
+      "x": 540,
+      "y": 540,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-11"
+    },
+    {
+      "id": 18,
+      "x": 960,
+      "y": 540,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-12"
+    },
+    {
+      "id": 19,
+      "x": 1380,
+      "y": 540,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-13"
+    },
+    {
+      "id": 20,
+      "x": 120,
+      "y": 740,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-14"
+    },
+    {
+      "id": 21,
+      "x": 540,
+      "y": 740,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-15"
+    },
+    {
+      "id": 22,
+      "x": 960,
+      "y": 740,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-16"
+    },
+    {
+      "id": 23,
+      "x": 1380,
+      "y": 740,
+      "w": 360,
+      "h": 176,
+      "radius": 0,
+      "layerId": "layer-17"
+    }
+  ],
+  "texts": [],
+  "textBuffers": {},
+  "paletteEvents": [],
+  "objectFolders": []
+}

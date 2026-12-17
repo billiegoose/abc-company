@@ -2,7 +2,7 @@
 
 An experimental framebuffer-free graphics engine supporting **1280 × 720 (720p)** and **1920 × 1080 (1080p)** scenes, built with Bun, JavaScript, HTML and Canvas.
 
-The production Basys 3 upload path uses RDC2 (Rounded Demand-driven Composition, version 2), at 1920 × 1080 and 60 Hz. Other canvas resolutions remain available for editing and software simulation. See [FPGA upload and admission requirements](fpga/README.md).
+The production Basys 3 upload path uses RDC2 (Rounded Demand-driven Composition, version 2), at 1920 × 1080 and 60 Hz. Other canvas resolutions remain available for editing and software simulation. See [FPGA upload and admission requirements](fpga/README.md). The [RGB444 capture calibration fixtures](testdata/rgb444-calibration/README.md) provide editable digital stimuli, reference images and sampling coordinates.
 
 ## Run
 

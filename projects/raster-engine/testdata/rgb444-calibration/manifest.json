@@ -1,0 +1,4779 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "refresh_hz": 60,
+  "coordinate_convention": "x,y,width,height; top-left origin; half-open bounds",
+  "quantization": "RGB8 high nibble; reference RGB8 = RGB444 nibble * 17",
+  "background_rgb444": [
+    7,
+    7,
+    7
+  ],
+  "pages": [
+    {
+      "id": "calibration-rgb444-v1-red",
+      "index": 1,
+      "role": "fit",
+      "scene": "scenes/calibration-rgb444-v1-red.json",
+      "reference": "calibration-rgb444-v1-red.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "red-00",
+          "role": "fit",
+          "rect": [
+            120,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "red-01",
+          "role": "fit",
+          "rect": [
+            540,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            17,
+            0,
+            0
+          ],
+          "rgb444": [
+            1,
+            0,
+            0
+          ],
+          "rgb444_hex": "100",
+          "reference_rgb8": [
+            17,
+            0,
+            0
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "red-02",
+          "role": "fit",
+          "rect": [
+            960,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            34,
+            0,
+            0
+          ],
+          "rgb444": [
+            2,
+            0,
+            0
+          ],
+          "rgb444_hex": "200",
+          "reference_rgb8": [
+            34,
+            0,
+            0
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "red-03",
+          "role": "fit",
+          "rect": [
+            1380,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            51,
+            0,
+            0
+          ],
+          "rgb444": [
+            3,
+            0,
+            0
+          ],
+          "rgb444_hex": "300",
+          "reference_rgb8": [
+            51,
+            0,
+            0
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "red-04",
+          "role": "fit",
+          "rect": [
+            120,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            68,
+            0,
+            0
+          ],
+          "rgb444": [
+            4,
+            0,
+            0
+          ],
+          "rgb444_hex": "400",
+          "reference_rgb8": [
+            68,
+            0,
+            0
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "red-05",
+          "role": "fit",
+          "rect": [
+            540,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            85,
+            0,
+            0
+          ],
+          "rgb444": [
+            5,
+            0,
+            0
+          ],
+          "rgb444_hex": "500",
+          "reference_rgb8": [
+            85,
+            0,
+            0
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "red-06",
+          "role": "fit",
+          "rect": [
+            960,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            102,
+            0,
+            0
+          ],
+          "rgb444": [
+            6,
+            0,
+            0
+          ],
+          "rgb444_hex": "600",
+          "reference_rgb8": [
+            102,
+            0,
+            0
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "red-07",
+          "role": "fit",
+          "rect": [
+            1380,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            119,
+            0,
+            0
+          ],
+          "rgb444": [
+            7,
+            0,
+            0
+          ],
+          "rgb444_hex": "700",
+          "reference_rgb8": [
+            119,
+            0,
+            0
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "red-08",
+          "role": "fit",
+          "rect": [
+            120,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            136,
+            0,
+            0
+          ],
+          "rgb444": [
+            8,
+            0,
+            0
+          ],
+          "rgb444_hex": "800",
+          "reference_rgb8": [
+            136,
+            0,
+            0
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "red-09",
+          "role": "fit",
+          "rect": [
+            540,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            153,
+            0,
+            0
+          ],
+          "rgb444": [
+            9,
+            0,
+            0
+          ],
+          "rgb444_hex": "900",
+          "reference_rgb8": [
+            153,
+            0,
+            0
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "red-10",
+          "role": "fit",
+          "rect": [
+            960,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            170,
+            0,
+            0
+          ],
+          "rgb444": [
+            10,
+            0,
+            0
+          ],
+          "rgb444_hex": "a00",
+          "reference_rgb8": [
+            170,
+            0,
+            0
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "red-11",
+          "role": "fit",
+          "rect": [
+            1380,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            187,
+            0,
+            0
+          ],
+          "rgb444": [
+            11,
+            0,
+            0
+          ],
+          "rgb444_hex": "b00",
+          "reference_rgb8": [
+            187,
+            0,
+            0
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "red-12",
+          "role": "fit",
+          "rect": [
+            120,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            204,
+            0,
+            0
+          ],
+          "rgb444": [
+            12,
+            0,
+            0
+          ],
+          "rgb444_hex": "c00",
+          "reference_rgb8": [
+            204,
+            0,
+            0
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "red-13",
+          "role": "fit",
+          "rect": [
+            540,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            221,
+            0,
+            0
+          ],
+          "rgb444": [
+            13,
+            0,
+            0
+          ],
+          "rgb444_hex": "d00",
+          "reference_rgb8": [
+            221,
+            0,
+            0
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "red-14",
+          "role": "fit",
+          "rect": [
+            960,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            238,
+            0,
+            0
+          ],
+          "rgb444": [
+            14,
+            0,
+            0
+          ],
+          "rgb444_hex": "e00",
+          "reference_rgb8": [
+            238,
+            0,
+            0
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "red-15",
+          "role": "fit",
+          "rect": [
+            1380,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            255,
+            0,
+            0
+          ],
+          "rgb444": [
+            15,
+            0,
+            0
+          ],
+          "rgb444_hex": "f00",
+          "reference_rgb8": [
+            255,
+            0,
+            0
+          ],
+          "shape_id": 23
+        }
+      ],
+      "scene_sha256": "5a6536eb63b34249f0ee9a30d94fd6ccc3a637043b2d2f1ce43505e961689fa3",
+      "reference_sha256": "690fffbdad0e992b529e0c65f77e9e2fd4fee1e5d476c6f5fbcf738d1d155380"
+    },
+    {
+      "id": "calibration-rgb444-v1-green",
+      "index": 2,
+      "role": "fit",
+      "scene": "scenes/calibration-rgb444-v1-green.json",
+      "reference": "calibration-rgb444-v1-green.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "green-00",
+          "role": "fit",
+          "rect": [
+            120,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "green-01",
+          "role": "fit",
+          "rect": [
+            540,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            17,
+            0
+          ],
+          "rgb444": [
+            0,
+            1,
+            0
+          ],
+          "rgb444_hex": "010",
+          "reference_rgb8": [
+            0,
+            17,
+            0
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "green-02",
+          "role": "fit",
+          "rect": [
+            960,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            34,
+            0
+          ],
+          "rgb444": [
+            0,
+            2,
+            0
+          ],
+          "rgb444_hex": "020",
+          "reference_rgb8": [
+            0,
+            34,
+            0
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "green-03",
+          "role": "fit",
+          "rect": [
+            1380,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            51,
+            0
+          ],
+          "rgb444": [
+            0,
+            3,
+            0
+          ],
+          "rgb444_hex": "030",
+          "reference_rgb8": [
+            0,
+            51,
+            0
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "green-04",
+          "role": "fit",
+          "rect": [
+            120,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            68,
+            0
+          ],
+          "rgb444": [
+            0,
+            4,
+            0
+          ],
+          "rgb444_hex": "040",
+          "reference_rgb8": [
+            0,
+            68,
+            0
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "green-05",
+          "role": "fit",
+          "rect": [
+            540,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            85,
+            0
+          ],
+          "rgb444": [
+            0,
+            5,
+            0
+          ],
+          "rgb444_hex": "050",
+          "reference_rgb8": [
+            0,
+            85,
+            0
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "green-06",
+          "role": "fit",
+          "rect": [
+            960,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            102,
+            0
+          ],
+          "rgb444": [
+            0,
+            6,
+            0
+          ],
+          "rgb444_hex": "060",
+          "reference_rgb8": [
+            0,
+            102,
+            0
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "green-07",
+          "role": "fit",
+          "rect": [
+            1380,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            119,
+            0
+          ],
+          "rgb444": [
+            0,
+            7,
+            0
+          ],
+          "rgb444_hex": "070",
+          "reference_rgb8": [
+            0,
+            119,
+            0
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "green-08",
+          "role": "fit",
+          "rect": [
+            120,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            136,
+            0
+          ],
+          "rgb444": [
+            0,
+            8,
+            0
+          ],
+          "rgb444_hex": "080",
+          "reference_rgb8": [
+            0,
+            136,
+            0
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "green-09",
+          "role": "fit",
+          "rect": [
+            540,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            153,
+            0
+          ],
+          "rgb444": [
+            0,
+            9,
+            0
+          ],
+          "rgb444_hex": "090",
+          "reference_rgb8": [
+            0,
+            153,
+            0
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "green-10",
+          "role": "fit",
+          "rect": [
+            960,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            170,
+            0
+          ],
+          "rgb444": [
+            0,
+            10,
+            0
+          ],
+          "rgb444_hex": "0a0",
+          "reference_rgb8": [
+            0,
+            170,
+            0
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "green-11",
+          "role": "fit",
+          "rect": [
+            1380,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            187,
+            0
+          ],
+          "rgb444": [
+            0,
+            11,
+            0
+          ],
+          "rgb444_hex": "0b0",
+          "reference_rgb8": [
+            0,
+            187,
+            0
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "green-12",
+          "role": "fit",
+          "rect": [
+            120,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            204,
+            0
+          ],
+          "rgb444": [
+            0,
+            12,
+            0
+          ],
+          "rgb444_hex": "0c0",
+          "reference_rgb8": [
+            0,
+            204,
+            0
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "green-13",
+          "role": "fit",
+          "rect": [
+            540,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            221,
+            0
+          ],
+          "rgb444": [
+            0,
+            13,
+            0
+          ],
+          "rgb444_hex": "0d0",
+          "reference_rgb8": [
+            0,
+            221,
+            0
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "green-14",
+          "role": "fit",
+          "rect": [
+            960,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            238,
+            0
+          ],
+          "rgb444": [
+            0,
+            14,
+            0
+          ],
+          "rgb444_hex": "0e0",
+          "reference_rgb8": [
+            0,
+            238,
+            0
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "green-15",
+          "role": "fit",
+          "rect": [
+            1380,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            255,
+            0
+          ],
+          "rgb444": [
+            0,
+            15,
+            0
+          ],
+          "rgb444_hex": "0f0",
+          "reference_rgb8": [
+            0,
+            255,
+            0
+          ],
+          "shape_id": 23
+        }
+      ],
+      "scene_sha256": "b4f14658a68a5935153df29e19628aa263a436052488e0340a51affa7f224e29",
+      "reference_sha256": "c0538200a75b01bd6a9af3ac12e5e5a1ad407be00b8aa2c1d8354e582050d19a"
+    },
+    {
+      "id": "calibration-rgb444-v1-blue",
+      "index": 3,
+      "role": "fit",
+      "scene": "scenes/calibration-rgb444-v1-blue.json",
+      "reference": "calibration-rgb444-v1-blue.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "blue-00",
+          "role": "fit",
+          "rect": [
+            120,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "blue-01",
+          "role": "fit",
+          "rect": [
+            540,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            17
+          ],
+          "rgb444": [
+            0,
+            0,
+            1
+          ],
+          "rgb444_hex": "001",
+          "reference_rgb8": [
+            0,
+            0,
+            17
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "blue-02",
+          "role": "fit",
+          "rect": [
+            960,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            34
+          ],
+          "rgb444": [
+            0,
+            0,
+            2
+          ],
+          "rgb444_hex": "002",
+          "reference_rgb8": [
+            0,
+            0,
+            34
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "blue-03",
+          "role": "fit",
+          "rect": [
+            1380,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            51
+          ],
+          "rgb444": [
+            0,
+            0,
+            3
+          ],
+          "rgb444_hex": "003",
+          "reference_rgb8": [
+            0,
+            0,
+            51
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "blue-04",
+          "role": "fit",
+          "rect": [
+            120,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            68
+          ],
+          "rgb444": [
+            0,
+            0,
+            4
+          ],
+          "rgb444_hex": "004",
+          "reference_rgb8": [
+            0,
+            0,
+            68
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "blue-05",
+          "role": "fit",
+          "rect": [
+            540,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            85
+          ],
+          "rgb444": [
+            0,
+            0,
+            5
+          ],
+          "rgb444_hex": "005",
+          "reference_rgb8": [
+            0,
+            0,
+            85
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "blue-06",
+          "role": "fit",
+          "rect": [
+            960,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            102
+          ],
+          "rgb444": [
+            0,
+            0,
+            6
+          ],
+          "rgb444_hex": "006",
+          "reference_rgb8": [
+            0,
+            0,
+            102
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "blue-07",
+          "role": "fit",
+          "rect": [
+            1380,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            119
+          ],
+          "rgb444": [
+            0,
+            0,
+            7
+          ],
+          "rgb444_hex": "007",
+          "reference_rgb8": [
+            0,
+            0,
+            119
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "blue-08",
+          "role": "fit",
+          "rect": [
+            120,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            136
+          ],
+          "rgb444": [
+            0,
+            0,
+            8
+          ],
+          "rgb444_hex": "008",
+          "reference_rgb8": [
+            0,
+            0,
+            136
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "blue-09",
+          "role": "fit",
+          "rect": [
+            540,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            153
+          ],
+          "rgb444": [
+            0,
+            0,
+            9
+          ],
+          "rgb444_hex": "009",
+          "reference_rgb8": [
+            0,
+            0,
+            153
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "blue-10",
+          "role": "fit",
+          "rect": [
+            960,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            170
+          ],
+          "rgb444": [
+            0,
+            0,
+            10
+          ],
+          "rgb444_hex": "00a",
+          "reference_rgb8": [
+            0,
+            0,
+            170
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "blue-11",
+          "role": "fit",
+          "rect": [
+            1380,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            187
+          ],
+          "rgb444": [
+            0,
+            0,
+            11
+          ],
+          "rgb444_hex": "00b",
+          "reference_rgb8": [
+            0,
+            0,
+            187
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "blue-12",
+          "role": "fit",
+          "rect": [
+            120,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            204
+          ],
+          "rgb444": [
+            0,
+            0,
+            12
+          ],
+          "rgb444_hex": "00c",
+          "reference_rgb8": [
+            0,
+            0,
+            204
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "blue-13",
+          "role": "fit",
+          "rect": [
+            540,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            221
+          ],
+          "rgb444": [
+            0,
+            0,
+            13
+          ],
+          "rgb444_hex": "00d",
+          "reference_rgb8": [
+            0,
+            0,
+            221
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "blue-14",
+          "role": "fit",
+          "rect": [
+            960,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            238
+          ],
+          "rgb444": [
+            0,
+            0,
+            14
+          ],
+          "rgb444_hex": "00e",
+          "reference_rgb8": [
+            0,
+            0,
+            238
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "blue-15",
+          "role": "fit",
+          "rect": [
+            1380,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            255
+          ],
+          "rgb444": [
+            0,
+            0,
+            15
+          ],
+          "rgb444_hex": "00f",
+          "reference_rgb8": [
+            0,
+            0,
+            255
+          ],
+          "shape_id": 23
+        }
+      ],
+      "scene_sha256": "e3dba3c17d278eb7f4bc300f21df1aab2a7287dc0bf9227ceb5f8f85a409e3f4",
+      "reference_sha256": "923d8f295d7b7e9389663afdc36619f517dcc3d789963691b049e025b0acfaab"
+    },
+    {
+      "id": "calibration-rgb444-v1-neutral",
+      "index": 4,
+      "role": "fit",
+      "scene": "scenes/calibration-rgb444-v1-neutral.json",
+      "reference": "calibration-rgb444-v1-neutral.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "neutral-00",
+          "role": "fit",
+          "rect": [
+            120,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "neutral-01",
+          "role": "fit",
+          "rect": [
+            540,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            17,
+            17,
+            17
+          ],
+          "rgb444": [
+            1,
+            1,
+            1
+          ],
+          "rgb444_hex": "111",
+          "reference_rgb8": [
+            17,
+            17,
+            17
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "neutral-02",
+          "role": "fit",
+          "rect": [
+            960,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            34,
+            34,
+            34
+          ],
+          "rgb444": [
+            2,
+            2,
+            2
+          ],
+          "rgb444_hex": "222",
+          "reference_rgb8": [
+            34,
+            34,
+            34
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "neutral-03",
+          "role": "fit",
+          "rect": [
+            1380,
+            140,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            51,
+            51,
+            51
+          ],
+          "rgb444": [
+            3,
+            3,
+            3
+          ],
+          "rgb444_hex": "333",
+          "reference_rgb8": [
+            51,
+            51,
+            51
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "neutral-04",
+          "role": "fit",
+          "rect": [
+            120,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            68,
+            68,
+            68
+          ],
+          "rgb444": [
+            4,
+            4,
+            4
+          ],
+          "rgb444_hex": "444",
+          "reference_rgb8": [
+            68,
+            68,
+            68
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "neutral-05",
+          "role": "fit",
+          "rect": [
+            540,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            85,
+            85,
+            85
+          ],
+          "rgb444": [
+            5,
+            5,
+            5
+          ],
+          "rgb444_hex": "555",
+          "reference_rgb8": [
+            85,
+            85,
+            85
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "neutral-06",
+          "role": "fit",
+          "rect": [
+            960,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            102,
+            102,
+            102
+          ],
+          "rgb444": [
+            6,
+            6,
+            6
+          ],
+          "rgb444_hex": "666",
+          "reference_rgb8": [
+            102,
+            102,
+            102
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "neutral-07",
+          "role": "fit",
+          "rect": [
+            1380,
+            340,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            119,
+            119,
+            119
+          ],
+          "rgb444": [
+            7,
+            7,
+            7
+          ],
+          "rgb444_hex": "777",
+          "reference_rgb8": [
+            119,
+            119,
+            119
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "neutral-08",
+          "role": "fit",
+          "rect": [
+            120,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            136,
+            136,
+            136
+          ],
+          "rgb444": [
+            8,
+            8,
+            8
+          ],
+          "rgb444_hex": "888",
+          "reference_rgb8": [
+            136,
+            136,
+            136
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "neutral-09",
+          "role": "fit",
+          "rect": [
+            540,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            153,
+            153,
+            153
+          ],
+          "rgb444": [
+            9,
+            9,
+            9
+          ],
+          "rgb444_hex": "999",
+          "reference_rgb8": [
+            153,
+            153,
+            153
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "neutral-10",
+          "role": "fit",
+          "rect": [
+            960,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            170,
+            170,
+            170
+          ],
+          "rgb444": [
+            10,
+            10,
+            10
+          ],
+          "rgb444_hex": "aaa",
+          "reference_rgb8": [
+            170,
+            170,
+            170
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "neutral-11",
+          "role": "fit",
+          "rect": [
+            1380,
+            540,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            187,
+            187,
+            187
+          ],
+          "rgb444": [
+            11,
+            11,
+            11
+          ],
+          "rgb444_hex": "bbb",
+          "reference_rgb8": [
+            187,
+            187,
+            187
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "neutral-12",
+          "role": "fit",
+          "rect": [
+            120,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            204,
+            204,
+            204
+          ],
+          "rgb444": [
+            12,
+            12,
+            12
+          ],
+          "rgb444_hex": "ccc",
+          "reference_rgb8": [
+            204,
+            204,
+            204
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "neutral-13",
+          "role": "fit",
+          "rect": [
+            540,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            221,
+            221,
+            221
+          ],
+          "rgb444": [
+            13,
+            13,
+            13
+          ],
+          "rgb444_hex": "ddd",
+          "reference_rgb8": [
+            221,
+            221,
+            221
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "neutral-14",
+          "role": "fit",
+          "rect": [
+            960,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            238,
+            238,
+            238
+          ],
+          "rgb444": [
+            14,
+            14,
+            14
+          ],
+          "rgb444_hex": "eee",
+          "reference_rgb8": [
+            238,
+            238,
+            238
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "neutral-15",
+          "role": "fit",
+          "rect": [
+            1380,
+            740,
+            360,
+            176
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            144
+          ],
+          "intended_rgb8": [
+            255,
+            255,
+            255
+          ],
+          "rgb444": [
+            15,
+            15,
+            15
+          ],
+          "rgb444_hex": "fff",
+          "reference_rgb8": [
+            255,
+            255,
+            255
+          ],
+          "shape_id": 23
+        }
+      ],
+      "scene_sha256": "4d89607e3aaef987e9f34eb6914113b3bb1e7c6a4a159fdaa7b26b4dff9d4261",
+      "reference_sha256": "1eef5c842186acde1b76d1df13ee0c3cc733061b0fb8dcdf573c9484135c68e3"
+    },
+    {
+      "id": "calibration-rgb444-v1-mixed",
+      "index": 5,
+      "role": "fit",
+      "scene": "scenes/calibration-rgb444-v1-mixed.json",
+      "reference": "calibration-rgb444-v1-mixed.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "yellow",
+          "role": "fit",
+          "rect": [
+            120,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            255,
+            0
+          ],
+          "rgb444": [
+            15,
+            15,
+            0
+          ],
+          "rgb444_hex": "ff0",
+          "reference_rgb8": [
+            255,
+            255,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "cyan",
+          "role": "fit",
+          "rect": [
+            540,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            0,
+            255,
+            255
+          ],
+          "rgb444": [
+            0,
+            15,
+            15
+          ],
+          "rgb444_hex": "0ff",
+          "reference_rgb8": [
+            0,
+            255,
+            255
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "magenta",
+          "role": "fit",
+          "rect": [
+            960,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            0,
+            255
+          ],
+          "rgb444": [
+            15,
+            0,
+            15
+          ],
+          "rgb444_hex": "f0f",
+          "reference_rgb8": [
+            255,
+            0,
+            255
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "amber-background",
+          "role": "fit",
+          "rect": [
+            1380,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            6,
+            2,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "amber-background-alt",
+          "role": "fit",
+          "rect": [
+            120,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            5,
+            1,
+            0
+          ],
+          "rgb444": [
+            0,
+            0,
+            0
+          ],
+          "rgb444_hex": "000",
+          "reference_rgb8": [
+            0,
+            0,
+            0
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "amber-dim",
+          "role": "fit",
+          "rect": [
+            540,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            91,
+            36,
+            0
+          ],
+          "rgb444": [
+            5,
+            2,
+            0
+          ],
+          "rgb444_hex": "520",
+          "reference_rgb8": [
+            85,
+            34,
+            0
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "amber-highlight",
+          "role": "fit",
+          "rect": [
+            960,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            221,
+            88,
+            0
+          ],
+          "rgb444": [
+            13,
+            5,
+            0
+          ],
+          "rgb444_hex": "d50",
+          "reference_rgb8": [
+            221,
+            85,
+            0
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "amber-bright",
+          "role": "fit",
+          "rect": [
+            1380,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            52,
+            0
+          ],
+          "rgb444": [
+            15,
+            3,
+            0
+          ],
+          "rgb444_hex": "f30",
+          "reference_rgb8": [
+            255,
+            51,
+            0
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "editor-blue",
+          "role": "fit",
+          "rect": [
+            120,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            146,
+            208,
+            225
+          ],
+          "rgb444": [
+            9,
+            13,
+            14
+          ],
+          "rgb444_hex": "9de",
+          "reference_rgb8": [
+            153,
+            221,
+            238
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "editor-background",
+          "role": "fit",
+          "rect": [
+            540,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            16,
+            24,
+            39
+          ],
+          "rgb444": [
+            1,
+            1,
+            2
+          ],
+          "rgb444_hex": "112",
+          "reference_rgb8": [
+            17,
+            17,
+            34
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "mixed-440",
+          "role": "fit",
+          "rect": [
+            960,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            68,
+            68,
+            0
+          ],
+          "rgb444": [
+            4,
+            4,
+            0
+          ],
+          "rgb444_hex": "440",
+          "reference_rgb8": [
+            68,
+            68,
+            0
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "mixed-404",
+          "role": "fit",
+          "rect": [
+            1380,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            68,
+            0,
+            68
+          ],
+          "rgb444": [
+            4,
+            0,
+            4
+          ],
+          "rgb444_hex": "404",
+          "reference_rgb8": [
+            68,
+            0,
+            68
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "mixed-044",
+          "role": "fit",
+          "rect": [
+            120,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            0,
+            68,
+            68
+          ],
+          "rgb444": [
+            0,
+            4,
+            4
+          ],
+          "rgb444_hex": "044",
+          "reference_rgb8": [
+            0,
+            68,
+            68
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "mixed-cc0",
+          "role": "fit",
+          "rect": [
+            540,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            204,
+            204,
+            0
+          ],
+          "rgb444": [
+            12,
+            12,
+            0
+          ],
+          "rgb444_hex": "cc0",
+          "reference_rgb8": [
+            204,
+            204,
+            0
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "mixed-c0c",
+          "role": "fit",
+          "rect": [
+            960,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            204,
+            0,
+            204
+          ],
+          "rgb444": [
+            12,
+            0,
+            12
+          ],
+          "rgb444_hex": "c0c",
+          "reference_rgb8": [
+            204,
+            0,
+            204
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "mixed-0cc",
+          "role": "fit",
+          "rect": [
+            1380,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            0,
+            204,
+            204
+          ],
+          "rgb444": [
+            0,
+            12,
+            12
+          ],
+          "rgb444_hex": "0cc",
+          "reference_rgb8": [
+            0,
+            204,
+            204
+          ],
+          "shape_id": 23
+        },
+        {
+          "id": "mixed-48c",
+          "role": "fit",
+          "rect": [
+            120,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            68,
+            136,
+            204
+          ],
+          "rgb444": [
+            4,
+            8,
+            12
+          ],
+          "rgb444_hex": "48c",
+          "reference_rgb8": [
+            68,
+            136,
+            204
+          ],
+          "shape_id": 24
+        },
+        {
+          "id": "mixed-c48",
+          "role": "fit",
+          "rect": [
+            540,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            204,
+            68,
+            136
+          ],
+          "rgb444": [
+            12,
+            4,
+            8
+          ],
+          "rgb444_hex": "c48",
+          "reference_rgb8": [
+            204,
+            68,
+            136
+          ],
+          "shape_id": 25
+        },
+        {
+          "id": "mixed-8c4",
+          "role": "fit",
+          "rect": [
+            960,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            136,
+            204,
+            68
+          ],
+          "rgb444": [
+            8,
+            12,
+            4
+          ],
+          "rgb444_hex": "8c4",
+          "reference_rgb8": [
+            136,
+            204,
+            68
+          ],
+          "shape_id": 26
+        },
+        {
+          "id": "mixed-f84",
+          "role": "fit",
+          "rect": [
+            1380,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            136,
+            68
+          ],
+          "rgb444": [
+            15,
+            8,
+            4
+          ],
+          "rgb444_hex": "f84",
+          "reference_rgb8": [
+            255,
+            136,
+            68
+          ],
+          "shape_id": 27
+        },
+        {
+          "id": "mixed-4f8",
+          "role": "fit",
+          "rect": [
+            120,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            68,
+            255,
+            136
+          ],
+          "rgb444": [
+            4,
+            15,
+            8
+          ],
+          "rgb444_hex": "4f8",
+          "reference_rgb8": [
+            68,
+            255,
+            136
+          ],
+          "shape_id": 28
+        },
+        {
+          "id": "mixed-84f",
+          "role": "fit",
+          "rect": [
+            540,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            136,
+            68,
+            255
+          ],
+          "rgb444": [
+            8,
+            4,
+            15
+          ],
+          "rgb444_hex": "84f",
+          "reference_rgb8": [
+            136,
+            68,
+            255
+          ],
+          "shape_id": 29
+        },
+        {
+          "id": "mixed-110",
+          "role": "fit",
+          "rect": [
+            960,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            17,
+            17,
+            0
+          ],
+          "rgb444": [
+            1,
+            1,
+            0
+          ],
+          "rgb444_hex": "110",
+          "reference_rgb8": [
+            17,
+            17,
+            0
+          ],
+          "shape_id": 30
+        },
+        {
+          "id": "mixed-210",
+          "role": "fit",
+          "rect": [
+            1380,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            34,
+            17,
+            0
+          ],
+          "rgb444": [
+            2,
+            1,
+            0
+          ],
+          "rgb444_hex": "210",
+          "reference_rgb8": [
+            34,
+            17,
+            0
+          ],
+          "shape_id": 31
+        },
+        {
+          "id": "mixed-310",
+          "role": "fit",
+          "rect": [
+            120,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            51,
+            17,
+            0
+          ],
+          "rgb444": [
+            3,
+            1,
+            0
+          ],
+          "rgb444_hex": "310",
+          "reference_rgb8": [
+            51,
+            17,
+            0
+          ],
+          "shape_id": 32
+        },
+        {
+          "id": "mixed-420",
+          "role": "fit",
+          "rect": [
+            540,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            68,
+            34,
+            0
+          ],
+          "rgb444": [
+            4,
+            2,
+            0
+          ],
+          "rgb444_hex": "420",
+          "reference_rgb8": [
+            68,
+            34,
+            0
+          ],
+          "shape_id": 33
+        },
+        {
+          "id": "mixed-630",
+          "role": "fit",
+          "rect": [
+            960,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            102,
+            51,
+            0
+          ],
+          "rgb444": [
+            6,
+            3,
+            0
+          ],
+          "rgb444_hex": "630",
+          "reference_rgb8": [
+            102,
+            51,
+            0
+          ],
+          "shape_id": 34
+        },
+        {
+          "id": "mixed-840",
+          "role": "fit",
+          "rect": [
+            1380,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            136,
+            68,
+            0
+          ],
+          "rgb444": [
+            8,
+            4,
+            0
+          ],
+          "rgb444_hex": "840",
+          "reference_rgb8": [
+            136,
+            68,
+            0
+          ],
+          "shape_id": 35
+        },
+        {
+          "id": "mixed-a50",
+          "role": "fit",
+          "rect": [
+            120,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            170,
+            85,
+            0
+          ],
+          "rgb444": [
+            10,
+            5,
+            0
+          ],
+          "rgb444_hex": "a50",
+          "reference_rgb8": [
+            170,
+            85,
+            0
+          ],
+          "shape_id": 36
+        },
+        {
+          "id": "mixed-c60",
+          "role": "fit",
+          "rect": [
+            540,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            204,
+            102,
+            0
+          ],
+          "rgb444": [
+            12,
+            6,
+            0
+          ],
+          "rgb444_hex": "c60",
+          "reference_rgb8": [
+            204,
+            102,
+            0
+          ],
+          "shape_id": 37
+        },
+        {
+          "id": "mixed-e70",
+          "role": "fit",
+          "rect": [
+            960,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            238,
+            119,
+            0
+          ],
+          "rgb444": [
+            14,
+            7,
+            0
+          ],
+          "rgb444_hex": "e70",
+          "reference_rgb8": [
+            238,
+            119,
+            0
+          ],
+          "shape_id": 38
+        },
+        {
+          "id": "mixed-ff8",
+          "role": "fit",
+          "rect": [
+            1380,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            255,
+            136
+          ],
+          "rgb444": [
+            15,
+            15,
+            8
+          ],
+          "rgb444_hex": "ff8",
+          "reference_rgb8": [
+            255,
+            255,
+            136
+          ],
+          "shape_id": 39
+        }
+      ],
+      "scene_sha256": "a191933b30a86232daa458efe6821e757c93377fdd21de543d4f65b7628bb029",
+      "reference_sha256": "2e9a8ca187b44dc33e851b08012e49ad647ab94def3bb37584823638249a218a"
+    },
+    {
+      "id": "calibration-rgb444-v1-validation",
+      "index": 6,
+      "role": "validation",
+      "scene": "scenes/calibration-rgb444-v1-validation.json",
+      "reference": "calibration-rgb444-v1-validation.png",
+      "registration": [
+        {
+          "id": "top-left",
+          "rect": [
+            48,
+            48,
+            96,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 1
+        },
+        {
+          "id": "top-right",
+          "rect": [
+            1824,
+            48,
+            48,
+            96
+          ],
+          "color": "#ffffff",
+          "shape_id": 2
+        },
+        {
+          "id": "bottom-left",
+          "rect": [
+            48,
+            960,
+            48,
+            72
+          ],
+          "color": "#ffffff",
+          "shape_id": 3
+        },
+        {
+          "id": "bottom-right",
+          "rect": [
+            1800,
+            984,
+            72,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 4
+        },
+        {
+          "id": "page-bit-0",
+          "rect": [
+            852,
+            48,
+            56,
+            48
+          ],
+          "color": "#000000",
+          "shape_id": 5
+        },
+        {
+          "id": "page-bit-1",
+          "rect": [
+            932,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 6
+        },
+        {
+          "id": "page-bit-2",
+          "rect": [
+            1012,
+            48,
+            56,
+            48
+          ],
+          "color": "#ffffff",
+          "shape_id": 7
+        }
+      ],
+      "patches": [
+        {
+          "id": "heldout-120",
+          "role": "validation",
+          "rect": [
+            120,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            17,
+            34,
+            0
+          ],
+          "rgb444": [
+            1,
+            2,
+            0
+          ],
+          "rgb444_hex": "120",
+          "reference_rgb8": [
+            17,
+            34,
+            0
+          ],
+          "shape_id": 8
+        },
+        {
+          "id": "heldout-201",
+          "role": "validation",
+          "rect": [
+            540,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            34,
+            0,
+            17
+          ],
+          "rgb444": [
+            2,
+            0,
+            1
+          ],
+          "rgb444_hex": "201",
+          "reference_rgb8": [
+            34,
+            0,
+            17
+          ],
+          "shape_id": 9
+        },
+        {
+          "id": "heldout-012",
+          "role": "validation",
+          "rect": [
+            960,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            0,
+            17,
+            34
+          ],
+          "rgb444": [
+            0,
+            1,
+            2
+          ],
+          "rgb444_hex": "012",
+          "reference_rgb8": [
+            0,
+            17,
+            34
+          ],
+          "shape_id": 10
+        },
+        {
+          "id": "heldout-320",
+          "role": "validation",
+          "rect": [
+            1380,
+            140,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            156,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            51,
+            34,
+            0
+          ],
+          "rgb444": [
+            3,
+            2,
+            0
+          ],
+          "rgb444_hex": "320",
+          "reference_rgb8": [
+            51,
+            34,
+            0
+          ],
+          "shape_id": 11
+        },
+        {
+          "id": "heldout-620",
+          "role": "validation",
+          "rect": [
+            120,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            102,
+            34,
+            0
+          ],
+          "rgb444": [
+            6,
+            2,
+            0
+          ],
+          "rgb444_hex": "620",
+          "reference_rgb8": [
+            102,
+            34,
+            0
+          ],
+          "shape_id": 12
+        },
+        {
+          "id": "heldout-930",
+          "role": "validation",
+          "rect": [
+            540,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            153,
+            51,
+            0
+          ],
+          "rgb444": [
+            9,
+            3,
+            0
+          ],
+          "rgb444_hex": "930",
+          "reference_rgb8": [
+            153,
+            51,
+            0
+          ],
+          "shape_id": 13
+        },
+        {
+          "id": "heldout-d40",
+          "role": "validation",
+          "rect": [
+            960,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            221,
+            68,
+            0
+          ],
+          "rgb444": [
+            13,
+            4,
+            0
+          ],
+          "rgb444_hex": "d40",
+          "reference_rgb8": [
+            221,
+            68,
+            0
+          ],
+          "shape_id": 14
+        },
+        {
+          "id": "heldout-f60",
+          "role": "validation",
+          "rect": [
+            1380,
+            240,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            256,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            102,
+            0
+          ],
+          "rgb444": [
+            15,
+            6,
+            0
+          ],
+          "rgb444_hex": "f60",
+          "reference_rgb8": [
+            255,
+            102,
+            0
+          ],
+          "shape_id": 15
+        },
+        {
+          "id": "heldout-259",
+          "role": "validation",
+          "rect": [
+            120,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            34,
+            85,
+            153
+          ],
+          "rgb444": [
+            2,
+            5,
+            9
+          ],
+          "rgb444_hex": "259",
+          "reference_rgb8": [
+            34,
+            85,
+            153
+          ],
+          "shape_id": 16
+        },
+        {
+          "id": "heldout-925",
+          "role": "validation",
+          "rect": [
+            540,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            153,
+            34,
+            85
+          ],
+          "rgb444": [
+            9,
+            2,
+            5
+          ],
+          "rgb444_hex": "925",
+          "reference_rgb8": [
+            153,
+            34,
+            85
+          ],
+          "shape_id": 17
+        },
+        {
+          "id": "heldout-592",
+          "role": "validation",
+          "rect": [
+            960,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            85,
+            153,
+            34
+          ],
+          "rgb444": [
+            5,
+            9,
+            2
+          ],
+          "rgb444_hex": "592",
+          "reference_rgb8": [
+            85,
+            153,
+            34
+          ],
+          "shape_id": 18
+        },
+        {
+          "id": "heldout-e73",
+          "role": "validation",
+          "rect": [
+            1380,
+            340,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            356,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            238,
+            119,
+            51
+          ],
+          "rgb444": [
+            14,
+            7,
+            3
+          ],
+          "rgb444_hex": "e73",
+          "reference_rgb8": [
+            238,
+            119,
+            51
+          ],
+          "shape_id": 19
+        },
+        {
+          "id": "heldout-3e7",
+          "role": "validation",
+          "rect": [
+            120,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            51,
+            238,
+            119
+          ],
+          "rgb444": [
+            3,
+            14,
+            7
+          ],
+          "rgb444_hex": "3e7",
+          "reference_rgb8": [
+            51,
+            238,
+            119
+          ],
+          "shape_id": 20
+        },
+        {
+          "id": "heldout-73e",
+          "role": "validation",
+          "rect": [
+            540,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            119,
+            51,
+            238
+          ],
+          "rgb444": [
+            7,
+            3,
+            14
+          ],
+          "rgb444_hex": "73e",
+          "reference_rgb8": [
+            119,
+            51,
+            238
+          ],
+          "shape_id": 21
+        },
+        {
+          "id": "heldout-ff3",
+          "role": "validation",
+          "rect": [
+            960,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            255,
+            51
+          ],
+          "rgb444": [
+            15,
+            15,
+            3
+          ],
+          "rgb444_hex": "ff3",
+          "reference_rgb8": [
+            255,
+            255,
+            51
+          ],
+          "shape_id": 22
+        },
+        {
+          "id": "heldout-3ff",
+          "role": "validation",
+          "rect": [
+            1380,
+            440,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            456,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            51,
+            255,
+            255
+          ],
+          "rgb444": [
+            3,
+            15,
+            15
+          ],
+          "rgb444_hex": "3ff",
+          "reference_rgb8": [
+            51,
+            255,
+            255
+          ],
+          "shape_id": 23
+        },
+        {
+          "id": "heldout-f3f",
+          "role": "validation",
+          "rect": [
+            120,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            51,
+            255
+          ],
+          "rgb444": [
+            15,
+            3,
+            15
+          ],
+          "rgb444_hex": "f3f",
+          "reference_rgb8": [
+            255,
+            51,
+            255
+          ],
+          "shape_id": 24
+        },
+        {
+          "id": "heldout-123",
+          "role": "validation",
+          "rect": [
+            540,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            17,
+            34,
+            51
+          ],
+          "rgb444": [
+            1,
+            2,
+            3
+          ],
+          "rgb444_hex": "123",
+          "reference_rgb8": [
+            17,
+            34,
+            51
+          ],
+          "shape_id": 25
+        },
+        {
+          "id": "heldout-357",
+          "role": "validation",
+          "rect": [
+            960,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            51,
+            85,
+            119
+          ],
+          "rgb444": [
+            3,
+            5,
+            7
+          ],
+          "rgb444_hex": "357",
+          "reference_rgb8": [
+            51,
+            85,
+            119
+          ],
+          "shape_id": 26
+        },
+        {
+          "id": "heldout-79b",
+          "role": "validation",
+          "rect": [
+            1380,
+            540,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            556,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            119,
+            153,
+            187
+          ],
+          "rgb444": [
+            7,
+            9,
+            11
+          ],
+          "rgb444_hex": "79b",
+          "reference_rgb8": [
+            119,
+            153,
+            187
+          ],
+          "shape_id": 27
+        },
+        {
+          "id": "heldout-bdf",
+          "role": "validation",
+          "rect": [
+            120,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            187,
+            221,
+            255
+          ],
+          "rgb444": [
+            11,
+            13,
+            15
+          ],
+          "rgb444_hex": "bdf",
+          "reference_rgb8": [
+            187,
+            221,
+            255
+          ],
+          "shape_id": 28
+        },
+        {
+          "id": "heldout-221",
+          "role": "validation",
+          "rect": [
+            540,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            34,
+            34,
+            17
+          ],
+          "rgb444": [
+            2,
+            2,
+            1
+          ],
+          "rgb444_hex": "221",
+          "reference_rgb8": [
+            34,
+            34,
+            17
+          ],
+          "shape_id": 29
+        },
+        {
+          "id": "heldout-887",
+          "role": "validation",
+          "rect": [
+            960,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            136,
+            136,
+            119
+          ],
+          "rgb444": [
+            8,
+            8,
+            7
+          ],
+          "rgb444_hex": "887",
+          "reference_rgb8": [
+            136,
+            136,
+            119
+          ],
+          "shape_id": 30
+        },
+        {
+          "id": "heldout-eed",
+          "role": "validation",
+          "rect": [
+            1380,
+            640,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            656,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            238,
+            238,
+            221
+          ],
+          "rgb444": [
+            14,
+            14,
+            13
+          ],
+          "rgb444_hex": "eed",
+          "reference_rgb8": [
+            238,
+            238,
+            221
+          ],
+          "shape_id": 31
+        },
+        {
+          "id": "heldout-07f",
+          "role": "validation",
+          "rect": [
+            120,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            0,
+            119,
+            255
+          ],
+          "rgb444": [
+            0,
+            7,
+            15
+          ],
+          "rgb444_hex": "07f",
+          "reference_rgb8": [
+            0,
+            119,
+            255
+          ],
+          "shape_id": 32
+        },
+        {
+          "id": "heldout-f07",
+          "role": "validation",
+          "rect": [
+            540,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            255,
+            0,
+            119
+          ],
+          "rgb444": [
+            15,
+            0,
+            7
+          ],
+          "rgb444_hex": "f07",
+          "reference_rgb8": [
+            255,
+            0,
+            119
+          ],
+          "shape_id": 33
+        },
+        {
+          "id": "heldout-7f0",
+          "role": "validation",
+          "rect": [
+            960,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            119,
+            255,
+            0
+          ],
+          "rgb444": [
+            7,
+            15,
+            0
+          ],
+          "rgb444_hex": "7f0",
+          "reference_rgb8": [
+            119,
+            255,
+            0
+          ],
+          "shape_id": 34
+        },
+        {
+          "id": "heldout-55a",
+          "role": "validation",
+          "rect": [
+            1380,
+            740,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            756,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            85,
+            85,
+            170
+          ],
+          "rgb444": [
+            5,
+            5,
+            10
+          ],
+          "rgb444_hex": "55a",
+          "reference_rgb8": [
+            85,
+            85,
+            170
+          ],
+          "shape_id": 35
+        },
+        {
+          "id": "heldout-a55",
+          "role": "validation",
+          "rect": [
+            120,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            160,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            170,
+            85,
+            85
+          ],
+          "rgb444": [
+            10,
+            5,
+            5
+          ],
+          "rgb444_hex": "a55",
+          "reference_rgb8": [
+            170,
+            85,
+            85
+          ],
+          "shape_id": 36
+        },
+        {
+          "id": "heldout-5a5",
+          "role": "validation",
+          "rect": [
+            540,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            580,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            85,
+            170,
+            85
+          ],
+          "rgb444": [
+            5,
+            10,
+            5
+          ],
+          "rgb444_hex": "5a5",
+          "reference_rgb8": [
+            85,
+            170,
+            85
+          ],
+          "shape_id": 37
+        },
+        {
+          "id": "heldout-e18",
+          "role": "validation",
+          "rect": [
+            960,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1000,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            238,
+            17,
+            136
+          ],
+          "rgb444": [
+            14,
+            1,
+            8
+          ],
+          "rgb444_hex": "e18",
+          "reference_rgb8": [
+            238,
+            17,
+            136
+          ],
+          "shape_id": 38
+        },
+        {
+          "id": "heldout-8e1",
+          "role": "validation",
+          "rect": [
+            1380,
+            840,
+            360,
+            76
+          ],
+          "sample_rect": [
+            1420,
+            856,
+            280,
+            44
+          ],
+          "intended_rgb8": [
+            136,
+            238,
+            17
+          ],
+          "rgb444": [
+            8,
+            14,
+            1
+          ],
+          "rgb444_hex": "8e1",
+          "reference_rgb8": [
+            136,
+            238,
+            17
+          ],
+          "shape_id": 39
+        }
+      ],
+      "scene_sha256": "225908f1930b82b032d542a76e6670413089b7d5ea9b4cbff31eb2212f65b2fb",
+      "reference_sha256": "13efa262e751df869b5f33e206ebd43090adf2939425de048c0416f31982869d"
+    }
+  ]
+}
