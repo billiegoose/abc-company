@@ -48,7 +48,7 @@ class SceneCompilerTests(unittest.TestCase):
 
     def test_amber_square_corners_matches_independent_reference(self):
         root = Path(__file__).resolve().parents[2]
-        script = 'import {compileScene} from "./shared/scene-model.js"; console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))'
+        script = 'import {compileScene} from "./shared/scene-model.js"; console.log(JSON.stringify(compileScene(await Bun.file("testdata/qualified-scenes/amber-components.json").json())))'
         scene = json.loads(subprocess.check_output(['bun', '-e', script], cwd=root, text=True))
         program = self.check(scene)
         self.assertEqual(program.metrics['lanes'], 55)

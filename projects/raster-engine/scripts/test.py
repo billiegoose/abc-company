@@ -101,10 +101,10 @@ def main():
         if run_suite(SOFTWARE):
             return 1
     if not args.software:
-        fixture = PROJECT/'fpga/build/demand-amber-compiled.json'
+        fixture = PROJECT/'fpga/build/demand-qualified-amber-compiled.json'
         fixture.parent.mkdir(parents=True, exist_ok=True)
         script = ('import {compileScene} from "./shared/scene-model.js"; '
-                  'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))')
+                  'console.log(JSON.stringify(compileScene(await Bun.file("testdata/qualified-scenes/amber-components.json").json())))')
         fixture.write_text(subprocess.check_output(['bun', '-e', script], cwd=PROJECT, text=True))
         sys.path.insert(0, str(TOOL))
         import fpgatool

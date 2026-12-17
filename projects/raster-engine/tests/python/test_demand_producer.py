@@ -104,10 +104,10 @@ class DemandProducerHardwareTests(unittest.TestCase):
 
     def test_amber_representative_rows_meet_the_scanline_budget(self):
         root = Path(__file__).resolve().parents[2]
-        script = 'import {compileScene} from "./shared/scene-model.js"; console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())))'
+        script = 'import {compileScene} from "./shared/scene-model.js"; console.log(JSON.stringify(compileScene(await Bun.file("testdata/qualified-scenes/amber-components.json").json())))'
         # The native environment need not contain Bun: a saved JSON fixture is
         # supplied by the host runner before this representative check.
-        fixture = root/'fpga/build/demand-amber-compiled.json'
+        fixture = root/'fpga/build/demand-qualified-amber-compiled.json'
         if fixture.is_file():
             spec = json.loads(fixture.read_text())
         else:
