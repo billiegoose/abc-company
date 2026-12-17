@@ -1,7 +1,8 @@
+import {fileURLToPath} from 'node:url';
 import {handleApiRequest} from './api.js';
 import {createFpgaApi} from './fpga-api.js';
 import {watch} from 'node:fs';
-const root = new URL('../',import.meta.url).pathname.replace(/\/$/,'');
+const root = fileURLToPath(new URL('../',import.meta.url)).replace(/\/$/,'');
 const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 // Compile browser modules into one cached response, rather than making Chrome
 // discover and fetch the ESM dependency graph one module at a time.

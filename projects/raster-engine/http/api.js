@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {canvasSize} from '../shared/scene.js';
 import {createSceneStore, SceneStoreError, MAX_SCENE_BYTES} from './scene-store.js';
 import {compileScene} from '../shared/scene-model.js';
@@ -8,7 +9,7 @@ function pythonBackend(label,backend='python'){
   return {label,run(scene){
     const command=process.env.RASTER_PYTHON||'python3';
     const subprocess=Bun.spawnSync([command,'-m','compiler.python_backend'],{
-      cwd:new URL('../',import.meta.url).pathname,stdin:Buffer.from(JSON.stringify({scene,backend})),stdout:'pipe',stderr:'pipe'
+      cwd:fileURLToPath(new URL('../',import.meta.url)),stdin:Buffer.from(JSON.stringify({scene,backend})),stdout:'pipe',stderr:'pipe'
     });
     if(subprocess.exitCode!==0)throw Error(subprocess.stderr?.toString().trim()||`Python backend failed with exit code ${subprocess.exitCode}`);
     return JSON.parse(subprocess.stdout.toString());

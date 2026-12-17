@@ -57,7 +57,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.key = secrets.token_hex(32)
         self.register()
         # Copy the maintained source tree, preserving the checked-in font symlink.
-        self.workspace = self.home / 'workspace'
+        self.workspace = self.home / 'workspace with spaces'
         ignore = shutil.ignore_patterns('build', '__pycache__', '.venv', 'node_modules', '.git', '.fpgatool')
         for part in ('projects/raster-engine', 'projects/font', 'platform/fpgatool', 'platform/lab_broker', 'platform/fpga_contracts', 'hardware/python'):
             shutil.copytree(WORKSPACE / part, self.workspace / part, symlinks=True, ignore=ignore)
@@ -135,6 +135,30 @@ class ApplicationHTTPTests(unittest.TestCase):
             data = response.read().decode()
             self.assertNotIn(self.key, data)
             return response.status, json.loads(data)
+
+    def test_space_path_startup_simulation_and_export(self):
+        for path in ('/', '/app.bundle.js', '/api/backends'):
+            with urlopen(self.origin + path, timeout=10) as response:
+                self.assertEqual(response.status, 200)
+                self.assertTrue(response.read())
+        scene = dict(width=640, height=480, shapes=[], palette=['#000000'] * 64,
+                     paletteEvents=[], texts=[], textBuffers={})
+        def post(path, payload):
+            request = Request(self.origin + path, data=json.dumps(payload).encode(),
+                              headers={'Content-Type': 'application/json', 'Origin': self.origin})
+            with urlopen(request, timeout=30) as response:
+                return json.load(response)
+        result = post('/api/run', dict(scene=scene, backend='python'))
+        self.assertEqual(len(result['scanlines']), 480)
+        scene.update(width=1920, height=1080)
+        result = post('/api/fpga/export', dict(scene=scene))
+        self.assertTrue(result['ok'], result)
+        self.assertTrue(Path(result['path']).resolve().is_relative_to(self.project.resolve()))
+        with urlopen(self.origin + result['downloadUrl'], timeout=10) as response:
+            self.assertEqual(response.read(), Path(result['path']).read_bytes())
+        self.assertEqual(Path(result['path']).read_bytes()[:4], b'RDC2')
+        self.assertEqual(self.hardware_log(), '')
+        self.assert_released()
 
     def test_untrusted_http_requests_do_not_admit_hardware(self):
         port = self.origin.rsplit(':', 1)[1]

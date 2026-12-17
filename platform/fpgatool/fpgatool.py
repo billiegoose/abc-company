@@ -387,7 +387,12 @@ def openfpgaloader_command(board, bitstream, *, persistent):
 
 
 def require_bitstream(path: str | Path) -> Path:
-    bitstream = normalize_source(path)
+    # Retained evidence remains in the pre-migration build tree. Resolve
+    # symlinks before admitting either root; do not admit the entire workspace.
+    bitstream = normalize_source(path, workspace=True)
+    legacy_build = ROOT.parent.parent / 'tools/fpgatool/build'
+    if not (bitstream.is_relative_to(ROOT) or bitstream.is_relative_to(legacy_build)):
+        raise FPGAToolError("bitstream must live under the selected repository root or legacy build root")
     if bitstream.suffix.lower() != ".bit":
         raise FPGAToolError(f"expected a .bit file: {bitstream}")
     return bitstream

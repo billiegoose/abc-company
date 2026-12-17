@@ -23,6 +23,6 @@ def test_workspace_keeps_the_exact_legacy_backend_and_patch_files():
 
 
 def test_host_programmer_is_shared_without_a_nested_first_party_checkout():
-    assert fpgatool_script(REPO) == WORKSPACE / 'tools/fpgatool/fpgatool.py'
+    assert fpgatool_script(REPO) == WORKSPACE / 'platform/fpgatool/fpgatool.py'
     assert not (REPO / 'tools/fpgatool/fpgatool.py').exists()
     assert not (REPO / '.gitmodules').exists()

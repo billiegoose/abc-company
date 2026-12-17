@@ -10,5 +10,5 @@ def toolchain_root(repo: Path) -> Path:
 
 
 def fpgatool_script(repo: Path) -> Path:
-    shared = repo.parent.parent / 'tools/fpgatool/fpgatool.py'
+    shared = repo.parent.parent / 'platform/fpgatool/fpgatool.py'
     return shared if shared.is_file() else repo / 'tools/fpgatool/fpgatool.py'
