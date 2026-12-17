@@ -1,0 +1,539 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "font": "Anana-Regular-v2.bin",
+  "layers": [
+    {
+      "id": "background",
+      "name": "Neutral surround",
+      "color": "#777777"
+    },
+    {
+      "id": "layer-1",
+      "name": "top-left",
+      "color": "#ffffff"
+    },
+    {
+      "id": "layer-2",
+      "name": "Registration",
+      "color": "#000000"
+    },
+    {
+      "id": "layer-3",
+      "name": "heldout-120",
+      "color": "#112200"
+    },
+    {
+      "id": "layer-4",
+      "name": "heldout-201",
+      "color": "#220011"
+    },
+    {
+      "id": "layer-5",
+      "name": "heldout-012",
+      "color": "#001122"
+    },
+    {
+      "id": "layer-6",
+      "name": "heldout-320",
+      "color": "#332200"
+    },
+    {
+      "id": "layer-7",
+      "name": "heldout-620",
+      "color": "#662200"
+    },
+    {
+      "id": "layer-8",
+      "name": "heldout-930",
+      "color": "#993300"
+    },
+    {
+      "id": "layer-9",
+      "name": "heldout-d40",
+      "color": "#dd4400"
+    },
+    {
+      "id": "layer-10",
+      "name": "heldout-f60",
+      "color": "#ff6600"
+    },
+    {
+      "id": "layer-11",
+      "name": "heldout-259",
+      "color": "#225599"
+    },
+    {
+      "id": "layer-12",
+      "name": "heldout-925",
+      "color": "#992255"
+    },
+    {
+      "id": "layer-13",
+      "name": "heldout-592",
+      "color": "#559922"
+    },
+    {
+      "id": "layer-14",
+      "name": "heldout-e73",
+      "color": "#ee7733"
+    },
+    {
+      "id": "layer-15",
+      "name": "heldout-3e7",
+      "color": "#33ee77"
+    },
+    {
+      "id": "layer-16",
+      "name": "heldout-73e",
+      "color": "#7733ee"
+    },
+    {
+      "id": "layer-17",
+      "name": "heldout-ff3",
+      "color": "#ffff33"
+    },
+    {
+      "id": "layer-18",
+      "name": "heldout-3ff",
+      "color": "#33ffff"
+    },
+    {
+      "id": "layer-19",
+      "name": "heldout-f3f",
+      "color": "#ff33ff"
+    },
+    {
+      "id": "layer-20",
+      "name": "heldout-123",
+      "color": "#112233"
+    },
+    {
+      "id": "layer-21",
+      "name": "heldout-357",
+      "color": "#335577"
+    },
+    {
+      "id": "layer-22",
+      "name": "heldout-79b",
+      "color": "#7799bb"
+    },
+    {
+      "id": "layer-23",
+      "name": "heldout-bdf",
+      "color": "#bbddff"
+    },
+    {
+      "id": "layer-24",
+      "name": "heldout-221",
+      "color": "#222211"
+    },
+    {
+      "id": "layer-25",
+      "name": "heldout-887",
+      "color": "#888877"
+    },
+    {
+      "id": "layer-26",
+      "name": "heldout-eed",
+      "color": "#eeeedd"
+    },
+    {
+      "id": "layer-27",
+      "name": "heldout-07f",
+      "color": "#0077ff"
+    },
+    {
+      "id": "layer-28",
+      "name": "heldout-f07",
+      "color": "#ff0077"
+    },
+    {
+      "id": "layer-29",
+      "name": "heldout-7f0",
+      "color": "#77ff00"
+    },
+    {
+      "id": "layer-30",
+      "name": "heldout-55a",
+      "color": "#5555aa"
+    },
+    {
+      "id": "layer-31",
+      "name": "heldout-a55",
+      "color": "#aa5555"
+    },
+    {
+      "id": "layer-32",
+      "name": "heldout-5a5",
+      "color": "#55aa55"
+    },
+    {
+      "id": "layer-33",
+      "name": "heldout-e18",
+      "color": "#ee1188"
+    },
+    {
+      "id": "layer-34",
+      "name": "heldout-8e1",
+      "color": "#88ee11"
+    }
+  ],
+  "shapes": [
+    {
+      "id": 1,
+      "x": 48,
+      "y": 48,
+      "w": 96,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 2,
+      "x": 1824,
+      "y": 48,
+      "w": 48,
+      "h": 96,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 3,
+      "x": 48,
+      "y": 960,
+      "w": 48,
+      "h": 72,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 4,
+      "x": 1800,
+      "y": 984,
+      "w": 72,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 5,
+      "x": 852,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-2"
+    },
+    {
+      "id": 6,
+      "x": 932,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 7,
+      "x": 1012,
+      "y": 48,
+      "w": 56,
+      "h": 48,
+      "radius": 0,
+      "layerId": "layer-1"
+    },
+    {
+      "id": 8,
+      "x": 120,
+      "y": 140,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-3"
+    },
+    {
+      "id": 9,
+      "x": 540,
+      "y": 140,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-4"
+    },
+    {
+      "id": 10,
+      "x": 960,
+      "y": 140,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-5"
+    },
+    {
+      "id": 11,
+      "x": 1380,
+      "y": 140,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-6"
+    },
+    {
+      "id": 12,
+      "x": 120,
+      "y": 240,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-7"
+    },
+    {
+      "id": 13,
+      "x": 540,
+      "y": 240,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-8"
+    },
+    {
+      "id": 14,
+      "x": 960,
+      "y": 240,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-9"
+    },
+    {
+      "id": 15,
+      "x": 1380,
+      "y": 240,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-10"
+    },
+    {
+      "id": 16,
+      "x": 120,
+      "y": 340,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-11"
+    },
+    {
+      "id": 17,
+      "x": 540,
+      "y": 340,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-12"
+    },
+    {
+      "id": 18,
+      "x": 960,
+      "y": 340,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-13"
+    },
+    {
+      "id": 19,
+      "x": 1380,
+      "y": 340,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-14"
+    },
+    {
+      "id": 20,
+      "x": 120,
+      "y": 440,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-15"
+    },
+    {
+      "id": 21,
+      "x": 540,
+      "y": 440,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-16"
+    },
+    {
+      "id": 22,
+      "x": 960,
+      "y": 440,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-17"
+    },
+    {
+      "id": 23,
+      "x": 1380,
+      "y": 440,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-18"
+    },
+    {
+      "id": 24,
+      "x": 120,
+      "y": 540,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-19"
+    },
+    {
+      "id": 25,
+      "x": 540,
+      "y": 540,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-20"
+    },
+    {
+      "id": 26,
+      "x": 960,
+      "y": 540,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-21"
+    },
+    {
+      "id": 27,
+      "x": 1380,
+      "y": 540,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-22"
+    },
+    {
+      "id": 28,
+      "x": 120,
+      "y": 640,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-23"
+    },
+    {
+      "id": 29,
+      "x": 540,
+      "y": 640,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-24"
+    },
+    {
+      "id": 30,
+      "x": 960,
+      "y": 640,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-25"
+    },
+    {
+      "id": 31,
+      "x": 1380,
+      "y": 640,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-26"
+    },
+    {
+      "id": 32,
+      "x": 120,
+      "y": 740,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-27"
+    },
+    {
+      "id": 33,
+      "x": 540,
+      "y": 740,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-28"
+    },
+    {
+      "id": 34,
+      "x": 960,
+      "y": 740,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-29"
+    },
+    {
+      "id": 35,
+      "x": 1380,
+      "y": 740,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-30"
+    },
+    {
+      "id": 36,
+      "x": 120,
+      "y": 840,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-31"
+    },
+    {
+      "id": 37,
+      "x": 540,
+      "y": 840,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-32"
+    },
+    {
+      "id": 38,
+      "x": 960,
+      "y": 840,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-33"
+    },
+    {
+      "id": 39,
+      "x": 1380,
+      "y": 840,
+      "w": 360,
+      "h": 76,
+      "radius": 0,
+      "layerId": "layer-34"
+    }
+  ],
+  "texts": [],
+  "textBuffers": {},
+  "paletteEvents": [],
+  "objectFolders": []
+}

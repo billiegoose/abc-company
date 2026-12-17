@@ -10,7 +10,7 @@ import unittest
 PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent.parent
 TOOL = WORKSPACE / 'platform/fpgatool'
-SOFTWARE = ['tests.python.test_application_http', 'tests.python.test_font_line_height', 'tests.python.test_uart_admission', 'tests.python.test_binary_text', 'tests.python.test_engine', 'tests.python.test_resolution',
+SOFTWARE = ['tests.python.test_rgb444_calibration', 'tests.python.test_application_http', 'tests.python.test_font_line_height', 'tests.python.test_uart_admission', 'tests.python.test_binary_text', 'tests.python.test_engine', 'tests.python.test_resolution',
             'tests.python.test_x_program_analysis', 'tests.python.test_demand_curve_compile', 'tests.python.test_rounded_format_v2', 'tests.python.test_rounded_pixel_reference', 'tests.python.test_workspace', 'tests.python.test_image',
             'tests.python.test_scene_compile', 'tests.python.test_font_v2.FontV2Tests', 'tests.python.test_demand', 'tests.python.test_demand_compile', 'tests.python.test_program_assets']
 HARDWARE = ['tests.python.test_demand_row_handoff.RowHandoffTests', 'tests.python.test_hardware.HardwareTests', 'tests.python.test_pingpong.PingPongTests',
