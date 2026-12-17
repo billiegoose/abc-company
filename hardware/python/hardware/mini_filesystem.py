@@ -60,7 +60,7 @@ class file_bank_read_t(NamedTuple):
 
 @hw_func
 def initialize_quad(dq: uint4_t, reset: uint1_t) -> QSPI.qspi_flash_byte_io_t:
-    setup = QSPI.flash_byte_io(dq, uint2_t(0), uint32_t(0), uint8_t(0), reset)
+    setup = QSPI.flash_byte_io(dq, uint2_t(0), uint32_t(0), uint8_t(0), reset, uint1_t(0))
     # With no application operation, this engine only wakes the flash and
     # reads/writes its status/configuration registers using single-bit SPI.
     # Exclude its unused quad-payload pad decoder from the startup bus.
@@ -123,7 +123,7 @@ def make_file_reader(filename: str, initialize_flash: bool = True):
     @hw_func
     def read_file(dq: uint4_t, open_request: uint1_t, start: uint1_t,
                   offset: uint24_t, length: uint13_t, abort: uint1_t) -> file_read_t:
-        result = reader(dq, open_request, start, offset, length, abort, uint2_t(0))
+        result = reader(dq, open_request, start, offset, length, abort, uint2_t(0), uint1_t(0))
         return result.file
 
     return read_file
@@ -168,6 +168,8 @@ def make_filesystem_reader(filenames=(), initialize_flash: bool = True,
     A mount_request instead initializes flash and checks only the header; it
     discards any handle and emits done on success. Requests must not overlap.
     The caller owns physical pins; a resident proxy is optional.
+    Synthesized callers must pass selection and mount_request explicitly;
+    defaults are supported by native simulation but not the pinned elaborator.
     Set initialize_flash=False only after caller-completed startup/quad setup;
     this allows timing the file-reader core separately from initialization.
     """
