@@ -50,7 +50,7 @@ p.make_int_t = lru_cache(maxsize=None)(p.make_int_t)
 import unittest
 '''
         if command:
-            bootstrap += 'unittest.main(module=None)\n'
+            bootstrap += 'result = unittest.main(module=None, exit=False).result\nraise SystemExit(not result.wasSuccessful() or not result.testsRun)\n'
         else:
             # The qualification suites also import cases discovered from their
             # original modules. Run those cases once in the general suite.
@@ -66,11 +66,23 @@ def cases(suite):
 
 discovered = unittest.defaultTestLoader.discover('tests')
 project = unittest.TestLoader().discover('/repository/projects/anana-i/tests')
+if not discovered.countTestCases() or not project.countTestCases():
+    sys.exit('Required fpgatool or ANANA I discovery is empty')
 unique = {}
 for test in cases(unittest.TestSuite([discovered, project])):
     unique.setdefault(test.id(), test)
 result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(unique.values()))
-sys.exit(not result.wasSuccessful())
+allowed = {
+    'test_netlist_compression.NetlistCompressionTests.test_failed_compressor_keeps_original_and_removes_stage',
+    'test_netlist_compression.NetlistCompressionTests.test_selects_generated_netlists_only',
+    'test_netlist_compression.NetlistCompressionTests.test_interrupt_removes_stage_and_keeps_original',
+    'test_netlist_compression.NetlistCompressionTests.test_transparent_compression_preserves_bytes_and_metadata',
+}
+unexpected = [(test, reason) for test, reason in result.skipped
+              if not (sys.platform != 'darwin' and test.id() in allowed and reason.startswith('Darwin'))]
+for test, reason in unexpected:
+    print(f'Unexpected skip: {test.id()}: {reason}', file=sys.stderr)
+sys.exit(not result.wasSuccessful() or not result.testsRun or bool(unexpected))
 '''
         return subprocess.call([sys.executable, '-c', bootstrap, *command],
                                cwd=ROOT, env=env)
@@ -97,11 +109,12 @@ sys.exit(not result.wasSuccessful())
         '--offline', 'develop', 'path:/opt/fpgatool-toolchain#simulation', '--command',
         'python3', '/repository/platform/fpgatool/scripts/run-tests.py', '--in-container', *args,
     ]
-    return subprocess.call(cmd)
+    from regression_process import run_simulation
+    return run_simulation(cmd, ROOT.parent.parent)
 
 
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except (fpgatool.FPGAToolError, subprocess.CalledProcessError) as exc:
+    except (fpgatool.FPGAToolError, subprocess.CalledProcessError, ValueError, OSError) as exc:
         sys.exit(f'tests: {exc}')
