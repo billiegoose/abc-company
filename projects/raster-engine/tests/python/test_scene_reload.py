@@ -90,7 +90,8 @@ class SceneReloadTests(unittest.TestCase):
                 self.stream = None
                 self.index = 0
 
-            def __call__(self, dq, opening, start, offset, length, abort, selection):
+            def __call__(self, dq, opening, start, offset, length, abort, selection, mount_request):
+                owner.assertEqual(int(mount_request), 0)
                 valid = done = data = busy = error = 0
                 if opening:
                     self.selection = int(selection)

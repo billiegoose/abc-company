@@ -77,7 +77,7 @@ def make_file_arbiter(font_name='Anana-Regular-v2.bin', scene_name='scene.bin',
         if cycle_owner == SCENE:
             selected = 1
         response = reader(dq, open_request, read_request, offset, length,
-                          abort_request, selected)
+                          abort_request, selected, uint1_t(0))
         open_request = 0
         read_request = 0
         abort_request = 0

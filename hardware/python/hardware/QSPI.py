@@ -113,6 +113,8 @@ def flash_byte_io(
     never attempts to set it. Disabled QE completes startup with error set;
     dispatch rejects all array operations. Existing provisioning clients use
     the default policy. ANANA holds op=NONE and verify_only=1 permanently.
+    Synthesized callers must pass reset and verify_only explicitly: the pinned
+    Python elaborator does not connect omitted default arguments.
 
     A nonzero ``op`` is sampled only while ``ready`` is high and should normally
     be presented for one clock. ``FLASH_OP_READ`` returns one byte.
