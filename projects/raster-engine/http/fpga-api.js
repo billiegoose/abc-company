@@ -1,14 +1,15 @@
 /* Local HTTP bridge to the Python RDC2 compiler and host fpgatool command. */
+import {fileURLToPath} from 'node:url';
 import {compileScene} from '../shared/scene-model.js';
 import {withPrecomputedCurves} from '../shared/scene-curves.js';
 
-const output=new URL('../fpga/build/',import.meta.url).pathname;
+const output=fileURLToPath(new URL('../fpga/build/',import.meta.url));
 const json=(data,status=200)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}
 });
 async function python(action,scene,allowColdRestart=false){
   const child=Bun.spawn([process.env.RASTER_PYTHON||'python3','compiler/backend.py',action],{
-    cwd:new URL('../',import.meta.url).pathname,
+    cwd:fileURLToPath(new URL('../',import.meta.url)),
     // The server chooses the application identity; no browser input is a credential.
     env:action==='program'?{...process.env,ANANA_LAB_APPLICATION:'raster-engine'}:process.env,
     stdin:Buffer.from(JSON.stringify({scene,allowColdRestart})),stdout:'pipe',stderr:'pipe'

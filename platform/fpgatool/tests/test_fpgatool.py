@@ -153,6 +153,31 @@ class FPGAToolTests(unittest.TestCase):
             args = fpgatool.parser().parse_args([command, "demo.bit"])
             self.assertEqual(args.source, "demo.bit")
 
+    def test_retained_bitstream_roots_and_symlink_containment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp).resolve() / 'workspace'
+            current = workspace / 'platform/fpgatool'
+            legacy = workspace / 'tools/fpgatool/build'
+            unrelated = workspace / 'tools/fpgatool/private'
+            outside = workspace.parent / 'outside'
+            for directory in (current / 'build', legacy, unrelated, outside):
+                directory.mkdir(parents=True)
+                (directory / 'image.bit').write_bytes(b'test fixture')
+            (legacy / 'escape.bit').symlink_to(outside / 'image.bit')
+            (legacy / 'private.bit').symlink_to(unrelated / 'image.bit')
+            (current / 'escape.bit').symlink_to(outside / 'image.bit')
+            (legacy / 'wrong.txt').touch()
+            with mock.patch.object(fpgatool, 'ROOT', current):
+                for path in (current / 'build/image.bit', legacy / 'image.bit'):
+                    self.assertEqual(fpgatool.require_bitstream(path), path)
+                for path in (unrelated / 'image.bit', outside / 'image.bit',
+                             legacy / 'escape.bit', legacy / 'private.bit',
+                             current / 'escape.bit', legacy / 'wrong.txt', legacy / 'missing.bit'):
+                    with self.subTest(path=path), self.assertRaises(fpgatool.FPGAToolError):
+                        fpgatool.require_bitstream(path)
+                with self.assertRaises(fpgatool.FPGAToolError):
+                    fpgatool.normalize_source(legacy / 'image.bit')
+
     def test_run_builds_then_loads_returned_bitstream(self):
         source = ROOT / "examples" / "blink.py"
         bitstream = ROOT / "build" / "basys3" / "blink" / "blink.bit"
