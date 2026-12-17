@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Run the routine ANANA software regressions; no physical lab access."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import shutil
+import os
+import signal
+import time
+
+ROOT = Path(__file__).resolve().parent
+TOOL = ROOT / 'platform/fpgatool'
+PYTHON = sys.executable
+DISCOVER = str(ROOT / 'tools/run-unittest.py')
+PROJECTS = ('fpgatool', 'anana-i', 'raster-engine', 'font', 'asgard', 'lab-broker', 'applepie', 'filesystem-visualizer')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('projects', nargs='*', metavar='PROJECT', help=', '.join(PROJECTS))
+    args = parser.parse_args()
+    selected = set(args.projects or PROJECTS)
+    if selected - set(PROJECTS):
+        parser.error('unknown project: ' + ', '.join(sorted(selected - set(PROJECTS))))
+    results = []
+    setups = {}
+
+    def record(name, status, detail=''):
+        results.append((name, status, detail))
+        print(f'{status}: {name} {detail}', flush=True)
+        return status == 'PASS'
+
+    def run(name, command, cwd=ROOT, *, setup=None, timeout=7200):
+        if setup and not setups[setup]:
+            return record(name, 'BLOCKED', f'./setup {setup} did not succeed')
+        if not shutil.which(str(command[0])):
+            return record(name, 'BLOCKED', f'missing executable: {command[0]}')
+        print(f'\n=== {name} ===', flush=True)
+        started = time.monotonic()
+        try:
+            # Native containers enforce their own deadline and verified cleanup;
+            # give the host wrapper additional time to finish that cleanup.
+            with subprocess.Popen(command, cwd=cwd, start_new_session=True) as child:
+                try:
+                    child.wait(timeout=timeout)
+                except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                    try:
+                        os.killpg(child.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        child.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(child.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        child.wait()
+                    raise
+                result = child
+        except subprocess.TimeoutExpired:
+            return record(name, 'TIMEOUT')
+        except OSError as error:
+            return record(name, 'BLOCKED', str(error))
+        return record(name, 'PASS' if result.returncode == 0 else 'TIMEOUT' if result.returncode == 124 else 'BLOCKED' if result.returncode == 125 else 'FAIL',
+                      f'(exit {result.returncode}; {time.monotonic()-started:.1f}s)')
+
+    def prepare(project):
+        if project not in setups:
+            setups[project] = run(f'setup {project}', [str(ROOT / 'setup'), project])
+        return setups[project]
+
+    if selected & {'fpgatool', 'anana-i', 'filesystem-visualizer', 'raster-engine'}:
+        prepare('fpga')
+    if 'fpgatool' in selected:
+        run('fpgatool + ANANA I Python', [str(TOOL / 'test.sh')], TOOL, setup='fpga', timeout=7500)
+    elif 'anana-i' in selected:
+        run('ANANA I', [str(TOOL / 'test.sh'), '-v', 'test_anana_core'], TOOL, setup='fpga', timeout=7500)
+    if 'filesystem-visualizer' in selected:
+        if 'fpgatool' not in selected:
+            run('filesystem visualizer Python', [str(TOOL / 'test.sh'), '-v', 'test_filesystem_visualizer'], TOOL, setup='fpga', timeout=7500)
+        run('filesystem visualizer Node', ['node', '--test', 'filesystem.test.mjs'], ROOT / 'platform/filesystem_visualizer')
+    if 'raster-engine' in selected:
+        raster = ROOT / 'projects/raster-engine'
+        prepare('raster-engine')
+        run('Raster registry', [PYTHON, 'scripts/test.py', '--check-registry'], raster)
+        run('Raster JavaScript', ['bun', 'test'], raster, setup='raster-engine')
+        run('Raster Python', [PYTHON, 'scripts/test.py', '--python'], raster)
+        run('Raster native simulation', [PYTHON, 'scripts/test.py', '--hardware'], raster, setup='fpga', timeout=7500)
+    if 'font' in selected:
+        font = ROOT / 'projects/font'
+        prepare('font')
+        run('Font', [str(font / '.venv/bin/python'), DISCOVER], font, setup='font')
+    if 'asgard' in selected:
+        asgard = ROOT / 'projects/asgard'
+        prepare('asgard')
+        run('Asgard', ['uv', 'run', '--frozen', '--group', 'fpga', 'python', '-m', 'pytest', '-n', '4', '--dist', 'loadfile'], asgard, setup='asgard')
+    if 'lab-broker' in selected:
+        run('lab broker', [PYTHON, DISCOVER], ROOT / 'platform/lab_broker')
+    if 'applepie' in selected:
+        app = ROOT / 'apps/applepie'
+        if sys.platform != 'darwin':
+            record('APPLEPIE', 'SKIP', 'requires macOS')
+        else:
+            run('APPLEPIE Swift (requires Xcode toolchain with Swift Testing)', ['swift', 'test', '--jobs', '2'], app)
+            for name in ('headless-broker', 'applications', 'history'):
+                run(f'APPLEPIE {name}', [PYTHON, f'scripts/test-{name}.py'], app)
+            record('APPLEPIE native Codex', 'SKIP', 'separate interactive native T3 identity check')
+    print('\n=== Regression summary ===', flush=True)
+    for name, status, detail in results:
+        print(f'{status:7} {name} {detail}')
+    return int(any(status not in ('PASS', 'SKIP') for _, status, _ in results))
+
+
+if __name__ == '__main__':
+    sys.exit(main())
