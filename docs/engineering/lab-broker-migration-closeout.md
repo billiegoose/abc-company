@@ -42,7 +42,7 @@ Run from the checkout:
 - `cd tools/lab-broker && python3 -m unittest discover -s tests -v` — broker policies, real isolated socket and cutover, shell CLI, application FIFO, recovery and history pagination.
 - `python3 apps/applepie/scripts/test-history.py` — standalone native reader against a real temporary broker, mock shell/application writes, agent camera admission, live updates, crash, restart, old lease/photo dedup and corrupt-log preservation.
 - `python3 apps/applepie/scripts/test-headless-broker.py` — mock native camera adapter and GUI endpoint lifecycle.
-- `cd apps/applepie && swift build --jobs 2 && swift test --jobs 2` — native compilation and normal Swift tests; full Xcode toolchain with Swift Testing required for the latter.
+- `cd apps/applepie && swift build --jobs 2 && bash scripts/test-swift.sh` — native compilation and normal Swift tests; see the APPLEPIE README for standalone Command Line Tools support.
 - `cd apps/applepie && swift run ApplePie --ui-preview` — offline mock History pane; add `--history-warning` to exercise the warning state. It neither connects to the production broker nor opens cameras or operator data. Mock events are not physical evidence.
 
 The focused host flash safety and Raster application HTTP tests should also pass unchanged (see task test results). Physical camera/FPGA/flash validation and installing/restarting the production service remain separately authorized operator tasks. Never reprogram, erase or reset hardware merely to demonstrate History.

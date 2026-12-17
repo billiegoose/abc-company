@@ -10,13 +10,33 @@ A.P.P.L.E.P.I.E. is a native macOS camera endpoint and optional operator interfa
 
 ## Commissioning
 
-A.P.P.L.E.P.I.E. requires macOS 14 or later and Xcode with Swift 6. Build and test from `apps/applepie/`:
+A.P.P.L.E.P.I.E. requires macOS 14 or later and a Swift 6 toolchain. Full Xcode is not necessary when the selected Apple Command Line Tools include Swift Testing. Build and test from `apps/applepie/`:
 
 ```sh
-swift test
+bash scripts/test-swift.sh
 bash scripts/build-app.sh release
 open build/APPLEPIE.app
 ```
+
+### Swift Testing toolchain
+
+The standalone Command Line Tools 26.6 (Apple Swift 6.3.3) were verified on the Intel lab Mac. They already contain `Testing.framework`, its macro plugin and `lib_TestingInterop.dylib`. No additional installation, package dependency, or full Xcode download is needed on that host.
+
+The test launcher supplies the missing framework and runtime search paths to SwiftPM, including its generated test runner. It also rejects a successful exit with no executed Swift Testing tests. The workspace command `./test applepie` uses the same launcher. With a compatible full Xcode toolchain, the launcher uses ordinary SwiftPM discovery.
+
+For direct `swift test` on the verified standalone Command Line Tools, configure the compiler environment in a subshell:
+
+```sh
+(
+    developer=$(xcode-select -p)
+    frameworks="$developer/Library/Developer/Frameworks"
+    libraries="$developer/Library/Developer/usr/lib"
+    export ADDITIONAL_SWIFT_DRIVER_FLAGS="-F $frameworks -L $libraries -Xlinker -rpath -Xlinker $frameworks -Xlinker -rpath -Xlinker $libraries"
+    swift test
+)
+```
+
+This example assumes the standard Command Line Tools installation path without spaces. Prefer the launcher for automatic discovery and correctly quoted paths. Confirm that the output reports a nonempty passing Swift Testing run; a build-only success is not test evidence. Older Command Line Tools without the bundled framework need a compatible toolchain upgrade. Do not install full Xcode solely for testing without checking the available standalone tools first.
 
 The resulting `.app` owns its macOS Camera permission via bundle ID `com.ananabanana.APPLEPIE` and `NSCameraUsageDescription`. Camera permission is requested only when the operator presses **Grant macOS Camera Access**. Merely launching A.P.P.L.E.P.I.E. or connecting a local socket does not open a camera.
 
