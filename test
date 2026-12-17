@@ -103,7 +103,7 @@ def main():
         if sys.platform != 'darwin':
             record('APPLEPIE', 'SKIP', 'requires macOS')
         else:
-            run('APPLEPIE Swift (requires Xcode toolchain with Swift Testing)', ['swift', 'test', '--jobs', '2'], app)
+            run('APPLEPIE Swift', [str(app / 'scripts/test-swift.sh')], app)
             for name in ('headless-broker', 'applications', 'history'):
                 run(f'APPLEPIE {name}', [PYTHON, f'scripts/test-{name}.py'], app)
             record('APPLEPIE native Codex', 'SKIP', 'separate interactive native T3 identity check')
