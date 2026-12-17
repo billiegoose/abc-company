@@ -39,7 +39,7 @@ class ImageTests(unittest.TestCase):
     def test_amber_binary_replays_all_reference_pixels(self):
         root = Path(__file__).resolve().parents[2]
         source = ('import {compileScene} from "./shared/scene-model.js"; '
-                  'console.log(JSON.stringify(compileScene(await Bun.file("scenes/amber-components.json").json())));')
+                  'console.log(JSON.stringify(compileScene(await Bun.file("testdata/qualified-scenes/amber-components.json").json())));')
         scene = json.loads(subprocess.check_output(['bun', '-e', source], cwd=root, text=True))
         image = bake(scene)
         self.assertEqual(len(image.runs), 33132)

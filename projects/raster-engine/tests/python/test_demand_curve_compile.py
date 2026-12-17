@@ -12,7 +12,7 @@ class CurveSceneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.font = load_font()
-        cls.scene = compile_scene((Path(__file__).resolve().parents[2]/'scenes')/'amber-components.json')
+        cls.scene = compile_scene((Path(__file__).resolve().parents[2]/'testdata'/'qualified-scenes')/'amber-components.json')
 
     def test_original_scene_fits_and_replays_every_row(self):
         original = deepcopy(self.scene)
@@ -29,6 +29,7 @@ class CurveSceneTests(unittest.TestCase):
         scene = dict(self.scene, shapes=[
             dict(x=10, y=10, w=100, h=100, layer=1, radius=32),
         ])
+        scene.pop('precomputedCurves', None)
         with self.assertRaisesRegex(ValueError, 'through 31 pixels'):
             compile_curve_scene(scene, self.font)
 

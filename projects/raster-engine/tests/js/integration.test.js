@@ -163,7 +163,7 @@ test('rounded export regenerates curves from unsaved geometry and emits an RDC2 
 
 test('production editor exports Paint with its original radius-42 geometry',async()=>{
   const handle=createFpgaApi();
-  const source={...await Bun.file(new URL('../../scenes/paint.json',import.meta.url)).json(),width:1920,height:1080};
+  const source={...await Bun.file(new URL('../../testdata/qualified-scenes/paint.json',import.meta.url)).json(),width:1920,height:1080};
   const response=await handle(request('/api/fpga/export',source),'/api/fpga/export');
   expect(response.status).toBe(200);
   const data=await response.json();

@@ -15,7 +15,7 @@ class RoundedFormatV2Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.font = load_font()
-        cls.scenes = {name: dict(compile_scene((Path(__file__).resolve().parents[2]/'scenes')/(name+'.json')),
+        cls.scenes = {name: dict(compile_scene((Path(__file__).resolve().parents[2]/'testdata'/'qualified-scenes')/(name+'.json')),
                                  width=1920, height=1080)
                       for name in ('amber-components', 'paint', 'breakout')}
 
@@ -51,6 +51,7 @@ class RoundedFormatV2Tests(unittest.TestCase):
 
     def test_radius_boundary(self):
         base = dict(self.scenes['amber-components'], texts=[], shapes=[])
+        base.pop('precomputedCurves', None)
         for radius in (0, 31, 32, 42, 126, 127):
             with self.subTest(radius=radius):
                 scene = dict(base, shapes=[dict(x=10, y=10, w=300, h=300, layer=1, radius=radius)])

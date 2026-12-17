@@ -292,7 +292,9 @@ test('amber-components file tree uses native Anana box drawing and an inverse se
     if(obj.id<135)continue;
     expect([...value].every(char=>supported.has(char.codePointAt(0)))).toBe(true);
   }
-  expect(scene.texts.some(t=>scene.textBuffers[String(t.buffer_ptr)]==='UTF-8: ◀ ▶ ▲ ▼')).toBe(true);
+  // The file tree supersedes the standalone UTF-8 arrow sample.
+  expect(contents.some(({value})=>value==='UTF-8: ◀ ▶ ▲ ▼')).toBe(false);
+  expect(Object.values(scene.textBuffers)).not.toContain('UTF-8: ◀ ▶ ▲ ▼');
 });
 
 test('amber-components tabs match primary and standard buttons with flat bottoms',()=>{

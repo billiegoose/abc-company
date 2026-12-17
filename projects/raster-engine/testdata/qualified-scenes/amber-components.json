@@ -1,0 +1,1791 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "shapes": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": 49,
+      "w": 1920,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-1",
+      "parentId": "folder-33"
+    },
+    {
+      "id": 2,
+      "x": 22,
+      "y": 48,
+      "w": 120,
+      "h": 2,
+      "radius": 0,
+      "layerId": "layer-9",
+      "parentId": "folder-33"
+    },
+    {
+      "id": 6,
+      "x": 1886,
+      "y": 19,
+      "w": 10,
+      "h": 10,
+      "radius": 2,
+      "layerId": "layer-9",
+      "parentId": "folder-33"
+    },
+    {
+      "id": 11,
+      "x": 20,
+      "y": 69,
+      "w": 228,
+      "h": 325,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-1"
+    },
+    {
+      "id": 12,
+      "x": 21,
+      "y": 70,
+      "w": 226,
+      "h": 323,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-1"
+    },
+    {
+      "id": 14,
+      "x": 38,
+      "y": 126,
+      "w": 192,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-1"
+    },
+    {
+      "id": 16,
+      "x": 37,
+      "y": 148,
+      "w": 193,
+      "h": 50,
+      "radius": 8,
+      "layerId": "layer-6",
+      "parentId": "folder-2"
+    },
+    {
+      "id": 25,
+      "x": 265,
+      "y": 69,
+      "w": 390,
+      "h": 364,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-3"
+    },
+    {
+      "id": 26,
+      "x": 266,
+      "y": 70,
+      "w": 388,
+      "h": 362,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-3"
+    },
+    {
+      "id": 28,
+      "x": 283,
+      "y": 126,
+      "w": 354,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-3"
+    },
+    {
+      "id": 29,
+      "x": 285,
+      "y": 153,
+      "w": 350,
+      "h": 40,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-6",
+      "parentId": "folder-4"
+    },
+    {
+      "id": 31,
+      "x": 285,
+      "y": 225,
+      "w": 350,
+      "h": 40,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-6",
+      "parentId": "folder-5"
+    },
+    {
+      "id": 32,
+      "x": 287,
+      "y": 227,
+      "w": 346,
+      "h": 36,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-5"
+    },
+    {
+      "id": 34,
+      "x": 285,
+      "y": 297,
+      "w": 350,
+      "h": 40,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-3",
+      "parentId": "folder-6"
+    },
+    {
+      "id": 35,
+      "x": 287,
+      "y": 299,
+      "w": 346,
+      "h": 36,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-4",
+      "parentId": "folder-6"
+    },
+    {
+      "id": 37,
+      "x": 285,
+      "y": 369,
+      "w": 350,
+      "h": 40,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-9",
+      "parentId": "folder-7"
+    },
+    {
+      "id": 38,
+      "x": 287,
+      "y": 371,
+      "w": 346,
+      "h": 36,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-10",
+      "parentId": "folder-7"
+    },
+    {
+      "id": 40,
+      "x": 1110,
+      "y": 216,
+      "w": 26,
+      "h": 26,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-8"
+    },
+    {
+      "id": 46,
+      "x": 675,
+      "y": 69,
+      "w": 390,
+      "h": 292,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-9"
+    },
+    {
+      "id": 47,
+      "x": 676,
+      "y": 70,
+      "w": 388,
+      "h": 290,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-9"
+    },
+    {
+      "id": 49,
+      "x": 693,
+      "y": 126,
+      "w": 354,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-9"
+    },
+    {
+      "id": 50,
+      "x": 695,
+      "y": 153,
+      "w": 350,
+      "h": 40,
+      "radius": 7,
+      "layerId": "layer-3",
+      "parentId": "folder-10"
+    },
+    {
+      "id": 51,
+      "x": 697,
+      "y": 155,
+      "w": 346,
+      "h": 36,
+      "radius": 6,
+      "layerId": "layer-4",
+      "parentId": "folder-10"
+    },
+    {
+      "id": 53,
+      "x": 695,
+      "y": 225,
+      "w": 350,
+      "h": 40,
+      "radius": 7,
+      "layerId": "layer-6",
+      "parentId": "folder-11"
+    },
+    {
+      "id": 54,
+      "x": 697,
+      "y": 227,
+      "w": 346,
+      "h": 36,
+      "radius": 5,
+      "layerId": "layer-7",
+      "parentId": "folder-11"
+    },
+    {
+      "id": 56,
+      "x": 865,
+      "y": 232,
+      "w": 3,
+      "h": 28,
+      "radius": 0,
+      "layerId": "layer-8",
+      "parentId": "folder-12"
+    },
+    {
+      "id": 57,
+      "x": 695,
+      "y": 297,
+      "w": 350,
+      "h": 40,
+      "radius": 7,
+      "layerId": "layer-9",
+      "parentId": "folder-13"
+    },
+    {
+      "id": 58,
+      "x": 697,
+      "y": 299,
+      "w": 346,
+      "h": 36,
+      "radius": 5,
+      "layerId": "layer-10",
+      "parentId": "folder-13"
+    },
+    {
+      "id": 60,
+      "x": 1019,
+      "y": 310,
+      "w": 12,
+      "h": 12,
+      "radius": 2,
+      "layerId": "layer-11",
+      "parentId": "folder-14"
+    },
+    {
+      "id": 61,
+      "x": 1085,
+      "y": 69,
+      "w": 390,
+      "h": 421,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-15"
+    },
+    {
+      "id": 62,
+      "x": 1086,
+      "y": 70,
+      "w": 388,
+      "h": 419,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-15"
+    },
+    {
+      "id": 64,
+      "x": 1103,
+      "y": 126,
+      "w": 354,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-15"
+    },
+    {
+      "id": 67,
+      "x": 1515,
+      "y": 207,
+      "w": 350,
+      "h": 13,
+      "radius": 6,
+      "layerId": "layer-3",
+      "parentId": "folder-16"
+    },
+    {
+      "id": 68,
+      "x": 1515,
+      "y": 207,
+      "w": 238,
+      "h": 13,
+      "radius": 6,
+      "layerId": "layer-6",
+      "parentId": "folder-16"
+    },
+    {
+      "id": 70,
+      "x": 1550,
+      "y": 319,
+      "w": 290,
+      "h": 5,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-17"
+    },
+    {
+      "id": 71,
+      "x": 1550,
+      "y": 319,
+      "w": 189,
+      "h": 5,
+      "radius": 2,
+      "layerId": "layer-6",
+      "parentId": "folder-17"
+    },
+    {
+      "id": 72,
+      "x": 1727,
+      "y": 309,
+      "w": 23,
+      "h": 23,
+      "radius": 2,
+      "layerId": "layer-6",
+      "parentId": "folder-17"
+    },
+    {
+      "id": 76,
+      "x": 1110,
+      "y": 272,
+      "w": 26,
+      "h": 26,
+      "radius": 13,
+      "layerId": "layer-3",
+      "parentId": "folder-18"
+    },
+    {
+      "id": 77,
+      "x": 1115,
+      "y": 277,
+      "w": 16,
+      "h": 16,
+      "radius": 8,
+      "layerId": "layer-6",
+      "parentId": "folder-18"
+    },
+    {
+      "id": 79,
+      "x": 1110,
+      "y": 328,
+      "w": 26,
+      "h": 26,
+      "radius": 13,
+      "layerId": "layer-3",
+      "parentId": "folder-19"
+    },
+    {
+      "id": 80,
+      "x": 1112,
+      "y": 330,
+      "w": 22,
+      "h": 22,
+      "radius": 11,
+      "layerId": "layer-4",
+      "parentId": "folder-19"
+    },
+    {
+      "id": 83,
+      "x": 1112,
+      "y": 218,
+      "w": 22,
+      "h": 22,
+      "radius": 2,
+      "layerId": "layer-4",
+      "parentId": "folder-20"
+    },
+    {
+      "id": 84,
+      "x": 1112,
+      "y": 162,
+      "w": 22,
+      "h": 22,
+      "radius": 2,
+      "layerId": "layer-4",
+      "parentId": "folder-21"
+    },
+    {
+      "id": 85,
+      "x": 1110,
+      "y": 160,
+      "w": 26,
+      "h": 26,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-22"
+    },
+    {
+      "id": 86,
+      "x": 1115,
+      "y": 165,
+      "w": 16,
+      "h": 16,
+      "radius": 2,
+      "layerId": "layer-6",
+      "parentId": "folder-23"
+    },
+    {
+      "id": 87,
+      "x": 1112,
+      "y": 274,
+      "w": 22,
+      "h": 22,
+      "radius": 11,
+      "layerId": "layer-4",
+      "parentId": "folder-24"
+    },
+    {
+      "id": 89,
+      "x": 1250,
+      "y": 384,
+      "w": 48,
+      "h": 26,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-25"
+    },
+    {
+      "id": 90,
+      "x": 1252,
+      "y": 386,
+      "w": 44,
+      "h": 22,
+      "radius": 1,
+      "layerId": "layer-4",
+      "parentId": "folder-25"
+    },
+    {
+      "id": 91,
+      "x": 1255,
+      "y": 389,
+      "w": 16,
+      "h": 16,
+      "radius": 1,
+      "layerId": "layer-5",
+      "parentId": "folder-25"
+    },
+    {
+      "id": 93,
+      "x": 1250,
+      "y": 440,
+      "w": 48,
+      "h": 26,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-26"
+    },
+    {
+      "id": 94,
+      "x": 1252,
+      "y": 442,
+      "w": 44,
+      "h": 22,
+      "radius": 1,
+      "layerId": "layer-4",
+      "parentId": "folder-26"
+    },
+    {
+      "id": 95,
+      "x": 1277,
+      "y": 445,
+      "w": 16,
+      "h": 16,
+      "radius": 1,
+      "layerId": "layer-6",
+      "parentId": "folder-26"
+    },
+    {
+      "id": 96,
+      "x": 1495,
+      "y": 69,
+      "w": 390,
+      "h": 287,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-32"
+    },
+    {
+      "id": 97,
+      "x": 1496,
+      "y": 70,
+      "w": 388,
+      "h": 285,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-32"
+    },
+    {
+      "id": 98,
+      "x": 1513,
+      "y": 126,
+      "w": 354,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-32"
+    },
+    {
+      "id": 100,
+      "x": 43,
+      "y": 164,
+      "w": 20,
+      "h": 20,
+      "radius": 2,
+      "layerId": "layer-7",
+      "parentId": "folder-2"
+    },
+    {
+      "id": 101,
+      "x": 43,
+      "y": 221,
+      "w": 20,
+      "h": 20,
+      "radius": 2,
+      "layerId": "layer-3",
+      "parentId": "folder-28"
+    },
+    {
+      "id": 102,
+      "x": 43,
+      "y": 279,
+      "w": 20,
+      "h": 20,
+      "radius": 2,
+      "layerId": "layer-6",
+      "parentId": "folder-29"
+    },
+    {
+      "id": 103,
+      "x": 43,
+      "y": 337,
+      "w": 20,
+      "h": 20,
+      "radius": 2,
+      "layerId": "layer-9",
+      "parentId": "folder-30"
+    },
+    {
+      "id": 104,
+      "x": 20,
+      "y": 525,
+      "w": 620,
+      "h": 203,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-34"
+    },
+    {
+      "id": 105,
+      "x": 21,
+      "y": 526,
+      "w": 618,
+      "h": 200,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-34"
+    },
+    {
+      "id": 107,
+      "x": 38,
+      "y": 583,
+      "w": 584,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-34"
+    },
+    {
+      "id": 108,
+      "x": 41,
+      "y": 615,
+      "w": 180,
+      "h": 40,
+      "radius": [
+        5,
+        15,
+        0,
+        0
+      ],
+      "layerId": "layer-6",
+      "parentId": "folder-35"
+    },
+    {
+      "id": 110,
+      "x": 224,
+      "y": 615,
+      "w": 180,
+      "h": 40,
+      "radius": [
+        5,
+        15,
+        0,
+        0
+      ],
+      "layerId": "layer-6",
+      "parentId": "folder-36"
+    },
+    {
+      "id": 111,
+      "x": 225,
+      "y": 617,
+      "w": 176,
+      "h": 36,
+      "radius": [
+        5,
+        15,
+        0,
+        0
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-36"
+    },
+    {
+      "id": 113,
+      "x": 407,
+      "y": 615,
+      "w": 180,
+      "h": 40,
+      "radius": [
+        5,
+        15,
+        0,
+        0
+      ],
+      "layerId": "layer-6",
+      "parentId": "folder-37"
+    },
+    {
+      "id": 114,
+      "x": 409,
+      "y": 617,
+      "w": 176,
+      "h": 36,
+      "radius": [
+        5,
+        15,
+        0,
+        0
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-37"
+    },
+    {
+      "id": 116,
+      "x": 675,
+      "y": 525,
+      "w": 450,
+      "h": 306,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-38"
+    },
+    {
+      "id": 117,
+      "x": 676,
+      "y": 526,
+      "w": 448,
+      "h": 304,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-38"
+    },
+    {
+      "id": 119,
+      "x": 693,
+      "y": 583,
+      "w": 414,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-38"
+    },
+    {
+      "id": 120,
+      "x": 693,
+      "y": 612,
+      "w": 414,
+      "h": 193,
+      "radius": 8,
+      "layerId": "layer-1",
+      "parentId": "folder-39"
+    },
+    {
+      "id": 121,
+      "x": 694,
+      "y": 613,
+      "w": 412,
+      "h": 191,
+      "radius": 7,
+      "layerId": "layer-2",
+      "parentId": "folder-39"
+    },
+    {
+      "id": 123,
+      "x": 706,
+      "y": 665,
+      "w": 388,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-39"
+    },
+    {
+      "id": 124,
+      "x": 706,
+      "y": 666,
+      "w": 388,
+      "h": 40,
+      "radius": 0,
+      "layerId": "layer-6",
+      "parentId": "folder-41"
+    },
+    {
+      "id": 126,
+      "x": 706,
+      "y": 706,
+      "w": 388,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-39"
+    },
+    {
+      "id": 128,
+      "x": 706,
+      "y": 747,
+      "w": 388,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-39"
+    },
+    {
+      "id": 130,
+      "x": 38,
+      "y": 653,
+      "w": 552,
+      "h": 49,
+      "radius": 5,
+      "layerId": "layer-6",
+      "parentId": "folder-34"
+    },
+    {
+      "id": 131,
+      "x": 706,
+      "y": 625,
+      "w": 388,
+      "h": 40,
+      "radius": 0,
+      "layerId": "layer-2",
+      "parentId": "folder-40"
+    },
+    {
+      "id": 132,
+      "x": 706,
+      "y": 707,
+      "w": 388,
+      "h": 40,
+      "radius": 0,
+      "layerId": "layer-2",
+      "parentId": "folder-42"
+    },
+    {
+      "id": 133,
+      "x": 706,
+      "y": 748,
+      "w": 388,
+      "h": 40,
+      "radius": 0,
+      "layerId": "layer-2",
+      "parentId": "folder-43"
+    },
+    {
+      "id": 135,
+      "x": 1160,
+      "y": 525,
+      "w": 725,
+      "h": 465,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 136,
+      "x": 1161,
+      "y": 526,
+      "w": 723,
+      "h": 463,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 138,
+      "x": 1178,
+      "y": 583,
+      "w": 688,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 139,
+      "x": 1179,
+      "y": 604,
+      "w": 687,
+      "h": 337,
+      "radius": 8,
+      "layerId": "layer-1",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 140,
+      "x": 1180,
+      "y": 605,
+      "w": 685,
+      "h": 335,
+      "radius": 7,
+      "layerId": "layer-2",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 150,
+      "x": 1191,
+      "y": 743,
+      "w": 654,
+      "h": 32,
+      "radius": 4,
+      "layerId": "layer-6",
+      "parentId": "folder-49"
+    }
+  ],
+  "texts": [
+    {
+      "id": 3,
+      "x": 22,
+      "y": 9,
+      "w": 310,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 4096,
+      "parentId": "folder-33"
+    },
+    {
+      "id": 4,
+      "x": 392,
+      "y": 9,
+      "w": 360,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 8192,
+      "parentId": "folder-33"
+    },
+    {
+      "id": 5,
+      "x": 1740,
+      "y": 9,
+      "w": 127,
+      "h": 32,
+      "layerId": "layer-1",
+      "buffer_ptr": 12288,
+      "parentId": "folder-33"
+    },
+    {
+      "id": 8,
+      "x": 22,
+      "y": 1045,
+      "w": 250,
+      "h": 32,
+      "layerId": "layer-1",
+      "buffer_ptr": 16384,
+      "parentId": "folder-27"
+    },
+    {
+      "id": 9,
+      "x": 804,
+      "y": 1045,
+      "w": 300,
+      "h": 32,
+      "layerId": "layer-1",
+      "buffer_ptr": 20480,
+      "parentId": "folder-27"
+    },
+    {
+      "id": 10,
+      "x": 1750,
+      "y": 1045,
+      "w": 164,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 24576,
+      "parentId": "folder-27"
+    },
+    {
+      "id": 13,
+      "x": 39,
+      "y": 81,
+      "w": 190,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 28672,
+      "parentId": "folder-1"
+    },
+    {
+      "id": 15,
+      "x": 77,
+      "y": 216,
+      "w": 145,
+      "h": 38,
+      "layerId": "layer-3",
+      "buffer_ptr": 32768,
+      "parentId": "folder-28"
+    },
+    {
+      "id": 17,
+      "x": 77,
+      "y": 159,
+      "w": 145,
+      "h": 38,
+      "layerId": "layer-7",
+      "buffer_ptr": 36864,
+      "parentId": "folder-2"
+    },
+    {
+      "id": 18,
+      "x": 77,
+      "y": 274,
+      "w": 145,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 40960,
+      "parentId": "folder-29"
+    },
+    {
+      "id": 19,
+      "x": 77,
+      "y": 332,
+      "w": 145,
+      "h": 38,
+      "layerId": "layer-11",
+      "buffer_ptr": 45056,
+      "parentId": "folder-30"
+    },
+    {
+      "id": 27,
+      "x": 284,
+      "y": 81,
+      "w": 352,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 65536,
+      "parentId": "folder-3"
+    },
+    {
+      "id": 30,
+      "x": 303,
+      "y": 158,
+      "w": 315,
+      "h": 31,
+      "layerId": "layer-7",
+      "buffer_ptr": 69632,
+      "parentId": "folder-4"
+    },
+    {
+      "id": 33,
+      "x": 303,
+      "y": 230,
+      "w": 315,
+      "h": 31,
+      "layerId": "layer-8",
+      "buffer_ptr": 73728,
+      "parentId": "folder-5"
+    },
+    {
+      "id": 36,
+      "x": 303,
+      "y": 302,
+      "w": 315,
+      "h": 31,
+      "layerId": "layer-5",
+      "buffer_ptr": 77824,
+      "parentId": "folder-6"
+    },
+    {
+      "id": 39,
+      "x": 303,
+      "y": 374,
+      "w": 315,
+      "h": 31,
+      "layerId": "layer-11",
+      "buffer_ptr": 81920,
+      "parentId": "folder-7"
+    },
+    {
+      "id": 42,
+      "x": 1150,
+      "y": 214,
+      "w": 305,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 86016,
+      "parentId": "folder-8"
+    },
+    {
+      "id": 48,
+      "x": 694,
+      "y": 81,
+      "w": 352,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 94208,
+      "parentId": "folder-9"
+    },
+    {
+      "id": 52,
+      "x": 711,
+      "y": 158,
+      "w": 316,
+      "h": 31,
+      "layerId": "layer-5",
+      "buffer_ptr": 98304,
+      "parentId": "folder-10"
+    },
+    {
+      "id": 55,
+      "x": 711,
+      "y": 230,
+      "w": 316,
+      "h": 31,
+      "layerId": "layer-8",
+      "buffer_ptr": 102400,
+      "parentId": "folder-11"
+    },
+    {
+      "id": 59,
+      "x": 711,
+      "y": 302,
+      "w": 316,
+      "h": 31,
+      "layerId": "layer-11",
+      "buffer_ptr": 106496,
+      "parentId": "folder-13"
+    },
+    {
+      "id": 63,
+      "x": 1104,
+      "y": 81,
+      "w": 352,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 110592,
+      "parentId": "folder-15"
+    },
+    {
+      "id": 65,
+      "x": 1514,
+      "y": 158,
+      "w": 205,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 114688,
+      "parentId": "folder-16"
+    },
+    {
+      "id": 66,
+      "x": 1756,
+      "y": 158,
+      "w": 98,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 118784,
+      "parentId": "folder-16"
+    },
+    {
+      "id": 69,
+      "x": 1514,
+      "y": 262,
+      "w": 210,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 122880,
+      "parentId": "folder-17"
+    },
+    {
+      "id": 75,
+      "x": 1150,
+      "y": 158,
+      "w": 305,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 126976,
+      "parentId": "folder-31"
+    },
+    {
+      "id": 78,
+      "x": 1150,
+      "y": 270,
+      "w": 305,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 131072,
+      "parentId": "folder-18"
+    },
+    {
+      "id": 81,
+      "x": 1150,
+      "y": 326,
+      "w": 305,
+      "h": 38,
+      "layerId": "layer-3",
+      "buffer_ptr": 135168,
+      "parentId": "folder-19"
+    },
+    {
+      "id": 88,
+      "x": 1150,
+      "y": 382,
+      "w": 90,
+      "h": 31,
+      "layerId": "layer-3",
+      "buffer_ptr": 139264,
+      "parentId": "folder-25"
+    },
+    {
+      "id": 92,
+      "x": 1150,
+      "y": 438,
+      "w": 90,
+      "h": 31,
+      "layerId": "layer-6",
+      "buffer_ptr": 143360,
+      "parentId": "folder-26"
+    },
+    {
+      "id": 99,
+      "x": 1514,
+      "y": 81,
+      "w": 352,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 9900,
+      "parentId": "folder-32"
+    },
+    {
+      "id": 106,
+      "x": 39,
+      "y": 537,
+      "w": 582,
+      "h": 38,
+      "buffer_ptr": 147456,
+      "layerId": "layer-6",
+      "parentId": "folder-34"
+    },
+    {
+      "id": 109,
+      "x": 58,
+      "y": 620,
+      "w": 150,
+      "h": 31,
+      "buffer_ptr": 151552,
+      "layerId": "layer-7",
+      "parentId": "folder-35"
+    },
+    {
+      "id": 112,
+      "x": 241,
+      "y": 620,
+      "w": 150,
+      "h": 31,
+      "buffer_ptr": 155648,
+      "layerId": "layer-8",
+      "parentId": "folder-36"
+    },
+    {
+      "id": 115,
+      "x": 424,
+      "y": 620,
+      "w": 150,
+      "h": 31,
+      "buffer_ptr": 159744,
+      "layerId": "layer-8",
+      "parentId": "folder-37"
+    },
+    {
+      "id": 118,
+      "x": 694,
+      "y": 537,
+      "w": 412,
+      "h": 38,
+      "buffer_ptr": 163840,
+      "layerId": "layer-6",
+      "parentId": "folder-38"
+    },
+    {
+      "id": 122,
+      "x": 720,
+      "y": 630,
+      "w": 340,
+      "h": 31,
+      "buffer_ptr": 167936,
+      "layerId": "layer-6",
+      "parentId": "folder-40"
+    },
+    {
+      "id": 125,
+      "x": 720,
+      "y": 671,
+      "w": 340,
+      "h": 31,
+      "buffer_ptr": 172032,
+      "layerId": "layer-7",
+      "parentId": "folder-41"
+    },
+    {
+      "id": 127,
+      "x": 720,
+      "y": 712,
+      "w": 340,
+      "h": 31,
+      "buffer_ptr": 176128,
+      "layerId": "layer-6",
+      "parentId": "folder-42"
+    },
+    {
+      "id": 129,
+      "x": 720,
+      "y": 753,
+      "w": 340,
+      "h": 31,
+      "buffer_ptr": 180224,
+      "layerId": "layer-6",
+      "parentId": "folder-43"
+    },
+    {
+      "id": 134,
+      "x": 672,
+      "y": 405,
+      "w": 380,
+      "h": 72,
+      "layerId": "layer-6",
+      "buffer_ptr": 184320
+    },
+    {
+      "id": 137,
+      "x": 1179,
+      "y": 537,
+      "w": 676,
+      "h": 38,
+      "layerId": "layer-6",
+      "buffer_ptr": 188416,
+      "parentId": "folder-44"
+    },
+    {
+      "id": 160,
+      "x": 1198,
+      "y": 615,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 196608,
+      "parentId": "folder-45"
+    },
+    {
+      "id": 162,
+      "x": 1198,
+      "y": 647,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 204800,
+      "parentId": "folder-46"
+    },
+    {
+      "id": 164,
+      "x": 1198,
+      "y": 679,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 212992,
+      "parentId": "folder-47"
+    },
+    {
+      "id": 166,
+      "x": 1198,
+      "y": 711,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 221184,
+      "parentId": "folder-48"
+    },
+    {
+      "id": 167,
+      "x": 1198,
+      "y": 743,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-7",
+      "buffer_ptr": 225280,
+      "parentId": "folder-49"
+    },
+    {
+      "id": 169,
+      "x": 1198,
+      "y": 775,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 233472,
+      "parentId": "folder-50"
+    },
+    {
+      "id": 171,
+      "x": 1198,
+      "y": 807,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 241664,
+      "parentId": "folder-51"
+    },
+    {
+      "id": 172,
+      "x": 1198,
+      "y": 839,
+      "w": 642,
+      "h": 32,
+      "layerId": "layer-6",
+      "buffer_ptr": 245760,
+      "parentId": "folder-52"
+    },
+    {
+      "id": 173,
+      "x": 1180,
+      "y": 951,
+      "w": 620,
+      "h": 34,
+      "layerId": "layer-3",
+      "buffer_ptr": 249856,
+      "parentId": "folder-44"
+    }
+  ],
+  "textBuffers": {
+    "4096": "AMBER / OS",
+    "8192": "COMPONENTS",
+    "9900": "VALUES",
+    "12288": "UI / 01",
+    "16384": "ESC  BACK",
+    "20480": "ANANA / 1080P",
+    "24576": "SYS READY",
+    "28672": "PALETTE",
+    "32768": "DIM",
+    "36864": "BASE",
+    "40960": "PRIMARY",
+    "45056": "ALERT",
+    "65536": "BUTTONS",
+    "69632": "PRIMARY",
+    "73728": "STANDARD",
+    "77824": "INACTIVE",
+    "81920": "ALERT",
+    "86016": "UNCHECKED",
+    "94208": "TEXT FIELDS",
+    "98304": "INACTIVE",
+    "102400": "STANDARD",
+    "106496": "REQUIRED",
+    "110592": "CHOICES",
+    "114688": "PROGRESS",
+    "118784": "68%",
+    "122880": "VOLUME",
+    "126976": "CHECKED",
+    "131072": "SELECTED",
+    "135168": "UNSELECTED",
+    "139264": "OFF",
+    "143360": "ON",
+    "147456": "TABS",
+    "151552": "TAB 1",
+    "155648": "TAB 2",
+    "159744": "TAB 3",
+    "163840": "LISTS",
+    "167936": "ITEM 1",
+    "172032": "ITEM 2",
+    "176128": "ITEM 3",
+    "180224": "ITEM 4",
+    "184320": "UTF-8: ◀ ▶ ▲ ▼",
+    "188416": "FILE TREE",
+    "196608": "▼ WORKSPACE",
+    "204800": "├─▼ SRC",
+    "212992": "│ ├─▶ UI",
+    "221184": "│ ├─▶ ENGINE",
+    "225280": "│ └─ SCENE.JSON",
+    "233472": "├─▶ FONTS",
+    "241664": "├─▶ TESTS",
+    "245760": "└─ README.MD",
+    "249856": "08 ITEMS / 02 OPEN"
+  },
+  "paletteEvents": [],
+  "layers": [
+    {
+      "id": "background",
+      "name": "BACKGROUND",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-1",
+      "name": "OUTLINES + CHROME",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-2",
+      "name": "PANEL INSETS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-3",
+      "name": "DIM SURFACES + LABELS",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-4",
+      "name": "RECESSED CONTROLS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-5",
+      "name": "DISABLED FOREGROUND",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-6",
+      "name": "ACTIVE SURFACES + TEXT",
+      "color": "#dd5800"
+    },
+    {
+      "id": "layer-7",
+      "name": "INVERSE CUTOUTS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-8",
+      "name": "PRIMARY FOREGROUND",
+      "color": "#dd5800"
+    },
+    {
+      "id": "layer-9",
+      "name": "ALERT SURFACES",
+      "color": "#ff3400"
+    },
+    {
+      "id": "layer-10",
+      "name": "ALERT CUTOUTS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-11",
+      "name": "ALERT FOREGROUND",
+      "color": "#ff3400"
+    }
+  ],
+  "objectFolders": [
+    {
+      "id": "folder-33",
+      "name": "Header"
+    },
+    {
+      "id": "folder-1",
+      "name": "Palette Panel"
+    },
+    {
+      "id": "folder-2",
+      "name": "Base Swatch",
+      "parentId": "folder-1"
+    },
+    {
+      "id": "folder-28",
+      "name": "Dim Swatch",
+      "parentId": "folder-1"
+    },
+    {
+      "id": "folder-29",
+      "name": "Primary Swatch",
+      "parentId": "folder-1"
+    },
+    {
+      "id": "folder-30",
+      "name": "Alert Swatch",
+      "parentId": "folder-1"
+    },
+    {
+      "id": "folder-3",
+      "name": "Buttons Panel"
+    },
+    {
+      "id": "folder-4",
+      "name": "Primary Button",
+      "parentId": "folder-3"
+    },
+    {
+      "id": "folder-5",
+      "name": "Standard Button",
+      "parentId": "folder-3"
+    },
+    {
+      "id": "folder-6",
+      "name": "Inactive Button",
+      "parentId": "folder-3"
+    },
+    {
+      "id": "folder-7",
+      "name": "Alert Button",
+      "parentId": "folder-3"
+    },
+    {
+      "id": "folder-9",
+      "name": "Text Fields Panel"
+    },
+    {
+      "id": "folder-10",
+      "name": "Inactive Text Field",
+      "parentId": "folder-9"
+    },
+    {
+      "id": "folder-11",
+      "name": "Standard Text Field",
+      "parentId": "folder-9"
+    },
+    {
+      "id": "folder-12",
+      "name": "Insertion Caret",
+      "parentId": "folder-11"
+    },
+    {
+      "id": "folder-13",
+      "name": "Required Text Field",
+      "parentId": "folder-9"
+    },
+    {
+      "id": "folder-14",
+      "name": "Required Marker",
+      "parentId": "folder-13"
+    },
+    {
+      "id": "folder-15",
+      "name": "Choices Panel"
+    },
+    {
+      "id": "folder-31",
+      "name": "Checked Checkbox",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-22",
+      "name": "Checked Checkbox Outline",
+      "parentId": "folder-31"
+    },
+    {
+      "id": "folder-21",
+      "name": "Checked Checkbox Inset",
+      "parentId": "folder-31"
+    },
+    {
+      "id": "folder-23",
+      "name": "Checked Checkmark",
+      "parentId": "folder-31"
+    },
+    {
+      "id": "folder-8",
+      "name": "Unchecked Checkbox",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-20",
+      "name": "Unchecked Checkbox Inset",
+      "parentId": "folder-8"
+    },
+    {
+      "id": "folder-18",
+      "name": "Selected Radio",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-24",
+      "name": "Selected Radio Inset",
+      "parentId": "folder-18"
+    },
+    {
+      "id": "folder-19",
+      "name": "Unselected Radio",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-25",
+      "name": "Toggle Off",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-26",
+      "name": "Toggle On",
+      "parentId": "folder-15"
+    },
+    {
+      "id": "folder-32",
+      "name": "Values Panel"
+    },
+    {
+      "id": "folder-16",
+      "name": "Progress Bar",
+      "parentId": "folder-32"
+    },
+    {
+      "id": "folder-17",
+      "name": "Volume Slider",
+      "parentId": "folder-32"
+    },
+    {
+      "id": "folder-27",
+      "name": "Status Bar"
+    },
+    {
+      "id": "folder-34",
+      "name": "Tabs Panel"
+    },
+    {
+      "id": "folder-35",
+      "name": "Tab: TAB 1 (selected)",
+      "parentId": "folder-34"
+    },
+    {
+      "id": "folder-36",
+      "name": "Tab: TAB 2",
+      "parentId": "folder-34"
+    },
+    {
+      "id": "folder-37",
+      "name": "Tab: TAB 3",
+      "parentId": "folder-34"
+    },
+    {
+      "id": "folder-38",
+      "name": "Lists Panel"
+    },
+    {
+      "id": "folder-39",
+      "name": "Selection List",
+      "parentId": "folder-38"
+    },
+    {
+      "id": "folder-40",
+      "name": "List Item: ITEM 1",
+      "parentId": "folder-39"
+    },
+    {
+      "id": "folder-41",
+      "name": "List Item: ITEM 2 (selected)",
+      "parentId": "folder-39"
+    },
+    {
+      "id": "folder-42",
+      "name": "List Item: ITEM 3",
+      "parentId": "folder-39"
+    },
+    {
+      "id": "folder-43",
+      "name": "List Item: ITEM 4",
+      "parentId": "folder-39"
+    },
+    {
+      "id": "folder-44",
+      "name": "File Tree Panel"
+    },
+    {
+      "id": "folder-45",
+      "name": "Workspace Root",
+      "parentId": "folder-44"
+    },
+    {
+      "id": "folder-46",
+      "name": "SRC Directory",
+      "parentId": "folder-45"
+    },
+    {
+      "id": "folder-47",
+      "name": "UI Directory",
+      "parentId": "folder-46"
+    },
+    {
+      "id": "folder-48",
+      "name": "ENGINE Directory",
+      "parentId": "folder-46"
+    },
+    {
+      "id": "folder-49",
+      "name": "Selected Scene File",
+      "parentId": "folder-46"
+    },
+    {
+      "id": "folder-50",
+      "name": "FONTS Directory",
+      "parentId": "folder-45"
+    },
+    {
+      "id": "folder-51",
+      "name": "TESTS Directory",
+      "parentId": "folder-45"
+    },
+    {
+      "id": "folder-52",
+      "name": "README File",
+      "parentId": "folder-45"
+    }
+  ]
+}
