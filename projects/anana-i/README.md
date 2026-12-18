@@ -191,3 +191,12 @@ Relocation validation passed 132 focused tests, the 21-target registry check,
 the Nix `target-modules` check, generated-input and fault-registry consistency,
 and canonical elaboration of `projects/anana-i/anana_core.py`. The elaboration
 derivation was `8bibq2qf48ikganqsn78hyplnm3as1i9-fpga-elaborate-explicit-registers.drv`.
+
+## Authority research
+
+The [general capability broker model](authority/SPEC.md) separates named resources,
+immutable objects, principal-bound permissions, reservations and admitted work.
+Its [two-column paper](authority/PAPER.pdf), [APPLEPIE source audit](authority/APPLEPIE-AUDIT.md)
+and [#117 refinement plan](authority/REFINEMENT-117.md) are software research, not
+hardware qualification. Run `bash projects/anana-i/authority/check.sh` from the
+repository root with the pinned Lean toolchain; no lab lease or equipment is used.

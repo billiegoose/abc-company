@@ -1,0 +1,412 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[margin=0.7in,columnsep=0.27in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{1.2em}
+\raggedbottom
+\newcommand{\lean}[1]{{\footnotesize\texttt{\path{#1}}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{Principal-Bound Authority in ANANA:\\Permissions, Observations, and Safe Reassignment}
+\author{Anana Banana Computing Company\\Experimental Systems Division}
+\date{17 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a small executable Lean 4 model of a capability broker whose authority
+resides in relationships between authenticated principals, selectors and service
+operations. Names identify mutable resource bindings; exact object selectors
+retain immutable identities. Ordinary permissions do not reserve resources.
+Exclusive leases and admitted operations form a separate layer, with unresolved
+work retained until trusted cleanup or fencing. Inductive proofs establish
+issuance provenance, scoped administration, incarnation isolation, consent replay
+prevention and observation reauthorization. We use APPLEPIE and its authoritative
+headless laboratory broker as the primary concrete case study. A source-pinned
+audit and isolated executable fixtures expose a mismatch: the implementation may
+release ownership after executor death or a timeout while explicitly recording
+unverified hardware quiescence. We preserve this behavior as a counterexample,
+not as a realization of the stronger reassignment property. The model separates
+proved safety from authentication, enforcement, persistence and progress
+assumptions, and supplies a plan for refining ANANA's historical token ABI.
+\end{abstract}
+
+\section{Purpose and boundaries}
+ANANA explores comprehensible, human-controlled equipment. A general broker
+should express who may do what under which conditions, before selecting a
+filesystem, transport, processor or ownership-token protocol. The headless lab
+broker and APPLEPIE are useful precisely because they separate operator
+permission, queueing, reservations, operation admission and camera execution.
+They also expose the limits of cooperative host enforcement.
+
+This paper reports checked mathematical safety statements and a concrete source
+audit. It does not claim that the production implementation refines Lean, that
+an identifier authenticates its holder, or that process exit stops hardware.
+All checks use software fixtures; no live credentials or equipment are used.
+The executable sources, normative \code{SPEC.md}, audit and check entry points
+are in \path{projects/anana-i/authority/}.
+
+\section{Mathematical model}
+A principal is $p=(a,i)$: application identity and incarnation. Trusted ingress
+injects it after authentication. A service is an abstract identity with
+service-defined operation labels $r\in\mathbb N$. A resource name
+$n=(\mathit{service},\mathit{key})$ persists through absence, deletion and
+recreation. The current binding $B(n)$ is optional. An object is an opaque
+identity $o$ in an externally trusted immutable catalog $V(o)$; a digest is not
+intrinsically that catalog or an authority credential.
+
+Selectors are $\mathsf{named}(n)$ and $\mathsf{exact}(n,o)$ (the executable
+constructor is \code{snapshot}). The latter keeps its originating administrative
+namespace. Selection requires $B(n)=o$ at issuance or consent attestation;
+redemption does not reselect a later replacement. Aliases under another namespace
+are not implicitly authorized. The return-identity property is
+\lean{Anana.snapshot_identity}; value identity for a fixed polymorphic
+\code{Catalog} is \lean{Anana.exact_content_identity}. The catalog is a trusted
+function parameter, never a mutable caller-selected table. Replacement
+independence is result M4.
+
+A grant is $(p,x,R,C,L)$: subject, selector, nonempty action set, conjunction of
+trusted conditions and lifetime. A lifetime is a particular subject/session pair
+or \code{untilRevoked}. Policy stores live principals, sessions, bindings,
+grants, exact-name administrative scopes, pending consents, condition assertions,
+suspensions, epochs and buffered observations. Lists implement finite executable
+relations; histories use mathematical naturals without wraparound.
+
+For provisioned state $S$, ordinary authorization is:
+\begin{multline*}
+ \mathsf{Auth}(S,p,x,r) \iff \mathsf{Fits}(S)\land\mathsf{Live}(S,p)\\
+ \land\neg\mathsf{Suspended}(S,p)\\
+ \land\exists g\in G_S:\ W(S,p,x,r,g).
+\end{multline*}
+Here $W$ requires $g.p=p$, $g.x=x$, $r\in g.R$, every condition in $g.C$
+to hold for $p$, and $\mathsf{LifetimeOK}(S,p,g.L)$.
+Oversized policy fails closed before relationship searches. The research profile
+allows 32 live principals, grants, administrative records and suspended subjects;
+64 sessions and condition assertions; and 16 actions/conditions per record.
+Prefix validation bounds the relationship work. Namespace lookup and historical
+nonce/retirement lists are separate finite algorithms, not covered by a fixed
+policy-evaluation budget. Equality is abstract; this is not a processor-cycle or
+physical timing theorem.
+
+\subsection{Administration and consent}
+A live trusted root has administrative authority by construction, not implicit
+ordinary permission. A non-root administrator needs one exact-name scope
+containing every requested action. Delegation cannot combine independently
+received scopes into a larger delegated scope. Root removal of an administrator
+is deliberately noncascading: already issued permissions and downstream scopes
+remain until explicitly revoked. M2 states their historical root provenance,
+not that every ancestor remains currently authorized.
+
+Trusted picker attestation binds a fresh nonce to requester, complete selected
+grant and picker session. Redemption checks the authenticated requester, grant
+subject, current requester lifetime and live picker session, then consumes the
+decision. Withdrawal, revocation and session closure cannot recycle its nonce.
+The boundary facts \lean{Anana.consent_subject_sound} and
+\lean{Anana.picker_impersonation_denied} complement the run-level replay result M9.
+Human intent and authenticity of the picker are assumptions, not consequences of
+nonce arithmetic.
+
+\subsection{Lifecycle and observation}
+Closing a subject session removes its session grants and pending decisions;
+until-revoked grants may remain. Closing a picker session invalidates its pending
+decisions. Trusted suspension blocks ordinary use while retaining relationships;
+administration is not suspended by this operation. Retirement removes the
+principal's live membership, sessions, grants and administrative records. A
+subsequent incarnation starts without its predecessor's authority, as established
+by \lean{Anana.registration_starts_empty}. A retired incarnation never returns
+within a reachable run (M3).
+
+An observation event records recipient, selector, action, epoch and optional
+immutable payload reference. A service-defined standing observation permission
+acts as the subscription. Enqueue and delivery both check that action. The
+service must label payloads correctly; a notification right must not be used to
+send content requiring a stronger right. The kernel has no file-watch verb.
+
+The global queue holds eight events and rejects the newest on overflow. Delivery
+selects the first currently deliverable event for the subject, removing exactly
+that occurrence. Revocation, retirement, session closure and every condition or
+suspension update advance a global epoch and discard the buffer. Old epochs are
+rejected by \lean{Anana.old_epoch_denied}; environment and revocation epoch facts
+are \lean{Anana.stale_event_after_environment} and
+\lean{Anana.revoked_event_stale}. Reacquiring a condition enables future events,
+not replay of the discarded prefix. Previously delivered information is not
+revocable in this model.
+
+\subsection{Reservations and admitted work}
+A lease is $(n,p,d,f)$: resource, owner, deadline and monotonically allocated
+fence. Ordinary grants do not create one (M10). Exclusive use checks a live owner,
+matching resource/fence and unexpired deadline. Expiration denies new lease use
+but retains the reservation; reclaiming requires root and trusted fencing
+acknowledgment. \lean{Anana.spent_fence_denied} rejects reclaimed fences throughout
+later generic transitions, assuming a spent fence and a continuation of that run.
+
+The execution layer has one conservative global side-effect lane. Admission
+requires ordinary permission, a current lease, no drain, no unresolved operation
+and a positive budget. The saved operation records immutable subject, resource,
+action, fence, unique operation ID and deadline. Its admission witness is
+\lean{Anana.Execution.admission_authorized}. Concurrent admission is rejected by
+\lean{Anana.Execution.unresolved_blocks}; marking a drain blocks further admission
+by \lean{Anana.Execution.drained_blocks}. A budget bounds intended execution, not
+failure detection or the duration of physical side effects.
+
+Completion requires the exact operation reference, matching live subject and
+trusted evidence of drained work. A Boolean argument marks this trusted input;
+it is not an assertion a remote client may manufacture. Reconciliation additionally
+requires the live root and current resource fence. The evidence obligations are
+\lean{Anana.Execution.reconciliation_evidence}; false fencing acknowledgment is
+rejected by \lean{Anana.Execution.no_unfenced_reconciliation}. After a successful
+completion in a reachable execution run,
+\lean{Anana.Execution.completed_operation_spent} establishes a spent ID, and
+\lean{Anana.Execution.stale_operation_forever} rejects that reference in every
+subsequent execution continuation.
+
+An unfenced process restart drops volatile grants/sessions but retains leases,
+unresolved operations, allocation counters and lifecycle tombstones. It keeps
+root/picker live only when they were already live and not retired. Neither can
+be reinstated by restart. The execution-wide invariant is
+\lean{Anana.Execution.reachable_retirement_safe}; recovery of retired trusted
+authorities requires a fresh fenced domain with fresh trusted incarnations. A fenced
+domain reset is different: it starts a new authority run only after old ingress
+and external side effects have been fenced. Reset safety (M13) is a statement
+about cleared authority, not a proof that the reset mechanism performs fencing.
+
+\section{Principal checked results}
+The following numbered results are the main semantic/security statements.
+Each name is fully qualified and mechanically checked against source and theorem
+axiom dependencies. \code{Reachable} means boot plus only successful executable
+transitions; its ghost log records actual issuance, consent and retirement facts.
+The names in this section are exported from \code{Results.lean}. Supporting
+transition facts and invariant plumbing live in \code{Proofs.lean} and
+\code{Lifecycle.lean}; they are not counted again as major results.
+
+\begin{enumerate}
+\renewcommand{\labelenumi}{\textbf{M\arabic{enumi}.}}
+\begin{samepage}
+\item \textbf{Authorization provenance.} In a reachable run, a successful
+ordinary decision has a live subject and an installed grant with the exact
+subject, selector and action, satisfied conditions/lifetime, no suspension and
+an actual administrative-issuance or picker-consent origin:\newline
+\lean{Anana.Results.authority_provenance}.
+\par\end{samepage}
+\item \textbf{Scoped administration.} Every administrative record in a reachable
+run is bounded by one actual root delegation at the same name, including through
+transitive delegation:\newline
+\lean{Anana.Results.root_scoped_administration}.
+\item \textbf{Incarnation retirement.} In a reachable run whose log contains the
+principal's retirement, both ordinary and administrative authority remain denied
+for that exact incarnation:\newline
+\lean{Anana.Results.incarnation_retirement}.
+For an execution-reachable state with the principal in its retirement tombstones,
+any execution continuation, including repeated unfenced restart, preserves
+inactivity and denial of ordinary and administrative authority:
+\lean{Anana.Results.execution_incarnation_retirement}. This includes root and
+picker, with no bootstrap exception.
+\item \textbf{Exact-object independence.} Replacing any named binding does not
+change exact-object resolution under the same operation action:\newline
+\lean{Anana.Results.exact_object_independent}.
+This preserves identity; catalog byte immutability remains an explicit assumption.
+\item \textbf{Revocation safety.} Successful scoped revocation denies that
+subject/selector/action across all overlapping grants, clears buffered events
+and removes every pending consent targeting it:\newline
+\lean{Anana.Results.revocation_safety}.
+This does not prohibit later fresh trusted issuance.
+\item \textbf{Suspension safety.} Membership in the suspension set denies all
+ordinary actions for that subject, including unconditional installed grants:\newline
+\lean{Anana.Results.suspension_safety}.
+\item \textbf{Session end.} The ended subject/session pair cannot satisfy a
+session lifetime, and its transition clears buffered observations. Independent
+until-revoked authority may survive:\newline
+\lean{Anana.Results.session_end_safety}.
+\item \textbf{Observation safety.} In a reachable run, successful delivery comes
+from the actual queue, matches recipient and current epoch, and has current
+authorization for its action; the queue is bounded:\newline
+\lean{Anana.Results.observation_safety}.
+\item \textbf{Consent replay safety.} Given an issued nonce absent from pending
+decisions (\code{Spent}), no subject can redeem it after any continuation of the
+generic run:\newline
+\lean{Anana.Results.consent_replay_safety}.
+Successful redemption, withdrawal and matching revocation establish this premise
+through the checked lifecycle lemmas.
+\begin{samepage}
+\item \textbf{Permission/reservation separation.} Successful ordinary grant
+installation leaves leases unchanged:\newline
+\lean{Anana.Results.permissions_do_not_reserve}.
+This is a structural separation result, not a progress or storage-reclamation
+result.
+\par\end{samepage}
+\item \textbf{Exclusive reservation.} In a reachable generic run, any two
+successful lease-authorization checks for one name have the same owner and fence:\newline
+\lean{Anana.Results.exclusive_reservation}.
+\item \textbf{Unresolved work survives failure signals.} Starting with an
+unresolved operation, arbitrary elapsed time, principal departure and process
+restart together retain it and reject replacement admission:\newline
+\lean{Anana.Results.unresolved_survives}.
+No failure-detector or quiescence hypothesis is hidden in this result.
+\item \textbf{Reset authority safety.} A fresh fenced-domain state authorizes no
+ordinary subject/selector/action:\newline
+\lean{Anana.Results.reset_safety}.
+Fresh domain authentication and actual fencing are environmental obligations.
+\end{enumerate}
+
+Unauthorized entry rejection is separately checked by
+\lean{Anana.issue_denied}, \lean{Anana.revoke_denied} and
+\lean{Anana.delegation_denied}, each assuming the corresponding administrative
+check is false. Named binding behavior is
+\lean{Anana.named_binding_value} (given ordinary name authorization) and
+\lean{Anana.named_unbound}; it is not an exact-object grant widened to a name.
+These boundary facts support the principal results rather than inflate their
+count. All proofs compile with no placeholder, custom axiom or unchecked native
+proof shortcut. Only standard Lean logical axioms are allowlisted by the gate.
+
+\section{APPLEPIE case study}
+\subsection{Audited implementation}
+The exact audited revision is:\par
+\noindent{\footnotesize\texttt{dd215a8a5b7479ab347dd984da4661e7d4e89cb7}}\par
+The full mapping and source hashes are in \code{APPLEPIE-AUDIT.md} and
+\code{audit-source.json}. The headless Python service is authoritative. APPLEPIE
+is an optional operator UI and camera executor, with an independent macOS Camera
+permission. It owns neither a second lease coordinator nor a hardware-rooted
+identity service.
+
+Operator CLI/UI administration uses a private bearer key. PGC and native Codex
+labels identify cooperative account-local clients; the native routing digest
+checks consistency, not identity authentication. Shells additionally use a
+same-UID terminal process creation identity and operator shell grant.
+Registered applications use a private credential digest and live process
+reference, but registration alone does not authorize the lab. Same-UID programs
+can read private account files; this is not a sandbox against them.
+
+The combined Basys 3 and camera lease maps to a named reserved resource. Board
+and camera work share admitted-operation exclusion. Domain actions, immutable
+bitstreams/captures, flash names and public journal IDs map to service actions,
+objects, resources and observation/correlation identifiers respectively.
+Persistent flash authorization remains a separate workflow safeguard; the current
+broker does not check an exact write-plan permission at ordinary operation
+admission.
+
+\subsection{Policy and adapter results}
+The adapter in \code{ApplePie.lean} reuses generic grants, reservations and
+execution admission. It instantiates 30-second tickets, 600-second contested
+tenure, 3600-second continuous-empty authorization expiry, application release at or after checkout age 30 seconds when no work is
+active, fixed 20-second camera work and 1--3600-second FPGA budgets.
+It consults the pre-expiration queue for handoff only when no operation is
+active. If waiters expire during active work, that contention is not latched as
+a future yield obligation. The owner may start another operation after completion
+once no live waiter remains; remembering the earlier contention would require a
+stronger production policy.
+Trusted ingress booleans stand for credential/process checks. The model's eight
+waiters and finite reservation horizon restrict fixtures; production agent/shell
+checkouts do not have that fixed horizon.
+
+Registration independence, FIFO head exclusion and renewal order are checked by
+\lean{Anana.ApplePie.registration_is_not_authorization},
+\lean{Anana.ApplePie.fifo_no_bypass} and
+\lean{Anana.ApplePie.refresh_preserves_fifo}.
+Empty idle expiry is \lean{Anana.ApplePie.empty_idle_expiration}, assuming no
+holder, active operation or waiter, a known idle start, current authorization
+and elapsed 3600 seconds. Camera restrictions are
+\lean{Anana.ApplePie.camera_requires_macOS} and
+\lean{Anana.ApplePie.app_cannot_capture} (the latter assumes application kind).
+Lab/application revocation blocks new adapter admissions through
+\lean{Anana.ApplePie.revoke_blocks_start} and
+\lean{Anana.ApplePie.revoke_application_blocks} (successful application revocation).
+Restart retains the interlock and registrations while dropping authorization:
+\lean{Anana.ApplePie.restart_preserves_interlock}.
+With an active operation and a live holder, the current-policy release flag is
+unchanged by time passage:
+\lean{Anana.ApplePie.active_operation_does_not_latch_handoff}, given the recorded
+holder and operation. This is source fidelity, not a fairness result.
+These are adapter properties, not verified Python or Swift theorems.
+
+The current source commits state and admission events in one SQLite transaction
+before returning credentials, fails closed on ambiguous commits and retains
+interrupted operations across restart. Monotonic deadlines survive same-boot
+restart; unknown/reboot clock origins conservatively restart budget plus grace.
+Compatibility locks and a durable legacy-authority fence exclude supported old
+and new authorities. Atomic storage, filesystem locking and correct adapters are
+implementation assumptions outside the Lean proof.
+
+\subsection{A concrete mismatch}
+In \path{platform/lab_broker/lab_broker/broker.py}, lines 167--174, executor ESRCH
+or deadline plus 1200 seconds clears the operation and releases ownership. The
+journal explicitly records \code{hardware\_quiescence\_verified=False}.
+A subsequent checkout and operation admission can succeed without a trusted
+fence. Applications omit executor PID but still reach the timeout branch.
+A vanished parent need not stop descendants or hardware, and an elapsed clock
+bound is not evidence that unsafe effects have stopped.
+
+\code{currentExpiryProjection} intentionally represents that current behavior;
+\lean{Anana.ApplePie.current_death_clears_without_fence} shows the projection
+clears a present operation on executor death. This is a checked counterexample
+to an attempted refinement of M12, not a security result for the implementation.
+Five temporary-state Python fixtures reproduce unfenced death/timeout
+reassignment, distinguish an active-sequence retry after revocation from a new
+admission, show unfinished activity becomes uncertain, and confirm that a waiter
+expiring during active work does not latch handoff. The last sequence admits at
+t=0, queues at t=590, reconciles at t=620 and then permits the same owner's next
+operation after completion. The revised adapter represents that actual behavior. No production policy
+is changed to manufacture correspondence.
+
+Completion is another trust gap: the real \code{finish\_operation} accepts a
+cooperative executor's drained-work assertion, whereas the strong model requires
+a trusted enforcement adapter's evidence. Manual operator previews/photos also
+remain outside agent checkout by design; exclusive automation admission is not
+exclusive physical-camera ownership.
+
+\subsection{Attempted and observed effects}
+The journal records typed attempts and terminal outcomes, correlated by public
+operation/activity UUIDs. Actor and destination derive from admission. These are
+cooperative reports, not USB surveillance. The outcome distinction is explicit:
+\lean{Anana.ApplePie.attempt_is_not_write} classifies attempted, failed, no-op and
+uncertain outcomes as insufficient write evidence; it does not prove physical
+truth of a reported success.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.65\columnwidth}@{}}
+\toprule
+Report & Interpretation under trusted reporting\\
+\midrule
+Attempted & Recorded intent; no inferred write.\\
+Committed & Content or index publication reported; not runtime activation.\\
+Verified & Operation-specific readback, DONE or activation evidence reported.\\
+No-op & Already-current logical file; no new write inferred.\\
+Failed & Failure; prior contents may already have changed.\\
+Uncertain & Interrupted/incomplete evidence; neither success nor rollback.\\
+\bottomrule
+\end{tabular}
+\end{center}
+A new alias/index commit is not another content upload. Publication and runtime
+activation remain separate even when activation fails. Capture hashes establish
+artifact checks under trust assumptions, not board temporal correctness.
+
+\section{Reproduction, limits and next work}
+The pinned toolchain is Lean 4.33.1. \code{check.sh} runs proof compilation with
+finite heartbeat/depth limits, 60-second subprocess deadlines, axiom audits,
+source pins, paper/theorem checks, executable generic/APPLEPIE traces and isolated
+counterexamples. The existing lab-broker regression command is
+\code{python3 -m unittest} with \code{discover -s tests -v}, run from
+\path{platform/lab_broker}. The validation record gives observed results.
+\code{build-paper.py} uses cached Tectonic inputs offline; source, PDF and build
+hashes are checked together. Rendered pages are inspected for layout.
+
+Assumptions are trusted boot/root/picker, authenticated ingress and incarnation
+lifecycle, immutable catalog identity, correct operation/payload labels, trusted
+condition sources, atomic serialized transitions, enforcement, cleanup/fencing
+and fresh reset-domain credentials. The model does not prove cryptographic
+security, persistent recovery, UI consent authenticity, general information flow,
+fairness, bounded cleanup, physical quiescence or RTL timing. One global execution
+lane is conservative; parallel per-resource lanes need further invariants.
+
+The old unmerged \#117 token ABI is preserved in a checksummed Git archive at
+\path{2d2b1fa7}; \code{REFINEMENT-117.md} gives the staged rewrite plan. First accept
+authority and recovery choices. Then specify hardware-attested ingress and reset
+domains, reusable broker-resident permissions, separate exclusive leases and
+saved admitted scope. Instantiate MFS1 operations without changing its format;
+object IDs/handles do not independently grant READ authority and ordinary access
+needs no CLOSE. Retain useful transport framing only after separating it from
+universal linear ownership transfer. Establish a bounded reference refinement
+before RTL, timing acceptance and separately authorized physical qualification.
+The APPLEPIE safe-reassignment discrepancy requires an explicit production design
+decision, not a silent change in this research task.
+\end{document}

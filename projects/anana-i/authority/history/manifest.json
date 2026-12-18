@@ -1,0 +1,9 @@
+{
+  "revision": "2d2b1fa7776cd8788fc524b5ed13bbda737168b6",
+  "sha256": "d05702fdd1eba794b878ca33f1d7670bc49e8317f0677abbc509c02db9c44e0e",
+  "archive": "interconnect-v1-draft.tar.gz",
+  "paths": [
+    "projects/anana-i/abi/v1",
+    "projects/anana-i/tests/test_interconnect_v1.py"
+  ]
+}
