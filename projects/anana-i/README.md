@@ -29,6 +29,15 @@ Physical configuration JTAG remains available independently of resident logic.
   Later file failures are returned as `files.fault_code` without changing boot
   status. There is no automatic remount or retry policy.
 
+## Ready-valid transport
+
+[Channel primitives](CHANNELS.md) implement the replacement ABI v2 logical
+request/response/payload records, independent two-entry elastic boundaries and
+committed byte-stream framing. They remain separate from the qualified core and
+fixed-name readers. `./test anana-i` checks their pinned native/HDL traces,
+10,000-cycle randomized regression and canonical synthesis, alongside the
+registry, ABI and core gates. No physical interfaces or services are enabled.
+
 ## Fault namespace and flash provisioning
 
 The canonical registry is [`anana_i/subsystems.json`](anana_i/subsystems.json).
