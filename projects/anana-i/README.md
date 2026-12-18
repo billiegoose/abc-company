@@ -31,12 +31,29 @@ Physical configuration JTAG remains available independently of resident logic.
 
 ## Fault namespace and flash provisioning
 
-The canonical table is `projects/anana-i/anana_i/error_codes.tsv`.
-The high byte is the subsystem (01 QSPI, 02 filesystem, 03 reserved for JTAG);
-nonzero low bytes are local error numbers. Zero means no fault. Existing raster
-and probe diagnostic ranges are documented as legacy and cannot be reused
-until migrated. Regenerate Python constants with
-`python3 projects/anana-i/scripts/generate_error_codes.py`; `--check` detects stale output.
+The canonical registry is [`anana_i/subsystems.json`](anana_i/subsystems.json).
+It consumes the accepted [ABI v2 allocation](abi/v2/SPEC.md): 01 QSPI,
+02 filesystem, 03 optional JTAG, 04 fabric router, 05 authority broker and
+06 trusted lifecycle. Lifecycle has an address but no diagnostic allocation;
+06–0F remain unallocated for faults. The high byte owns each active fault;
+low byte zero is reserved. `NO_FAULT` is exactly 0000. A logical 256-ID
+namespace does not require 256 physical ports; sparse routes may omit services,
+including JTAG. Router/Broker diagnostic constants allocate the exact #132
+symbols without introducing new RTL fault producers or changing ABI status bytes.
+
+Generate all views with `python3 projects/anana-i/scripts/generate_error_codes.py`.
+`--check` rejects stale/missing outputs, invalid allocations and disagreement
+with the independently authored ABI schema. Generated `error_codes.py` and
+`subsystem_ids.py` contain plain compile-time hardware constants;
+`host_constants.py` provides canonical eight-byte addresses, diagnostic constants
+and contextual legacy rows for host tools. `error_codes.tsv` remains a generated
+compatibility view. Edit only the JSON registry, then regenerate.
+
+The [legacy audit](REGISTRY.md) records the preserved raster/probe ranges,
+contextual overlaps and 600D success marker. These ranges cannot be reassigned.
+Run `python3 projects/anana-i/scripts/check_registry.py` for the bounded offline
+registry, golden hardware/host vectors and sparse routing checks. `./test anana-i`
+also runs that gate, the predecessor ABI gate and pinned core simulations.
 
 ANANA assumes externally provisioned flash. Startup reads QE over single-bit
 SPI and fails with `0101` if QE is clear, before any quad burst or filesystem
@@ -112,7 +129,8 @@ Project code and tests live here:
 
 - `anana_core.py`: Basys 3 entry point.
 - `anana_i/core.py`: reusable foundation and boot policy.
-- `anana_i/error_codes.tsv` and `error_codes.py`: canonical registry and generated constants.
+- `anana_i/subsystems.json`: canonical subsystem/address/diagnostic registry.
+- `anana_i/error_codes.tsv`, `error_codes.py`, `subsystem_ids.py`, `host_constants.py`: generated views.
 - `scripts/generate_error_codes.py`: registry validator and generator.
 - `tests/test_anana_core.py`: boot and display behavior.
 

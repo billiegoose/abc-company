@@ -1,0 +1,110 @@
+{
+  "subsystems": {
+    "QSPI": 1,
+    "FILESYSTEM": 2,
+    "JTAG": 3,
+    "ROUTER": 4,
+    "BROKER": 5,
+    "LIFECYCLE": 6
+  },
+  "addresses": {
+    "QSPI_private": "0101000000000000",
+    "Filesystem": "0102000000000000",
+    "JTAG_optional": "0103000000000000",
+    "Router": "0104000000000000",
+    "Broker": "0105000000000000",
+    "Lifecycle_private": "0106000000000000"
+  },
+  "diagnostics": {
+    "NO_FAULT": 0,
+    "QSPI_QUAD_DISABLED": 257,
+    "QSPI_STARTUP_FAILED": 258,
+    "FILESYSTEM_INVALID_HEADER": 513,
+    "FILESYSTEM_FILE_NOT_FOUND": 514,
+    "FILESYSTEM_READ_OUT_OF_RANGE": 515,
+    "FILESYSTEM_READ_FAILED": 516,
+    "MALFORMED_FRAME": 1025,
+    "STALE_ENDPOINT": 1026,
+    "UNKNOWN_ROUTE": 1027,
+    "CHANNEL_STALL": 1028,
+    "DEADLINE": 1029,
+    "POLICY_OVERFLOW": 1281,
+    "IDENTITY_EXHAUSTED": 1282,
+    "INVALID_TRUSTED_UPDATE": 1283,
+    "CATALOG_IMMUTABILITY": 1284
+  },
+  "sparse_routes": [
+    {
+      "path": [
+        1
+      ],
+      "wire": "0101000000000000",
+      "incarnation": 1
+    },
+    {
+      "path": [
+        2
+      ],
+      "wire": "0102000000000000",
+      "incarnation": 3
+    },
+    {
+      "path": [
+        4
+      ],
+      "wire": "0104000000000000",
+      "incarnation": 7
+    },
+    {
+      "path": [
+        4,
+        1
+      ],
+      "wire": "0204010000000000",
+      "incarnation": 2
+    },
+    {
+      "path": [
+        4,
+        255
+      ],
+      "wire": "0204ff0000000000",
+      "incarnation": 9
+    },
+    {
+      "path": [
+        6
+      ],
+      "wire": "0106000000000000",
+      "incarnation": 1
+    }
+  ],
+  "absent_routes": [
+    [
+      3
+    ],
+    [
+      5
+    ],
+    [
+      7
+    ],
+    [
+      255
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      4,
+      254
+    ],
+    [
+      4,
+      255,
+      1
+    ]
+  ],
+  "compatibility_tsv_sha256": "0ea921a72c874d2e483949eead3d57aff141b57e365055d842b155e4828d66eb"
+}
