@@ -39,17 +39,34 @@ def applepie : IO Unit := do
   check "dead waiter retires before contested-tenure accounting" (held.holder.isSome && held.waiters.isEmpty)
   let idle := advance (authorize (← labInitial)) 0
   check "status does not refresh idle authority" ((advance idle 3599).authorized && !(advance idle 3600).authorized)
+  let delayed ← checkoutFixture base agentClient
+  let delayed := advance delayed 590
+  let (_,delayed) ← require "waiter without active operation" (join delayed shellClient)
+  let delayed := advance delayed 30
+  check "delayed handoff without active work observes pre-expiration waiter"
+    (delayed.holder.isNone && delayed.waiters.isEmpty)
   let l ← checkoutFixture base agentClient
   let l ← require "agent FPGA admission" (start l agentClient fpga 1000 enabled)
   let op ← require "agent operation" l.machine.operation
   let l := advance l 590
   let (ticket,l) ← require "waiter at tenure end" (join l shellClient)
+  let liveWaiter := advance l 10
+  check "live contested waiter blocks new work" (start liveWaiter agentClient camera 20 enabled).isNone
+  let liveWaiter ← require "finish with waiter still live" (finish liveWaiter agentClient op true)
+  check "live waiter receives handoff after drain" (advance liveWaiter 0).holder.isNone
   let l := advance l 30
-  check "delayed handoff remembers formerly live waiter" (l.holder.any Holder.releasing && l.waiters.isEmpty && l.machine.operation == some op)
-  check "contested holder cannot start new work" (start l agentClient camera 20 enabled).isNone
+  check "expired waiter during work does not latch handoff"
+    (!(l.holder.any Holder.releasing) && l.waiters.isEmpty && l.machine.operation == some op)
+  check "active operation blocks another admission" (start l agentClient camera 20 enabled).isNone
   let l ← require "admitted work drains naturally" (finish l agentClient op true)
   let l := advance l 0
-  check "drained owner released" (l.holder.isNone && l.machine.policy.leases.isEmpty)
+  check "current policy retains owner after waiter expires during work" l.holder.isSome
+  let l ← require "current policy permits next operation after lost contention" (start l agentClient fpga 60 enabled)
+  let nextOp ← require "second agent operation" l.machine.operation
+  check "new admission uses a fresh operation ID" (nextOp.id != op.id)
+  let l ← require "finish retained owner's next operation" (finish l agentClient nextOp true)
+  let l := advance (checkIn l) 0
+  check "explicit check-in releases drained owner" (l.holder.isNone && l.machine.policy.leases.isEmpty)
   check "expired ticket cannot be claimed" (claim l shellClient ticket.id 100000).isNone
   let l ← checkoutFixture l shellClient
   check "macOS camera permission independent" (start l shellClient camera 20 ⟨true,true,false⟩).isNone
@@ -94,4 +111,5 @@ def applepie : IO Unit := do
 
 def main : IO Unit := do
   general
+  restartRetirement
   applepie

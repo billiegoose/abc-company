@@ -31,6 +31,15 @@ theorem incarnation_retirement {root picker : Principal} {log : List Fact} {s : 
     authorized s p sel r = false ∧ canAdmin s p sel.name [r] = false :=
   retired_stays_denied run p retired sel r
 
+-- M3, execution scope: retirement also survives arbitrary execution
+-- continuations, including unfenced restarts of a retired root or picker.
+theorem execution_incarnation_retirement {m t : Execution.Machine}
+    (run : Execution.Reachable m) {p : Principal} (retired : p ∈ m.policy.retired)
+    (later : Execution.Continues m t) (sel : Selector) (action : Right) :
+    active t.policy p = false ∧ authorized t.policy p sel action = false ∧
+    canAdmin t.policy p sel.name [action] = false :=
+  Execution.retired_authority_stays_denied run retired later sel action
+
 -- M4. Exact identities are independent of replacement of any named binding.
 theorem exact_object_independent (s : State) (p : Principal) (n changed : Name)
     (o : Object) (value : Option Object) (action : Right) :

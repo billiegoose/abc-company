@@ -141,7 +141,9 @@ def revokeApplication (l : Lab) (issuer : Principal) (p : Principal) : Option La
   else none
 
 -- Safe policy reconciliation. Expiry/death never clear an unresolved operation.
--- The pre-expiration queue is used for delayed contested-tenure accounting.
+-- Match current contested-tenure accounting: consult the pre-expiration queue
+-- only while no operation is active. Expired waiters are not remembered as a
+-- future handoff obligation while an operation drains.
 def advance (l : Lab) (delta : Nat) : Lab := Id.run do
   let mut l := { l with machine := elapse l.machine delta }
   let now := l.machine.policy.clock
@@ -150,7 +152,7 @@ def advance (l : Lab) (delta : Nat) : Lab := Id.run do
   let expired := l.waiters.filter (fun t => t.expires <= now || !t.client.processLive)
   let waiting := living.filter (fun t => now < t.expires)
   if let some h := l.holder then
-    let contested := now >= h.since + 600 && lastExpiry > h.since + 600
+    let contested := l.machine.operation.isNone && now >= h.since + 600 && lastExpiry > h.since + 600
     let appLifetime := h.client.kind == .application && l.machine.operation.isNone && now >= h.since + 30
     let releasing := h.releasing || contested || appLifetime || !h.client.processLive
     l := { l with holder := some { h with releasing } }
@@ -269,5 +271,13 @@ theorem revoke_application_blocks {l t : Lab} {issuer : Principal} {c : Client}
     unfold start
     cases l.holder <;> simp [eligible, kind]
   · contradiction
+
+-- This is source fidelity, not a fairness guarantee: active work does not latch
+-- tenure into releasing, unless check-in/revocation/death had already set it.
+theorem active_operation_does_not_latch_handoff (l : Lab) (holder : Holder)
+    (op : Operation) (delta : Nat) (owner : l.holder = some holder)
+    (operation : l.machine.operation = some op) (live : holder.client.processLive = true) :
+    (advance l delta).holder.map Holder.releasing = some holder.releasing := by
+  simp [advance, elapse, tick, owner, operation, live]
 
 end Anana.ApplePie

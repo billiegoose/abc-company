@@ -161,7 +161,11 @@ completion in a reachable execution run,
 subsequent execution continuation.
 
 An unfenced process restart drops volatile grants/sessions but retains leases,
-unresolved operations, allocation counters and lifecycle tombstones. A fenced
+unresolved operations, allocation counters and lifecycle tombstones. It keeps
+root/picker live only when they were already live and not retired. Neither can
+be reinstated by restart. The execution-wide invariant is
+\lean{Anana.Execution.reachable_retirement_safe}; recovery of retired trusted
+authorities requires a fresh fenced domain with fresh trusted incarnations. A fenced
 domain reset is different: it starts a new authority run only after old ingress
 and external side effects have been fenced. Reset safety (M13) is a statement
 about cleared authority, not a proof that the reset mechanism performs fencing.
@@ -192,6 +196,11 @@ transitive delegation:\newline
 principal's retirement, both ordinary and administrative authority remain denied
 for that exact incarnation:\newline
 \lean{Anana.Results.incarnation_retirement}.
+For an execution-reachable state with the principal in its retirement tombstones,
+any execution continuation, including repeated unfenced restart, preserves
+inactivity and denial of ordinary and administrative authority:
+\lean{Anana.Results.execution_incarnation_retirement}. This includes root and
+picker, with no bootstrap exception.
 \item \textbf{Exact-object independence.} Replacing any named binding does not
 change exact-object resolution under the same operation action:\newline
 \lean{Anana.Results.exact_object_independent}.
@@ -280,7 +289,11 @@ The adapter in \code{ApplePie.lean} reuses generic grants, reservations and
 execution admission. It instantiates 30-second tickets, 600-second contested
 tenure, 3600-second continuous-empty authorization expiry, application release at or after checkout age 30 seconds when no work is
 active, fixed 20-second camera work and 1--3600-second FPGA budgets.
-It preserves the pre-expiration queue evidence needed for delayed handoff.
+It consults the pre-expiration queue for handoff only when no operation is
+active. If waiters expire during active work, that contention is not latched as
+a future yield obligation. The owner may start another operation after completion
+once no live waiter remains; remembering the earlier contention would require a
+stronger production policy.
 Trusted ingress booleans stand for credential/process checks. The model's eight
 waiters and finite reservation horizon restrict fixtures; production agent/shell
 checkouts do not have that fixed horizon.
@@ -299,6 +312,10 @@ Lab/application revocation blocks new adapter admissions through
 \lean{Anana.ApplePie.revoke_application_blocks} (successful application revocation).
 Restart retains the interlock and registrations while dropping authorization:
 \lean{Anana.ApplePie.restart_preserves_interlock}.
+With an active operation and a live holder, the current-policy release flag is
+unchanged by time passage:
+\lean{Anana.ApplePie.active_operation_does_not_latch_handoff}, given the recorded
+holder and operation. This is source fidelity, not a fairness result.
 These are adapter properties, not verified Python or Swift theorems.
 
 The current source commits state and admission events in one SQLite transaction
@@ -322,9 +339,12 @@ bound is not evidence that unsafe effects have stopped.
 \lean{Anana.ApplePie.current_death_clears_without_fence} shows the projection
 clears a present operation on executor death. This is a checked counterexample
 to an attempted refinement of M12, not a security result for the implementation.
-Four temporary-state Python fixtures reproduce unfenced death/timeout
+Five temporary-state Python fixtures reproduce unfenced death/timeout
 reassignment, distinguish an active-sequence retry after revocation from a new
-admission, and show unfinished activity becomes uncertain. No production policy
+admission, show unfinished activity becomes uncertain, and confirm that a waiter
+expiring during active work does not latch handoff. The last sequence admits at
+t=0, queues at t=590, reconciles at t=620 and then permits the same owner's next
+operation after completion. The revised adapter represents that actual behavior. No production policy
 is changed to manufacture correspondence.
 
 Completion is another trust gap: the real \code{finish\_operation} accepts a

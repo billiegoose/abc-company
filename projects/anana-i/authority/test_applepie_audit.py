@@ -74,6 +74,28 @@ class AuditFixtures(unittest.TestCase):
         outcomes = [e['outcome'] for e in reversed(self.store.history()) if e['event'] == 'board_activity']
         self.assertEqual(outcomes, ['attempted', 'uncertain'])
 
+    def test_expired_waiter_during_work_does_not_latch_contested_handoff(self):
+        owner = self.checkout('original')
+        original = self.call('begin_operation', **owner, sequence=1, budget_seconds=1000)
+        self.assertTrue(original['ok'])
+        self.clock = 590
+        waiter = self.call('checkout', client_id='waiter', display_name='waiter',
+                           checkout_id=str(uuid4()), checkout_epoch=self.broker.state['epoch'])
+        self.assertIn('ticket', waiter)
+        self.clock = 620
+        status = self.call('status')
+        self.assertTrue(status['operation_unresolved'])
+        self.assertEqual(status['waiting'], [])
+        self.assertFalse(self.broker.state['owner']['releasing'])
+        self.assertTrue(self.call('finish_operation', **owner,
+                                 operation_token=original['operation_token'])['ok'])
+        self.assertIsNotNone(self.call('status')['owner'])
+        next_operation = self.call('begin_operation', **owner, sequence=2, budget_seconds=60)
+        self.assertTrue(next_operation['ok'])
+        self.assertNotEqual(next_operation['operation_token'], original['operation_token'])
+        self.assertEqual(sum(e['event'] == 'operation_admitted'
+                             for e in self.store.history()), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

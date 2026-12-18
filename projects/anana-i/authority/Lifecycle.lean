@@ -75,6 +75,24 @@ local macro "effects" : tactic => `(tactic|
        obtain ⟨_, he⟩ := h
        subst_vars))
 
+-- Retirement remains a tombstone across policy transitions. Execution restarts
+-- reuse this state predicate without pretending to be a new generic boot run.
+def RetirementSafe (s : State) : Prop := ∀ p ∈ s.retired, p ∉ s.live
+
+theorem step_retired_monotonic (step : Step s f t) : s.retired ⊆ t.retired := by
+  cases step
+  effects
+  all_goals try exact List.Subset.refl _
+  simp [retire, invalidate]
+
+theorem step_retirement_safe (step : Step s f t) (safe : RetirementSafe s) :
+    RetirementSafe t := by
+  cases step
+  effects
+  all_goals try exact safe
+  all_goals
+    simp_all [RetirementSafe, retire, invalidate, active] <;> grind
+
 structure Isolated (s : State) (log : List Fact) : Prop where
   unique : s.live.Pairwise (fun p q => p.application ≠ q.application)
   dead : ∀ p ∈ s.retired, p ∉ s.live

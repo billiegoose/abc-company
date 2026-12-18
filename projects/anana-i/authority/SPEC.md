@@ -87,9 +87,16 @@ credentials/identity-domain binding and physical enforcement fencing before any
 reassignment. It is a new run, not a transition silently forgetting unsafe work.
 `Execution.restart` models an unfenced process restart: it drops grants and
 sessions, preserves reservations, unresolved work, allocation counters and
-nonce/session/retirement tombstones. Old non-root live identities are retired;
-trusted ingress must establish fresh incarnations. Root/picker credentials and
-old transport messages must also be fenced by the external restart protocol.
+nonce/session/retirement tombstones. Non-bootstrap live identities are retired;
+trusted ingress must establish fresh incarnations. Root and picker remain live
+only if they were already live and not retired. Their retirement is preserved
+like every other principal's; restart cannot reinstall either trusted identity.
+`Execution.reachable_retirement_safe` proves this invariant over all execution
+steps, and `Results.execution_incarnation_retirement` proves denial through
+arbitrary execution continuations, including repeated restart. If a trusted boot
+authority has retired, recovering it requires an externally coordinated **fenced
+new domain with fresh trusted incarnations**, not an unfenced restart. Root/picker
+credentials and old transport messages must be fenced by that recovery protocol.
 
 ## Conditional observations
 

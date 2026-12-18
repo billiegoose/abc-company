@@ -44,7 +44,7 @@ or live namespace were read for this audit; temporary fixture keys are disposabl
 | `authorize_shell` | Requires lab authorization and live independently inspected shell. Grant expires on revocation, idle expiration, restart or shell lifetime; not inherited through missing agent metadata. Lean `authorizeShell` with trusted ingress evidence. |
 | `checkout` | Fresh epoch/checkout ID; FIFO join and head claim serialized in one request. Existing request retry retains position/identity and returns same credentials. Stale/retired IDs never become new work. Lean splits join/claim to expose the FIFO rule. |
 | `refresh`, `cancel` | Ticket liveness is 30 seconds; refresh changes expiry without reordering. Cancellation retires exact ticket; matching lost-reply receipts are idempotent (390–405). Lean models queue/expiration/cancel, not receipt transport. |
-| Contested tenure | 600 seconds from checkout; polling cannot extend it. `reconcile`:175–186 uses pre-expiration `last_expiry > tenure_end`, so a waiter live at the boundary can trigger delayed handoff even after it expires. Current operation drains before release. Lean `advance` reproduces this accounting. |
+| Contested tenure | 600 seconds from checkout; polling cannot extend it. `reconcile`:175–186 checks pre-expiration `last_expiry > tenure_end` **only when no operation is active**. With active work, waiters can expire without latching a future handoff obligation; if all expire before completion, the current owner can start another operation. Lean `advance` reproduces both branches. |
 | Idle authorization | 3600 continuous empty seconds; owner, active operation or live queue prevents expiry. Becoming empty starts an interval; delayed waiter expiration uses last expiration time. Status is not activity (187–196). Lean proves empty idle expiration and traces boundaries. |
 | App unused checkout | At/after 30 seconds from checkout, releases whenever no operation is active, including after a completed operation; app process lifetime also matters (158–160). App admission requires live process and current registration (538–542). |
 | `begin_operation` | Durable admission, strictly increasing sequence, bounded 1–3600s budget. Retry of the active same sequence with same PID/budget returns original token; no second admission. Application: sequence=1, no PID, no camera. Lean `start` calls generic `Execution.beginOperation`. |
@@ -120,6 +120,19 @@ activation, attempted configuration and no-op events must remain distinct.
    horizon. Those are explicit abstractions, not discovered production limits.
    Finite profile sizing, retention and exhaustion policy require later design.
 
+7. **Contested handoff intent is not latched during active work.** With admission
+   at t=0 (budget 1000), a waiter at t=590 (expires t=620), and reconciliation at
+   t=620 while the operation remains active, production removes the waiter and
+   retains `releasing=false`. After completion it retains the owner and permits
+   sequence 2. With no operation active at the delayed poll, it does recognize the
+   pre-expiration waiter and releases the owner. The new isolated implementation
+   fixture and Lean traces cover both branches; the adapter's
+   `active_operation_does_not_latch_handoff` theorem captures the active branch.
+   Remembering that contention should force a later yield would be a **stronger
+   proposed policy**, requiring an explicit production change. The earlier
+   adapter incorrectly latched that obligation while claiming source fidelity;
+   this revision removes the latch. No production policy was changed.
+
 The current implementation deliberately favors eventual cooperative cleanup;
 the accepted general semantics requires stronger evidence before unsafe
 reassignment. This work does not change that tradeoff in production.
@@ -128,7 +141,7 @@ reassignment. This work does not change that tradeoff in production.
 
 `ApplePie.lean` instantiates the generic kernel, never a second authority theory.
 It covers registration vs authorization, agent/shell/application eligibility,
-FIFO order/renewal/cancel/expiry, contested tenure, idle/unused-app expiration,
+FIFO order/renewal/cancel/expiry, contested tenure with and without active work, idle/unused-app expiration,
 operation serialization, registration and lab revocation, independent camera
 conditions, completion, abandonment, death, uncertainty and restart. Generic
 proofs supply admission/lease/retirement/replay properties. Named adapter proofs

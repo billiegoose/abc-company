@@ -59,13 +59,24 @@ def reconcile (m : Machine) (issuer : Principal) (n : Name) (fence : Nat)
   else none
 
 -- An unfenced process restart drops volatile authority, preserves interlocks and
--- allocation high-water marks. A fresh domain reset is allowed only after fencing.
+-- allocation high-water marks. Trusted identities survive only while still live
+-- and not retired; restart cannot reinstall root or picker. Recovery of retired
+-- boot authorities requires a fresh fenced domain with fresh trusted identities.
 def restart (m : Machine) : Machine :=
   { m with policy := { reset m.policy.root m.policy.picker with
+      live := m.policy.live.filter (fun p =>
+        (p == m.policy.root || p == m.policy.picker) && !m.policy.retired.contains p)
       leases := m.policy.leases, nextFence := m.policy.nextFence, clock := m.policy.clock
       retired := m.policy.live.filter (fun p => p != m.policy.root && p != m.policy.picker) ++ m.policy.retired
       issuedNonces := m.policy.issuedNonces, usedNonces := m.policy.usedNonces
       usedSessions := m.policy.usedSessions } }
+
+-- This holds even for inconsistent input: restart never makes a tombstoned
+-- identity live and retires every previously live non-bootstrap principal.
+theorem restart_retirement_safe (m : Machine) : RetirementSafe (restart m).policy := by
+  simp only [RetirementSafe, restart, List.mem_append, List.mem_filter,
+    Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, bne_iff_ne]
+  grind
 
 -- Supporting transition facts.
 theorem admission_effect {m t : Machine} {p n r f b}
@@ -146,6 +157,28 @@ inductive Reachable : Machine → Prop where
   | boot (root picker) : Reachable ⟨reset root picker, none, [], 1⟩
   | next : Reachable m → Step m t → Reachable t
 
+theorem step_retired_monotonic {m t : Machine} (step : Step m t) :
+    m.policy.retired ⊆ t.policy.retired := by
+  cases step
+  case policy h => exact Anana.step_retired_monotonic h
+  case beginOperation h => rw [(admission_effect h).2.2]; exact List.Subset.refl _
+  case drain => exact List.Subset.refl _
+  case restart => simp [restart]
+  case complete h => unfold complete at h; split at h <;> cases h; exact List.Subset.refl _
+  case reconcile h => unfold reconcile at h; split at h <;> cases h; exact List.Subset.refl _
+
+theorem reachable_retirement_safe {m : Machine} (run : Reachable m) : RetirementSafe m.policy := by
+  induction run with
+  | boot => simp [RetirementSafe, reset]
+  | next _ step ih =>
+    cases step
+    case policy h => exact Anana.step_retirement_safe h ih
+    case beginOperation h => rw [(admission_effect h).2.2]; exact ih
+    case drain => exact ih
+    case restart => exact restart_retirement_safe _
+    case complete h => unfold complete at h; split at h <;> cases h; exact ih
+    case reconcile h => unfold reconcile at h; split at h <;> cases h; exact ih
+
 theorem operation_below_counter {m : Machine} (run : Reachable m) :
     ∀ op ∈ m.operation, op.id < m.nextOperation := by
   induction run with
@@ -181,6 +214,21 @@ def SpentOperation (m : Machine) (id : Nat) : Prop :=
 inductive Continues (start : Machine) : Machine → Prop where
   | here : Continues start start
   | next : Continues start m → Step m t → Continues start t
+
+-- Unlike the generic-run theorem, this covers execution continuations containing
+-- arbitrary policy steps and any number of unfenced restarts, including when
+-- the retired principal is root or picker.
+theorem retired_authority_stays_denied {m t : Machine} (run : Reachable m)
+    {p : Principal} (retired : p ∈ m.policy.retired) (later : Continues m t)
+    (sel : Selector) (action : Right) :
+    active t.policy p = false ∧ authorized t.policy p sel action = false ∧
+    canAdmin t.policy p sel.name [action] = false := by
+  have preservation : Reachable t ∧ p ∈ t.policy.retired := by
+    induction later with
+    | here => exact ⟨run,retired⟩
+    | next _ step ih => exact ⟨.next ih.1 step,step_retired_monotonic step ih.2⟩
+  have dead := reachable_retirement_safe preservation.1 p preservation.2
+  simp [active, authorized, canAdmin, dead]
 
 theorem spent_operation_forever {m t : Machine} {id : Nat}
     (spent : SpentOperation m id) (later : Continues m t) : SpentOperation t id := by

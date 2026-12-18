@@ -157,3 +157,34 @@ def general : IO Unit := do
       authorized provisioned bob (.named resource) inspect)
   check "oversized administrative action set rejected"
     (delegate provisioned root ⟨bob,resource,List.replicate 17 inspect⟩).isNone
+
+-- Trusted authorities obey the same retirement rule as every other principal.
+def restartRetirement : IO Unit := do
+  let s ← initial
+  let s ← require "root ordinary grant" (install s root (grant root (.named resource) [inspect]))
+  let s ← require "picker ordinary grant" (install s root (grant picker (.named resource) [inspect]))
+  let machine : Execution.Machine := ⟨s,none,[],1⟩
+  let liveRestart := Execution.restart machine
+  check "restart retains currently live root and picker"
+    (active liveRestart.policy root && active liveRestart.policy picker)
+  for p in [root,picker] do
+    let label := if p == root then "root" else "picker"
+    let retired := Execution.depart machine p
+    let restarted := Execution.restart retired
+    let repeated := Execution.restart restarted
+    check (label ++ " retirement survives restart")
+      (restarted.policy.retired.contains p && !active restarted.policy p)
+    check (label ++ " retirement survives repeated restart") (!active repeated.policy p)
+    check (label ++ " cannot regain ordinary authority after restart")
+      (!authorized restarted.policy p (.named resource) inspect)
+    check (label ++ " cannot regain administration after restart")
+      (!canAdmin restarted.policy p resource [inspect])
+    check (label ++ " cannot re-register retired incarnation") (register restarted.policy p).isNone
+    check (label ++ " cannot reopen a session after retirement and restart")
+      (beginSession restarted.policy p 99).isNone
+  let freshRoot : Principal := ⟨root.application,2⟩
+  let freshPicker : Principal := ⟨picker.application,2⟩
+  let freshDomain := reset freshRoot freshPicker
+  check "fresh fenced domain uses distinct trusted incarnations"
+    (canAdmin freshDomain freshRoot resource [inspect] &&
+      !canAdmin freshDomain root resource [inspect] && !active freshDomain picker)
