@@ -207,9 +207,11 @@ class Cases(unittest.TestCase):
         self.assertEqual(s.admit(req),1)
         t=s.active[(4,1)][2]; s.cancel((9,1),(2,),1,1); self.assertIsNone(t.status)
         s.cancel((4,1),(2,),1,2); self.assertEqual(s.retire((4,1)),('CANCELLED',0))
-        released=[]; t=a.Transaction(10,lambda:released.append(1)); t.offer_byte(23)
+        released=[]; t=a.Transaction(10,lambda:released.append(1))
+        self.fault('BUSY',t.offer_byte,23)
+        t.advance(0,commit=True); t.offer_byte(23)
         t.advance(1,cancel=True); self.assertEqual(t.offered.beat,23)
-        self.fault('BUSY',t.retire); t.accept_byte(); self.assertEqual(t.retire(),('CANCELLED',1))
+        self.fault('BUSY',t.retire); t.accept_byte(); self.assertEqual(t.retire(),('OK',1))
         self.assertEqual(released,[1]); self.fault('BUSY',t.retire)
         t=a.Transaction(10); t.advance(10,commit=True); self.assertEqual(t.status,'DEADLINE')
         self.fault('BUSY',t.retire); t.retire(fenced=True)
@@ -287,6 +289,91 @@ class AdditionalCases(unittest.TestCase):
         self.fault('DENIED',b.install,b.root,a.Grant(p,(5,b'anything',None),1))
         b.retire(b.root,b.root)
         self.fault('STALE',b.register,b.root,(1,2))
+
+class ReviewRegressions(unittest.TestCase):
+    fault = Cases.fault
+    broker = Cases.broker
+
+    def staged_read(self, lifetime=0, conditions=0):
+        b,p,_ = self.broker()
+        f = a.Fabric(b)
+        f.routes[(4,1)] = 1
+        f.ingresses[(4,1)] = (p,False,False)
+        v = a.Volume(flash_fixture([(0,b'x',b'secret',255,0x250000,None)]))
+        v.mount_bindings(b)
+        if lifetime: b.begin(p,lifetime)
+        b.environment(p,conditions,False)
+        b.install(b.root,a.Grant(p,(2,b'x',None),1,conditions,lifetime))
+        t = a.stage_read(f,(4,1),(4,1),1,a.encode('request',request(length=6)),v)
+        return b,p,f,t
+
+    def test_no_disclosure_when_authority_changes_before_commit(self):
+        for change in ('revoke','retire','session_end','condition','suspension','binding','domain'):
+            with self.subTest(change=change):
+                b,p,f,t = self.staged_read(lifetime=1,conditions=1)
+                self.fault('BUSY',t.offer_next)
+                self.fault('BUSY',t.offer_byte,115)
+                self.fault('BUSY',t.accept_byte)
+                if change == 'revoke': b.revoke(b.root,p,(2,b'x',None),1)
+                elif change == 'retire': b.retire(b.root,p)
+                elif change == 'session_end': b.end(p,1)
+                elif change == 'condition': b.environment(p,0,False)
+                elif change == 'suspension': b.environment(p,1,True)
+                elif change == 'binding': b.bind((2,b'x'),b'z'*16)
+                else: f.broker = a.Broker(2)
+                t.advance(1,commit=True)
+                self.assertIn(t.status,('DENIED','STALE'))
+                self.assertFalse(t.committed)
+                self.assertIsNone(t.offered.beat)
+                self.assertEqual(t.count,0)
+                self.fault('BUSY',t.offer_byte,115)
+                self.fault('BUSY',t.accept_byte)
+                self.assertEqual(t.retire()[1],0)
+
+    def test_committed_read_keeps_stalled_bytes_and_precommit_cancel_exposes_none(self):
+        b,p,f,t = self.staged_read()
+        t.advance(1,commit=True)
+        self.fault('BUSY',t.retire)  # terminal cannot precede the saved payload
+        t.offer_next()
+        self.assertIsNone(t.accept_byte(False))
+        b.revoke(b.root,p,(2,b'x',None),1)
+        t.advance(2,cancel=True)
+        self.assertEqual(t.offered.beat,ord('s'))
+        output=bytearray([t.accept_byte()])
+        for _ in range(5):
+            t.offer_next(); output.append(t.accept_byte())
+        self.assertEqual(output,b'secret')
+        self.assertEqual(t.retire(),('OK',6))
+        b,p,f,t = self.staged_read()
+        t.advance(1,cancel=True)
+        t.advance(2,commit=True)
+        self.fault('BUSY',t.offer_next)
+        self.assertEqual(t.retire(),('CANCELLED',0))
+
+    def test_missing_ancestors_reject_atomically(self):
+        b,p,_ = self.broker(); f=a.Fabric(b)
+        routes,high,ingresses = dict(f.routes),dict(f.high),dict(f.ingresses)
+        self.fault('MALFORMED',f.rebind,(4,),[(4,),(4,1,2)],True)
+        self.assertEqual((f.routes,f.high,f.ingresses),(routes,high,ingresses))
+        f.rebind((4,),[(4,),(4,1),(4,1,2)],True)
+        f.ingresses={(4,):(b.root,True,False),(4,1,2):(p,False,False)}
+        self.assertEqual(f.authenticate((4,),(4,1,2),1,1),p)
+        del f.routes[(4,1)]  # even corrupted trusted provisioning cannot route an orphan
+        self.fault('NO_ROUTE',f.route,(4,1,2),1)
+        self.fault('NO_ROUTE',f.authenticate,(4,),(4,1,2),1,1)
+
+    def test_wire_route_precedes_service_validation(self):
+        b,p,_ = self.broker(); f=a.Fabric(b)
+        f.routes[(4,1)]=1; f.ingresses[(4,1)]=(p,False,False)
+        for dest in ((99,),(2,1),(5,)):
+            raw=a.encode('request',request(destination=a.address(dest)))
+            self.assertEqual(a.path_of(a.decode('request',raw)['destination']),dest)
+            self.fault('UNSUPPORTED' if dest==(5,) else 'NO_ROUTE',
+                       a.dispatch,f,(4,1),(4,1),1,raw)
+        f.rebind((2,),[(2,),(2,1)],True)
+        raw=a.encode('request',request(destination=a.address((2,1))))
+        self.fault('UNSUPPORTED',a.dispatch,f,(4,1),(4,1),1,raw)
+
 
 if __name__ == '__main__':
     unittest.main()

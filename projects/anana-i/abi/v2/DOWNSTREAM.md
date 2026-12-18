@@ -1,8 +1,10 @@
 # Downstream reconciliation — #132
 
 ABI 2.0 frozen at commit `66d1a84e6246960eadf415422fc35297856bde03` before
-editing either ticket. The later reference cleanup only prunes irrelevant
-retired-principal bookkeeping; the normative spec/schema bytes stay frozen.
+editing either ticket. The initial follow-up pruned irrelevant retired-principal bookkeeping. Review
+fixes then enforced commit-before-disclosure and recursive route validation; the
+specification now presents those existing obligations as concise bullet lists.
+The wire schema is unchanged.
 `downstream-revisions.json` retains exact old/new titles, descriptions,
 acceptance criteria, saved timestamps, dependency IDs and verified unchanged
 fields. The supported documented Yardmaster REST API was used, with its required

@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "date": "2026-12-18",
+  "prior_evidence": "validation.json (original implementation; retained unchanged)",
+  "findings_addressed": [
+    {
+      "id": "685affc9-4545-4d79-beed-90bc584caf55",
+      "fix": "Stage READ privately; reauthorize saved identity, route, selected object and READ permission at commit; gate offers and acceptance until commit; preserve postcommit stalled bytes."
+    },
+    {
+      "id": "94f585e9-5e55-489d-bf6c-e0a2d8646f55",
+      "fix": "Validate complete proposed ancestry before topology mutation; route and authenticate through registered ancestors."
+    },
+    {
+      "id": "33747c12-cabf-4213-ad03-0066ab656322",
+      "fix": "Structural decode precedes authenticated route lookup, which precedes opcode/service validation."
+    }
+  ],
+  "sha256": {
+    "SPEC.md": "7831d1796db0628c333a0483ceac75f10c30c22a7ed18c571d9dbebabfa70505",
+    "abi.json": "00770fef63e0bfb3e63edf2425fb2003bcb4ad59874cca0b7c09aaefd3de9b31",
+    "reference.py": "d55e2fbfaf2297163ca0ad45bf17a3528c08861da530d0ad153de62a104ad327",
+    "vectors.json": "59a5a2777319ce69f2c933e356d79fd014480ae0aac851eea485d891b986b4aa",
+    "model-map.json": "f1f0f3c0bf77249e03263c2993ea5edf93d93181fd533e0508cb962e3bbee115",
+    "check.py": "70342ede47eaa2dc13a4c6198721f90f61b9d484e066a5bd97d8aacae7d95340",
+    "DOWNSTREAM.md": "2414e86cef5ce2614d7381f9d19f3d2e150c76ebeb7c37d5848e3d50292ca944",
+    "downstream-revisions.json": "6b990365811df1e15fda4e46636e95b157255aa39ed3c5991df93b82900588b6"
+  },
+  "test_sha256": "4641a6f6d530b127867f197a75e0b355613e32ecdb070604abd4d44add28fed5",
+  "checks": {
+    "python3 projects/anana-i/abi/v2/check.py": "PASS: 21 tests, no skips; includes all three review regressions",
+    "./test anana-i": "PASS: setup and 2 native core tests",
+    "bash projects/anana-i/authority/check.sh": "PASS: 118 theorems, 48 paper references, 113 trace assertions, 5 audit tests",
+    "python3 projects/anana-i/scripts/generate_error_codes.py --check": "PASS",
+    "git diff --check": "PASS"
+  },
+  "unchanged": "Wire schema, accepted Lean sources, production readers and recorded #122/#124 revisions. No physical operations."
+}

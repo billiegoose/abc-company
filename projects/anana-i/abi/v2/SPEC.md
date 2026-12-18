@@ -59,8 +59,9 @@ binding. Exact top-level allocations:
 | [5] | authority broker | inspection, INSTALL, REVOKE, DELEGATE, REVOKE_ADMIN |
 | [6] | lifecycle controller | private REGISTER, RETIRE, session, environment, BIND |
 
-Children are explicitly registered below their parent; no suffix fallback or
-wildcards. Initial profile enables only exact [2], [5], [6] service destinations;
+Children require every ancestor to be registered; no suffix fallback or
+wildcards. Validate the complete proposed topology before changing routes or
+incarnation high-water marks; reject a missing parent atomically. Initial profile enables only exact [2], [5], [6] service destinations;
 other registered children require a separately specified service binding and are
 UNSUPPORTED. Unknown paths return NO_ROUTE before service dispatch. Endpoint
 incarnation is independent of principal incarnation: changing a route need not
@@ -149,65 +150,77 @@ epoch is the captured event epoch (inspection JSON carries revision separately).
 
 ## Independent channels, admission and completion
 
-All channels transfer on rising-edge ready AND valid. Producer asserts valid
-without waiting for ready and holds valid and every associated bit stable until
-handshake, including cancellation/deadline transitions. Registered boundaries,
-independent elastic buffers, no combinational ready/valid cycles. A receiver must
-drain payload before response; terminal response is offered only after all
-payload handshakes. Full bounded output staging is reserved before request
-acceptance. Receiver publishes only terminal OK, discards every other prefix.
-Event channel has its own queue/ready and cannot block response or cancellation.
+Channel rules:
 
-At most four authenticated principals with one outstanding ordinary request each,
-four globally, one per destination. The round-robin pointer advances after each
-admission; among continuously eligible sources there are at most three other
-admissions first. Eligibility requires valid identity/route and reserved deadline,
-full output capacity and private service lane; unadmitted requests may stall.
-Malformed requests use reserved rejection capacity; a stalled/rejecting source
-cannot monopolize another source. One pending cancellation bit per transaction;
-control acceptance never depends on a free ordinary slot. Request rejection is
-still an admitted bounded response, not silent dropping. Fairness is in admissions,
-not equal latency for different bounded operations.
+- Transfer on rising-edge ready AND valid. Assert valid without waiting for ready;
+  hold every offered bit stable until handshake, including during cancellation.
+- Use registered boundaries and independent elastic buffers; no combinational
+  ready/valid cycles. Event draining cannot block responses or cancellation.
+- Reserve full bounded output staging before accepting a request. Drain payload
+  before offering the terminal response; publish only terminal OK and discard
+  failed prefixes. Discard does not replace authorization before disclosure.
 
-No nested synchronous service requests while holding an ordinary slot. Filesystem
-has a separately reserved downward QSPI lane, no upward callbacks. Internal
-completion/cleanup must not need an application request, CLOSE, event drain or
-unrelated admission. Read-only operations reserve transient buffers only; grants
-and data are never exclusively owned by an in-flight reader. The single FS lane
-serializes flash access without turning it into a permission lease.
+Admission and progress:
 
-Authorization and object resolution occur at a serialized commit boundary after
-verification and output staging. Conditions, lifetime, principal liveness and
-authority are rechecked there. The chosen immutable object and exact bounded
-result are then saved; a later revoke cannot erase already committed/disclosed
-bytes. Revocation before commit denies; after commit the admitted read may finish
-its saved scope. Clients must not treat request acceptance as success. Shared
-metadata is fully staged before publishing and cannot leak unfiltered prefixes.
+- Allow at most four authenticated principals, one ordinary request per principal,
+  four globally and one per destination. Bounds apply across shared ingresses.
+- Advance round-robin after admission. A continuously eligible source waits behind
+  at most three other admissions; fairness concerns admissions, not equal latency.
+- Eligibility requires valid identity/route, a reserved deadline, full output
+  capacity and the private service lane. Unadmitted requests may stall.
+- Reserve rejection capacity so malformed or stalled sources cannot monopolize
+  others. Rejection still produces a bounded response; never silently drop it.
+- Keep one cancellation bit per transaction and accept control independently of
+  ordinary-slot availability.
+- No nested synchronous service requests while holding an ordinary slot. The
+  filesystem uses a reserved downward QSPI lane with no upward callbacks.
+- Completion and cleanup cannot depend on CLOSE, application requests, event
+  draining or unrelated admission. Readers reserve transient buffers, not grants
+  or data ownership; serialization of flash access is not a permission lease.
 
-Exactly one terminal per admitted ordinary transaction except coordinated domain
-fencing. Precommit CANCEL takes effect by the next safe boundary (<=4M cycles),
-returns CANCELLED and no new state; after commit original result wins. Unknown or
-repeated cancel is harmless. CANCEL cannot withdraw an offered stalled beat.
-Execution budget starts on acceptance and includes all reserved waiting time.
-Expiry wins over commit on the same edge; an earlier accepted cancellation wins
-terminal status but never hides a deadline first fault. Endpoint is isolated and
-late results cannot commit. Output isolation/quiescence must be acknowledged by
-trusted control before releasing buffers; a timeout alone is not a fence.
-Retirement <=4M cycles after commit/error, each offered channel stalls <=64 cycles.
-Violations latch diagnostic 0405/0404 and stop admission; no retry or success
-fabrication. If terminal delivery or fencing cannot be completed, retain unresolved
-state and require coordinated fenced domain reset. A new consumer cannot inherit
-old staged bytes. No force-completion gate is permitted.
+Authorization and disclosure:
 
-Fenced reset stops ingress, fences all producers/consumers, destroys volatile
-grants, admins, sessions, objects, queues and transactions, and establishes a fresh
-domain and trusted principal incarnations before enabling ingress. Old frames are
-rejected by domain even if transaction numbers repeat. Numeric domain generation
-is trusted boot provisioned without reuse; no persistence is implemented here.
-An unfenced controller restart must remain fail-stopped, preserving unresolved
-reservations and incarnation/session high-water marks; if preservation is lost,
-only externally verified fencing/new domain can resume. Partial endpoint reset
-requires quiescence/isolation and incarnation replacement, never a live rebind.
+- Verify and stage results privately, then recheck principal liveness, conditions,
+  lifetime, authority and object selection at the serialized commit boundary.
+- No payload may be offered or transferred before successful authorization commit.
+  A precommit revoke denies disclosure; a changed named binding cannot publish
+  bytes staged from its previous object.
+- After commit, retain the selected immutable object and exact bounded result.
+  Later revocation cannot erase disclosed bytes; the admitted read may finish its
+  saved scope. Request acceptance alone is not success.
+- Stage and filter shared metadata completely before publishing it.
+
+Completion and deadlines:
+
+- Exactly one terminal per admitted ordinary request, except coordinated domain
+  fencing. Precommit CANCEL returns CANCELLED at the next safe boundary (<=4M
+  cycles) without changing service state; postcommit cancellation preserves the
+  original result. Unknown/duplicate cancellation is harmless.
+- Never withdraw an offered beat. Offer terminal success only after the complete
+  payload transfers. Retirement takes <=4M cycles after commit/error, with each
+  offered channel stalled <=64 cycles.
+- Execution budget starts at acceptance and includes reserved waiting time.
+  Expiry wins over commit on the same edge. Earlier cancellation wins terminal
+  status but cannot hide a deadline first fault.
+- Isolate overdue endpoints and reject late commits. Require trusted isolation or
+  quiescence acknowledgment before releasing buffers; timeout alone is no fence.
+- A deadline/stall violation latches 0405/0404 and stops admission, without retry
+  or fabricated success. If fencing or terminal delivery cannot finish, retain
+  unresolved state and require fenced domain reset. Do not give old staged bytes
+  to a new consumer or force-complete a failed gate.
+
+Reset:
+
+- Fenced reset stops ingress and fences all producers/consumers, destroys volatile
+  grants, admins, sessions, objects, queues and transactions, then establishes a
+  fresh domain and trusted principal incarnations before enabling ingress.
+- Reject old-domain frames even when transaction numbers repeat. Trusted boot
+  provisions domains without reuse; persistence is outside this profile.
+- An unfenced restart remains fail-stopped and preserves unresolved reservations
+  and incarnation/session high-water marks. If preservation is lost, resumption
+  requires externally verified fencing and a new domain.
+- Partial endpoint reset requires quiescence/isolation and incarnation replacement,
+  never a live rebind.
 
 ## Authority, lifecycle and model correspondence
 

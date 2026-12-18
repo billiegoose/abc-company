@@ -23,7 +23,7 @@ def main():
                 raise RuntimeError(f'missing mapped symbol: {module}.{symbol}')
     code = '''import unittest
 suite=unittest.defaultTestLoader.discover('projects/anana-i/tests',pattern='test_interconnect_v2.py')
-assert suite.countTestCases() >= 17, 'empty/incomplete ABI discovery'
+assert suite.countTestCases() >= 21, 'empty/incomplete ABI discovery'
 r=unittest.TextTestRunner(verbosity=2).run(suite)
 raise SystemExit(not r.wasSuccessful() or bool(r.skipped))
 '''

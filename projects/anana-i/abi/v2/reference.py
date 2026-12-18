@@ -150,10 +150,6 @@ def decode(frame, raw):
         require(v['conditions'] < 4 and v['control'] in (0, 1), 'UNSUPPORTED')
     for key in set(v) - allowed:
         require(not any(v[key]) if isinstance(v[key], bytes) else v[key] == 0)
-    # Unknown routes remain a routing outcome; registered but wrong services fail dispatch.
-    expected = 2 if op in ('READ','OPEN_HASH','LIST','HISTORY') else 6 if op in ('REGISTER','RETIRE','BEGIN_SESSION','END_SESSION','ENVIRONMENT','BIND') else 5
-    if op != 'CANCEL':
-        require(path == (expected,), 'UNSUPPORTED')
     return v
 
 
@@ -357,8 +353,8 @@ class Fabric:
     def authenticate(self, ingress, source, incarnation, domain):
         require(domain == self.broker.domain, 'STALE')
         require(ingress in self.ingresses and source in self.ingresses, 'DENIED')
-        require(source in self.routes, 'NO_ROUTE')
-        require(self.routes[source] == incarnation, 'STALE')
+        self.route(ingress, self.routes.get(ingress))
+        self.route(source, incarnation)
         owner, trusted, _ = self.ingresses[ingress]
         require(source == ingress or trusted and source[:len(ingress)] == ingress, 'DENIED')
         p = self.ingresses[source][0]
@@ -366,7 +362,8 @@ class Fabric:
         return p
 
     def route(self, path, incarnation):
-        require(path in self.routes, 'NO_ROUTE')
+        address(path)
+        require(all(path[:depth] in self.routes for depth in range(1, len(path)+1)), 'NO_ROUTE')
         require(self.routes[path] == incarnation, 'STALE')
 
     def rebind(self, prefix, paths, fenced):
@@ -374,6 +371,8 @@ class Fabric:
         paths = set(paths)
         require(not self.active and fenced, 'BUSY')
         require(all(p[:len(prefix)] == prefix for p in paths))
+        proposed = {p for p in self.routes if p[:len(prefix)] != prefix} | paths
+        require(all(len(p) == 1 or p[:-1] in proposed for p in proposed))
         affected = {p for p in self.high if p[:len(prefix)] == prefix} | paths
         require(len(set(self.high) | paths) <= 32, 'EXHAUSTED')
         for p in affected:
@@ -475,12 +474,43 @@ class Volume:
         return b''.join(r['raw'] for r in rows[offset:offset+count])
 
 
-def dispatch(fabric, ingress, source, source_incarnation, raw, volume=None):
-    """Atomic wire-to-policy adapter. Streaming/commit is modeled separately below."""
+def request_context(fabric, ingress, source, source_incarnation, raw):
+    """Decode structure, authenticate, route, then select the supported service."""
     v = decode('request', raw)
     b = fabric.broker
     p = fabric.authenticate(ingress, source, source_incarnation, v['domain'])
     fabric.route(path_of(v['destination']), v['endpoint_incarnation'])
+    op = next(k for k, val in O.items() if val == v['opcode'])
+    expected = 2 if op in ('READ','OPEN_HASH','LIST','HISTORY') else 6 if op in ('REGISTER','RETIRE','BEGIN_SESSION','END_SESSION','ENVIRONMENT','BIND') else 5
+    if op != 'CANCEL':
+        require(path_of(v['destination']) == (expected,), 'UNSUPPORTED')
+    return v, p
+
+
+def stage_read(fabric, ingress, source, source_incarnation, raw, volume):
+    """Keep verified bytes private until saved identity and READ authority commit."""
+    raw = bytes(raw)  # immutable admitted request, including its route/domain
+    v, p = request_context(fabric, ingress, source, source_incarnation, raw)
+    require(v['opcode'] == O['READ'], 'UNSUPPORTED')
+    b = fabric.broker
+    selector = (2, v['name'][:v['name_length']], v['object'] if v['selector'] == 2 else None)
+    digest = b.resolve(p, selector, R['READ'])
+    staged = volume.read(b, p, selector, v['offset'], v['length'])
+
+    def reauthorize():
+        _, current = request_context(fabric, ingress, source, source_incarnation, raw)
+        require(current == p, 'STALE')
+        require(b.resolve(p, selector, R['READ']) == digest, 'STALE')
+
+    transaction = Transaction(L['resolve_cycles'], authorize=reauthorize)
+    transaction._staged = staged
+    return transaction
+
+
+def dispatch(fabric, ingress, source, source_incarnation, raw, volume=None):
+    """Atomic adapter; READ uses the same staged authorization/transport boundary."""
+    v, p = request_context(fabric, ingress, source, source_incarnation, raw)
+    b = fabric.broker
     subject = (v['subject_application'], v['subject_incarnation'])
     name = v['name'][:v['name_length']]
     selector = (2, name, v['object'] if v['selector'] == 2 else None)
@@ -489,7 +519,15 @@ def dispatch(fabric, ingress, source, source_incarnation, raw, volume=None):
     if op in ('READ','OPEN_HASH','LIST','HISTORY'):
         require(volume is not None, 'UNSUPPORTED')
         if op == 'READ':
-            result = volume.read(b, p, selector, v['offset'], v['length'])
+            transaction = stage_read(fabric, ingress, source, source_incarnation, raw, volume)
+            transaction.advance(0, commit=True)
+            require(transaction.status == 'OK', transaction.status)
+            output = bytearray()
+            for _ in range(v['length']):
+                transaction.offer_next()
+                output.append(transaction.accept_byte())
+            transaction.retire()
+            result = bytes(output)
         elif op == 'OPEN_HASH':
             result = volume.open_hash(b, p, selector)
         else:
@@ -550,9 +588,10 @@ class Channel:
 
 
 class Transaction:
-    def __init__(self, budget, release=lambda: None):
+    def __init__(self, budget, release=lambda: None, *, authorize=lambda: None):
         require(0 < budget <= L['resolve_cycles'])
-        self.budget, self.release = budget, release
+        self.budget, self.release, self.authorize = budget, release, authorize
+        self._staged = None
         self.cycle, self.terminal_cycle = 0, None
         self.committed, self.cancelled, self.isolated = False, False, False
         self.retired, self.reset_required, self.fault = False, False, False
@@ -573,17 +612,28 @@ class Transaction:
             if self.cancelled:
                 self.status = 'CANCELLED'
             elif commit:
-                self.committed, self.status = True, 'OK'
+                try:
+                    self.authorize()
+                except Fault as error:
+                    self.status = error.name
+                    self._staged = None
+                else:
+                    self.committed, self.status = True, 'OK'
         if self.status is not None and self.terminal_cycle is None:
             self.terminal_cycle = cycle
         if self.terminal_cycle is not None and cycle >= self.terminal_cycle + L['retirement_cycles']:
             self.fault = self.isolated = self.reset_required = True
 
+    def offer_next(self):
+        require(self._staged is not None and self.count < len(self._staged), 'BUSY')
+        self.offer_byte(self._staged[self.count])
+
     def offer_byte(self, value):
-        require(not self.retired and not self.reset_required and self.status in (None, 'OK'), 'BUSY')
+        require(self.committed and self.status == 'OK' and not self.retired and not self.reset_required, 'BUSY')
         self.offered.offer(value)
 
     def accept_byte(self, ready=True):
+        require(self.committed and self.status == 'OK' and not self.retired and not self.reset_required, 'BUSY')
         beat = self.offered.step(ready)
         if beat is not None:
             self.count += 1
@@ -592,7 +642,9 @@ class Transaction:
     def retire(self, fenced=False):
         require(self.status is not None and self.offered.beat is None and not self.retired and
                 not self.reset_required and (not self.isolated or fenced), 'BUSY')
+        require(self.status != 'OK' or self._staged is None or self.count == len(self._staged), 'BUSY')
         self.retired = True
+        self._staged = None
         self.release()
         return self.status, self.count
 
@@ -600,6 +652,7 @@ class Transaction:
         require(fenced, 'BUSY')
         if not self.retired:
             self.retired = True
+            self._staged = None
             self.release()
 
 
