@@ -7,6 +7,15 @@ code	subsystem	symbol	status	meaning
 0203	Filesystem	FILESYSTEM_READ_OUT_OF_RANGE	active	Read without an open handle or beyond file bounds
 0204	Filesystem	FILESYSTEM_READ_FAILED	active	Flash burst failed during file data read
 0301-03FF	JTAG		reserved	Reserved for future ANANA JTAG faults; no producer assigned yet
+0401	Fabric	MALFORMED_FRAME	active	Malformed interconnect frame
+0402	Fabric	STALE_ENDPOINT	active	Stale endpoint incarnation
+0403	Fabric	UNKNOWN_ROUTE	active	Unknown interconnect route
+0404	Fabric	CHANNEL_STALL	active	Interconnect channel stall bound violated
+0405	Fabric	DEADLINE	active	Admitted operation deadline violated
+0501	Broker	POLICY_OVERFLOW	active	Protected policy storage bound violated
+0502	Broker	IDENTITY_EXHAUSTED	active	Monotonic identity space exhausted
+0503	Broker	INVALID_TRUSTED_UPDATE	active	Invalid trusted authority update
+0504	Broker	CATALOG_IMMUTABILITY	active	Immutable catalog identity violated
 1000	Legacy raster		legacy	Asset loader failure in rounded player
 1001-1008	Legacy raster probes		legacy	Asset load, curve, descriptor, codepoint, palette, entrant, lease and stage-switch diagnostic failures respectively
 1000-1FFF	Legacy raster		legacy	Renderer fault kind 1 with row payload; contextual interpretation

@@ -1,0 +1,47 @@
+# Generated from subsystems.json by generate_error_codes.py; do not edit.
+SUBSYSTEMS = {'QSPI': 1, 'Filesystem': 2, 'JTAG': 3, 'Fabric': 4, 'Broker': 5, 'Lifecycle': 6}
+ADDRESSES = {
+    'QSPI_private': b'\x01\x01\x00\x00\x00\x00\x00\x00',
+    'Filesystem': b'\x01\x02\x00\x00\x00\x00\x00\x00',
+    'JTAG_optional': b'\x01\x03\x00\x00\x00\x00\x00\x00',
+    'Router': b'\x01\x04\x00\x00\x00\x00\x00\x00',
+    'Broker': b'\x01\x05\x00\x00\x00\x00\x00\x00',
+    'Lifecycle_private': b'\x01\x06\x00\x00\x00\x00\x00\x00',
+}
+DIAGNOSTICS = {
+    'NO_FAULT': 0x0000,
+    'QSPI_QUAD_DISABLED': 0x0101,
+    'QSPI_STARTUP_FAILED': 0x0102,
+    'FILESYSTEM_INVALID_HEADER': 0x0201,
+    'FILESYSTEM_FILE_NOT_FOUND': 0x0202,
+    'FILESYSTEM_READ_OUT_OF_RANGE': 0x0203,
+    'FILESYSTEM_READ_FAILED': 0x0204,
+    'MALFORMED_FRAME': 0x0401,
+    'STALE_ENDPOINT': 0x0402,
+    'UNKNOWN_ROUTE': 0x0403,
+    'CHANNEL_STALL': 0x0404,
+    'DEADLINE': 0x0405,
+    'POLICY_OVERFLOW': 0x0501,
+    'IDENTITY_EXHAUSTED': 0x0502,
+    'INVALID_TRUSTED_UPDATE': 0x0503,
+    'CATALOG_IMMUTABILITY': 0x0504,
+}
+LEGACY_RANGES = [
+    {'code': '1000', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Asset loader failure in rounded player'},
+    {'code': '1001-1008', 'subsystem': 'Legacy raster probes', 'symbol': '', 'status': 'legacy', 'meaning': 'Asset load, curve, descriptor, codepoint, palette, entrant, lease and stage-switch diagnostic failures respectively'},
+    {'code': '1000-1FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Renderer fault kind 1 with row payload; contextual interpretation'},
+    {'code': '2000-2FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Renderer kind 2 with row payload or unexpected entrant write/index'},
+    {'code': '3000-3FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Renderer kind 3 with row payload or invalid entrant padding/width'},
+    {'code': '4000-4FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Renderer kind 4 with row payload or entrant load count mismatch'},
+    {'code': '5000-5FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Renderer kind 5 with row payload or entrant RAM valid mismatch'},
+    {'code': '6000-6FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Row packet failure or entrant RAM address mismatch; embedded row/index'},
+    {'code': '7000-7FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Pixel deadline or entrant RAM data mismatch; embedded index'},
+    {'code': '7A00-7A1F', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'First entrant data mismatch detail flags'},
+    {'code': '8000-8FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Pixel FIFO fault or competing entrant RAM write; embedded address'},
+    {'code': '9000-9FFF', 'subsystem': 'Legacy raster', 'symbol': '', 'status': 'legacy', 'meaning': 'Entrant asset error with count payload'},
+    {'code': 'B000-B3FF', 'subsystem': 'Legacy RAM probes', 'symbol': '', 'status': 'legacy', 'meaning': 'RAM data mismatch with polarity and count payload'},
+    {'code': 'C000-C3FF', 'subsystem': 'Legacy RAM probes', 'symbol': '', 'status': 'legacy', 'meaning': 'RAM probe valid mismatch with count payload'},
+    {'code': 'D000-D3FF', 'subsystem': 'Legacy RAM probes', 'symbol': '', 'status': 'legacy', 'meaning': 'RAM probe address mismatch with count payload'},
+    {'code': 'E000-E6FF', 'subsystem': 'Legacy RAM probes', 'symbol': '', 'status': 'legacy', 'meaning': 'RAM probe observed byte values, diagnostic payload'},
+    {'code': '600D', 'subsystem': 'Legacy RAM probes', 'symbol': '', 'status': 'legacy', 'meaning': 'RAM probe success marker, not an ANANA error'},
+]

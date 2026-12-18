@@ -76,6 +76,8 @@ def main():
     if 'fpgatool' in selected:
         run('fpgatool + ANANA I Python', [str(TOOL / 'test.sh')], TOOL, setup='fpga', timeout=7500)
     elif 'anana-i' in selected:
+        run('ANANA I registry', [PYTHON, str(ROOT / 'projects/anana-i/scripts/check_registry.py')], timeout=90)
+        run('ANANA I ABI v2', [PYTHON, str(ROOT / 'projects/anana-i/abi/v2/check.py')], timeout=90)
         run('ANANA I', [str(TOOL / 'test.sh'), '-v', 'test_anana_core'], TOOL, setup='fpga', timeout=7500)
     if 'filesystem-visualizer' in selected:
         if 'fpgatool' not in selected:
