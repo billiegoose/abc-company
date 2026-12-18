@@ -212,6 +212,11 @@ class Broker:
         self.grants = [g for g in self.grants if g.subject != p]
         self.admins = [a for a in self.admins if a[0] != p]
         self.sessions = {s for s in self.sessions if s[0] != p}
+        # The application incarnation high-water mark rejects this principal forever.
+        # Its session high-water/signals need no separate tombstone storage.
+        self.session_high.pop(p, None)
+        self.signals.pop(p, None)
+        self.suspended.discard(p)
         self.changed(True)
 
     def begin(self, p, session):

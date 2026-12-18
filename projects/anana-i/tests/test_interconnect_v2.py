@@ -236,6 +236,19 @@ class Cases(unittest.TestCase):
 class AdditionalCases(unittest.TestCase):
     fault = Cases.fault
     broker = Cases.broker
+    def test_full_journal_utf8_and_multichunk(self):
+        name = ('é'*16).encode('utf-8')
+        content = bytes(range(256))*40
+        digest = hashlib.blake2s(content,digest_size=16).digest()
+        rows = [(i,name,content,253 if i<1019 else 255,0x250000,digest) for i in range(1020)]
+        v=a.Volume(flash_fixture(rows)); b,p,q=self.broker(); v.mount_bindings(b)
+        b.install(b.root,a.Grant(p,(2,name,None),31))
+        self.assertEqual(len(v.records),1020)
+        self.assertEqual(v.latest[name]['slot'],1019)
+        self.assertEqual(v.read(b,p,(2,name,None),0,8191)+v.read(b,p,(2,name,None),8191,len(content)-8191),content)
+        self.assertEqual(len(v.rows(b,p,name,True,920,100)),6400)
+        self.assertEqual(v.rows(b,p,name,True,1020,100),b'')
+
     def test_result_staging_and_wrong_owner(self):
         sink=a.ResultSink(3); sink.payload(3,65,0)
         self.fault('MALFORMED',sink.payload,4,66,1)
