@@ -1,0 +1,57 @@
+{
+  "accepted_revision": "ee7490d9",
+  "modules": {
+    "Broker": {
+      "sha256": "d7989abf5e21c57a50c2d63c4ce929592d76d04f5e211e33f110074714529f9f",
+      "symbols": []
+    },
+    "Proofs": {
+      "sha256": "cfef7e78af06dd96bb4f34c8693be05aece24e3db435078e9d35005c023f4c67",
+      "symbols": [
+        "actual_delivery_sound",
+        "admin_removed",
+        "admin_scope_witness",
+        "exact_content_identity",
+        "named_binding_value",
+        "named_unbound",
+        "read_ignores_reservations"
+      ]
+    },
+    "Results": {
+      "sha256": "fc4f40a15922411296b3decb5a28c8cd57a71dc2a45008d49a230001d040faa9",
+      "symbols": [
+        "authority_provenance",
+        "consent_replay_safety",
+        "exact_object_independent",
+        "exclusive_reservation",
+        "execution_incarnation_retirement",
+        "incarnation_retirement",
+        "observation_safety",
+        "permissions_do_not_reserve",
+        "reset_safety",
+        "revocation_safety",
+        "root_scoped_administration",
+        "session_end_safety",
+        "suspension_safety",
+        "unresolved_survives"
+      ]
+    },
+    "Execution": {
+      "sha256": "aabb5f4f95d9539b856cd4b74ee4385b157addc74733acf1d1f74d6cea406248",
+      "symbols": [
+        "beginOperation",
+        "complete",
+        "no_unfenced_reconciliation",
+        "reconcile",
+        "restart",
+        "restart_retirement_safe"
+      ]
+    },
+    "Lifecycle": {
+      "sha256": "128faf30ea7b2c913505e0cefce272f3a03addbfc182f106154310056c5cbac4",
+      "symbols": [
+        "reachable_queue_bounded"
+      ]
+    }
+  }
+}
