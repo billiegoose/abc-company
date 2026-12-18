@@ -1,0 +1,60 @@
+"""Pinned native and emitted-HDL channel regression (no optional skips)."""
+import hashlib
+import json
+import os
+import signal
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+import pypeline as p
+from anana_i.channels import request_t, response_t, payload_t, event_t
+from channel_vectors import leaves
+
+HERE = Path(__file__).parent
+
+
+class ChannelTests(unittest.TestCase):
+    def test_types_match_independent_abi_field_order_and_widths(self):
+        schema = json.loads((HERE.parent / 'abi/v2/abi.json').read_text())
+        for name, kind in [('request', request_t), ('response', response_t),
+                           ('payload', payload_t), ('event', event_t)]:
+            with self.subTest(frame=name):
+                actual = [(path[1:], width) for path, width in leaves(kind, '')]
+                self.assertEqual(actual, [(field, size * 8) for field, size, _ in schema['frames'][name]])
+                self.assertEqual(p.byte_length(kind), schema['frame_bytes'][name])
+
+    def test_recorded_source_identities(self):
+        evidence = json.loads((HERE / 'channel-validation.json').read_text())
+        root = HERE.resolve().parents[2]
+        for name, digest in evidence['sources'].items():
+            with self.subTest(source=name):
+                self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest)
+
+    def test_native_and_emitted_hdl_against_scoreboard(self):
+        self.run_worker()
+
+    def record(self):
+        self.run_worker(record=True)
+
+    def run_worker(self, record=False):
+        command = [sys.executable, str(HERE / 'channel_regression.py')]
+        if record:
+            command.append('--record')
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, start_new_session=True) as process:
+            try:
+                transcript, _ = process.communicate(timeout=480)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate()
+                self.fail('channel regression exceeded 480s watchdog')
+        self.assertEqual(process.returncode, 0, transcript[-18000:])
+        evidence = json.loads(transcript.splitlines()[-1])
+        self.assertGreaterEqual(evidence['randomized_cycles'], 10000)
+        self.assertEqual(evidence['native_sha256'], evidence['hdl_sha256'])
+        if not record:
+            saved = json.loads((HERE / 'channel-validation.json').read_text())
+            for key in ('seed', 'cycles', 'stimulus_sha256', 'native_sha256', 'hdl_sha256', 'compiler_sha256'):
+                self.assertEqual(evidence[key], saved[key], key)
+        print(f"Channels: {evidence['cycles']} cycles, seed {evidence['seed']}; native/HDL/synthesis PASS")
