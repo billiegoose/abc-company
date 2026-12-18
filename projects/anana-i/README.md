@@ -38,6 +38,13 @@ fixed-name readers. `./test anana-i` checks their pinned native/HDL traces,
 10,000-cycle randomized regression and canonical synthesis, alongside the
 registry, ABI and core gates. No physical interfaces or services are enabled.
 
+[Sparse routing](ROUTING.md) adds statically configured requester/service lanes,
+hardware-bound source identity, principal-wide admission limits and deterministic
+round-robin arbitration. Its board-free two-requester/two-service fixture checks
+concurrent transactions, saved reply/stream ownership, cancellation and reset
+fencing with exact native/HDL traces. It remains separate from production service
+and machine composition.
+
 ## Fault namespace and flash provisioning
 
 The canonical registry is [`anana_i/subsystems.json`](anana_i/subsystems.json).
@@ -48,7 +55,8 @@ It consumes the accepted [ABI v2 allocation](abi/v2/SPEC.md): 01 QSPI,
 low byte zero is reserved. `NO_FAULT` is exactly 0000. A logical 256-ID
 namespace does not require 256 physical ports; sparse routes may omit services,
 including JTAG. Router/Broker diagnostic constants allocate the exact #132
-symbols without introducing new RTL fault producers or changing ABI status bytes.
+symbols without changing ABI status bytes. The separate fabric component now produces
+MALFORMED_FRAME, CHANNEL_STALL and DEADLINE for its documented first faults.
 
 Generate all views with `python3 projects/anana-i/scripts/generate_error_codes.py`.
 `--check` rejects stale/missing outputs, invalid allocations and disagreement
