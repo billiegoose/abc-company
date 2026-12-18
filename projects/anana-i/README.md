@@ -200,3 +200,13 @@ Its [two-column paper](authority/PAPER.pdf), [APPLEPIE source audit](authority/A
 and [#117 refinement plan](authority/REFINEMENT-117.md) are software research, not
 hardware qualification. Run `bash projects/anana-i/authority/check.sh` from the
 repository root with the pinned Lean toolchain; no lab lease or equipment is used.
+
+## Principal-bound interconnect ABI
+
+[ABI 2.0 RO-MFS1-1](abi/v2/SPEC.md) replaces discarded #117 using the accepted
+#130 authority semantics. It specifies independent ready/valid channels, protected
+principal-bound grants, scoped read-only MFS1 access and inspection. The
+[machine-readable schema](abi/v2/abi.json), independent reference and golden
+vectors are software specifications; no RTL or hardware qualification is implied.
+Run `python3 projects/anana-i/abi/v2/check.py` from the repository root, followed
+by `./test anana-i`. The historical token ABI remains in `authority/history/`.

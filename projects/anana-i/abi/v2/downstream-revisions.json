@@ -1,0 +1,104 @@
+{
+  "abi_freeze_commit": "66d1a84e6246960eadf415422fc35297856bde03",
+  "api": "Yardmaster documented REST v1, PATCH /api/tasks/:id with X-Yardmaster: 1",
+  "tickets": [
+    {
+      "number": 122,
+      "id": "2c1cdb67-1609-4d2c-aed4-ea73d91ab28c",
+      "changed_fields": [
+        "title",
+        "description",
+        "acceptanceCriteria"
+      ],
+      "before": {
+        "title": "Implement coherent capability-table serialization and JTAG inspection grant",
+        "description": "ANANA-I interconnect v1. Work from latest merged local main including predecessor. Read AGENTS.md and shared-resource policy. Preserve existing production Raster Engine and fixed-name MFS1 consumers. No filesystem format migration, flash writes, capability persistence or UART implementation; resident JTAG remains optional. Use committed reproducible noninteractive tests, bounded deadlines, nonzero failure exits and exact artifact evidence where required. No human visual acceptance. Never bypass lab broker, explicit physical authorization or capacity policy. No physical operations before final qualification. Do not force-complete failed gates. Versioned deterministic logical table dump with owner/target paths, rights, generation, incarnation and state. JTAG has immutable nontransferable/nondelegable inspect-only bootstrap authority. Reserve future broker-only persistence filename including hash/alias lookup paths; no filesystem writer or persistence.",
+        "acceptanceCriteria": [
+          "Independent host decoder round trips golden records, rejects malformed/truncated dumps and verifies deterministic ordering/version.",
+          "Coherent snapshot under concurrent mutation; stalled/cancelled dump cannot indefinitely lock broker.",
+          "JTAG inspection succeeds, ungranted requester is denied, dump cannot confer foreign authority or transfer/mint inspection grant.",
+          "Reset discards volatile grants and reinstalls only bootstrap grants. Ordinary clients cannot access reserved capability object via name, aliases or digest; no flash write path."
+        ],
+        "updatedAt": "2026-12-17T18:56:14.647Z"
+      },
+      "after": {
+        "title": "Implement coherent principal-bound grant inspection and authorized JTAG access",
+        "description": "ANANA-I principal-bound interconnect ABI v2. Work from latest merged local main including predecessor. Read AGENTS.md and shared-resource policy. Preserve existing production Raster Engine and fixed-name MFS1 consumers. No filesystem format migration, flash writes, capability persistence or UART implementation; resident JTAG remains optional. Use committed reproducible noninteractive tests, bounded deadlines, nonzero failure exits and exact artifact evidence where required. No human visual acceptance. Never bypass lab broker, explicit physical authorization or capacity policy. No physical operations before final qualification. Do not force-complete failed gates. Implement ABI 2.0 RO-MFS1-1 from #132 (projects/anana-i/abi/v2/SPEC.md and abi.json), a bounded realization of accepted #130, superseding discarded #117. Serialize coherent logical principal-bound grants, exact-name admins, sessions and suspension, with version, revision, domain and event epoch. Ordinary grants record authenticated subject/incarnation, named or namespace-qualified exact-object selector, rights, conditions and lifetime; no universal token ownership, transfer, generation or close obligation. INSPECT_SELF reveals only the caller's logical state. INSPECT_ALL requires explicit READ on broker Name(service=5,key=@inspection); root has no implicit ordinary inspection access. Optional JTAG has a provisioned authenticated principal and receives only that explicit inspection grant, no administrative delegation or issuer privilege. Dump data cannot authenticate a caller or install authority. Bound coherent capture and staging so stalled/cancelled inspection never holds a broker mutation lock indefinitely; RANGE on oversized output without truncation. Fenced reset destroys volatile authority and old transport domains; any bootstrap grant must be freshly installed by trusted root provisioning, never resurrected from a stale JTAG session. Reserve both protected filenames @anana-capabilities-v1 and @anana-authority-v2; ordinary filesystem name/hash/alias and overlapping-extent disclosure is denied. No persistence/import/export or writer is implemented.",
+        "acceptanceCriteria": [
+          "Independent host decoder validates canonical versioned logical dumps, exact ABI v2 golden records, malformed/truncated inputs, deterministic insertion ordering and complete revision/domain/epoch fields; physical pointers, credentials and protected persistence bytes are absent.",
+          "Concurrent broker mutations yield a single coherent snapshot; reserve the complete bounded result before admission. Backpressure/cancel/deadline tests enforce stable offered beats and release transient buffers at bounded natural retirement without indefinite broker locks or forced success.",
+          "Provisioned authenticated JTAG INSPECT_ALL succeeds only with the exact broker inspection READ grant; ungranted requesters, guessed IDs, stale principal/endpoint/domain references and spoofed ingress fail. INSPECT_SELF never reveals another principal. Dump possession cannot mint, transfer or delegate authority.",
+          "Fenced reset discards volatile grants/admins/sessions and old frames; fresh bootstrap provisioning is explicit and scoped. Unfenced restart cannot revive retired identities or release unresolved reservations. Protected names, aliases, digests and overlapping extents remain inaccessible to ordinary filesystem requests; no flash write/persistence path.",
+          "Run accepted #132 independent gates, prior software regressions, native/HDL coherency and structural/timing checks applicable to this implementation. Preserve optional resident JTAG specialization, production Raster and fixed-name MFS1 compatibility; no physical operation before separately authorized final qualification."
+        ],
+        "updatedAt": "2026-12-18T09:28:41.821Z"
+      },
+      "dependency_ids": [
+        "8234ec9f-f829-44ef-914b-64731b955ce4"
+      ],
+      "stage": "ready",
+      "verified_unchanged_fields": [
+        "stage",
+        "startedAt",
+        "activeRun",
+        "threadId",
+        "branch",
+        "worktreePath",
+        "touches",
+        "category",
+        "complexity",
+        "priority",
+        "runNext"
+      ]
+    },
+    {
+      "number": 124,
+      "id": "399ecc4e-4a4b-45b5-b799-ddb8ab5c8a92",
+      "changed_fields": [
+        "title",
+        "description",
+        "acceptanceCriteria"
+      ],
+      "before": {
+        "title": "Expose MFS1 read-only filesystem as a capability-controlled streaming service",
+        "description": "ANANA-I interconnect v1. Work from latest merged local main including predecessor. Read AGENTS.md and shared-resource policy. Preserve existing production Raster Engine and fixed-name MFS1 consumers. No filesystem format migration, flash writes, capability persistence or UART implementation; resident JTAG remains optional. Use committed reproducible noninteractive tests, bounded deadlines, nonzero failure exits and exact artifact evidence where required. No human visual acceptance. Never bypass lab broker, explicit physical authorization or capacity policy. No physical operations before final qualification. Do not force-complete failed gates. Implement LIST, HISTORY, OPEN_HASH, READ, CLOSE through actual broker, one private QSPI owner. Opaque scoped immutable file capabilities, bounded chunks and real end-to-end backpressure via pausable reads or reserved buffering. Deny protected capability-state name and aliases/hash. No raw-address or mutation API.",
+        "acceptanceCriteria": [
+          "Native and HDL integration through actual broker/service returns exact names, historical digests and old/current binary content including empty and greater-than-8191-byte files.",
+          "Random and prolonged downstream stalls lose/duplicate no bytes; cancellation safely reclaims resources per contract and independent endpoints continue progressing.",
+          "Deny unauthorized enumeration/open/read, protected objects, range overflow, foreign/closed/stale handles; transfer authority between two ports and prove former owner loses access.",
+          "QE-disabled and invalid-header boot faults gate filesystem access; one flash owner and no array write path; prior regressions pass."
+        ],
+        "updatedAt": "2026-12-17T18:56:15.296Z"
+      },
+      "after": {
+        "title": "Expose MFS1 as a scoped principal-authorized read-only streaming service",
+        "description": "ANANA-I principal-bound interconnect ABI v2. Work from latest merged local main including predecessor. Read AGENTS.md and shared-resource policy. Preserve existing production Raster Engine and fixed-name MFS1 consumers. No filesystem format migration, flash writes, capability persistence or UART implementation; resident JTAG remains optional. Use committed reproducible noninteractive tests, bounded deadlines, nonzero failure exits and exact artifact evidence where required. No human visual acceptance. Never bypass lab broker, explicit physical authorization or capacity policy. No physical operations before final qualification. Do not force-complete failed gates. Implement ABI 2.0 RO-MFS1-1 from #132 (projects/anana-i/abi/v2/SPEC.md and abi.json), refining accepted #130 rather than discarded #117 linear-token semantics. Through the actual broker and one private QSPI owner implement named READ, namespace-qualified exact-object READ/OPEN_HASH, exact-name LIST/HISTORY with separate RECORD disclosure permission, bounded chunks and real end-to-end backpressure via pausable reads or reserved staging. A named grant follows the current binding across absence/deletion/recreation; an exact immutable-object grant retains its originating Name and verified object and never grants current-name or alias authority. Snapshot issuance requires the object current at that Name, per Lean selectable; retained previously issued snapshots survive replacement. OPEN_HASH verifies all FF/FD candidates, resolves BLAKE2s-128 with collision/corruption policy and returns only digest/size, never new permission. No broad authority is minted by reads or resolution. No mandatory CLOSE or exclusive permission owner: independently authorized clients may share the same immutable bytes. Initial ABI uses object references without handles; any future optional OPEN/READ/CLOSE handles are non-authority references that must reauthorize every use and cannot indefinitely reserve data or permissions when abandoned. Scope enumeration/history to explicitly authorized exact names, distinguish RECORD storage metadata permission from content access, and apply the protected-name/digest/alias/overlap filter after latest-name selection. Deny both reserved broker-state names, aliases and overlapping extents. No raw-address API, writes, format migration, persistence or UI.",
+        "acceptanceCriteria": [
+          "Native and HDL integration through actual principal broker/service matches independent ABI v2 fixtures for current named bindings, exact snapshots, aliases, retained superseded content, deletion/recreation, empty and greater-than-8191-byte files; preserve unchanged MFS1 format and existing fixed-name readers.",
+          "Random/prolonged stalls within the admitted channel bound lose/duplicate no bytes; reserve full bounded staging, publish only terminal success, and test partial-result discard, pre/post-commit cancellation, reset/domain fencing and deadline first faults. Reclaim transient reservations independently of application CLOSE/cleanup; other eligible endpoints progress.",
+          "Deny unauthorized named/snapshot reads, resolution, enumeration and history, rights/scope escalation, guessed/foreign/stale references and protected name/hash/alias/overlap access. LIST/HISTORY require explicit exact-name action plus RECORD disclosure. Hash resolution cannot mint READ or broaden grants; exact object permission never authorizes its aliases or replacement binding.",
+          "Two independently granted principals read the same immutable object without lease/permission transfer or exclusive ownership. Revoke/retire one principal and prove its stale references cannot bypass denial while the other reader remains authorized; admin issuance and revocation follow #130. Optional future handles confer no authority and forgetting to close cannot block another reader.",
+          "QE-disabled and invalid-header boot faults gate filesystem access; strict committed-record validation, torn/corrupt records, collisions, range overflow, full index and bounded hash verification match ABI vectors. One private flash owner, no array write path, no automatic remount/retry; prior regressions and native/HDL/structural/timing gates pass before separately authorized final physical qualification."
+        ],
+        "updatedAt": "2026-12-18T09:28:41.854Z"
+      },
+      "dependency_ids": [
+        "d0e9e37f-2d02-4def-9b11-fbb56011d7a4"
+      ],
+      "stage": "ready",
+      "verified_unchanged_fields": [
+        "stage",
+        "startedAt",
+        "activeRun",
+        "threadId",
+        "branch",
+        "worktreePath",
+        "touches",
+        "category",
+        "complexity",
+        "priority",
+        "runNext"
+      ]
+    }
+  ]
+}

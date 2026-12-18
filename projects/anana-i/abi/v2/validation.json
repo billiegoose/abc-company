@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-18",
+  "source_base": "ee7490d9",
+  "abi_freeze_commit": "66d1a84e6246960eadf415422fc35297856bde03",
+  "sha256": {
+    "SPEC.md": "0d0bc06238f78263a4597ced213fbfbf36cd4aec189424332dc6abfd5bbbc692",
+    "abi.json": "00770fef63e0bfb3e63edf2425fb2003bcb4ad59874cca0b7c09aaefd3de9b31",
+    "reference.py": "2ab8f78496d454c6eda085a3a0da1884d92e8fb861fe2b80a1e201389eb29528",
+    "vectors.json": "59a5a2777319ce69f2c933e356d79fd014480ae0aac851eea485d891b986b4aa",
+    "model-map.json": "f1f0f3c0bf77249e03263c2993ea5edf93d93181fd533e0508cb962e3bbee115",
+    "check.py": "a9475c8b3f26426fa6481d2fbf06dcb79e1e2ade05ed9c339fd10d04e009badd",
+    "DOWNSTREAM.md": "c54c09f51a73f3bf5ef98282163400a84a999c28f6b9c6d9ffb62089ee5c7b0f",
+    "downstream-revisions.json": "6b990365811df1e15fda4e46636e95b157255aa39ed3c5991df93b82900588b6"
+  },
+  "tests": {
+    "python3 projects/anana-i/abi/v2/check.py": "PASS: 17 tests, 10 literal wire vectors; no skips",
+    "bash projects/anana-i/authority/check.sh": "PASS: Lean 4.33.1, 118 theorems, 48 paper references, 113 trace assertions, 5 audit tests",
+    "./test anana-i": "PASS: setup fpga and 2 native core tests",
+    "python3 projects/anana-i/scripts/generate_error_codes.py --check": "PASS",
+    "git diff --check": "PASS"
+  },
+  "qualification": "software only; no RTL, board, flash, camera or physical operations",
+  "ticket_updates": "122 and 124 saved via supported REST API; GET-verified; dependency edges/stages unchanged"
+}
