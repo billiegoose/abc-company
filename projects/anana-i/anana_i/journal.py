@@ -1,0 +1,448 @@
+# pyright: reportInvalidTypeForm=none
+"""Private immutable MFS1 query engine, one clock, no public authority surface.
+
+The trusted flash lane packs 1..64 bytes into one zero-padded little-endian
+block. Only one read may be outstanding. See JOURNAL.md for bounds and adapter
+obligations. Legacy fixed-name consumers are unchanged.
+"""
+from pypeline import *
+from ram import make_ram
+from anana_i.channels import uint128_t, uint256_t
+from anana_i.journal_record import (INDEX, SLOTS, uint512_t, protected_name,
+    padded_name, overlap, validation_t, validate_byte, valid_record)
+from anana_i.blake2s import INITIAL, initialize, compress_step, fold
+
+# Private operations: 1 resolves current binding, not a wire READ; 2..4 match ABI.
+CURRENT, OPEN_HASH, LIST, HISTORY = 1, 2, 3, 4
+OK, UNSUPPORTED, DENIED, NOT_FOUND, RANGE, CORRUPT, HASH_CONFLICT, INVALID_HEADER = 0, 2, 3, 8, 9, 10, 11, 12
+CANCELLED = 13
+IDLE, FLASH_REQ, FLASH_WAIT, VALIDATE, CHECK, NEXT_INDEX, OUTER_ISSUE, OUTER_EVAL, INNER, READY, SCAN_ISSUE, SCAN_EVAL, SCAN_END, ROW, DONE, ALIAS_START, HASH_START, HASH_ROUND, FAILED = range(19)
+INDEX_READ, ALIAS_A, ALIAS_B, HASH_READ = range(4)
+HEADER_FIRST = int.from_bytes(b'MFS1\x01\x40' + b'\xff'*58, 'little')
+ERASED = (1 << 512) - 1
+
+
+@struct
+class query_t(NamedTuple):
+    operation: uint8_t
+    name: uint256_t  # ABI zero-padded UTF-8, validated by trusted caller
+    name_length: uint8_t
+    digest: uint128_t
+    offset: uint32_t
+    count: uint16_t
+
+
+@struct
+class journal_t(NamedTuple):
+    mounted: uint1_t
+    mount_status: uint8_t
+    query_ready: uint1_t
+    flash_valid: uint1_t
+    flash_address: uint24_t
+    flash_length: uint7_t
+    row_valid: uint1_t
+    row: uint512_t
+    done: uint1_t
+    status: uint8_t
+    rows: uint7_t
+    digest: uint128_t
+    address: uint24_t  # private verified extent, never a wire result
+    size: uint24_t
+
+
+def make_journal():
+    # Compact committed rows, in slot order. All 1020 physical slots are read.
+    raw, _ = make_ram(uint512_t, 1024, ports=('w', 'r'), read_latency=1)
+    direct, _ = make_ram(uint1_t, 1024, ports=('w', 'r'), read_latency=1)
+    hidden, _ = make_ram(uint1_t, 1024, ports=('w', 'r'), read_latency=1)
+
+    # Explicitly self-timed FSM: the synchronous RAM outputs are consumed
+    # on their physical next clock, never by automatic pipeline alignment.
+    @pipeline_latency(0)
+    def journal(reset: uint1_t, mount: uint1_t, query_valid: uint1_t, query: query_t, cancel: uint1_t,
+                flash_ready: uint1_t, block_valid: uint1_t, block_error: uint1_t,
+                block_data: uint512_t, row_ready: uint1_t, done_ready: uint1_t) -> journal_t:
+        phase: Reg[uint5_t] = IDLE
+        p: uint5_t = phase
+        mounted: Reg[uint1_t] = 0
+        was_mounted: uint1_t = mounted
+        mount_status: Reg[uint8_t] = 0
+        flash_kind: Reg[uint2_t] = 0
+        flash_address: Reg[uint24_t] = 0
+        flash_length: Reg[uint7_t] = 0
+        index_block: Reg[uint11_t] = 0
+        used: Reg[uint11_t] = 0
+        has_protected: Reg[uint1_t] = 0
+        record: Reg[uint512_t] = 0
+        shift: Reg[uint512_t] = 0
+        pos: Reg[uint6_t] = 0
+        validation: Reg[validation_t]
+        write_raw: Reg[uint1_t] = 0
+        write_addr: Reg[uint10_t] = 0
+        write_data: Reg[uint512_t] = 0
+        write_direct: Reg[uint1_t] = 0
+        write_hidden: Reg[uint1_t] = 0
+        flag_addr: Reg[uint10_t] = 0
+        flag_value: Reg[uint1_t] = 0
+        outer: Reg[uint11_t] = 0
+        outer_row: Reg[uint512_t] = 0
+        second_pass: Reg[uint1_t] = 0
+        flagged: Reg[uint1_t] = 0
+        cursor: Reg[uint11_t] = 0
+        operation: Reg[uint8_t] = 0
+        scan_mode: Reg[uint8_t] = 0
+        name: Reg[uint256_t] = 0
+        name_len: Reg[uint8_t] = 0
+        digest: Reg[uint128_t] = 0
+        offset: Reg[uint32_t] = 0
+        limit: Reg[uint16_t] = 0
+        matched: Reg[uint11_t] = 0
+        emitted: Reg[uint7_t] = 0
+        latest: Reg[uint512_t] = 0
+        latest_found: Reg[uint1_t] = 0
+        latest_hidden: Reg[uint1_t] = 0
+        candidate: Reg[uint1_t] = 0
+        scoped: Reg[uint1_t] = 0
+        denied: Reg[uint1_t] = 0
+        conflict: Reg[uint1_t] = 0
+        address: Reg[uint24_t] = 0
+        size: Reg[uint24_t] = 0
+        alias_address: Reg[uint24_t] = 0
+        blob_pos: Reg[uint24_t] = 0
+        compare_block: Reg[uint512_t] = 0
+        hash_block: Reg[uint512_t] = 0
+        h: Reg[uint256_t] = 0
+        v: Reg[uint512_t] = 0
+        rnd: Reg[uint4_t] = 0
+        mix_step: Reg[uint3_t] = 0
+        hash_final: Reg[uint1_t] = 0
+        row: Reg[uint512_t] = 0
+        row_resume: Reg[uint5_t] = READY
+        status: Reg[uint8_t] = 0
+        cancel_pending: Reg[uint1_t] = 0
+        saved_emitted: uint7_t = emitted
+
+        # Registered RAM reads: inner comparisons consume one tagged row/clock.
+        rd: uint1_t = ((p == OUTER_ISSUE) | (p == SCAN_ISSUE) | (p == INNER)) & (~reset)
+        rd_index: uint11_t = outer if p == OUTER_ISSUE else cursor
+        rd = rd & (rd_index < used)
+        a = raw(raw.p0_in_t(addr=write_addr, wr_data=write_data, wr_en=write_raw & (~reset), valid=1), raw.p1_in_t(addr=uint10_t(rd_index), valid=rd))
+        d = direct(direct.p0_in_t(addr=flag_addr, wr_data=flag_value, wr_en=write_direct & (~reset), valid=1), direct.p1_in_t(addr=uint10_t(rd_index), valid=rd))
+        f = hidden(hidden.p0_in_t(addr=flag_addr, wr_data=flag_value, wr_en=write_hidden & (~reset), valid=1), hidden.p1_in_t(addr=uint10_t(rd_index), valid=rd))
+        r: uint512_t = a.p1.rd_data
+        hidden_row: uint1_t = has_protected & f.p1.rd_data
+        rname: uint256_t = r[439:184]
+        rdigest: uint128_t = r[135:8]
+        rstatus: uint8_t = r[503:496]
+        retained: uint1_t = (rstatus == 255) | (rstatus == 253)
+        result = journal_t(mounted=mounted, mount_status=mount_status, query_ready=p == READY,
+            flash_valid=p == FLASH_REQ, flash_address=flash_address if p == FLASH_REQ else uint24_t(0),
+            flash_length=flash_length if p == FLASH_REQ else uint7_t(0), row_valid=p == ROW,
+            row=row if p == ROW else uint512_t(0), done=p == DONE,
+            status=status if p == DONE else uint8_t(0), rows=emitted if p == DONE else uint7_t(0),
+            digest=digest if (p == DONE) & (status == OK) & (operation <= 2) else uint128_t(0),
+            address=address if (p == DONE) & (status == OK) & (operation <= 2) else uint24_t(0),
+            size=size if (p == DONE) & (status == OK) & (operation <= 2) else uint24_t(0))
+        write_raw = 0
+        write_direct = 0
+        write_hidden = 0
+
+        if p == IDLE:
+            if mount:
+                phase = FLASH_REQ
+                flash_kind = INDEX_READ
+                flash_address = INDEX
+                flash_length = 64
+                index_block = 0
+        elif p == FLASH_REQ:
+            if flash_ready:
+                phase = FLASH_WAIT
+        elif p == FLASH_WAIT:
+            if block_valid:
+                if block_error:
+                    if flash_kind == INDEX_READ:
+                        mount_status = CORRUPT
+                        phase = FAILED
+                    else:
+                        status = CORRUPT
+                        phase = DONE
+                elif flash_kind == INDEX_READ:
+                    if index_block < 4:
+                        expected: uint512_t = uint512_t(HEADER_FIRST) if index_block == 0 else uint512_t(ERASED)
+                        if block_data != expected:
+                            mount_status = INVALID_HEADER
+                            phase = FAILED
+                        else:
+                            phase = NEXT_INDEX
+                    elif block_data[511:504] != 0:
+                        phase = NEXT_INDEX  # ignore all uncommitted/torn rows
+                    else:
+                        record = block_data
+                        shift = block_data
+                        pos = 0
+                        validation = validation_t(crc=0xffffffff, good=1, left=0, low=128, high=191)
+                        phase = VALIDATE
+                elif flash_kind == ALIAS_A:
+                    compare_block = block_data
+                    flash_address = alias_address + blob_pos
+                    flash_kind = ALIAS_B
+                    phase = FLASH_REQ
+                elif flash_kind == ALIAS_B:
+                    if block_data != compare_block:
+                        status = HASH_CONFLICT
+                        phase = DONE
+                    else:
+                        blob_pos = blob_pos + uint24_t(flash_length)
+                        if blob_pos == size:
+                            cursor = cursor + 1
+                            phase = SCAN_ISSUE
+                        else:
+                            phase = ALIAS_START
+                else:
+                    hash_block = block_data
+                    blob_pos = blob_pos + uint24_t(flash_length)
+                    hash_final = blob_pos == size
+                    v = initialize(h, uint32_t(blob_pos), hash_final)
+                    rnd = 0
+                    mix_step = 0
+                    phase = HASH_ROUND
+        elif p == VALIDATE:
+            validation = validate_byte(validation, uint8_t(shift), pos, record[447:440])
+            shift = shift >> 8
+            if pos == 57:
+                phase = CHECK
+            else:
+                pos = pos + 1
+        elif p == CHECK:
+            if not valid_record(record, validation):
+                mount_status = CORRUPT
+                phase = FAILED
+            else:
+                write_raw = 1
+                write_addr = uint10_t(used)
+                write_data = record
+                used = used + 1
+                has_protected = has_protected | protected_name(record[439:184])
+                phase = NEXT_INDEX
+        elif p == NEXT_INDEX:
+            if index_block == 1023:
+                if has_protected:
+                    outer = 0
+                    second_pass = 0
+                    phase = OUTER_ISSUE
+                else:
+                    mounted = 1
+                    phase = READY
+            else:
+                index_block = index_block + 1
+                flash_address = uint24_t(INDEX) + (uint24_t(index_block) << 6)
+                phase = FLASH_REQ
+        elif p == OUTER_ISSUE:
+            phase = OUTER_EVAL
+        elif p == OUTER_EVAL:
+            outer_row = r
+            flagged = protected_name(rname) if not second_pass else uint1_t(0)
+            cursor = 0
+            phase = INNER
+        elif p == INNER:
+            if rd:
+                cursor = cursor + 1
+            if a.p1.valid:
+                if second_pass:
+                    flagged = flagged | (d.p1.rd_data & (rdigest == outer_row[135:8]))
+                else:
+                    flagged = flagged | (protected_name(rname) & overlap(r, outer_row))
+                if a.p1.addr == used - 1:
+                    flag_addr = uint10_t(outer)
+                    flag_value = flagged
+                    write_direct = ~second_pass
+                    write_hidden = second_pass
+                    outer = outer + 1
+                    if outer == used:
+                        if second_pass:
+                            mounted = 1
+                            phase = READY
+                        else:
+                            second_pass = 1
+                            outer = 0
+                            phase = OUTER_ISSUE
+                    else:
+                        phase = OUTER_ISSUE
+        elif p == READY:
+            if query_valid:
+                cancel_pending = 0
+                operation = query.operation
+                scan_mode = query.operation
+                name = padded_name(query.name, query.name_length)
+                name_len = query.name_length
+                digest = query.digest
+                offset = query.offset
+                limit = query.count
+                cursor = 0
+                matched = 0
+                emitted = 0
+                latest_found = 0
+                latest_hidden = 0
+                candidate = 0
+                scoped = 0
+                denied = 0
+                conflict = 0
+                address = 0
+                size = 0
+                status = OK
+                phase = SCAN_ISSUE
+                if protected_name(name):
+                    status = DENIED
+                    phase = DONE
+                elif (operation < 1) | (operation > 4):
+                    status = UNSUPPORTED
+                    phase = DONE
+                elif (operation >= 3) & (limit > 100):
+                    status = RANGE
+                    phase = DONE
+        elif p == SCAN_ISSUE:
+            if cursor == used:
+                phase = SCAN_END
+            else:
+                phase = SCAN_EVAL
+        elif p == SCAN_EVAL:
+            phase = SCAN_ISSUE
+            cursor = cursor + 1
+            if (scan_mode == LIST) | (scan_mode == CURRENT):
+                if (rname == name) & (name_len != 0):
+                    latest = r
+                    latest_found = 1
+                    latest_hidden = hidden_row
+            elif scan_mode == HISTORY:
+                if (rname == name) & (~hidden_row):
+                    if (uint32_t(matched) >= offset) & (uint16_t(emitted) < limit):
+                        row = r
+                        emitted = emitted + 1
+                        row_resume = SCAN_ISSUE
+                        phase = ROW
+                    matched = matched + 1
+            elif scan_mode == OPEN_HASH:
+                if rdigest == digest:
+                    denied = denied | hidden_row
+                    if retained:
+                        scoped = scoped | (rname == name)
+                        if not candidate:
+                            address = r[159:136]
+                            size = r[183:160]
+                            candidate = 1
+                        else:
+                            conflict = conflict | (size != r[183:160])
+            elif (rdigest == digest) & retained & (r[159:136] != address) & (size != 0):
+                # Second scan compares every distinct-address retained reference.
+                cursor = cursor - 1
+                alias_address = r[159:136]
+                blob_pos = 0
+                phase = ALIAS_START
+        elif p == SCAN_END:
+            phase = DONE
+            if scan_mode == HISTORY:
+                if offset > uint32_t(matched):
+                    status = RANGE
+            elif (scan_mode == LIST) | (scan_mode == CURRENT):
+                present: uint1_t = latest_found & (latest[503:496] == 255)
+                if scan_mode == LIST:
+                    visible: uint1_t = present & (~latest_hidden)
+                    if offset > uint32_t(visible):
+                        status = RANGE
+                    elif visible & (offset == 0) & (limit != 0):
+                        row = latest
+                        emitted = 1
+                        row_resume = DONE
+                        phase = ROW
+                elif ~present:
+                    status = NOT_FOUND
+                elif latest_hidden:
+                    status = DENIED
+                else:
+                    digest = latest[135:8]
+                    cursor = 0
+                    scan_mode = OPEN_HASH
+                    phase = SCAN_ISSUE
+            elif scan_mode == OPEN_HASH:
+                if denied:
+                    status = DENIED
+                elif digest == 0:
+                    status = UNSUPPORTED
+                elif ~scoped:
+                    status = NOT_FOUND
+                elif conflict:
+                    status = HASH_CONFLICT
+                else:
+                    cursor = 0
+                    scan_mode = 5
+                    phase = SCAN_ISSUE
+            else:
+                blob_pos = 0
+                h = uint256_t(INITIAL)
+                phase = HASH_START
+        elif p == ROW:
+            if row_ready:
+                phase = row_resume
+        elif p == ALIAS_START:
+            remaining: uint24_t = size - blob_pos
+            flash_length = uint7_t(remaining) if remaining < 64 else uint7_t(64)
+            flash_address = address + blob_pos
+            flash_kind = ALIAS_A
+            phase = FLASH_REQ
+        elif p == HASH_START:
+            if size == 0:
+                hash_block = 0
+                hash_final = 1
+                v = initialize(h, uint32_t(0), uint1_t(1))
+                rnd = 0
+                mix_step = 0
+                phase = HASH_ROUND
+            else:
+                remaining: uint24_t = size - blob_pos
+                flash_length = uint7_t(remaining) if remaining < 64 else uint7_t(64)
+                flash_address = address + blob_pos
+                flash_kind = HASH_READ
+                phase = FLASH_REQ
+        elif p == HASH_ROUND:
+            next_v = compress_step(v, hash_block, rnd, mix_step)
+            v = next_v
+            if mix_step == 7:
+                mix_step = 0
+                if rnd == 9:
+                    h = fold(h, next_v)
+                    if hash_final:
+                        if uint128_t(h) != digest:
+                            status = CORRUPT
+                        phase = DONE
+                    else:
+                        phase = HASH_START
+                else:
+                    rnd = rnd + 1
+            else:
+                mix_step = mix_step + 1
+        elif p == DONE:
+            if done_ready:
+                phase = READY
+        # Private precommit cancellation waits for any already offered flash
+        # command/block or metadata row to drain. A terminal is irrevocable.
+        if was_mounted & (p != READY) & (p != DONE):
+            cancel_pending = cancel_pending | cancel
+            if cancel_pending:
+                safe: uint1_t = (p != FLASH_REQ) & ((p != FLASH_WAIT) | block_valid) & ((p != ROW) | row_ready)
+                if safe:
+                    emitted = saved_emitted
+                    phase = DONE
+                    status = CANCELLED
+        if reset:  # caller has fenced flash and all private result consumers
+            phase = IDLE
+            mounted = 0
+            mount_status = 0
+            used = 0
+            has_protected = 0
+            cancel_pending = 0
+            write_raw = 0
+            write_direct = 0
+            write_hidden = 0
+        return result
+
+    return journal
