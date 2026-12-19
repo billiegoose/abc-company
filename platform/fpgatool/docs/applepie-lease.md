@@ -218,6 +218,7 @@ subprocess arguments, logs, model-visible results and screenshots.
 
 | Entry point | Admission boundary |
 | --- | --- |
+| `anana` read-only CLI | Explicit existing checkout; one bounded `applepie.operation` covers resident ANJ1 USER2 and confirmed disconnect/USB cleanup. No raw-SPI fallback. See [ANANA CLI](../../../projects/anana-i/CLI.md). |
 | `load`, `program`, non-live `program-data` | `load_bitstream`, `program_bitstream`, and `run_data_programmer` all route through the bounded host programmer. |
 | `run` | Builds first. Only the resulting volatile load takes admission. |
 | `program-data --live` | `program_live_data` admits before opening the mailbox and holds through the XVC relay, programmer exit, device acknowledgement and mailbox close. The relay checks each connection against the launched programmer PID using macOS `/usr/sbin/lsof`. |

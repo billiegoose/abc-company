@@ -1,0 +1,137 @@
+# MacBook ANANA CLI (#126)
+
+The maintained host client uses the optional resident **ANJ1 USER2** transport
+and the frozen ABI v2 RO-MFS1-1 profile. It is not the legacy USER1 raw SPI
+bridge or the Raster Engine RFL2 mailbox. The minimum core intentionally has
+no resident transport; load/provision a compatible machine separately with
+explicit operator authorization. The CLI never loads a bitstream, resets the
+application, writes flash, opens USER1, parses a raw index, or grants authority.
+
+## Usage
+
+Prepare the pinned native dependencies with `./setup fpga`. Obtain operator
+permission and use the existing [lab checkout contract](../../platform/fpgatool/docs/applepie-lease.md).
+For an authorized foreground Bash/Zsh terminal, `./fpga lease authorize-shell`
+(if necessary), `./fpga lease checkout --shell`, then:
+
+```sh
+./fpga anana status
+./fpga anana capabilities --json
+./fpga anana capabilities --json --all
+./fpga anana files list --json
+./fpga anana files list --name README --json
+./fpga anana files history README --json
+./fpga anana files read HASH --name README --output README.bin
+./fpga lease check-in
+```
+
+Replace HASH with all 32 hexadecimal digits of a nonzero BLAKE2s-128 ID.
+The hash is an immutable object identifier, not a bearer token. Names have
+at most 32 UTF-8 bytes, no NUL, and no normalization; slash is just a byte.
+The explicitly supplied empty name is the unnamed namespace (LIST omits it).
+
+ABI v2 has **no volume-wide enumeration**. With no `--name`, LIST first
+inspects the authenticated ingress's own logical grants, selects distinct
+nonempty named selectors with LIST and RECORD rights, then queries each exact
+name in UTF-8 byte order. It does not discover names by scanning flash. The
+hardware independently checks current conditions, sessions and rights for
+all requests; if any query fails, the command fails without partial JSON.
+A successful empty list means no current records were returned within those
+scopes, not that the entire volume is empty. `--name` asks for just one scope.
+HISTORY returns records in device slot order, in pages of up to 100, bounded
+by 1020 records. A row contains `name`, `hash`, `size`, `address`, numeric
+`type`, and `status` (`active`, `superseded`, `deleted`); addresses are
+metadata expressly disclosed by RECORD, not inputs to the host transport.
+
+`files read HASH` uses a **snapshot** selector: when `--name` is omitted the
+client selects a unique exact originating Name from its own inspected
+snapshot RESOLVE and READ grant scopes for that digest. If there are none or
+multiple, use `--name` to select explicitly. No cross-name fallback or global
+hash lookup is possible. OPEN_HASH returns only a digest and length; every
+READ, including a zero-length READ for an empty file, must be separately
+allowed by the device. Neither LIST/HISTORY nor inspection confers read access.
+An old digest requires a retained, independently granted snapshot at that
+originating name. `capabilities --json` reports INSPECT_SELF, not a token dump;
+`--all` requests INSPECT_ALL and needs its explicit broker inspection grant.
+
+## Publication and failure semantics
+
+JSON is compact, ASCII-escaped, sorted-key and newline-terminated. The client
+pages only a successful matching terminal result and validates row lengths,
+record CRC, name, status, extent, response domain, transaction and page offset.
+The complete read is bounded by the largest MFS1 extent (1,769,472 bytes).
+It independently hashes every byte with `hashlib.blake2s(digest_size=16)` and
+checks the requested digest. Only after validation, result release and clean
+USB/broker unwind does it write binary stdout (no newline) or an atomic,
+same-directory, fsynced temporary output file followed by `os.replace`.
+Transfer, digest and cleanup failures leave an existing output unchanged and
+never publish a new file or any stdout prefix. If local stdout itself fails
+(e.g. a closed pipe), the command fails; a consumer may already have received
+some **validated** bytes. For transactional file publication use `--output`.
+A direct interactive shell's checkout still requires its existing foreground
+TTY identity; `--output` avoids redirecting the shell's stdout. Authorized
+noninteractive clients with their own explicit checkout may pipe binary stdout.
+No client identity or terminal requirements were relaxed for the CLI.
+
+Errors exit nonzero and diagnostics go to stderr. `status` intentionally reports
+its observed JSON even for an unmounted filesystem or first fault, and returns
+nonzero in that case. It does not submit a request or discard retained work.
+There is no fallback on protocol error or incompatible bitstream. Ctrl-C exits
+130 after attempting cleanup. Use `./fpga anana --timeout SECONDS ...` (1–3585,
+default 1800) for the total admitted operation, plus a 15-second broker cleanup
+reserve. ANJ1 handshake is limited to five seconds. These are host deadlines,
+not a promise all admitted device resolves can finish within 1800 seconds under
+contention; a timeout is a failure. `--ftdi-serial SERIAL` selects the adapter.
+The profile uses endpoint incarnations 1 for [2] and [5], established by the
+machine composition; a rebound endpoint is not silently discovered or retried.
+
+## Transport boundary
+
+Exactly one `applepie.operation` encloses the whole CLI query and its USER2
+connection. It uses the checked-out lease, compatibility reservation, USB
+reservation and cleanup interlock. Initial polls discard old captured replies;
+two fresh-cookie STATUS exchanges establish the domain and high-water sequence.
+Before any submission, disconnect/drain retained work of that same ingress.
+Every subsequent command verifies kind, cookie, sequence, domain and offset.
+Ignored cells retry with fresh cookies but the same generation; lost SUBMIT
+acks reconcile against STATUS, not a new sequence. Lost RELEASE acks require
+an observed idle status at that same high-water. All terminal error prefixes
+are discarded. Timeout, malformed reply and interruption attempt bounded
+DISCONNECT/idle confirmation before USB closure. If the device cannot prove
+cleanup or USB closure fails, the broker operation is left unresolved rather
+than asserting safe handoff. TAP reset only is used to select USER2; the FPGA
+application is not reset. A stopped system clock may prevent disconnect
+confirmation and therefore requires the existing operator recovery policy.
+
+## Reproducible host tests
+
+From the repository root (no FPGA or broker required):
+
+```sh
+PYTHONPATH=platform/fpgatool:platform/fpgatool/tests:platform:hardware/python \
+  platform/fpgatool/.venv/bin/python -B -m unittest -v test_anana_cli test_cli
+./test lab-broker
+```
+
+`test_anana_cli` is also discovered by the normal fpgatool suite. Each CLI
+subprocess runs the actual parser, operation/USB reservation, host wire client,
+result decoder and publication path; the USB interface and broker RPC are
+replaced only in the test fixture. The independent ABI v2 oracle authorizes
+queries and produces the simulated device results. Tests exercise exclusive
+admission, deterministic metadata/inspection, 102-row history pagination,
+current/superseded/multi-chunk/empty binary content, retained generation and
+lost acknowledgements, missing/denied/ambiguous content, malformed envelope,
+page length/offset, timeout, digest mismatch, incompatible firmware, and
+unconfirmed USB cleanup. No real USB, flash, camera or board operation occurs.
+
+### Qualification status (2026-12-19)
+
+Host CLI/parser, existing host transport/admission and lab broker tests pass.
+The ABI v2 vector and registry checks pass. All 41 prior ANANA core/authority/
+filesystem tests passed under the pinned runner (5366.1 s). Six of seven
+resident JTAG tests passed, including exact standalone HDL and minimal
+specialization. `test_actual_fabric` reached the independent scoreboard and
+failed the final exact evidence comparison against `jtag-fabric-validation.json`.
+All 63 predecessor source identities match; the host changes do not alter RTL,
+compiler locks, stimuli or predecessor evidence. The discrepancy is pending
+investigation; no all-gates-pass or physical qualification claim is made.

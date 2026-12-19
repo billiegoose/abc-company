@@ -13,6 +13,13 @@ while [[ -L "$SOURCE" ]]; do
     fi
 done
 ROOT="$(CDPATH= cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
+# ANANA parser/status validation works even before setup; physical USB uses
+# the pinned native dependencies when installed.
+if [[ "${1:-}" == anana ]]; then
+    PYTHON="$ROOT/.venv/bin/python"
+    if [[ ! -x "$PYTHON" ]]; then PYTHON=python3; fi
+    exec "$PYTHON" -B "$ROOT/fpgatool.py" "$@"
+fi
 # Nix build adapters only need the standard library; fresh task worktrees
 # need not duplicate the native Python simulation environment.
 if [[ "${1:-}" == build || "${1:-}" == build-prod || "${1:-}" == run || "${1:-}" == targets || "${1:-}" == describe || "${1:-}" == analyze || "${1:-}" == storage || "${1:-}" == lease || "${1:-}" == capture || "${1:-}" == load || "${1:-}" == program ]]; then
