@@ -101,7 +101,7 @@ class Differential:
                 raise ref.Fault('UNSUPPORTED')
         except ref.Fault as e:
             expected = ref.ABI['status'][e.name]
-        result = p.sim_call(transition, self.state, r, *issuer, lifecycle, catalog)
+        result = p.sim_call(transition, self.state, r, *issuer, lifecycle, catalog, 0)
         assert int(result.status) == expected, (self.steps, r, issuer, int(result.status), expected)
         self.state = result.state
         self.steps += 1

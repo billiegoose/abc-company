@@ -249,3 +249,12 @@ by `./test anana-i`. The historical token ABI remains in `authority/history/`.
 The protected principal-bound fabric kernel and its software-only evidence are
 documented in [AUTHORITY.md](AUTHORITY.md). Enable `secured=True` when integrating
 public services; the transport-only factory is retained for predecessor tests.
+
+### Coherent broker inspection (#122)
+
+The default secured fabric implements canonical ABI v2 self and explicitly
+authorized full inspection without exposing policy RAM or blocking broker
+mutations during result transfer. See [INSPECTION.md](INSPECTION.md) for
+provisioning, bounds, protected filesystem commit requirements and exact native/HDL
+validation. The production minimum machine and its fixed-name readers are unchanged;
+no resident physical JTAG bridge is required or installed.

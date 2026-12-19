@@ -45,7 +45,7 @@ class AuthorityInvariants(unittest.TestCase):
             self.assertFalse(out.service_payload_ready[0])
             self.assertFalse(out.service_response_ready[0])
         g = guard_t(catalog=catalog_t(valid=1, domain=101, name=d.request.name, current=int.from_bytes(a, 'little')),
-                    commit=1, ticket=d.ticket+1, domain=101, transaction=d.request.transaction, selected=int.from_bytes(a, 'little'))
+                    commit=1, ticket=d.ticket+1, domain=101, transaction=d.request.transaction, selected=int.from_bytes(a, 'little'), inspection_admin=0, public_result=0)
         for bad in (g, g._replace(ticket=d.ticket, domain=100), g._replace(ticket=d.ticket, transaction=15)):
             out = h.step(guards=[bad, p.sim_zero(guard_t), p.sim_zero(guard_t)])
             self.assertFalse(out.commit_ready[0])
@@ -79,7 +79,7 @@ class AuthorityInvariants(unittest.TestCase):
 
     def test_deadline_fails_closed_until_fenced_reset(self):
         h = Harness()
-        h.router, _ = make_crossbar(replace(TOPOLOGY, budgets=(16, 4096, 4096)), secured=True, lifecycle_sources=((3,),))
+        h.router, _ = make_crossbar(replace(TOPOLOGY, budgets=(16, 4096, 4096)), secured=True, lifecycle_sources=((3,),), inspection=False)
         p.sim_reset()
         h.reset(101)
         a = h.provision()
@@ -91,7 +91,7 @@ class AuthorityInvariants(unittest.TestCase):
         self.assertFalse(out.idle)
         self.assertIn(1, h.pending)  # timeout is not evidence of quiescence
         g = guard_t(catalog=catalog_t(valid=1, domain=101, name=d.request.name, current=int.from_bytes(a, 'little')),
-                    commit=1, ticket=d.ticket, domain=101, transaction=d.request.transaction, selected=int.from_bytes(a, 'little'))
+                    commit=1, ticket=d.ticket, domain=101, transaction=d.request.transaction, selected=int.from_bytes(a, 'little'), inspection_admin=0, public_result=0)
         x = h.inputs()
         x['guards'][0] = g
         x['payloads'][0], x['payload_valid'][0] = byte(d, 88, 1), 1

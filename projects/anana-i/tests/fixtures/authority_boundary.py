@@ -22,7 +22,7 @@ payload_valid: Input[uint1_t[3]]
 new_domain: Input[uint64_t]
 fenced_reset: Input[uint1_t]
 guards: Input[guard_t[3]]
-router, fabric_t = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),))
+router, fabric_t = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),), inspection=False)
 result: Output[fabric_t]
 
 

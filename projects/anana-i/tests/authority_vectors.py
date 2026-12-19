@@ -16,7 +16,7 @@ p.make_int_t = lru_cache(None)(p.make_int_t)
 INPUTS = [(name, kind) if name not in ('admissible', 'service_ready', 'response_valid', 'payload_valid', 'responses', 'payloads') else
           (name, (service_response_t if name == 'responses' else service_payload_t if name == 'payloads' else p.uint1_t)[3])
           for name, kind in BASE_INPUTS] + [('guards', guard_t[3])]
-_, RESULT = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),))
+_, RESULT = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),), inspection=False)
 OUTPUTS = [('result', RESULT)]
 
 
@@ -31,7 +31,7 @@ def wire(r):
 class Harness:
     def __init__(self, folder=None):
         p.sim_reset()
-        self.router, _ = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),))
+        self.router, _ = make_crossbar(TOPOLOGY, secured=True, lifecycle_sources=((3,),), inspection=False)
         self.domain, self.cycles = 101, 0
         self.coverage = Counter()
         self.model = ref.Broker(101)
@@ -186,7 +186,7 @@ class Harness:
             current = self.model.bindings.get((2, key), bytes(16))
         g = guard_t(catalog=catalog_t(valid=1, domain=self.domain, name=d.request.name, current=int.from_bytes(current, 'little')),
                     commit=1, ticket=d.ticket, domain=d.request.domain,
-                    transaction=d.request.transaction, selected=int.from_bytes(selected, 'little'))
+                    transaction=d.request.transaction, selected=int.from_bytes(selected, 'little'), inspection_admin=0, public_result=0)
         x = self.inputs()
         x['guards'][0] = g
         if controls:

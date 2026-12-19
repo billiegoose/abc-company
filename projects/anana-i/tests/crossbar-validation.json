@@ -41,7 +41,7 @@
   "randomized_cycles": 5000,
   "rtl_sha256": {
     "anana_i_crossbar_canonical/anana_i_crossbar_canonical_0CLK_81a4719b.vhd": "3bfca6887b6ef85702964c578cf8482d4d483e2247a0a2975c7cb5285496e17f",
-    "boundary/boundary_0CLK_62ba3087.vhd": "a0e1bb7f5204c8c43be76cae3ceadc92c828e1eb4f296ea42797bee4f0435a95",
+    "boundary/boundary_0CLK_d47aa29d.vhd": "801777ca1a7ffdf0f60da26e1bbb05657c25be4e081c54561538870e3f77ba39",
     "built_in/BIN_OP_AND_uint1_t_uint1_t/BIN_OP_AND_uint1_t_uint1_t_0CLK_de264c78.vhd": "c4c260e6923220ffe5295c30f17be9cca11385f7e3817c2682fbfee730ece562",
     "built_in/BIN_OP_EQ_uint128_t_uint1_t/BIN_OP_EQ_uint128_t_uint1_t_0CLK_de264c78.vhd": "48dd2f190ef4c6c750a67dfd0af5fb098ae6830f0cdb796e9d08ce7cf7441e07",
     "built_in/BIN_OP_EQ_uint16_t_uint1_t/BIN_OP_EQ_uint16_t_uint1_t_0CLK_de264c78.vhd": "c1463d747dfeebc661ffd184b4615ed0748ea2bef270a74249461fdee47af81f",
@@ -113,9 +113,9 @@
     "built_in/UNARY_OP_NOT_uint1_t/UNARY_OP_NOT_uint1_t_0CLK_de264c78.vhd": "95addf11d2b437b49fdd2dcf31d29b36efd94c2446c0509abc7e56b0e1bd4623",
     "built_in/pipelinec_async_fifo_fwft.vhd": "08c7cedc27d1df17a8c77b20794d9578cab842cf94966be96b9f529ae9be5b30",
     "built_in/pipelinec_fifo_fwft.vhd": "2dec640ba6051c83feb062f81ab7479c52cdccb0bc946c1a582b3601ee1edf5f",
-    "c_structs_pkg.pkg.vhd": "f7e9ddd84919d0cf5e010a121bb44c194c3bf54e4bdfb778ff752cdef3c46374",
-    "crossbar_from_anana_i_crossbar_topology_Topology_h7fa42db69e3e_secured_False_lifecycle_sources_empty/crossbar_from_anana_i_crossbar_topology_Topology_h7fa42db69e3e_secured_False_lifecycle_sources_empty_0CLK_1223f45d.vhd": "0acd5b2e250651897a1b428837723de231c2a36dbc3b2c684d7b8d7c8db65533",
-    "global_wires_pkg.pkg.vhd": "91550b9cc6a94a24c48dfb00d2e8afd954346b5c4cd112638441f5bf73f38d40",
+    "c_structs_pkg.pkg.vhd": "2e9ca4cf1164ab4203c2a949ea190b33a635a9e6654b809ddd9dae207f4c4790",
+    "crossbar_from_anana_i_crossbar_topology_Topology_h7fa42db69e3e_secured_False_lifecycle_sources_empty_inspection_True_inspection_budget_4000000/crossbar_from_anana_i_crossbar_topology_Topology_h7fa42db69e3e_secured_False_lifecycle_sources_empty_inspection_True_inspection_budget_4000000_0CLK_d7b36bc6.vhd": "190a178ff884a4d2da76b408eb1d452c5d1fa25aea584016c3d10b7914fecd18",
+    "global_wires_pkg.pkg.vhd": "3be4802e6198b232c6c8e1e0676cd6b48b804bbc52b06887e18f9390bbf5873e",
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_False_is_signed_False_n_bits_8_strict_False_common_t_uint8_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_8_level_0/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_False_is_signed_False_n_bits_8_strict_False_common_t_uint8_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_8_level_0_0CLK_6ebd0eeb.vhd": "da3f009dac972c63309aeee47b1a8e4a862958854b3d4d872e330176ec319118",
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_True_is_signed_False_n_bits_14_strict_False_common_t_uint14_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_14_level_0/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_True_is_signed_False_n_bits_14_strict_False_common_t_uint14_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_14_level_0_0CLK_f0f4f3ee.vhd": "8241c834a5e9cb0208bc145eb2c4476279bf887e2c56d9094fdd9c15927bbb64",
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_True_is_signed_False_n_bits_3_strict_False_common_t_uint3_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_3_level_0/soft_cmp_prefix_from_operators_soft_cmp_factory_greater_True_is_signed_False_n_bits_3_strict_False_common_t_uint3_t_u2_t_uint2_t_tree_soft_cmp_prefix_n_leaves_3_level_0_0CLK_647b7a3a.vhd": "2313d316f5101b652efeb7a81e6e6e88d230e5d31d9163837beb11b0f96577d6",
@@ -141,7 +141,7 @@
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_7_level_1/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_7_level_1_0CLK_2e9a7de2.vhd": "4012c009a9598495d3089cc9ded2261110aa19c008747c15f5adb8020ad24518",
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_8_level_0/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_8_level_0_0CLK_114b2def.vhd": "2585d0ddbcdbdc724b8963da7e1f4245bc193714249997eacbc77155c0e35cb3",
     "include/pypeline/operators/soft_cmp.py/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_8_level_3/soft_cmp_prefix_from_operators_soft_cmp_make_prefix_tree_n_leaves_8_level_3_0CLK_0e909c17.vhd": "b4ee0946ed4c3722a5b1015abf32ae2338836750ecfc4e457e339b69ae38cbce",
-    "top/top.vhd": "9075a40cab86c187ea4e052a260930d4b19f652fa736c0b8e86ab01807b5a430"
+    "top/top.vhd": "854ead97ce8cc50b20a689cd023a166841a0f0ec816c1f8bac9c694c92d22c31"
   },
   "seed": 120,
   "sources": {
@@ -149,7 +149,7 @@
     "projects/anana-i/abi/v2/abi.json": "00770fef63e0bfb3e63edf2425fb2003bcb4ad59874cca0b7c09aaefd3de9b31",
     "projects/anana-i/abi/v2/vectors.json": "59a5a2777319ce69f2c933e356d79fd014480ae0aac851eea485d891b986b4aa",
     "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
-    "projects/anana-i/anana_i/crossbar.py": "8c86bf68f098cf3973f6255edf197ca06ee089eca8e187b0fe4c353a331ed800",
+    "projects/anana-i/anana_i/crossbar.py": "56ea6f6b49f8ce245af3f14ee5240569847e8cc0e6644efe0e02e458ebea6a96",
     "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
     "projects/anana-i/anana_i/topology.py": "eb6e5c5c3e3616e76fb90ec15b38ec47960193e80d9f2d11f31768e36b939f19",
     "projects/anana-i/tests/channel_regression.py": "7ac931be0984249527bb437648d8abfee3d9969b8ad9ef265df5fe6ec3c1b41a",
@@ -160,7 +160,7 @@
     "projects/anana-i/tests/crossbar_vectors.py": "17d88ca1f6c0fc71a1a58675e142683181dcbcedadac4b579719b45ab1a2b49c",
     "projects/anana-i/tests/fixtures/crossbar_boundary.py": "171317ebb2ed7594a098779d9e90b0a94db98cbe10171af11a87caa8e4612b4e",
     "projects/anana-i/tests/test_crossbar.py": "074c8d8fa1206784349411116e2daf72124a684096dd6e543e399e0b9399a74d",
-    "test": "58f8e39b6e182b9a19b84697ef5f9295c3cf021e8991d4f86cf16e21970a9e44",
+    "test": "03720cffdf529dc85258e159f0511422f6d821fe43f4a648b50b8ba0b7569e06",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",
@@ -174,5 +174,5 @@
     "toolchains/fpgatool/toolchain/patches/pypeline-sim-factory-annotations.patch": "f3e774b4e4926cca10e0478e93eaaa9328f653d47abd2a61c7ff943a77204d68"
   },
   "stimulus_sha256": "a79083c6ece43b4061786e5c1b80bbd791143cbebc518fcc5bc3f7305305b762",
-  "synthesized_sha256": "f9403a917bf9fb06391547c3df9342c03cd35102b264dc974b69553752620b7e"
+  "synthesized_sha256": "78cfbcf4ed01977f15d6485d89457a8f41d49f21bdfc9580dc3abd187024ef32"
 }
