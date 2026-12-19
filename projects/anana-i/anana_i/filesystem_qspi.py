@@ -25,6 +25,8 @@ def private_qspi(dq: uint4_t, request: block_request_t, reset: uint1_t) -> lane_
     size: Reg[uint7_t] = 0
     received: Reg[uint7_t] = 0
     pack: Reg[uint512_t] = 0
+    padding: Reg[uint7_t] = 0
+    finish_error: Reg[uint1_t] = 0
     was_verified: uint1_t = verified
     # The generic startup engine is never offered an array operation; its
     # register programming branch is disabled by constant verify_only=1.
@@ -43,22 +45,38 @@ def private_qspi(dq: uint4_t, request: block_request_t, reset: uint1_t) -> lane_
             size = request.length
             received = 0
             pack = 0
+            padding = 0
+            finish_error = 0
         else:
             # Malformed private lane commands are rejected without driving flash.
             fault = QSPI_STARTUP_FAILED
     elif busy:
         age = age + 1
-        if burst.valid:
-            # Fixed shift wiring, byte order is little-endian in the block.
-            pack = (pack >> 8) | (uint512_t(burst.pins.read_data) << 504)
-            received = received + 1
-        if burst.pins.done:
-            out.valid = 1
-            out.error = burst.pins.error | (received != size)
-            # The partial block is aligned and padded only once, at completion.
-            out.data = pack >> (uint10_t(64-size) << 3)
-            busy = 0
-        elif age >= 1718:
+        if padding != 0:
+            # Every missing byte is removed by a fixed shift, avoiding a wide
+            # variable barrel shifter. The short wire read saves 20 clocks per
+            # missing byte, more than the one alignment clock consumed here.
+            pack = pack >> 8
+            padding = padding - 1
+            if padding == 0:
+                out.valid = 1
+                out.error = finish_error
+                out.data = pack
+                busy = 0
+        else:
+            if burst.valid:
+                pack = (pack >> 8) | (uint512_t(burst.pins.read_data) << 504)
+                received = received + 1
+            if burst.pins.done:
+                finish_error = burst.pins.error | (received != size)
+                if size == 64:
+                    out.valid = 1
+                    out.error = finish_error
+                    out.data = pack
+                    busy = 0
+                else:
+                    padding = 64 - size
+        if age >= 1718 and busy:
             # Timeout is not a fence. Keep the owner occupied and fail stop.
             fault = DEADLINE
     if not was_verified and startup.ready and fault == 0:
@@ -68,11 +86,16 @@ def private_qspi(dq: uint4_t, request: block_request_t, reset: uint1_t) -> lane_
             fault = QSPI_STARTUP_FAILED
         else:
             verified = 1
-    pins = burst.pins if was_verified else startup
+    pins: qspi_flash_byte_io_t
+    if was_verified:
+        pins = burst.pins
+    else:
+        pins = startup
     if reset:
         busy = 0
         fault = 0
         verified = 0
+        padding = 0
         empty: block_return_t
         out = empty
     out.boot_fault = fault
@@ -80,6 +103,9 @@ def private_qspi(dq: uint4_t, request: block_request_t, reset: uint1_t) -> lane_
 
 
 def make_qspi_filesystem_fabric(topology, lifecycle_sources=()):
+    lane = next(r.service for r in topology.routes if r.path == (2,))
+    if lane < 0 or topology.budgets[lane] != 160000000000:
+        raise ValueError("physical FS must reserve the full uncached resolve deadline")
     compose, result_t = make_filesystem_fabric(topology, lifecycle_sources)
     n = len(topology.ports)
 
@@ -109,8 +135,20 @@ def make_qspi_filesystem_fabric(topology, lifecycle_sources=()):
         result = compose(requests, valid, attest, controls, control_valid, response_ready,
                          payload_ready, domain, reset, lane.result, verify, inspection_admin)
         command = result.block
-        return machine_t(pins=lane.pins, request_ready=result.request_ready,
-            cancel_ready=result.cancel_ready, response_valid=result.response_valid, response=result.response,
-            payload_valid=result.payload_valid, payload=result.payload, mounted=result.mounted, fault=result.fault,
-            idle=result.idle, verify_ready=result.verify_ready, verify_done=result.verify_done, verify_status=result.verify_status)
+        out: machine_t
+        for i in range(n):
+            out.request_ready[i] = result.request_ready[i]
+            out.cancel_ready[i] = result.cancel_ready[i]
+            out.response_valid[i] = result.response_valid[i]
+            out.response[i] = result.response[i]
+            out.payload_valid[i] = result.payload_valid[i]
+            out.payload[i] = result.payload[i]
+        out.pins = lane.pins
+        out.mounted = result.mounted
+        out.fault = result.fault
+        out.idle = result.idle
+        out.verify_ready = result.verify_ready
+        out.verify_done = result.verify_done
+        out.verify_status = result.verify_status
+        return out
     return machine, machine_t

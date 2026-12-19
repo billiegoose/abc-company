@@ -241,6 +241,52 @@ class FilesystemServiceTests(unittest.TestCase):
         self.assertGreater(directed(),1024)
 
 
+    def test_partial_stage_error_cancel_and_prolonged_stall(self):
+        flash,_,data,_=volume_fixture();h=Harness(flash);h.boot()
+        h.transact(frame(48,subject_application=10,subject_incarnation=1));h.grant(10,b'file',1)
+        r=frame(1,b'file',selector=1,length=len(data),transaction=5)
+        # Two equal retained references at distinct addresses: four compare
+        # reads, two hash reads, then two staging reads. Interrupt the second
+        # staging block after a full first block has entered the private RAM.
+        for inject_error in (True,False):
+            initial=len(h.flash_reads);h.submit(r,1)
+            for _ in range(3000):
+                o=h.step();self.assertFalse(any(o.payload_valid))
+                if len(h.flash_reads)==initial+8: break
+            else:self.fail('second stage block not reached')
+            if inject_error:
+                f=block_return_t(ready=1,valid=1,error=1,data=h.pending,boot_ready=1,boot_fault=0)
+                h.step(flash=f);h.finish(1,10)
+            else:
+                h.cancel(r);h.finish(1,13)
+        h.submit(r,1)
+        for _ in range(3000):
+            o=h.step(payload_ready=[1,0]);self.assertFalse(o.fault)
+            if o.payload_valid[1]:break
+        else:self.fail('payload watchdog')
+        # 64 offered cycles in total incl. the first above. Mutations and
+        # unrelated terminal traffic progress while the FS payload is stalled.
+        before=h.cycles
+        admin=frame(32,b'unrelated',selector=1,subject_application=10,subject_incarnation=1,rights=1)
+        for i in range(63):
+            opts=dict(payload_ready=[1,0])
+            if i==0:opts.update(requests=[admin,p.sim_zero(request_t)],valid=[1,0])
+            o=h.step(**opts);self.assertFalse(o.fault)
+        self.assertEqual(h.cycles-before,63);self.assertEqual(h.replies[0].pop(0),(0,b''))
+        h.finish(1,0,data)
+        # Fenced reset destroys the pending result, stale frames and authority.
+        h.submit(r,1)
+        for _ in range(3000):
+            o=h.step(payload_ready=[1,0]);self.assertFalse(o.fault)
+            if o.payload_valid[1]:break
+        else:self.fail('reset stimulus watchdog')
+        h.domain=102;h.step(reset=1);h.boot()
+        h.transact(r,4,port=1)
+        h.transact(frame(48,domain=102,subject_application=10,subject_incarnation=1))
+        h.transact(frame(1,b'file',domain=102,selector=1,length=1),3,port=1)
+        h.close()
+
+
 class QspiLaneTests(unittest.TestCase):
     def test_verify_only_and_block_bound(self):
         import inspect
@@ -337,6 +383,7 @@ class FilesystemHDLTests(unittest.TestCase):
 
     def elaborate(self): self.worker('--elaborate')
     def elaborate_physical(self): self.worker('--physical','--elaborate')
+    def elaborate_lane(self): self.worker('--lane','--elaborate')
     def test_hdl(self): self.worker()
     def test_physical_lane_synthesis(self): self.worker('--physical')
     def record(self): self.worker('--record')

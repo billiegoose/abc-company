@@ -150,3 +150,17 @@ the current checked-in manifest for the revised implementation.
 - No physical FPGA, flash, or camera operation. No timing closure or routed
   resource claim; public authority, QSPI block adapter and integration evidence
   remain #124 and later qualification obligations.
+
+### #124 revised software qualification (2026-12-19)
+
+- Independent native/reference: 166,145 cycles, 23 mount attempts, 67 queries,
+  5,209 index blocks and 59 blob blocks.
+- Canonical HDL: 12,824 exact native/HDL cycles (19 mount attempts, 45 queries),
+  trace SHA-256 `ba65712643a884faf1cd12d5a716bfd01919cc64567a4b25344f3fd9174aba08`.
+  GHDL synthesis SHA-256
+  `51fe41d6ccd02e3a55284a01744c704933d710a1cabf5e99a0bcaeaf2a5e2757`.
+  The 1024×512 journal RAM and two 1024×1 classification memories remain.
+  Exact evidence: [tests/journal-validation.json](tests/journal-validation.json).
+- Revised mount bound 2,875,160 cycles and at most 1,040,400 comparisons; the
+  independent schedule ceiling and evidence source checks pass. The bound
+  does not weaken nontransitive extent exclusion or digest-alias propagation.

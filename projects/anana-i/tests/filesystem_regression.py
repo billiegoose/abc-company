@@ -3,19 +3,39 @@ import json
 import re
 import shlex
 import sys
+import subprocess
 import tempfile
 from pathlib import Path
 import AUTO_PIPELINE
 import C_TO_LOGIC
 import PY_TO_LOGIC
 import SYN
-from channel_regression import run,sha
+from channel_regression import sha
 import channel_regression as shared
 from crossbar_vectors import leaves
 from test_filesystem_service import Harness, frame, row, digest, flash_fixture
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
+
+
+def run(folder,args,seconds=90,output=None):
+    # GHDL can emit thousands of Warnings after the useful first diagnostic.
+    # Keep artifact bytes exact on success; preserve errors on a failed gate.
+    try:
+        completed=subprocess.run(args,cwd=folder,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=seconds)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f'{args[0]} {args[1]} watchdog ({seconds}s): {(e.stdout or b"")[-4000:]!r}') from e
+    if output: (folder/output).write_text(completed.stdout)
+    if completed.returncode:
+        errors=[line for line in completed.stdout.splitlines() if re.search(r'error:|fatal:|cannot |internal error|exception|bug occurred|assertion failure|failed',line,re.I) and 'warning:' not in line]
+        context=[]
+        for message in errors[:8]:
+            match=re.match(r'([^:]+):(\d+):\d+:error:',message)
+            if match and (folder/match[1]).is_file():
+                lines=(folder/match[1]).read_text().splitlines(); pos=int(match[2]); context.extend(lines[max(0,pos-7):pos+6])
+        raise RuntimeError(f'{args[0]} {args[1]} exited {completed.returncode}:\n'+('\n'.join(errors[:35]+context) or completed.stdout[-10000:]))
+    return completed.stdout
 
 
 def elaborate(folder,name):
@@ -44,7 +64,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='anana-fs-service-') as tmp:
         folder=Path(tmp)
         physical='--physical' in sys.argv
-        files=elaborate(folder,'filesystem_qspi_boundary.py' if physical else 'filesystem_boundary.py')
+        lane='--lane' in sys.argv
+        files=elaborate(folder,'filesystem_lane_boundary.py' if lane else 'filesystem_qspi_boundary.py' if physical else 'filesystem_boundary.py')
         print('ELABORATION COMPLETE',len(files),flush=True)
         relative=[str(f.relative_to(folder)) for f in files]
         result=dict(rtl_sha256={str(f.relative_to(folder/'vhdl')):sha(f) for f in files})
@@ -55,7 +76,7 @@ def main():
             if m:
                 entity=re.search(r'entity (\w+) is',text,re.I)[1]
                 rams.extend([[int(m[1]),int(m[2])+1]]*len(re.findall(r'entity\s+work\.'+re.escape(entity)+r'\b',source,re.I)))
-        assert sorted(rams)==[[128,512],[1024,1],[1024,1],[1024,512]],rams
+        assert sorted(rams)==([] if lane else [[128,512],[1024,1],[1024,1],[1024,512]]),rams
         result['rams']=sorted(rams)
         if not physical and '--elaborate' not in sys.argv:
             h=short_trace(folder);cycles=h.cycles

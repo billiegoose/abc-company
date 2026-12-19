@@ -106,7 +106,7 @@
     "projects/anana-i/tests/channel_vectors.py": "f1cc1437a0e1a767db64373e04fcf9772572109ab4fec82635c27cd35b1962a4",
     "projects/anana-i/tests/fixtures/channel_boundary.py": "b797a8afccb6453249176315d7cbe0c34f2b5fb92d8abf53e68a67cfc87da8e6",
     "projects/anana-i/tests/test_channels.py": "4978d7d6f52b83684c318cf3635caa568659edf5cd09eafe6fb60e7c9423bf3b",
-    "test": "d2e951e14704440489dd35d6a6d2c3fc0d3438dd487484a0ea37364d06836b46",
+    "test": "f896e18f6c464f1277f82e8683d8fd33d050525affeaaf43315a8c7f58955eae",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",

@@ -67,3 +67,44 @@ fixtures elaborate the block-lane and physical-QSPI compositions; the pinned
 regression records exact source/compiler/RTL, RAM instances, native/HDL trace
 and synthesis identities. These are software qualification, not a physical
 board, timing or placed resource claim. No hardware is accessed by the tests.
+
+### Recorded software qualification (2026-12-19)
+
+- Actual broker/journal native integration, private endpoint, verify-only pin
+  model, bounded QSPI block transfers, timeout/fault guards, partial-stage
+  discard, cancellation and prolonged consumer stall tests passed.
+- Block-lane canonical native/emitted HDL: 5,013 exact matching cycles through
+  the actual secured broker, recorded in
+  [tests/filesystem-validation.json](tests/filesystem-validation.json).
+  Native and HDL trace SHA-256:
+  `71a001d6ed7e32cce25d24493fe2de90ba733a815f26b4afb71a83795b0e719c`.
+  GHDL synthesis SHA-256:
+  `0836a0f6ed5bb0be82ef7855bab88518bdc35a118d3fac8d7d2f5a23ab9b86e3`.
+- The complete physical-pin composition also passed board-free GHDL synthesis
+  ([tests/filesystem-qspi-validation.json](tests/filesystem-qspi-validation.json),
+  520 emitted RTL files; synthesis SHA-256
+  `7b63f0c5f54cc60df0e0013b9e419e838c0a4fedbe27cfae3696f57c87cce817`).
+  This is synthesis evidence, not a physical-pin HDL parity trace or a placed
+  resource/timing result. Both canonical compositions instantiate exactly
+  128×512, 1024×512 and two 1024×1 memories.
+- The corrected journal passed its independent native/HDL and synthesis
+  regression, including the full native occupancy stress and the comparison
+  and cycle ceilings (see [JOURNAL.md](JOURNAL.md)). Independent ABI v2 vectors,
+  subsystem registry, authority, channels, crossbar and inspection regressions
+  passed. Predecessor trace hashes are unchanged; the authority and inspection
+  synthesis evidence was regenerated. The inspection manifest inventories all
+  ANANA I Python sources, including the two filesystem modules not reachable
+  from its boundary; their source hashes were refreshed after the final
+  filesystem-only fault-path changes. Channels/crossbar inventories were
+  refreshed for the root test selector; their exact HDL replays passed.
+- Focused legacy MFS1 readers/host filesystem, QSPI, core and fault-path tests
+  passed. No physical FPGA, flash or camera operation was performed. Mapped
+  resources, routed timing and physical CLI qualification remain downstream
+  obligations in #127 and #128.
+- `./test raster-engine font` passed all eight stages, including native Raster
+  simulation (1,528.8 seconds) and 97 Font tests. An earlier outer harness
+  timeout interrupted the regression. Before retry, the exact owned container's
+  create/start/died/remove lifecycle and absence were verified under the shared
+  scratch lock; only its stale marker was cleared. The complete retry ran under
+  the normal capacity guard, exited zero and cleared its own marker; no storage
+  reclamation, capacity override or physical operation was performed.

@@ -258,6 +258,10 @@ def make_filesystem():
                 out.block = block_request_t(valid=1, address=cursor, length=chunk)
             elif (phase != FAILED) & (~read_lane) & j.flash_valid & (~accepted_flash):
                 out.block = block_request_t(valid=1, address=j.flash_address, length=j.flash_length)
+            elif (phase == FAILED) & published.valid & (~accepted_flash):
+                # A watchdog is not a fence: hold an already offered block
+                # command until acceptance or coordinated reset, never replace it.
+                out.block = published
             if (phase == COMMIT) & (boot_fault == 0):
                 out.guard.evidence = guard_t(commit=1, ticket=saved.ticket, domain=saved.request.domain,
                     transaction=saved.request.transaction, selected=selected, public_result=status == 0, inspection_admin=0,
@@ -304,6 +308,8 @@ def make_filesystem_fabric(topology, lifecycle_sources=(), inspection_budget=400
     n, m = len(topology.ports), len(topology.budgets)
     fs_lane = next(r.service for r in topology.routes if r.path == (2,))
     broker_lane = next(r.service for r in topology.routes if r.path == (5,))
+    if fs_lane < 0 or broker_lane < 0:
+        raise ValueError("filesystem and broker routes require private service lanes")
 
     @struct
     class result_t(NamedTuple):
@@ -328,6 +334,7 @@ def make_filesystem_fabric(topology, lifecycle_sources=(), inspection_budget=400
                     flash: block_return_t, verify: verify_t, inspection_admin: uint1_t) -> result_t:
         previous: Reg[endpoint_t]
         boot_domain: Reg[uint64_t] = 0
+        first_fault: Reg[uint16_t] = 0
         admissible: uint1_t[m]
         service_ready: uint1_t[m]
         response_valid: uint1_t[m]
@@ -352,7 +359,7 @@ def make_filesystem_fabric(topology, lifecycle_sources=(), inspection_budget=400
         # admitted traffic after a fault and owns all ordinary reply identities.
         enabled: uint1_t[n]
         for i in range(n):
-            enabled[i] = valid[i] & previous.mounted & (previous.fault == 0)
+            enabled[i] = valid[i] & previous.mounted & (previous.fault == 0) & (first_fault == 0)
         routed = router(requests, enabled, attest, controls, control_valid, response_ready, payload_ready,
                          admissible, service_ready, responses, response_valid, payloads, payload_valid,
                          domain, reset, guards)
@@ -362,16 +369,20 @@ def make_filesystem_fabric(topology, lifecycle_sources=(), inspection_budget=400
             boot_domain = domain
         next_fs = fs(reset, boot_domain, routed.service_valid[fs_lane] & previous.ready,
                      routed.service[fs_lane], routed.service_cancel[fs_lane],
-                     routed.commit_ready[fs_lane] & previous.guard.evidence.commit, routed.commit_status[fs_lane],
+                     routed.commit_ready[fs_lane] & guards[fs_lane].evidence.commit, routed.commit_status[fs_lane],
                      routed.service_payload_ready[fs_lane] & previous.payload_valid,
                      routed.service_response_ready[fs_lane] & previous.response_valid,
                      flash, trusted)
         verification_ready: uint1_t = routed.idle & previous.verify_ready & (routed.fault == 0)
+        if reset:
+            first_fault = 0
+        elif first_fault == 0:
+            first_fault = routed.fault if routed.fault != 0 else next_fs.fault
         previous = next_fs
         return result_t(request_ready=routed.request_ready, cancel_ready=routed.cancel_ready,
             response_valid=routed.response_valid, response=routed.response, payload_valid=routed.payload_valid,
             payload=routed.payload, mounted=next_fs.mounted,
-            fault=next_fs.fault if next_fs.fault != 0 else routed.fault,
+            fault=first_fault,
             idle=routed.idle & next_fs.ready, verify_ready=verification_ready,
             verify_done=next_fs.verify_done, verify_status=next_fs.verify_status, block=next_fs.block)
     return composition, result_t
