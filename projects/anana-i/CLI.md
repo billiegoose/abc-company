@@ -126,12 +126,37 @@ unconfirmed USB cleanup. No real USB, flash, camera or board operation occurs.
 
 ### Qualification status (2026-12-19)
 
-Host CLI/parser, existing host transport/admission and lab broker tests pass.
-The ABI v2 vector and registry checks pass. All 41 prior ANANA core/authority/
-filesystem tests passed under the pinned runner (5366.1 s). Six of seven
-resident JTAG tests passed, including exact standalone HDL and minimal
-specialization. `test_actual_fabric` reached the independent scoreboard and
-failed the final exact evidence comparison against `jtag-fabric-validation.json`.
-All 63 predecessor source identities match; the host changes do not alter RTL,
-compiler locks, stimuli or predecessor evidence. The discrepancy is pending
-investigation; no all-gates-pass or physical qualification claim is made.
+- Focused host suite (`test_anana_cli test_cli test_applepie test_agent_client
+  test_live_flash_host test_live_jtag_xvc`): 89 tests passed (51.328 s),
+  including bounded timeout/disconnect, interrupted cleanup and exact PyFtdi
+  bit ordering. `./test lab-broker`: 77 tests passed (52.5 s). An initial
+  broker regression exposed eagerly importing ANANA source in unrelated CLI
+  help/parser construction; separating `anana_args` from runtime imports
+  fixed it and the complete broker suite passed unchanged.
+- Registry: 13 tests passed. ABI v2: 21 tests passed. All 41 prior ANANA
+  core/authority/filesystem tests passed under the pinned runner (5366.1 s).
+  Six of seven resident JTAG tests passed, including exact standalone HDL
+  and minimal specialization. `test_actual_fabric` reached the independent
+  scoreboard and failed the final exact evidence comparison against
+  `jtag-fabric-validation.json` (resident gate 1772.3 s).
+- A separate pinned diagnostic re-elaborated the unmodified integrated
+  fixture and compared every static evidence field without editing the
+  expected manifest (347.287 s). The only differing static field was
+  `rtl_manifest_sha256`: expected
+  `cbcc23d00a921dde64140c764b489598b503ab3890e963683ee4496ac3b8d585`,
+  freshly emitted
+  `e328f9477081ce0511b35aae7686fc5eb9ad180e51ced0eea6f205c04722279e`.
+  The 472-file count, adapter RTL, generated bench, BSCAN model, CDC audit,
+  reply count, compiler hashes and GHDL version matched. The diagnostic
+  stopped at the static mismatch rather than rerun the lengthy scan.
+  Consequently no fresh exact scan-trace digest comparison is claimed.
+- The predecessor tree and all 63 recorded JTAG source identities match.
+  All seven earlier source manifests also match. No hardware source,
+  compiler lock, stimulus or predecessor qualification record changed in
+  this task. The original per-file integrated RTL manifest is not committed,
+  so the differing generated file(s) cannot be identified from the saved
+  aggregate hash alone. Reconcile this reproducibility discrepancy against
+  #125 before marking the all-prior-gates criterion passed; do not silently
+  replace the expected hash. The host implementation is ready for review,
+  but the acceptance gate remains blocked. No physical qualification or
+  hardware operation was performed.
