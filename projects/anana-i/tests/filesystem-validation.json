@@ -534,7 +534,7 @@
     "projects/anana-i/tests/journal_vectors.py": "441a9426ba87d1e1d427fc9fb97a2637fc560d4858c03b9aaf2c5bf5e0356832",
     "projects/anana-i/tests/test_filesystem_service.py": "3bf628210a5a43191913573bd6e3bfd025f42de541bb339548927828e0aab3f1",
     "projects/anana-i/tests/test_interconnect_v2.py": "4641a6f6d530b127867f197a75e0b355613e32ecdb070604abd4d44add28fed5",
-    "test": "f896e18f6c464f1277f82e8683d8fd33d050525affeaaf43315a8c7f58955eae",
+    "test": "9395277f08cbe5cfafd2c2b5348d7782ed72f9d33509a167989fb42cf0536225",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
   },

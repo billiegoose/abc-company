@@ -79,6 +79,7 @@ def main():
         run('ANANA I registry', [PYTHON, str(ROOT / 'projects/anana-i/scripts/check_registry.py')], timeout=90)
         run('ANANA I ABI v2', [PYTHON, str(ROOT / 'projects/anana-i/abi/v2/check.py')], timeout=90)
         run('ANANA I', [str(TOOL / 'test.sh'), '-v', 'test_anana_core', 'test_channels', 'test_crossbar', 'test_authority', 'test_authority_invariants', 'test_inspection', 'test_journal', 'test_filesystem_service'], TOOL, setup='fpga', timeout=7500)
+        run('ANANA I resident JTAG', [str(TOOL / 'test.sh'), '-v', 'test_jtag_transport'], TOOL, setup='fpga', timeout=7500)
     if 'filesystem-visualizer' in selected:
         if 'fpgatool' not in selected:
             run('filesystem visualizer Python', [str(TOOL / 'test.sh'), '-v', 'test_filesystem_visualizer'], TOOL, setup='fpga', timeout=7500)

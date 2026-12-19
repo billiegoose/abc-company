@@ -269,7 +269,7 @@
     "projects/anana-i/tests/fixtures/authority_boundary.py": "d554f0bc76f083f8f502b198a3d7d5ff285764394dda246e2a4f046996fccb05",
     "projects/anana-i/tests/test_authority.py": "ddeebfeeab43e6ef09d37c11fb19091d40809b9ebf39ae975209da0beae91370",
     "projects/anana-i/tests/test_authority_invariants.py": "6983876672839d89e824882f99c98cbf3da8d2c21864019fcc15985224efefcf",
-    "test": "f896e18f6c464f1277f82e8683d8fd33d050525affeaaf43315a8c7f58955eae",
+    "test": "9395277f08cbe5cfafd2c2b5348d7782ed72f9d33509a167989fb42cf0536225",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",

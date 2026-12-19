@@ -45,6 +45,12 @@ concurrent transactions, saved reply/stream ownership, cancellation and reset
 fencing with exact native/HDL traces. It remains separate from production service
 and machine composition.
 
+[Optional resident JTAG](JTAG.md) adds the ANJ1 USER2 scan transport as a
+separately instantiated ordinary principal-bound ingress. A full result buffer
+isolates service progress from stopped TCK; versioned exchanges and a fenced
+sequence/domain prevent stale retries from affecting replacements. The minimum
+machine is unchanged and separately elaborated without BSCANE2.
+
 ## Fault namespace and flash provisioning
 
 The canonical registry is [`anana_i/subsystems.json`](anana_i/subsystems.json).
