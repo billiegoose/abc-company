@@ -245,3 +245,7 @@ principal-bound grants, scoped read-only MFS1 access and inspection. The
 vectors are software specifications; no RTL or hardware qualification is implied.
 Run `python3 projects/anana-i/abi/v2/check.py` from the repository root, followed
 by `./test anana-i`. The historical token ABI remains in `authority/history/`.
+
+The protected principal-bound fabric kernel and its software-only evidence are
+documented in [AUTHORITY.md](AUTHORITY.md). Enable `secured=True` when integrating
+public services; the transport-only factory is retained for predecessor tests.

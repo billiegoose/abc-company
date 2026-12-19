@@ -106,7 +106,7 @@
     "projects/anana-i/tests/channel_vectors.py": "f1cc1437a0e1a767db64373e04fcf9772572109ab4fec82635c27cd35b1962a4",
     "projects/anana-i/tests/fixtures/channel_boundary.py": "b797a8afccb6453249176315d7cbe0c34f2b5fb92d8abf53e68a67cfc87da8e6",
     "projects/anana-i/tests/test_channels.py": "4978d7d6f52b83684c318cf3635caa568659edf5cd09eafe6fb60e7c9423bf3b",
-    "test": "899a4959f5cc2ac531110b79c2b2006368e7e6ef9a6e6daf447ce84bf23f75eb",
+    "test": "58f8e39b6e182b9a19b84697ef5f9295c3cf021e8991d4f86cf16e21970a9e44",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",
@@ -120,5 +120,5 @@
     "toolchains/fpgatool/toolchain/patches/pypeline-sim-factory-annotations.patch": "f3e774b4e4926cca10e0478e93eaaa9328f653d47abd2a61c7ff943a77204d68"
   },
   "stimulus_sha256": "cb638f3e37283e25d7711927aaff7bcabd4e2327a11394e4c878c5202eb99701",
-  "synthesized_sha256": "d488a5237c43c299031619943487186abf022f0cdf43537fc32b6e2d46ad05d0"
+  "synthesized_sha256": "3da465f0686743aac649d274dbe2c600d4c60273dafe29983a79fe1f6c34bb62"
 }
