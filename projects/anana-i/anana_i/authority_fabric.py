@@ -8,13 +8,19 @@ from pypeline import *
 from anana_i.channels import request_t, response_t, payload_t
 from anana_i.topology import address
 from anana_i.error_codes import CHANNEL_STALL, DEADLINE, MALFORMED_FRAME
-from anana_i.authority import authority_t, guard_t, admission, transition, commit_status
+from anana_i.authority import authority_t, guard_t, admission, transition, commit_status, inspection_allowed, live
+from anana_i.inspection import encoder_t, advance
 from anana_i.crossbar import canonical, attestation_t, dispatch_t, service_response_t, service_payload_t
 
 
-def make_secured_crossbar(topology, lifecycle_sources=()):
+def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspection_budget=4000000):
     secured = 1
+    inspection = int(inspection)
     topology.validate()
+    if not 1 <= inspection_budget <= 4000000:
+        raise ValueError("inspection deadline outside ABI bound")
+    if inspection and any(s.path[0] == 3 and s.application == 1 for s in topology.sources):
+        raise ValueError("optional JTAG ingress cannot be root")
     if any(path not in [s.path for s in topology.sources] for path in lifecycle_sources):
         raise ValueError('unregistered lifecycle source')
     if secured and any(r.service >= 0 and r.path not in ((2,), (5,), (6,)) for r in topology.routes):
@@ -88,6 +94,20 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
         request_stall: Reg[uint7_t[m]]
         response_stall: Reg[uint7_t[n]]
         payload_stall: Reg[uint7_t[n]]
+        # A dedicated snapshot/result reservation, independent of the broker
+        # mutation lane. It still consumes one of the physical requester slots.
+        inspect_stage: Reg[uint3_t] = 0  # idle, preflight, committed, terminal
+        inspect_owner: Reg[uint3_t]
+        inspect_request: Reg[request_t]
+        inspect_source: Reg[uint64_t]
+        inspect_app: Reg[uint32_t]
+        inspect_inc: Reg[uint32_t]
+        inspect_snapshot: Reg[authority_t]
+        inspect_encoder: Reg[encoder_t]
+        inspect_length: Reg[uint14_t]
+        inspect_sent: Reg[uint14_t]
+        inspect_age: Reg[uint32_t]
+        inspect_cancelled: Reg[uint1_t]
         out: fabric_t
         running: uint1_t = (domain != 0) & (~fenced_reset)
         out.fault = fault
@@ -111,6 +131,10 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
             if ((response_stall[i] >= 64) & rv[i] & (~response_ready[i])) | ((payload_stall[i] >= 64) & pv[i] & (~payload_ready[i])):
                 if fault == 0:
                     fault = CHANNEL_STALL
+        if inspection:
+            if (inspect_stage != 0) & (inspect_age >= inspection_budget - 1):
+                if fault == 0:
+                    fault = DEADLINE
         accepting: uint1_t = running & (fault == 0)
         out.idle = running
         # Source binding is selected only from provisioned protected sidebands.
@@ -120,6 +144,7 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
         status: uint8_t[n]
         destination: uint3_t[n]
         eligible: uint1_t[n]
+        is_inspect: uint1_t[n]
         for i in range(n):
             out.idle = out.idle & (~busy[i])
             out.cancel_ready[i] = accepting
@@ -149,11 +174,20 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                 status[i] = 1
             if secured & (status[i] == 0):
                 status[i] = admission(policy, requests[i], app[i], inc[i])
+            if inspection:
+                is_inspect[i] = (requests[i].opcode == 16) | (requests[i].opcode == 17)
+                if (status[i] == 0) & (requests[i].opcode == 17) & (~inspection_allowed(policy, app[i], inc[i])):
+                    status[i] = 3
             eligible[i] = accepting & valid[i] & (~busy[i]) & (~policy_block)
             if status[i] == 0:
                 eligible[i] = eligible[i] & (generation != 0xffffffff)
+                if inspection:
+                    if is_inspect[i]:
+                        eligible[i] = eligible[i] & (inspect_stage == 0)
+                    if (inspect_stage != 0) & (inspect_app == app[i]) & (inspect_inc == inc[i]):
+                        eligible[i] = 0
                 for j in range(m):
-                    if destination[i] == j + 1:
+                    if (destination[i] == j + 1) & (~is_inspect[i]):
                         eligible[i] = eligible[i] & (~occupied[j]) & admissible[j]
                     if occupied[j] & (saved[j].application == app[i]) & (saved[j].incarnation == inc[i]):
                         eligible[i] = 0
@@ -213,6 +247,8 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                             matching_commit: uint1_t = was_sent & (~was_finished) & (~committed[j]) & (evidence.ticket == saved[j].ticket) & (evidence.domain == domain) & (evidence.transaction == saved[j].request.transaction)
                             out.commit_ready[j] = matching_commit & (~policy_block)
                             decision: uint8_t = commit_status(policy, saved[j].request, saved[j].application, saved[j].incarnation, evidence)
+                            if inspection & (decision == 0) & (~evidence.public_result):
+                                decision = 3
                             if cancelled[j]:
                                 decision = 13
                             out.commit_status[j] = decision if out.commit_ready[j] else 0
@@ -266,7 +302,7 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                         for k in range(len(lifecycle_paths)):
                             allowed_lifecycle = allowed_lifecycle | (saved[j].source == lifecycle_paths[k])
                         change = transition(policy, saved[j].request, saved[j].application,
-                                            saved[j].incarnation, allowed_lifecycle, guards[j].catalog)
+                                            saved[j].incarnation, allowed_lifecycle, guards[j].catalog, guards[j].inspection_admin & uint1_t(inspection))
                         admin_status: uint8_t = change.status
                         if cancelled[j]:
                             admin_status = 13
@@ -293,6 +329,70 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                 request_stall[j] = request_stall[j] + 1 if out.service_valid[j] & (~service_ready[j]) else 0
                 if occupied[j]:
                     age[j] = age[j] + 1
+        if inspection:
+            if accepting & (inspect_stage != 0):
+                inspect_age = inspect_age + 1
+                consume: uint1_t = 0
+                for i in range(n):
+                    if inspect_owner == i:
+                        c = controls[i]
+                        if control_valid[i] & authenticated[i] & (attest[i].source == inspect_source) & (attest[i].domain == domain) & (c.domain == domain) & (c.version == 2) & (c.opcode == 64) & (c.transaction == inspect_request.transaction) & (c.destination == inspect_request.destination) & (c.endpoint_incarnation == inspect_request.endpoint_incarnation) & (c.selector == 0) & (c.name_length == 0) & (c.name == 0) & (c.object == 0) & (c.offset == 0) & (c.length == 0) & (c.subject_application == 0) & (c.subject_incarnation == 0) & (c.rights == 0) & (c.conditions == 0) & (c.lifetime == 0) & (c.session == 0) & (c.control == 0) & (c.reserved == 0):
+                            inspect_cancelled = 1
+                        if inspect_stage == 3:
+                            if out.response_valid[i] & response_ready[i]:
+                                inspect_stage = 0
+                        elif inspect_stage == 1:
+                            decision: uint8_t = 0
+                            if inspect_cancelled:
+                                decision = 13
+                            elif inspect_length > 8191:
+                                decision = 9
+                            elif (inspect_encoder.phase == 255) & (inspect_encoder.length == 0) & (~policy_block):
+                                if ~live(policy, inspect_app, inspect_inc):
+                                    decision = 4
+                                elif (inspect_request.opcode == 17) & (~inspection_allowed(policy, inspect_app, inspect_inc)):
+                                    decision = 3
+                                else:
+                                    inspect_stage = 2
+                                    clean_encoder: encoder_t
+                                    inspect_encoder = clean_encoder
+                            else:
+                                consume = 1
+                                inspect_length = inspect_length + uint14_t(inspect_encoder.length)
+                            if decision != 0:
+                                reply: response_t
+                                reply.version = 2
+                                reply.domain = domain
+                                reply.transaction = inspect_request.transaction
+                                reply.status = decision
+                                reply.epoch = policy.epoch
+                                rs[i] = reply
+                                rv[i] = 1
+                                inspect_stage = 3
+                        elif inspect_stage == 2:
+                            if inspect_sent == inspect_length:
+                                if ~out.payload_valid[i]:
+                                    reply: response_t
+                                    reply.version = 2
+                                    reply.domain = domain
+                                    reply.transaction = inspect_request.transaction
+                                    reply.length = uint16_t(inspect_length)
+                                    reply.epoch = inspect_snapshot.epoch
+                                    rs[i] = reply
+                                    rv[i] = 1
+                                    inspect_stage = 3
+                            elif (~out.payload_valid[i]) | payload_ready[i]:
+                                consume = 1
+                                if inspect_encoder.length != 0:
+                                    beat: payload_t
+                                    beat.transaction = inspect_request.transaction
+                                    beat.data = uint8_t(inspect_encoder.chunk)
+                                    beat.last = uint8_t(inspect_sent + 1 == inspect_length)
+                                    pb[i] = beat
+                                    pv[i] = 1
+                                    inspect_sent = inspect_sent + 1
+                if consume:
+                    inspect_encoder = advance(inspect_encoder, inspect_snapshot, domain, inspect_app, inspect_inc, inspect_request.opcode == 17, uint1_t(1), inspect_stage == 1)
         # Register accepted work after evaluating outputs from the old state.
         for i in range(n):
             if out.request_ready[i]:
@@ -308,6 +408,21 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                         rejection.epoch = policy.epoch
                     rs[i] = rejection
                     rv[i] = 1
+                elif inspection & is_inspect[i]:
+                    inspect_stage = 1
+                    inspect_owner = i
+                    inspect_request = requests[i]
+                    inspect_source = attest[i].source
+                    inspect_app = app[i]
+                    inspect_inc = inc[i]
+                    inspect_snapshot = policy
+                    initial_encoder: encoder_t
+                    inspect_encoder = initial_encoder
+                    inspect_length = 0
+                    inspect_sent = 0
+                    inspect_age = 0
+                    inspect_cancelled = 0
+                    generation = generation + 1
                 else:
                     generation = generation + 1
                     for j in range(m):
@@ -344,6 +459,16 @@ def make_secured_crossbar(topology, lifecycle_sources=()):
                 policy.principals[1].application = 2
                 policy.principals[1].incarnation = 1
                 policy.principals[1].live = 1
+            if inspection:
+                inspect_stage = 0
+                cleared: authority_t
+                inspect_snapshot = cleared
+                zero_encoder: encoder_t
+                inspect_encoder = zero_encoder
+                inspect_length = 0
+                inspect_sent = 0
+                inspect_age = 0
+                inspect_cancelled = 0
             fault = 0
             turn = 0
             generation = 0

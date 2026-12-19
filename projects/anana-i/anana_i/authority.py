@@ -73,6 +73,8 @@ class guard_t(NamedTuple):
     domain: uint64_t
     transaction: uint8_t
     selected: uint128_t
+    inspection_admin: uint1_t  # protected root adapter, never a wire-frame field
+    public_result: uint1_t  # verified mount attests entire staged result is unprotected
 
 
 @hw_func
@@ -205,6 +207,29 @@ def authorized(s: authority_t, r: request_t, app: uint32_t,
     return usable & allowed
 
 
+# Selector 3 is an internal-only representation of Name(5, @inspection).
+# No public ABI frame can encode it; filesystem authorization matches 1 or 2.
+INSPECTION_NAME = int.from_bytes(b'@inspection', 'little')
+PROTECTED_V1 = int.from_bytes(b'@anana-capabilities-v1', 'little')
+PROTECTED_V2 = int.from_bytes(b'@anana-authority-v2', 'little')
+
+
+@hw_func
+def inspection_allowed(s: authority_t, app: uint32_t, inc: uint32_t) -> uint1_t:
+    usable: uint1_t = 0
+    signals: uint8_t = 0
+    for i in range(8):
+        p = s.principals[i]
+        if p.live & (p.application == app) & (p.incarnation == inc):
+            usable = ~p.suspended
+            signals = p.conditions
+    allowed: uint1_t = 0
+    for i in range(32):
+        g = s.grants[i]
+        allowed = allowed | ((g.selector == 3) & (g.rights == 1) & (g.application == app) & (g.incarnation == inc) & ((g.conditions & signals) == g.conditions))
+    return usable & allowed
+
+
 @hw_func
 def admission(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t) -> uint8_t:
     status: uint8_t = 0
@@ -219,7 +244,7 @@ def admission(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t) -> uin
         permitted: uint1_t = authorized(s, r, app, inc, right)
         if (r.opcode == 3) | (r.opcode == 4):
             permitted = permitted & authorized(s, r, app, inc, uint16_t(16))
-        if ~permitted:
+        if (~permitted) | (r.name == uint256_t(PROTECTED_V1)) | (r.name == uint256_t(PROTECTED_V2)):
             status = 3
     if ~live(s, app, inc):
         status = 4
@@ -237,7 +262,7 @@ class change_t(NamedTuple):
 
 @hw_func
 def transition(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t,
-               lifecycle: uint1_t, catalog: catalog_t) -> change_t:
+               lifecycle: uint1_t, catalog: catalog_t, inspection_admin: uint1_t) -> change_t:
     out: change_t
     out.state = s
     initial_status: uint8_t = admission(s, r, app, inc)
@@ -245,6 +270,11 @@ def transition(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t,
     op: uint8_t = r.opcode
     subject_live: uint1_t = live(s, r.subject_application, r.subject_incarnation)
     root: uint1_t = live(s, app, inc) & (app == 1) & (inc == 1)
+    selector: uint8_t = r.selector
+    if inspection_admin:
+        selector = 3
+        if (~root) | (~lifecycle) | ((op != 32) & (op != 33)) | (r.name != uint256_t(INSPECTION_NAME)) | (r.selector != 1) | (r.rights != 1):
+            status = 3
     pslot: uint4_t = 8
     empty_p: uint4_t = 8
     gslot: uint6_t = 32
@@ -347,7 +377,7 @@ def transition(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t,
                 g.application = r.subject_application
                 g.incarnation = r.subject_incarnation
                 g.name = r.name
-                g.selector = r.selector
+                g.selector = selector
                 g.object = r.object
                 g.rights = r.rights
                 g.conditions = r.conditions
@@ -364,7 +394,7 @@ def transition(s: authority_t, r: request_t, app: uint32_t, inc: uint32_t,
                 out.state.admins[i] = a
             g = s.grants[i]
             same_g: uint1_t = (g.application == r.subject_application) & (g.incarnation == r.subject_incarnation)
-            if same_g & (op == 33) & (g.name == r.name) & (g.selector == r.selector) & (g.object == r.object):
+            if same_g & (op == 33) & (g.name == r.name) & (g.selector == selector) & (g.object == r.object):
                 out.state.grants[i].rights = g.rights & (~r.rights)
             if same_g & ((op == 49) | ((op == 51) & (r.session != 0) & (g.session == r.session))):
                 out.state.grants[i].rights = 0

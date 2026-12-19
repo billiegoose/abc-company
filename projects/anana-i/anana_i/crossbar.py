@@ -49,10 +49,10 @@ def canonical(path: uint64_t) -> uint1_t:
     return good
 
 
-def make_crossbar(topology, secured=False, lifecycle_sources=()):
+def make_crossbar(topology, secured=False, lifecycle_sources=(), inspection=True, inspection_budget=4000000):
     if secured:
         from anana_i.authority_fabric import make_secured_crossbar
-        return make_secured_crossbar(topology, lifecycle_sources)
+        return make_secured_crossbar(topology, lifecycle_sources, inspection, inspection_budget)
     topology.validate()
     n, m = len(topology.ports), len(topology.budgets)
     route_paths = tuple(address(r.path) for r in topology.routes)

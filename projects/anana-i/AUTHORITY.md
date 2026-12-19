@@ -28,11 +28,13 @@ Root/picker bootstrap as distinct (1,1)/(2,1), with no grants or delegated admin
 Root cannot read without an ordinary grant. Picker has no special callable verb.
 Administrative suspension does not remove administration, matching #130.
 
-Coherent JSON inspection and explicit service-5 `@inspection` provisioning belong
-to dependent #122. Verified MFS1 mounting, BIND/catalog updates, content hashing,
-protected-name/alias/extent classification, raw metadata filtering and output
-staging belong to #123/#124. This kernel returns UNSUPPORTED for INSPECT_SELF,
-INSPECT_ALL and BIND rather than returning raw RAM or pretending to verify flash.
+Coherent JSON inspection and explicit service-5 `@inspection` provisioning are
+now implemented by the default secured #122 specialization: see [INSPECTION.md](INSPECTION.md).
+The inspection-free specialization exists for predecessor regression fixtures only.
+Verified MFS1 mounting, BIND/catalog updates, content hashing, protected-name/alias/extent
+classification, raw metadata filtering and filesystem output staging belong to #123/#124.
+BIND remains UNSUPPORTED; the inspection-enabled fabric denies filesystem disclosure
+unless the trusted verified mount certifies the entire staged result as public.
 It does not yet constitute the whole RO-MFS1-1 machine. Subscriptions/OBSERVE,
 leases, handles, consent, unsupported conditions/verbs and persistence remain
 unavailable. There is no event interface, exclusive reservation table, picker,
