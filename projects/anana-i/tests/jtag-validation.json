@@ -1,0 +1,44 @@
+{
+  "adapter_rtl_sha256": "3e99c33b85ce7b9532fc0bdac47896f170d63f5f425c03eef3a333fed8c8ecbf",
+  "bench_sha256": "cd80b982cfad9b3d3d0d6ffc600d22d4bb3ba4164101acc23054b1959b33933f",
+  "bscan_model_sha256": "6017415b92b04a4b534b3006492c4fc9b6b427c4dd15422f3a467cb07d961ca5",
+  "cdc": {
+    "asynchronous_toggle_chains": [
+      "req -> req_meta -> req_sync",
+      "ack -> ack_meta -> ack_sync"
+    ],
+    "clocks": [
+      "DRCK",
+      "UPDATE (TAP phase)",
+      "system clk"
+    ],
+    "held_bundles": {
+      "UPDATE -> system": 1280,
+      "system -> DRCK": 1280
+    },
+    "primitive": "BSCANE2 USER2",
+    "related_TAP_phase": [
+      "scan/count/credit/ack_sync from DRCK to UPDATE",
+      "req from UPDATE to DRCK"
+    ],
+    "reset": "trusted fenced reset; asynchronous hold, isolated release",
+    "result_ram": [
+      8192,
+      8
+    ],
+    "source": "anana_i_jtag_adapter_resident_jtag_0CLK_de264c78.vhd"
+  },
+  "compiler_sha256": {
+    "AUTO_PIPELINE": "061c339058fe89dad7b5535c25890a57cea5a35f03a4775941ea9f29fcfa3505",
+    "C_TO_LOGIC": "3eef7b9885819ebb236b51be1b8969b5e9ec19733542968059ba3983231b4736",
+    "PY_TO_LOGIC": "e7142aa9ad83970e78b1cae294819ebebcb34e9d2c6936e8b7b7620ad065db59",
+    "SYN": "655de1845c70597f5cd43d67494fd063abf8918f4c1a45203e6d5618d45bfef1",
+    "pypeline": "f65627a65f4f5a8d130307251b1b331159ca938b96d30a4d5f3272fa1161125c"
+  },
+  "ghdl": "GHDL 6.0.0 (tarball) [Dunoon edition]",
+  "replies": 30,
+  "rtl_files": 7,
+  "rtl_manifest_sha256": "2d5468662be0e55654851daee52168d7b364a3fd30c16ed0d3d418c1af8d0bb2",
+  "scan_trace_sha256": "4698aa56d740ddcfcb7559100798b632bd173d81b81f12c4b8e6988ebea81d75",
+  "synthesized_sha256": "13b2646216902f2b57dab01537a988687098e904b20294d208febb74e839af4b"
+}
