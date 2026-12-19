@@ -275,6 +275,7 @@
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",
     "toolchains/fpgatool/toolchain/patches/openxc7-freeze-routing-tiles.patch": "6bb82aec8924aa2806378e68f622232a08d6e7166cf3503e4f691b4b6df0432c",
     "toolchains/fpgatool/toolchain/patches/openxc7-route-checkpoint.patch": "a87116e5f80567195ac4fd23636f177af26d80c6ac52dee372963629b176a915",
+    "toolchains/fpgatool/toolchain/patches/pipelinec-shared-wire-reader-order.patch": "e63ae452ed43a59896ed833252405b7eb85add8b92e72274b93c0abf5d9eab96",
     "toolchains/fpgatool/toolchain/patches/pipelinec-timing-snapshot-memory.patch": "b2948d7ddb39fb37fc97b3b5ec7650ca45751fcc9e2f03ca50dd8dea4d59d98b",
     "toolchains/fpgatool/toolchain/patches/pipelinec-vivado-local-threads.patch": "d94880454d00f0f9e123150fd319d54c2b84fd661afc916f59d613412902ad0b",
     "toolchains/fpgatool/toolchain/patches/pypeline-boolop-instance-names.patch": "5dbc9e708d1d3fd73d7e15502d367bd9fbc55f820180c0ff0d96ed11749a381c",

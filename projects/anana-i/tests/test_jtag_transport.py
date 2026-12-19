@@ -54,10 +54,13 @@ class FramingTests(unittest.TestCase):
 
 
 class JtagHDLTests(unittest.TestCase):
-    def worker(self, *args, timeout=600):
+    def worker(self, *args, timeout=600, seed=None):
         import os, signal, subprocess
         command=[sys.executable,str(Path(__file__).with_name('jtag_regression.py')),*args]
-        with subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True) as process:
+        env = dict(os.environ)
+        if seed is not None:
+            env['PYTHONHASHSEED'] = str(seed)
+        with subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True,env=env) as process:
             try:
                 transcript,_=process.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -67,7 +70,9 @@ class JtagHDLTests(unittest.TestCase):
         self.assertEqual(process.returncode,0,transcript[-12000:])
 
     def test_independent_clocks(self): self.worker()
-    def test_actual_fabric(self): self.worker('--integrated',timeout=7100)
+    # Two fresh processes/output directories, deliberately different hash seeds.
+    def test_actual_fabric(self): self.worker('--integrated',timeout=7100,seed=1)
+    def test_integrated_reproducibility(self): self.worker('--integrated','--elaborate-only',timeout=900,seed=0)
     def test_minimal_elaboration(self): self.worker('--minimal')
     def record_minimal(self): self.worker('--minimal','--record')
     def record(self): self.worker('--record')
