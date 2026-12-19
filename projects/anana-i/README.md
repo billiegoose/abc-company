@@ -258,3 +258,10 @@ mutations during result transfer. See [INSPECTION.md](INSPECTION.md) for
 provisioning, bounds, protected filesystem commit requirements and exact native/HDL
 validation. The production minimum machine and its fixed-name readers are unchanged;
 no resident physical JTAG bridge is required or installed.
+
+### Private journal query engine (#123)
+
+[JOURNAL.md](JOURNAL.md) documents the strict immutable MFS1 catalog, exact-name
+LIST/HISTORY and verified BLAKE2s-128 resolution behind a bounded private flash
+lane. It preserves the legacy reader and supplies #124 with a scoped query and
+private result interface; it does not yet expose a public filesystem service.
