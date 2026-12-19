@@ -75,17 +75,20 @@ all later blob requests stay within a validated extent. A zero-length extent
 still starts strictly inside one partition. The full header occupies four
 64-byte reads. With no protected names, skip both classification passes.
 
-Classification pass one compares each compact committed row against every
-committed protected-name row, including FD/FE, to mark direct protected names
-and nonempty intersections (adjacency allowed). Pass two propagates only those
-marked digests to every alias. It is not transitive extent closure. Each inner
-comparison consumes one synchronous tagged row per clock; there are at most
-2 × 1020² comparisons plus fixed start/finish clocks per outer record. The
-bound including index transfers and CRC/UTF-8 byte validation is conservatively
-`1024 × 1722 + 1020 × 60 + 2 × 1020 × (1020+5) + 32 = 3,915,560` clocks
-(less than 4M). With 100 private rows, allowing at most
-64 clocks of stall per offered row or terminal keeps metadata query well within
-4M clocks. No flash blob is read for metadata.
+Classification initializes direct membership on compact writes. Pass one scans
+only protected-name outer rows, marking every intersecting inner row (including
+FD/FE), with adjacency allowed. Pass two scans only outer rows not directly
+marked, propagating the digests of direct marks to aliases. With N records,
+P protected-name rows and D direct marks, D >= P, so the inner comparisons
+are N × (P + N − D) <= N² <= 1,040,400. An independent hardware counter fails
+closed on any excess. This is not transitive extent closure. Each inner
+comparison consumes one synchronous tagged row per clock. Including fixed
+start/finish clocks per outer record, index transfers and CRC/UTF-8 validation,
+the revised conservative mount bound is
+`1024 × 1722 + 1020 × 60 + 1020² + 10 × 1020 + 32 = 2,875,160` clocks
+(less than 4M). With 100 private rows, allowing at most 64 clocks of stall per
+offered row or terminal keeps metadata query well within 4M clocks. No flash
+blob is read for metadata.
 
 Resolve is two bounded index scans, then at most 1019 pairwise comparisons at
 `ceil(0x1b0000/64)` chunks each, and one canonical hash pass (80 G steps per
@@ -114,7 +117,10 @@ inputs, both classification RAM instances, one raw RAM and no physical pins.
 Exact HDL evidence is recorded by the bounded pinned regression; this is not
 mapped resource, timing, physical qualification or a #124 service claim.
 
-### Completed software qualification (2026-12-18)
+### Original #123 software qualification (2026-12-18)
+
+Historical evidence below predates the #124 comparison-ceiling correction; see
+the current checked-in manifest for the revised implementation.
 
 - Independent reference/native: 166,971 cycles; 23 mount attempts, 67 queries,
   5,209 index-block and 59 blob-block requests. Includes the completely filled

@@ -21,7 +21,11 @@ class JournalTests(unittest.TestCase):
     def test_schedule_ceiling(self):
         limits=json.loads((Path(__file__).resolve().parents[1]/'abi/v2/abi.json').read_text())['limits']
         slots=limits['journal_slots']
-        mount=1024*1722+slots*60+2*slots*(slots+5)+32
+        # P protected rows mark at least P directly classified rows D.
+        # Pair comparisons = (P + N - D)*N, never more than N**2.
+        for protected in range(slots+1):
+            self.assertLessEqual((protected+slots-protected)*slots,slots**2)
+        mount=1024*1722+slots*60+slots**2+10*slots+32
         chunks=0x1b0000//64
         resolve=(slots-1)*chunks*(2*1720+8)+chunks*(1720+84)+20000
         self.assertLess(mount,limits['index_cycles'])

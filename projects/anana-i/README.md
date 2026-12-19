@@ -265,3 +265,7 @@ no resident physical JTAG bridge is required or installed.
 LIST/HISTORY and verified BLAKE2s-128 resolution behind a bounded private flash
 lane. It preserves the legacy reader and supplies #124 with a scoped query and
 private result interface; it does not yet expose a public filesystem service.
+
+[Scoped MFS1 streaming](FILESYSTEM.md) composes the actual secured fabric, strict
+journal and a single verify-only QSPI owner with a bounded private result RAM.
+The separate legacy core and Raster Engine remain unchanged.

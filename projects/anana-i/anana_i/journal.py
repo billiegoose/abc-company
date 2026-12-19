@@ -87,6 +87,7 @@ def make_journal():
         outer: Reg[uint11_t] = 0
         outer_row: Reg[uint512_t] = 0
         second_pass: Reg[uint1_t] = 0
+        comparisons: Reg[uint20_t] = 0
         flagged: Reg[uint1_t] = 0
         cursor: Reg[uint11_t] = 0
         operation: Reg[uint8_t] = 0
@@ -222,7 +223,12 @@ def make_journal():
                 write_addr = uint10_t(used)
                 write_data = record
                 used = used + 1
-                has_protected = has_protected | protected_name(record[439:184])
+                # Initialize classification for each newly compacted row; stale
+                # RAM from a fenced earlier volume cannot influence this mount.
+                flag_addr = uint10_t(used - 1)
+                flag_value = protected_name(record[439:184])
+                write_direct = 1
+                has_protected = has_protected | flag_value
                 phase = NEXT_INDEX
         elif p == NEXT_INDEX:
             if index_block == 1023:
@@ -241,22 +247,48 @@ def make_journal():
             phase = OUTER_EVAL
         elif p == OUTER_EVAL:
             outer_row = r
-            flagged = protected_name(rname) if not second_pass else uint1_t(0)
+            flagged = 0
             cursor = 0
-            phase = INNER
+            # Pass one scans only protected-name outer rows, marking every
+            # intersecting inner row. Pass two scans only not-directly-marked
+            # outer rows, propagating direct digests without extent transitivity.
+            scan: uint1_t = protected_name(rname) if not second_pass else ~d.p1.rd_data
+            if scan:
+                phase = INNER
+            else:
+                if second_pass:
+                    flag_addr = uint10_t(outer)
+                    flag_value = 1
+                    write_hidden = 1
+                outer = outer + 1
+                if outer == used:
+                    if second_pass:
+                        mounted = 1
+                        phase = READY
+                    else:
+                        second_pass = 1
+                        outer = 0
+                        phase = OUTER_ISSUE
+                else:
+                    phase = OUTER_ISSUE
         elif p == INNER:
             if rd:
                 cursor = cursor + 1
             if a.p1.valid:
+                comparisons = comparisons + 1
                 if second_pass:
                     flagged = flagged | (d.p1.rd_data & (rdigest == outer_row[135:8]))
-                else:
-                    flagged = flagged | (protected_name(rname) & overlap(r, outer_row))
+                elif overlap(r, outer_row):
+                    # Direct RAM was initialized to protected-name membership.
+                    # Only set bits here (including multiple intersecting rows).
+                    flag_addr = a.p1.addr
+                    flag_value = 1
+                    write_direct = 1
                 if a.p1.addr == used - 1:
-                    flag_addr = uint10_t(outer)
-                    flag_value = flagged
-                    write_direct = ~second_pass
-                    write_hidden = second_pass
+                    if second_pass:
+                        flag_addr = uint10_t(outer)
+                        flag_value = flagged
+                        write_hidden = 1
                     outer = outer + 1
                     if outer == used:
                         if second_pass:
@@ -433,12 +465,19 @@ def make_journal():
                     emitted = saved_emitted
                     phase = DONE
                     status = CANCELLED
+        if comparisons > SLOTS * SLOTS:
+            # An impossible schedule violation fails closed, even at the final
+            # classification edge; no partially classified index is published.
+            phase = FAILED
+            mounted = 0
+            mount_status = CORRUPT
         if reset:  # caller has fenced flash and all private result consumers
             phase = IDLE
             mounted = 0
             mount_status = 0
             used = 0
             has_protected = 0
+            comparisons = 0
             cancel_pending = 0
             write_raw = 0
             write_direct = 0
