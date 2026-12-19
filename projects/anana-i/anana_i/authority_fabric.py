@@ -13,8 +13,17 @@ from anana_i.inspection import encoder_t, advance
 from anana_i.crossbar import canonical, attestation_t, dispatch_t, service_response_t, service_payload_t
 
 
-def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspection_budget=4000000):
+@struct
+class filesystem_guard_t(NamedTuple):
+    evidence: guard_t
+    status: uint8_t  # sealed zero-payload error; meaningful only on commit
+
+
+def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspection_budget=4000000,
+                         filesystem=False):
     secured = 1
+    filesystem = int(filesystem)
+    guard_type = filesystem_guard_t if filesystem else guard_t
     inspection = int(inspection)
     topology.validate()
     if not 1 <= inspection_budget <= 4000000:
@@ -38,6 +47,8 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
     permissions = tuple(sum(int(topology.permits(i, b)) << i for i in range(n))
                         for b in range(len(topology.sources)))
     budgets = topology.budgets
+    if filesystem and (not inspection or any(b > 160000000000 for b in budgets)):
+        raise ValueError("filesystem composition requires bounded secured profile")
     nr, ns = len(route_paths), len(source_paths)
 
     @struct
@@ -67,7 +78,7 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                  admissible: uint1_t[m], service_ready: uint1_t[m],
                  responses: service_response_t[m], response_valid: uint1_t[m],
                  payloads: service_payload_t[m], payload_valid: uint1_t[m],
-                 new_domain: uint64_t, fenced_reset: uint1_t, guards: guard_t[m]) -> fabric_t:
+                 new_domain: uint64_t, fenced_reset: uint1_t, guards: guard_type[m]) -> fabric_t:
         policy: Reg[authority_t]
         committed: Reg[uint1_t[m]]
         committed_epoch: Reg[uint32_t[m]]
@@ -91,6 +102,7 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
         count: Reg[uint14_t[m]]
         last: Reg[uint1_t[m]]
         age: Reg[uint64_t[m]]
+        cancel_age: Reg[uint32_t[m]]
         request_stall: Reg[uint7_t[m]]
         response_stall: Reg[uint7_t[n]]
         payload_stall: Reg[uint7_t[n]]
@@ -121,7 +133,16 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
         # Expiry wins over intake/commit on this edge. Existing offered records
         # may still drain exactly once; unresolved reservations remain fenced.
         for j in range(m):
-            if occupied[j] & (age[j] >= budgets[j] - 1):
+            limit: uint64_t = budgets[j]
+            if filesystem and not internal[j]:
+                if committed[j] | finished[j]:
+                    limit = 4000000
+                elif (saved[j].request.opcode == 3) | (saved[j].request.opcode == 4):
+                    limit = 4000000 if budgets[j] > 4000000 else budgets[j]
+                if cancelled[j] & (~committed[j]) & (~finished[j]) & (cancel_age[j] >= 3999999) & occupied[j]:
+                    if fault == 0:
+                        fault = DEADLINE
+            if occupied[j] & (age[j] >= limit - 1):
                 if fault == 0:
                     fault = DEADLINE
             if (request_stall[j] >= 64) & occupied[j] & (~sent[j]) & (~service_ready[j]):
@@ -243,16 +264,28 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                         if control_valid[i] & authenticated[i] & (attest[i].source == saved[j].source) & (attest[i].domain == domain) & (c.domain == domain) & (c.version == 2) & (c.opcode == 64) & (c.transaction == saved[j].request.transaction) & (c.destination == saved[j].request.destination) & (c.endpoint_incarnation == saved[j].request.endpoint_incarnation) & (c.selector == 0) & (c.name_length == 0) & (c.name == 0) & (c.object == 0) & (c.offset == 0) & (c.length == 0) & (c.subject_application == 0) & (c.subject_incarnation == 0) & (c.rights == 0) & (c.conditions == 0) & (c.lifetime == 0) & (c.session == 0) & (c.control == 0) & (c.reserved == 0):
                             cancelled[j] = 1
                         if secured and not internal[j]:
-                            evidence = guards[j]
+                            if filesystem:
+                                evidence = guards[j].evidence
+                            else:
+                                evidence = guards[j]
                             matching_commit: uint1_t = was_sent & (~was_finished) & (~committed[j]) & (evidence.ticket == saved[j].ticket) & (evidence.domain == domain) & (evidence.transaction == saved[j].request.transaction)
                             out.commit_ready[j] = matching_commit & (~policy_block)
                             decision: uint8_t = commit_status(policy, saved[j].request, saved[j].application, saved[j].incarnation, evidence)
+                            if filesystem:
+                                if guards[j].status != 0:
+                                    # Errors disclose no staged object. Recheck the actual
+                                    # caller's grant before revealing even the error class.
+                                    decision = admission(policy, saved[j].request, saved[j].application, saved[j].incarnation)
+                                    if decision == 0:
+                                        decision = guards[j].status
                             if inspection & (decision == 0) & (~evidence.public_result):
                                 decision = 3
                             if cancelled[j]:
                                 decision = 13
                             out.commit_status[j] = decision if out.commit_ready[j] else 0
                             if evidence.commit & out.commit_ready[j]:
+                                if filesystem:
+                                    age[j] = 0
                                 if decision == 0:
                                     committed[j] = 1
                                     committed_epoch[j] = policy.epoch
@@ -301,8 +334,12 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                         allowed_lifecycle: uint1_t = 0
                         for k in range(len(lifecycle_paths)):
                             allowed_lifecycle = allowed_lifecycle | (saved[j].source == lifecycle_paths[k])
+                        if filesystem:
+                            admin_evidence = guards[j].evidence
+                        else:
+                            admin_evidence = guards[j]
                         change = transition(policy, saved[j].request, saved[j].application,
-                                            saved[j].incarnation, allowed_lifecycle, guards[j].catalog, guards[j].inspection_admin & uint1_t(inspection))
+                                            saved[j].incarnation, allowed_lifecycle, admin_evidence.catalog, admin_evidence.inspection_admin & uint1_t(inspection))
                         admin_status: uint8_t = change.status
                         if cancelled[j]:
                             admin_status = 13
@@ -329,6 +366,8 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                 request_stall[j] = request_stall[j] + 1 if out.service_valid[j] & (~service_ready[j]) else 0
                 if occupied[j]:
                     age[j] = age[j] + 1
+                    if filesystem & cancelled[j] & (~committed[j]) & (~finished[j]):
+                        cancel_age[j] = cancel_age[j] + 1
         if inspection:
             if accepting & (inspect_stage != 0):
                 inspect_age = inspect_age + 1
@@ -442,6 +481,7 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                             count[j] = 0
                             last[j] = 0
                             age[j] = 0
+                            cancel_age[j] = 0
                             committed[j] = 0
         if fenced_reset:
             # Caller has isolated both ends. Zero/repeated domain leaves ingress
@@ -492,6 +532,7 @@ def make_secured_crossbar(topology, lifecycle_sources=(), inspection=True, inspe
                 count[j] = 0
                 last[j] = 0
                 age[j] = 0
+                cancel_age[j] = 0
                 request_stall[j] = 0
         reset_held = fenced_reset
         return out

@@ -160,7 +160,7 @@
     "projects/anana-i/tests/crossbar_vectors.py": "17d88ca1f6c0fc71a1a58675e142683181dcbcedadac4b579719b45ab1a2b49c",
     "projects/anana-i/tests/fixtures/crossbar_boundary.py": "171317ebb2ed7594a098779d9e90b0a94db98cbe10171af11a87caa8e4612b4e",
     "projects/anana-i/tests/test_crossbar.py": "074c8d8fa1206784349411116e2daf72124a684096dd6e543e399e0b9399a74d",
-    "test": "d2e951e14704440489dd35d6a6d2c3fc0d3438dd487484a0ea37364d06836b46",
+    "test": "f896e18f6c464f1277f82e8683d8fd33d050525affeaaf43315a8c7f58955eae",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
     "toolchains/fpgatool/toolchain/patches/openxc7-font-v2-timing-probe.patch": "5558cbd5482a6a9708cf2ffb6de3d2b896a58f4e82f4b7fcf0bf084610853582",
