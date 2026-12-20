@@ -212,3 +212,149 @@ selector hash alone is refreshed in predecessor manifests; no predecessor RTL,
 trace or stimulus is changed. All compilation/simulation used the existing
 pinned guarded runner; no physical board, flash write, camera, UART, privileged
 bridge or human visual operation was performed.
+
+## #133: Integrated RTL reproducibility closure (2026-12-19)
+
+The independent #126 host CLI qualification reproduced an exact integrated
+RTL manifest mismatch after its scan scoreboard passed. Diagnosis started
+from clean merged main `d582ccb1` (resident implementation `86d99df3`), without
+merging or depending on #126. The committed aggregate alone had not preserved
+the individual source paths/hashes; this task now preserves all 472 raw
+relative-path SHA-256 entries in `tests/jtag-fabric-validation.json`.
+
+### Controlled pre-fix experiment
+
+Using the unchanged pinned PipelineC/runtime in the normal guarded
+`platform/fpgatool/test.sh` container, run three separate Python subprocesses
+with `PYTHONHASHSEED=0,1,0`. Each calls
+`filesystem_regression.elaborate(fresh_temporary_directory, 'jtag_boundary.py')`
+with a separately created output directory; use the compiler's emitted
+`vhdl_files.txt` to read the raw bytes and hash each relative path, then hash
+compact, sorted-key JSON of that map, exactly as `jtag_regression.evidence`
+does. No normalization, compiler-cache reuse of emitted RTL, scan stimulus
+change or expected-record update is involved. The three runs took 1039.131 s
+(test time; 1047.540 s outer wall time).
+
+| Pre-fix seed | Files | Manifest SHA-256 |
+| --- | ---: | --- |
+| 0 (first clean process) | 472 | `e328f9477081ce0511b35aae7686fc5eb9ad180e51ced0eea6f205c04722279e` |
+| 1 | 472 | `cbcc23d00a921dde64140c764b489598b503ab3890e963683ee4496ac3b8d585` |
+| 0 (second clean process) | 472 | `e328f9477081ce0511b35aae7686fc5eb9ad180e51ced0eea6f205c04722279e` |
+
+Both reported historical aggregate identities are reproduced exactly. All
+472 relative paths agree; 471 file hashes agree. Only `top/top.vhd` differs:
+seed 0 `03e3a8e8a0f9391c5c27fbaf2dd1a7beea8afeb303a376caa15bf53efeebea7a`,
+seed 1 `1ebc124a255d5ce3ea5fa5be8a07b7ae736cf058679f0ab644f97e195d7aa9ff`.
+Thus the complete pre-fix seed-1 manifest is the newly retained per-file map;
+substituting just the seed-0 top hash into a diagnostic copy reconstructs the
+complete seed-0 map and its exact aggregate. Raw before/after VHDL comparison,
+with context omitted, revealed only these two permutations (seed 0 to seed 1):
+
+```diff
++global_to_module.adapter.domain <= domain;
+ global_to_module.boundary.domain <= domain;
+-global_to_module.adapter.domain <= domain;
+ ...
++global_to_module.adapter.reset <= reset;
+ global_to_module.boundary.reset <= reset;
+-global_to_module.adapter.reset <= reset;
+```
+
+The compiler's shared global wire emitter in `VHDL.py` already sorts the
+set of global wire names but iterates `read_insts`, a set of reader instance
+names, without sorting. The two main functions read both `domain` and
+`reset`, exposing that hash-seed dependence. The normal simulation runner did
+not constrain the hash seed. Changing concurrent assignment order in this
+case does not alter connectivity or VHDL semantics. The original run's exact
+seed is not recorded; seed 1 reproduces its bytes, not necessarily its
+original environment. The aggregate mismatch was not caused by relative-path
+sorting, the BSCAN wrapper, or a changed design.
+
+### Repair and exact identity
+
+The runtime overlay applies `pipelinec-shared-wire-reader-order.patch` at
+emission: `for read_func_inst in sorted(read_insts)`. All assignments and
+regions are emitted as before, with deterministic order. `native_runtime.py`
+includes `VHDL.py` and the new patch in its existing source/patch fingerprint;
+no upstream checkout, compiler revision, production Nix stage, ABI, or
+hardware source is modified. The production Nix compiler stage already pins
+`PYTHONHASHSEED=0`; this repair is scoped to the shared simulation/development
+overlay. No normalization of emitted RTL or relaxation of exact comparisons
+is used. The original integrated aggregate remains unchanged. The new
+`test_integrated_reproducibility` uses seed 0, the old failing seed, in a
+fresh process and output directory, and compares all exact static evidence
+(including all 472 hashes). The full actual-fabric test independently emits
+with seed 1 and compares all evidence including the scan trace after its
+scoreboard. The static-only test cannot record evidence. The runtime cache
+unit test also verifies the patched `VHDL.py` overlay leaves the original
+compiler file unchanged.
+
+| Source/toolchain identity | Exact value |
+| --- | --- |
+| Qualified clean implementation commit | `5d3d6f7ca94cfddb8038fd9e04cf70f192ec2975` |
+| PipelineC pinned revision | `b5a81c92f22ae613ffb1bfcad30db7410922f2c7` |
+| Upstream `VHDL.py` SHA-256 | `93d9a9fc8387dc259a31499220e167c1758fd2928b3d380401ade6c0c2f7b730` |
+| Patched `VHDL.py` SHA-256 | `d56544d6de7103951774e62c25cdc36c9ca4798a6e16cfb5e3d6c199466c19c9` |
+| Patch SHA-256 | `e63ae452ed43a59896ed833252405b7eb85add8b92e72274b93c0abf5d9eab96` |
+| Root `flake.lock` SHA-256 | `69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a` |
+| Toolchain `flake.lock` SHA-256 | `249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e` |
+| `toolchain.lock.toml` SHA-256 | `b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb` |
+| GHDL | `6.0.0 (tarball) [Dunoon edition]` |
+
+Both standalone and integrated evidence now explicitly identify the loaded
+VHDL emitter; all five previously identified compiler module hashes match.
+Three earlier source inventories (channel, crossbar and authority) include
+all compiler patch files by construction, so their only change is the added
+patch digest. The other four predecessor manifests are byte-identical. No
+historical predecessor artifact/evidence value was replaced. All 267 source
+digest checks across the eight inventories (including 65 resident source
+identities) passed a separate read-only audit.
+
+### Clean pinned qualification
+
+`./test anana-i` from clean commit `5d3d6f7c` completed with exit 0:
+
+| Stage | Result | Outer wall time |
+| --- | --- | ---: |
+| Setup | PASS | 0.6 s |
+| Registry | 13 passed | 1.1 s |
+| ABI v2 | 21 passed | 0.4 s |
+| Core / channels / crossbar / authority / inspection / journal / filesystem | 41 passed | 5258.7 s |
+| Resident JTAG (including new reproducibility test) | 8 passed | 2085.1 s |
+| Total | 83 tests passed, no skips | 7346.466 s |
+
+To rerun the focused qualification use
+`platform/fpgatool/test.sh -v test_jtag_transport`, or just
+`platform/fpgatool/test.sh -v test_jtag_transport.JtagHDLTests.test_integrated_reproducibility`.
+The full run independently reproduced all 472 canonical raw RTL identities
+for both seeds. The actual-fabric GHDL scoreboard terminated at 663695 ns,
+38 replies, trace `6f4538302c79e6d17652deb2a5115e3c83a6ba3f1a459beb25cb18071793320e`;
+its original exact aggregate is
+`cbcc23d00a921dde64140c764b489598b503ab3890e963683ee4496ac3b8d585`.
+Standalone clock/CDC tests terminated at 803974 ns, 30 replies, and the
+original standalone scan and synthesized VHDL hashes match the table above.
+Minimal specialization re-elaborated 186 RTL files with zero BSCANE2
+instances and the original exact minimal aggregate. The adapter, bench,
+BSCAN model, CDC audit and reply counts remain identical. All seven earlier
+validation source gates passed. The focused host overlay unit suite
+(`PYTHONPATH=platform/fpgatool:platform/fpgatool/tests
+platform/fpgatool/.venv/bin/python -B -m unittest -v test_dev_environment`)
+passed 2 tests in 0.254 s; `git diff --check` passed.
+
+The maintained simulation runner held the single shared scratch guard,
+monitored host and separate Podman backing-volume availability every second
+(with a 20,000,000,000-byte reserve plus shutdown headroom), and verified
+container removal before releasing the guard. No reserve/capacity stop or
+unresolved execution marker occurred. Immediately after qualification the
+reacquired guard reported host free 53,125,963,776 bytes and external Podman
+backing volume free 71,695,089,664 bytes; `podman ps` was empty. Before the
+full suite host availability was 51,814,664 KiB. No manual lease, reclamation,
+physical FPGA access, flash write, camera authorization, or broker bypass
+was performed. No production or minimum-machine artifact changed.
+
+Local reproducible diagnostic outputs and logs are under ignored
+`.cache/task133/` (not required for the committed evidence; disposable under
+the storage policy). Pre-fix probe log SHA-256:
+`8d0577b6e28dc1831ade89ba941218b97297a9ca4a1240f350ed485507946849`.
+Full pinned suite log SHA-256:
+`e5a3bcb16bf48d09ffbefcdd12767fe2ca36fc3a8f599448bec2407f5b2056e1`.

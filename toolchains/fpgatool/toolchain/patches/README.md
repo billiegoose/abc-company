@@ -58,3 +58,10 @@ python toolchain/tests/check_red2_compiler.py \
 
 Pass `--nvc-command 'podman run ... nvc'` to use a container with the output
 directory mounted at the same absolute path used by the runner.
+
+`pipelinec-shared-wire-reader-order.patch` sorts the reader-instance set at
+the point of direct shared-global wire VHDL emission. The pinned simulation
+and development runtime overlays that module (including its source and patch
+in the runtime cache key). This preserves the actual connections and the
+original integrated JTAG RTL manifest across Python hash seeds; it does not
+change the production compiler pin or the Nix stage implementation.

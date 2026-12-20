@@ -323,7 +323,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def evidence(folder, files, script, real, synthesised=None):
+def evidence(folder, files, script, real, synthesised=None, *, static=False):
     from jtag_audit import audit
     from anana_i.jtag.adapter import _VHDL
     cdc=audit(files)
@@ -333,16 +333,26 @@ def evidence(folder, files, script, real, synthesised=None):
     digest_manifest=hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     data=dict(rtl_files=len(manifest),rtl_manifest_sha256=digest_manifest,adapter_rtl_sha256=sha(actual),
               cdc=cdc,bench_sha256=sha(folder/'tb.vhd'),bscan_model_sha256=sha(folder/'support.vhd'),
-              scan_trace_sha256=sha(folder/'scan-trace.txt'),replies=len(script.replies),
-              compiler_sha256={n:sha(Path(sys.modules[n].__file__)) for n in ('pypeline','PY_TO_LOGIC','C_TO_LOGIC','AUTO_PIPELINE','SYN')},
+              replies=len(script.replies),
+              compiler_sha256={n:sha(Path(sys.modules[n].__file__)) for n in ('pypeline','PY_TO_LOGIC','C_TO_LOGIC','AUTO_PIPELINE','SYN','VHDL')},
               ghdl=run(folder,['ghdl','--version']).splitlines()[0])
+    if real: data['rtl_sha256']=manifest
+    if not static: data['scan_trace_sha256']=sha(folder/'scan-trace.txt')
     if synthesised is not None: data['synthesized_sha256']=synthesised
     destination=HERE/('jtag-fabric-validation.json' if real else 'jtag-validation.json')
     if '--record' in sys.argv:
+        assert not static, 'cannot record without the independent scan scoreboard'
         destination.write_text(json.dumps(data,indent=2,sort_keys=True)+'\n')
     else:
-        assert data==json.loads(destination.read_text()),'resident JTAG evidence mismatch'
-    print(json.dumps(data,sort_keys=True),flush=True)
+        expected=json.loads(destination.read_text())
+        if static: del expected['scan_trace_sha256']
+        if real:
+            saved=expected['rtl_sha256']
+            changed=[p for p in sorted(set(saved)|set(manifest)) if saved.get(p)!=manifest.get(p)]
+            assert not changed, 'resident JTAG RTL files differ: '+', '.join(changed)
+        assert data==expected, 'resident JTAG evidence mismatch: '+', '.join(
+            k for k in sorted(set(data)|set(expected)) if data.get(k)!=expected.get(k))
+    print(json.dumps({k:v for k,v in data.items() if k!='rtl_sha256'},sort_keys=True),flush=True)
 
 
 def main():
@@ -363,6 +373,10 @@ def main():
         files=elaborate(folder,'jtag_boundary.py' if real else 'jtag_adapter_boundary.py')
         s,source=(integrated if real else standalone)(folder)
         (folder/'support.vhd').write_text(SUPPORT);(folder/'tb.vhd').write_text(source)
+        if '--elaborate-only' in sys.argv:
+            assert real and '--record' not in sys.argv
+            evidence(folder,files,s,real,static=True)
+            print('INTEGRATED RTL REPRODUCIBILITY PASS',flush=True); return
         relative=[str(f.relative_to(folder)) for f in files]
         synthesized=None
         if not real:
