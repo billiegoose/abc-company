@@ -275,3 +275,5 @@ private result interface; it does not yet expose a public filesystem service.
 [Scoped MFS1 streaming](FILESYSTEM.md) composes the actual secured fabric, strict
 journal and a single verify-only QSPI owner with a bounded private result RAM.
 The separate legacy core and Raster Engine remain unchanged.
+
+The maintained MacBook read-only host commands and lease/authority boundaries are documented in [CLI.md](CLI.md).

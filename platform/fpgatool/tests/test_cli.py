@@ -48,7 +48,7 @@ class CommandLineTests(unittest.TestCase):
         help_text = self.help()
         for name in ('test', 'build', 'sim', 'targets', 'describe', 'analyze', 'run', 'load',
                      'program', 'program-data', 'program-file', 'qualify',
-                     'qualify-physical', 'qualify-observe', 'lease', 'capture', 'storage', 'doctor', 'shell'):
+                     'qualify-physical', 'qualify-observe', 'lease', 'capture', 'storage', 'doctor', 'shell', 'anana'):
             with self.subTest(command=name):
                 self.assertRegex(help_text, rf'(?m)^\s+{name}\s+\S')
                 self.assertIn(f'usage: fpga {name}', self.help(name))

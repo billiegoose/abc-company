@@ -804,6 +804,8 @@ def parser() -> argparse.ArgumentParser:
     capture = command('capture', 'Capture an authorized board or monitor JPEG under the current lab lease.')
     capture.add_argument('camera', choices=('board', 'monitor'))
     configure_storage(command('storage', 'Inspect, admit, or reclaim FPGA build storage.'))
+    from anana_args import configure as configure_anana
+    configure_anana(command('anana', 'Query the resident read-only ANANA I service.'))
 
     doctor = command('doctor', 'Check the toolchain, board, and selected design source.')
     doctor.add_argument('source', nargs='?', default=str(DEFAULT_SOURCE), metavar='SOURCE',
@@ -898,6 +900,9 @@ def main() -> int:
     if args.command == 'storage':
         from storage_reclaim import run_cli
         return run_cli(args, p.command_parsers[args.command])
+    if args.command == 'anana':
+        from anana_cli import run_cli
+        return run_cli(args)
     if args.command in ('lease', 'capture'):
         try:
             if args.command == 'capture':
