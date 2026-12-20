@@ -7,6 +7,17 @@
     "baseline_record_sha256": "d1bc487bd97395a2a4ea501629ca1d9056769143d3a89d6d2b1f747f40cbdc90",
     "cycles": 18370,
     "exact_refined_replay_log_sha256": "4be3cef792dfff9d9d47845ff225d362989ed98612c501701a9389e4a8ba31dd",
+    "final_committed_suite": {
+      "command": "platform/fpgatool/test.sh -v test_channels test_crossbar test_interconnect_v2 test_subsystem_registry test_anana_core",
+      "commit": "1499edcf7dc27e84cd760a019d817c40d654fed2",
+      "elapsed_seconds": 728.06,
+      "exact_retained_map_manifest_netlist_and_analyzer_reports_reverified": 8,
+      "failures": 0,
+      "log_sha256": "7226b01123dab45c058fe1bf790a858a3c38af0543c5a71579e0d23e388ee3e6",
+      "result": "passed",
+      "skips": 0,
+      "tests": 47
+    },
     "focused_predecessor_log_sha256": "8e96aa79cdbad5c145422df28740b6ea1b3400ebfa025494a2540270f04686f1",
     "focused_predecessor_results": "46/47 passing including all predecessor cases; stricter refined synthesis digest replay failed only on temporary-path comments and was corrected by exact relative path synthesis; separate record/replay/source gate subsequently passed",
     "hdl_sha256": "43f7098a59a2407b16801913d44ed394aed2dd0c0e1d0b1fe4db401dccdef568",

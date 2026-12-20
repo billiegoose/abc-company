@@ -194,12 +194,20 @@ normalizing or relaxing hash checks. The baseline worker was also rerun
 successfully to refresh the test-source identity; no downstream hardware input
 changed.
 
-The focused suite passed 46/47 cases: baseline channel, all crossbar cases
+The initial focused suite passed 46/47 cases: baseline channel, all crossbar cases
 (including exact independent 6,600-cycle native/HDL trace/synthesis, four
 requester fairness, maximum-length overflow), ABI v2 (21), subsystem registry
 (13), minimum ANANA boot (2), and source identity tests. The sole failed case
 was the stricter new synthesis digest check described above; the final repaired
-refined record/replay and source proof passed. The eight predecessor source
+refined record/replay and source proof passed. A fresh complete focused suite
+on committed `1499edcf` then **passed all 47 tests with no failures or skips**
+(728.060 s; exact log SHA-256
+`7226b01123dab45c058fe1bf790a858a3c38af0543c5a71579e0d23e388ee3e6`). The
+same closeout independently reverified all eight retained map manifests,
+netlists and analyzer report identities against `map-evidence.json`. The
+complete command was `platform/fpgatool/test.sh -v test_channels test_crossbar
+test_interconnect_v2 test_subsystem_registry test_anana_core`.
+The eight predecessor source
 inventories and new refined inventory were verified; no other hardware or
 evidence was regenerated. `./fpga targets --check` validated 21 targets.
 All five declarations passed static source-closure regeneration/checks.
