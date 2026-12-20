@@ -2,6 +2,11 @@
 
 Originally evaluated on 2026-12-05 in commit `6ff8b425`; integrated into the Nix-only workspace on 2026-12-17.
 
+For substantial FPGA implementation work, running and reviewing this analysis
+is a required milestone gate under the [incremental qualification
+contract](incremental-hardware-qualification.md). The rankings themselves
+remain advisory: an analyzer pass is not a timing or resource acceptance.
+
 ## Usage
 
 `./fpga analyze PATH/TO/MAPPED.json --text --limit 10`

@@ -2,6 +2,11 @@
 
 Qualification answers four questions: can we reproduce the build, did implementation and behavioral tests pass, does the exact bitstream work on the board, and which source revision and artifact passed?
 
+Before final target qualification, substantial implementation tickets must
+pass the applicable [incremental mapped and integrated
+checkpoints](incremental-hardware-qualification.md). They complement rather
+than replace the final implementation and physical checks below.
+
 ## 1. Build and test
 
 Ordinary software qualification automatically acquires the shared build guard.

@@ -155,6 +155,15 @@ and recovery into every participating actor.
 
 ## Performance planning
 
+For substantial FPGA implementation changes, the [incremental mapped
+qualification and ticket-authoring contract](docs/incremental-hardware-qualification.md)
+is mandatory across the workspace: full-capacity device/latency allocations,
+RAM-backed bulk storage by default, independent behavior/native/HDL evidence,
+pinned guarded mapping and structural review at each implementation milestone,
+and scheduled integrated routing and final qualification. Apply its scoped
+exceptions explicitly. No simulator or HDL synthesis substitutes for mapping;
+no advisory mapped ranking substitutes for routed timing acceptance.
+
 - Optimize and debug incrementally. Organize the design into appropriate
   hierarchical blocks and partitions so major blocks can be evaluated separately.
 - Register all block inputs and outputs, accounting for the resulting latency in

@@ -29,6 +29,16 @@ qualify an already identified release. No board, flash or camera operation is
 performed by developer builds. The two build workflows use the same Nix graph
 and persistent store, not separate compilers.
 
+## Incremental hardware implementation
+
+For substantial hardware milestones, use the required [incremental mapped
+qualification workflow](incremental-hardware-qualification.md): map the actual
+full-capacity subsystem with the pinned stage graph and run `./fpga analyze` on
+the exported route-input netlist before advancing dependent work. Review
+budgets, structure and memory inference, record exact identities, and route
+integrated checkpoints as planned. Developer builds remain distinct from final
+implementation and physical qualification.
+
 ## Supported installables and limits
 
 One explicit `.#packages.x86_64-linux.NAME` or `.#checks.x86_64-linux.NAME` per
