@@ -19,6 +19,8 @@ def inventory():
         closure, ROOT/'nix/machines/anana-core/default.nix',
         ROOT/'platform/fpgatool/tests/test_live_jtag_vhdl.py',
         ROOT/'platform/fpgatool/scripts/run-tests.py',
+        ROOT/'platform/fpgatool/native_runtime.py',
+        ROOT/'toolchains/fpgatool/toolchain/patches/pipelinec-shared-wire-reader-order.patch',
         *sorted((HERE.parent/'anana_i/jtag').glob('*.py')),
         *sorted(HERE.glob('jtag*.py')),
         *sorted((HERE/'fixtures').glob('jtag*.py')),

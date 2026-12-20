@@ -8,12 +8,13 @@ import tempfile
 def prepare_native_runtime(pipelinec: Path, *, state_dir: Path, toolchain_dir: Path) -> Path:
     """Prepare the same patched runtime for native simulation and development."""
     modules = ("pypeline.py", "PY_TO_LOGIC.py", "OPEN_TOOLS.py", "pypeline_sim.py",
-               "AUTO_PIPELINE.py")
+               "AUTO_PIPELINE.py", "VHDL.py")
     patches = (
         "pypeline-native-clock-wires.patch",
         "pypeline-sim-factory-annotations.patch",
         "pypeline-boolop-instance-names.patch",
         "pipelinec-timing-snapshot-memory.patch",
+        "pipelinec-shared-wire-reader-order.patch",
     )
     sources = [pipelinec / "src" / name for name in modules]
     patch_files = [toolchain_dir / "patches" / name for name in patches]

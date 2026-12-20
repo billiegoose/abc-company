@@ -19,7 +19,7 @@ class DevelopmentEnvironmentTests(unittest.TestCase):
             source = pipelinec / 'src'
             source.mkdir(parents=True)
             modules = ('pypeline.py', 'PY_TO_LOGIC.py', 'OPEN_TOOLS.py',
-                       'pypeline_sim.py', 'AUTO_PIPELINE.py')
+                       'pypeline_sim.py', 'AUTO_PIPELINE.py', 'VHDL.py')
             for name in modules:
                 (source / name).write_text('value = 0\n')
             patches = root / 'toolchain' / 'patches'
@@ -27,8 +27,10 @@ class DevelopmentEnvironmentTests(unittest.TestCase):
             names = ('pypeline-native-clock-wires.patch',
                      'pypeline-sim-factory-annotations.patch',
                      'pypeline-boolop-instance-names.patch',
-                     'pipelinec-timing-snapshot-memory.patch')
-            for name, module in zip(names, modules):
+                     'pipelinec-timing-snapshot-memory.patch',
+                     'pipelinec-shared-wire-reader-order.patch')
+            for name, module in zip(names, ('pypeline.py', 'PY_TO_LOGIC.py', 'OPEN_TOOLS.py',
+                                             'pypeline_sim.py', 'VHDL.py')):
                 (patches / name).write_text(
                     f'--- a/src/{module}\n+++ b/src/{module}\n'
                     '@@ -1 +1 @@\n-value = 0\n+value = 1\n')
@@ -36,6 +38,8 @@ class DevelopmentEnvironmentTests(unittest.TestCase):
                  patch.object(fpgatool, 'TOOLCHAIN_DIR', root / 'toolchain'):
                 runtime = fpgatool.prepare_native_runtime(pipelinec)
                 self.assertEqual((runtime / 'pypeline.py').read_text(), 'value = 1\n')
+                self.assertEqual((runtime / 'VHDL.py').read_text(), 'value = 1\n')
+                self.assertEqual((source / 'VHDL.py').read_text(), 'value = 0\n')
                 with patch.object(fpgatool, 'run') as command:
                     self.assertEqual(fpgatool.prepare_native_runtime(pipelinec), runtime)
                     command.assert_not_called()
