@@ -39,6 +39,10 @@ logs, recovery and the qualification boundary.
 
 ## Pre-placement structural diagnostics
 
+Substantial FPGA changes must follow the [incremental hardware qualification
+and ticket checklist](docs/incremental-hardware-qualification.md), including
+full-capacity mapping and structural/budget review before dependent work.
+
 ```sh
 ./fpga build .#packages.x86_64-linux.examples--blink--map
 ./fpga analyze /path/to/exported/netlist.json --text --limit 10
