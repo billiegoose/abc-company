@@ -2,5 +2,6 @@
 [
   "projects/anana-i/analysis/channel_four_lanes.py"
   "projects/anana-i/anana_i/__init__.py"
+  "projects/anana-i/anana_i/channel_storage.py"
   "projects/anana-i/anana_i/channels.py"
 ]

@@ -1,7 +1,8 @@
 # pyright: reportInvalidTypeForm=none
 """Virtual full-width request buffer; deliberately all bits live."""
 from pypeline import *
-from anana_i.channels import request_t, make_elastic_buffer
+from anana_i.channels import request_t
+from anana_i.channel_storage import make_elastic_buffer
 PART('xc7a35tcpg236-1')
 queue = make_elastic_buffer(request_t)
 data: Input[request_t]

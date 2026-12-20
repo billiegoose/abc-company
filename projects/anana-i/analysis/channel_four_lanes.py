@@ -5,8 +5,8 @@ One copy per logical direction; virtual IO, not a fabric or board design.
 The controller owns attestation, admission, terminal ordering and staging.
 """
 from pypeline import *
-from anana_i.channels import (request_t, response_t, framed_stream_t,
-                              make_elastic_buffer, make_framed_stream)
+from anana_i.channels import request_t, response_t, framed_stream_t
+from anana_i.channel_storage import make_elastic_buffer, make_framed_stream
 PART('xc7a35tcpg236-1')
 requests = make_elastic_buffer(request_t)
 controls = make_elastic_buffer(request_t)

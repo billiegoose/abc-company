@@ -3,7 +3,7 @@
   id = "development/anana-channels-all-types";
   board = "basys3";
   backend = "fpgatool-openxc7";
-  design = { entry = "projects/anana-i/tests/fixtures/channel_boundary.py"; inputs = import ./_inputs.nix; };
+  design = { entry = "projects/anana-i/tests/fixtures/refined_channel_boundary.py"; inputs = import ./_inputs.nix; };
   implementation = {
     synthesis = "explicit-registers";
     fixed_elaboration = true;

@@ -25,24 +25,35 @@ class ChannelTests(unittest.TestCase):
                 self.assertEqual(p.byte_length(kind), schema['frame_bytes'][name])
 
     def test_recorded_source_identities(self):
-        evidence = json.loads((HERE / 'channel-validation.json').read_text())
         root = HERE.resolve().parents[2]
-        for name, digest in evidence['sources'].items():
-            with self.subTest(source=name):
-                self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest)
+        for filename in ('channel-validation.json', 'refined-channel-validation.json'):
+            evidence = json.loads((HERE / filename).read_text())
+            for name, digest in evidence['sources'].items():
+                with self.subTest(record=filename, source=name):
+                    self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest)
 
     def test_native_and_emitted_hdl_against_scoreboard(self):
         self.run_worker()
 
+    def test_refined_native_and_emitted_hdl_against_scoreboard(self):
+        self.run_worker(refined=True)
+
     def record(self):
         self.run_worker(record=True)
 
-    def run_worker(self, record=False):
-        command = [sys.executable, str(HERE / 'channel_regression.py')]
+    def record_refined(self):
+        self.run_worker(record=True, refined=True)
+
+    def run_worker(self, record=False, refined=False):
+        worker = 'refined_channel_regression.py' if refined else 'channel_regression.py'
+        command = [sys.executable, str(HERE / worker)]
         if record:
             command.append('--record')
+        # The compiler emits some unordered declaration sets. Use a fixed
+        # hash seed for the refined elaboration record and every exact replay.
+        env = dict(os.environ, PYTHONHASHSEED='119') if refined else None
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, start_new_session=True) as process:
+                              text=True, start_new_session=True, env=env) as process:
             try:
                 transcript, _ = process.communicate(timeout=480)
             except subprocess.TimeoutExpired:
@@ -54,7 +65,8 @@ class ChannelTests(unittest.TestCase):
         self.assertGreaterEqual(evidence['randomized_cycles'], 10000)
         self.assertEqual(evidence['native_sha256'], evidence['hdl_sha256'])
         if not record:
-            saved = json.loads((HERE / 'channel-validation.json').read_text())
+            filename = 'refined-channel-validation.json' if refined else 'channel-validation.json'
+            saved = json.loads((HERE / filename).read_text())
             for key in ('seed', 'cycles', 'stimulus_sha256', 'native_sha256', 'hdl_sha256', 'compiler_sha256'):
                 self.assertEqual(evidence[key], saved[key], key)
-        print(f"Channels: {evidence['cycles']} cycles, seed {evidence['seed']}; native/HDL/synthesis PASS")
+        print(f"{'Refined channels' if refined else 'Baseline channels'}: {evidence['cycles']} cycles, seed {evidence['seed']}; native/HDL/synthesis PASS")

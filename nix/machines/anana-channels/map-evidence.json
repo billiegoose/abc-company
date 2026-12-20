@@ -1,0 +1,1598 @@
+{
+  "analyzer_sha256": "48a2c436432df05d657b5acc03bb98922187efab458d6e4d542701b31c670b9a",
+  "base_commit": "73a3a83b",
+  "before_commit": "eb944406",
+  "behavior": {
+    "baseline_record_log_sha256": "90bf86dfa0389638092e72cf23b1f6eec9e31a7448d5344d6c624c47e97266c0",
+    "baseline_record_sha256": "d1bc487bd97395a2a4ea501629ca1d9056769143d3a89d6d2b1f747f40cbdc90",
+    "cycles": 18370,
+    "exact_refined_replay_log_sha256": "4be3cef792dfff9d9d47845ff225d362989ed98612c501701a9389e4a8ba31dd",
+    "focused_predecessor_log_sha256": "8e96aa79cdbad5c145422df28740b6ea1b3400ebfa025494a2540270f04686f1",
+    "focused_predecessor_results": "46/47 passing including all predecessor cases; stricter refined synthesis digest replay failed only on temporary-path comments and was corrected by exact relative path synthesis; separate record/replay/source gate subsequently passed",
+    "hdl_sha256": "43f7098a59a2407b16801913d44ed394aed2dd0c0e1d0b1fe4db401dccdef568",
+    "native_sha256": "43f7098a59a2407b16801913d44ed394aed2dd0c0e1d0b1fe4db401dccdef568",
+    "randomized_cycles": 10000,
+    "refined_record_sha256": "c9c0a349f608eb60369449475f1e607375a1a0d3ceefe9bf4f6b85d24a3fa22b",
+    "refined_synthesized_sha256": "ab8260eed544b54c3cac877839a6f476debdd678b2aaf84599152d017205d168",
+    "stimulus_sha256": "cb638f3e37283e25d7711927aaff7bcabd4e2327a11394e4c878c5202eb99701"
+  },
+  "cuts": {
+    "all-types": {
+      "after": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "f42b27bb254231caac86066a54ff3483550557b00f004aaf1f42de5b7e9eee44",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "088b83f67f1387c522ca9779f75af0acfd8789b8efdcdae6f737acf1b2133744",
+        "capacity": {
+          "external_available_bytes": 68403859456,
+          "guest_available_bytes": 52784148480,
+          "host_available_bytes": 48640053248,
+          "minimum_available_bytes": 48640053248,
+          "podman_backing_bytes": 59576483840
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 4,
+          "FDRE": 5867,
+          "IBUF": 2949,
+          "INV": 13,
+          "LUT2": 2946,
+          "LUT3": 31,
+          "LUT4": 2921,
+          "LUT5": 20,
+          "LUT6": 3,
+          "OBUF": 2955
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/imc0qynh0sfkx9dah375v1m1dxfqvcmh-fpga-map-openxc7.drv",
+        "developer_attempt": "ec012bad07ac438cba3d9d3e5b3dbb75",
+        "developer_receipt_sha256": "391721387ba96e339f1ee164d51dd9c1be5acf1b8720c23d5bca5ed6b2b0ef53",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 14698,
+        "execution_attempt": "d4c0b42bde374ae3996a1812bbdbc1a0",
+        "execution_receipt_sha256": "62455c82bd22e2c4dc32a9dff5bad5908cf218f8f3f9d8da60fe97a3a60e4840",
+        "ff_primitives": 5867,
+        "highest_fanout": [
+          {
+            "bit": 5983,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 2991,
+            "signal": "boundary_0clk_1645e328.framer_refined_channel_boundary_py_l57_c13_el58_ec76.queue_channel_storage_py_l97_c15_ec83.bin_op_or_channel_storage_py_l49_c7_ec38.:2394.read_pipe[4]"
+          },
+          {
+            "bit": 14143,
+            "driver": [
+              "$abc$146918$lut\\boundary_0clk_1645e328.requests_refined_channel_boundary_py_l42_c8_ec92.bin_op_and_channel_storage_py_l43_c19_ec39.left",
+              "O",
+              0
+            ],
+            "fanout": 1027,
+            "signal": "boundary_0clk_1645e328.requests_refined_channel_boundary_py_l42_c8_ec92.bin_op_and_channel_storage_py_l43_c19_ec39.:2303.read_pipe[4]"
+          },
+          {
+            "bit": 5907,
+            "driver": [
+              "$auto$ff.cc:337:slice$6128",
+              "Q",
+              0
+            ],
+            "fanout": 1026,
+            "signal": "boundary_0clk_1645e328.controls_refined_channel_boundary_py_l48_c8_ec104.bin_op_eq_channel_storage_py_l33_c22_ec34.:2266.read_pipe[5]"
+          }
+        ],
+        "input_receipt_sha256": "80db658a24df152972eff7c4502f7c633556380b39df053f6a96229052fd5f89",
+        "lut_primitives": 5921,
+        "map_log_sha256": "d6313d74677afc990bb4484ebfc467998805d45c9f36b9ac88211487705d2c25",
+        "map_manifest_sha256": "1895713e536f914f350f6afb625a160ad0905604b7c88ff86d24587d8a76eb9f",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "6ab8edd18c32c8aa3f25b4b9e8eeeb2336c1803a676d810df6a12ff6b8891016",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$8230",
+              "clock": "boundary_0clk_1645e328.framer_refined_channel_boundary_py_l57_c13_el58_ec76.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 28,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$152892"
+            },
+            {
+              "cell": "framed[byte_ready]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 10,
+              "port": "OUTPUT",
+              "signal": "framed[byte_ready]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$8230",
+              "clock": "boundary_0clk_1645e328.framer_refined_channel_boundary_py_l57_c13_el58_ec76.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$152892"
+            },
+            {
+              "cell": "framed[byte_ready]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 5,
+              "port": "OUTPUT",
+              "signal": "framed[byte_ready]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2357",
+              "clock": "boundary_0clk_1645e328.framer_refined_channel_boundary_py_l57_c13_el58_ec76.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 2991,
+              "port": "CE",
+              "signal": "boundary_0clk_1645e328.requests_refined_channel_boundary_py_l42_c8_ec92.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_bank1_channel_storage_py_h4504769c09bb.:2372.read_pipe[1024]"
+            },
+            {
+              "cell": "ct[conditions]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 2991,
+              "port": "OUTPUT",
+              "signal": "ct[conditions][0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2357",
+              "clock": "boundary_0clk_1645e328.framer_refined_channel_boundary_py_l57_c13_el58_ec76.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 28.716337,
+              "port": "CE",
+              "signal": "boundary_0clk_1645e328.requests_refined_channel_boundary_py_l42_c8_ec92.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_bank1_channel_storage_py_h4504769c09bb.:2372.read_pipe[1024]"
+            },
+            {
+              "cell": "ct[conditions]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 25.590593,
+              "port": "OUTPUT",
+              "signal": "ct[conditions][0]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/all-types/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/all-types/_inputs.nix": "d18044a52965c38b3602e7897c19a64692904b2231f6c557f9086b31c3dd2396",
+          "nix/machines/anana-channels/all-types/default.nix": "16fd0a66a1ced4368c5167702df669973cd18fd836058e16b29be90158dbef5b",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channel_storage.py": "c6bd8dc8230ec731fdf493398f43fd0eac8cb4c264c7d9802c0ae6abe7f5ab54",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "projects/anana-i/tests/fixtures/refined_channel_boundary.py": "c52f05fa8da24c79f0ec9f512a370a6de7dea6ada80191cc9d722a5713d8f0c0",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/j64d1b9s6jycrhlc1g5knn82z9gippsk-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/ayi65aqay0nqp3kkqy5d9b4h858yyif1-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "0d883c7076adaf80b0a2aa67f8072206852d1aa2821452ec62695f2215dbe1a7",
+          "storePath": "/nix/store/l4f2l93byadzfxdmqz2ap3bw15r9w1gz-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 25967088,
+        "verified_nar_hash": "sha256-zGcQPtWwRg0W5YtG2P+Nseh5P82UH5IGq9C705e6hEk="
+      },
+      "before": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "4bda17a7cc8e7bece2fefc784e18bc364c7f9097ca93fd49d3707fb2d27c28ac",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "bbfa3821472b432ca73ffaaf96d7f8dd664bc424f87ec7748d51391f5914e99b",
+        "capacity": {
+          "external_available_bytes": 68411736064,
+          "guest_available_bytes": 52870152192,
+          "host_available_bytes": 48952184832,
+          "minimum_available_bytes": 48952184832,
+          "podman_backing_bytes": 59568590848
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 4,
+          "FDRE": 5891,
+          "IBUF": 2949,
+          "INV": 12,
+          "LUT2": 4845,
+          "LUT3": 16,
+          "LUT4": 16,
+          "LUT5": 38,
+          "LUT6": 3953,
+          "MUXF7": 1,
+          "OBUF": 2955
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/05v8fpalp0rj8n6f858c5j5k2bkjbdxl-fpga-map-openxc7.drv",
+        "developer_attempt": "d64199915e7c4b64bf6870cbd6285760",
+        "developer_receipt_sha256": "33390ae0f323f2efdcec0822350b9bf78a8c1e3308f4908b3eb27878b29a5f15",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 10818,
+        "execution_attempt": "f7e58b1b42044ca2866f7701fff3264e",
+        "execution_receipt_sha256": "5fb674b1e92d940c9a00102e69413d45279015a1ab8e5df15797aa15ded4ad7f",
+        "ff_primitives": 5891,
+        "highest_fanout": [
+          {
+            "bit": 5927,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 5914,
+            "signal": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.mux_uint2_t_if_count_channels_py_l103_c4_el119_ec25.:3014.read_pipe[2]"
+          },
+          {
+            "bit": 5924,
+            "driver": [
+              "$iopadmap$top.readies",
+              "O",
+              0
+            ],
+            "fanout": 1030,
+            "signal": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.bin_op_and_channels_py_l102_c19_ec39.:2691.read_pipe[3]"
+          },
+          {
+            "bit": 5907,
+            "driver": [
+              "$auto$ff.cc:337:slice$2846",
+              "Q",
+              0
+            ],
+            "fanout": 1029,
+            "signal": "boundary_0clk_ce3135b7.requests_channel_boundary_py_l42_c8_ec92.soft_cmp_prefix_channels_py_l96_c28_ec33.for_bit_idx_iter_1_bin_op_and_soft_cmp_py_l431_c31_ec44.:2691.read_pipe[4]"
+          }
+        ],
+        "input_receipt_sha256": "d9cdf368409917ed1ad860ca3dbe6194a57f1639d8c6ae134517718ed6a74956",
+        "lut_primitives": 8868,
+        "map_log_sha256": "9c0bcbf0d3341d0069ea3ea31fdf460d67530a52e158881a27525b9630d1ca53",
+        "map_manifest_sha256": "b0ccd018858cafdb51a44928bb37db359eb006589d95ca673c5a29813741a76b",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "2d185f2676594d1732fa87ea2081aca546a4bd88d9d358fda2e06948587ebc83",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$5573",
+              "clock": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 27,
+              "port": "CE",
+              "signal": "$abc$279943$auto$opt_dff.cc:336:make_patterns_logic$1970"
+            },
+            {
+              "cell": "framed[byte_ready]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 10,
+              "port": "OUTPUT",
+              "signal": "framed[byte_ready]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$5598",
+              "clock": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.mux_uint13_t_if_remaining_channels_py_l168_c4_el187_ec20.:3249.read_pipe[39]"
+            },
+            {
+              "cell": "framed[byte_ready]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 5,
+              "port": "OUTPUT",
+              "signal": "framed[byte_ready]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$12044",
+              "clock": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 5914,
+              "port": "D",
+              "signal": "boundary_0clk_ce3135b7.controls_channel_boundary_py_l48_c8_ec104.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[version][0]"
+            },
+            {
+              "cell": "ct[conditions]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 5914,
+              "port": "OUTPUT",
+              "signal": "ct[conditions][0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$25323",
+              "clock": "boundary_0clk_ce3135b7.framer_channel_boundary_py_l57_c13_el58_ec76.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 38.534139,
+              "port": "D",
+              "signal": "boundary_0clk_ce3135b7.requests_channel_boundary_py_l42_c8_ec92.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[version][0]"
+            },
+            {
+              "cell": "ct[conditions]",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 26.535543,
+              "port": "OUTPUT",
+              "signal": "ct[conditions][0]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/all-types/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/all-types/_inputs.nix": "bd42f6ce5d3277ca814ea58e51591e36ba5f9a7a91f9c5f95340a7a1aa6510c1",
+          "nix/machines/anana-channels/all-types/default.nix": "92e7290d480413b7b645aa75e5b4d726c2f56186a51aba17bc354c3eaab08b5d",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "projects/anana-i/tests/fixtures/channel_boundary.py": "b797a8afccb6453249176315d7cbe0c34f2b5fb92d8abf53e68a67cfc87da8e6",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/wqzv4vffgmrs4a4vp7c8y2xxdzhx9ih4-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/vjxjrxs5zyn98vlqy2jh8zfwi769hnxp-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "fa69ad8c601778faa2864749f6a064182f5255b988c9ac1e306af54576f78407",
+          "storePath": "/nix/store/7akch7mqpx7gc0740pmjilyk92cqpgp4-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 30951016,
+        "verified_nar_hash": "sha256-VQkgQGTwerZqVmg6TvkViHN767HhBhs+bLmGpUzwa3w="
+      }
+    },
+    "four-lanes": {
+      "after": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "caffee80126a38e8f6903fb5e2656f0ce77769090706d89f59511557149ca407",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "116919416f713fcf46e54351f980947032c229589b351ab311696119ddb4f43b",
+        "capacity": {
+          "external_available_bytes": 68328058880,
+          "guest_available_bytes": 52703866880,
+          "host_available_bytes": 48602439680,
+          "minimum_available_bytes": 48602439680,
+          "podman_backing_bytes": 59652272128
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 16,
+          "FDRE": 18644,
+          "IBUF": 9378,
+          "INV": 52,
+          "LUT2": 9352,
+          "LUT3": 84,
+          "LUT4": 9284,
+          "LUT5": 72,
+          "LUT6": 12,
+          "OBUF": 9396
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/pnz800rm5lm7w767ryj6llccnw4yqfg4-fpga-map-openxc7.drv",
+        "developer_attempt": "58909e22b2a94cefa175088cdf97ecdd",
+        "developer_receipt_sha256": "3a08f3f701295b8efe9838de0f26abe23d76d4d1a61888850a19709d38613f3a",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 46720,
+        "execution_attempt": "443e8c39497e4afdaee3f03b1bcf49d1",
+        "execution_receipt_sha256": "0c0d2097303dc6241d6c0e57136cc45f21e188673a66f92d25aeac4ba2efc520",
+        "ff_primitives": 18644,
+        "highest_fanout": [
+          {
+            "bit": 19052,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 9492,
+            "signal": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channel_storage_py_l97_c15_ec83.bin_op_or_channel_storage_py_l49_c7_ec38.:1549.read_pipe[4]"
+          },
+          {
+            "bit": 24251,
+            "driver": [
+              "$abc$461072$lut\\boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.bin_op_and_channel_storage_py_l43_c19_ec39.left",
+              "O",
+              0
+            ],
+            "fanout": 1027,
+            "signal": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.bin_op_and_channel_storage_py_l43_c19_ec39.:1458.read_pipe[4]"
+          },
+          {
+            "bit": 35862,
+            "driver": [
+              "$abc$461072$lut\\boundary_0clk_f5f3aeb6.for_i_iter_1_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.bin_op_and_channel_storage_py_l43_c19_ec39.left",
+              "O",
+              0
+            ],
+            "fanout": 1027,
+            "signal": "boundary_0clk_f5f3aeb6.for_i_iter_1_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.bin_op_and_channel_storage_py_l43_c19_ec39.:1458.read_pipe[4]"
+          }
+        ],
+        "input_receipt_sha256": "6622495e212b855b963f64888cd9d017b5153145583027f6c939e9e9e613413c",
+        "lut_primitives": 18804,
+        "map_log_sha256": "f0ce809651639646242eb0cb58666231590ddcc91a69949234ead7c79a645468",
+        "map_manifest_sha256": "6c88206684a1b59b4f2e4fcaa179f36fa976c0434f4628e0a39238ad695c4e6a",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "866adcbc2a776a477de996b1b14703cd368c47484d515c0ffc6f70a5997f5ddb",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$11689",
+              "clock": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 28,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$480094"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 2314,
+              "maximum": 10,
+              "port": "OUTPUT",
+              "signal": "outputs[2314]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$11689",
+              "clock": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$480094"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 2314,
+              "maximum": 5,
+              "port": "OUTPUT",
+              "signal": "outputs[2314]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 9492,
+              "port": "CE",
+              "signal": "boundary_0clk_f5f3aeb6.for_i_iter_1_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_bank0_channel_storage_py_h66e06b04a971.:1527.read_pipe[1024]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 9492,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_f5f3aeb6.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 30.382421,
+              "port": "CE",
+              "signal": "boundary_0clk_f5f3aeb6.for_i_iter_1_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_bank0_channel_storage_py_h66e06b04a971.:1527.read_pipe[1024]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 27.216717,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/four-lanes/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/four-lanes/_inputs.nix": "49d7513c3e83bd33fec82869beb3524c05d9e9eb0b2c68571831c0209a0b906f",
+          "nix/machines/anana-channels/four-lanes/default.nix": "7dd76cacb4650e6e6abf15d413fa32f6dbadf912fcd878c7a8b6fc14340b30e8",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_four_lanes.py": "3b8f5ad919a544b8ecb332c0b9658588f4803094dd3b95abd91b147a50d2b39e",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channel_storage.py": "c6bd8dc8230ec731fdf493398f43fd0eac8cb4c264c7d9802c0ae6abe7f5ab54",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/j64d1b9s6jycrhlc1g5knn82z9gippsk-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/k592x8ja505sqimdg66yw7isdngm81ll-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "e7ab78485470964fc1b94582ed965118dadf8fdfdb3060485564afc9728f4cde",
+          "storePath": "/nix/store/v6h62gh0rib2911wdgk4mzjwx5xv9kbj-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 63668608,
+        "verified_nar_hash": "sha256-c5hVMgXbOH1UI5MTly0W1SXMG5a47c03w5CAxUP7Z9w="
+      },
+      "before": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "7e8b803ad573cb3016211e06cb7874aa7834a9911bd01342f5a769f6e0e192ce",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "e73422232e6e0a3ba476608380fcfcf6f64d924e0f38192dffefda0817825c09",
+        "capacity": {
+          "external_available_bytes": 68411674624,
+          "guest_available_bytes": 52837416960,
+          "host_available_bytes": 48923824128,
+          "minimum_available_bytes": 48923824128,
+          "podman_backing_bytes": 59568668672
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 16,
+          "FDRE": 18748,
+          "IBUF": 9378,
+          "INV": 48,
+          "LUT2": 14542,
+          "LUT3": 68,
+          "LUT4": 52,
+          "LUT5": 153,
+          "LUT6": 13396,
+          "MUXF7": 3,
+          "OBUF": 9396
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/h8y6ik0i4cgpwkpff1brp01zi129kx23-fpga-map-openxc7.drv",
+        "developer_attempt": "052e7d18706b4df8a562912561295b08",
+        "developer_receipt_sha256": "e9576309286558977369a1b32bca86c41b93b8a6943c420c9f334a90bdcb2795",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 33577,
+        "execution_attempt": "2fb5d62e757c4be19239a10727f665bb",
+        "execution_receipt_sha256": "104ffb6645e2332051f16f9b045b9dc270ce4c09b77bb8f692144d2b9a0ad826",
+        "ff_primitives": 18748,
+        "highest_fanout": [
+          {
+            "bit": 18776,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 18803,
+            "signal": "boundary_0clk_8f58b7d7.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channels_py_l165_c15_ec83.mux_uint2_t_if_count_channels_py_l103_c4_el119_ec25.:2089.read_pipe[2]"
+          },
+          {
+            "bit": 18782,
+            "driver": [
+              "$auto$ff.cc:337:slice$7657",
+              "Q",
+              0
+            ],
+            "fanout": 1029,
+            "signal": "boundary_0clk_8f58b7d7.for_i_iter_1_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.soft_cmp_prefix_channels_py_l96_c28_ec33.for_bit_idx_iter_1_bin_op_and_soft_cmp_py_l431_c31_ec44.:1766.read_pipe[4]"
+          },
+          {
+            "bit": 18852,
+            "driver": [
+              "$auto$ff.cc:337:slice$10059",
+              "Q",
+              0
+            ],
+            "fanout": 1029,
+            "signal": "boundary_0clk_8f58b7d7.for_i_iter_2_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.soft_cmp_prefix_channels_py_l96_c28_ec33.for_bit_idx_iter_1_bin_op_and_soft_cmp_py_l431_c31_ec44.:1766.read_pipe[4]"
+          }
+        ],
+        "input_receipt_sha256": "18dd5c67fb043081fc99d34d9792808301f3ef665ab9b72c07df0f0cdc35d099",
+        "lut_primitives": 28211,
+        "map_log_sha256": "1fa1253cc8fd293679bf9cdaace7a524d42e2d474c01e5a75b19c155c1a1ad3e",
+        "map_manifest_sha256": "bad9a7409c4c318a950623749368f77e38d3ff0c492c4306f54a79d66671fb05",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "3a67ab68a02bae731d6dc8bebb129522b18c8e451c71e3cfe24defab2e41832b",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$7679",
+              "clock": "boundary_0clk_8f58b7d7.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 29,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$916540"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 2314,
+              "maximum": 10,
+              "port": "OUTPUT",
+              "signal": "outputs[2314]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10081",
+              "clock": "boundary_0clk_8f58b7d7.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "boundary_0clk_8f58b7d7.for_i_iter_3_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.mux_uint13_t_if_remaining_channels_py_l168_c4_el187_ec20.:2549.read_pipe[39]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 2314,
+              "maximum": 5,
+              "port": "OUTPUT",
+              "signal": "outputs[2314]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_8f58b7d7.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 18803,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$914604"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 18803,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$12504",
+              "clock": "boundary_0clk_8f58b7d7.for_i_iter_0_lane_channel_four_lanes_py_l71_c20_ec49.framer_channel_four_lanes_py_l55_c8_el56_ec62.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 38.2043,
+              "port": "D",
+              "signal": "boundary_0clk_8f58b7d7.for_i_iter_3_lane_channel_four_lanes_py_l71_c20_ec49.requests_channel_four_lanes_py_l52_c8_ec78.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[version][0]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 28.2043,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/four-lanes/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/four-lanes/_inputs.nix": "479033a35e6a3a93980adc23e48e877b7bc3021038545deaf2ab1d40518140af",
+          "nix/machines/anana-channels/four-lanes/default.nix": "7dd76cacb4650e6e6abf15d413fa32f6dbadf912fcd878c7a8b6fc14340b30e8",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_four_lanes.py": "aab6961a29a34a6ebaaad3eaf1000640c732b6619ac88a5701cb95d91e6488ea",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/wqzv4vffgmrs4a4vp7c8y2xxdzhx9ih4-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/nslkfpcdp2bgh9cgjcynvlm169i6wjk5-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "cf594db68495b026672a77e9f4746062bf5b0d01d23387f81f74ae16215a11b3",
+          "storePath": "/nix/store/md4357nv1sj1jiskxazbw2mw41d7fsdb-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 81217728,
+        "verified_nar_hash": "sha256-UFrIJ2dO2JeH8GxFfnkcpjTp0TS1HDGAH8iIwhpF3yE="
+      }
+    },
+    "owned-lanes": {
+      "after": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "87f46e52f2142d983a7a70ff6abeef71dcc85483dc78319fc0e29502a3d10858",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "5b631bf3695b14468e1e342c6d8fbe842fb3975011aa59fa7d036d1a618a69f4",
+        "capacity": {
+          "external_available_bytes": 68273942528,
+          "guest_available_bytes": 52651974656,
+          "host_available_bytes": 48473939968,
+          "minimum_available_bytes": 48473939968,
+          "podman_backing_bytes": 59706380288
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 16,
+          "FDRE": 176,
+          "IBUF": 138,
+          "INV": 52,
+          "LUT2": 92,
+          "LUT3": 20,
+          "LUT4": 64,
+          "LUT5": 64,
+          "LUT6": 12,
+          "OBUF": 144
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/shllbpmjrki1h7vhp2y2l3g9dpzlvjal-fpga-map-openxc7.drv",
+        "developer_attempt": "54e6089f0dd14a30853d4429fe20a572",
+        "developer_receipt_sha256": "da5b92392ba0e6569c3ad8457d4a8d038d7ef3eafd1b246df9cb8e93b6f45ec6",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 532,
+        "execution_attempt": "ccfb791a1996433ea7c363f95c9d7972",
+        "execution_receipt_sha256": "eb2c49f556580383724921157ef03aaa4073f61e7c52cd2d949bd5a615957461",
+        "ff_primitives": 176,
+        "highest_fanout": [
+          {
+            "bit": 452,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 172,
+            "signal": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.bin_op_or_channel_storage_py_l49_c7_ec38.:1077.read_pipe[4]"
+          },
+          {
+            "bit": 444,
+            "driver": [
+              "$abc$7896$lut\\boundary_0clk_fc7326f2.for_i_iter_3_framer_channel_owned_lanes_py_l29_c17_el31_ec47.bin_op_and_channel_storage_py_l110_c11_ec36.return_output",
+              "O",
+              0
+            ],
+            "fanout": 23,
+            "signal": "boundary_0clk_fc7326f2.for_i_iter_3_framer_channel_owned_lanes_py_l29_c17_el31_ec47.mux_uint1_t_if_done_channel_storage_py_l110_c8_el116_ec26.:888.read_pipe[1]"
+          },
+          {
+            "bit": 446,
+            "driver": [
+              "$abc$7896$lut\\boundary_0clk_fc7326f2.for_i_iter_2_framer_channel_owned_lanes_py_l29_c17_el31_ec47.bin_op_and_channel_storage_py_l110_c11_ec36.return_output",
+              "O",
+              0
+            ],
+            "fanout": 23,
+            "signal": "boundary_0clk_fc7326f2.for_i_iter_2_framer_channel_owned_lanes_py_l29_c17_el31_ec47.mux_uint1_t_if_done_channel_storage_py_l110_c8_el116_ec26.:888.read_pipe[1]"
+          }
+        ],
+        "input_receipt_sha256": "d740d1917c196d90b16e3b508a3ab9c72e6eb057a4e418073ee04f10a5a29c63",
+        "lut_primitives": 252,
+        "map_log_sha256": "8585b7029324cef260e8a88e7b50aaa376560ef3d346f2e4e7aa784425d4d727",
+        "map_manifest_sha256": "b5e8c5168d1bed528b68236254312ed3cc91e18ad516285f0fcee4ae9920755a",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "2e55d4dc24ffba239114dc14723185d2c1e8a318a7fe457f07d6069df1b36814",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1986",
+              "clock": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 28,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$8309"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 1,
+              "maximum": 10,
+              "port": "OUTPUT",
+              "signal": "outputs[1]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1986",
+              "clock": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$8309"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 1,
+              "maximum": 5,
+              "port": "OUTPUT",
+              "signal": "outputs[1]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1943",
+              "clock": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 172,
+              "port": "CE",
+              "signal": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.mux_byte_beat_t_from_anana_i_channel_storage_data_uint8_t_last_uint1_t_if_bank1_channel_storage_py_l51_c4_el52_ec26.:1055.read_pipe[9]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 172,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1943",
+              "clock": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.clk",
+              "index": 0,
+              "maximum": 18.683653,
+              "port": "CE",
+              "signal": "boundary_0clk_fc7326f2.for_i_iter_0_framer_channel_owned_lanes_py_l29_c17_el31_ec47.queue_channel_storage_py_l97_c15_ec83.mux_byte_beat_t_from_anana_i_channel_storage_data_uint8_t_last_uint1_t_if_bank1_channel_storage_py_l51_c4_el52_ec26.:1055.read_pipe[9]"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 3,
+              "maximum": 15.818582,
+              "port": "OUTPUT",
+              "signal": "outputs[3]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/owned-lanes-refined/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/owned-lanes-refined/_inputs.nix": "c982af3c3edb582d6640aaa0b39c5e1631bfa841cbf6a0421f0c20eb7847b5fe",
+          "nix/machines/anana-channels/owned-lanes-refined/default.nix": "c5802f5e26670c735c7899714e8a2a78611f522be92b4a4f8c294b4c927e4a11",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_owned_lanes.py": "360ab29f67041f2eaece8af8a13bb452f3bb48daddf898b7c6bedd3223bcf275",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channel_storage.py": "c6bd8dc8230ec731fdf493398f43fd0eac8cb4c264c7d9802c0ae6abe7f5ab54",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/ldi845yhrli75sry1f615iipan50p3dc-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/r16bj16d1y7l6r43pf6k49y6b5j56i70-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "33201bcd432c71cd013091484f364a9254ba9ad7eace16b8bcf64412f722e8fe",
+          "storePath": "/nix/store/am0l5pqy9dir37p1sscnjrsfr5s4bzfh-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 12063664,
+        "verified_nar_hash": "sha256-TrB+E4hfw8b1zNwlxqwBULE1xII6eh9IYi5zG7ZznxE="
+      },
+      "before": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "2967a7fa51635bd10e756668a607b8b20f77e54db374ef1639606c7c68d1b4aa",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "830c0a7e772affe2b483f71d66aea030eae9dc40f2fa542bdeea21e983d2c8d5",
+        "capacity": {
+          "external_available_bytes": 68279406592,
+          "guest_available_bytes": 52679958528,
+          "host_available_bytes": 48493404160,
+          "minimum_available_bytes": 48493404160,
+          "podman_backing_bytes": 59700936704
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "CARRY4": 16,
+          "FDRE": 292,
+          "IBUF": 138,
+          "INV": 48,
+          "LUT2": 127,
+          "LUT3": 27,
+          "LUT4": 46,
+          "LUT5": 152,
+          "LUT6": 77,
+          "OBUF": 144
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/7pimz6pl94kfwdkw011pa59nby015p9a-fpga-map-openxc7.drv",
+        "developer_attempt": "85642d4256a048e9940f6eca23577c6f",
+        "developer_receipt_sha256": "0119436de94a380a60289e801b02853ccef141de9451d0fb16ccf0aa51f8f92f",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 628,
+        "execution_attempt": "843daecac68c44789819543c76c6bf45",
+        "execution_receipt_sha256": "849c164d5ca3a890c84680a103c9bc604220b860698eb7e09f8fffa5dd5acaf4",
+        "ff_primitives": 292,
+        "highest_fanout": [
+          {
+            "bit": 429,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 284,
+            "signal": "boundary_0clk_579aee7f.for_i_iter_0_framer_channel_owned_lanes_baseline_py_l29_c17_el31_ec47.queue_channels_py_l165_c15_ec83.mux_uint2_t_if_count_channels_py_l103_c4_el119_ec25.:1486.read_pipe[2]"
+          },
+          {
+            "bit": 473,
+            "driver": [
+              "$abc$14821$lut$aiger14820$919",
+              "O",
+              0
+            ],
+            "fanout": 33,
+            "signal": "$techmap14909$auto$abc_ops_reintegrate.cc:450:reintegrate$14893.A[2]"
+          },
+          {
+            "bit": 445,
+            "driver": [
+              "$abc$14821$lut$aiger14820$874",
+              "O",
+              0
+            ],
+            "fanout": 33,
+            "signal": "$techmap14973$auto$abc_ops_reintegrate.cc:450:reintegrate$14877.A[3]"
+          }
+        ],
+        "input_receipt_sha256": "ce9c4c5e00dcd7c8d650ffbd56c765a0749418bcf9c9be96d38de2916aa40a90",
+        "lut_primitives": 429,
+        "map_log_sha256": "1e99ccba71b20f119c1dc2579cc3fb7872c370dc97b838b6d0fa1d5ddce4a0e6",
+        "map_manifest_sha256": "222bb0d31e1dfb0c081848f3737bf9791f382aa9aa598c3d46cd758cb9667629",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "ef1ac7701bebe921437f6d781079effb27da3514f8071ff81b6a9cf47177f270",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2222",
+              "clock": "boundary_0clk_579aee7f.for_i_iter_0_framer_channel_owned_lanes_baseline_py_l29_c17_el31_ec47.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 29,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$15466"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 1,
+              "maximum": 9,
+              "port": "OUTPUT",
+              "signal": "outputs[1]"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2222",
+              "clock": "boundary_0clk_579aee7f.for_i_iter_0_framer_channel_owned_lanes_baseline_py_l29_c17_el31_ec47.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$15466"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 1,
+              "maximum": 4,
+              "port": "OUTPUT",
+              "signal": "outputs[1]"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2008",
+              "clock": "boundary_0clk_579aee7f.for_i_iter_0_framer_channel_owned_lanes_baseline_py_l29_c17_el31_ec47.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 284,
+              "port": "D",
+              "signal": "$auto$xilinx_dffopt.cc:347:execute$15494"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 284,
+              "port": "OUTPUT",
+              "signal": "outputs[0]"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$2024",
+              "clock": "boundary_0clk_579aee7f.for_i_iter_0_framer_channel_owned_lanes_baseline_py_l29_c17_el31_ec47.queue_channels_py_l165_c15_ec83.clk",
+              "index": 0,
+              "maximum": 21.779104,
+              "port": "CE",
+              "signal": "$abc$14821$auto$opt_dff.cc:336:make_patterns_logic$1509"
+            },
+            {
+              "cell": "outputs",
+              "clock": "external-output",
+              "index": 20,
+              "maximum": 17.957102,
+              "port": "OUTPUT",
+              "signal": "outputs[20]"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/owned-lanes-baseline/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/owned-lanes-baseline/_inputs.nix": "a1faa75a46a103321216eeee4da7b974cd081486a0fc219e277defb8d9e7cda0",
+          "nix/machines/anana-channels/owned-lanes-baseline/default.nix": "2bf246e10f94b9297033f20e386d1cc09468b5d2fe640a991a43b6e3117f030f",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_owned_lanes_baseline.py": "9fc0c5046bbaf0d44251470ef039c395a74e61e7132b8ba5a935bd10d8f48863",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/ldi845yhrli75sry1f615iipan50p3dc-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/vkwfcpg4x91w6myvgwni5j93ifksiccc-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "d7a520743b0b5f0f7bd2625952c458c4a4f3bafbec5a4bda981ad30511eda827",
+          "storePath": "/nix/store/1dj61jb0s28jyigcz7daby2pnvbm02wz-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 12798792,
+        "verified_nar_hash": "sha256-WslJEEKVVAQRs9j/tTOdS03t5sxEyz8VD/NQzgBdQ9o="
+      }
+    },
+    "request": {
+      "after": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "2cb8380482ce345856c411d62d7afad7221a43ecc648df08582c43118fe6c176",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "ebd49df612667779c9232e6642cbe38dd053beb6a3d14b5c4c941bc88c17e930",
+        "capacity": {
+          "external_available_bytes": 68403904512,
+          "guest_available_bytes": 52816326656,
+          "host_available_bytes": 48654237696,
+          "minimum_available_bytes": 48654237696,
+          "podman_backing_bytes": 59576426496
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "FDRE": 2051,
+          "IBUF": 1029,
+          "LUT2": 1025,
+          "LUT3": 3,
+          "LUT5": 4,
+          "LUT6": 1025,
+          "OBUF": 1027
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/rnb4khh2pq6k6mfp4yf040g9nvyqv68q-fpga-map-openxc7.drv",
+        "developer_attempt": "e5d1a4b587e342d48b3c5cbb001fbd89",
+        "developer_receipt_sha256": "ad347b2491477ee01279f028423a3f881665f043c5fd61dfe0199547ccad0776",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 5129,
+        "execution_attempt": "a19a6b255e934e5ba5e34c3c67587594",
+        "execution_receipt_sha256": "1a922dd60a749d3605b7cdc76b5dd27a38d39597eb03b5bb357c9120a9d66967",
+        "ff_primitives": 2051,
+        "highest_fanout": [
+          {
+            "bit": 2061,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 2059,
+            "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.bin_op_or_channel_storage_py_l49_c7_ec38.:672.read_pipe[4]"
+          },
+          {
+            "bit": 2062,
+            "driver": [
+              "$auto$ff.cc:337:slice$1712",
+              "Q",
+              0
+            ],
+            "fanout": 1032,
+            "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.mux_uint1_t_if_full_channel_storage_py_l58_c8_el60_ec20.:698.read_pipe[3]"
+          },
+          {
+            "bit": 2058,
+            "driver": [
+              "$auto$ff.cc:337:slice$1713",
+              "Q",
+              0
+            ],
+            "fanout": 1028,
+            "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.bin_op_eq_channel_storage_py_l33_c22_ec34.:544.read_pipe[4]"
+          }
+        ],
+        "input_receipt_sha256": "6aeb70bf290ca5975d60ba6920921e81a1c6a4328edd34a9444025b5488e6a6c",
+        "lut_primitives": 2057,
+        "map_log_sha256": "73a4e071ffd1465fdccfc0fa6adbbecaddd28885206b4c0129ed6c30704e72d5",
+        "map_manifest_sha256": "74654a0ff4e7b0eb5e242ad387d4c3fabdd0de4e909c4ba0678ef486c0480fa3",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "328e9ba2477e1bbcdab35e86f7d379807bcdb7dc18ad2f5de2ea49ac0c41702b",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1712",
+              "clock": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.clk",
+              "index": 0,
+              "maximum": 6,
+              "port": "D",
+              "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.mux_uint1_t_if_full_channel_storage_py_l53_c4_el64_ec24.:698.read_pipe[3]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 4,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1712",
+              "clock": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.clk",
+              "index": 0,
+              "maximum": 2,
+              "port": "D",
+              "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.mux_uint1_t_if_full_channel_storage_py_l53_c4_el64_ec24.:698.read_pipe[3]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 3,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1712",
+              "clock": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.clk",
+              "index": 0,
+              "maximum": 2059,
+              "port": "D",
+              "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.mux_uint1_t_if_full_channel_storage_py_l53_c4_el64_ec24.:698.read_pipe[3]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 2059,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$1715",
+              "clock": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.clk",
+              "index": 0,
+              "maximum": 23.007728,
+              "port": "CE",
+              "signal": "boundary_0clk_980026d6.queue_channel_request_py_l20_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_bank1_channel_storage_py_h4504769c09bb.:650.read_pipe[1024]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 15.005625,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/request/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/request/_inputs.nix": "831ce19a93a1622dd06054a81135142cfb8e1a09ca9ebe7e7dd2df259337f928",
+          "nix/machines/anana-channels/request/default.nix": "5d84f3b387dbe0a53d776f7e7fda1b16fee99774241439aff3434aa9f2c4b684",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_request.py": "6c68398e7040890aad7e0b39c0540ef45e0137d37ec1e9d51751ae37ba8b11a7",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channel_storage.py": "c6bd8dc8230ec731fdf493398f43fd0eac8cb4c264c7d9802c0ae6abe7f5ab54",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/j64d1b9s6jycrhlc1g5knn82z9gippsk-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/b2vk769vidp3dhz9qffka8w7vz3n7d2k-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "0d1cff64ed945d9f2fa46b071b9a56cab833e0d528925277401d05463a011437",
+          "storePath": "/nix/store/34r0mjsq6dfsab381q95g3vcwbi3gxvf-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 15405024,
+        "verified_nar_hash": "sha256-PdpD+dRjKjSUyu9PnIFtEBLYu5NOClucK/ybw1BLBF8="
+      },
+      "before": {
+        "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+        "analysis_sha256": "a72ed57cdca8392de222cf431cd4f3244acbc17572f0b4252223efea199da8d7",
+        "bram18_equivalent": 0,
+        "build_log_sha256": "00d65347381fb439ddaeda77eb96a91e6844bc2779d4ba253ec9018f8cf0be99",
+        "capacity": {
+          "external_available_bytes": 68441366528,
+          "guest_available_bytes": 52915707904,
+          "host_available_bytes": 48978243584,
+          "minimum_available_bytes": 48978243584,
+          "podman_backing_bytes": 59538976768
+        },
+        "cell_types": {
+          "BUFG": 1,
+          "FDRE": 2050,
+          "IBUF": 1029,
+          "LUT2": 1027,
+          "LUT3": 1025,
+          "LUT4": 1,
+          "LUT5": 1,
+          "LUT6": 1028,
+          "OBUF": 1027
+        },
+        "clocks": {
+          "clocks": {
+            "clk_100p0": 100.0
+          },
+          "unit": "MHz"
+        },
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "derivation": "/nix/store/02amzl9ns8n21f5hq6ylcycpkxafaa1l-fpga-map-openxc7.drv",
+        "developer_attempt": "8e8e344d9dc54f4cae49014d0539c91b",
+        "developer_receipt_sha256": "fa18e2ed21d4399e36dd6ad952a478ee1d7a904fe4d86d32bbe4e5b11b6ab681",
+        "device": "xc7a35tcpg236-1",
+        "dsp_primitives": 0,
+        "endpoint_count": 4104,
+        "execution_attempt": "c455b556b07349b181e2eafa26824f79",
+        "execution_receipt_sha256": "b7c4e588e7043f895a375b56e2e4e40b8e52473726d37f6cc91e6ebed48041fb",
+        "ff_primitives": 2050,
+        "highest_fanout": [
+          {
+            "bit": 2061,
+            "driver": [
+              "$iopadmap$top.fenced_reset",
+              "O",
+              0
+            ],
+            "fanout": 3083,
+            "signal": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_uint2_t_if_count_channels_py_l103_c4_el119_ec25.:1180.read_pipe[2]"
+          },
+          {
+            "bit": 2060,
+            "driver": [
+              "$abc$98484$lut$aiger98483$5136",
+              "O",
+              0
+            ],
+            "fanout": 1028,
+            "signal": "$techmap100000$abc$98484$lut\\boundary_0clk_31deb287.module_to_global[output_data][32].A[2]"
+          },
+          {
+            "bit": 2066,
+            "driver": [
+              "$abc$98484$lut$aiger98483$5169",
+              "O",
+              0
+            ],
+            "fanout": 1024,
+            "signal": "$techmap100006$abc$98484$lut\\boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_hcff46ecf3ec8[201].A[4]"
+          }
+        ],
+        "input_receipt_sha256": "55f0d8be3d3abba36a0cf8687125e5300feac7ac33e73e1b23ac98a44f772c39",
+        "lut_primitives": 3082,
+        "map_log_sha256": "f35ecb0d9da2a1bb52ed5dd4c8ed4876086c6cf6a231d3044b580f7d47827abd",
+        "map_manifest_sha256": "32ca850c21fa8e265095f35589514d77dbe48c8c4592fe8042adfe435bc778be",
+        "map_options": {
+          "buffer_parity": false,
+          "padding_count": null,
+          "padding_marked_names": [],
+          "padding_names": [],
+          "transforms": []
+        },
+        "memory_lut_primitives": 0,
+        "netlist_sha256": "a2dd03c6a4b98253cb508664c15a140b1977d01557676b0d221174f4106b0978",
+        "rankings": {
+          "cone_cells": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.clk",
+              "index": 0,
+              "maximum": 8,
+              "port": "D",
+              "signal": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[reserved][173]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 4,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "depth": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.clk",
+              "index": 0,
+              "maximum": 3,
+              "port": "D",
+              "signal": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[reserved][173]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 3,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "max_fanout": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.clk",
+              "index": 0,
+              "maximum": 3083,
+              "port": "D",
+              "signal": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[reserved][173]"
+            },
+            {
+              "cell": "idle",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 3083,
+              "port": "OUTPUT",
+              "signal": "idle"
+            }
+          ],
+          "path_pressure": [
+            {
+              "cell": "$auto$ff.cc:337:slice$10000",
+              "clock": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.clk",
+              "index": 0,
+              "maximum": 24.590119,
+              "port": "D",
+              "signal": "boundary_0clk_31deb287.queue_channel_request_py_l19_c10_ec57.mux_request_t_from_anana_i_channels_version_uint8_t_transaction_uint8_t_opcode_uint8_t_selector_uint8_t_destination_uint64_t_endpoint_incarnation_uint32_t_domain_uint64_t_name_length_ha76b99eb1152_if_front_channels_py_l103_c4_el119_ec25.return_output[reserved][173]"
+            },
+            {
+              "cell": "input_ready",
+              "clock": "external-output",
+              "index": 0,
+              "maximum": 16.175082,
+              "port": "OUTPUT",
+              "signal": "input_ready"
+            }
+          ]
+        },
+        "recipe": "nix/machines/anana-channels/request/default.nix",
+        "source_sha256": {
+          "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+          "nix/machines/anana-channels/request/_inputs.nix": "5dd7e5ef0e610fbf01779a1da26c18360667829d6ccfa77f52e021ca3964a6f9",
+          "nix/machines/anana-channels/request/default.nix": "5d84f3b387dbe0a53d776f7e7fda1b16fee99774241439aff3434aa9f2c4b684",
+          "nix/packages/openxc7-target.nix": "b5823dabbffb06b19ddd1abbfdc52a21e5539e32508073e958da5177853f4d05",
+          "projects/anana-i/analysis/channel_request.py": "61e87eb3767e49565e852a0b4e83502f6df849c455a0410ac1859355682f0072",
+          "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+          "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+          "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+          "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+        },
+        "source_store": "/nix/store/wqzv4vffgmrs4a4vp7c8y2xxdzhx9ih4-source",
+        "srl_primitives": 0,
+        "store_output": "/nix/store/y8l682jy585jnmmy9f73q16l2s6m1z3k-fpga-map-openxc7",
+        "tools": {
+          "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+          "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+          "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+          "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+          "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+          "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+        },
+        "undriven_bits": 0,
+        "upstream": {
+          "manifestSha256": "0439b0d17bc1005b8efb9cd9ab44d9da1b2755f7d6831fe242761ccc3a3db8b7",
+          "storePath": "/nix/store/4lzr23553cwfijr5mwk2vsihi30azsbh-fpga-elaborate-explicit-registers"
+        },
+        "verified_nar_bytes": 16776136,
+        "verified_nar_hash": "sha256-PoUqaFtB8poPglr2nQr7dAvgnAxXfHfI175lA2+IYuI="
+      }
+    }
+  },
+  "cuts_overlap": true,
+  "failed_attempts": {
+    "initial_candidate": {
+      "build_log_sha256": "232c95c32e0cd39a098b6b9ecb507ea09511d3c6c9e0308ef90747e6d22d8470",
+      "derivation": "/nix/store/b9bvq63x0488s79ik6wspkgv5a34m8m0-fpga-map-openxc7.drv",
+      "error": "GHDL VHDL identifier started with underscore; corrected byte_beat_t; cleanup verified absent",
+      "execution_attempt": "9e46cde5736d459c97b88c3c557dd09f",
+      "receipt_sha256": "72cb1c5f9a4adcf815f316617d850396826e1084b6d887e85d21ffd4ff337967"
+    },
+    "marker_reconciliation_receipt_sha256": "8e7e98ffb0c70267a5fb40f0ce59ae8d99692bd65efa55d280fe99b0922d529b",
+    "pre_admission_marker_log_sha256": "76bb64176c3a8685ede2d9ddf2e824c41e70bcb32f086b07d94f5226827df8f3",
+    "preflight_missing_venv_log_sha256": "3ceef325ecf8eae564e80ba1ef6c745b860b8c510bdf844ef0f207eb7304db04",
+    "seeded_replay_before_relative_paths_log_sha256": "90bf86dfa0389638092e72cf23b1f6eec9e31a7448d5344d6c624c47e97266c0"
+  },
+  "qualification": "mapped virtual-I/O logical cuts, not routed STA or physical qualification",
+  "schema": 1
+}

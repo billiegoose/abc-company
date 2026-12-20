@@ -105,7 +105,7 @@
     "projects/anana-i/tests/channel_regression.py": "7ac931be0984249527bb437648d8abfee3d9969b8ad9ef265df5fe6ec3c1b41a",
     "projects/anana-i/tests/channel_vectors.py": "f1cc1437a0e1a767db64373e04fcf9772572109ab4fec82635c27cd35b1962a4",
     "projects/anana-i/tests/fixtures/channel_boundary.py": "b797a8afccb6453249176315d7cbe0c34f2b5fb92d8abf53e68a67cfc87da8e6",
-    "projects/anana-i/tests/test_channels.py": "4978d7d6f52b83684c318cf3635caa568659edf5cd09eafe6fb60e7c9423bf3b",
+    "projects/anana-i/tests/test_channels.py": "d26144c154edd3ded1c18ad0c0e5a32c975ee87a63095f1ab9c71a9ac2c85219",
     "test": "9395277f08cbe5cfafd2c2b5348d7782ed72f9d33509a167989fb42cf0536225",
     "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
     "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e",
@@ -121,5 +121,5 @@
     "toolchains/fpgatool/toolchain/patches/pypeline-sim-factory-annotations.patch": "f3e774b4e4926cca10e0478e93eaaa9328f653d47abd2a61c7ff943a77204d68"
   },
   "stimulus_sha256": "cb638f3e37283e25d7711927aaff7bcabd4e2327a11394e4c878c5202eb99701",
-  "synthesized_sha256": "e41bca29721a65dbb0f4e05df08eb4c07fd2bb6a2321e7940691b3c696348c1d"
+  "synthesized_sha256": "e9641cefa9e93d86b1c7bff5b5522e35cfbfc1cab8e5b2b0817d434ffdcd74b7"
 }
