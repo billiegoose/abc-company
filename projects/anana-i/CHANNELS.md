@@ -15,6 +15,23 @@ router/controller responsibilities. Transport preserves malformed bits so that
 validation can reject them explicitly. Event support remains disabled in the
 initial service profile; testing an event buffer does not enable subscriptions.
 
+## Refined channel storage (#135)
+
+For new boundaries, import `make_elastic_buffer` and `make_framed_stream` from
+`anana_i.channel_storage`. Continue importing ABI record types and
+`framed_stream_t` from `anana_i.channels`. The original factory implementations
+in that module are retained as the #119 reproducible baseline; no deployed
+fabric caller used them. The refined factories preserve the exact public
+ready/valid latency, capacities, cancellation, physical fenced-reset clearing,
+and pre-edge semantics described below. Two ping-pong banks replace the
+front/back copy, and a committed framer retains the transaction tag once while
+buffering two 9-bit byte/final entries. Both implementations are exercised by
+the independent full-width scoreboard. See the [mapped ownership, area,
+latency and integration record](../../nix/machines/anana-channels/README.md)
+for exact before/after evidence and the limits of the virtual cuts. Existing
+fabric-owned dispatch, response and payload records should not acquire
+redundant full-width queues merely to use these primitives.
+
 ## Elastic boundary
 
 Create a separate `make_elastic_buffer(type)` instance at each hardware call site.
