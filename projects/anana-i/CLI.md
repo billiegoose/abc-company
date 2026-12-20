@@ -160,3 +160,45 @@ unconfirmed USB cleanup. No real USB, flash, camera or board operation occurs.
   replace the expected hash. The host implementation is ready for review,
   but the acceptance gate remains blocked. No physical qualification or
   hardware operation was performed.
+
+### Qualification closure (2026-12-20)
+
+The earlier blocker above is resolved by merged predecessor #133
+(`64f17751`, implementation `5d3d6f7c`; see [JTAG.md](JTAG.md) for the
+controlled diagnosis). The mismatch was the iteration order of a set of
+shared global wire readers in PipelineC's VHDL emitter. The patched native
+runtime sorts those readers; the original canonical RTL aggregate is
+unchanged. No expected comparison was relaxed or bypassed.
+
+After merging local main into the #126 branch, the complete qualification
+was repeated on the clean combined commit
+`463a8f97fd6058305255733017f540c68f627d36`.
+
+| Gate | Result | Time |
+| --- | --- | --- |
+| Focused host suite including `test_dev_environment` | 91 passed | 51.318 s |
+| `./test lab-broker` | 77 passed | 51.2 s |
+| Pinned setup | PASS | 0.3 s |
+| Pinned ANANA I registry | 13 passed | 1.2 s |
+| Pinned ANANA I ABI v2 | 21 passed | 0.4 s |
+| Pinned ANANA I core / prior gates | 41 passed | 5417.3 s |
+| Pinned resident JTAG (including reproducibility) | 8 passed | 2180.9 s |
+
+The focused host command is the same suite listed above plus
+`test_dev_environment`; `./test anana-i` completed with exit 0, with all
+83 tests passing. All 65 JTAG source identities match. Independent actual
+fabric GHDL verification returned 38 replies; the integrated raw manifest
+contains 472 files, and the exact aggregate is
+`cbcc23d00a921dde64140c764b489598b503ab3890e963683ee4496ac3b8d585`.
+The exact scan-trace digest is
+`6f4538302c79e6d17652deb2a5115e3c83a6ba3f1a459beb25cb18071793320e`.
+The alternate-seed integrated reproducibility test, standalone scan/CDC and
+synthesis, and 186-file minimal elaboration with zero BSCANE2 instances all
+passed. The complete pinned suite log SHA-256 is
+`810284e5d85f8910e27f8d7cb3fb94ef8bbba1a069fe63c61d28257081a907d3`.
+
+The regression used the maintained guarded runner with the existing storage
+reserve; available host space went from 51,855,240 KiB before the run to
+51,933,220 KiB afterward. No physical hardware operation was performed. All
+#126 acceptance gates are now satisfied in software; final physical board
+qualification remains a separate, explicitly authorized downstream task.
