@@ -147,7 +147,9 @@ class Harness:
         raise AssertionError('admission watchdog')
 
     def finish(self,port,status,data=b'',stall=False):
-        for i in range(35000):
+        # The largest fixture is 132 hash blocks (8448 bytes). Keep the
+        # prior service/stall allowance and charge the extra bounded hash clocks.
+        for i in range(35000 + 132 * (728 - 84)):
             if self.replies[port]:
                 got=self.replies[port].pop(0); assert got==(status,data), (got[0],len(got[1]),status,len(data),got[1][:100],data[:100]); return
             ready=[1,1]
@@ -378,7 +380,12 @@ class FilesystemHDLTests(unittest.TestCase):
             try: transcript,_=process.communicate(timeout=7100)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid,signal.SIGKILL);process.communicate();self.fail('filesystem regression watchdog')
-        print(transcript[-16000:],flush=True)
+        if '--record' in args:
+            # Same stream as unittest bookkeeping, avoiding interleaved JSON.
+            for line in transcript.splitlines():
+                if line.startswith('FILESYSTEM_EVIDENCE '): print(line,file=sys.stderr,flush=True)
+        print('\n'.join(line for line in transcript.splitlines()
+                        if not line.startswith('FILESYSTEM_EVIDENCE '))[-16000:],flush=True)
         self.assertEqual(process.returncode,0,transcript[-16000:])
 
     def elaborate(self): self.worker('--elaborate')

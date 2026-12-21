@@ -42,7 +42,7 @@ def main():
             compiler_sha256={name:sha(Path(sys.modules[name].__file__)) for name in ('pypeline','PY_TO_LOGIC','C_TO_LOGIC','AUTO_PIPELINE','SYN')},ghdl=run(folder,['ghdl','--version']).splitlines()[0])
         dest=HERE/'inspection-validation.json'
         if '--record' in sys.argv:
-            dest.write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')
+            print('INSPECTION_EVIDENCE '+json.dumps(manifest,sort_keys=True),file=sys.stderr,flush=True)
         else:
             assert manifest==json.loads(dest.read_text()), 'inspection evidence mismatch'
         print('INSPECTION HDL PASS',cycles,manifest['native_sha256'],flush=True)
