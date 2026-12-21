@@ -11,5 +11,6 @@
   "projects/anana-i/anana_i/error_codes.py"
   "projects/anana-i/anana_i/journal.py"
   "projects/anana-i/anana_i/journal_record.py"
+  "projects/anana-i/anana_i/journal_storage.py"
   "projects/anana-i/tests/fixtures/journal_boundary.py"
 ]
