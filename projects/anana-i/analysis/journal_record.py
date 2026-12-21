@@ -21,8 +21,9 @@ intersects: Output[uint1_t]
 
 @MAIN(100.0)
 def boundary():
-    advanced = validate_byte(validation, byte_value, position, raw[447:440])
+    r: uint512_t = raw
+    advanced = validate_byte(validation, byte_value, position, r[447:440])
     valid = valid_record(raw, validation)
-    protected_result = protected_name(raw[439:184])
+    protected_result = protected_name(r[439:184])
     normalized = padded_name(query_name, query_length)
     intersects = overlap(raw, outer)
