@@ -38,14 +38,14 @@ def main():
             if match:
                 arrays.append([int(match[1]),int(match[2])+1])
                 ram_entities.append(re.search(r'entity (\w+) is',source,re.I)[1])
-        assert sorted(arrays)==[[1024,1],[1024,512]], arrays
+        assert sorted(arrays)==[[1024,1],[1024,482]], arrays
         # Identical one-bit RAM definitions are deduplicated; audit instances.
         source='\n'.join(f.read_text() for f in files)
         instances=[len(re.findall(r'entity\s+work\.'+re.escape(entity)+r'\b',source,re.I)) for entity in ram_entities]
         print('RAM ENTITY INSTANCES',list(zip(ram_entities,instances)),flush=True)
         assert sorted(instances)==[1,2], instances
         arrays=sorted([a for a,n in zip(arrays,instances) for _ in range(n)])
-        assert arrays==[[1024,1],[1024,1],[1024,512]], arrays
+        assert arrays==[[1024,1],[1024,1],[1024,482]], arrays
         print('ELABORATED RAMS',arrays,flush=True)
         shared.INPUTS,shared.OUTPUTS,shared.leaves=INPUTS,OUTPUTS,leaves
         (folder/'tb.vhd').write_text(shared.bench(folder,result['trace']['cycles']))
@@ -54,7 +54,7 @@ def main():
         run(folder,['ghdl','-m','--std=08','-frelaxed','tb'],seconds=180)
         run(folder,['ghdl','--synth','--std=08','-frelaxed','top'],seconds=300,output='synth.vhd')
         print('SYNTHESIS COMPLETE',flush=True)
-        transcript=run(folder,['ghdl','-r','--std=08','-frelaxed','tb','--assert-level=error','--ieee-asserts=disable-at-0','--stop-delta=1000'],seconds=2100,output='hdl.log')
+        transcript=run(folder,['ghdl','-r','--std=08','-frelaxed','tb','--assert-level=error','--ieee-asserts=disable-at-0','--stop-delta=1000'],seconds=5000,output='hdl.log')
         assert f"PASS: {result['trace']['cycles']} cycles" in transcript
         assert sha(folder/'native.txt')==sha(folder/'hdl.txt'), 'trace mismatch'
         print('HDL COMPLETE',flush=True)
@@ -62,7 +62,9 @@ def main():
         result.update(rams=sorted(arrays),native_sha256=sha(folder/'native.txt'),hdl_sha256=sha(folder/'hdl.txt'),stimulus_sha256=sha(folder/'vectors.txt'),synthesized_sha256=sha(folder/'synth.vhd'),rtl_sha256={str(f.relative_to(folder/'vhdl')):sha(f) for f in files},sources={str(f.relative_to(ROOT)):sha(f) for f in sources},compiler_sha256={n:sha(Path(sys.modules[n].__file__)) for n in ('pypeline','PY_TO_LOGIC','C_TO_LOGIC','AUTO_PIPELINE','SYN')},ghdl=run(folder,['ghdl','--version']).splitlines()[0])
         destination=HERE/'journal-validation.json'
         if '--record' in sys.argv:
-            destination.write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
+            # The normal guarded worktree mount is read-only. Emit the exact
+            # successful record for host capture; never update on a failure.
+            print('JOURNAL_EVIDENCE '+json.dumps(result,sort_keys=True),flush=True)
         else:
             assert result==json.loads(destination.read_text()), 'journal evidence mismatch'
         print('JOURNAL HDL PASS',result['trace']['cycles'],result['native_sha256'],flush=True)

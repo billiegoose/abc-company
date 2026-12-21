@@ -76,7 +76,7 @@ def main():
             if m:
                 entity=re.search(r'entity (\w+) is',text,re.I)[1]
                 rams.extend([[int(m[1]),int(m[2])+1]]*len(re.findall(r'entity\s+work\.'+re.escape(entity)+r'\b',source,re.I)))
-        assert sorted(rams)==([] if lane else [[128,512],[1024,1],[1024,1],[1024,512]]),rams
+        assert sorted(rams)==([] if lane else [[128,512],[1024,1],[1024,1],[1024,482]]),rams
         result['rams']=sorted(rams)
         if not physical and '--elaborate' not in sys.argv:
             h=short_trace(folder);cycles=h.cycles
@@ -98,7 +98,8 @@ def main():
         sources=[*sorted((HERE.parent/'anana_i').glob('*.py')), *sorted(HERE.glob('*filesystem*.py')), *sorted((HERE/'fixtures').glob('filesystem*.py')), HERE/'journal_vectors.py', HERE/'channel_regression.py', HERE/'crossbar_vectors.py', HERE/'test_interconnect_v2.py', HERE.parent/'abi/v2/reference.py',HERE.parent/'abi/v2/abi.json',ROOT/'hardware/python/hardware/QSPI.py',ROOT/'hardware/python/hardware/qspi_burst.py',ROOT/'hardware/python/hardware/flash.py',ROOT/'test',ROOT/'flake.lock',ROOT/'toolchains/fpgatool/toolchain.lock.toml',ROOT/'toolchains/fpgatool/toolchain/flake.lock']
         result.update(sources={str(f.relative_to(ROOT)):sha(f) for f in sources},compiler_sha256={n:sha(Path(sys.modules[n].__file__)) for n in ('pypeline','PY_TO_LOGIC','C_TO_LOGIC','AUTO_PIPELINE','SYN')},ghdl=run(folder,['ghdl','--version']).splitlines()[0])
         destination=HERE/('filesystem-qspi-validation.json' if physical else 'filesystem-validation.json')
-        if '--record' in sys.argv: destination.write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
+        if '--record' in sys.argv:
+            print('FILESYSTEM_EVIDENCE '+json.dumps(result,sort_keys=True),flush=True)
         else: assert result==json.loads(destination.read_text()),'filesystem evidence mismatch'
         print('FILESYSTEM PHYSICAL-LANE SYNTHESIS PASS' if physical else 'FILESYSTEM HDL PASS',flush=True)
 

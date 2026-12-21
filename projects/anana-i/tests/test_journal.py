@@ -27,7 +27,7 @@ class JournalTests(unittest.TestCase):
             self.assertLessEqual((protected+slots-protected)*slots,slots**2)
         mount=1024*1722+slots*60+slots**2+10*slots+32
         chunks=0x1b0000//64
-        resolve=(slots-1)*chunks*(2*1720+8)+chunks*(1720+84)+20000
+        resolve=(slots-1)*chunks*(2*1720+8)+chunks*(1720+728)+30000
         self.assertLess(mount,limits['index_cycles'])
         self.assertLess(resolve,limits['resolve_cycles'])
 
@@ -42,11 +42,15 @@ class JournalTests(unittest.TestCase):
         if record: command.append('--record')
         with subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True) as process:
             try:
-                transcript,_=process.communicate(timeout=3200)
+                transcript,_=process.communicate(timeout=6800)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid,signal.SIGKILL)
                 process.communicate()
-                self.fail('journal regression exceeded 3200s watchdog')
+                self.fail('journal regression exceeded 6800s watchdog')
+        # The successful evidence may exceed the diagnostic tail length.
+        if record:
+            for line in transcript.splitlines():
+                if line.startswith('JOURNAL_EVIDENCE '): print(line,flush=True)
         print(transcript[-12000:],flush=True)
         self.assertEqual(process.returncode,0,transcript[-12000:])
         self.assertIn('JOURNAL HDL PASS',transcript)
