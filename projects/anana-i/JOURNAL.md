@@ -65,11 +65,20 @@ unfenced restart is provided. Neither digest nor address conveys authority.
 
 ## Storage and cycle bounds
 
-Compact raw index: 1024 × 512 bits = 65,536 bytes, including four unused addresses.
-Two separate synchronous 1024 × 1 classification RAMs = 256 bytes total. No
-full-blob RAM, cache eviction or dynamic allocation. Fixed working registers
-hold the incoming row, current outer row, last selection, compare/hash block,
-BLAKE2s state, counters and one offered row. Each extent uses widened 32-bit
+Compact validated index: 1024 × 482 bits = 61,696 bytes, including four unused
+addresses. Commit byte 63 is zero, reserved bytes 56–57 are FF, and status byte
+62 has six invariant high bits after validation. Store bits 0–447, 464–495,
+and 496–497; reconstruct all 512 original bits on every read, including CRC,
+raw UTF-8/padding and exact FF/FD/FE status. Never pack before validation or
+reinterpret a malformed record. Two separate synchronous 1024 × 1
+classification RAMs = 256 bytes total. No full-blob RAM, cache eviction or
+dynamic allocation. One scratch block owns the validated mount row through
+the following registered write edge, then owns alias comparison or the hash
+message in disjoint phases. The serial validator keeps its shift register;
+latest selection and the held row are one register with disjoint ownership.
+The outer record supplies only digest/extent comparisons, with unused bits
+pruned in the mapped implementation. BLAKE2s state, counters and bounded
+private result registers are fixed size. Each extent uses widened 32-bit
 addition before comparison against either allowed legacy/new data partition;
 all later blob requests stay within a validated extent. A zero-length extent
 still starts strictly inside one partition. The full header occupies four
@@ -90,11 +99,19 @@ the revised conservative mount bound is
 offered row or terminal keeps metadata query well within 4M clocks. No flash
 blob is read for metadata.
 
-Resolve is two bounded index scans, then at most 1019 pairwise comparisons at
-`ceil(0x1b0000/64)` chunks each, and one canonical hash pass (80 G steps per
-chunk). 1720 clocks per lane transfer, plus at most 8 control clocks per compare
-pair and 84 clocks per hash block give a conservative full-volume upper bound
-under 100 billion cycles, below the ABI 160 billion cycle limit. The minimum
+Resolve is two bounded index scans (plus CURRENT's latest-selection scan),
+then at most 1019 pairwise comparisons at `ceil(0x1b0000/64)` chunks each,
+and one canonical hash pass (80 G operations per chunk). The compressor
+selects indices, selects words, performs six registered single-add steps
+with XOR/rotation, and writes back to four groups of four words: nine clocks
+per G. Initialization accepts a stable block/chaining value, the done offer
+is 721 clocks after start, and the registered feedback/final check each
+consume a separate edge. Budget 728 clocks per hash block for all control
+and compression overhead. 1720 clocks per lane transfer, at most eight
+control clocks per compare pair and at most 30,000 scan/fixed-control clocks
+give the conservative full-volume upper bound
+`1019 × 27648 × (2 × 1720 + 8) + 27648 × (1720 + 728) + 30000`
+= 97,209,292,080 clocks (below 100 billion and the 160 billion ABI limit). The minimum
 short-burst overhead is covered by charging every candidate the maximum extent;
 no claim that tiny bursts amortize to 80 clocks/byte. No cached-read shortcut is
 implemented. Cancellation needs at most a single outstanding read/row drain,
@@ -113,7 +130,7 @@ the last physical slot, retained/deleted/latest/unnamed records, exact UTF-8 and
 strict malformed fixtures, pagination, block/row/terminal stalls, cancellation
 and flash failure. All flash commands are independently checked for index order
 or containment in one permitted partition. The canonical boundary has dynamic
-inputs, both classification RAM instances, one raw RAM and no physical pins.
+inputs, both classification RAM instances, one compact index RAM and no physical pins.
 Exact HDL evidence is recorded by the bounded pinned regression; this is not
 mapped resource, timing, physical qualification or a #124 service claim.
 
@@ -164,3 +181,33 @@ the current checked-in manifest for the revised implementation.
 - Revised mount bound 2,875,160 cycles and at most 1,040,400 comparisons; the
   independent schedule ceiling and evidence source checks pass. The bound
   does not weaken nontransitive extent exclusion or digest-alias propagation.
+
+### #139 private-engine refinement (2026-12-21)
+
+The private `make_journal()` signature, phase-independent flash and row
+handshakes, private extent result and caller-owned authorization contract
+are unchanged. `make_journal_control()` owns mount/query/index scheduling;
+`make_index()` owns synchronous tagged RAM access; `make_compressor()` uses
+only immutable private block/count/chaining inputs. The registered compressor
+return must be consumed only for its active command. Cancellation clears the
+private computation without withdrawing a stalled flash or row offer and
+without allowing a stale compressor result into the next invocation. Old
+combinational `compress_step` is retained for the baseline diagnostic only.
+
+The full-capacity actual map and independently checked native/HDL evidence are
+in [the #139 characterization](../../nix/machines/anana-journal/README.md)
+and [journal-validation.json](tests/journal-validation.json). Private gate
+results: 190,085 native cycles (24 mounts, 71 queries); 27,993 exact HDL cycles
+(19 mounts, 47 queries), including mid-compression cancellation/reuse;
+maximum-latency 1720-cycle flash response exercised in the native-only stress
+suite; 296 emitted files, exact trace SHA-256
+`823b22435af551677d7e48e5ec5dc4d562b4c1f2640c1921104984369b463474`.
+The record was independently replayed against exact sources and artifact
+identities. The 42-case pinned private/native predecessor suite passed.
+
+Transport architecture changed in #142; this is not a migration of ABI v2.
+The superseded public v2 filesystem composition's emitted-HDL simulation
+failed on guest OOM; its old exact record is historical and is not claimed to
+qualify the refined engine in that composition. #140 owns new RPC filesystem
+integration and #127 owns real implementation and clock/CDC closure. No new
+board target, QSPI write surface or camera/physical operation was introduced.

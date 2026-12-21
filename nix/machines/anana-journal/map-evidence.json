@@ -5,9 +5,38 @@
   "behavior": {
     "exact_replay_log_sha256": "b8bec08c9140782633a5860d42898cfefd9ec7e2e128854c75e06d9538e78fcd",
     "inspection_record_log_sha256": "3b5df42c8a5dc14177f78e9cb66855047c8f4dd0521090f2dc9c010305282729",
+    "inspection_replay_and_qspi_synthesis_log_sha256": "4cc26f704f82255574328e2d01f22493e691b6e7e678a3dccf2b8ce15efb567f",
     "inspection_validation_sha256": "0644ae0d035c9d33742e4c5acaa5c286b087beb66c98c64972f21206dd30f201",
+    "journal_hdl_cycles": 27993,
+    "journal_hdl_replay_passed": true,
+    "journal_native_cycles": 190085,
     "journal_record_log_sha256": "200981de5752d0509711f9c9833437c80618e3cd7ce9a03d29558015d20f6a75",
-    "journal_validation_sha256": "b03d355f8d5eb714d64e68c7cff3d1baa18c287b72d0604bcbd8529189eaf765"
+    "journal_validation_sha256": "b03d355f8d5eb714d64e68c7cff3d1baa18c287b72d0604bcbd8529189eaf765",
+    "old_v2_filesystem": {
+      "container": "371ee8531493a0090d5fef8546287396fb4aceaa3837f473c7e905eb43fd2c94",
+      "container_verified_absent": true,
+      "elaborated_files": 477,
+      "elapsed_seconds": 474.711,
+      "guest_available_kib_after": 49002812,
+      "guest_swap_bytes": 0,
+      "guest_total_ram_bytes": 10414395392,
+      "hdl_exit": -9,
+      "host_available_kib_after": 44286140,
+      "killed_anon_rss_kib": 6677724,
+      "killed_total_vm_kib": 7524688,
+      "legacy_manifest_unchanged": true,
+      "log_sha256": "db2bfea7c6deaa6a857cb47399069463bf1a0e99c9cec121f2db3130e0f7d719",
+      "native_cycles": 7573,
+      "next_owner": "#140 RPC filesystem integration, #141/#127 resident JTAG and route",
+      "oom_cleanup_log_sha256": "9562bec603722597bd505cdfcc029ab1a3cdbde29c7d099c53225d00cc84d087",
+      "status": "blocked, downstream composition invalid at new source identity",
+      "synthesis": "passed"
+    },
+    "pinned_replay_elapsed_seconds": 1981.159,
+    "pinned_replay_tests": 42,
+    "qspi_synthesis_exact_replay_log_sha256": "f76a777f33f228bd561d22fa57f68b2d24d0d297fb1ff26df9833850f1c947da",
+    "qspi_synthesis_exact_replay_passed": true,
+    "qspi_synthesis_validation_sha256": "4e00277d772efe8411cbb480b84d91f8f71a2e2f5a66581f838d5e81c33d73ec"
   },
   "cuts": {
     "control-after": {
