@@ -125,9 +125,10 @@ class lanes_t(NamedTuple):
 @hw_func
 def lanes(step: uint3_t) -> lanes_t:
     i: uint2_t = uint2_t(step)
+    selected = lanes_t(a=i, b=i, c=i, d=i)
     if step[2:2]:
-        return lanes_t(a=i, b=i+1, c=i+2, d=i+3)
-    return lanes_t(a=i, b=i, c=i, d=i)
+        selected = lanes_t(a=i, b=uint2_t(i+1), c=uint2_t(i+2), d=uint2_t(i+3))
+    return selected
 
 
 @hw_func
