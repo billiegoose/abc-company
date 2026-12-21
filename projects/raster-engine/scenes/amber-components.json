@@ -616,7 +616,7 @@
     {
       "id": 104,
       "x": 20,
-      "y": 525,
+      "y": 454,
       "w": 620,
       "h": 203,
       "radius": 18,
@@ -626,7 +626,7 @@
     {
       "id": 105,
       "x": 21,
-      "y": 526,
+      "y": 455,
       "w": 618,
       "h": 200,
       "radius": 17,
@@ -636,7 +636,7 @@
     {
       "id": 107,
       "x": 38,
-      "y": 583,
+      "y": 512,
       "w": 584,
       "h": 1,
       "radius": 0,
@@ -646,7 +646,7 @@
     {
       "id": 108,
       "x": 41,
-      "y": 615,
+      "y": 544,
       "w": 180,
       "h": 40,
       "radius": [
@@ -661,7 +661,7 @@
     {
       "id": 110,
       "x": 224,
-      "y": 615,
+      "y": 544,
       "w": 180,
       "h": 40,
       "radius": [
@@ -676,7 +676,7 @@
     {
       "id": 111,
       "x": 225,
-      "y": 617,
+      "y": 546,
       "w": 176,
       "h": 36,
       "radius": [
@@ -691,7 +691,7 @@
     {
       "id": 113,
       "x": 407,
-      "y": 615,
+      "y": 544,
       "w": 180,
       "h": 40,
       "radius": [
@@ -706,7 +706,7 @@
     {
       "id": 114,
       "x": 409,
-      "y": 617,
+      "y": 546,
       "w": 176,
       "h": 36,
       "radius": [
@@ -811,7 +811,7 @@
     {
       "id": 130,
       "x": 38,
-      "y": 653,
+      "y": 582,
       "w": 552,
       "h": 49,
       "radius": 5,
@@ -907,6 +907,114 @@
       "radius": 4,
       "layerId": "layer-6",
       "parentId": "folder-49"
+    },
+    {
+      "id": 174,
+      "x": 597,
+      "y": 746,
+      "w": 26,
+      "h": 200,
+      "radius": [
+        5,
+        13
+      ],
+      "layerId": "layer-3",
+      "parentId": "folder-53"
+    },
+    {
+      "id": 175,
+      "x": 599,
+      "y": 748,
+      "w": 22,
+      "h": 196,
+      "radius": [
+        3,
+        11
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-53"
+    },
+    {
+      "id": 176,
+      "x": 602,
+      "y": 751,
+      "w": 16,
+      "h": 100,
+      "radius": [
+        2,
+        8
+      ],
+      "layerId": "layer-8",
+      "parentId": "folder-53"
+    },
+    {
+      "id": 177,
+      "x": 22,
+      "y": 674,
+      "w": 620,
+      "h": 320,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-54"
+    },
+    {
+      "id": 178,
+      "x": 23,
+      "y": 675,
+      "w": 618,
+      "h": 318,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-54"
+    },
+    {
+      "id": 179,
+      "x": 40,
+      "y": 732,
+      "w": 584,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-3",
+      "parentId": "folder-54"
+    },
+    {
+      "id": 181,
+      "x": 39,
+      "y": 949,
+      "w": 550,
+      "h": 26,
+      "radius": [
+        5,
+        13
+      ],
+      "layerId": "layer-3",
+      "parentId": "folder-55"
+    },
+    {
+      "id": 182,
+      "x": 41,
+      "y": 951,
+      "w": 546,
+      "h": 22,
+      "radius": [
+        3,
+        11
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-55"
+    },
+    {
+      "id": 183,
+      "x": 44,
+      "y": 954,
+      "w": 130,
+      "h": 16,
+      "radius": [
+        2,
+        8
+      ],
+      "layerId": "layer-8",
+      "parentId": "folder-55"
     }
   ],
   "texts": [
@@ -1223,7 +1331,7 @@
     {
       "id": 106,
       "x": 39,
-      "y": 537,
+      "y": 466,
       "w": 582,
       "h": 38,
       "buffer_ptr": 147456,
@@ -1233,7 +1341,7 @@
     {
       "id": 109,
       "x": 58,
-      "y": 620,
+      "y": 549,
       "w": 150,
       "h": 31,
       "buffer_ptr": 151552,
@@ -1243,7 +1351,7 @@
     {
       "id": 112,
       "x": 241,
-      "y": 620,
+      "y": 549,
       "w": 150,
       "h": 31,
       "buffer_ptr": 155648,
@@ -1253,7 +1361,7 @@
     {
       "id": 115,
       "x": 424,
-      "y": 620,
+      "y": 549,
       "w": 150,
       "h": 31,
       "buffer_ptr": 159744,
@@ -1409,6 +1517,16 @@
       "layerId": "layer-3",
       "buffer_ptr": 249856,
       "parentId": "folder-44"
+    },
+    {
+      "id": 180,
+      "x": 41,
+      "y": 686,
+      "w": 582,
+      "h": 38,
+      "buffer_ptr": 253952,
+      "layerId": "layer-6",
+      "parentId": "folder-54"
     }
   ],
   "textBuffers": {
@@ -1461,7 +1579,8 @@
     "233472": "├─▶ FONTS",
     "241664": "├─▶ TESTS",
     "245760": "└─ README.MD",
-    "249856": "08 ITEMS / 02 OPEN"
+    "249856": "08 ITEMS / 02 OPEN",
+    "253952": "SCROLLBARS"
   },
   "paletteEvents": [],
   "layers": [
@@ -1776,6 +1895,20 @@
       "id": "folder-52",
       "name": "README File",
       "parentId": "folder-45"
+    },
+    {
+      "id": "folder-53",
+      "name": "Vertical Scrollbar",
+      "parentId": "folder-54"
+    },
+    {
+      "id": "folder-54",
+      "name": "Scrollbars Panel"
+    },
+    {
+      "id": "folder-55",
+      "name": "Horizontal Scrollbar",
+      "parentId": "folder-54"
     }
   ],
   "precomputedCurves": {
@@ -1791,6 +1924,14 @@
         "radius": 2,
         "insets": [
           1,
+          0
+        ]
+      },
+      {
+        "radius": 3,
+        "insets": [
+          1,
+          0,
           0
         ]
       },

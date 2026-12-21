@@ -1,0 +1,377 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "shapes": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": 1030,
+      "w": 1920,
+      "h": 1,
+      "radius": 0,
+      "layerId": "layer-9",
+      "parentId": "folder-33"
+    },
+    {
+      "id": 135,
+      "x": 597,
+      "y": 75,
+      "w": 725,
+      "h": 904,
+      "radius": 18,
+      "layerId": "layer-1",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 136,
+      "x": 598,
+      "y": 76,
+      "w": 723,
+      "h": 902,
+      "radius": 17,
+      "layerId": "layer-2",
+      "parentId": "folder-44"
+    },
+    {
+      "id": 175,
+      "x": 6,
+      "y": 1038,
+      "w": 150,
+      "h": 36,
+      "radius": [
+        5,
+        15
+      ],
+      "layerId": "layer-9",
+      "parentId": "folder-33"
+    },
+    {
+      "id": 182,
+      "x": 1334,
+      "y": 75,
+      "w": 26,
+      "h": 904,
+      "radius": [
+        5,
+        13
+      ],
+      "layerId": "layer-3",
+      "parentId": "folder-1"
+    },
+    {
+      "id": 183,
+      "x": 1336,
+      "y": 77,
+      "w": 22,
+      "h": 900,
+      "radius": [
+        3,
+        11
+      ],
+      "layerId": "layer-7",
+      "parentId": "folder-1"
+    },
+    {
+      "id": 184,
+      "x": 1339,
+      "y": 80,
+      "w": 16,
+      "h": 100,
+      "radius": [
+        2,
+        8
+      ],
+      "layerId": "layer-8",
+      "parentId": "folder-1"
+    }
+  ],
+  "texts": [
+    {
+      "id": 5,
+      "x": 1789,
+      "y": 1041,
+      "w": 127,
+      "h": 32,
+      "layerId": "layer-9",
+      "buffer_ptr": 12288,
+      "parentId": "folder-33"
+    },
+    {
+      "id": 137,
+      "x": 878,
+      "y": 987,
+      "w": 319,
+      "h": 29,
+      "layerId": "layer-6",
+      "buffer_ptr": 188416,
+      "parentId": "folder-44"
+    },
+    {
+      "id": 160,
+      "x": 635,
+      "y": 103,
+      "w": 642,
+      "h": 820,
+      "layerId": "layer-6",
+      "buffer_ptr": 196608,
+      "parentId": "folder-45"
+    },
+    {
+      "id": 174,
+      "x": 24,
+      "y": 1043,
+      "w": 119,
+      "h": 29,
+      "layerId": "layer-10",
+      "buffer_ptr": 253952,
+      "parentId": "folder-33"
+    },
+    {
+      "id": 181,
+      "x": 879,
+      "y": 22,
+      "w": 319,
+      "h": 29,
+      "layerId": "layer-6",
+      "buffer_ptr": 262144,
+      "parentId": "folder-44"
+    }
+  ],
+  "textBuffers": {
+    "12288": "4:12 PM",
+    "188416": "SCENE.JSON",
+    "196608": "{\n  \"WIDTH\": 1920,\n  \"HEIGHT\": 1080,\n  \"SHAPES\": [\n    {\n      \"ID\": 1,\n      \"X\": 0,\n      \"Y\": 49,\n      \"W\": 1920,\n      \"H\": 1,\n      \"RADIUS\": 0,\n      \"LAYERID\": \"LAYER-1\",\n      \"PARENTID\": \"FOLDER-33\"\n    },\n    {\n      \"ID\": 2,\n      \"X\": 22,\n      \"Y\": 48,\n      \"W\": 120,\n      \"H\": 2,\n      \"RADIUS\": 0,\n      \"LAYERID\": \"LAYER-9\",\n      \"PARENTID\": \"FOLDER-33\"\n    },\n    {",
+    "253952": "SYSTEM",
+    "262144": "TEXT EDITOR"
+  },
+  "paletteEvents": [],
+  "layers": [
+    {
+      "id": "background",
+      "name": "BACKGROUND",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-1",
+      "name": "OUTLINES + CHROME",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-2",
+      "name": "PANEL INSETS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-3",
+      "name": "DIM SURFACES + LABELS",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-4",
+      "name": "RECESSED CONTROLS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-5",
+      "name": "DISABLED FOREGROUND",
+      "color": "#5b2400"
+    },
+    {
+      "id": "layer-6",
+      "name": "ACTIVE SURFACES + TEXT",
+      "color": "#dd5800"
+    },
+    {
+      "id": "layer-7",
+      "name": "INVERSE CUTOUTS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-8",
+      "name": "PRIMARY FOREGROUND",
+      "color": "#dd5800"
+    },
+    {
+      "id": "layer-9",
+      "name": "SYSTEM SURFACES",
+      "color": "#ff3400"
+    },
+    {
+      "id": "layer-10",
+      "name": "SYSTEM CUTOUTS",
+      "color": "#060200"
+    },
+    {
+      "id": "layer-11",
+      "name": "SYSTEM FOREGROUND",
+      "color": "#ff3400"
+    }
+  ],
+  "objectFolders": [
+    {
+      "id": "folder-33",
+      "name": "System Bar"
+    },
+    {
+      "id": "folder-44",
+      "name": "TEXT EDITOR"
+    },
+    {
+      "id": "folder-45",
+      "name": "File contents",
+      "parentId": "folder-44"
+    },
+    {
+      "id": "folder-1",
+      "name": "Vertical Scrollbar",
+      "parentId": "folder-45"
+    },
+    {
+      "id": "folder-2",
+      "name": "Button",
+      "parentId": "folder-44"
+    }
+  ],
+  "precomputedCurves": {
+    "version": 1,
+    "profiles": [
+      {
+        "radius": 2,
+        "insets": [
+          1,
+          0
+        ]
+      },
+      {
+        "radius": 3,
+        "insets": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 5,
+        "insets": [
+          3,
+          1,
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 8,
+        "insets": [
+          5,
+          3,
+          2,
+          1,
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 11,
+        "insets": [
+          8,
+          5,
+          4,
+          3,
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 13,
+        "insets": [
+          9,
+          7,
+          5,
+          4,
+          3,
+          2,
+          2,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 15,
+        "insets": [
+          11,
+          8,
+          7,
+          5,
+          4,
+          3,
+          3,
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 17,
+        "insets": [
+          13,
+          10,
+          8,
+          7,
+          5,
+          4,
+          4,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "radius": 18,
+        "insets": [
+          14,
+          11,
+          9,
+          7,
+          6,
+          5,
+          4,
+          3,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}
