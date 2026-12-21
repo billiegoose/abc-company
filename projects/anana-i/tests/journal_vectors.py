@@ -181,6 +181,57 @@ class Harness:
         self.step(done_ready=1)
         self.counts['queries'] += 1
 
+    def hash_interruption(self, name, content, delayed=False):
+        # One distinct-address retained object: the first blob read is the
+        # hash message. Exercise in-flight cancellation or a boundary-latency
+        # block without introspecting the implementation's internal phase.
+        h = digest(content)
+        q = query_t(operation=2,name=int.from_bytes(name,'little'),name_length=len(name),
+                    digest=int.from_bytes(h,'little'),offset=0,count=0)
+        self.rows = []
+        assert self.step(query_valid=1,query=q).query_ready
+        for _ in range(10000):
+            o = self.step(flash_ready=0,done_ready=0)
+            if o.flash_valid:
+                break
+        else:
+            raise AssertionError('hash command watchdog')
+        first = self.cycles-1
+        assert o.flash_length == len(content)
+        if delayed:
+            for _ in range(63): self.step(flash_ready=0,done_ready=0)
+        self.step(flash_ready=1,done_ready=0)
+        block = self.pending
+        assert block == int.from_bytes(content,'little')
+        if delayed:
+            while self.cycles < first+1719:
+                o = self.step(block_valid=0,block_data=0,done_ready=0)
+                assert not o.flash_valid and not o.done
+            self.step(block_valid=1,block_data=block,done_ready=0)
+            assert self.cycles-first == 1720
+        else:
+            self.step(done_ready=0)
+            for _ in range(40):
+                o = self.step(done_ready=0)
+                assert not o.flash_valid and not o.done
+            self.step(cancel=1,done_ready=0)
+        for elapsed in range(730):
+            o = self.step(done_ready=0)
+            assert not o.flash_valid and not o.row_valid
+            if o.done:
+                break
+        else:
+            raise AssertionError('staged hash terminal watchdog')
+        if delayed:
+            assert o.status == 0 and int(o.digest) == int.from_bytes(h,'little')
+            assert o.size == len(content)
+        else:
+            assert o.status == 13 and elapsed <= 1
+        self.step(done_ready=1)
+        self.counts['queries'] += 1
+        # A fresh operation must not observe any stale compression result.
+        self.query(2,name,h)
+
     def close(self):
         if self.vectors:
             self.vectors.close(); self.trace.close()
@@ -213,6 +264,7 @@ def directed(folder=None, full=True):
     for n in [b'file',b'replaced',b'latest-hidden',b'exact64',b'exact65',b'empty',b'last']:
         t.query(1,n)
     t.interrupt(4,b'file'); t.interrupt(2,name32,h); t.interrupt(2,name32,h,error=True); t.query(2,name32,h)
+    t.hash_interruption(b'exact64',bytes(range(64)))
     # Malformed committed entries; every mount is strict and fail-closed.
     for idx,val,crc in [(0,255,True),(55,33,True),(24,0,True),(25,0,True),(56,0,True),(57,0,True),(62,252,True),(58,0,False),(19,0x24,True),(22,0xff,True),(17,0xff,True)]:
         bad=flash_fixture([row(0,b'x',b'abc',start=0x23fffd if idx==17 else 0x250000)]) if idx==17 else flash_fixture([row(0,b'x',b'abc')])
@@ -225,6 +277,8 @@ def directed(folder=None, full=True):
     # all-committed stress suite continues natively without enormous HDL logs.
     trace_counts = dict(cycles=t.cycles,**t.counts)
     t.close()
+    t.mount(flash_fixture([row(1019,b'delayed',bytes(range(64)))]))
+    t.hash_interruption(b'delayed',bytes(range(64)),delayed=True)
     t.mount(flash_fixture([])); t.query(3,b'absent'); t.query(4,b'absent'); t.query(2,b'absent',digest(b''))
     if full:
         # The second protected namespace, including a deleted last slot,
