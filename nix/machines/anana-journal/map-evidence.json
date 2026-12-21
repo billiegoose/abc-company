@@ -1,0 +1,2936 @@
+{
+  "analyzer_sha256": "48a2c436432df05d657b5acc03bb98922187efab458d6e4d542701b31c670b9a",
+  "audit_script_sha256": "28b2bdd4058c26f50414396dce8e99566fd268648938b70c372d4ac36177d59c",
+  "base_commit": "6f789260",
+  "behavior": {
+    "exact_replay_log_sha256": "b8bec08c9140782633a5860d42898cfefd9ec7e2e128854c75e06d9538e78fcd",
+    "inspection_record_log_sha256": "3b5df42c8a5dc14177f78e9cb66855047c8f4dd0521090f2dc9c010305282729",
+    "inspection_validation_sha256": "0644ae0d035c9d33742e4c5acaa5c286b087beb66c98c64972f21206dd30f201",
+    "journal_record_log_sha256": "200981de5752d0509711f9c9833437c80618e3cd7ce9a03d29558015d20f6a75",
+    "journal_validation_sha256": "b03d355f8d5eb714d64e68c7cff3d1baa18c287b72d0604bcbd8529189eaf765"
+  },
+  "cuts": {
+    "control-after": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "2d20fa0a389ac174934f6d9ce4e00f818aee7a05e4f2a3ae87c247126b68a0cb",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "bc4ef2c0a96c6fc9061b1743864e07ef9fc10d00d864037098e88cd7cd851c0d",
+        "netlist.json": "5f7209d54641a1b72faef8dbc4d72a3bdba4a0a57039017106d1d5111bebac53",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "c33d505de1e2047c17ee6813ea9dd70f265343159e35866a76d359907de48341"
+      },
+      "bram18_equivalent": 27,
+      "bram_common_connections": {
+        "ADDRARDADDR": 1,
+        "ADDRBWRADDR": 1,
+        "CLKARDCLK": 1,
+        "CLKBWRCLK": 1,
+        "WEA": 1,
+        "WEBWE": 1
+      },
+      "bram_modes": [
+        {
+          "count": 27,
+          "instances": [
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.0",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.1",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.10",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.11",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.12",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.13",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.14",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.15",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.16",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.17",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.18",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.19",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.2",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.20",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.21",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.22",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.23",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.24",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.25",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.26",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.3",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.4",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.5",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.6",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.7",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.8",
+            "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.9"
+          ],
+          "parameters": {
+            "DOA_REG": 0,
+            "DOB_REG": 0,
+            "RAM_MODE": "TDP",
+            "READ_WIDTH_A": 0,
+            "READ_WIDTH_B": 18,
+            "WRITE_MODE_A": "READ_FIRST",
+            "WRITE_MODE_B": "READ_FIRST",
+            "WRITE_WIDTH_A": 18,
+            "WRITE_WIDTH_B": 0
+          },
+          "ports": {
+            "ADDRARDADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "ADDRBWRADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "CLKARDCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "CLKBWRCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "DIADI": {
+              "constants": {
+                "0": 3
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 429,
+              "total": 432
+            },
+            "DIBDI": {
+              "constants": {
+                "0": 432
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 432
+            },
+            "DIPADIP": {
+              "constants": {
+                "0": 1
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 53,
+              "total": 54
+            },
+            "DIPBDIP": {
+              "constants": {
+                "0": 54
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 54
+            },
+            "DOADO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOBDO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 429,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOPADOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "DOPBDOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 53,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "ENARDEN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "ENBWREN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "WEA": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "WEBWE": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 108
+            }
+          },
+          "primitive": "RAMB18E1"
+        }
+      ],
+      "build_log_sha256": "ec1e7dda47da7c67e17a0864b4d20d338064c6df001485cf669cf7fa914ff1df",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 65907445760,
+        "guest_available_bytes": 50232381440,
+        "host_available_bytes": 45361324032,
+        "minimum_available_bytes": 45361324032,
+        "podman_backing_bytes": 62072840192
+      },
+      "cell_types": {
+        "$scopeinfo": 9975,
+        "BUFG": 1,
+        "CARRY4": 75,
+        "FDRE": 2544,
+        "FDSE": 178,
+        "IBUF": 1227,
+        "INV": 22,
+        "LUT2": 1174,
+        "LUT3": 632,
+        "LUT4": 684,
+        "LUT5": 702,
+        "LUT6": 597,
+        "MUXF7": 5,
+        "MUXF8": 1,
+        "OBUF": 1550,
+        "RAM64M": 32,
+        "RAMB18E1": 27
+      },
+      "derivation": "/nix/store/aar9sr3gg06msiw66p3l9sv4a3im22kk-fpga-map-openxc7.drv",
+      "developer_attempt": "66107a05ca0e46b38b14a14a8cddaca8",
+      "developer_receipt_sha256": "32109b1cbd38ec933c7a83342698d5be04d171fbd4177cc437ec061abe1ac7cf",
+      "distributed_ram_instances": {
+        "RAM64M": [
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.9",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.9"
+        ]
+      },
+      "endpoint_count": 9001,
+      "execution_attempt": "29e1f478f0db43828dbbeb616b425276",
+      "execution_receipt_sha256": "cadf9b9fc371b270b043c4f5cf1d2f7db78b82f6bb1ba8ffd66dc8dc7edfcbc9",
+      "ff_primitives": 2722,
+      "high_fanout": [
+        {
+          "bit": 2987,
+          "driver": [
+            "$abc$152751$lut$aiger152750$10324",
+            "O",
+            0
+          ],
+          "fanout": 563,
+          "signal": "$techmap156519$abc$152751$lut\\boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.mux_uint24_t_if_flash_address_journal_py_l161_c4_el455_ec25.iffalse[18].A[1]"
+        },
+        {
+          "bit": 3900,
+          "driver": [
+            "$abc$152751$lut$auto$opt_dff.cc:336:make_patterns_logic$13255",
+            "O",
+            0
+          ],
+          "fanout": 516,
+          "signal": "$techmap156216$abc$152751$lut$auto$opt_dff.cc:336:make_patterns_logic$13305.A[3]"
+        },
+        {
+          "bit": 7440,
+          "driver": [
+            "$abc$152751$lut$auto$rtlil.cc:3501:NotGate$42197",
+            "O",
+            0
+          ],
+          "fanout": 516,
+          "signal": "$techmap155256$auto$abc_ops_reintegrate.cc:450:reintegrate$152937.A[3]"
+        },
+        {
+          "bit": 7589,
+          "driver": [
+            "$abc$152751$lut$auto$opt_dff.cc:336:make_patterns_logic$13236",
+            "O",
+            0
+          ],
+          "fanout": 512,
+          "signal": "$abc$152751$auto$opt_dff.cc:336:make_patterns_logic$13236"
+        },
+        {
+          "bit": 4101,
+          "driver": [
+            "$abc$152751$lut\\boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.bin_op_eq_journal_py_l150_c19_ec27.return_output",
+            "O",
+            0
+          ],
+          "fanout": 489,
+          "signal": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.mux_uint512_t_ifexpr_journal_py_l150_c12_ec45.:7920.read_pipe[512]"
+        }
+      ],
+      "input_sha256": "5f7209d54641a1b72faef8dbc4d72a3bdba4a0a57039017106d1d5111bebac53",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "b14c3f58bc90886b61396a991c6c6775f2d484a81965788b57d4c2dfc9bc333e",
+          "storePath": "/nix/store/5vrwvda1j7gr209yvn1fbirhxaw07840-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 3789,
+      "manifest_sha256": "6576fe8dd00df005c0c58563aacfab6491b2acb939da5dc40879f74ea9ce6411",
+      "mapped_output": "/nix/store/ljrbv6x0l42jxdnvqabrplnl3xmhs7bz-fpga-map-openxc7",
+      "memory_lut_primitives": 128,
+      "nar": {
+        "narHash": "sha256-gcxsfzIEnUoEy5Y9GHogiqY6oD8qsWOY9vWBiAZE90M=",
+        "narSize": 74761320,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/66107a05ca0e46b38b14a14a8cddaca8/ljrbv6x0l42jxdnvqabrplnl3xmhs7bz-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$21129",
+            "clock": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.mux_uint5_t_if_phase_journal_py_l466_c4_el471_ec30.:8634.read_pipe[13]",
+            "maximum": 2207,
+            "port": "D"
+          },
+          {
+            "cell": "result[result]",
+            "clock": "external-output",
+            "endpoint": "result[result][571]",
+            "maximum": 9,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$21128",
+            "clock": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$auto$xilinx_dffopt.cc:347:execute$157152",
+            "maximum": 14,
+            "port": "D",
+            "witness_end": "$auto$xilinx_dffopt.cc:347:execute$157152",
+            "witness_primitives": {
+              "CARRY4": 6,
+              "FDRE": 1,
+              "LUT2": 1,
+              "LUT4": 1,
+              "LUT5": 2,
+              "LUT6": 3,
+              "MUXF7": 1
+            },
+            "witness_start": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.bin_op_plus_journal_py_l198_c32_ec56.:9603.read_pipe[172]"
+          },
+          {
+            "cell": "result[result]",
+            "clock": "external-output",
+            "endpoint": "result[result][571]",
+            "maximum": 5,
+            "port": "OUTPUT",
+            "witness_end": "result[result][571]",
+            "witness_primitives": {
+              "FDRE": 1,
+              "LUT2": 2,
+              "LUT3": 1,
+              "LUT4": 1,
+              "OBUF": 1
+            },
+            "witness_start": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.bin_op_eq_journal_py_l161_c7_ec16.:7838.read_pipe[17]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$15932",
+            "clock": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$techmap153519$abc$152751$lut$auto$rtlil.cc:3502:AndGate$44375.A[3]",
+            "maximum": 563,
+            "port": "CE"
+          },
+          {
+            "cell": "result[result]",
+            "clock": "external-output",
+            "endpoint": "result[result][42]",
+            "maximum": 489,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$15937",
+            "clock": "boundary_0clk_7290079c.control_journal_control_py_l24_c13_el25_ec80.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$abc$152751$auto$rtlil.cc:3502:AndGate$42123",
+            "maximum": 45.582586,
+            "port": "R"
+          },
+          {
+            "cell": "result[result]",
+            "clock": "external-output",
+            "endpoint": "result[result][571]",
+            "maximum": 23.103288,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/control/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "cda928b1926eed5c4b8583f54548c0550ab6a9fd",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/control/_inputs.nix": "6449f2cec97226b45861b6ec1e5dc8ad9e0e930cba4888e8c67ef93d619c7d0c",
+        "nix/machines/anana-journal/control/default.nix": "f41a96d19f12ee3c63f246091b14185f4a3956de13de0d715a0f064d09de3765",
+        "projects/anana-i/analysis/journal_control.py": "46fc33aead1dfa8695999f52329151548e71de3d3928c409cb96dc6dc2500a59",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/blake2s.py": "2351fc1676ad87bedd3c6d6a13a6a9719c65564fff4bfb17ccb647541bf9a69f",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal.py": "39a696810900bddd82679d378a472372b0ae97c9b081ed4148c0a03426ae17c0",
+        "projects/anana-i/anana_i/journal_record.py": "028912a81d794a00f3228d31b19f4eb863557229e480788b6124b2c46b1ecc51",
+        "projects/anana-i/anana_i/journal_storage.py": "ae208b879bf67ce6cfb8ee5c0f37c1efac4750172056c5278950197db7b37a1e"
+      },
+      "source_snapshot": "/nix/store/lmn0drim1pim9hm31pnpwqqr4ay2ldcq-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "engine-after": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "893a4ba74015f6d0e48e0487c64316f6851cdbc8f71e6842aa99fbcdcd1db3b8",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "cc9b99ae2590e41e8f77027bed7cfec107838b41cf515eb16ad7937f07b6bf26",
+        "netlist.json": "16b285df87c0715ea8a58eb436736ccadcc7e9d2b9ba9b7727f06c9e2b659e94",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "44b25a3e1f2420a518db4ddacf0a302c1e73479bf6e7c34eb3e4d44db1347b25"
+      },
+      "bram18_equivalent": 27,
+      "bram_common_connections": {
+        "ADDRARDADDR": 1,
+        "ADDRBWRADDR": 1,
+        "CLKARDCLK": 1,
+        "CLKBWRCLK": 1,
+        "WEA": 1,
+        "WEBWE": 1
+      },
+      "bram_modes": [
+        {
+          "count": 27,
+          "instances": [
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.0",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.1",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.10",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.11",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.12",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.13",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.14",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.15",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.16",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.17",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.18",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.19",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.2",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.20",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.21",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.22",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.23",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.24",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.25",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.26",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.3",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.4",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.5",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.6",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.7",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.8",
+            "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.9"
+          ],
+          "parameters": {
+            "DOA_REG": 0,
+            "DOB_REG": 0,
+            "RAM_MODE": "TDP",
+            "READ_WIDTH_A": 0,
+            "READ_WIDTH_B": 18,
+            "WRITE_MODE_A": "READ_FIRST",
+            "WRITE_MODE_B": "READ_FIRST",
+            "WRITE_WIDTH_A": 18,
+            "WRITE_WIDTH_B": 0
+          },
+          "ports": {
+            "ADDRARDADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "ADDRBWRADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "CLKARDCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "CLKBWRCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "DIADI": {
+              "constants": {
+                "0": 3
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 429,
+              "total": 432
+            },
+            "DIBDI": {
+              "constants": {
+                "0": 432
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 432
+            },
+            "DIPADIP": {
+              "constants": {
+                "0": 1
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 53,
+              "total": 54
+            },
+            "DIPBDIP": {
+              "constants": {
+                "0": 54
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 54
+            },
+            "DOADO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOBDO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 429,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOPADOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "DOPBDOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 53,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "ENARDEN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "ENBWREN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "WEA": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "WEBWE": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 108
+            }
+          },
+          "primitive": "RAMB18E1"
+        }
+      ],
+      "build_log_sha256": "ad85dcfc4e11013bc7db4e0eee0a97966f9b97fb36bf89b8e2d8eedc44528c7f",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 65882238976,
+        "guest_available_bytes": 50181484544,
+        "host_available_bytes": 45283467264,
+        "minimum_available_bytes": 45283467264,
+        "podman_backing_bytes": 62098046976
+      },
+      "cell_types": {
+        "$scopeinfo": 10368,
+        "BUFG": 1,
+        "CARRY4": 84,
+        "FDRE": 3425,
+        "FDSE": 283,
+        "IBUF": 970,
+        "INV": 24,
+        "LUT2": 1290,
+        "LUT3": 1343,
+        "LUT4": 993,
+        "LUT5": 960,
+        "LUT6": 919,
+        "MUXF7": 3,
+        "MUXF8": 1,
+        "OBUF": 747,
+        "RAM64M": 32,
+        "RAMB18E1": 27
+      },
+      "derivation": "/nix/store/sh3769y05zgpnd9l0naivnwpja6bs2c3-fpga-map-openxc7.drv",
+      "developer_attempt": "6ad5535cbb43444abf0a61b89b368f6b",
+      "developer_receipt_sha256": "5c0df14301fbc916be95c7ca108e0e08810cde6e081ed949c5adf56486068171",
+      "distributed_ram_instances": {
+        "RAM64M": [
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.9",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.9"
+        ]
+      },
+      "endpoint_count": 10105,
+      "execution_attempt": "e70ae59a82024f908a1a72a095573272",
+      "execution_receipt_sha256": "dfd446581122848a2fe61ad3811b3f8f2204b852cde43ff832c5b278ba10734c",
+      "ff_primitives": 3708,
+      "high_fanout": [
+        {
+          "bit": 3475,
+          "driver": [
+            "$abc$219391$lut$aiger219390$9844",
+            "O",
+            0
+          ],
+          "fanout": 567,
+          "signal": "$techmap223852$abc$219391$lut\\boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.mux_uint8_t_if_status_journal_py_l458_c4_el465_ec34.return_output[6].A[0]"
+        },
+        {
+          "bit": 7929,
+          "driver": [
+            "$abc$219391$lut$auto$opt_dff.cc:336:make_patterns_logic$14322",
+            "O",
+            0
+          ],
+          "fanout": 517,
+          "signal": "$techmap221381$abc$219391$lut$auto$opt_dff.cc:336:make_patterns_logic$14237.A[4]"
+        },
+        {
+          "bit": 6517,
+          "driver": [
+            "$abc$219391$lut$auto$rtlil.cc:3501:NotGate$61623",
+            "O",
+            0
+          ],
+          "fanout": 516,
+          "signal": "$techmap223424$abc$219391$lut$aiger219390$9878.A[2]"
+        },
+        {
+          "bit": 7934,
+          "driver": [
+            "$abc$219391$lut$auto$opt_dff.cc:336:make_patterns_logic$14303",
+            "O",
+            0
+          ],
+          "fanout": 512,
+          "signal": "$abc$219391$auto$opt_dff.cc:336:make_patterns_logic$14303"
+        },
+        {
+          "bit": 3956,
+          "driver": [
+            "$abc$219391$lut\\boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.bin_op_eq_journal_py_l150_c19_ec27.return_output",
+            "O",
+            0
+          ],
+          "fanout": 489,
+          "signal": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.mux_uint512_t_ifexpr_journal_py_l150_c12_ec45.:8995.read_pipe[512]"
+        }
+      ],
+      "input_sha256": "16b285df87c0715ea8a58eb436736ccadcc7e9d2b9ba9b7727f06c9e2b659e94",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "78e8302d780f7d908403ea8175e74ce6add04c6f1e8d3d8820419c4b8e2f8f96",
+          "storePath": "/nix/store/q2acm0d29y0d2zj13d84lnx0ifnvcmia-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 5505,
+      "manifest_sha256": "c346145b4c406b3d4495abf9db7acf0b31bd2662c5e795ee8b0eed28798844fe",
+      "mapped_output": "/nix/store/4brprnv94sfjhjzxr7ahbschdjdslr8v-fpga-map-openxc7",
+      "memory_lut_primitives": 128,
+      "nar": {
+        "narHash": "sha256-Slr0EAhMHvQa9nPKCDdOjU1EJxQIaDEiU8jSbg/CAGQ=",
+        "narSize": 88022152,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/6ad5535cbb43444abf0a61b89b368f6b/4brprnv94sfjhjzxr7ahbschdjdslr8v-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$21972",
+            "clock": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.mux_uint5_t_if_phase_journal_py_l466_c4_el471_ec30.:9709.read_pipe[13]",
+            "maximum": 2240,
+            "port": "D"
+          },
+          {
+            "cell": "result[address]",
+            "clock": "external-output",
+            "endpoint": "result[address][0]",
+            "maximum": 9,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$21972",
+            "clock": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.mux_uint5_t_if_phase_journal_py_l466_c4_el471_ec30.:9709.read_pipe[13]",
+            "maximum": 14,
+            "port": "D",
+            "witness_end": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.mux_uint5_t_if_phase_journal_py_l466_c4_el471_ec30.:9709.read_pipe[13]",
+            "witness_primitives": {
+              "CARRY4": 6,
+              "FDRE": 1,
+              "LUT2": 1,
+              "LUT3": 2,
+              "LUT4": 2,
+              "LUT5": 1,
+              "LUT6": 2
+            },
+            "witness_start": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.compress_journal_py_l502_c15_ec92.initialize_blake2s_py_l206_c16_ec50.bin_op_xor_blake2s_py_l54_c23_ec71.:37030.read_pipe[896]"
+          },
+          {
+            "cell": "result[address]",
+            "clock": "external-output",
+            "endpoint": "result[address][0]",
+            "maximum": 5,
+            "port": "OUTPUT",
+            "witness_end": "result[address][0]",
+            "witness_primitives": {
+              "FDRE": 1,
+              "LUT2": 2,
+              "LUT3": 1,
+              "LUT4": 1,
+              "OBUF": 1
+            },
+            "witness_start": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.bin_op_eq_journal_py_l161_c7_ec16.:8913.read_pipe[17]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$16731",
+            "clock": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$techmap221384$abc$219391$lut$auto$rtlil.cc:3502:AndGate$64293.A[2]",
+            "maximum": 567,
+            "port": "CE"
+          },
+          {
+            "cell": "result[row]",
+            "clock": "external-output",
+            "endpoint": "result[row][0]",
+            "maximum": 489,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$21971",
+            "clock": "boundary_0clk_769fd044.engine_journal_boundary_py_l22_c13_el23_ec67.control_journal_py_l499_c10_el500_ec75.index_journal_py_l139_c8_el140_ec60.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$auto$xilinx_dffopt.cc:347:execute$226465",
+            "maximum": 43.378839,
+            "port": "D"
+          },
+          {
+            "cell": "result[row]",
+            "clock": "external-output",
+            "endpoint": "result[row][448]",
+            "maximum": 25.884975,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/engine/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "cda928b1926eed5c4b8583f54548c0550ab6a9fd",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/engine/_inputs.nix": "36acd66da6b03495795dd03093ba33ede6a8f8f439fc467a7dd87971a67f8db3",
+        "nix/machines/anana-journal/engine/default.nix": "50bff27af0a8a5d327d971765b43480f96700b4e7b57569d065302de9c4cd2b7",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/blake2s.py": "2351fc1676ad87bedd3c6d6a13a6a9719c65564fff4bfb17ccb647541bf9a69f",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal.py": "39a696810900bddd82679d378a472372b0ae97c9b081ed4148c0a03426ae17c0",
+        "projects/anana-i/anana_i/journal_record.py": "028912a81d794a00f3228d31b19f4eb863557229e480788b6124b2c46b1ecc51",
+        "projects/anana-i/anana_i/journal_storage.py": "ae208b879bf67ce6cfb8ee5c0f37c1efac4750172056c5278950197db7b37a1e",
+        "projects/anana-i/tests/fixtures/journal_boundary.py": "a42ea73e2c2423b534746807a25887174f53f87565f9db471eecd6a90ffe1797"
+      },
+      "source_snapshot": "/nix/store/lmn0drim1pim9hm31pnpwqqr4ay2ldcq-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "engine-before": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "2c2e6ff53ead8691e661b5197f670d3f05ae48a587682952f19933252f198ad4",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "7507fec04714e555fd29d86a2fba89c98f54dd9ba57dadae0f586063baa75967",
+        "netlist.json": "f70e795eb5ad9cb294f4140757a3809edcf3e3102dd8ef306dbc968da5d47c73",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "89641df4a6df9b9f3773b466987841368282fa7c2ccb9658713ecaac9da0bade"
+      },
+      "bram18_equivalent": 29,
+      "bram_common_connections": {
+        "ADDRARDADDR": 1,
+        "ADDRBWRADDR": 1,
+        "CLKARDCLK": 1,
+        "CLKBWRCLK": 1,
+        "WEA": 2,
+        "WEBWE": 1
+      },
+      "bram_modes": [
+        {
+          "count": 29,
+          "instances": [
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.0",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.1",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.10",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.11",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.12",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.13",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.14",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.15",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.16",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.17",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.18",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.19",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.2",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.20",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.21",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.22",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.23",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.24",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.25",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.26",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.27",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.28",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.3",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.4",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.5",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.6",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.7",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.8",
+            "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.ram_mem.0.9"
+          ],
+          "parameters": {
+            "DOA_REG": 0,
+            "DOB_REG": 0,
+            "RAM_MODE": "TDP",
+            "READ_WIDTH_A": 0,
+            "READ_WIDTH_B": 18,
+            "WRITE_MODE_A": "READ_FIRST",
+            "WRITE_MODE_B": "READ_FIRST",
+            "WRITE_WIDTH_A": 18,
+            "WRITE_WIDTH_B": 0
+          },
+          "ports": {
+            "ADDRARDADDR": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 290,
+              "total": 406
+            },
+            "ADDRBWRADDR": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 290,
+              "total": 406
+            },
+            "CLKARDCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 29,
+              "total": 29
+            },
+            "CLKBWRCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 29,
+              "total": 29
+            },
+            "DIADI": {
+              "constants": {
+                "0": 8
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 456,
+              "total": 464
+            },
+            "DIBDI": {
+              "constants": {
+                "0": 464
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 464
+            },
+            "DIPADIP": {
+              "constants": {
+                "0": 2
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 56,
+              "total": 58
+            },
+            "DIPBDIP": {
+              "constants": {
+                "0": 58
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 58
+            },
+            "DOADO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 464,
+              "total": 464
+            },
+            "DOBDO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 456,
+              "signal_bits": 464,
+              "total": 464
+            },
+            "DOPADOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 58,
+              "total": 58
+            },
+            "DOPBDOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 56,
+              "signal_bits": 58,
+              "total": 58
+            },
+            "ENARDEN": {
+              "constants": {
+                "1": 29
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 29
+            },
+            "ENBWREN": {
+              "constants": {
+                "1": 29
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 29
+            },
+            "WEA": {
+              "constants": {
+                "0": 1
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 57,
+              "total": 58
+            },
+            "WEBWE": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 116
+            }
+          },
+          "primitive": "RAMB18E1"
+        }
+      ],
+      "build_log_sha256": "ec7d8cbd79757df313bd9a0deae97e1335580aea995e7d235196fac2a2afa36a",
+      "cache": "warm",
+      "capacity": {
+        "external_available_bytes": 66028515328,
+        "guest_available_bytes": 50522308608,
+        "host_available_bytes": 45851836416,
+        "minimum_available_bytes": 45851836416,
+        "podman_backing_bytes": 61951770624
+      },
+      "cell_types": {
+        "$scopeinfo": 10577,
+        "BUFG": 1,
+        "CARRY4": 109,
+        "FDRE": 5035,
+        "FDSE": 283,
+        "IBUF": 970,
+        "INV": 24,
+        "LUT2": 1553,
+        "LUT3": 1627,
+        "LUT4": 1186,
+        "LUT5": 1611,
+        "LUT6": 513,
+        "MUXF7": 25,
+        "MUXF8": 5,
+        "OBUF": 747,
+        "RAM64M": 32,
+        "RAMB18E1": 29
+      },
+      "derivation": "/nix/store/wwikna6sclgz21wv80f2q4yw4ia2k11d-fpga-map-openxc7.drv",
+      "developer_attempt": "9f7f000adf624a0c9f1b87955ba21a09",
+      "developer_receipt_sha256": "df21516b77edb46814eb383e1640a3ac7a6f196eb5f8964332e05b8c1c764103",
+      "distributed_ram_instances": {
+        "RAM64M": [
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.0",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.1",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.10",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.11",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.12",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.13",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.14",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.15",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.2",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.3",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.4",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.5",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.6",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.7",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.8",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.direct_journal_py_l131_c8_ec157.ram_mem.0.9",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.0",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.1",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.10",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.11",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.12",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.13",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.14",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.15",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.2",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.3",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.4",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.5",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.6",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.7",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.8",
+          "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.hidden_journal_py_l132_c8_ec157.ram_mem.0.9"
+        ]
+      },
+      "endpoint_count": 13867,
+      "execution_attempt": "a9bfb227bd434839ae2bea7dfe8584f4",
+      "execution_receipt_sha256": "38fa68de41d596b990797d7d4af1a503672ac382aaddc921e1fe282f1fd98694",
+      "ff_primitives": 5318,
+      "high_fanout": [
+        {
+          "bit": 9408,
+          "driver": [
+            "$abc$230056$lut$auto$opt_dff.cc:336:make_patterns_logic$15543",
+            "O",
+            0
+          ],
+          "fanout": 718,
+          "signal": "$techmap234686$abc$230056$lut$auto$rtlil.cc:3501:NotGate$51346.A[1]"
+        },
+        {
+          "bit": 1726,
+          "driver": [
+            "$abc$230056$lut$aiger230055$11763",
+            "O",
+            0
+          ],
+          "fanout": 592,
+          "signal": "$techmap236596$abc$230056$lut\\boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint512_t_if_v_journal_py_l158_c4_el457_ec25.iffalse[384].A[1]"
+        },
+        {
+          "bit": 6030,
+          "driver": [
+            "$auto$abc_ops_reintegrate.cc:450:reintegrate$230868",
+            "O",
+            0
+          ],
+          "fanout": 537,
+          "signal": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint5_t_if_row_resume_journal_py_l335_c4_el457_ec25.:9204.read_pipe[13]"
+        },
+        {
+          "bit": 7613,
+          "driver": [
+            "$abc$230056$lut$auto$opt_dff.cc:336:make_patterns_logic$14474",
+            "O",
+            0
+          ],
+          "fanout": 536,
+          "signal": "$techmap233219$auto$abc_ops_reintegrate.cc:450:reintegrate$230798.A[1]"
+        },
+        {
+          "bit": 7584,
+          "driver": [
+            "$abc$230056$lut\\boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.bin_op_eq_journal_py_l142_c19_ec27.return_output",
+            "O",
+            0
+          ],
+          "fanout": 518,
+          "signal": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint512_t_ifexpr_journal_py_l142_c12_ec45.:8565.read_pipe[512]"
+        }
+      ],
+      "input_sha256": "f70e795eb5ad9cb294f4140757a3809edcf3e3102dd8ef306dbc968da5d47c73",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "8df4f646ab29c6d970823efc185bc247587fbe682183681eb41746aec747e40f",
+          "storePath": "/nix/store/bd38ny7w79lxz5rd0xs1rb2wd1aci2i1-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 6490,
+      "manifest_sha256": "44717d095382884310fe9749a342ad8f10f115adbedce4526c4e4d334cee42b3",
+      "mapped_output": "/nix/store/h9bl1x12hvf87b9jdiypgj2v7sn97kbv-fpga-map-openxc7",
+      "memory_lut_primitives": 128,
+      "nar": {
+        "narHash": "sha256-IgZo6LpkXhVGNTD/SbXzED1q+jx1QF/gdScIEh6i6Vc=",
+        "narSize": 85269424,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/9f7f000adf624a0c9f1b87955ba21a09/h9bl1x12hvf87b9jdiypgj2v7sn97kbv-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$36094",
+            "clock": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.clk",
+            "endpoint": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint8_t_if_status_journal_py_l460_c4_el467_ec34.return_output[3]",
+            "maximum": 3251,
+            "port": "D"
+          },
+          {
+            "cell": "result[address]",
+            "clock": "external-output",
+            "endpoint": "result[address][0]",
+            "maximum": 8,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$36091",
+            "clock": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.clk",
+            "endpoint": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint8_t_if_status_journal_py_l460_c4_el467_ec34.return_output[0]",
+            "maximum": 38,
+            "port": "D",
+            "witness_end": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint8_t_if_status_journal_py_l460_c4_el467_ec34.return_output[0]",
+            "witness_primitives": {
+              "CARRY4": 20,
+              "FDRE": 1,
+              "LUT2": 3,
+              "LUT3": 2,
+              "LUT5": 4,
+              "LUT6": 7,
+              "MUXF7": 2
+            },
+            "witness_start": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.compress_step_journal_py_l439_c17_ec60.soft_cmp_prefix_blake2s_py_l75_c7_ec16.for_bit_idx_iter_0_bin_op_and_soft_cmp_py_l431_c31_ec44.:7577.read_pipe[4]"
+          },
+          {
+            "cell": "result[address]",
+            "clock": "external-output",
+            "endpoint": "result[address][0]",
+            "maximum": 5,
+            "port": "OUTPUT",
+            "witness_end": "result[address][0]",
+            "witness_primitives": {
+              "FDRE": 1,
+              "LUT2": 1,
+              "LUT3": 1,
+              "LUT4": 1,
+              "LUT5": 1,
+              "OBUF": 1
+            },
+            "witness_start": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.bin_op_eq_journal_py_l144_c40_ec52.:8609.read_pipe[19]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$17901",
+            "clock": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.clk",
+            "endpoint": "$techmap234686$abc$230056$lut$auto$rtlil.cc:3501:NotGate$51346.A[1]",
+            "maximum": 718,
+            "port": "S"
+          },
+          {
+            "cell": "result[row]",
+            "clock": "external-output",
+            "endpoint": "result[row][0]",
+            "maximum": 518,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$36091",
+            "clock": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.raw_journal_py_l130_c8_ec146.clk",
+            "endpoint": "boundary_0clk_b970253c.engine_journal_boundary_py_l22_c13_el23_ec67.mux_uint8_t_if_status_journal_py_l460_c4_el467_ec34.return_output[0]",
+            "maximum": 82.745896,
+            "port": "D"
+          },
+          {
+            "cell": "result[address]",
+            "clock": "external-output",
+            "endpoint": "result[address][0]",
+            "maximum": 21.366322,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/engine/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "254efab3149cc247b44af962baa40a362edf3d70",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/engine/_inputs.nix": "dadf23f5360ae5a1b674fa0657a95854f1382b22a3224a819f6d5affe1b0372a",
+        "nix/machines/anana-journal/engine/default.nix": "50bff27af0a8a5d327d971765b43480f96700b4e7b57569d065302de9c4cd2b7",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/blake2s.py": "c012058ea9b41c4fd71112b3b8759cc6045024f6c973f519f68b6793710a37d9",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal.py": "44870c4ce26f80309237af71f147b13a32e55f85456b03c68f23b96d1c865b71",
+        "projects/anana-i/anana_i/journal_record.py": "028912a81d794a00f3228d31b19f4eb863557229e480788b6124b2c46b1ecc51",
+        "projects/anana-i/tests/fixtures/journal_boundary.py": "a42ea73e2c2423b534746807a25887174f53f87565f9db471eecd6a90ffe1797"
+      },
+      "source_snapshot": "/nix/store/7638n12y1n0i0wrlyxfvifb0y7x9hknp-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "hash-after": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "9648c0ce8297b3c8e13346f4b09e20f9dfffcf75c4cd7342a6614b11634f0009",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "8c19558bf648c559683d07c901e512293609ecac5dddf41cab3d0797c684fde2",
+        "netlist.json": "9776be9495c8ba65f10f91f426012ba4aba2c3b317c19575e4654e977d387459",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "1a9ef5d73b9f6085ca28588a34aff7675de7f915862427271e3837b98224157b"
+      },
+      "bram18_equivalent": 0,
+      "bram_modes": [],
+      "build_log_sha256": "08e993978876db3c93a31e646c8e681f3739310c84b6aa8a86d8ae607a6780bf",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 65998061568,
+        "guest_available_bytes": 50345533440,
+        "host_available_bytes": 45388247040,
+        "minimum_available_bytes": 45388247040,
+        "podman_backing_bytes": 61982179328
+      },
+      "cell_types": {
+        "$scopeinfo": 393,
+        "BUFG": 1,
+        "CARRY4": 10,
+        "FDRE": 627,
+        "FDSE": 102,
+        "IBUF": 804,
+        "INV": 2,
+        "LUT2": 93,
+        "LUT3": 681,
+        "LUT4": 243,
+        "LUT5": 185,
+        "LUT6": 467,
+        "MUXF7": 2,
+        "OBUF": 257
+      },
+      "derivation": "/nix/store/q5962n4frqss6z9nc7laa0as9gr0zp0b-fpga-map-openxc7.drv",
+      "developer_attempt": "58af8043f1eb43ba85365f89670fb303",
+      "developer_receipt_sha256": "14a8715064bc9f53f37184c53007b008aba8ea35dc7662501c18e18e34e58334",
+      "distributed_ram_instances": {},
+      "endpoint_count": 1879,
+      "execution_attempt": "840b7efcfe664a2ab1948d27c5083bc4",
+      "execution_receipt_sha256": "f60ee96cbe11ad03529f134b6ff1ea9fa3564192e99253e34e8b70d95e5c17e4",
+      "ff_primitives": 729,
+      "high_fanout": [
+        {
+          "bit": 1069,
+          "driver": [
+            "$abc$63942$lut$aiger63941$2677",
+            "O",
+            0
+          ],
+          "fanout": 335,
+          "signal": "$techmap64663$abc$63942$lut$auto$rtlil.cc:3502:AndGate$16892.A[0]"
+        },
+        {
+          "bit": 2857,
+          "driver": [
+            "$auto$abc_ops_reintegrate.cc:450:reintegrate$64059",
+            "O",
+            0
+          ],
+          "fanout": 206,
+          "signal": "$techmap65159$abc$63942$lut$auto$opt_dff.cc:336:make_patterns_logic$12873.A[3]"
+        },
+        {
+          "bit": 2874,
+          "driver": [
+            "$abc$63942$lut$auto$rtlil.cc:3502:AndGate$16892",
+            "O",
+            0
+          ],
+          "fanout": 197,
+          "signal": "$techmap64665$auto$abc_ops_reintegrate.cc:450:reintegrate$64059.A[3]"
+        },
+        {
+          "bit": 1111,
+          "driver": [
+            "$auto$ff.cc:337:slice$3354",
+            "Q",
+            0
+          ],
+          "fanout": 196,
+          "signal": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.replace_words_blake2s_py_l250_c12_ec59.anana_i_blake2s_replace_bank_blake2s_py_l164_c22_ec59.for_i_iter_0_bin_op_eq_blake2s_py_l156_c11_ec18.:3656.read_pipe[7]"
+        },
+        {
+          "bit": 2872,
+          "driver": [
+            "$abc$63942$lut$auto$opt_dff.cc:336:make_patterns_logic$1937",
+            "O",
+            0
+          ],
+          "fanout": 194,
+          "signal": "$techmap65193$abc$63942$lut\\boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.mux_uint32_t_if_a_blake2s_py_l210_c4_el261_ec17.iffalse[5].A[1]"
+        }
+      ],
+      "input_sha256": "9776be9495c8ba65f10f91f426012ba4aba2c3b317c19575e4654e977d387459",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "dc4dcd5412b4537fd8c953f6f4423a04921ce1faa60b47216eb9a13e2c96f272",
+          "storePath": "/nix/store/sxhynp2njilwh51ks2v2a67w8z5jnsj0-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 1669,
+      "manifest_sha256": "52984e3eb741754e815b4377853c2f4473a6e6c194738c6c192a11a243b5a4c1",
+      "mapped_output": "/nix/store/r8q86dlqpxvq3sj2yd37j20q03xp8xpa-fpga-map-openxc7",
+      "memory_lut_primitives": 0,
+      "nar": {
+        "narHash": "sha256-c5hPa+AIh4+bqiIpyelSCnJYRB8qdEbl0T7BhSgq35w=",
+        "narSize": 17312936,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/58af8043f1eb43ba85365f89670fb303/r8q86dlqpxvq3sj2yd37j20q03xp8xpa-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$3201",
+            "clock": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.clk",
+            "endpoint": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.mux_uint32_t_if_b_blake2s_py_l210_c4_el261_ec17.:1189.read_pipe[84]",
+            "maximum": 127,
+            "port": "D"
+          },
+          {
+            "cell": "result[chaining]",
+            "clock": "external-output",
+            "endpoint": "result[chaining][0]",
+            "maximum": 3,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$3077",
+            "clock": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.clk",
+            "endpoint": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.mux_uint32_t_if_d_blake2s_py_l210_c4_el261_ec17.:1189.read_pipe[73]",
+            "maximum": 12,
+            "port": "D",
+            "witness_end": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.mux_uint32_t_if_d_blake2s_py_l210_c4_el261_ec17.:1189.read_pipe[73]",
+            "witness_primitives": {
+              "CARRY4": 7,
+              "FDRE": 1,
+              "LUT2": 3,
+              "LUT5": 1,
+              "LUT6": 1
+            },
+            "witness_start": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.bin_op_eq_blake2s_py_l197_c7_ec13.:1125.read_pipe[15]"
+          },
+          {
+            "cell": "result[chaining]",
+            "clock": "external-output",
+            "endpoint": "result[chaining][0]",
+            "maximum": 3,
+            "port": "OUTPUT",
+            "witness_end": "result[chaining][0]",
+            "witness_primitives": {
+              "IBUF": 1,
+              "LUT3": 1,
+              "OBUF": 1,
+              "external-or-unknown": 1
+            },
+            "witness_start": "chaining[0]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$11057",
+            "clock": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.clk",
+            "endpoint": "$abc$63942$auto$opt_dff.cc:336:make_patterns_logic$11067",
+            "maximum": 335,
+            "port": "CE"
+          },
+          {
+            "cell": "result[done]",
+            "clock": "external-output",
+            "endpoint": "result[done]",
+            "maximum": 31,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$11057",
+            "clock": "boundary_0clk_16c99a46.compress_journal_hash_staged_py_l18_c13_ec85.clk",
+            "endpoint": "$abc$63942$auto$opt_dff.cc:336:make_patterns_logic$11067",
+            "maximum": 44.825853,
+            "port": "CE"
+          },
+          {
+            "cell": "result[done]",
+            "clock": "external-output",
+            "endpoint": "result[done]",
+            "maximum": 7.954196,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/hash-staged/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "cda928b1926eed5c4b8583f54548c0550ab6a9fd",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/hash-staged/_inputs.nix": "1b5fd872d72f86df9d295e1454275edc059ff4d489a3db949477ec1d20f0cb0f",
+        "nix/machines/anana-journal/hash-staged/default.nix": "6f91256b364c0a1fc3eb1aa1284f76f245b06b72a151a907254fc335f27193bc",
+        "projects/anana-i/analysis/journal_hash_staged.py": "736219abc7faf28e0ad29406847c8bb4c26a9beb49e9d05fdaf02797ac5b8b8b",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/blake2s.py": "2351fc1676ad87bedd3c6d6a13a6a9719c65564fff4bfb17ccb647541bf9a69f",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b"
+      },
+      "source_snapshot": "/nix/store/lmn0drim1pim9hm31pnpwqqr4ay2ldcq-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "hash-before": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "0619322d9d4e154160dda12d7a8c973e5138598ce93d5c2ad7608bc20a5ed0a9",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "89b39a51dbde77127370a726547a6a7cf3f033d8968c0bc5859275eeef213ad7",
+        "netlist.json": "2a5f9c2c55059383630db292546a5d1b9c4c3624d8b5cc04474fb4b7d689090b",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "03bdd29d82c626083371c71c5140277ca60620d9437c8bc219f70071ef8655e0"
+      },
+      "bram18_equivalent": 0,
+      "bram_modes": [],
+      "build_log_sha256": "c706e2fcf3cec438b21d4cc265238984d568518180e2b4d4719d23dcf80afe70",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 66020171776,
+        "guest_available_bytes": 50465054720,
+        "host_available_bytes": 45606633472,
+        "minimum_available_bytes": 45606633472,
+        "podman_backing_bytes": 61960110080
+      },
+      "cell_types": {
+        "$scopeinfo": 505,
+        "CARRY4": 32,
+        "IBUF": 1321,
+        "INV": 17,
+        "LUT2": 177,
+        "LUT3": 628,
+        "LUT4": 435,
+        "LUT5": 414,
+        "LUT6": 276,
+        "MUXF7": 27,
+        "MUXF8": 5,
+        "OBUF": 1280
+      },
+      "derivation": "/nix/store/m1pv2p2459r87hpz4yr3byxr51ajpbaw-fpga-map-openxc7.drv",
+      "developer_attempt": "846907597ed24640bf985b79156a76af",
+      "developer_receipt_sha256": "af6eab5dec871c3d84e2b570d103e2569f4e2dbb1e014e88bb1bb048f4e12e60",
+      "distributed_ram_instances": {},
+      "endpoint_count": 1280,
+      "execution_attempt": "e3317b657b354ba69dd196a11f70a3d2",
+      "execution_receipt_sha256": "efab4074eb1a6370181ce535c8c64300950b70d669bd634403ff6e61e3ec7cc3",
+      "ff_primitives": 0,
+      "high_fanout": [
+        {
+          "bit": 2926,
+          "driver": [
+            "$iopadmap$top.step_index",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_4debb848.compress_step_journal_hash_py_l22_c8_ec68.soft_cmp_prefix_blake2s_py_l75_c7_ec16.tree_soft_cmp_py_l439_c17_ec29.next_combine_soft_cmp_py_l357_c11_ec36.mux_uint2_t_if_result_soft_cmp_py_l337_c4_el338_ec18.:4522.read_pipe[6]"
+        },
+        {
+          "bit": 3042,
+          "driver": [
+            "$iopadmap$top.step_index_1",
+            "O",
+            0
+          ],
+          "fanout": 93,
+          "signal": "boundary_0clk_4debb848.compress_step_journal_hash_py_l22_c8_ec68.soft_cmp_prefix_blake2s_py_l75_c7_ec16.tree_soft_cmp_py_l439_c17_ec29.for_i_iter_0_mux_uint2_t_if_combined_soft_cmp_py_l352_c8_el353_ec24.:4522.read_pipe[6]"
+        },
+        {
+          "bit": 3143,
+          "driver": [
+            "$abc$60157$lut$aiger60156$4659",
+            "O",
+            0
+          ],
+          "fanout": 92,
+          "signal": "$techmap62386$abc$60157$lut\\boundary_0clk_4debb848.compress_step_journal_hash_py_l22_c8_ec68.for_i_iter_10_bin_op_or_blake2s_py_l102_c14_ec47.:2738.read_pipe[2201].A[1]"
+        },
+        {
+          "bit": 3142,
+          "driver": [
+            "$abc$60157$lut$aiger60156$4654",
+            "O",
+            0
+          ],
+          "fanout": 92,
+          "signal": "$techmap60773$abc$60157$lut$aiger60156$4902.A[2]"
+        },
+        {
+          "bit": 3148,
+          "driver": [
+            "$abc$60157$lut$aiger60156$4668",
+            "O",
+            0
+          ],
+          "fanout": 92,
+          "signal": "$techmap60774$abc$60157$lut$aiger60156$4906.A[2]"
+        }
+      ],
+      "input_sha256": "2a5f9c2c55059383630db292546a5d1b9c4c3624d8b5cc04474fb4b7d689090b",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "0ce6722948c1a9559f7413588bbbc8619d11d77ee52532629c531762a0fc540d",
+          "storePath": "/nix/store/15l1j5mgmp2rinhbbdzw9jmkyfxvq9lq-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 1930,
+      "manifest_sha256": "d6505f54679fc03aeb1fd0e012d3f67d76c43820e4637601cd5c9b66b19570c6",
+      "mapped_output": "/nix/store/bgqa63im2ynqfg2pcjzyjcvysdk26a8b-fpga-map-openxc7",
+      "memory_lut_primitives": 0,
+      "nar": {
+        "narHash": "sha256-m6H/BTnXa3g/x+2HNEu2OXFcirMV1+VfRQgSsN3rD+Q=",
+        "narSize": 17026880,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/846907597ed24640bf985b79156a76af/bgqa63im2ynqfg2pcjzyjcvysdk26a8b-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "folded",
+            "clock": "external-output",
+            "endpoint": "folded[31]",
+            "maximum": 2216,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "folded",
+            "clock": "external-output",
+            "endpoint": "folded[28]",
+            "maximum": 33,
+            "port": "OUTPUT",
+            "witness_end": "folded[28]",
+            "witness_primitives": {
+              "CARRY4": 20,
+              "IBUF": 1,
+              "LUT2": 3,
+              "LUT3": 2,
+              "LUT4": 1,
+              "LUT5": 3,
+              "LUT6": 2,
+              "OBUF": 1,
+              "external-or-unknown": 1
+            },
+            "witness_start": "step_index[0]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "folded",
+            "clock": "external-output",
+            "endpoint": "folded[0]",
+            "maximum": 124,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "folded",
+            "clock": "external-output",
+            "endpoint": "folded[28]",
+            "maximum": 72.624963,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/hash/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "f11b48e99b7c8bd0ed5ae08ece05239c31560b5d",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/hash/_inputs.nix": "91ffb7e6d5931d734cedbbc3b4a3db102d3219775bb492dbe94b61e662399c1a",
+        "nix/machines/anana-journal/hash/default.nix": "e6b4e9d5d5164c2e4820a98c5538c07145d478c34dba6ad9a286683281e1352c",
+        "projects/anana-i/analysis/journal_hash.py": "d95aacee0a4b200516ccd502f838e4cc1949c627fea8ca886cfe8ec48c49590e",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/blake2s.py": "c012058ea9b41c4fd71112b3b8759cc6045024f6c973f519f68b6793710a37d9",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b"
+      },
+      "source_snapshot": "/nix/store/ycv2dh9aajfng6g9vnjh8mvis6xmyhsj-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "record": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "5d58d4f6380763f8f4122292fc835e1819e124234c987bb417db6f36ef32e1f8",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "a3e571ff05561e677e16f4af2bf8e571370e16405dee206d1aeda8fcdcc733ef",
+        "netlist.json": "ddc98e2c2f2b71f0b983c23e99f1870556efc18b42138cdd3eaee8f746e91266",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "d29136c0b8017f185e337de7695abc68b2a04455de366da43d000aa543e2a1ad"
+      },
+      "bram18_equivalent": 0,
+      "bram_modes": [],
+      "build_log_sha256": "ef1ec418c7675195efcccb053b80a7c1385f391a5c4d7afcc4e683c7d506ebb7",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 66017443840,
+        "guest_available_bytes": 50392981504,
+        "host_available_bytes": 45549920256,
+        "minimum_available_bytes": 45549920256,
+        "podman_backing_bytes": 61962674176
+      },
+      "cell_types": {
+        "$scopeinfo": 6190,
+        "CARRY4": 17,
+        "IBUF": 1355,
+        "INV": 4,
+        "LUT2": 348,
+        "LUT3": 20,
+        "LUT4": 129,
+        "LUT5": 116,
+        "LUT6": 32,
+        "MUXF7": 2,
+        "MUXF8": 1,
+        "OBUF": 311
+      },
+      "derivation": "/nix/store/qy5jnsjwvgld0nzlpjy0kq30zyhax0d7-fpga-map-openxc7.drv",
+      "developer_attempt": "64e9955c023a42e68cae9c49c811021e",
+      "developer_receipt_sha256": "0f3ac2edd6e5ab73ee91bcb3707843d559bbb95cb17ae8e88bf08f6935de5534",
+      "distributed_ram_instances": {},
+      "endpoint_count": 311,
+      "execution_attempt": "33bd2a0b6f0443e99c925ef1f428e430",
+      "execution_receipt_sha256": "69f6db10334e2ce8350c5b5efe9653c4ccc5a140696772f95cb52be9173e7959",
+      "ff_primitives": 0,
+      "high_fanout": [
+        {
+          "bit": 2481,
+          "driver": [
+            "$abc$34650$lut$aiger34649$3792",
+            "O",
+            0
+          ],
+          "fanout": 32,
+          "signal": "$techmap35114$auto$abc_ops_reintegrate.cc:450:reintegrate$34889.A[4]"
+        },
+        {
+          "bit": 1671,
+          "driver": [
+            "$abc$34650$lut$aiger34649$2558",
+            "O",
+            0
+          ],
+          "fanout": 18,
+          "signal": "$techmap35034$abc$34650$lut$aiger34649$2559.A[1]"
+        },
+        {
+          "bit": 1678,
+          "driver": [
+            "$iopadmap$top.query_length_1",
+            "O",
+            0
+          ],
+          "fanout": 17,
+          "signal": "boundary_0clk_b5be4bc2.padded_name_journal_record_py_l28_c17_ec54.for_i_iter_1_soft_cmp_prefix_journal_record_py_l22_c49_ec59.tree_soft_cmp_py_l439_c17_ec29.next_combine_soft_cmp_py_l357_c11_ec36.for_i_iter_1_mux_uint2_t_if_combined_soft_cmp_py_l352_c8_el353_ec24.:11399.read_pipe[5]"
+        },
+        {
+          "bit": 1673,
+          "driver": [
+            "$abc$34650$lut$aiger34649$2559",
+            "O",
+            0
+          ],
+          "fanout": 16,
+          "signal": "$techmap35036$abc$34650$lut$aiger34649$2561.A[1]"
+        },
+        {
+          "bit": 2503,
+          "driver": [
+            "$abc$34650$lut$aiger34649$4475",
+            "O",
+            0
+          ],
+          "fanout": 14,
+          "signal": "$techmap35374$auto$abc_ops_reintegrate.cc:450:reintegrate$34659.A[3]"
+        }
+      ],
+      "input_sha256": "ddc98e2c2f2b71f0b983c23e99f1870556efc18b42138cdd3eaee8f746e91266",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "eb8220254fa4d9c894c18a5d8e82262c305db4d4886d923166d0176ce079ff6d",
+          "storePath": "/nix/store/q2kqwzdg9ps9ahmvc1rm9d2y6dh6yqhw-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 645,
+      "manifest_sha256": "86724d6eb501a81bb45f2901c81ee9ab72c88cbe982b59b15646cbb99ec9c3bc",
+      "mapped_output": "/nix/store/g87qgisrw8zwxjczdvkfizirm5f2kjdy-fpga-map-openxc7",
+      "memory_lut_primitives": 0,
+      "nar": {
+        "narHash": "sha256-Xe9QE5D9ft2aselUWIBL5tZMCSdALFr6eOdBEL8rMds=",
+        "narSize": 43827976,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/64e9955c023a42e68cae9c49c811021e/g87qgisrw8zwxjczdvkfizirm5f2kjdy-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "protected_result",
+            "clock": "external-output",
+            "endpoint": "protected_result",
+            "maximum": 345,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "valid",
+            "clock": "external-output",
+            "endpoint": "valid",
+            "maximum": 15,
+            "port": "OUTPUT",
+            "witness_end": "valid",
+            "witness_primitives": {
+              "CARRY4": 7,
+              "IBUF": 1,
+              "LUT2": 1,
+              "LUT4": 1,
+              "LUT5": 4,
+              "OBUF": 1,
+              "external-or-unknown": 1
+            },
+            "witness_start": "raw[136]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "advanced[crc]",
+            "clock": "external-output",
+            "endpoint": "advanced[crc][0]",
+            "maximum": 32,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "normalized",
+            "clock": "external-output",
+            "endpoint": "normalized[16]",
+            "maximum": 21.754888,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/record/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "6a9e1d88bd022a354837c5dd216f2b2f194107af",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/record/_inputs.nix": "f4c7741cc1763c8355a6f66d5a04047a6b9151a3468003ee4191a75513a398b7",
+        "nix/machines/anana-journal/record/default.nix": "ed111d6bb878fc326904c310a6f6aa54334337bc98e068d84b421fcf9be88c76",
+        "projects/anana-i/analysis/journal_record.py": "8876e5f460ed0f2b9e2c2c1f126fed17a8c108ba692f79c3f8863030c10c9142",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal_record.py": "028912a81d794a00f3228d31b19f4eb863557229e480788b6124b2c46b1ecc51"
+      },
+      "source_snapshot": "/nix/store/zjbp9kjz92s9fjjy86f09vqgddqm07gw-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "storage-after": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "c33da8fd1eb1c0b77b82ae83de07f2c2e8495f910b5924e522947b81b9b36a87",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "dadb219a3a1d70875a69f88977d871179f7d01c7b9f941e12e94e77c63c060b6",
+        "netlist.json": "cedec771a905037e4768bf956cc4dfc8a31533e47f0e39c5eef091de2b5af220",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "cbe3c1d10c09a4c75d6553d32b07992536026430cca144dca30374035706dc8a"
+      },
+      "bram18_equivalent": 27,
+      "bram_common_connections": {
+        "ADDRARDADDR": 1,
+        "ADDRBWRADDR": 1,
+        "CLKARDCLK": 1,
+        "CLKBWRCLK": 1,
+        "WEA": 1,
+        "WEBWE": 1
+      },
+      "bram_modes": [
+        {
+          "count": 27,
+          "instances": [
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.0",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.1",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.10",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.11",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.12",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.13",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.14",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.15",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.16",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.17",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.18",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.19",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.2",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.20",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.21",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.22",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.23",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.24",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.25",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.26",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.3",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.4",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.5",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.6",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.7",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.8",
+            "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_mem.0.9"
+          ],
+          "parameters": {
+            "DOA_REG": 0,
+            "DOB_REG": 0,
+            "RAM_MODE": "TDP",
+            "READ_WIDTH_A": 0,
+            "READ_WIDTH_B": 18,
+            "WRITE_MODE_A": "READ_FIRST",
+            "WRITE_MODE_B": "READ_FIRST",
+            "WRITE_WIDTH_A": 18,
+            "WRITE_WIDTH_B": 0
+          },
+          "ports": {
+            "ADDRARDADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "ADDRBWRADDR": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 270,
+              "total": 378
+            },
+            "CLKARDCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "CLKBWRCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 27,
+              "total": 27
+            },
+            "DIADI": {
+              "constants": {
+                "0": 3
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 429,
+              "total": 432
+            },
+            "DIBDI": {
+              "constants": {
+                "0": 432
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 432
+            },
+            "DIPADIP": {
+              "constants": {
+                "0": 1
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 53,
+              "total": 54
+            },
+            "DIPBDIP": {
+              "constants": {
+                "0": 54
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 54
+            },
+            "DOADO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOBDO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 429,
+              "signal_bits": 432,
+              "total": 432
+            },
+            "DOPADOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "DOPBDOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 53,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "ENARDEN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "ENBWREN": {
+              "constants": {
+                "1": 27
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 27
+            },
+            "WEA": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 54,
+              "total": 54
+            },
+            "WEBWE": {
+              "constants": {
+                "0": 108
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 108
+            }
+          },
+          "primitive": "RAMB18E1"
+        }
+      ],
+      "build_log_sha256": "5c2f37997a8ebc644ecd4c4aa53002602fb5de2d4127736254eeeb2f7b4aeda8",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 66017595392,
+        "guest_available_bytes": 50377936896,
+        "host_available_bytes": 45472411648,
+        "minimum_available_bytes": 45472411648,
+        "podman_backing_bytes": 61962678272
+      },
+      "cell_types": {
+        "$scopeinfo": 22,
+        "BUFG": 1,
+        "FDRE": 13,
+        "IBUF": 549,
+        "LUT2": 4,
+        "LUT3": 1,
+        "LUT5": 42,
+        "LUT6": 4,
+        "OBUF": 525,
+        "RAM64M": 32,
+        "RAMB18E1": 27
+      },
+      "derivation": "/nix/store/93yk1kzfxz48wg244dg4m7q9hj9dc6bc-fpga-map-openxc7.drv",
+      "developer_attempt": "63f39dc291d44949bda733b502d55dd6",
+      "developer_receipt_sha256": "5e27e6a1ab9cc040c563b582d7e40a39422b2561766020a1fcdb9b927fcc2be9",
+      "distributed_ram_instances": {
+        "RAM64M": [
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.direct_journal_storage_py_l42_c8_ec158.ram_mem.0.9",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.0",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.1",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.10",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.11",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.12",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.13",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.14",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.15",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.2",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.3",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.4",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.5",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.6",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.7",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.8",
+          "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem.0.9"
+        ]
+      },
+      "endpoint_count": 1870,
+      "execution_attempt": "58e708ceee18440fbaae5fe6f6eaabe0",
+      "execution_receipt_sha256": "08e1b8a78dffcdb0e6b21687f0207aa3993761c7e408a0d81a8fd58d25753427",
+      "ff_primitives": 13,
+      "high_fanout": [
+        {
+          "bit": 1176,
+          "driver": [
+            "$iopadmap$top.rd_index",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.p1[addr][0]"
+        },
+        {
+          "bit": 1178,
+          "driver": [
+            "$iopadmap$top.rd_index_1",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.p1[addr][1]"
+        },
+        {
+          "bit": 1180,
+          "driver": [
+            "$iopadmap$top.rd_index_2",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.p1[addr][2]"
+        },
+        {
+          "bit": 1182,
+          "driver": [
+            "$iopadmap$top.rd_index_3",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.p1[addr][3]"
+        },
+        {
+          "bit": 1184,
+          "driver": [
+            "$iopadmap$top.rd_index_4",
+            "O",
+            0
+          ],
+          "fanout": 124,
+          "signal": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.p1[addr][4]"
+        }
+      ],
+      "input_sha256": "cedec771a905037e4768bf956cc4dfc8a31533e47f0e39c5eef091de2b5af220",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "3eacce232c20b0c03d26d016e889907fc9dfa9cdd82c6deaed96fdc078d7ce59",
+          "storePath": "/nix/store/8ikhkxr3blc32168iyx42wx9805imglm-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 51,
+      "manifest_sha256": "885d52a79cacccbd969c74838ff2ba95b3b018a988fbf97a707c0dae475171ea",
+      "mapped_output": "/nix/store/agaj3q3ib0sn2g4ls88qacv1xgz6m5g9-fpga-map-openxc7",
+      "memory_lut_primitives": 128,
+      "nar": {
+        "narHash": "sha256-7uDDZ5xrMbhTP9BkcMxuprw71DUzABQW+3ghM6hcvmQ=",
+        "narSize": 12045936,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/63f39dc291d44949bda733b502d55dd6/agaj3q3ib0sn2g4ls88qacv1xgz6m5g9-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2512",
+            "clock": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$\\boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 35,
+            "port": "D"
+          },
+          {
+            "cell": "result[addr]",
+            "clock": "external-output",
+            "endpoint": "result[addr][0]",
+            "maximum": 1,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2512",
+            "clock": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$\\boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 5,
+            "port": "D",
+            "witness_end": "$\\boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem$rdreg[0]$d",
+            "witness_primitives": {
+              "IBUF": 1,
+              "LUT5": 3,
+              "RAM64M": 1,
+              "external-or-unknown": 1
+            },
+            "witness_start": "rd_index[0]"
+          },
+          {
+            "cell": "result[addr]",
+            "clock": "external-output",
+            "endpoint": "result[addr][0]",
+            "maximum": 1,
+            "port": "OUTPUT",
+            "witness_end": "result[addr][0]",
+            "witness_primitives": {
+              "FDRE": 1,
+              "OBUF": 1
+            },
+            "witness_start": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.ram_p1_b1[0]"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2512",
+            "clock": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$\\boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 124,
+            "port": "D"
+          },
+          {
+            "cell": "result[addr]",
+            "clock": "external-output",
+            "endpoint": "result[addr][0]",
+            "maximum": 1,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2512",
+            "clock": "boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.raw_journal_storage_py_l41_c8_ec157.clk",
+            "endpoint": "$\\boundary_0clk_013c5fc5.index_journal_storage_compact_py_l22_c13_el23_ec69.hidden_journal_storage_py_l43_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 11.954196,
+            "port": "D"
+          },
+          {
+            "cell": "result[addr]",
+            "clock": "external-output",
+            "endpoint": "result[addr][0]",
+            "maximum": 1.0,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/storage-compact/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "c10738e8ce242b671233c147a56e43c608e457cd",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/storage-compact/_inputs.nix": "f92a4c086f854ba422d28ad01173e2bec66bf29fcc2505bb60083619a8c9f25a",
+        "nix/machines/anana-journal/storage-compact/default.nix": "a7e5b22b4cc0412969de72dc5dde935edc9c9133fed5c9e06997e4cf0036551e",
+        "projects/anana-i/analysis/journal_storage_compact.py": "5915efb45c8d21cd0f239b48a5d157a199bd7891ed6d92355ee1a89c38acc0b7",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal_storage.py": "ae208b879bf67ce6cfb8ee5c0f37c1efac4750172056c5278950197db7b37a1e"
+      },
+      "source_snapshot": "/nix/store/49ym4kj3n90sk3shgaw7qh3nh88yvmpf-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    },
+    "storage-before": {
+      "analysis_invocation": "./fpga analyze EXPORTED/netlist.json --limit 10",
+      "analysis_sha256": "24b408ebc41db6a9d54729959b23adc0add299c4f096b5f37922402cc3f3b279",
+      "artifacts": {
+        "clocks.json": "edffa71dcd1a2f84bf3b0a4295a8afb43c60599ad99a805ea2d06792791111fd",
+        "clocks.py": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+        "input-receipt.json": "00e155ab4a62e4335cdae5e58e6c46dddd502df4a838b0a78ece860287f54cf8",
+        "netlist.json": "394c16de613437e5e3884ef68b62b64d9a25076ef44f7f523416ecfe1dffebeb",
+        "pins.xdc": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537",
+        "reports/map.log": "bff4bce3e661d40135f7c7f471cab1a44fdb9bc49fe6ddf934c66161ce2bbd64"
+      },
+      "bram18_equivalent": 29,
+      "bram_modes": [
+        {
+          "count": 29,
+          "instances": [
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.0",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.1",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.10",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.11",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.12",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.13",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.14",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.15",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.16",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.17",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.18",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.19",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.2",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.20",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.21",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.22",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.23",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.24",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.25",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.26",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.27",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.28",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.3",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.4",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.5",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.6",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.7",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.8",
+            "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.ram_mem.0.9"
+          ],
+          "parameters": {
+            "DOA_REG": 0,
+            "DOB_REG": 0,
+            "RAM_MODE": "TDP",
+            "READ_WIDTH_A": 0,
+            "READ_WIDTH_B": 18,
+            "WRITE_MODE_A": "READ_FIRST",
+            "WRITE_MODE_B": "READ_FIRST",
+            "WRITE_WIDTH_A": 18,
+            "WRITE_WIDTH_B": 0
+          },
+          "ports": {
+            "ADDRARDADDR": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 290,
+              "total": 406
+            },
+            "ADDRBWRADDR": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 290,
+              "total": 406
+            },
+            "CLKARDCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 29,
+              "total": 29
+            },
+            "CLKBWRCLK": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 29,
+              "total": 29
+            },
+            "DIADI": {
+              "constants": {
+                "0": 8
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 456,
+              "total": 464
+            },
+            "DIBDI": {
+              "constants": {
+                "0": 464
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 464
+            },
+            "DIPADIP": {
+              "constants": {
+                "0": 2
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 56,
+              "total": 58
+            },
+            "DIPBDIP": {
+              "constants": {
+                "0": 58
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 58
+            },
+            "DOADO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 464,
+              "total": 464
+            },
+            "DOBDO": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 456,
+              "signal_bits": 464,
+              "total": 464
+            },
+            "DOPADOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 58,
+              "total": 58
+            },
+            "DOPBDOP": {
+              "constants": {},
+              "output_bits_with_cell_sinks": 56,
+              "signal_bits": 58,
+              "total": 58
+            },
+            "ENARDEN": {
+              "constants": {
+                "1": 29
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 29
+            },
+            "ENBWREN": {
+              "constants": {
+                "1": 29
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 29
+            },
+            "WEA": {
+              "constants": {
+                "0": 1
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 57,
+              "total": 58
+            },
+            "WEBWE": {
+              "constants": {
+                "0": 116
+              },
+              "output_bits_with_cell_sinks": 0,
+              "signal_bits": 0,
+              "total": 116
+            }
+          },
+          "primitive": "RAMB18E1"
+        }
+      ],
+      "build_log_sha256": "c4d70437fa70fb9b89c9889d51147dba92d6f08aa49aa05a365bef45b1e992ff",
+      "cache": "cold",
+      "capacity": {
+        "external_available_bytes": 66023538688,
+        "guest_available_bytes": 50497613824,
+        "host_available_bytes": 45630029824,
+        "minimum_available_bytes": 45630029824,
+        "podman_backing_bytes": 61956734976
+      },
+      "cell_types": {
+        "$scopeinfo": 9,
+        "BUFG": 1,
+        "FDRE": 13,
+        "IBUF": 549,
+        "LUT2": 4,
+        "LUT5": 40,
+        "LUT6": 6,
+        "OBUF": 525,
+        "RAM64M": 32,
+        "RAMB18E1": 29
+      },
+      "derivation": "/nix/store/kal9xdhv6jkyb40wjy82l54kpgwxii51-fpga-map-openxc7.drv",
+      "developer_attempt": "5f42614d50f841aeab71506e24c2fc06",
+      "developer_receipt_sha256": "1794deb156d652673353c82e30694d5b87cc677eaee36b34051ca6528ab26c7b",
+      "distributed_ram_instances": {
+        "RAM64M": [
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.0",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.1",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.10",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.11",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.12",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.13",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.14",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.15",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.2",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.3",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.4",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.5",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.6",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.7",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.8",
+          "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem.0.9",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.0",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.1",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.10",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.11",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.12",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.13",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.14",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.15",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.2",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.3",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.4",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.5",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.6",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.7",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.8",
+          "boundary_1clk_181cc64d.hidden_journal_storage_py_l38_c8_ec158.ram_mem.0.9"
+        ]
+      },
+      "endpoint_count": 1943,
+      "execution_attempt": "a83fe01065e24ec28f5b631e5041264a",
+      "execution_receipt_sha256": "cabb55f680ff0c1baf88ac4c2787be5984275de246fe2b6a63a756004cabcd98",
+      "ff_primitives": 13,
+      "high_fanout": [
+        {
+          "bit": 1174,
+          "driver": [
+            "$iopadmap$top.rd_index",
+            "O",
+            0
+          ],
+          "fanout": 126,
+          "signal": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.p1[addr][0]"
+        },
+        {
+          "bit": 1176,
+          "driver": [
+            "$iopadmap$top.rd_index_1",
+            "O",
+            0
+          ],
+          "fanout": 126,
+          "signal": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.p1[addr][1]"
+        },
+        {
+          "bit": 1178,
+          "driver": [
+            "$iopadmap$top.rd_index_2",
+            "O",
+            0
+          ],
+          "fanout": 126,
+          "signal": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.p1[addr][2]"
+        },
+        {
+          "bit": 1180,
+          "driver": [
+            "$iopadmap$top.rd_index_3",
+            "O",
+            0
+          ],
+          "fanout": 126,
+          "signal": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.p1[addr][3]"
+        },
+        {
+          "bit": 1182,
+          "driver": [
+            "$iopadmap$top.rd_index_4",
+            "O",
+            0
+          ],
+          "fanout": 126,
+          "signal": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.p1[addr][4]"
+        }
+      ],
+      "input_sha256": "394c16de613437e5e3884ef68b62b64d9a25076ef44f7f523416ecfe1dffebeb",
+      "inputs": {
+        "constraints": {
+          "clocksSha256": "6b6a05765a11676d0bf35f996c2721947d0c5da2881c80a7faffd830a00087fc",
+          "pinsSha256": "2cbb7949f2982799d1e29f58fdbe91ddef41bfad3f762b6c1d3a6fa8f5c2f537"
+        },
+        "upstream": {
+          "manifestSha256": "22dbedf5c7576db237f341bd7fa1365102633c6662c09961c9bd0c9e7dc24770",
+          "storePath": "/nix/store/q25dzls4v3nhlkich8jy7vz01sw543dw-fpga-elaborate-explicit-registers"
+        }
+      },
+      "lut_primitives": 50,
+      "manifest_sha256": "7bff5296a1d6960da6134231f98ecfbffb0b1a6e38a9eb1a9c6ad3fbbe6f6c62",
+      "mapped_output": "/nix/store/jmc9vk49wispi7l0c6zdbhp2h4xa4c4z-fpga-map-openxc7",
+      "memory_lut_primitives": 128,
+      "nar": {
+        "narHash": "sha256-JhZlqadTViu+gzwYMmAIpanEtWFPsMVlF4SRgSYp+bA=",
+        "narSize": 11734208,
+        "path": "/Users/billie/.t3/worktrees/abc-company/yardmaster-abc-company--2bd7bf72a73c69da/platform/fpgatool/build/nix-developer/5f42614d50f841aeab71506e24c2fc06/jmc9vk49wispi7l0c6zdbhp2h4xa4c4z-fpga-map-openxc7"
+      },
+      "options": {
+        "buffer_parity": false,
+        "padding_count": null,
+        "padding_marked_names": [],
+        "padding_names": [],
+        "transforms": []
+      },
+      "rankings": {
+        "cone_cells": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2509",
+            "clock": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.clk",
+            "endpoint": "$\\boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 33,
+            "port": "D"
+          },
+          {
+            "cell": "direct_bit",
+            "clock": "external-output",
+            "endpoint": "direct_bit",
+            "maximum": 1,
+            "port": "OUTPUT"
+          }
+        ],
+        "depth": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2509",
+            "clock": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.clk",
+            "endpoint": "$\\boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 5,
+            "port": "D",
+            "witness_end": "$\\boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem$rdreg[0]$d",
+            "witness_primitives": {
+              "IBUF": 1,
+              "LUT5": 2,
+              "LUT6": 1,
+              "RAM64M": 1,
+              "external-or-unknown": 1
+            },
+            "witness_start": "rd_index[0]"
+          },
+          {
+            "cell": "direct_bit",
+            "clock": "external-output",
+            "endpoint": "direct_bit",
+            "maximum": 1,
+            "port": "OUTPUT",
+            "witness_end": "direct_bit",
+            "witness_primitives": {
+              "FDRE": 1,
+              "OBUF": 1
+            },
+            "witness_start": "boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_p1_rd1"
+          }
+        ],
+        "max_fanout": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2509",
+            "clock": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.clk",
+            "endpoint": "$\\boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 126,
+            "port": "D"
+          },
+          {
+            "cell": "direct_bit",
+            "clock": "external-output",
+            "endpoint": "direct_bit",
+            "maximum": 1,
+            "port": "OUTPUT"
+          }
+        ],
+        "path_pressure": [
+          {
+            "cell": "$auto$ff.cc:337:slice$2509",
+            "clock": "boundary_1clk_181cc64d.raw_journal_storage_py_l36_c8_ec147.clk",
+            "endpoint": "$\\boundary_1clk_181cc64d.direct_journal_storage_py_l37_c8_ec158.ram_mem$rdreg[0]$d",
+            "maximum": 11.97728,
+            "port": "D"
+          },
+          {
+            "cell": "direct_bit",
+            "clock": "external-output",
+            "endpoint": "direct_bit",
+            "maximum": 1.0,
+            "port": "OUTPUT"
+          }
+        ]
+      },
+      "recipe": "nix/machines/anana-journal/storage/default.nix",
+      "schema": 1,
+      "scope": "mapped diagnostic, not STA or physical qualification",
+      "source_commit": "f11b48e99b7c8bd0ed5ae08ece05239c31560b5d",
+      "source_hashes": {
+        "hardware/python/hardware/QSPI.py": "f161fc4ef709c078c2b17a63f70de78d15a05406050edfd3ed9c630542d045f8",
+        "hardware/python/hardware/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hardware/python/hardware/flash.py": "e77429a694f065a06a1027509717e318fc64fea381dabe475e60e46ca7f35cdc",
+        "hardware/python/hardware/mini_filesystem.py": "2011d30f2f948b8d95e979cb40cb9e0105902d596df7b8e7cb2911c2d93d5538",
+        "hardware/python/hardware/qspi_burst.py": "b6b6dd64a0dbe10148d368e27b510b4dcfd0ab09d6e849c3c1d8fd2d6ded35c9",
+        "nix/machines/anana-journal/storage/_inputs.nix": "8bd1c0b3f7f9099a80a8af5b45db2abe832839280bc37f72485d55afeae01f0e",
+        "nix/machines/anana-journal/storage/default.nix": "7d3f237846cbf67cdf7d0d7985411fa81ec6d1958ab519c02b4dfddd70c15614",
+        "projects/anana-i/analysis/journal_storage.py": "f9ed652d0fa83a65a7aded0b16e04eeb31ff9c0978a601243befdc54fa6406af",
+        "projects/anana-i/anana_i/__init__.py": "a04af6bb6460bb9e3da042429469c18ccc70f78e1ced8e1d90de803768dcd0fb",
+        "projects/anana-i/anana_i/channels.py": "4991cd3b754391f83742a663455feee634eae23d6349c50983c00e41a1f2f673",
+        "projects/anana-i/anana_i/error_codes.py": "c7db04b67781c2e0f41d472501e2469a2081df2270ee8cf536f45a39dd42878b",
+        "projects/anana-i/anana_i/journal_record.py": "028912a81d794a00f3228d31b19f4eb863557229e480788b6124b2c46b1ecc51"
+      },
+      "source_snapshot": "/nix/store/ycv2dh9aajfng6g9vnjh8mvis6xmyhsj-source",
+      "tools": {
+        "adapter": "/nix/store/lbf64a3iv27dkcs5fmah7prbdy4pr1zs-openxc7-map-adapter",
+        "bridge": "/nix/store/z7qvywk1y8gh7mcdianz2pms5fjv45lm-implementation-bundle.py",
+        "ghdl": "/nix/store/4gcl6ba0jcmvq2py06cz57fimap9xjvm-ghdl-mcode-6.0.0",
+        "ghdlPlugin": "/nix/store/c01zl2b0iqg31j0lpc904cf8jj6f1djv-yosys-ghdl-0-unstable-2025-05-23/share/yosys/plugins/ghdl.so",
+        "python": "/nix/store/3jm89jy56cprn52iw8vanpav58hlcj1v-python3-3.12.13",
+        "yosys": "/nix/store/8xp00x56zj0nxqk3h334176g2d25jmvd-yosys-0.67"
+      },
+      "undriven_bits": 0,
+      "undriven_examples": []
+    }
+  },
+  "failed_attempts": [
+    {
+      "attempt": "205177de63484d4491016b43e7951ff5",
+      "capacity": {
+        "external_available_bytes": 66023542784,
+        "guest_available_bytes": 50487001088,
+        "host_available_bytes": 45614485504,
+        "minimum_available_bytes": 45614485504,
+        "podman_backing_bytes": 61956739072
+      },
+      "cleanup": "verified-absent",
+      "cut": "record",
+      "log_sha256": "14cf2cfd8291b9a32ae524dfd365ed9eadffac40f546275effe0df37f60057c6",
+      "receipt_sha256": "97d9696c928400263e5a8fb513f95fc63bfbe40c83b54e426eeadfbfb29addd4",
+      "status": "failed"
+    },
+    {
+      "attempt": "1de0bf32dba14c78b6b73a0d851085ae",
+      "capacity": {
+        "external_available_bytes": 66017599488,
+        "guest_available_bytes": 50369413120,
+        "host_available_bytes": 45456953344,
+        "minimum_available_bytes": 45456953344,
+        "podman_backing_bytes": 61962682368
+      },
+      "cleanup": "verified-absent",
+      "cut": "hash-staged",
+      "log_sha256": "47de001ed03e6752d83cdf27e6d386acaf2b2c07b6072d95dd417c4bc9b8336e",
+      "receipt_sha256": "2343dd81a96aa7ee424c23a4825b65cb151e478d71fed557b16c3a95b487bad1",
+      "status": "failed"
+    },
+    {
+      "attempt": "c3df77b96d2043d4bac76a86e0ee96ef",
+      "capacity": {
+        "external_available_bytes": 66017603584,
+        "guest_available_bytes": 50377154560,
+        "host_available_bytes": 45421072384,
+        "minimum_available_bytes": 45421072384,
+        "podman_backing_bytes": 61962682368
+      },
+      "cleanup": "verified-absent",
+      "cut": "hash-staged",
+      "log_sha256": "3ea602905747676881b76bf39fd6583d75a4465b5089353a102c50db1ada9d7e",
+      "receipt_sha256": "df8330007d888f4b3f44fd0e152484284cef2e7057a15687c071766e2708e8a9",
+      "status": "failed"
+    }
+  ],
+  "pins": {
+    "flake.lock": "69402e63d69ec30b54780471be3043720c2cc81b9ff5f9f61671732f2c56ea1a",
+    "toolchains/fpgatool/toolchain.lock.toml": "b7bd7a1fd0645f47330058199fc53b21ed43c6067c141ac05faef023d78366fb",
+    "toolchains/fpgatool/toolchain/flake.lock": "249fbdc90ad935ebd00738fedf56ba681d05e9a5671cce0d824fbbad47f50c6e"
+  },
+  "schema": 1,
+  "scope": "Virtual I/O structural characterization; overlapping cuts, not STA."
+}
