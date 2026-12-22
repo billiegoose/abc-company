@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>
+    // Normalize a slashless subpath before loading relative assets.
+    if (location.pathname !== '/' && !location.pathname.endsWith('/') &&
+        !location.pathname.endsWith('.html')) {
+      location.replace(location.pathname + '/' + location.search + location.hash);
+    }
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raster Engine — Scene Editor & Simulator</title>
+  <link rel="stylesheet" href="fonts/anana-regular.css?v=cb5c89a49e01">
+  <link rel="stylesheet" href="fonts/anana-regular-small.css">
+  <link rel="stylesheet" href="fonts/chikarego2-rfv2.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <style>
+        @property --amber-bg {
+            syntax: "<color>";
+            inherits: false;
+            initial-value: #060200;
+        }
+        @property --amber-borders {
+            syntax: "<color>";
+            inherits: false;
+            initial-value: #5B2400;
+        }
+        @property --amber-inset {
+            syntax: "<color>";
+            inherits: false;
+            initial-value: #060200;
+        }
+        @property --amber-primary {
+            syntax: "<color>";
+            inherits: false;
+            initial-value: #DD5800;;
+        }
+        @property --amber-system {
+            syntax: "<color>";
+            inherits: false;
+            initial-value: #FF3400;;
+        }
+        section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            * {
+                width: fit-content;
+            }
+        }
+        body {
+            background: var(--amber-bg);
+        }
+        section.amber {
+            font-family: "Anana";
+            font-size: 32px;
+            line-height: 32px;
+            color: var(--amber-primary);
+            * {
+                font-family: "Anana";
+                font-size: 32px;
+                line-height: 32px;
+                color: var(--amber-primary);
+                box-sizing: border-box;
+            }
+            --amber-background: var(--amber-inset);
+            --amber-color: var(--amber-primary);
+            :disabled {
+                --amber-color: var(--amber-borders);
+            }
+            .system {
+                --amber-color: var(--amber-system);
+            }
+            button {
+                height: 36px;
+                border: 2px solid;
+                border-radius: 5px 15px;
+                padding: 3px 10px 3px 14px;
+                background: var(--amber-background);
+                color: var(--amber-color);
+                &.invert {
+                    background: var(--amber-color);
+                    color: var(--amber-background);
+                }
+            }
+            input[type="text"] {
+                height: 36px;
+                border: 2px solid;
+                border-radius: 7px;
+                padding-top: 4px;
+                padding-left: 10px;
+                padding-right: 10px;
+                background: var(--amber-background);
+                color: var(--amber-color);
+                &.invert {
+                    background: var(--amber-color);
+                    color: var(--amber-background);
+                }
+            }
+            .amber-field {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+            }
+            .amber-field:has(input:required)::after {
+                content: "";
+                position: absolute;
+                display: block;
+                right: 12px;
+                width: 12px;
+                height: 12px;
+                border-radius: 2px;
+                background-color: var(--amber-color);
+                pointer-events: none;
+            }
+            .amber-field:has(input:required.invert)::after {
+                background: var(--amber-background);
+            }
+            .amber-field:has(input:required.system)::after {
+                --amber-color: var(--amber-system);
+            }
+            .amber-field:has(input[type="checkbox"],input[type="radio"]) {
+                box-sizing: border-box;
+                position: relative;
+                width: 26px;
+                height: 26px;
+                border: 2px solid var(--amber-borders);
+                margin: 0;
+                padding: 0;
+                color: var(--amber-color);
+                background: var(--amber-background);
+                input[type="checkbox"], input[type="radio"] {
+                    box-sizing: border-box;
+                    appearance: none;
+                    position: absolute;
+                    width: 16px;
+                    height: 16px;
+                    display: block;
+                    cursor: pointer;
+                    margin: 0;
+                    left: 3px;
+                    top: 3px;
+                    &:checked {
+                        background: var(--amber-color);
+                    }
+                }
+                input[type="checkbox"]:checked {
+                    border-radius: 2px;
+                }
+                input[type="radio"]:checked {
+                    border-radius: 8px;
+                }
+            }
+            .amber-field:has(input[type="checkbox"]) {
+                border-radius: 2px;
+            }
+            .amber-field:has(input[type="radio"]) {
+                border-radius: 13px;
+            }
+            label {
+                display: flex;
+                flex-direction: row;
+                gap: 16px;
+            }
+
+            progress {
+                appearance: none;
+                width: 350px;
+                height: 13px;
+                border: none;
+                border-radius: 6px;
+                background: var(--amber-borders);
+                overflow: hidden;
+
+                &::-moz-progress-bar {
+                    background: var(--amber-color);
+                    border-radius: 6px;
+                }
+            }
+
+            input[type="range"] {
+                appearance: none;
+                width: 290px;
+                height: 23px;
+                margin: 0;
+                background: transparent;
+                cursor: pointer;
+
+                &::-moz-range-track {
+                    height: 5px;
+                    border-radius: 2px;
+                    background: var(--amber-borders);
+                }
+
+                &::-moz-range-progress {
+                    height: 5px;
+                    border-radius: 2px;
+                    background: var(--amber-color);
+                }
+
+                &::-moz-range-thumb {
+                    width: 23px;
+                    height: 23px;
+                    border: none;
+                    border-radius: 2px;
+                    background: var(--amber-color);
+                }
+            }
+            
+        }
+    </style>
+    <section class="amber">
+        <h2>BUTTONS</h2>
+        <button type="button">STANDARD</button>
+        <button type="button" disabled>DISABLED</button>
+        <button type="button" class="system">SYSTEM</button>
+        <button type="button" class="invert">PRIMARY</button>
+        <button type="button" class="invert" disabled>PRIMARY DISABLED</button>
+        <button type="button" class="system invert">PRIMARY SYSTEM</button>
+
+        <h2>TEXT FIELDS</h2>
+        <input type="text" value="STANDARD" />
+        <input type="text" disabled value="DISABLED" />
+        <input type="text" class="system" value="SYSTEM" />
+        <div class="amber-field">
+            <input type="text" required value="REQUIRED" />
+        </div>
+        <div class="amber-field">
+            <input type="text" class="system" required value="SYSTEM REQUIRED" />
+        </div>
+        <input type="text" class="invert" value="STANDARD" />
+        <input type="text" class="invert" disabled value="DISABLED" />
+        <input type="text" class="system invert" value="SYSTEM" />
+        <div class="amber-field">
+            <input type="text" class="invert" required value="REQUIRED" />
+        </div>
+        <div class="amber-field">
+            <input type="text" class="invert system" required value="SYSTEM REQUIRED" />
+        </div>
+
+        <h2>CHOICES</h2>
+        <label><div class="amber-field"><input type="checkbox" checked /></div> CHECKED</label>
+        <label><div class="amber-field"><input type="checkbox" /></div> UNCHECKED</label>
+        <label><div class="amber-field"><input type="radio" checked /></div> SELECTED</label>
+        <label><div class="amber-field"><input type="radio" /></div> UNSELECTED</label>
+
+        <h2>METERS</h2>
+        <progress id="progress" value="68" max="100"></progress>
+        <input id="volume" type="range" min="0" max="100" value="65" />
+
+    </section>
+</body>
+</html>
