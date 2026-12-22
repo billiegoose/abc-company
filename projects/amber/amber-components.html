@@ -36,12 +36,42 @@
         @property --amber-primary {
             syntax: "<color>";
             inherits: false;
-            initial-value: #DD5800;;
+            initial-value: #DD5800;
         }
         @property --amber-system {
             syntax: "<color>";
             inherits: false;
-            initial-value: #FF3400;;
+            initial-value: #FF3400;
+        }
+        @property --amber-motion-fast {
+            syntax: "<time>";
+            inherits: true;
+            initial-value: 100ms;
+        }
+        @property --amber-motion-normal {
+            syntax: "<time>";
+            inherits: true;
+            initial-value: 150ms;
+        }
+        @property --amber-motion-easing {
+            syntax: "*";
+            inherits: true;
+            initial-value: cubic-bezier(0.2, 0, 0, 1);
+        }
+        @property --focus-progress {
+            syntax: "<number>";
+            inherits: false;
+            initial-value: 1;
+        }
+        @keyframes amber-focus-enter {
+            from {
+                --focus-progress: 0;
+                opacity: 0;
+            }
+            to {
+                --focus-progress: 1;
+                opacity: 1;
+            }
         }
         section {
             display: flex;
@@ -53,11 +83,15 @@
         }
         body {
             background: var(--amber-bg);
+            @media (prefers-reduced-motion: reduce) {
+                --amber-motion-fast: 0ms;
+            }
         }
         section.amber {
             font-family: "Anana";
             font-size: 32px;
             line-height: 32px;
+            padding-left: 32px;
             color: var(--amber-primary);
             * {
                 font-family: "Anana";
@@ -104,6 +138,27 @@
                 position: relative;
                 display: inline-flex;
                 align-items: center;
+                :focus-visible {
+                    outline: none;
+                }
+            }
+            .amber-field:has(:focus-visible) {
+                &::before {
+                    content: "▶";
+                    position: absolute;
+                    right: calc(100% + 8px);
+                    top: calc(50% + 3px);
+                    transform: translateY(calc(-50% + 3px));
+                    color: var(--amber-system);
+                    pointer-events: none;
+                    transform: translate(
+                        calc(-8px * (1 - clamp(0, var(--focus-progress) * 2 - 1, 1))),
+                        calc(-50% - 12px * (1 - clamp(0, var(--focus-progress) * 2, 1)))
+                    );
+                    animation: amber-focus-enter
+                        var(--amber-motion-normal)
+                        var(--amber-motion-easing);
+                }
             }
             .amber-field:has(input:required)::after {
                 content: "";
@@ -126,6 +181,9 @@
                 box-sizing: border-box;
                 position: relative;
                 width: 26px;
+                &:has(input[role="switch"]) {
+                    width: 48px;
+                }
                 height: 26px;
                 border: 2px solid var(--amber-borders);
                 margin: 0;
@@ -139,18 +197,34 @@
                     width: 16px;
                     height: 16px;
                     display: block;
-                    cursor: pointer;
                     margin: 0;
                     left: 3px;
                     top: 3px;
+                    transition:
+                        background-color var(--amber-motion-fast) ease,
+                        transform var(--amber-motion-fast) var(--amber-motion-easing);;
+                    &[role="switch"] {
+                        background: var(--amber-borders);
+                    }
+                    &:not([role="switch"]) {
+                        transform: scale(0);
+                        transform-origin: center;
+                    }
                     &:checked {
                         background: var(--amber-color);
+                        &[role="switch"] {
+                            transform: translateX(22px);
+                        }
+                        transform: scale(1);
                     }
                 }
-                input[type="checkbox"]:checked {
+                input[type="checkbox"] {
                     border-radius: 2px;
+                    &[role="switch"] {
+                        border-radius: 1px;
+                    }
                 }
-                input[type="radio"]:checked {
+                input[type="radio"] {
                     border-radius: 8px;
                 }
             }
@@ -214,42 +288,36 @@
     </style>
     <section class="amber">
         <h2>BUTTONS</h2>
-        <button type="button">STANDARD</button>
-        <button type="button" disabled>DISABLED</button>
-        <button type="button" class="system">SYSTEM</button>
-        <button type="button" class="invert">PRIMARY</button>
-        <button type="button" class="invert" disabled>PRIMARY DISABLED</button>
-        <button type="button" class="system invert">PRIMARY SYSTEM</button>
+        <div class="amber-field"><button type="button">STANDARD</button></div>
+        <div class="amber-field"><button type="button" disabled>DISABLED</button></div>
+        <div class="amber-field"><button type="button" class="system">SYSTEM</button></div>
+        <div class="amber-field"><button type="button" class="invert">PRIMARY</button></div>
+        <div class="amber-field"><button type="button" class="invert" disabled>PRIMARY DISABLED</button></div>
+        <div class="amber-field"><button type="button" class="system invert">PRIMARY SYSTEM</button></div>
 
         <h2>TEXT FIELDS</h2>
-        <input type="text" value="STANDARD" />
-        <input type="text" disabled value="DISABLED" />
-        <input type="text" class="system" value="SYSTEM" />
-        <div class="amber-field">
-            <input type="text" required value="REQUIRED" />
-        </div>
-        <div class="amber-field">
-            <input type="text" class="system" required value="SYSTEM REQUIRED" />
-        </div>
-        <input type="text" class="invert" value="STANDARD" />
-        <input type="text" class="invert" disabled value="DISABLED" />
-        <input type="text" class="system invert" value="SYSTEM" />
-        <div class="amber-field">
-            <input type="text" class="invert" required value="REQUIRED" />
-        </div>
-        <div class="amber-field">
-            <input type="text" class="invert system" required value="SYSTEM REQUIRED" />
-        </div>
+        <div class="amber-field"><input type="text" value="STANDARD" /></div>
+        <div class="amber-field"><input type="text" disabled value="DISABLED" /></div>
+        <div class="amber-field"><input type="text" class="system" value="SYSTEM" /></div>
+        <div class="amber-field"><input type="text" required value="REQUIRED" /></div>
+        <div class="amber-field"><input type="text" class="system" required value="SYSTEM REQUIRED" /></div>
+        <div class="amber-field"><input type="text" class="invert" value="STANDARD" /></div>
+        <div class="amber-field"><input type="text" class="invert" disabled value="DISABLED" /></div>
+        <div class="amber-field"><input type="text" class="system invert" value="SYSTEM" /></div>
+        <div class="amber-field"><input type="text" class="invert" required value="REQUIRED" /></div>
+        <div class="amber-field"><input type="text" class="invert system" required value="SYSTEM REQUIRED" /></div>
 
         <h2>CHOICES</h2>
         <label><div class="amber-field"><input type="checkbox" checked /></div> CHECKED</label>
         <label><div class="amber-field"><input type="checkbox" /></div> UNCHECKED</label>
-        <label><div class="amber-field"><input type="radio" checked /></div> SELECTED</label>
-        <label><div class="amber-field"><input type="radio" /></div> UNSELECTED</label>
-
-        <h2>METERS</h2>
-        <progress id="progress" value="68" max="100"></progress>
-        <input id="volume" type="range" min="0" max="100" value="65" />
+        <label><div class="amber-field"><input name="radio1" type="radio" checked value="first"/></div> SELECTED</label>
+        <label><div class="amber-field"><input name="radio1" type="radio" value="second"/></div> UNSELECTED</label>
+        <label><div class="amber-field"><input type="checkbox" role="switch" checked /></div> ON</label>
+        <label><div class="amber-field"><input type="checkbox" role="switch" /></div> OFF</label>
+        
+        <h2>VALUES</h2>
+        <div class="amber-field"><progress id="progress" value="68" max="100"></progress></div>
+        <div class="amber-field"><input id="volume" type="range" min="0" max="100" value="65" /></div>
 
     </section>
 </body>
