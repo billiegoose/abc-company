@@ -1,4 +1,4 @@
-export function createFramebufferPresenter(canvas: HTMLCanvasElement) {
+export function createFramebufferPresenter(canvas: HTMLCanvasElement | OffscreenCanvas) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,

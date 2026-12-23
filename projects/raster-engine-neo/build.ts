@@ -1,4 +1,5 @@
 import tailwind from "bun-plugin-tailwind";
+import { bundleRenderWorker } from "./worker-build";
 
 const result = await Bun.build({
   entrypoints: ["./src/index.html"],
@@ -14,3 +15,6 @@ if (!result.success) {
 }
 
 for (const output of result.outputs) console.log(output.path);
+
+const worker = await bundleRenderWorker(true, "./dist");
+console.log(worker.path);
