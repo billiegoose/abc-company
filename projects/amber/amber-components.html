@@ -255,9 +255,9 @@
                 }
             }
 
-            input[type="range"] {
+            input[type="range"]:not(.scrollbar) {
                 appearance: none;
-                width: 290px;
+                width: 350px;
                 height: 23px;
                 margin: 0;
                 background: transparent;
@@ -281,6 +281,50 @@
                     border: none;
                     border-radius: 2px;
                     background: var(--amber-color);
+                }
+            }
+
+            input[type="range"].scrollbar {
+                appearance: none;
+                box-sizing: border-box;
+                width: 350px;
+                height: 26px;
+                margin: 0;
+                background: transparent;
+                cursor: pointer;
+                border-radius: 5px 13px;
+                border: 2px solid var(--amber-borders);
+                padding: 3px;
+
+                --thumb-size: 130px;
+                &::-moz-range-track {
+                    height: 100%;
+                    background: transparent;
+                    border: none;
+                }
+
+                &::-moz-range-progress {
+                    background: transparent;
+                }
+
+                &::-moz-range-thumb {
+                    width: var(--thumb-size);
+                    height: 16px;
+                    border: none;
+                    border-radius: 2px 8px;
+                    background: var(--amber-color);
+                }
+
+                &.vertical {
+                    writing-mode: vertical-lr;
+                    direction: ltr;
+                    width: 26px;
+                    height: 200px;
+
+                    &::-moz-range-thumb {
+                        width: 16px;
+                        height: var(--thumb-size);
+                    }
                 }
             }
             
@@ -318,6 +362,8 @@
         <h2>VALUES</h2>
         <div class="amber-field"><progress id="progress" value="68" max="100"></progress></div>
         <div class="amber-field"><input id="volume" type="range" min="0" max="100" value="65" /></div>
+        <div class="amber-field"><input class="scrollbar" type="range" min="0" max="100" value="0" /></div>
+        <div class="amber-field"><input class="scrollbar vertical" type="range" min="0" max="100" value="0" /></div>
 
     </section>
 </body>
