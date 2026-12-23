@@ -14,3 +14,11 @@ Open the local URL printed by Bun (normally `http://localhost:3000`). Developmen
 - `bun run start` — serve the application with Bun in production mode.
 
 No Node.js, Vite, UI framework, or separate CSS compiler is required.
+
+## WebGL framebuffer experiment
+
+Pixel generation is unchanged from the packed `Uint32Array` Canvas 2D baseline. The WebGL 2 presenter uploads the same reusable RGBA8 buffer into a preallocated texture and draws one full-screen triangle. The overlay reports average CPU fill, texture upload, and draw submission times over each 500 ms sample. GPU execution and compositing can be asynchronous; these API call timings are not GPU-completion timings. The baseline is preserved in Git for comparison.
+
+### Initial observed timings
+
+Informal measurements reported by the developer in their browser (1080p, 60 FPS target): packed Canvas 2D fill approximately 7 ms, `putImageData` approximately 12 ms; WebGL fill approximately 6–7 ms, texture upload approximately 5–6 ms, draw submission approximately 0.3 ms, and sustained 60 FPS according to the render-loop counter. These are CPU-side API timings, not independently measured GPU completion or display presentation times. Browser and hardware configuration have not been recorded.

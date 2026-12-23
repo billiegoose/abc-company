@@ -1,23 +1,23 @@
+import { createFramebufferPresenter } from "./presenter";
+
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas");
 const fps = document.querySelector<HTMLOutputElement>("#fps");
 
 if (!canvas || !fps) throw new Error("Missing benchmark elements");
 
-const context = canvas.getContext("2d", { alpha: false });
-if (!context) throw new Error("Canvas 2D is unavailable");
+const presenter = createFramebufferPresenter(canvas);
 
 const FRAME_INTERVAL = 1000 / 60;
-const colors = ["#183346", "#24526a", "#39758a", "#24526a"];
-
-const { width, height } = context.canvas;
-const imageData = context.getImageData(0, 0, width, height, {pixelFormat: "rgba-unorm8"});
-const pixels = new Uint32Array(imageData.data.buffer);
+const { width, height } = canvas;
+const pixels = new Uint32Array(width * height);
+const rgba = new Uint8Array(pixels.buffer);
 
 let fillTimeTotal = 0;
-let putTimeTotal = 0;
+let uploadTimeTotal = 0;
+let drawTimeTotal = 0;
 
-// Baseline: repaint every pixel by updating the raw pixel values.
-function render(ctx: CanvasRenderingContext2D, frame: number): void {
+// Keep the CPU pixel generation identical to the Canvas 2D baseline.
+function render(frame: number): void {
   const fillStart = performance.now();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -28,11 +28,14 @@ function render(ctx: CanvasRenderingContext2D, frame: number): void {
   }
 
   const fillEnd = performance.now();
-  ctx.putImageData(imageData, 0, 0);
-  const putEnd = performance.now();
+  presenter.upload(rgba);
+  const uploadEnd = performance.now();
+  presenter.draw();
+  const drawEnd = performance.now();
 
   fillTimeTotal += fillEnd - fillStart;
-  putTimeTotal += putEnd - fillEnd;
+  uploadTimeTotal += uploadEnd - fillEnd;
+  drawTimeTotal += drawEnd - uploadEnd;
 }
 
 let frame = 0;
@@ -47,23 +50,25 @@ const tick = (now: number): void => {
   if (now >= nextFrameAt - 1) {
     // Skip missed slots instead of trying to render multiple frames at once.
     nextFrameAt += FRAME_INTERVAL * Math.max(1, Math.floor((now - nextFrameAt) / FRAME_INTERVAL) + 1);
-    render(context, frame++);
+    render(frame++);
 
     // Count actual render calls, not animation callbacks or the target FPS.
     if (fpsWindowStart === undefined) {
       fpsWindowStart = now;
       fillTimeTotal = 0;
-      putTimeTotal = 0;
+      uploadTimeTotal = 0;
+      drawTimeTotal = 0;
     } else {
       fpsFrames++;
       const elapsed = now - fpsWindowStart;
 
       if (elapsed >= 500) {
-        fps.value = `${(fpsFrames * 1000 / elapsed).toFixed(1)} FPS · Fill ${(fillTimeTotal / fpsFrames).toFixed(2)} ms · Put ${(putTimeTotal / fpsFrames).toFixed(2)} ms`;
+        fps.value = `${(fpsFrames * 1000 / elapsed).toFixed(1)} FPS · Fill ${(fillTimeTotal / fpsFrames).toFixed(2)} ms · Upload ${(uploadTimeTotal / fpsFrames).toFixed(2)} ms · Draw ${(drawTimeTotal / fpsFrames).toFixed(2)} ms`;
         fpsWindowStart = now;
         fpsFrames = 0;
         fillTimeTotal = 0;
-        putTimeTotal = 0;
+        uploadTimeTotal = 0;
+        drawTimeTotal = 0;
       }
     }
   }
@@ -77,8 +82,9 @@ document.addEventListener("visibilitychange", () => {
   fpsWindowStart = undefined;
   fpsFrames = 0;
   fillTimeTotal = 0;
-  putTimeTotal = 0;
-  fps.value = "-- FPS · Fill -- ms · Put -- ms";
+  uploadTimeTotal = 0;
+  drawTimeTotal = 0;
+  fps.value = "-- FPS · Fill -- ms · Upload -- ms · Draw -- ms";
 });
 
 requestAnimationFrame(tick);

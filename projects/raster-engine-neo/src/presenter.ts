@@ -1,0 +1,80 @@
+export function createFramebufferPresenter(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+  });
+  if (!gl) throw new Error("WebGL 2 is unavailable");
+
+  const { width, height } = canvas;
+
+  const compile = (type: number, source: string): WebGLShader => {
+    const shader = gl.createShader(type);
+    if (!shader) throw new Error("Unable to allocate shader");
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(shader) ?? "Shader compilation failed");
+    }
+    return shader;
+  };
+
+  const vertex = compile(gl.VERTEX_SHADER, `#version 300 es
+    void main() {
+      const vec2 positions[3] = vec2[3](
+        vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0)
+      );
+      gl_Position = vec4(positions[gl_VertexID], 0.0, 1.0);
+    }
+  `);
+
+  const fragment = compile(gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float;
+    precision highp int;
+    uniform sampler2D framebuffer;
+    out vec4 color;
+    void main() {
+      ivec2 pixel = ivec2(gl_FragCoord.xy);
+      // CPU rows run top-to-bottom; WebGL's window origin is bottom-left.
+      pixel.y = textureSize(framebuffer, 0).y - 1 - pixel.y;
+      color = texelFetch(framebuffer, pixel, 0);
+    }
+  `);
+
+  const program = gl.createProgram();
+  if (!program) throw new Error("Unable to allocate program");
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(program) ?? "Shader linking failed");
+  }
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  gl.useProgram(program);
+
+  const vao = gl.createVertexArray();
+  const texture = gl.createTexture();
+  if (!vao || !texture) throw new Error("Unable to allocate framebuffer resources");
+  gl.bindVertexArray(vao);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(gl.getUniformLocation(program, "framebuffer"), 0);
+  gl.viewport(0, 0, width, height);
+  gl.disable(gl.DITHER);
+
+  return {
+    upload(rgba: Uint8Array) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    },
+    draw() {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
