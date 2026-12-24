@@ -168,62 +168,62 @@
     {
       "id": "background",
       "name": "Screen",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-1",
       "name": "Dim Border",
-      "color": "#5b2400"
+      "color": "#552200"
     },
     {
       "id": "layer-2",
       "name": "Dim Screenfill",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-10",
       "name": "Dim Text",
-      "color": "#5b2400"
+      "color": "#552200"
     },
     {
       "id": "layer-3",
       "name": "Active Border",
-      "color": "#dd5800"
+      "color": "#dd5500"
     },
     {
       "id": "layer-4",
       "name": "Active Screenfill",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-25",
       "name": "Active Text",
-      "color": "#dd5800"
+      "color": "#dd5500"
     },
     {
       "id": "layer-27",
       "name": "Hot Border",
-      "color": "#ff3400"
+      "color": "#ff3300"
     },
     {
       "id": "layer-28",
       "name": "Hot Screenfill",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-26",
       "name": "Hot Text",
-      "color": "#ff3400"
+      "color": "#ff3300"
     },
     {
       "id": "layer-29",
       "name": "Hot Button",
-      "color": "#ff3400"
+      "color": "#ff3300"
     },
     {
       "id": "layer-30",
       "name": "Hot Button Text",
-      "color": "#050100"
+      "color": "#000000"
     }
   ],
   "width": 1280,

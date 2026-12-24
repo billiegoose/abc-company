@@ -15,14 +15,84 @@ function startRenderer(canvas: OffscreenCanvas) {
   let uploadTimeTotal = 0;
   let drawTimeTotal = 0;
 
+  // ANANA Raster Engine 64 RBG444 Palette
+  const palette: number[] & { length: 64 } = [
+    0x011,
+    0x347,
+    0x122,
+    0xf56,
+    0xf94,
+    0xfc3,
+    0x8c2,
+    0x18c,
+    0x649,
+    0xfc3,
+    0xeee,
+    0xeef,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+    0xfff,
+  ];
+
   // Identical CPU pixel generation and WebGL submission to the main-thread baseline.
   function render(frame: number): void {
     const fillStart = performance.now();
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const red = (x + frame) % 255;
-        const green = (y + frame) % 255;
-        pixels[y * width + x] = (255 << 24) | (green << 8) | (red);
+        const color = palette[Math.ceil(y / 10) % 13];
+        const r = (color & 0xF00) >> 4;
+        const g = color & 0x0F0;
+        const b = color & 0x00F;
+        pixels[y * width + x] = (255 << 24) | (b << 20) | (g << 8) | r;
       }
     }
 
@@ -59,7 +129,8 @@ function startRenderer(canvas: OffscreenCanvas) {
 
     // Keep the same 60 Hz target and skip missed slots rather than catching up.
     if (now >= nextFrameAt - 1) {
-      nextFrameAt += FRAME_INTERVAL * Math.max(1, Math.floor((now - nextFrameAt) / FRAME_INTERVAL) + 1);
+      nextFrameAt += FRAME_INTERVAL *
+        Math.max(1, Math.floor((now - nextFrameAt) / FRAME_INTERVAL) + 1);
       render(frame++);
 
       if (fpsWindowStart === undefined) {
@@ -70,14 +141,16 @@ function startRenderer(canvas: OffscreenCanvas) {
         const elapsed = now - fpsWindowStart;
 
         if (elapsed >= 500) {
-          worker.postMessage({
-            type: "sample",
-            generation,
-            fps: fpsFrames * 1000 / elapsed,
-            fillMs: fillTimeTotal / fpsFrames,
-            uploadMs: uploadTimeTotal / fpsFrames,
-            drawMs: drawTimeTotal / fpsFrames,
-          } satisfies RenderSample);
+          worker.postMessage(
+            {
+              type: "sample",
+              generation,
+              fps: fpsFrames * 1000 / elapsed,
+              fillMs: fillTimeTotal / fpsFrames,
+              uploadMs: uploadTimeTotal / fpsFrames,
+              drawMs: drawTimeTotal / fpsFrames,
+            } satisfies RenderSample,
+          );
           fpsWindowStart = now;
           resetSample();
         }

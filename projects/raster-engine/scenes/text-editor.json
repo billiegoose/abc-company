@@ -149,62 +149,62 @@
     {
       "id": "background",
       "name": "BACKGROUND",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-1",
       "name": "OUTLINES + CHROME",
-      "color": "#5b2400"
+      "color": "#552200"
     },
     {
       "id": "layer-2",
       "name": "PANEL INSETS",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-3",
       "name": "DIM SURFACES + LABELS",
-      "color": "#5b2400"
+      "color": "#552200"
     },
     {
       "id": "layer-4",
       "name": "RECESSED CONTROLS",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-5",
       "name": "DISABLED FOREGROUND",
-      "color": "#5b2400"
+      "color": "#552200"
     },
     {
       "id": "layer-6",
       "name": "ACTIVE SURFACES + TEXT",
-      "color": "#dd5800"
+      "color": "#dd5500"
     },
     {
       "id": "layer-7",
       "name": "INVERSE CUTOUTS",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-8",
       "name": "PRIMARY FOREGROUND",
-      "color": "#dd5800"
+      "color": "#dd5500"
     },
     {
       "id": "layer-9",
       "name": "SYSTEM SURFACES",
-      "color": "#ff3400"
+      "color": "#ff3300"
     },
     {
       "id": "layer-10",
       "name": "SYSTEM CUTOUTS",
-      "color": "#060200"
+      "color": "#000000"
     },
     {
       "id": "layer-11",
       "name": "SYSTEM FOREGROUND",
-      "color": "#ff3400"
+      "color": "#ff3300"
     }
   ],
   "objectFolders": [
