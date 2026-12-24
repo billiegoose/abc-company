@@ -21,11 +21,9 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
   };
 
   const vertex = compile(gl.VERTEX_SHADER, `#version 300 es
+    layout(location = 0) in vec2 position;
     void main() {
-      const vec2 positions[3] = vec2[3](
-        vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0)
-      );
-      gl_Position = vec4(positions[gl_VertexID], 0.0, 1.0);
+      gl_Position = vec4(position, 0.0, 1.0);
     }
   `);
 
@@ -55,9 +53,15 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
   gl.useProgram(program);
 
   const vao = gl.createVertexArray();
+  const vertexBuffer = gl.createBuffer();
   const texture = gl.createTexture();
-  if (!vao || !texture) throw new Error("Unable to allocate framebuffer resources");
+  if (!vao || !vertexBuffer || !texture) throw new Error("Unable to allocate framebuffer resources");
   gl.bindVertexArray(vao);
+  // Keep attribute zero enabled to avoid desktop OpenGL emulation in Firefox.
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
