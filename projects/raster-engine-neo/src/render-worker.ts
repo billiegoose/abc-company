@@ -5,18 +5,17 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
 function startRenderer(canvas: OffscreenCanvas) {
-  const presenter = createFramebufferPresenter(canvas);
   const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
-  const pixels = new Uint32Array(width * height);
-  const rgba = new Uint8Array(pixels.buffer);
+  // One byte per pixel; only the low six bits select a palette entry.
+  const pixels = new Uint8Array(width * height);
 
   let fillTimeTotal = 0;
   let uploadTimeTotal = 0;
   let drawTimeTotal = 0;
 
-  // ANANA Raster Engine 64 RBG444 Palette
-  const palette: number[] & { length: 64 } = [
+  // ANANA Raster Engine 64-entry RGB444 palette (uploaded once to the shader).
+  const palette = new Uint32Array([
     0x011,
     0x347,
     0x122,
@@ -81,23 +80,19 @@ function startRenderer(canvas: OffscreenCanvas) {
     0xfff,
     0xfff,
     0xfff,
-  ];
+  ]);
+  const presenter = createFramebufferPresenter(canvas, palette);
 
-  // Identical CPU pixel generation and WebGL submission to the main-thread baseline.
+  // Keep the same index pattern; the fragment shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
     for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const color = palette[Math.ceil(y / 10) % 13];
-        const r = (color & 0xF00) >> 4;
-        const g = color & 0x0F0;
-        const b = color & 0x00F;
-        pixels[y * width + x] = (255 << 24) | (b << 20) | (g << 8) | r;
-      }
+      const index = Math.ceil(y / 10) % 13;
+      pixels.fill(index, y * width, (y + 1) * width);
     }
 
     const fillEnd = performance.now();
-    presenter.upload(rgba);
+    presenter.upload(pixels);
     const uploadEnd = performance.now();
     presenter.draw();
     const drawEnd = performance.now();

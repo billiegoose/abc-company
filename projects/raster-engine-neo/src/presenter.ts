@@ -1,4 +1,7 @@
-export function createFramebufferPresenter(canvas: HTMLCanvasElement | OffscreenCanvas) {
+export function createFramebufferPresenter(canvas: HTMLCanvasElement | OffscreenCanvas, palette: Uint32Array) {
+  if (palette.length !== 64 || palette.some(color => color > 0xfff)) {
+    throw new Error("Expected 64 RGB444 palette entries");
+  }
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -30,13 +33,19 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
   const fragment = compile(gl.FRAGMENT_SHADER, `#version 300 es
     precision highp float;
     precision highp int;
-    uniform sampler2D framebuffer;
+    uniform highp usampler2D framebuffer;
+    uniform highp uint palette[64];
     out vec4 color;
     void main() {
       ivec2 pixel = ivec2(gl_FragCoord.xy);
       // CPU rows run top-to-bottom; WebGL's window origin is bottom-left.
       pixel.y = textureSize(framebuffer, 0).y - 1 - pixel.y;
-      color = texelFetch(framebuffer, pixel, 0);
+      uint index = texelFetch(framebuffer, pixel, 0).r;
+      uint rgb444 = palette[int(index)];
+      uvec3 channels = uvec3((rgb444 >> 8u) & 15u,
+                             (rgb444 >> 4u) & 15u,
+                             rgb444 & 15u);
+      color = vec4(vec3(channels) / 15.0, 1.0);
     }
   `);
 
@@ -64,18 +73,20 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
   gl.enableVertexAttribArray(0);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8UI, width, height);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.uniform1i(gl.getUniformLocation(program, "framebuffer"), 0);
+  gl.uniform1uiv(gl.getUniformLocation(program, "palette[0]"), palette);
   gl.viewport(0, 0, width, height);
   gl.disable(gl.DITHER);
 
   return {
-    upload(rgba: Uint8Array) {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    upload(indices: Uint8Array) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RED_INTEGER, gl.UNSIGNED_BYTE, indices);
     },
     draw() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -17,7 +17,7 @@ No Node.js, Vite, UI framework, or separate CSS compiler is required.
 
 ## WebGL framebuffer experiment
 
-Pixel generation is unchanged from the packed `Uint32Array` Canvas 2D baseline. The WebGL 2 presenter uploads the same reusable RGBA8 buffer into a preallocated texture and draws one full-screen triangle. The overlay reports average CPU fill, texture upload, and draw submission times over each 500 ms sample. GPU execution and compositing can be asynchronous; these API call timings are not GPU-completion timings. The baseline is preserved in Git for comparison.
+The initial WebGL 2 experiment retained the packed `Uint32Array` Canvas 2D baseline, uploading the reusable RGBA8 buffer into a preallocated texture and drawing one full-screen triangle. The overlay reports average CPU fill, texture upload, and draw submission times over each 500 ms sample. GPU execution and compositing can be asynchronous; these API call timings are not GPU-completion timings. The baseline is preserved in Git for comparison.
 
 ### Initial observed timings
 
@@ -28,3 +28,9 @@ Informal measurements reported by the developer in their browser (1080p, 60 FPS 
 The WebGL context, reusable pixel buffer, rasterization, and animation loop now live in a dedicated module worker. The main thread transfers the canvas once using `transferControlToOffscreen()` and receives only periodic timing samples; it does not receive or upload frame data. The worker pauses/resumes with page visibility, keeping the same 60 FPS target and measurement boundaries. Bun bundles `/render-worker.js` separately from the HTML entry point for both development and static production builds. Reload the page after editing worker source.
 
 The developer reported equivalent performance after moving rendering into the dedicated worker; exact per-stage worker timings were not recorded.
+
+## Indexed RGB444 framebuffer
+
+The current renderer writes one unsigned byte per pixel, representing a 6-bit palette index. The worker paints horizontal spans with `Uint8Array.fill()` and uploads the 1920 × 1080 buffer to a preallocated `R8UI` texture (2,073,600 bytes rather than 8,294,400 per frame). The fragment shader resolves a constant 64-entry RGB444 palette supplied once as an unsigned integer uniform array, expands each nibble to the full display channel range, and preserves top-to-bottom CPU row ordering. The full-screen triangle uses a static 24-byte vertex buffer with attribute zero enabled to avoid Firefox's desktop OpenGL compatibility warning.
+
+Informal developer measurements on Firefox (Zen), at 1080p and the 60 Hz target: approximately 0.3 ms fill, 2 ms upload, and 0.2 ms draw submission after moving palette lookup to the GPU and using bulk span fills. Chrome was reported to perform even better. These are worker-side measurements, not GPU completion or display presentation timings; the rest of the nominal 16.67 ms frame interval is not a guaranteed CPU/GPU budget.
