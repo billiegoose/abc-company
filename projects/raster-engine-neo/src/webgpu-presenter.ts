@@ -1,13 +1,14 @@
+import { expandPalette } from "./palette";
+
 export const decoderShader = `
 struct Params { width: u32, height: u32, phase: u32, period: u32 }
 @group(0) @binding(0) var<storage, read> words: array<u32>;
 @group(0) @binding(1) var<storage, read> offsets: array<u32>;
 @group(0) @binding(2) var pixels: texture_storage_2d<rgba8unorm, write>;
-@group(0) @binding(4) var<storage, read> palette: array<u32>;
+@group(0) @binding(4) var<storage, read> palette: array<vec4f>;
 @group(0) @binding(3) var<uniform> params: Params;
 fn color(index: u32) -> vec4f {
-  let rgb = palette[index];
-  return vec4f(vec3f(f32((rgb >> 8u) & 15u), f32((rgb >> 4u) & 15u), f32(rgb & 15u)) / 15.0, 1.0);
+  return palette[index];
 }
 @compute @workgroup_size(32)
 fn decode(@builtin(global_invocation_id) id: vec3u) {
@@ -52,6 +53,7 @@ const presentationShader = `
 }`;
 
 export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint32Array, programs: readonly Uint32Array[], offscreenBenchmark = false) {
+  const rgba = expandPalette(palette);
   if (!navigator.gpu) throw new Error('WebGPU unavailable');
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter');
@@ -67,14 +69,14 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
   for (let i = 0; i < programs.length; i++) offsets[i + 1] = offsets[i] + programs[i].length;
   const words = new Uint32Array(offsets[programs.length]);
   programs.forEach((row, i) => words.set(row, offsets[i]));
-  const buffer = (data: Uint32Array, usage: GPUBufferUsageFlags) => {
+  const buffer = (data: Uint32Array | Float32Array, usage: GPUBufferUsageFlags) => {
     const b = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(b, 0, new Uint32Array(data));
+    device.queue.writeBuffer(b, 0, data.slice());
     return b;
   };
   const instructions = buffer(words, GPUBufferUsage.STORAGE);
   const directory = buffer(offsets, GPUBufferUsage.STORAGE);
-  const colors = buffer(palette, GPUBufferUsage.STORAGE);
+  const colors = buffer(rgba, GPUBufferUsage.STORAGE);
   const paramsData = new Uint32Array([width, height, 0, programs.length]);
   const params = buffer(paramsData, GPUBufferUsage.UNIFORM);
   const pixels = device.createTexture({ size: [width, height], format: "rgba8unorm", usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });

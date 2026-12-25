@@ -29,7 +29,14 @@ export async function compareBackends(progress: (message: string) => void = () =
     decode(frame); cpu.upload(pixels); cpu.draw();
     gpu.draw(frame, false);
     const a = snapshot(), b = await gpu.readRGBA();
-    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) throw new Error(`RGBA mismatch frame ${frame} byte ${i}: ${a[i]} vs ${b[i]}`);
+    for(let i=0;i<pixels.length;i++) {
+      const rgb = palette[pixels[i]];
+      const expected = [((rgb >>> 8) & 15)*17, ((rgb >>> 4) & 15)*17, (rgb & 15)*17, 255];
+      for(let c=0;c<4;c++) {
+        const j=i*4+c;
+        if(a[j]!==expected[c] || b[j]!==expected[c]) throw new Error(`RGBA mismatch frame ${frame} byte ${j}: WebGL ${a[j]}, WebGPU ${b[j]}, expected ${expected[c]}`);
+      }
+    }
   }
   const cpuFrame = async (frame:number) => { decode(frame);cpu.upload(pixels);cpu.draw();gl.finish(); };
   const gpuFrame = async (frame:number) => {gpu.draw(frame, false);await gpu.device.queue.onSubmittedWorkDone();};
@@ -76,6 +83,6 @@ export async function compareBackends(progress: (message: string) => void = () =
   }
   if(errors.length)throw new Error(errors.join('\n'));
   const info=gpu.adapterInfo;
-  const result={variant:"fused-rgba-texture",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
+  const result={variant:"fused-rgba-preexpanded-palette",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
   gpu.device.destroy();return result;
 }

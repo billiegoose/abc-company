@@ -1,7 +1,7 @@
+import { expandPalette } from "./palette";
+
 export function createFramebufferPresenter(canvas: HTMLCanvasElement | OffscreenCanvas, palette: Uint32Array) {
-  if (palette.length !== 64 || palette.some(color => color > 0xfff)) {
-    throw new Error("Expected 64 RGB444 palette entries");
-  }
+  const rgba = expandPalette(palette);
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -34,18 +34,14 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
     precision highp float;
     precision highp int;
     uniform highp usampler2D framebuffer;
-    uniform highp uint palette[64];
+    uniform highp vec4 palette[64];
     out vec4 color;
     void main() {
       ivec2 pixel = ivec2(gl_FragCoord.xy);
       // CPU rows run top-to-bottom; WebGL's window origin is bottom-left.
       pixel.y = textureSize(framebuffer, 0).y - 1 - pixel.y;
       uint index = texelFetch(framebuffer, pixel, 0).r;
-      uint rgb444 = palette[int(index)];
-      uvec3 channels = uvec3((rgb444 >> 8u) & 15u,
-                             (rgb444 >> 4u) & 15u,
-                             rgb444 & 15u);
-      color = vec4(vec3(channels) / 15.0, 1.0);
+      color = palette[int(index)];
     }
   `);
 
@@ -80,7 +76,7 @@ export function createFramebufferPresenter(canvas: HTMLCanvasElement | Offscreen
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.uniform1i(gl.getUniformLocation(program, "framebuffer"), 0);
-  gl.uniform1uiv(gl.getUniformLocation(program, "palette[0]"), palette);
+  gl.uniform4fv(gl.getUniformLocation(program, "palette[0]"), rgba);
   gl.viewport(0, 0, width, height);
   gl.disable(gl.DITHER);
 
