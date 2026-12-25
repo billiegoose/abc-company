@@ -9,7 +9,7 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
-async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm", scene: "christmas" | "diamonds") {
+async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm" | "wasm-simd", scene: "christmas" | "diamonds") {
   const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
@@ -91,7 +91,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   const pattern = createDemoPattern(width, height);
   const christmas = scene === "christmas" ? createChristmasScene(width, height) : undefined;
   const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, christmas?.update(0) ?? pattern.programs, false, !!christmas) : undefined;
-  const wasm = backend === "wasm" ? createWasmDecoder(width, height, christmas?.update(0) ?? pattern.programs, !!christmas) : undefined;
+  const wasm = (backend === "wasm" || backend === "wasm-simd") ? createWasmDecoder(width, height, christmas?.update(0) ?? pattern.programs, !!christmas, backend === "wasm-simd") : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
   let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>

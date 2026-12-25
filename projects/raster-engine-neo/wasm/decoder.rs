@@ -1,5 +1,7 @@
 #![no_std]
 use core::ptr;
+#[cfg(target_feature = "simd128")]
+use core::arch::wasm32::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! { core::arch::wasm32::unreachable() }
@@ -18,14 +20,35 @@ pub unsafe extern "C" fn decode_frame(words: *const u32, offsets: *const u32, ro
                     let mut n = (w >> 8) & 65535;
                     let color = w & 255;
                     let packed = color * 0x01010101;
+                    #[cfg(target_feature = "simd128")]
+                    {
+                        let v = u8x16_splat(color as u8);
+                        while n >= 16 { v128_store(out.cast(), v); out = out.add(16); n -= 16; }
+                    }
                     while n >= 4 { ptr::write_unaligned(out.cast::<u32>(), packed); out = out.add(4); n -= 4; }
                     while n > 0 { *out = color as u8; out = out.add(1); n -= 1; }
                 }
                 2 => { fg = (w >> 8) & 255; bg = w & 255; }
                 _ => {
-                    for j in 0..((w >> 24) & 63) {
+                    let n = (w >> 24) & 63;
+                    let mut j = 0;
+                    #[cfg(target_feature = "simd128")]
+                    {
+                        let bits = u8x16(1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128);
+                        let fg_vec = u8x16_splat(fg as u8);
+                        let bg_vec = u8x16_splat(bg as u8);
+                        while n - j >= 8 {
+                            let pair = u16x8_splat((w >> j) as u16);
+                            let expanded = i8x16_shuffle::<0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1>(pair,pair);
+                            let selected = v128_bitselect(fg_vec,bg_vec,u8x16_eq(v128_and(expanded,bits),bits));
+                            if n-j >= 16 { v128_store(out.cast(),selected); out=out.add(16); j+=16; }
+                            else { ptr::write_unaligned(out.cast::<u64>(),u64x2_extract_lane::<0>(selected)); out=out.add(8); j+=8; }
+                        }
+                    }
+                    while j < n {
                         *out = (bg ^ (0u32.wrapping_sub((w >> j) & 1) & (fg ^ bg))) as u8;
                         out = out.add(1);
+                        j += 1;
                     }
                 }
             }

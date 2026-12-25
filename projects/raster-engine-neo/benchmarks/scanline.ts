@@ -1,4 +1,4 @@
-import { createWasmDecoder } from "../src/wasm-decoder";
+import { createWasmDecoder, supportsWasmSimd } from "../src/wasm-decoder";
 import { decodeScanline } from '../src/scanline-decoder';
 
 const WIDTH = 1920;
@@ -65,7 +65,12 @@ export function benchmark(samples = 15, batch = 10) {
     };
     const wasm = createWasmDecoder(WIDTH,HEIGHT,programs);
     const wasmFrame = () => wasm.decode(y=>y);
-    for(const [backend,render,target] of [["js",frame,output],["wasm",wasmFrame,wasm.pixels]] as const) {
+    const variants: [string,()=>void,Uint8Array][] = [["js",frame,output],["wasm",wasmFrame,wasm.pixels]];
+    if (supportsWasmSimd()) {
+      const simd = createWasmDecoder(WIDTH,HEIGHT,programs,false,true);
+      variants.push(["wasm-simd",()=>simd.decode(y=>y),simd.pixels]);
+    }
+    for(const [backend,render,target] of variants) {
     const verify = () => {
       for (let i = 0; i < target.length; i++) if (target[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);
     };
