@@ -71,3 +71,5 @@ suite. Higher-level CPU-only tests can use `bun:test` directly.
 The WebGPU backend uses eight invocations per scanline, with each invocation owning every eighth pixel. It expands the palette directly into an RGBA storage texture. On the Adreno 740, this configuration achieved 556 FPS in the 1080p diamonds benchmark, versus 361 FPS for the original single-lane decoder and 487 FPS for WASM SIMD in the eight-lane comparison. These are device-specific median batch measurements, not guaranteed frame rates. WASM SIMD remains the default.
 
 Visit `?benchmark=backends` to compare the three production backends, or `?benchmark=decoders` for CPU decoder measurements. Both reports have a Copy results button.
+
+Both live demos render on every worker `requestAnimationFrame` callback, supporting 120 Hz and higher refresh rates when the browser supplies them. Animation speed is based on elapsed visible time rather than callback count. Actual FPS depends on browser scheduling, display settings and scene cost.

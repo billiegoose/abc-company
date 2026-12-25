@@ -10,7 +10,6 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
 async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm", scene: "christmas" | "diamonds") {
-  const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
   const pixels = new Uint8Array(width * height);
@@ -114,7 +113,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
     }
     if (wasm) {
       if (programs) wasm.updatePrograms(programs);
-      wasm.decode(y => programs ? y : (Math.floor(y * 1080 / height) + frame * 2) % pattern.programs.length);
+      wasm.decode(y => programs ? y : (Math.floor(y * 1080 / height) + Math.floor(frame * 2 + 1e-6)) % pattern.programs.length);
     } else for (let y = 0; y < height; y++) {
       decodeScanline(programs?.[y] ?? pattern.program(y, frame), rows[y], views[y]);
     }
@@ -131,7 +130,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   }
 
   let frame = 0;
-  let nextFrameAt: number | undefined;
+  let previousTick: number | undefined;
   let fpsWindowStart: number | undefined;
   let fpsFrames = 0;
   let requestId: number | undefined;
@@ -149,38 +148,35 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   const tick = (now: number): void => {
     requestId = undefined;
     if (!visible) return;
-    nextFrameAt ??= now;
+    // Render on every display animation callback. Time remains in 60 Hz
+    // animation units so refresh rate does not change motion speed.
+    if (previousTick !== undefined) frame += Math.max(0, now - previousTick) * 60 / 1000;
+    previousTick = now;
+    render(frame);
 
-    // Keep the same 60 Hz target and skip missed slots rather than catching up.
-    if (now >= nextFrameAt - 1) {
-      nextFrameAt += FRAME_INTERVAL *
-        Math.max(1, Math.floor((now - nextFrameAt) / FRAME_INTERVAL) + 1);
-      render(frame++);
+    if (fpsWindowStart === undefined) {
+      fpsWindowStart = now;
+      resetSample();
+    } else {
+      fpsFrames++;
+      const elapsed = now - fpsWindowStart;
 
-      if (fpsWindowStart === undefined) {
+      if (elapsed >= 500) {
+        worker.postMessage(
+          {
+            type: "sample",
+            generation,
+            backend,
+            gpuComputeMs: gpuSamples ? gpuComputeTotal / gpuSamples : undefined,
+            gpuRenderMs: gpuSamples ? gpuRenderTotal / gpuSamples : undefined,
+            fps: fpsFrames * 1000 / elapsed,
+            fillMs: fillTimeTotal / fpsFrames,
+            uploadMs: uploadTimeTotal / fpsFrames,
+            drawMs: drawTimeTotal / fpsFrames,
+          } satisfies RenderSample,
+        );
         fpsWindowStart = now;
         resetSample();
-      } else {
-        fpsFrames++;
-        const elapsed = now - fpsWindowStart;
-
-        if (elapsed >= 500) {
-          worker.postMessage(
-            {
-              type: "sample",
-              generation,
-              backend,
-              gpuComputeMs: gpuSamples ? gpuComputeTotal / gpuSamples : undefined,
-              gpuRenderMs: gpuSamples ? gpuRenderTotal / gpuSamples : undefined,
-              fps: fpsFrames * 1000 / elapsed,
-              fillMs: fillTimeTotal / fpsFrames,
-              uploadMs: uploadTimeTotal / fpsFrames,
-              drawMs: drawTimeTotal / fpsFrames,
-            } satisfies RenderSample,
-          );
-          fpsWindowStart = now;
-          resetSample();
-        }
       }
     }
 
@@ -192,7 +188,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
     generation = nextGeneration;
     if (requestId !== undefined) worker.cancelAnimationFrame(requestId);
     requestId = undefined;
-    nextFrameAt = undefined;
+    previousTick = undefined;
     fpsWindowStart = undefined;
     resetSample();
     if (visible) requestId = worker.requestAnimationFrame(tick);

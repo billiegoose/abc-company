@@ -31,3 +31,11 @@ test('demo programs cover every pixel exactly and exercise all opcodes', () => {
   }
   expect([...opcodes].sort()).toEqual([0, 1, 2, 3]);
 });
+
+test('diamonds advance one scanline per 120 Hz tick at unchanged speed', () => {
+  const pattern = createDemoPattern(1920, 1080);
+  expect(pattern.program(0, 0.5)).toBe(pattern.programs[1]);
+  expect(pattern.program(0, 1)).toBe(pattern.programs[2]);
+  expect(pattern.program(0, 119.5)).toBe(pattern.programs[239]);
+  expect(pattern.program(0, 120)).toBe(pattern.programs[0]);
+});

@@ -17,6 +17,8 @@ test('Christmas frames cover every pixel and animate independently',()=>{
       return pixels;
     };
     const first=decode(0),later=decode(90);
+    const half=decode(0.5);
+    expect(decode(0.5)).toEqual(half);
     expect(decode(0)).toEqual(first);
     if(width>=480)expect(later.some((v,i)=>v!==first[i])).toBe(true);
   }

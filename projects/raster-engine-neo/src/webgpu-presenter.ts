@@ -174,7 +174,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
       } finally {target?.destroy();queries?.destroy();resolved?.destroy();mapped?.destroy();}
     },
     draw(frame: number, measureTiming = true) {
-      paramsData[2] = (frame * 2) % programs.length;
+      paramsData[2] = Math.floor(frame * 2 + 1e-6) % programs.length;
       device.queue.writeBuffer(params, 0, paramsData);
       const encoder = device.createCommandEncoder();
       const measure = measureTiming && !!query && !pending;

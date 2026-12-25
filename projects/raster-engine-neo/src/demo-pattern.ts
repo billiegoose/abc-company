@@ -46,7 +46,7 @@ export function createDemoPattern(width: number, height: number) {
     programs,
     program(y: number, frame: number): Uint32Array {
       // A vertical phase shift makes the diamond lattice scroll seamlessly.
-      return programs[(Math.floor(y * 1080 / height) + frame * 2) % period];
+      return programs[(Math.floor(y * 1080 / height) + Math.floor(frame * 2 + 1e-6)) % period];
     },
   };
 }
