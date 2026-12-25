@@ -1,7 +1,7 @@
 import { createWebGPUBackend } from '../src/webgpu-presenter';
 import { createFramebufferPresenter } from '../src/presenter';
 import { createDemoPattern } from '../src/demo-pattern';
-import { decodeCompactScanline } from '../src/compact-scanline-decoder';
+import { decodeScanline } from '../src/scanline-decoder';
 
 export async function compareBackends(progress: (message: string) => void = () => {}) {
   const width = 1920, height = 1080;
@@ -9,6 +9,7 @@ export async function compareBackends(progress: (message: string) => void = () =
   const pattern = createDemoPattern(width, height);
   const pixels = new Uint8Array(width * height);
   const rows = Array.from({length:height}, (_, y) => pixels.subarray(y * width, (y+1)*width));
+  const views = rows.map(row => new DataView(row.buffer, row.byteOffset, row.byteLength));
   const cpuCanvas = new OffscreenCanvas(width, height);
   const cpu = createFramebufferPresenter(cpuCanvas, palette);
   const gl = cpuCanvas.getContext('webgl2')!;
@@ -16,7 +17,9 @@ export async function compareBackends(progress: (message: string) => void = () =
   const gpu = await createWebGPUBackend(gpuCanvas, palette, pattern.programs, true);
   const errors: string[] = [];
   gpu.device.addEventListener('uncapturederror', e => errors.push(e.error.message));
-  const decode = (frame:number) => { for(let y=0;y<height;y++) decodeCompactScanline(pattern.program(y,frame),rows[y]); };
+  const decode = (frame:number) => {
+    for(let y=0;y<height;y++) decodeScanline(pattern.program(y,frame), rows[y], views[y]);
+  };
   const snapshot = () => {
     const raw = new Uint8Array(width*height*4);
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,raw);
@@ -26,7 +29,10 @@ export async function compareBackends(progress: (message: string) => void = () =
   };
   progress("Verifying five frames against CPU reference…");
   for(const frame of [0,1,59,119,120]) {
-    decode(frame); cpu.upload(pixels); cpu.draw();
+    pixels.fill(255);
+    decode(frame);
+    if (pixels.some(index => index >= 64)) throw new Error('Incomplete scanline');
+    cpu.upload(pixels); cpu.draw();
     gpu.draw(frame, false);
     const a = snapshot(), b = await gpu.readRGBA();
     for(let i=0;i<pixels.length;i++) {
@@ -34,7 +40,16 @@ export async function compareBackends(progress: (message: string) => void = () =
       const expected = [((rgb >>> 8) & 15)*17, ((rgb >>> 4) & 15)*17, (rgb & 15)*17, 255];
       for(let c=0;c<4;c++) {
         const j=i*4+c;
-        if(a[j]!==expected[c] || b[j]!==expected[c]) throw new Error(`RGBA mismatch frame ${frame} byte ${j}: WebGL ${a[j]}, WebGPU ${b[j]}, expected ${expected[c]}`);
+        if(a[j]!==expected[c] || b[j]!==expected[c]) {
+          const incompleteRows: string[] = [];
+          let missing = 0;
+          for (let y=0;y<height;y++) {
+            let first=-1, last=-1, count=0;
+            for(let x=0;x<width;x++) if(b[(y*width+x)*4+3]!==255) {if(first<0)first=x;last=x;count++;}
+            if(count) {missing+=count;incompleteRows.push(`${y}:${first}-${last} (${count})`);}
+          }
+          throw new Error(`RGBA mismatch frame ${frame} pixel (${i%width},${Math.floor(i/width)}) channel ${c}: WebGL ${a[j]}, WebGPU ${b[j]}, expected ${expected[c]}; nonopaque pixels ${missing} across ${incompleteRows.length} rows; first affected rows: ${incompleteRows.slice(0,16).join(', ')}`);
+        }
       }
     }
   }
@@ -46,9 +61,9 @@ export async function compareBackends(progress: (message: string) => void = () =
   const times = [[],[]] as number[][];
   progress('Measuring completed-frame latency…');
   for(let i=0;i<30;i++) {
-    for(const v of i%2?[1,0]:[0,1]) {
+    for(const v of [i%2,(i+1)%2]) {
       const start=performance.now();
-      await (v===0?cpuFrame(i):gpuFrame(i));
+      await (v===1?gpuFrame(i):cpuFrame(i));
       times[v].push(performance.now()-start);
     }
     await yieldUI();
@@ -70,7 +85,7 @@ export async function compareBackends(progress: (message: string) => void = () =
   progress('Measuring uncapped batch throughput…');
   const throughput = [[],[]] as number[][];
   for(let sample=0;sample<7;sample++) {
-    for(const v of sample%2?[1,0]:[0,1]) {
+    for(const v of [sample%2,(sample+1)%2]) {
       const start=performance.now();
       for(let i=0;i<30;i++) {
         if(v===0){decode(i);cpu.upload(pixels);cpu.draw();}
@@ -83,6 +98,6 @@ export async function compareBackends(progress: (message: string) => void = () =
   }
   if(errors.length)throw new Error(errors.join('\n'));
   const info=gpu.adapterInfo;
-  const result={variant:"fused-rgba-preexpanded-palette",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
+  const result={variant:"byte-aligned-fused-rgba",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1]),programBytes:pattern.programs.reduce((n,p)=>n+p.byteLength,0)};
   gpu.device.destroy();return result;
 }

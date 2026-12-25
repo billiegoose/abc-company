@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { createChristmasScene, christmasPalette } from "./christmas";
 import { createWebGPUBackend } from "./webgpu-presenter";
-import { decodeCompactScanline } from "./compact-scanline-decoder";
+import { decodeScanline } from "./scanline-decoder";
 import { createDemoPattern } from "./demo-pattern";
 import { createFramebufferPresenter } from "./presenter";
 import type { RenderCommand, RenderSample } from "./worker-messages";
@@ -96,6 +96,8 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
     pixels.subarray(y * width, (y + 1) * width),
   );
 
+  const views = rows.map(row => new DataView(row.buffer, row.byteOffset, row.byteLength));
+
   // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
@@ -109,7 +111,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
       return;
     }
     for (let y = 0; y < height; y++) {
-      decodeCompactScanline(programs?.[y] ?? pattern.program(y, frame), rows[y]);
+      decodeScanline(programs?.[y] ?? pattern.program(y, frame), rows[y], views[y]);
     }
 
     const fillEnd = performance.now();

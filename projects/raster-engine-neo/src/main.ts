@@ -1,3 +1,4 @@
+import { benchmark as benchmarkDecoder } from "../benchmarks/scanline";
 import { compareBackends } from "../benchmarks/backends";
 import type { RenderCommand, RenderSample } from "./worker-messages";
 
@@ -13,9 +14,18 @@ if (new URLSearchParams(location.search).has("benchmark")) {
   const results = document.querySelector<HTMLPreElement>("#benchmark-results")!;
   results.hidden = false;
   results.textContent = "Starting benchmark…";
-  void compareBackends(message => { results.textContent = message; }).then(result => {
+  const mode = new URLSearchParams(location.search).get("benchmark");
+  const run = async () => {
+    if (mode === "decoders") {
+      results.textContent = "Benchmarking scanline decoder…";
+      await new Promise<void>(resolve => setTimeout(resolve, 50));
+      return { width: 1920, height: 1080, decoderOnly: true, results: benchmarkDecoder().map(({samples, ...r}) => r) };
+    }
+    return compareBackends(message => { results.textContent = message; });
+  };
+  void run().then(result => {
     results.textContent = JSON.stringify(result, null, 2);
-    console.log("Backend benchmark", result);
+    console.log("Raster benchmark", result);
   }).catch(error => { results.textContent = String(error); });
 } else {
 const worker = new Worker("/render-worker.js", { type: "module" });

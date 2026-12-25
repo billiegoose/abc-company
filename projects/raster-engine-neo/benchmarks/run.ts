@@ -17,8 +17,10 @@ function report(engine: string, results: ReturnType<typeof benchmark>) {
   console.log(`\n${engine} (ms/frame)`);
   console.table(results.map(r => ({
     workload: r.workload,
+    bytes: r.bytes,
     instructions: r.instructions,
     median: r.median.toFixed(3),
+    fps: r.fps.toFixed(1),
     p90: r.p90.toFixed(3),
     min: r.min.toFixed(3),
   })));

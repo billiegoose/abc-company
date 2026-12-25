@@ -22,22 +22,25 @@ fn decode(@builtin(global_invocation_id) id: vec3u) {
     let word = words[i];
     switch (word >> 30u) {
       case 0u: {
-        let n = ((word >> 6u) & 2047u) + 1u;
-        let rgba = color(word & 63u);
+        textureStore(pixels, vec2u(x, y), color(word & 255u));
+        textureStore(pixels, vec2u(x + 1u, y), color((word >> 8u) & 255u));
+        textureStore(pixels, vec2u(x + 2u, y), color((word >> 16u) & 255u));
+        textureStore(pixels, vec2u(x + 3u, y), color(word >> 24u));
+        x += 4u;
+      }
+      case 1u: {
+        let n = (word >> 8u) & 65535u;
+        let rgba = color(word & 255u);
         for (var j = 0u; j < n; j++) { textureStore(pixels, vec2u(x + j, y), rgba); }
         x += n;
       }
-      case 1u: { fg = color((word >> 6u) & 63u); bg = color(word & 63u); }
-      case 2u: {
-        let n = ((word >> 25u) & 31u) + 1u;
+      case 2u: { fg = color((word >> 8u) & 255u); bg = color(word & 255u); }
+      default: {
+        let n = (word >> 24u) & 63u;
         for (var j = 0u; j < n; j++) {
           textureStore(pixels, vec2u(x + j, y), select(bg, fg, ((word >> j) & 1u) != 0u));
         }
         x += n;
-      }
-      default: {
-        for (var j = 0u; j < 5u; j++) { textureStore(pixels, vec2u(x + j, y), color((word >> (j * 6u)) & 63u)); }
-        x += 5u;
       }
     }
   }
@@ -175,10 +178,15 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
       const measure = measureTiming && !!query && !pending;
       const pass = encoder.beginComputePass(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
       pass.setPipeline(compute); pass.setBindGroup(0, computeGroup); pass.dispatchWorkgroups(Math.ceil(height / 32)); pass.end();
-      const draw = encoder.beginRenderPass({ colorAttachments: [{ view: (benchmarkTarget ?? context.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }], ...(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}) });
+      const computeCommands = encoder.finish();
+      const presentation = device.createCommandEncoder();
+      const draw = presentation.beginRenderPass({ colorAttachments: [{ view: (benchmarkTarget ?? context.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }], ...(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}) });
       draw.setPipeline(render); draw.setBindGroup(0, renderGroup); draw.draw(3); draw.end();
-      if (measure) { encoder.resolveQuerySet(query!, 0, 4, resolve!, 0); encoder.copyBufferToBuffer(resolve!, 0, readback!, 0, 32); pending = true; }
-      device.queue.submit([encoder.finish()]);
+      if (measure) { presentation.resolveQuerySet(query!, 0, 4, resolve!, 0); presentation.copyBufferToBuffer(resolve!, 0, readback!, 0, 32); pending = true; }
+      // Separate submissions avoid observed storage-texture visibility corruption
+      // on Adreno 740 without a CPU-side completion barrier.
+      device.queue.submit([computeCommands]);
+      device.queue.submit([presentation.finish()]);
       if (measure) void readback!.mapAsync(GPUMapMode.READ).then(() => {
         const t = new BigUint64Array(readback!.getMappedRange());
         if (t[1] >= t[0] && t[3] >= t[2] && t[0] !== 0n && t[2] !== 0n) {

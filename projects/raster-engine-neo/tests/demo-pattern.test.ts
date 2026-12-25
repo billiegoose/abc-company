@@ -1,29 +1,30 @@
 import { expect, test } from 'bun:test';
 import { createDemoPattern } from '../src/demo-pattern';
-import { decodeCompactScanline } from '../src/compact-scanline-decoder';
+import { decodeScanline } from '../src/scanline-decoder';
 
 test('demo programs cover every pixel exactly and exercise all opcodes', () => {
   const opcodes = new Set<number>();
   for (const width of [1, 17, 239, 240, 241, 1920, 3841]) {
     const pattern = createDemoPattern(width, 1080);
     const output = new Uint8Array(width);
+    const view = new DataView(output.buffer);
     for (let y = 0; y < 240; y++) {
       const program = pattern.program(y, 0);
       let length = 0;
       for (const word of program) {
         const opcode = word >>> 30;
         opcodes.add(opcode);
-        if (opcode === 0) length += ((word >>> 6) & 2047) + 1;
-        if (opcode === 2) {
-          const n = ((word >>> 25) & 31) + 1;
-          expect(n).toBeLessThanOrEqual(25);
+        if (opcode === 1) length += (word >>> 8) & 65535;
+        if (opcode === 3) {
+          const n = (word >>> 24) & 63;
+          expect(n).toBeLessThanOrEqual(24);
           length += n;
         }
-        if (opcode === 3) length += 5;
+        if (opcode === 0) length += 4;
       }
       expect(length).toBe(width);
       output.fill(255);
-      decodeCompactScanline(program, output);
+      decodeScanline(program, output, view);
       expect(output.every(index => index < 64)).toBe(true);
     }
     expect(pattern.program(0, 120)).toBe(pattern.program(0, 0));

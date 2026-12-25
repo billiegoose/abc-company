@@ -83,7 +83,7 @@ export function createChristmasScene(width: number, height: number) {
       let start=0,color=image[row*W];
       for(let x=1;x<=width;x++){
         const next=x===width?-1:image[row*W+Math.floor(x*W/width)];
-        if(next!==color||x-start===2048){words.push(((x-start-1)<<6)|color);start=x;color=next;}
+        if(next!==color||x-start===65535){words.push(0x40000000|((x-start)<<8)|color);start=x;color=next;}
       }
       programs[y]=Uint32Array.from(words);
     }
