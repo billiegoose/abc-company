@@ -26,7 +26,8 @@ export function decodeCompactScanline(
     background: 0,
   };
 
-  for (const word of program) {
+  for (let i = 0; i < program.length; i++) {
+    const word = program[i];
     switch (getField(word, FIELDS.OPCODE)) {
       case 0: {
         const index = getField(word, FIELDS.RUN.INDEX);
@@ -44,14 +45,13 @@ export function decodeCompactScanline(
       case 2: {
         const mask = getField(word, FIELDS.MASK.MASK);
         const length = getField(word, FIELDS.MASK.LENGTH) + 1;
+        const start = state.start;
+        const bg = state.background;
+        const diff = state.foreground ^ bg;
         for (let i = 0; i < length; i++) {
-          if (mask & (1 << i)) {
-            output[state.start] = state.foreground;
-          } else {
-            output[state.start] = state.background;
-          }
-          state.start += 1;
+          output[start + i] = bg ^ (-((mask >>> i) & 1) & diff);
         }
+        state.start += length;
         break;
       }
       case 3: {
