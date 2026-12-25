@@ -11,10 +11,10 @@ for(const engine of headedFirefox ? [firefox] : [chromium,firefox]){
     await page.route("http://localhost:8765/", route => route.fulfill({contentType:"text/html",body:"<!doctype html><title>Backend benchmark</title>"}));
     await page.goto("http://localhost:8765/");
     console.log(engine.name(), await page.evaluate(() => ({secure:isSecureContext,webgpu:!!navigator.gpu})));
-    const result=await page.evaluate(async source=>{
+    const result=await page.evaluate(async ({source})=>{
       const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
       try{return await (await import(url)).compareBackends();}finally{URL.revokeObjectURL(url);}
-    },source);
+    },{source});
     console.log(engine.name(),browser.version(),JSON.stringify(result,null,2));passed++;
   }catch(error){console.error(engine.name(),String(error));}finally{await browser.close();}
 }

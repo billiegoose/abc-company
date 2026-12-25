@@ -15,6 +15,30 @@ if (new URLSearchParams(location.search).has("benchmark")) {
   fps.hidden = true;
   const results = document.querySelector<HTMLPreElement>("#benchmark-results")!;
   results.hidden = false;
+  const copy = document.querySelector<HTMLButtonElement>("#copy-results")!;
+  copy.hidden = false;
+  copy.addEventListener("click", async () => {
+    const value = results.textContent ?? "";
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(value);
+      copy.textContent = "Copied!";
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = value;
+      field.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.append(field);
+      field.focus(); field.select(); field.setSelectionRange(0, value.length);
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch {} finally { field.remove(); }
+      if (!copied) {
+        const selection = window.getSelection();
+        const range = document.createRange(); range.selectNodeContents(results);
+        selection?.removeAllRanges(); selection?.addRange(range);
+      }
+      copy.textContent = copied ? "Copied!" : "Selected — copy manually";
+    }
+  });
   results.textContent = "Starting benchmark…";
   const mode = new URLSearchParams(location.search).get("benchmark");
   const run = async () => {
@@ -27,8 +51,9 @@ if (new URLSearchParams(location.search).has("benchmark")) {
   };
   void run().then(result => {
     results.textContent = JSON.stringify(result, null, 2);
+    copy.disabled = false;
     console.log("Raster benchmark", result);
-  }).catch(error => { results.textContent = String(error); });
+  }).catch(error => { results.textContent = String(error); copy.disabled = false; });
 } else {
 const worker = new Worker("/render-worker.js", { type: "module" });
 const offscreen = canvas.transferControlToOffscreen();

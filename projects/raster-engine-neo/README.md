@@ -65,3 +65,9 @@ reference. They cover all 64 palette entries, full-range RGB444 expansion,
 orientation, odd-width rows, repeated uploads, and invalid palettes. No dev
 server or display is required; a missing browser or WebGL 2 context fails the
 suite. Higher-level CPU-only tests can use `bun:test` directly.
+
+### WebGPU cooperative decoding
+
+The WebGPU backend uses eight invocations per scanline, with each invocation owning every eighth pixel. It expands the palette directly into an RGBA storage texture. On the Adreno 740, this configuration achieved 556 FPS in the 1080p diamonds benchmark, versus 361 FPS for the original single-lane decoder and 487 FPS for WASM SIMD in the eight-lane comparison. These are device-specific median batch measurements, not guaranteed frame rates. WASM SIMD remains the default.
+
+Visit `?benchmark=backends` to compare the three production backends, or `?benchmark=decoders` for CPU decoder measurements. Both reports have a Copy results button.

@@ -16,6 +16,7 @@ export async function compareBackends(progress: (message: string) => void = () =
   const gl = cpuCanvas.getContext('webgl2')!;
   const gpuCanvas = new OffscreenCanvas(width, height);
   const gpu = await createWebGPUBackend(gpuCanvas, palette, pattern.programs, true);
+  try {
   const errors: string[] = [];
   gpu.device.addEventListener('uncapturederror', e => errors.push(e.error.message));
   const decode = (frame:number) => {
@@ -111,6 +112,7 @@ export async function compareBackends(progress: (message: string) => void = () =
   }
   if(errors.length)throw new Error(errors.join('\n'));
   const info=gpu.adapterInfo;
-  const result={variant:"byte-aligned-fused-rgba",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),wasmSimdCompleted:wasm?stats(times[2]):null,gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1]),wasmSimdBatchFPS:wasm?stats(throughput[2]):null,programBytes:pattern.programs.reduce((n,p)=>n+p.byteLength,0)};
-  gpu.device.destroy();return result;
+  const result={variant:"byte-aligned-fused-rgba",verifiedFrames:5,lanes:8,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),wasmSimdCompleted:wasm?stats(times[2]):null,gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1]),wasmSimdBatchFPS:wasm?stats(throughput[2]):null,programBytes:pattern.programs.reduce((n,p)=>n+p.byteLength,0)};
+  return result;
+  } finally { gpu.device.destroy(); gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }

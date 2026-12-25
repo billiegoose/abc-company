@@ -11,8 +11,9 @@
     <main class="benchmark relative">
       <canvas id="canvas" width="1920" height="1080" class="block h-auto w-full" aria-label="1080p raster benchmark"></canvas>
       <output id="fps" class="pointer-events-none absolute top-2 left-2 rounded bg-black/75 px-2 py-1 font-mono text-xs tabular-nums">-- FPS · Fill -- ms · Upload -- ms · Draw -- ms</output>
+      <button id="copy-results" type="button" hidden disabled class="sticky top-2 z-10 m-2 rounded border border-white/40 bg-black px-4 py-2 text-sm">Copy results</button>
       <pre id="benchmark-results" hidden class="whitespace-pre-wrap p-8 pb-16 text-sm font-mono"></pre>
-      <nav class="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 font-mono text-xs"><a href="?backend=wasm">WASM + WebGL</a> · <a href="?backend=webgl">JS + WebGL</a> · <a href="?backend=webgpu">WebGPU</a> · <a href="?scene=diamonds">WASM diamonds</a> · <a href="?scene=diamonds&amp;backend=webgl">JS diamonds</a> · <a href="?scene=diamonds&amp;backend=webgpu">GPU diamonds</a> · <a href="?benchmark=1">Backend benchmark</a> · <a href="?benchmark=decoders">Decoder benchmark</a></nav>
+      <nav class="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 font-mono text-xs"><a href="?backend=wasm">WASM + WebGL</a> · <a href="?backend=webgl">JS + WebGL</a> · <a href="?backend=webgpu">WebGPU</a> · <a href="?scene=diamonds">WASM diamonds</a> · <a href="?scene=diamonds&amp;backend=webgl">JS diamonds</a> · <a href="?scene=diamonds&amp;backend=webgpu">GPU diamonds</a> · <a href="?benchmark=backends">Backend benchmark</a> · <a href="?benchmark=decoders">Decoder benchmark</a></nav>
     </main>
   </body>
 </html>

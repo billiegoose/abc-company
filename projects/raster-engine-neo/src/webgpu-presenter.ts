@@ -12,7 +12,9 @@ fn color(index: u32) -> vec4f {
 }
 @compute @workgroup_size(32)
 fn decode(@builtin(global_invocation_id) id: vec3u) {
-  let y = id.x;
+  // Eight invocations decode each row; each owns one column residue.
+  let y = id.x / 8u;
+  let lane = id.x % 8u;
   if (y >= params.height) { return; }
   let row = select((y * 1080u / params.height + params.phase) % params.period, y, params.dynamicRows != 0u);
   var x = 0u;
@@ -22,22 +24,22 @@ fn decode(@builtin(global_invocation_id) id: vec3u) {
     let word = words[i];
     switch (word >> 30u) {
       case 0u: {
-        textureStore(pixels, vec2u(x, y), color(word & 255u));
-        textureStore(pixels, vec2u(x + 1u, y), color((word >> 8u) & 255u));
-        textureStore(pixels, vec2u(x + 2u, y), color((word >> 16u) & 255u));
-        textureStore(pixels, vec2u(x + 3u, y), color(word >> 24u));
+        if ((x) % 8u == lane) { textureStore(pixels, vec2u(x, y), color(word & 255u)); }
+        if ((x + 1u) % 8u == lane) { textureStore(pixels, vec2u(x + 1u, y), color((word >> 8u) & 255u)); }
+        if ((x + 2u) % 8u == lane) { textureStore(pixels, vec2u(x + 2u, y), color((word >> 16u) & 255u)); }
+        if ((x + 3u) % 8u == lane) { textureStore(pixels, vec2u(x + 3u, y), color(word >> 24u)); }
         x += 4u;
       }
       case 1u: {
         let n = (word >> 8u) & 65535u;
         let rgba = color(word & 255u);
-        for (var j = 0u; j < n; j++) { textureStore(pixels, vec2u(x + j, y), rgba); }
+        for (var j = (lane + 8u - x % 8u) % 8u; j < n; j += 8u) { textureStore(pixels, vec2u(x + j, y), rgba); }
         x += n;
       }
       case 2u: { fg = color((word >> 8u) & 255u); bg = color(word & 255u); }
       default: {
         let n = (word >> 24u) & 63u;
-        for (var j = 0u; j < n; j++) {
+        for (var j = (lane + 8u - x % 8u) % 8u; j < n; j += 8u) {
           textureStore(pixels, vec2u(x + j, y), select(bg, fg, ((word >> j) & 1u) != 0u));
         }
         x += n;
@@ -145,7 +147,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
         if (kind === 'compute') {
           const pass = encoder.beginComputePass({timestampWrites});
           pass.setPipeline(compute); pass.setBindGroup(0, computeGroup);
-          for (let i = 0; i < count; i++) pass.dispatchWorkgroups(Math.ceil(height / 32));
+          for (let i = 0; i < count; i++) pass.dispatchWorkgroups(Math.ceil(height * 8 / 32));
           pass.end();
         } else {
           const view = target!.createView();
@@ -177,7 +179,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
       const encoder = device.createCommandEncoder();
       const measure = measureTiming && !!query && !pending;
       const pass = encoder.beginComputePass(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
-      pass.setPipeline(compute); pass.setBindGroup(0, computeGroup); pass.dispatchWorkgroups(Math.ceil(height / 32)); pass.end();
+      pass.setPipeline(compute); pass.setBindGroup(0, computeGroup); pass.dispatchWorkgroups(Math.ceil(height * 8 / 32)); pass.end();
       const computeCommands = encoder.finish();
       const presentation = device.createCommandEncoder();
       const draw = presentation.beginRenderPass({ colorAttachments: [{ view: (benchmarkTarget ?? context.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }], ...(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}) });
