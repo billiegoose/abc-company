@@ -1,3 +1,4 @@
+import { compareBackends } from "../benchmarks/backends";
 import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas");
@@ -5,21 +6,38 @@ const fps = document.querySelector<HTMLOutputElement>("#fps");
 
 if (!canvas || !fps) throw new Error("Missing benchmark elements");
 
+const backend = new URLSearchParams(location.search).get("backend") === "webgpu" ? "webgpu" : "webgl";
+if (new URLSearchParams(location.search).has("benchmark")) {
+  canvas.hidden = true;
+  fps.hidden = true;
+  const results = document.querySelector<HTMLPreElement>("#benchmark-results")!;
+  results.hidden = false;
+  results.textContent = "Starting benchmark…";
+  void compareBackends(message => { results.textContent = message; }).then(result => {
+    results.textContent = JSON.stringify(result, null, 2);
+    console.log("Backend benchmark", result);
+  }).catch(error => { results.textContent = String(error); });
+} else {
 const worker = new Worker("/render-worker.js", { type: "module" });
 const offscreen = canvas.transferControlToOffscreen();
 let generation = 0;
 
-worker.addEventListener("message", (event: MessageEvent<RenderSample>) => {
+worker.addEventListener("message", (event: MessageEvent<RenderSample | { type: "error"; message: string }>) => {
   const sample = event.data;
+  if (sample.type === "error") { fps.value = sample.message; return; }
   if (sample.type !== "sample" || sample.generation !== generation || document.hidden) return;
-  fps.value = `${sample.fps.toFixed(1)} FPS · Fill ${sample.fillMs.toFixed(2)} ms · Upload ${sample.uploadMs.toFixed(2)} ms · Draw ${sample.drawMs.toFixed(2)} ms`;
+  if (sample.backend === "webgpu") {
+    fps.value = `WebGPU · ${sample.fps.toFixed(1)} FPS · CPU submit ${sample.drawMs.toFixed(2)} ms · GPU compute ${sample.gpuComputeMs?.toFixed(2) ?? "N/A"} ms · GPU draw ${sample.gpuRenderMs?.toFixed(2) ?? "N/A"} ms`;
+    return;
+  }
+  fps.value = `WebGL · ${sample.fps.toFixed(1)} FPS · Fill ${sample.fillMs.toFixed(2)} ms · Upload ${sample.uploadMs.toFixed(2)} ms · Draw ${sample.drawMs.toFixed(2)} ms`;
 });
 
 worker.addEventListener("error", (event) => {
   fps.value = `Render worker error: ${event.message || "unable to start"}`;
 });
 
-worker.postMessage({ type: "init", canvas: offscreen, visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
+worker.postMessage({ type: "init", canvas: offscreen, backend, visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
 
 // Only visibility notifications and the twice-per-second FPS samples cross threads.
 document.addEventListener("visibilitychange", () => {
@@ -27,3 +45,5 @@ document.addEventListener("visibilitychange", () => {
   fps.value = "-- FPS · Fill -- ms · Upload -- ms · Draw -- ms";
   worker.postMessage({ type: "visibility", visible: !document.hidden, generation } satisfies RenderCommand);
 });
+
+}

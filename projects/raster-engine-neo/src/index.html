@@ -11,6 +11,8 @@
     <main class="benchmark relative">
       <canvas id="canvas" width="1920" height="1080" class="block h-auto w-full" aria-label="1080p raster benchmark"></canvas>
       <output id="fps" class="pointer-events-none absolute top-2 left-2 rounded bg-black/75 px-2 py-1 font-mono text-xs tabular-nums">-- FPS · Fill -- ms · Upload -- ms · Draw -- ms</output>
+      <pre id="benchmark-results" hidden class="whitespace-pre-wrap p-8 pb-16 text-sm font-mono"></pre>
+      <nav class="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 font-mono text-xs"><a href="?backend=webgl">JS + WebGL</a> · <a href="?backend=webgpu">WebGPU</a> · <a href="?benchmark=1">Benchmark</a></nav>
     </main>
   </body>
 </html>

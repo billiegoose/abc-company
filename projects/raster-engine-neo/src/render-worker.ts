@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { createWebGPUBackend } from "./webgpu-presenter";
 import { decodeCompactScanline } from "./compact-scanline-decoder";
 import { createDemoPattern } from "./demo-pattern";
 import { createFramebufferPresenter } from "./presenter";
@@ -6,7 +7,7 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
-function startRenderer(canvas: OffscreenCanvas) {
+async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu") {
   const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
@@ -83,9 +84,12 @@ function startRenderer(canvas: OffscreenCanvas) {
     0xfff,
     0xfff,
   ]);
-  const presenter = createFramebufferPresenter(canvas, palette);
+
 
   const pattern = createDemoPattern(width, height);
+  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, pattern.programs) : undefined;
+  const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
+  let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>
     pixels.subarray(y * width, (y + 1) * width),
   );
@@ -93,14 +97,21 @@ function startRenderer(canvas: OffscreenCanvas) {
   // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
+    if (gpu) {
+      gpu.draw(frame);
+      drawTimeTotal += performance.now() - fillStart;
+      const timing = gpu.takeTiming();
+      if (timing) { gpuComputeTotal += timing.computeMs; gpuRenderTotal += timing.renderMs; gpuSamples++; }
+      return;
+    }
     for (let y = 0; y < height; y++) {
       decodeCompactScanline(pattern.program(y, frame), rows[y]);
     }
 
     const fillEnd = performance.now();
-    presenter.upload(pixels);
+    presenter!.upload(pixels);
     const uploadEnd = performance.now();
-    presenter.draw();
+    presenter!.draw();
     const drawEnd = performance.now();
 
     fillTimeTotal += fillEnd - fillStart;
@@ -118,6 +129,7 @@ function startRenderer(canvas: OffscreenCanvas) {
 
   function resetSample(): void {
     fpsFrames = 0;
+    gpuComputeTotal = gpuRenderTotal = gpuSamples = 0;
     fillTimeTotal = 0;
     uploadTimeTotal = 0;
     drawTimeTotal = 0;
@@ -146,6 +158,9 @@ function startRenderer(canvas: OffscreenCanvas) {
             {
               type: "sample",
               generation,
+              backend,
+              gpuComputeMs: gpuSamples ? gpuComputeTotal / gpuSamples : undefined,
+              gpuRenderMs: gpuSamples ? gpuRenderTotal / gpuSamples : undefined,
               fps: fpsFrames * 1000 / elapsed,
               fillMs: fillTimeTotal / fpsFrames,
               uploadMs: uploadTimeTotal / fpsFrames,
@@ -173,12 +188,16 @@ function startRenderer(canvas: OffscreenCanvas) {
   };
 }
 
-let setVisibility: ReturnType<typeof startRenderer> | undefined;
+let renderer: ReturnType<typeof startRenderer> | undefined;
+let latest: RenderCommand | undefined;
 worker.addEventListener("message", (event: MessageEvent<RenderCommand>) => {
   const command = event.data;
+  latest = command;
   if (command.type === "init") {
-    if (setVisibility) throw new Error("Renderer already initialized");
-    setVisibility = startRenderer(command.canvas);
+    if (renderer) throw new Error("Renderer already initialized");
+    renderer = startRenderer(command.canvas, command.backend);
   }
-  setVisibility?.(command.visible, command.generation);
+  void renderer?.then(setVisibility => {
+    if (latest === command) setVisibility(command.visible, command.generation);
+  }).catch(error => { worker.postMessage({ type: "error", message: String(error) }); });
 });

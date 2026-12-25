@@ -1,0 +1,90 @@
+import { createWebGPUBackend } from '../src/webgpu-presenter';
+import { createFramebufferPresenter } from '../src/presenter';
+import { createDemoPattern } from '../src/demo-pattern';
+import { decodeCompactScanline } from '../src/compact-scanline-decoder';
+
+export async function compareBackends(progress: (message: string) => void = () => {}) {
+  const width = 1920, height = 1080;
+  const palette = Uint32Array.from({length:64}, (_, i) => (i % 16) * 256 + ((i * 7) % 16) * 16 + (i * 3) % 16);
+  const pattern = createDemoPattern(width, height);
+  const pixels = new Uint8Array(width * height);
+  const rows = Array.from({length:height}, (_, y) => pixels.subarray(y * width, (y+1)*width));
+  const cpuCanvas = new OffscreenCanvas(width, height);
+  const cpu = createFramebufferPresenter(cpuCanvas, palette);
+  const gl = cpuCanvas.getContext('webgl2')!;
+  const gpuCanvas = new OffscreenCanvas(width, height);
+  const gpu = await createWebGPUBackend(gpuCanvas, palette, pattern.programs, true);
+  const errors: string[] = [];
+  gpu.device.addEventListener('uncapturederror', e => errors.push(e.error.message));
+  const decode = (frame:number) => { for(let y=0;y<height;y++) decodeCompactScanline(pattern.program(y,frame),rows[y]); };
+  const read = gpu.device.createBuffer({size:width*height*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const snapshot = () => {
+    const raw = new Uint8Array(width*height*4);
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,raw);
+    const rgba = new Uint8Array(raw.length);
+    for(let y=0;y<height;y++) rgba.set(raw.subarray((height-1-y)*width*4,(height-y)*width*4),y*width*4);
+    return rgba;
+  };
+  progress("Verifying five frames against CPU reference…");
+  for(const frame of [0,1,59,119,120]) {
+    decode(frame); cpu.upload(pixels); cpu.draw();
+    gpu.draw(frame, false);
+    const encoder = gpu.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(gpu.pixels,0,read,0,width*height*4);
+    gpu.device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    const actual = new Uint32Array(read.getMappedRange());
+    for(let i=0;i<pixels.length;i++) if(actual[i]!==pixels[i]) throw new Error(`GPU index mismatch frame ${frame} pixel ${i}: ${actual[i]} vs ${pixels[i]}`);
+    read.unmap();
+    const a = snapshot(), b = await gpu.readRGBA();
+    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) throw new Error(`RGBA mismatch frame ${frame} byte ${i}: ${a[i]} vs ${b[i]}`);
+  }
+  read.destroy();
+  const cpuFrame = async (frame:number) => { decode(frame);cpu.upload(pixels);cpu.draw();gl.finish(); };
+  const gpuFrame = async (frame:number) => {gpu.draw(frame, false);await gpu.device.queue.onSubmittedWorkDone();};
+  for(let i=0;i<15;i++){await cpuFrame(i);await gpuFrame(i);}
+  const stats=(a:number[])=>{const s=[...a].sort((a,b)=>a-b);return s.length?{median:s[Math.floor(s.length/2)],p90:s[Math.ceil(s.length*.9)-1],samples:s.length}:null;};
+  const yieldUI = () => new Promise<void>(resolve => setTimeout(resolve,0));
+  const times = [[],[]] as number[][];
+  progress('Measuring completed-frame latency…');
+  for(let i=0;i<30;i++) {
+    for(const v of i%2?[1,0]:[0,1]) {
+      const start=performance.now();
+      await (v===0?cpuFrame(i):gpuFrame(i));
+      times[v].push(performance.now()-start);
+    }
+    await yieldUI();
+  }
+  const passResults = {} as Record<string, unknown>;
+  for(const kind of ['compute','render'] as const) {
+    progress(`Measuring batched GPU ${kind}…`);
+    const count = kind === 'compute' ? 100 : 30;
+    await gpu.benchmarkPass(kind, count);
+    const completed:number[] = [], timestamps:number[] = [];
+    for(let i=0;i<7;i++) {
+      const result=await gpu.benchmarkPass(kind,count);
+      completed.push(result.completedMs);
+      if(result.timestampMs!==null)timestamps.push(result.timestampMs);
+      await yieldUI();
+    }
+    passResults[kind]={batchSize:count,completed:stats(completed),timestamp:stats(timestamps),invalidOrUnavailableTimestamps:7-timestamps.length};
+  }
+  progress('Measuring uncapped batch throughput…');
+  const throughput = [[],[]] as number[][];
+  for(let sample=0;sample<7;sample++) {
+    for(const v of sample%2?[1,0]:[0,1]) {
+      const start=performance.now();
+      for(let i=0;i<30;i++) {
+        if(v===0){decode(i);cpu.upload(pixels);cpu.draw();}
+        else gpu.draw(i,false);
+      }
+      if(v===0)gl.finish();else await gpu.device.queue.onSubmittedWorkDone();
+      throughput[v].push(30*1000/(performance.now()-start));
+    }
+    await yieldUI();
+  }
+  if(errors.length)throw new Error(errors.join('\n'));
+  const info=gpu.adapterInfo;
+  const result={verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
+  gpu.device.destroy();return result;
+}

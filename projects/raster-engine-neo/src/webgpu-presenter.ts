@@ -1,0 +1,172 @@
+export const decoderShader = `
+struct Params { width: u32, height: u32, phase: u32, period: u32 }
+@group(0) @binding(0) var<storage, read> words: array<u32>;
+@group(0) @binding(1) var<storage, read> offsets: array<u32>;
+@group(0) @binding(2) var<storage, read_write> pixels: array<u32>;
+@group(0) @binding(3) var<uniform> params: Params;
+@compute @workgroup_size(32)
+fn decode(@builtin(global_invocation_id) id: vec3u) {
+  let y = id.x;
+  if (y >= params.height) { return; }
+  let row = (y * 1080u / params.height + params.phase) % params.period;
+  var x = y * params.width;
+  var fg = 0u;
+  var bg = 0u;
+  for (var i = offsets[row]; i < offsets[row + 1u]; i++) {
+    let word = words[i];
+    switch (word >> 30u) {
+      case 0u: {
+        let n = ((word >> 6u) & 2047u) + 1u;
+        for (var j = 0u; j < n; j++) { pixels[x + j] = word & 63u; }
+        x += n;
+      }
+      case 1u: { fg = (word >> 6u) & 63u; bg = word & 63u; }
+      case 2u: {
+        let n = ((word >> 25u) & 31u) + 1u;
+        for (var j = 0u; j < n; j++) {
+          pixels[x + j] = select(bg, fg, ((word >> j) & 1u) != 0u);
+        }
+        x += n;
+      }
+      default: {
+        for (var j = 0u; j < 5u; j++) { pixels[x + j] = (word >> (j * 6u)) & 63u; }
+        x += 5u;
+      }
+    }
+  }
+}`;
+const presentationShader = `
+struct Params { width: u32, height: u32, phase: u32, period: u32 }
+@group(0) @binding(0) var<storage, read> pixels: array<u32>;
+@group(0) @binding(1) var<storage, read> palette: array<u32>;
+@group(0) @binding(2) var<uniform> params: Params;
+@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let positions = array<vec2f, 3>(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+  return vec4f(positions[i], 0, 1);
+}
+@fragment fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let rgb = palette[pixels[u32(p.y) * params.width + u32(p.x)]];
+  return vec4f(vec3f(f32((rgb >> 8u) & 15u), f32((rgb >> 4u) & 15u), f32(rgb & 15u)) / 15.0, 1);
+}`;
+
+export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint32Array, programs: readonly Uint32Array[], offscreenBenchmark = false) {
+  if (!navigator.gpu) throw new Error('WebGPU unavailable');
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter');
+  const timed = adapter.features.has('timestamp-query');
+  const device = await adapter.requestDevice({ requiredFeatures: timed ? ['timestamp-query'] : [] });
+  const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
+  if (!context) throw new Error('WebGPU canvas unavailable');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format, alphaMode: 'opaque' });
+  const { width, height } = canvas;
+  const benchmarkTarget = offscreenBenchmark ? device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC}) : undefined;
+  const offsets = new Uint32Array(programs.length + 1);
+  for (let i = 0; i < programs.length; i++) offsets[i + 1] = offsets[i] + programs[i].length;
+  const words = new Uint32Array(offsets[programs.length]);
+  programs.forEach((row, i) => words.set(row, offsets[i]));
+  const buffer = (data: Uint32Array, usage: GPUBufferUsageFlags) => {
+    const b = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(b, 0, new Uint32Array(data));
+    return b;
+  };
+  const instructions = buffer(words, GPUBufferUsage.STORAGE);
+  const directory = buffer(offsets, GPUBufferUsage.STORAGE);
+  const colors = buffer(palette, GPUBufferUsage.STORAGE);
+  const paramsData = new Uint32Array([width, height, 0, programs.length]);
+  const params = buffer(paramsData, GPUBufferUsage.UNIFORM);
+  const pixels = device.createBuffer({ size: width * height * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const compute = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code: decoderShader }), entryPoint: 'decode' } });
+  const renderModule = device.createShaderModule({ code: presentationShader });
+  const render = await device.createRenderPipelineAsync({ layout: 'auto', vertex: { module: renderModule, entryPoint: 'vertex' }, fragment: { module: renderModule, entryPoint: 'fragment', targets: [{ format }] } });
+  const bind = (layout: GPUBindGroupLayout, buffers: GPUBuffer[]) => device.createBindGroup({ layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
+  const computeGroup = bind(compute.getBindGroupLayout(0), [instructions, directory, pixels, params]);
+  const renderGroup = bind(render.getBindGroupLayout(0), [pixels, colors, params]);
+  const query = timed ? device.createQuerySet({ type: 'timestamp', count: 4 }) : undefined;
+  const resolve = timed ? device.createBuffer({ size: 32, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : undefined;
+  const readback = timed ? device.createBuffer({ size: 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }) : undefined;
+  let pending = false;
+  let warnedInvalidTimestamp = false;
+  let timing: { computeMs: number; renderMs: number } | undefined;
+  return {
+    device, pixels, adapterInfo: adapter.info,
+    async readRGBA() {
+      if (!benchmarkTarget) throw new Error("No benchmark target");
+      const stride = Math.ceil(width * 4 / 256) * 256;
+      const read = device.createBuffer({size: stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
+      try {
+        const encoder = device.createCommandEncoder();
+        encoder.copyTextureToBuffer({texture: benchmarkTarget}, {buffer: read, bytesPerRow: stride}, [width,height]);
+        device.queue.submit([encoder.finish()]);
+        await read.mapAsync(GPUMapMode.READ);
+        const raw = new Uint8Array(read.getMappedRange());
+        const rgba = new Uint8Array(width*height*4);
+        for (let y=0;y<height;y++) rgba.set(raw.subarray(y*stride,y*stride+width*4),y*width*4);
+        if (format === "bgra8unorm") for(let i=0;i<rgba.length;i+=4) {const r=rgba[i];rgba[i]=rgba[i+2];rgba[i+2]=r;}
+        read.unmap();
+        return rgba;
+      } finally {read.destroy();}
+    },
+    takeTiming() { const result = timing; timing = undefined; return result; },
+    async benchmarkPass(kind: 'compute' | 'render', count: number) {
+      await device.queue.onSubmittedWorkDone();
+      const target = kind === 'render' ? device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : undefined;
+      const queries = timed ? device.createQuerySet({type: 'timestamp', count: 2}) : undefined;
+      const resolved = timed ? device.createBuffer({size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC}) : undefined;
+      const mapped = timed ? device.createBuffer({size: 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ}) : undefined;
+      try {
+        const encoder = device.createCommandEncoder();
+        const timestampWrites = queries ? {querySet: queries, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1} : undefined;
+        if (kind === 'compute') {
+          const pass = encoder.beginComputePass({timestampWrites});
+          pass.setPipeline(compute); pass.setBindGroup(0, computeGroup);
+          for (let i = 0; i < count; i++) pass.dispatchWorkgroups(Math.ceil(height / 32));
+          pass.end();
+        } else {
+          const view = target!.createView();
+          for (let i = 0; i < count; i++) {
+            const pass = encoder.beginRenderPass({colorAttachments: [{view, loadOp: 'clear', storeOp: 'store', clearValue: {r:0,g:0,b:0,a:1}}], timestampWrites: queries && (i === 0 || i === count-1) ? {querySet: queries, ...(i === 0 ? {beginningOfPassWriteIndex: 0} : {}), ...(i === count-1 ? {endOfPassWriteIndex: 1} : {})} : undefined});
+            pass.setPipeline(render); pass.setBindGroup(0, renderGroup); pass.draw(3); pass.end();
+          }
+        }
+        if (queries) {encoder.resolveQuerySet(queries,0,2,resolved!,0);encoder.copyBufferToBuffer(resolved!,0,mapped!,0,16);}
+        const commands = encoder.finish();
+        const start = performance.now();
+        device.queue.submit([commands]);
+        await device.queue.onSubmittedWorkDone();
+        const completedMs = (performance.now()-start)/count;
+        let timestampMs: number | null = null;
+        if (mapped) {
+          await mapped.mapAsync(GPUMapMode.READ);
+          const t = new BigUint64Array(mapped.getMappedRange());
+          const duration = Number(t[1]-t[0])/1e6;
+          if (t[0] !== 0n && duration > 0 && duration <= completedMs*count+10) timestampMs = duration/count;
+          mapped.unmap();
+        }
+        return {completedMs, timestampMs};
+      } finally {target?.destroy();queries?.destroy();resolved?.destroy();mapped?.destroy();}
+    },
+    draw(frame: number, measureTiming = true) {
+      paramsData[2] = (frame * 2) % programs.length;
+      device.queue.writeBuffer(params, 0, paramsData);
+      const encoder = device.createCommandEncoder();
+      const measure = measureTiming && !!query && !pending;
+      const pass = encoder.beginComputePass(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
+      pass.setPipeline(compute); pass.setBindGroup(0, computeGroup); pass.dispatchWorkgroups(Math.ceil(height / 32)); pass.end();
+      const draw = encoder.beginRenderPass({ colorAttachments: [{ view: (benchmarkTarget ?? context.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }], ...(measure ? { timestampWrites: { querySet: query!, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}) });
+      draw.setPipeline(render); draw.setBindGroup(0, renderGroup); draw.draw(3); draw.end();
+      if (measure) { encoder.resolveQuerySet(query!, 0, 4, resolve!, 0); encoder.copyBufferToBuffer(resolve!, 0, readback!, 0, 32); pending = true; }
+      device.queue.submit([encoder.finish()]);
+      if (measure) void readback!.mapAsync(GPUMapMode.READ).then(() => {
+        const t = new BigUint64Array(readback!.getMappedRange());
+        if (t[1] >= t[0] && t[3] >= t[2] && t[0] !== 0n && t[2] !== 0n) {
+          timing = { computeMs: Number(t[1] - t[0]) / 1e6, renderMs: Number(t[3] - t[2]) / 1e6 };
+        } else if (!warnedInvalidTimestamp) {
+          console.warn('Invalid WebGPU timestamps:', Array.from(t, value => value.toString()));
+          warnedInvalidTimestamp = true;
+        }
+        readback!.unmap(); pending = false;
+      }, () => { pending = false; });
+    },
+  };
+}
