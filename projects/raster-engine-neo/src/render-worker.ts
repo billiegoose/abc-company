@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { createChristmasScene, christmasPalette } from "./christmas";
 import { createWebGPUBackend } from "./webgpu-presenter";
 import { decodeCompactScanline } from "./compact-scanline-decoder";
 import { createDemoPattern } from "./demo-pattern";
@@ -7,7 +8,7 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
-async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu") {
+async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu", scene: "christmas" | "diamonds") {
   const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
@@ -18,7 +19,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   let drawTimeTotal = 0;
 
   // ANANA Raster Engine 64-entry RGB444 palette (uploaded once to the shader).
-  const palette = new Uint32Array([
+  const palette = scene === "christmas" ? christmasPalette : new Uint32Array([
     0x011,
     0x347,
     0x122,
@@ -87,7 +88,8 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
 
 
   const pattern = createDemoPattern(width, height);
-  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, pattern.programs) : undefined;
+  const christmas = scene === "christmas" ? createChristmasScene(width, height) : undefined;
+  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, christmas?.update(0) ?? pattern.programs, false, !!christmas) : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
   let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>
@@ -97,7 +99,9 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
+    const programs = christmas?.update(frame);
     if (gpu) {
+      if (programs) gpu.updatePrograms(programs);
       gpu.draw(frame);
       drawTimeTotal += performance.now() - fillStart;
       const timing = gpu.takeTiming();
@@ -105,7 +109,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
       return;
     }
     for (let y = 0; y < height; y++) {
-      decodeCompactScanline(pattern.program(y, frame), rows[y]);
+      decodeCompactScanline(programs?.[y] ?? pattern.program(y, frame), rows[y]);
     }
 
     const fillEnd = performance.now();
@@ -195,7 +199,7 @@ worker.addEventListener("message", (event: MessageEvent<RenderCommand>) => {
   latest = command;
   if (command.type === "init") {
     if (renderer) throw new Error("Renderer already initialized");
-    renderer = startRenderer(command.canvas, command.backend);
+    renderer = startRenderer(command.canvas, command.backend, command.scene);
   }
   void renderer?.then(setVisibility => {
     if (latest === command) setVisibility(command.visible, command.generation);

@@ -1,7 +1,7 @@
 import { expandPalette } from "./palette";
 
 export const decoderShader = `
-struct Params { width: u32, height: u32, phase: u32, period: u32 }
+struct Params { width: u32, height: u32, phase: u32, period: u32, dynamicRows: u32 }
 @group(0) @binding(0) var<storage, read> words: array<u32>;
 @group(0) @binding(1) var<storage, read> offsets: array<u32>;
 @group(0) @binding(2) var pixels: texture_storage_2d<rgba8unorm, write>;
@@ -14,7 +14,7 @@ fn color(index: u32) -> vec4f {
 fn decode(@builtin(global_invocation_id) id: vec3u) {
   let y = id.x;
   if (y >= params.height) { return; }
-  let row = (y * 1080u / params.height + params.phase) % params.period;
+  let row = select((y * 1080u / params.height + params.phase) % params.period, y, params.dynamicRows != 0u);
   var x = 0u;
   var fg = color(0u);
   var bg = fg;
@@ -52,7 +52,7 @@ const presentationShader = `
   return textureLoad(pixels, vec2i(p.xy), 0);
 }`;
 
-export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint32Array, programs: readonly Uint32Array[], offscreenBenchmark = false) {
+export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint32Array, programs: readonly Uint32Array[], offscreenBenchmark = false, dynamicRows = false) {
   const rgba = expandPalette(palette);
   if (!navigator.gpu) throw new Error('WebGPU unavailable');
   const adapter = await navigator.gpu.requestAdapter();
@@ -67,7 +67,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
   const benchmarkTarget = offscreenBenchmark ? device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC}) : undefined;
   const offsets = new Uint32Array(programs.length + 1);
   for (let i = 0; i < programs.length; i++) offsets[i + 1] = offsets[i] + programs[i].length;
-  const words = new Uint32Array(offsets[programs.length]);
+  const words = new Uint32Array(dynamicRows ? width * height : offsets[programs.length]);
   programs.forEach((row, i) => words.set(row, offsets[i]));
   const buffer = (data: Uint32Array | Float32Array, usage: GPUBufferUsageFlags) => {
     const b = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -77,7 +77,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
   const instructions = buffer(words, GPUBufferUsage.STORAGE);
   const directory = buffer(offsets, GPUBufferUsage.STORAGE);
   const colors = buffer(rgba, GPUBufferUsage.STORAGE);
-  const paramsData = new Uint32Array([width, height, 0, programs.length]);
+  const paramsData = new Uint32Array([width, height, 0, programs.length, Number(dynamicRows), 0, 0, 0]);
   const params = buffer(paramsData, GPUBufferUsage.UNIFORM);
   const pixels = device.createTexture({ size: [width, height], format: "rgba8unorm", usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
   const pixelView = pixels.createView();
@@ -116,6 +116,18 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
         read.unmap();
         return rgba;
       } finally {read.destroy();}
+    },
+    updatePrograms(rows: readonly Uint32Array[]) {
+      if (!dynamicRows || rows.length !== height) throw new Error("Invalid dynamic scanlines");
+      let used = 0;
+      for (let y = 0; y < height; y++) {
+        offsets[y] = used;
+        words.set(rows[y], used);
+        used += rows[y].length;
+      }
+      offsets[height] = used;
+      device.queue.writeBuffer(instructions, 0, words, 0, used);
+      device.queue.writeBuffer(directory, 0, offsets);
     },
     takeTiming() { const result = timing; timing = undefined; return result; },
     async benchmarkPass(kind: 'compute' | 'render', count: number) {

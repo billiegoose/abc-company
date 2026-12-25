@@ -1,5 +1,5 @@
 export type RenderCommand =
-  | { type: "init"; canvas: OffscreenCanvas; backend: "webgl" | "webgpu"; visible: boolean; generation: number }
+  | { type: "init"; canvas: OffscreenCanvas; scene: "christmas" | "diamonds"; backend: "webgl" | "webgpu"; visible: boolean; generation: number }
   | { type: "visibility"; visible: boolean; generation: number };
 
 export type RenderSample = {

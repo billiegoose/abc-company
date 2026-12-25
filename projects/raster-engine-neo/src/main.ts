@@ -37,7 +37,7 @@ worker.addEventListener("error", (event) => {
   fps.value = `Render worker error: ${event.message || "unable to start"}`;
 });
 
-worker.postMessage({ type: "init", canvas: offscreen, backend, visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
+worker.postMessage({ type: "init", canvas: offscreen, backend, scene: new URLSearchParams(location.search).get("scene") === "diamonds" ? "diamonds" : "christmas", visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
 
 // Only visibility notifications and the twice-per-second FPS samples cross threads.
 document.addEventListener("visibilitychange", () => {
