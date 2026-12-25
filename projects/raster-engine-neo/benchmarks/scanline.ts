@@ -76,13 +76,10 @@ export function benchmark(samples = 15, batch = 10) {
     const frame = () => {
       for (let y = 0; y < HEIGHT; y++) decodeScanline(programs[y], rows[y], views[y]);
     };
-    const wasm = createWasmDecoder(WIDTH,HEIGHT,programs);
-    const wasmFrame = () => wasm.decode(y=>y);
-    const variants: [string,()=>void,Uint8Array][] = [["js",frame,output],["wasm",wasmFrame,wasm.pixels]];
+    const variants: [string,()=>void,Uint8Array][] = [["js",frame,output]];
     if (supportsWasmSimd()) {
-      const simd = createWasmDecoder(WIDTH,HEIGHT,programs,false,true);
-      variants.push(["wasm-simd",()=>simd.decode(y=>y),simd.pixels]);
-
+      const wasm = createWasmDecoder(WIDTH,HEIGHT,programs);
+      variants.push(["wasm-simd",()=>wasm.decode(y=>y),wasm.pixels]);
     }
     const verify = (target:Uint8Array) => {
       for (let i = 0; i < target.length; i++) if (target[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);

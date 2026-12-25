@@ -1,3 +1,4 @@
+import { supportsWasmSimd } from "./wasm-decoder";
 import { benchmark as benchmarkDecoder } from "../benchmarks/scanline";
 import { compareBackends } from "../benchmarks/backends";
 import type { RenderCommand, RenderSample } from "./worker-messages";
@@ -8,7 +9,7 @@ const fps = document.querySelector<HTMLOutputElement>("#fps");
 if (!canvas || !fps) throw new Error("Missing benchmark elements");
 
 const requestedBackend = new URLSearchParams(location.search).get("backend");
-const backend = requestedBackend === "webgpu" || requestedBackend === "wasm" || requestedBackend === "wasm-simd" ? requestedBackend : "webgl";
+const backend = requestedBackend === "webgpu" || requestedBackend === "webgl" || requestedBackend === "js" ? (requestedBackend === "js" ? "webgl" : requestedBackend) : supportsWasmSimd() ? "wasm" : "webgl";
 if (new URLSearchParams(location.search).has("benchmark")) {
   canvas.hidden = true;
   fps.hidden = true;
@@ -41,7 +42,7 @@ worker.addEventListener("message", (event: MessageEvent<RenderSample | { type: "
     fps.value = `WebGPU · ${sample.fps.toFixed(1)} FPS · CPU submit ${sample.drawMs.toFixed(2)} ms · GPU compute ${sample.gpuComputeMs?.toFixed(2) ?? "N/A"} ms · GPU draw ${sample.gpuRenderMs?.toFixed(2) ?? "N/A"} ms`;
     return;
   }
-  fps.value = `${sample.backend === "wasm-simd" ? "SIMD WASM + WebGL" : sample.backend === "wasm" ? "WASM + WebGL" : "JS + WebGL"} · ${sample.fps.toFixed(1)} FPS · Fill ${sample.fillMs.toFixed(2)} ms · Upload ${sample.uploadMs.toFixed(2)} ms · Draw ${sample.drawMs.toFixed(2)} ms`;
+  fps.value = `${sample.backend === "wasm" ? "WASM + WebGL" : "JS + WebGL"} · ${sample.fps.toFixed(1)} FPS · Fill ${sample.fillMs.toFixed(2)} ms · Upload ${sample.uploadMs.toFixed(2)} ms · Draw ${sample.drawMs.toFixed(2)} ms`;
 });
 
 worker.addEventListener("error", (event) => {

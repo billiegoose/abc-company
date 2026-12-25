@@ -1,14 +1,12 @@
-import { decoderBytes } from './wasm-binary';
-import { decoderBytes as simdBytes } from './wasm-simd-binary';
+import { decoderBytes as simdBytes } from './wasm-wat-binary';
 export const supportsWasmSimd = () => WebAssembly.validate(simdBytes);
 
 type DecoderExports = { memory: WebAssembly.Memory; __heap_base: WebAssembly.Global; decode_frame: (words:number, offsets:number, rows:number, pixels:number, width:number, height:number)=>void };
-const modules = new Map<boolean, WebAssembly.Module>();
+let module: WebAssembly.Module | undefined;
 
 /** Valid complete scanlines only, matching the JS decoder contract. */
-export function createWasmDecoder(width:number, height:number, programs:readonly Uint32Array[], dynamic = false, simd = false) {
-  let module = modules.get(simd);
-  if (!module) { module = new WebAssembly.Module(simd ? simdBytes : decoderBytes); modules.set(simd,module); }
+export function createWasmDecoder(width:number, height:number, programs:readonly Uint32Array[], dynamic = false) {
+  module ??= new WebAssembly.Module(simdBytes);
   const exports = new WebAssembly.Instance(module).exports as unknown as DecoderExports;
   const {memory, decode_frame} = exports;
   const capacity = dynamic ? Math.max(width*height, programs.reduce((n,p)=>n+p.length,0)) : programs.reduce((n,p)=>n+p.length,0);

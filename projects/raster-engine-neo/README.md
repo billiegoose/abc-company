@@ -17,7 +17,7 @@ No Node.js, Vite, UI framework, or separate CSS compiler is required.
 
 ## Rendering
 
-Both backends consume the same byte-aligned scanline programs. The WebGL worker decodes into a reusable one-byte-per-pixel framebuffer and uploads it to an R8UI texture. WebGPU decodes directly into an RGBA8 storage texture. Both resolve a 64-entry RGB444 palette using pre-expanded colors. Rendering runs in a dedicated worker with a 60 Hz target.
+All three backends consume the same byte-aligned scanline programs. WASM + WebGL is the default, using the handwritten SIMD128 WAT decoder when supported and JS + WebGL otherwise. Select JS + WebGL with `?backend=webgl` or WebGPU with `?backend=webgpu`. The WebGL worker decodes into a reusable one-byte-per-pixel framebuffer and uploads it to an R8UI texture. WebGPU decodes directly into an RGBA8 storage texture. Both resolve a 64-entry RGB444 palette using pre-expanded colors. Rendering runs in a dedicated worker with a 60 Hz target.
 
 ## Scanline instruction format
 
@@ -34,8 +34,8 @@ LITERAL emits four colors, low byte first. RUN emits 0–65,535 pixels. SET_COLO
 
 ## Benchmarks
 
-- `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL, MIXED, PREDICTABLE and RANDOMIZED workloads. Compares JavaScript, scalar WASM and SIMD128 WASM. The latter specializes MASK expansion for lengths up to 24 and copies four consecutive LITERAL words at once when available. Rebuild the embedded WASM modules with `bun run wasm/build.ts` (requires Rust and the wasm32-unknown-unknown target).
-- `?benchmark=1` or `bun run bench:backends`: compare JS + WebGL and WebGPU using identical diamond scanline programs, with five-frame RGBA verification, completed-frame latency and uncapped batch throughput.
+- `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL, MIXED, PREDICTABLE and RANDOMIZED workloads. Compares JavaScript and SIMD128 WASM. The latter specializes MASK expansion for lengths up to 24 and copies four consecutive LITERAL words at once when available. Rebuild the production SIMD module with `bun run wasm/build-wat.ts` (requires wasm-tools). No Rust toolchain is required.
+- `?benchmark=1` or `bun run bench:backends`: compare JS + WebGL, SIMD WASM + WebGL, and WebGPU using identical diamond scanline programs, with five-frame RGBA verification, completed-frame latency and uncapped batch throughput.
 
 GPU timings and CPU submission timings are distinct from display presentation times.
 
