@@ -2,51 +2,53 @@ export const decoderShader = `
 struct Params { width: u32, height: u32, phase: u32, period: u32 }
 @group(0) @binding(0) var<storage, read> words: array<u32>;
 @group(0) @binding(1) var<storage, read> offsets: array<u32>;
-@group(0) @binding(2) var<storage, read_write> pixels: array<u32>;
+@group(0) @binding(2) var pixels: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(4) var<storage, read> palette: array<u32>;
 @group(0) @binding(3) var<uniform> params: Params;
+fn color(index: u32) -> vec4f {
+  let rgb = palette[index];
+  return vec4f(vec3f(f32((rgb >> 8u) & 15u), f32((rgb >> 4u) & 15u), f32(rgb & 15u)) / 15.0, 1.0);
+}
 @compute @workgroup_size(32)
 fn decode(@builtin(global_invocation_id) id: vec3u) {
   let y = id.x;
   if (y >= params.height) { return; }
   let row = (y * 1080u / params.height + params.phase) % params.period;
-  var x = y * params.width;
-  var fg = 0u;
-  var bg = 0u;
+  var x = 0u;
+  var fg = color(0u);
+  var bg = fg;
   for (var i = offsets[row]; i < offsets[row + 1u]; i++) {
     let word = words[i];
     switch (word >> 30u) {
       case 0u: {
         let n = ((word >> 6u) & 2047u) + 1u;
-        for (var j = 0u; j < n; j++) { pixels[x + j] = word & 63u; }
+        let rgba = color(word & 63u);
+        for (var j = 0u; j < n; j++) { textureStore(pixels, vec2u(x + j, y), rgba); }
         x += n;
       }
-      case 1u: { fg = (word >> 6u) & 63u; bg = word & 63u; }
+      case 1u: { fg = color((word >> 6u) & 63u); bg = color(word & 63u); }
       case 2u: {
         let n = ((word >> 25u) & 31u) + 1u;
         for (var j = 0u; j < n; j++) {
-          pixels[x + j] = select(bg, fg, ((word >> j) & 1u) != 0u);
+          textureStore(pixels, vec2u(x + j, y), select(bg, fg, ((word >> j) & 1u) != 0u));
         }
         x += n;
       }
       default: {
-        for (var j = 0u; j < 5u; j++) { pixels[x + j] = (word >> (j * 6u)) & 63u; }
+        for (var j = 0u; j < 5u; j++) { textureStore(pixels, vec2u(x + j, y), color((word >> (j * 6u)) & 63u)); }
         x += 5u;
       }
     }
   }
 }`;
 const presentationShader = `
-struct Params { width: u32, height: u32, phase: u32, period: u32 }
-@group(0) @binding(0) var<storage, read> pixels: array<u32>;
-@group(0) @binding(1) var<storage, read> palette: array<u32>;
-@group(0) @binding(2) var<uniform> params: Params;
+@group(0) @binding(0) var pixels: texture_2d<f32>;
 @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let positions = array<vec2f, 3>(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
   return vec4f(positions[i], 0, 1);
 }
 @fragment fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f {
-  let rgb = palette[pixels[u32(p.y) * params.width + u32(p.x)]];
-  return vec4f(vec3f(f32((rgb >> 8u) & 15u), f32((rgb >> 4u) & 15u), f32(rgb & 15u)) / 15.0, 1);
+  return textureLoad(pixels, vec2i(p.xy), 0);
 }`;
 
 export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint32Array, programs: readonly Uint32Array[], offscreenBenchmark = false) {
@@ -75,13 +77,19 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
   const colors = buffer(palette, GPUBufferUsage.STORAGE);
   const paramsData = new Uint32Array([width, height, 0, programs.length]);
   const params = buffer(paramsData, GPUBufferUsage.UNIFORM);
-  const pixels = device.createBuffer({ size: width * height * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const pixels = device.createTexture({ size: [width, height], format: "rgba8unorm", usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+  const pixelView = pixels.createView();
   const compute = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code: decoderShader }), entryPoint: 'decode' } });
   const renderModule = device.createShaderModule({ code: presentationShader });
   const render = await device.createRenderPipelineAsync({ layout: 'auto', vertex: { module: renderModule, entryPoint: 'vertex' }, fragment: { module: renderModule, entryPoint: 'fragment', targets: [{ format }] } });
-  const bind = (layout: GPUBindGroupLayout, buffers: GPUBuffer[]) => device.createBindGroup({ layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-  const computeGroup = bind(compute.getBindGroupLayout(0), [instructions, directory, pixels, params]);
-  const renderGroup = bind(render.getBindGroupLayout(0), [pixels, colors, params]);
+  const computeGroup = device.createBindGroup({layout: compute.getBindGroupLayout(0), entries: [
+    {binding: 0, resource: {buffer: instructions}},
+    {binding: 1, resource: {buffer: directory}},
+    {binding: 2, resource: pixelView},
+    {binding: 3, resource: {buffer: params}},
+    {binding: 4, resource: {buffer: colors}},
+  ]});
+  const renderGroup = device.createBindGroup({layout: render.getBindGroupLayout(0), entries: [{binding: 0, resource: pixelView}]});
   const query = timed ? device.createQuerySet({ type: 'timestamp', count: 4 }) : undefined;
   const resolve = timed ? device.createBuffer({ size: 32, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : undefined;
   const readback = timed ? device.createBuffer({ size: 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }) : undefined;
@@ -89,7 +97,7 @@ export async function createWebGPUBackend(canvas: OffscreenCanvas, palette: Uint
   let warnedInvalidTimestamp = false;
   let timing: { computeMs: number; renderMs: number } | undefined;
   return {
-    device, pixels, adapterInfo: adapter.info,
+    device, adapterInfo: adapter.info,
     async readRGBA() {
       if (!benchmarkTarget) throw new Error("No benchmark target");
       const stride = Math.ceil(width * 4 / 256) * 256;

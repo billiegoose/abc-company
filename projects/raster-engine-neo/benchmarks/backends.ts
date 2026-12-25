@@ -17,7 +17,6 @@ export async function compareBackends(progress: (message: string) => void = () =
   const errors: string[] = [];
   gpu.device.addEventListener('uncapturederror', e => errors.push(e.error.message));
   const decode = (frame:number) => { for(let y=0;y<height;y++) decodeCompactScanline(pattern.program(y,frame),rows[y]); };
-  const read = gpu.device.createBuffer({size:width*height*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
   const snapshot = () => {
     const raw = new Uint8Array(width*height*4);
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,raw);
@@ -29,17 +28,9 @@ export async function compareBackends(progress: (message: string) => void = () =
   for(const frame of [0,1,59,119,120]) {
     decode(frame); cpu.upload(pixels); cpu.draw();
     gpu.draw(frame, false);
-    const encoder = gpu.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(gpu.pixels,0,read,0,width*height*4);
-    gpu.device.queue.submit([encoder.finish()]);
-    await read.mapAsync(GPUMapMode.READ);
-    const actual = new Uint32Array(read.getMappedRange());
-    for(let i=0;i<pixels.length;i++) if(actual[i]!==pixels[i]) throw new Error(`GPU index mismatch frame ${frame} pixel ${i}: ${actual[i]} vs ${pixels[i]}`);
-    read.unmap();
     const a = snapshot(), b = await gpu.readRGBA();
     for(let i=0;i<a.length;i++) if(a[i]!==b[i]) throw new Error(`RGBA mismatch frame ${frame} byte ${i}: ${a[i]} vs ${b[i]}`);
   }
-  read.destroy();
   const cpuFrame = async (frame:number) => { decode(frame);cpu.upload(pixels);cpu.draw();gl.finish(); };
   const gpuFrame = async (frame:number) => {gpu.draw(frame, false);await gpu.device.queue.onSubmittedWorkDone();};
   for(let i=0;i<15;i++){await cpuFrame(i);await gpuFrame(i);}
@@ -85,6 +76,6 @@ export async function compareBackends(progress: (message: string) => void = () =
   }
   if(errors.length)throw new Error(errors.join('\n'));
   const info=gpu.adapterInfo;
-  const result={verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
+  const result={variant:"fused-rgba-texture",verifiedFrames:5,adapter:{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description},webglRenderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),webglCompleted:stats(times[0]),webgpuCompleted:stats(times[1]),gpuPasses:passResults,webglBatchFPS:stats(throughput[0]),webgpuBatchFPS:stats(throughput[1])};
   gpu.device.destroy();return result;
 }
