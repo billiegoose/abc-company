@@ -3,8 +3,9 @@ const build=await Bun.build({entrypoints:[`${import.meta.dir}/backends.ts`],targ
 if(!build.success)throw new Error(build.logs.map(String).join('\n'));
 const source=await build.outputs[0].text();
 let passed=0;
-for(const engine of [chromium,firefox]){
-  const browser=await engine.launch({headless:true});
+const headedFirefox=process.argv.includes("--firefox-headed");
+for(const engine of headedFirefox ? [firefox] : [chromium,firefox]){
+  const browser=await engine.launch(headedFirefox ? {headless:false,firefoxUserPrefs:{"dom.webgpu.enabled":true,"gfx.webgpu.force-enabled":true}} : {headless:true});
   try{
     const page=await browser.newPage();
     await page.route("http://localhost:8765/", route => route.fulfill({contentType:"text/html",body:"<!doctype html><title>Backend benchmark</title>"}));

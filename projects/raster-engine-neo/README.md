@@ -39,6 +39,14 @@ LITERAL emits four colors, low byte first. RUN emits 0–65,535 pixels. SET_COLO
 
 GPU timings and CPU submission timings are distinct from display presentation times.
 
+### Firefox WebGPU verification
+
+Run `bun run bench:backends --firefox-headed` to enable WebGPU in a temporary Playwright Firefox profile and run the full backend benchmark. Install Firefox with `bunx --no-install playwright install firefox` if needed. On the tested MacBook, headless Firefox exposes the API with these preferences but cannot obtain an adapter; headed Firefox can.
+
+Firefox 162.0.1 passed all five RGBA reference frames using the byte-aligned decoder and separate compute/presentation submissions. Median batch throughput was 300 FPS for WebGPU versus 211.3 FPS for JS + WebGL at 1080p. Chrome on Adreno 740 also passed five-frame verification before diagnostic cleanup.
+
+Firefox completed-frame latency was approximately 100 ms, consistent with the periodic device polling described in [Mozilla bug 1870699](https://bugzilla.mozilla.org/show_bug.cgi?id=1870699). This includes completion-notification overhead and should not be interpreted as GPU execution time. GPU timestamps were unavailable on the tested Firefox configuration; batch throughput is a more useful comparison here.
+
 ## Tests
 
 Run `bun test` from this project. The indexed-color framebuffer tests use Bun's
