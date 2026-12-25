@@ -1,4 +1,6 @@
 /// <reference lib="webworker" />
+import { decodeCompactScanline } from "./compact-scanline-decoder";
+import { createDemoPattern } from "./demo-pattern";
 import { createFramebufferPresenter } from "./presenter";
 import type { RenderCommand, RenderSample } from "./worker-messages";
 
@@ -83,12 +85,16 @@ function startRenderer(canvas: OffscreenCanvas) {
   ]);
   const presenter = createFramebufferPresenter(canvas, palette);
 
-  // Keep the same index pattern; the fragment shader resolves the palette.
+  const pattern = createDemoPattern(width, height);
+  const rows = Array.from({ length: height }, (_, y) =>
+    pixels.subarray(y * width, (y + 1) * width),
+  );
+
+  // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
     for (let y = 0; y < height; y++) {
-      const index = Math.ceil(y / 10) % 13;
-      pixels.fill(index, y * width, (y + 1) * width);
+      decodeCompactScanline(pattern.program(y, frame), rows[y]);
     }
 
     const fillEnd = performance.now();

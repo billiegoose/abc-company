@@ -18,11 +18,9 @@ function report(engine: string, results: ReturnType<typeof benchmark>) {
   console.table(results.map(r => ({
     workload: r.workload,
     instructions: r.instructions,
-    baseline: r.baseline.median.toFixed(3),
-    experiment: r.experimental.median.toFixed(3),
-    baselineP90: r.baseline.p90.toFixed(3),
-    experimentP90: r.experimental.p90.toFixed(3),
-    speedup: r.speedup.toFixed(2) + "x",
+    median: r.median.toFixed(3),
+    p90: r.p90.toFixed(3),
+    min: r.min.toFixed(3),
   })));
   if (args.includes('--json')) console.log(JSON.stringify({ engine, results }));
 }

@@ -1,4 +1,3 @@
-import { decodeCompactScanline as experiment } from '../src/compact-scanline-decoder-experiment';
 import { decodeCompactScanline } from '../src/compact-scanline-decoder';
 
 type Decoder = typeof decodeCompactScanline;
@@ -63,28 +62,22 @@ export function benchmark(samples = 15, batch = 10) {
     const verify = () => {
       for (let i = 0; i < output.length; i++) if (output[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);
     };
-    const variants = [decodeCompactScanline, experiment];
-    for (const decoder of variants) {
-      output.fill(255);
-      frame(decoder);
-      verify();
-      for (let i = 0; i < 30; i++) frame(decoder);
-    }
-    const times: number[][] = [[], []];
+    output.fill(255);
+    frame(decodeCompactScanline);
+    verify();
+    for (let i = 0; i < 30; i++) frame(decodeCompactScanline);
+    const times: number[] = [];
     for (let sample = 0; sample < samples; sample++) {
-      for (const v of sample % 2 ? [1, 0] : [0, 1]) {
-        const start = performance.now();
-        for (let i = 0; i < batch; i++) frame(variants[v]);
-        times[v].push((performance.now() - start) / batch);
-        verify();
-      }
+      const start = performance.now();
+      for (let i = 0; i < batch; i++) frame(decodeCompactScanline);
+      times.push((performance.now() - start) / batch);
+      verify();
     }
     const stats = (values: number[]) => {
       const sorted = [...values].sort((a,b) => a-b);
       return { median: sorted[Math.floor(sorted.length / 2)], p90: sorted[Math.ceil(sorted.length * 0.9) - 1], min: sorted[0], samples: values };
     };
-    const baseline = stats(times[0]), experimental = stats(times[1]);
-    results.push({ workload: kind, instructions, baseline, experimental, speedup: baseline.median / experimental.median });
+    results.push({ workload: kind, instructions, ...stats(times) });
   }
   return results;
 }
