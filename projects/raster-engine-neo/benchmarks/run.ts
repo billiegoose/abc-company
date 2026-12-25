@@ -16,6 +16,7 @@ console.log(`${cpus()[0]?.model}; ${process.platform}/${process.arch}; 1920x1080
 function report(engine: string, results: ReturnType<typeof benchmark>) {
   console.log(`\n${engine} (ms/frame)`);
   console.table(results.map(r => ({
+    backend: r.backend,
     workload: r.workload,
     bytes: r.bytes,
     instructions: r.instructions,

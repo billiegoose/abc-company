@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { createChristmasScene, christmasPalette } from "./christmas";
 import { createWebGPUBackend } from "./webgpu-presenter";
+import { createWasmDecoder } from "./wasm-decoder";
 import { decodeScanline } from "./scanline-decoder";
 import { createDemoPattern } from "./demo-pattern";
 import { createFramebufferPresenter } from "./presenter";
@@ -8,7 +9,7 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
-async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu", scene: "christmas" | "diamonds") {
+async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm", scene: "christmas" | "diamonds") {
   const FRAME_INTERVAL = 1000 / 60;
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
@@ -90,6 +91,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   const pattern = createDemoPattern(width, height);
   const christmas = scene === "christmas" ? createChristmasScene(width, height) : undefined;
   const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, christmas?.update(0) ?? pattern.programs, false, !!christmas) : undefined;
+  const wasm = backend === "wasm" ? createWasmDecoder(width, height, christmas?.update(0) ?? pattern.programs, !!christmas) : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
   let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>
@@ -110,12 +112,15 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
       if (timing) { gpuComputeTotal += timing.computeMs; gpuRenderTotal += timing.renderMs; gpuSamples++; }
       return;
     }
-    for (let y = 0; y < height; y++) {
+    if (wasm) {
+      if (programs) wasm.updatePrograms(programs);
+      wasm.decode(y => programs ? y : (Math.floor(y * 1080 / height) + frame * 2) % pattern.programs.length);
+    } else for (let y = 0; y < height; y++) {
       decodeScanline(programs?.[y] ?? pattern.program(y, frame), rows[y], views[y]);
     }
 
     const fillEnd = performance.now();
-    presenter!.upload(pixels);
+    presenter!.upload(wasm?.pixels ?? pixels);
     const uploadEnd = performance.now();
     presenter!.draw();
     const drawEnd = performance.now();

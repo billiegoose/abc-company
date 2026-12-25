@@ -1,3 +1,4 @@
+import { createWasmDecoder } from "../src/wasm-decoder";
 import { decodeScanline } from '../src/scanline-decoder';
 
 const WIDTH = 1920;
@@ -62,25 +63,29 @@ export function benchmark(samples = 15, batch = 10) {
     const frame = () => {
       for (let y = 0; y < HEIGHT; y++) decodeScanline(programs[y], rows[y], views[y]);
     };
+    const wasm = createWasmDecoder(WIDTH,HEIGHT,programs);
+    const wasmFrame = () => wasm.decode(y=>y);
+    for(const [backend,render,target] of [["js",frame,output],["wasm",wasmFrame,wasm.pixels]] as const) {
     const verify = () => {
-      for (let i = 0; i < output.length; i++) if (output[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);
+      for (let i = 0; i < target.length; i++) if (target[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);
     };
-    output.fill(255);
-    frame();
+    target.fill(255);
+    render();
     verify();
-    for (let i = 0; i < 30; i++) frame();
+    for (let i = 0; i < 30; i++) render();
     const times: number[] = [];
     for (let sample = 0; sample < samples; sample++) {
-      output.fill(255);
+      target.fill(255);
       const start = performance.now();
-      for (let i = 0; i < batch; i++) frame();
+      for (let i = 0; i < batch; i++) render();
       times.push((performance.now() - start) / batch);
       verify();
     }
     const sorted = [...times].sort((a,b) => a-b);
     const instructions = programs.reduce((sum, row) => sum + row.length, 0);
     const median = sorted[Math.floor(sorted.length / 2)];
-    results.push({ workload: kind, instructions, bytes: instructions * 4, fps: 1000 / median, median, p90: sorted[Math.ceil(sorted.length * 0.9) - 1], min: sorted[0], samples: times });
+    results.push({ backend, workload: kind, instructions, bytes: instructions * 4, fps: 1000 / median, median, p90: sorted[Math.ceil(sorted.length * 0.9) - 1], min: sorted[0], samples: times });
+    }
   }
   return results;
 }
