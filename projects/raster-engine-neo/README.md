@@ -34,3 +34,22 @@ The developer reported equivalent performance after moving rendering into the de
 The current renderer writes one unsigned byte per pixel, representing a 6-bit palette index. The worker paints horizontal spans with `Uint8Array.fill()` and uploads the 1920 × 1080 buffer to a preallocated `R8UI` texture (2,073,600 bytes rather than 8,294,400 per frame). The fragment shader resolves a constant 64-entry RGB444 palette supplied once as an unsigned integer uniform array, expands each nibble to the full display channel range, and preserves top-to-bottom CPU row ordering. The full-screen triangle uses a static 24-byte vertex buffer with attribute zero enabled to avoid Firefox's desktop OpenGL compatibility warning.
 
 Informal developer measurements on Firefox (Zen), at 1080p and the 60 Hz target: approximately 0.3 ms fill, 2 ms upload, and 0.2 ms draw submission after moving palette lookup to the GPU and using bulk span fills. Chrome was reported to perform even better. These are worker-side measurements, not GPU completion or display presentation timings; the rest of the nominal 16.67 ms frame interval is not a guaranteed CPU/GPU budget.
+
+## Tests
+
+Run `bun test` from this project. The indexed-color framebuffer tests use Bun's
+native test runner and a headless Chromium instance provided by Playwright (a
+development-only dependency). Install its browser once after installing dependencies:
+
+```sh
+bun install
+bunx --no-install playwright install chromium
+bun test
+```
+
+The tests bundle the actual presenter, upload indexed frames to a real WebGL 2
+OffscreenCanvas, and compare `readPixels` RGBA bytes against an independent CPU
+reference. They cover all 64 palette entries, full-range RGB444 expansion,
+orientation, odd-width rows, repeated uploads, and invalid palettes. No dev
+server or display is required; a missing browser or WebGL 2 context fails the
+suite. Higher-level CPU-only tests can use `bun:test` directly.
