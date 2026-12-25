@@ -35,6 +35,19 @@ function workload(kind: string) {
     const emitLiteral = () => {
       for (let i = 0; i < 5; i++) emitLiteralWord();
     };
+    if (kind === 'PREDICTABLE' || kind === 'RANDOMIZED') {
+      // 120 groups of 16 pixels: identical instruction histogram, lengths,
+      // and output pixels. Only the ordering of equivalent groups changes.
+      const groups = Array.from({length:120}, (_,i)=>i%3);
+      if(kind === 'RANDOMIZED') {
+        for(let i=groups.length-1;i>0;i--) {const j=random()%(i+1);[groups[i],groups[j]]=[groups[j],groups[i]];}
+      }
+      for(const op of groups) {
+        if(op===0) emitRun(16,7);
+        else if(op===1) {words.push(colors(7,7),mask(16,0xaaaa));expected.fill(7,y*WIDTH+x,y*WIDTH+x+16);x+=16;}
+        else {for(let j=0;j<4;j++)words.push(literal(7,7,7,7));expected.fill(7,y*WIDTH+x,y*WIDTH+x+16);x+=16;}
+      }
+    }
     while (x < WIDTH) {
       const remaining = WIDTH - x;
       if (kind === 'RUN') emitRun(Math.min(remaining, 64 + random() % 449), random() % 64);
@@ -55,7 +68,7 @@ function workload(kind: string) {
 
 export function benchmark(samples = 15, batch = 10) {
   const results = [];
-  for (const kind of ['RUN', 'MASK', 'LITERAL', 'MIXED']) {
+  for (const kind of ['RUN', 'MASK', 'LITERAL', 'MIXED', 'PREDICTABLE', 'RANDOMIZED']) {
     const { programs, expected } = workload(kind);
     const output = new Uint8Array(expected.length);
     const rows = programs.map((_, y) => output.subarray(y * WIDTH, (y + 1) * WIDTH));
@@ -69,23 +82,28 @@ export function benchmark(samples = 15, batch = 10) {
     if (supportsWasmSimd()) {
       const simd = createWasmDecoder(WIDTH,HEIGHT,programs,false,true);
       variants.push(["wasm-simd",()=>simd.decode(y=>y),simd.pixels]);
+
     }
-    for(const [backend,render,target] of variants) {
-    const verify = () => {
+    const verify = (target:Uint8Array) => {
       for (let i = 0; i < target.length; i++) if (target[i] !== expected[i]) throw new Error(`${kind}: mismatch at ${i}`);
     };
-    target.fill(255);
-    render();
-    verify();
-    for (let i = 0; i < 30; i++) render();
-    const times: number[] = [];
-    for (let sample = 0; sample < samples; sample++) {
-      target.fill(255);
-      const start = performance.now();
-      for (let i = 0; i < batch; i++) render();
-      times.push((performance.now() - start) / batch);
-      verify();
+    for(const [,render,target] of variants) {target.fill(255);render();verify(target);}
+    for(let i=0;i<30;i++) for(const [,render] of variants) render();
+    const timings=variants.map(()=>[] as number[]);
+    for(let sample=0;sample<samples;sample++) {
+      for(let k=0;k<variants.length;k++) {
+        const v=(sample+k)%variants.length;
+        const [,render,target]=variants[v];
+        target.fill(255);
+        const start=performance.now();
+        for(let i=0;i<batch;i++)render();
+        timings[v].push((performance.now()-start)/batch);
+        verify(target);
+      }
     }
+    for(let v=0;v<variants.length;v++) {
+    const [backend]=variants[v];
+    const times=timings[v];
     const sorted = [...times].sort((a,b) => a-b);
     const instructions = programs.reduce((sum, row) => sum + row.length, 0);
     const median = sorted[Math.floor(sorted.length / 2)];

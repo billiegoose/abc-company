@@ -34,7 +34,7 @@ LITERAL emits four colors, low byte first. RUN emits 0–65,535 pixels. SET_COLO
 
 ## Benchmarks
 
-- `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL and MIXED workloads.
+- `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL, MIXED, PREDICTABLE and RANDOMIZED workloads. Compares JavaScript, scalar WASM and SIMD128 WASM. The latter specializes MASK expansion for lengths up to 24 and copies four consecutive LITERAL words at once when available. Rebuild the embedded WASM modules with `bun run wasm/build.ts` (requires Rust and the wasm32-unknown-unknown target).
 - `?benchmark=1` or `bun run bench:backends`: compare JS + WebGL and WebGPU using identical diamond scanline programs, with five-frame RGBA verification, completed-frame latency and uncapped batch throughput.
 
 GPU timings and CPU submission timings are distinct from display presentation times.
