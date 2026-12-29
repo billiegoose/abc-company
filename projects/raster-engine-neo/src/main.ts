@@ -10,6 +10,35 @@ const fps = document.querySelector<HTMLOutputElement>("#fps");
 if (!canvas || !fps) throw new Error("Missing benchmark elements");
 
 const params = new URLSearchParams(location.search);
+const fullscreenButton = document.querySelector<HTMLButtonElement>("#fullscreen")!;
+const stage = canvas.closest("main")!;
+fullscreenButton.hidden = params.has("benchmark");
+const isFullscreen = () => document.fullscreenElement === stage || stage.classList.contains("immersive");
+function updateFullscreen() {
+  const active = isFullscreen();
+  fullscreenButton.textContent = active ? "Exit fullscreen" : "Fullscreen";
+  fullscreenButton.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+  fullscreenButton.setAttribute("aria-pressed", String(active));
+}
+fullscreenButton.addEventListener("click", async () => {
+  if (stage.classList.contains("immersive")) {
+    stage.classList.remove("immersive");
+  } else if (document.fullscreenElement === stage) {
+    await document.exitFullscreen();
+  } else {
+    try {
+      if (!document.fullscreenEnabled || !stage.requestFullscreen) throw new Error("Native fullscreen unavailable");
+      await stage.requestFullscreen();
+    } catch {
+      stage.classList.add("immersive");
+    }
+  }
+  updateFullscreen();
+  canvas.focus({preventScroll:true});
+});
+document.addEventListener("fullscreenchange", updateFullscreen);
+updateFullscreen();
+
 const scene = params.get("scene") === "sprites" ? "sprites" : params.get("scene") === "diamonds" ? "diamonds" : "christmas";
 const requestedBackend = params.get("backend");
 const backend = requestedBackend === "webgpu" || requestedBackend === "webgl" || requestedBackend === "js" ? (requestedBackend === "js" ? "webgl" : requestedBackend) : supportsWasmSimd() ? "wasm" : "webgl";
@@ -58,6 +87,10 @@ if (new URLSearchParams(location.search).has("benchmark")) {
     copy.disabled = false;
     console.log("Raster benchmark", result);
   }).catch(error => { results.textContent = String(error); copy.disabled = false; });
+} else if (params.get("scene") === "breakout") {
+  void import('./breakout-demo').then(({startBreakout})=>startBreakout(canvas,fps)).catch(error=>{fps.value=String(error);});
+} else if (params.get("scene") === "editor") {
+  void import('./editor-demo').then(({startEditor})=>startEditor(canvas,fps)).catch(error=>{fps.value=String(error);});
 } else {
 const worker = new Worker("/render-worker.js", { type: "module" });
 const offscreen = canvas.transferControlToOffscreen();

@@ -17,6 +17,7 @@ const server = Bun.serve({
         },
       });
     },
+    "/editor-font.bin": () => new Response(Bun.file(new URL('../font/exports/Anana-Regular-v2.bin',import.meta.url))),
     "/*": index,
   },
   development,
