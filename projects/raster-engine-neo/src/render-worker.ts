@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { createChristmasScene, christmasPalette } from "./christmas";
+import { createChristmasFrame, christmasFramePalette } from "./christmas-frame";
 import { createWebGPUBackend } from "./webgpu-presenter";
 import { createWasmDecoder } from "./wasm-decoder";
 import { decodeScanline } from "./scanline-decoder";
@@ -19,7 +19,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   let drawTimeTotal = 0;
 
   // ANANA Raster Engine 64-entry RGB444 palette (uploaded once to the shader).
-  const palette = scene === "christmas" ? christmasPalette : new Uint32Array([
+  const palette = scene === "christmas" ? christmasFramePalette : new Uint32Array([
     0x011,
     0x347,
     0x122,
@@ -88,7 +88,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
 
 
   const pattern = createDemoPattern(width, height);
-  const christmas = scene === "christmas" ? createChristmasScene(width, height) : undefined;
+  const christmas = scene === "christmas" ? createChristmasFrame(width, height) : undefined;
   const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, christmas?.update(0) ?? pattern.programs, false, !!christmas) : undefined;
   const wasm = backend === "wasm" ? createWasmDecoder(width, height, christmas?.update(0) ?? pattern.programs, !!christmas) : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);

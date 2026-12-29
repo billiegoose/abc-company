@@ -114,6 +114,13 @@ export function* decodeFrame(
   let i = 0;
   let activeShapes = [] as Shape[];
   let activeGlyphs = [] as Glyph[];
+  const buckets: Paint[][] = Array.from({ length: width + 1 }, () => []);
+  const occupancy = new Uint32Array(Math.ceil((width + 1) / 32));
+  const bucketLengths = new Uint32Array(width + 1);
+  function insert(event: Paint) {
+    buckets[event.x][bucketLengths[event.x]++] = event;
+    occupancy[event.x >>> 5] |= 1 << (event.x & 31);
+  }
   // For each row in the frame...
   for (let row = 0; row < height; row++) {
     // console.log("\nrow =", row);
@@ -170,7 +177,7 @@ export function* decodeFrame(
     activeGlyphs = activeGlyphs.filter((glyph) => glyph.y + glyph.h > row);
 
     // Mark start paint and stop paint positions
-    const paintEvents = [] as Paint[];
+
     for (const shape of activeShapes) {
       const dt = row - shape.y + 1;
       const db = shape.y + shape.h - row;
@@ -190,14 +197,14 @@ export function* decodeFrame(
       const start = shape.x + topLeftCornerOffset + bottomLeftCornerOffset;
       const end = shape.x + shape.w -
         topRightCornerOffset - bottomRightCornerOffset;
-      if (end > start) {
-        paintEvents.push({
+      if (end > start && start < width) {
+        insert({
           type: "span",
           x: start,
           color: shape.c,
           delta: 1,
         });
-        paintEvents.push({
+        if (end < width) insert({
           type: "span",
           x: end,
           color: shape.c,
@@ -212,7 +219,7 @@ export function* decodeFrame(
       const mask = glyph.w <= 16
         ? (word >>> ((rowId & 1) << 4)) & 0xffff
         : word;
-      paintEvents.push({
+      if (glyph.x < width) insert({
         type: "mask",
         x: glyph.x,
         color: glyph.c,
@@ -221,71 +228,99 @@ export function* decodeFrame(
       });
     }
 
-    // add final paint event
-    paintEvents.push({
-      type: "edge",
-      x: width,
-    });
-
-    // Sort paint events by x
-    paintEvents.sort((a, b) => a.x - b.x || Number(b.type === "edge") - Number(a.type === "edge"));
+    insert({ type: "edge", x: width });
 
     // Composite paint events
     let activeScanline: number[] = [];
-    let activePaintLayers: number[] = new Array(64).fill(0);
+    const activePaintLayers = new Array<number>(64).fill(0);
+    let low = 0, high = 0;
     let activeMasks: Mask[] = [];
     let foreground: number = -1;
     let background: number = -1;
     let lastX = 0;
-    for (const e of paintEvents) {
-      const _index = activePaintLayers.findLastIndex(Boolean);
-      const index = _index === -1 ? 0 : _index;
+    for (let i = 0; i < occupancy.length; i++) {
+      let bits = occupancy[i];
+      occupancy[i] = 0;
+      while (bits) {
+        const x = (i << 5) + 31 - Math.clz32(bits & -bits);
+        bits &= bits - 1;
+        const bucket = buckets[x];
+        for (let j = 0; j < bucketLengths[x]; j++) {
+          const e = bucket[j];
+          const index = high ? 63 - Math.clz32(high) : low ? 31 - Math.clz32(low) : 0;
 
-      if (e.x > lastX) {
-        if (activeMasks.length === 0) {
-          activeScanline.push(RUN(e.x - lastX, index));
-        } else if (activeMasks.every((mask) => mask.color === activeMasks[0].color)) {
-          const color = activeMasks[0].color;
-          if (color <= index) {
-            activeScanline.push(RUN(e.x - lastX, index));
-          } else {
-            if (foreground !== color || background !== index) {
-              activeScanline.push(SET_COLORS(color, index));
-              foreground = color;
-              background = index;
-            }
-            const end = Math.min(e.x, activeMasks.reduce(
-              (x, mask) => Math.max(x, mask.x + mask.width), lastX,
-            ));
-            for (let x = lastX; x < end; x += 24) {
-              const len = Math.min(24, end - x);
-              let word = 0;
-              for (const mask of activeMasks) {
-                const offset = x - mask.x;
-                if (offset >= mask.width) continue;
-                const bits = mask.width === 32 ? mask.mask : mask.mask & (0xffffffff >>> (32 - mask.width));
-                word |= bits >>> offset;
+          if (e.x > lastX) {
+            if (activeMasks.length === 0) {
+              emitRun(activeScanline, e.x - lastX, index);
+            } else if (activeMasks.every((mask) => mask.color === activeMasks[0].color)) {
+              const color = activeMasks[0].color;
+              if (color <= index) {
+                emitRun(activeScanline, e.x - lastX, index);
+              } else {
+                if (foreground !== color || background !== index) {
+                  activeScanline.push(SET_COLORS(color, index));
+                  foreground = color;
+                  background = index;
+                }
+                const end = Math.min(e.x, activeMasks.reduce(
+                  (x, mask) => Math.max(x, mask.x + mask.width), lastX,
+                ));
+                for (let x = lastX; x < end; x += 24) {
+                  const len = Math.min(24, end - x);
+                  let word = 0;
+                  for (const mask of activeMasks) {
+                    const offset = x - mask.x;
+                    if (offset >= mask.width) continue;
+                    const bits = mask.width === 32 ? mask.mask : mask.mask & (0xffffffff >>> (32 - mask.width));
+                    word |= bits >>> offset;
+                  }
+                  activeScanline.push(MASK(len, word & (0xffffff >>> (24 - len))));
+                }
+                if (e.x > end) emitRun(activeScanline, e.x - end, index);
               }
-              activeScanline.push(MASK(len, word & (0xffffff >>> (24 - len))));
             }
-            if (e.x > end) activeScanline.push(RUN(e.x - end, index));
           }
+          if (e.type === "span") {
+            const count = activePaintLayers[e.color] += e.delta;
+            const bit = 1 << (e.color & 31);
+            if (e.color < 32) {
+              low = count ? low | bit : low & ~bit;
+            } else {
+              high = count ? high | bit : high & ~bit;
+            }
+          } else if (e.type === "mask") {
+            activeMasks.push(e);
+          }
+          if (e.type === "edge") break;
+          lastX = e.x;
+          if (activeMasks.length) {
+              activeMasks = activeMasks.filter((mask) => mask.x + mask.width > lastX);
+            }
         }
+        bucketLengths[x] = 0;
       }
-      if (e.type === "span") {
-        activePaintLayers[e.color] += e.delta;
-      } else if (e.type === "mask") {
-        activeMasks.push(e);
-      }
-      if (e.type === "edge") break;
-      lastX = e.x;
-      activeMasks = activeMasks.filter((mask) => mask.x + mask.width > lastX);
     }
+
 
     // Layers may remain active beyond the right viewport edge.
 
     // Emit scanline
     yield new Uint32Array(activeScanline);
+  }
+}
+
+function emitRun(words: number[], length: number, color: number) {
+  const last = words[words.length - 1];
+  if ((last >>> 30) === 1 && (last & 255) === color) {
+    const previous = (last >>> 8) & 65535;
+    const merged = Math.min(65535, previous + length);
+    words[words.length - 1] = RUN(merged, color);
+    length -= merged - previous;
+  }
+  while (length > 0) {
+    const n = Math.min(65535, length);
+    words.push(RUN(n, color));
+    length -= n;
   }
 }
 

@@ -70,6 +70,17 @@ describe('1. Simple rectangles', () => {
     expect(count).toBe(1080);
   });
 
+  test('occupancy masks preserve priorities across both words and overlapping equal colors', () => {
+    const program = [...row(0,0,5), ...shape(0,0,31,0,12,1), ...shape(1,0,32,0,9,1), ...shape(2,0,63,0,4,1), ...shape(4,0,63,0,4,1), ...shape(3,0,0,0,8,1)];
+    expect(render(program,12,1)).toEqual([[31,32,63,63,63,63,63,63,32,32,31,31]]);
+  });
+
+  test('hidden and adjacent shape boundaries do not split identical RUNs', () => {
+    const program = Uint16Array.of(...row(0,0,4), ...shape(0,0,63,0,5,1), ...shape(5,0,63,0,5,1), ...shape(2,0,31,0,6,1), ...shape(3,0,63,0,4,1));
+    const [words] = decodeFrame(program,[square],new Uint32Array(),new Uint16Array(),new Uint32Array(),10,1);
+    expect([...words]).toEqual([0x40000a3f]);
+  });
+
   test('raw wire words: sparse activation, rectangle extent and expiration', () => {
     expect(render([0x0001,0x0001,0x8002,0x0500,0x0003,0x0002],7,5)).toEqual([
       '0000000','0055500','0055500','0000000','0000000',
