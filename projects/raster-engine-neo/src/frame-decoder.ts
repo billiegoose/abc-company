@@ -6,7 +6,8 @@
  * Diagrams show bits most-significant first. Each Y-program instruction
  * consists of consecutive 16-bit words in the order shown. Serialized
  * words and resource table elements are little-endian.
- * Reserved bits must be zero. All dimensions and offsets are direct values.
+ * Reserved bits must be zero. Dimensions and offsets are direct values
+ * except for the glyph dimension encoding described below.
  *
  * Y-program (Uint16Array)
  * ----------------------
@@ -60,31 +61,38 @@
  * [x + TL + BL, x + width - TR - BR). If its end is at or before its
  * start, the shape contributes no pixels on that scanline.
  *
- * Glyph table (array of Uint16Array entries)
- * -----------------------------------------
- *   rrrhhhhh rrrvvvvv   First header halfword
- *   rrrwwwww rrrrrrrr   Second header halfword
- *   iiiiiiii iiiiiiii   Bitmap row ID 0
- *   iiiiiiii iiiiiiii   Bitmap row ID 1
- *   ...                Exactly height row IDs
+ * Glyph table (Uint32Array)
+ * ------------------------
+ *   rrrhhhhh rrrwwwww iiiiiiii iiiiiiii
+ *   h: height (5 bits), zero encodes 32
+ *   w: width (5 bits), zero encodes 32
+ *   i: starting index in bitmap row ID table (16 bits)
  *
- * Up to 1024 glyphs. Height and width are 1..24; vertical offset is
- * unsigned 0..24 and delays rendering relative to the activating ROW.
- * A glyph expires at activationY + verticalOffset + height.
- * Each entry occupies 4 + 2 * height bytes (maximum 52 bytes).
- * Larger bitmaps are decomposed into adjacent glyphs by software.
+ * Up to 1024 fixed-size descriptors, four bytes each. Glyphs start at
+ * the activating ROW and expire at activationY + height. Placement and
+ * decomposition of larger bitmaps are software responsibilities.
+ *
+ * Bitmap row ID table (Uint16Array)
+ * --------------------------------
+ *   iiiiiiii iiiiiiis
+ *   i: bitmap dictionary word index (15 bits)
+ *   s: halfword selector (0 = low, 1 = high)
+ *
+ * Up to 65536 row IDs. Each glyph references height consecutive IDs,
+ * starting at its descriptor's index. Sequences may overlap or be shared.
+ * The entire referenced sequence must fit in the table without wrapping.
  *
  * Bitmap row dictionary (Uint32Array)
  * -----------------------------------
- *   rrrrrrrr mmmmmmmm mmmmmmmm mmmmmmmm
+ *   mmmmmmmm mmmmmmmm mmmmmmmm mmmmmmmm
  *
- * Up to 65536 entries, indexed by the glyph's 16-bit row IDs.
- * Each entry is a 24-bit mask in a 32-bit word. Bit zero is the leftmost
- * pixel; zero bits are transparent. Bits beyond glyph width are ignored.
+ * Up to 32768 words. Glyphs of width 1..16 select a 16-bit halfword;
+ * glyphs of width 17..32 use the entire word and require selector zero.
+ * Bit zero of the selected mask is the leftmost pixel; zero bits are
+ * transparent. Bits beyond glyph width are ignored. Masks wider than
+ * 24 pixels must be split when emitted as X-program MASK instructions.
  *
- * Resource tables use separate typed-array entries in this provisional
- * API. A packed resource directory and its address format are not yet
- * specified.
+ * Curves retain their provisional separate typed-array entries.
  *
  * Output
  * ------
@@ -96,17 +104,19 @@
 export function* decodeFrame(
   program: Uint16Array,
   curves: readonly Uint16Array[],
-  glyphs: readonly Uint16Array[],
+  glyphs: Uint32Array,
+  bitmapRowIds: Uint16Array,
   bitmapRows: Uint32Array,
   width: number,
   height: number,
 ): Generator<Uint32Array, void, unknown> {
-  let y = -1, foreground = 0, background = 0;
+  let y = -1;
   let i = 0;
   let activeShapes = [] as Shape[];
-  let activeGlyphs = [];
+  let activeGlyphs = [] as Glyph[];
   // For each row in the frame...
   for (let row = 0; row < height; row++) {
+    // console.log("\nrow =", row);
     // See if there are new instructions for this row
     while (y <= row && i < program.length) {
       const word = program[i];
@@ -118,9 +128,21 @@ export function* decodeFrame(
           let g = word2 >> 8;
           break;
         }
-        case 1:
+        case 1: {
+          const word2 = program[++i];
+          const id = (word2 & 0xFF) | ((word2 >> 6) & 0x300);
+          const descriptor = glyphs[id];
+          const glyph: Glyph = {
+            y: row,
+            x: word & 0x7FF,
+            w: ((descriptor >>> 16) & 31) || 32,
+            h: ((descriptor >>> 24) & 31) || 32,
+            c: (word2 >> 8) & 0x3F,
+            i: descriptor & 0xFFFF,
+          };
+          activeGlyphs.push(glyph);
           break;
-
+        }
         case 2: {
           const word2 = program[++i];
           const word3 = program[++i];
@@ -131,7 +153,7 @@ export function* decodeFrame(
             w: word3 & 0x7FF,
             h: word4 & 0x7FF,
             c: (word2 >> 8) & 0x3F,
-            i: (word2 & 0x0F) | (word2 >> 6) & 0x300,
+            i: (word2 & 0xFF) | (word2 >> 6) & 0x300,
             k: (word3 >> 12),
           };
           activeShapes.push(shape);
@@ -145,6 +167,7 @@ export function* decodeFrame(
 
     // Remove inactive shapes
     activeShapes = activeShapes.filter((shape) => shape.y + shape.h > row);
+    activeGlyphs = activeGlyphs.filter((glyph) => glyph.y + glyph.h > row);
 
     // Mark start paint and stop paint positions
     const paintEvents = [] as Paint[];
@@ -169,11 +192,13 @@ export function* decodeFrame(
         topRightCornerOffset - bottomRightCornerOffset;
       if (end > start) {
         paintEvents.push({
+          type: "span",
           x: start,
           color: shape.c,
           delta: 1,
         });
         paintEvents.push({
+          type: "span",
           x: end,
           color: shape.c,
           delta: -1,
@@ -181,29 +206,83 @@ export function* decodeFrame(
       }
     }
 
+    for (const glyph of activeGlyphs) {
+      const rowId = bitmapRowIds[glyph.i + row - glyph.y];
+      const word = bitmapRows[rowId >>> 1];
+      const mask = glyph.w <= 16
+        ? (word >>> ((rowId & 1) << 4)) & 0xffff
+        : word;
+      paintEvents.push({
+        type: "mask",
+        x: glyph.x,
+        color: glyph.c,
+        width: glyph.w,
+        mask,
+      });
+    }
+
+    // add final paint event
+    paintEvents.push({
+      type: "edge",
+      x: width,
+    });
+
     // Sort paint events by x
-    paintEvents.sort((a, b) => a.x - b.x);
+    paintEvents.sort((a, b) => a.x - b.x || Number(b.type === "edge") - Number(a.type === "edge"));
 
     // Composite paint events
     let activeScanline: number[] = [];
     let activePaintLayers: number[] = new Array(64).fill(0);
+    let activeMasks: Mask[] = [];
+    let foreground: number = -1;
+    let background: number = -1;
     let lastX = 0;
     for (const e of paintEvents) {
+      const _index = activePaintLayers.findLastIndex(Boolean);
+      const index = _index === -1 ? 0 : _index;
+
       if (e.x > lastX) {
-        const index = activePaintLayers.findLastIndex(Boolean);
-        activeScanline.push(RUN(e.x - lastX, index === -1 ? 0 : index));
+        if (activeMasks.length === 0) {
+          activeScanline.push(RUN(e.x - lastX, index));
+        } else if (activeMasks.every((mask) => mask.color === activeMasks[0].color)) {
+          const color = activeMasks[0].color;
+          if (color <= index) {
+            activeScanline.push(RUN(e.x - lastX, index));
+          } else {
+            if (foreground !== color || background !== index) {
+              activeScanline.push(SET_COLORS(color, index));
+              foreground = color;
+              background = index;
+            }
+            const end = Math.min(e.x, activeMasks.reduce(
+              (x, mask) => Math.max(x, mask.x + mask.width), lastX,
+            ));
+            for (let x = lastX; x < end; x += 24) {
+              const len = Math.min(24, end - x);
+              let word = 0;
+              for (const mask of activeMasks) {
+                const offset = x - mask.x;
+                if (offset >= mask.width) continue;
+                const bits = mask.width === 32 ? mask.mask : mask.mask & (0xffffffff >>> (32 - mask.width));
+                word |= bits >>> offset;
+              }
+              activeScanline.push(MASK(len, word & (0xffffff >>> (24 - len))));
+            }
+            if (e.x > end) activeScanline.push(RUN(e.x - end, index));
+          }
+        }
       }
-      activePaintLayers[e.color] += e.delta;
+      if (e.type === "span") {
+        activePaintLayers[e.color] += e.delta;
+      } else if (e.type === "mask") {
+        activeMasks.push(e);
+      }
+      if (e.type === "edge") break;
       lastX = e.x;
+      activeMasks = activeMasks.filter((mask) => mask.x + mask.width > lastX);
     }
 
-    const index = activePaintLayers.findLastIndex(Boolean);
-    console.assert(index === -1);
-
-    // Finish row in background color
-    if (lastX < width) {
-      activeScanline.push(RUN(width - lastX, 0));
-    }
+    // Layers may remain active beyond the right viewport edge.
 
     // Emit scanline
     yield new Uint32Array(activeScanline);
@@ -211,7 +290,16 @@ export function* decodeFrame(
 }
 
 function RUN(length: number, color: number) {
+  // console.log(`RUN(${length}, ${color})`);
   return (1 << 30) | (length << 8) | color;
+}
+function SET_COLORS(foreground: number, background: number) {
+  // console.log(`SET_COLORS(${foreground}, ${background})`);
+  return (2 << 30) | (foreground << 8) | background;
+}
+function MASK(length: number, mask: number) {
+  // console.log(`MASK(${length}, ${printUint32(mask)})`);
+  return (3 << 30) | (length << 24) | mask;
 }
 
 type Shape = {
@@ -224,8 +312,41 @@ type Shape = {
   k: number;
 };
 
-type Paint = {
+type Glyph = {
+  y: number;
+  x: number;
+  w: number;
+  h: number;
+  c: number;
+  i: number;
+};
+
+type Edge = {
+  type: "edge";
+  x: number;
+};
+
+type Span = {
+  type: "span";
   x: number;
   color: number;
-  delta: 1 | -1;
+  delta: 1 | -1 | 0;
 };
+
+type Mask = {
+  type: "mask";
+  x: number;
+  color: number;
+  width: number;
+  mask: number;
+};
+
+type Paint = Edge | Span | Mask;
+
+function printUint32(x: number) {
+  const a = (x >>> 24) & 0xFF;
+  const b = (x >>> 16) & 0xFF;
+  const c = (x >>> 8) & 0xFF;
+  const d = x & 0xFF;
+  return [a, b, c, d].map((e) => e.toString(2).padStart(8, "0")).join("_");
+}

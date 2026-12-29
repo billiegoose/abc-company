@@ -6,7 +6,7 @@ const row = (y: number, glyphs: number, shapes: number) => [y | ((glyphs & 0x300
 const resource = (id: number, color: number) => ((id & 0x300) << 6) | (color << 8) | (id & 255);
 const glyph = (x: number, id: number, color: number) => [0x4000 | x, resource(id, color)];
 const shape = (x: number, id: number, color: number, corners: number, w: number, h: number) => [0x8000 | x, resource(id, color), (corners << 12) | w, h];
-const bitmap = (width: number, offset: number, ...ids: number[]) => Uint16Array.of((ids.length << 8) | offset, width << 8, ...ids);
+const bitmap = (width: number, height: number, rowBase: number) => (((height & 31) << 24) | ((width & 31) << 16) | rowBase) >>> 0;
 const curve = (...offsets: number[]) => Uint16Array.of(offsets.length, ...offsets);
 const square = curve();
 
@@ -42,9 +42,9 @@ function decode(words: Uint32Array, width: number): number[] {
   return [...pixels];
 }
 
-function render(program: number[], width: number, height: number, curves: Uint16Array[] = [square], glyphs: Uint16Array[] = [], masks: number[] = []): number[][] {
+function render(program: number[], width: number, height: number, curves: Uint16Array[] = [square], glyphs: number[] = [], ids: number[] = [], masks: number[] = []): number[][] {
   const rows: number[][] = [];
-  for (const words of decodeFrame(Uint16Array.from(program), curves, glyphs, Uint32Array.from(masks), width, height)) {
+  for (const words of decodeFrame(Uint16Array.from(program), curves, Uint32Array.from(glyphs), Uint16Array.from(ids), Uint32Array.from(masks), width, height)) {
     expect(rows.length).toBeLessThan(height);
     rows.push(decode(words, width));
   }
@@ -60,7 +60,7 @@ describe('1. Simple rectangles', () => {
   });
 
   test('solid 1080p background is compact', () => {
-    const iterator = decodeFrame(Uint16Array.of(...row(0,0,1), ...shape(0,0,63,0,1920,1080)), [square], [], new Uint32Array(), 1920,1080);
+    const iterator = decodeFrame(Uint16Array.of(...row(0,0,1), ...shape(0,0,63,0,1920,1080)), [square], new Uint32Array(), new Uint16Array(), new Uint32Array(), 1920,1080);
     let count = 0;
     for (const words of iterator) {
       expect(count++).toBeLessThan(1080);
@@ -125,42 +125,62 @@ describe('2. Rounded rectangles', () => {
 });
 
 describe('3. Glyphs', () => {
-  test('glyph wire header, unsigned vertical delay, row IDs, LSB orientation and expiration', () => {
-    expect(render([0x0001,0x0100,0x4002,0x0600],8,6,[],[Uint16Array.of(0x0201,0x0400,1,0)],[0b1010,0b0101])).toEqual([
-      '00000000','00000000','00606000','00060600','00000000','00000000',
+  test('glyph wire descriptor, row base, packed halfwords, LSB orientation and expiration', () => {
+    expect(render([0x0001,0x0100,0x4002,0x0600],8,5,[],[0x02040001],[0,1,0],[0x0005000a])).toEqual([
+      '00000000','00606000','00060600','00000000','00000000',
     ].map(pixels));
   });
 
   test('glyph transparency and priority across changing shape backgrounds', () => {
     const program = [...row(0,1,2),...glyph(0,0,5),...shape(0,0,2,0,4,1),...shape(4,0,8,0,4,1)];
-    expect(render(program,8,1,[square],[bitmap(8,0,0)],[0b01010101])).toEqual([pixels('52528888')]);
+    expect(render(program,8,1,[square],[bitmap(8,1,0)],[0],[0b01010101])).toEqual([pixels('52528888')]);
+  });
+
+  test('overlapping glyphs of the same color compose as a union', () => {
+    const program = [...row(0,3,0),...glyph(1,0,7),...glyph(3,1,7),...glyph(5,0,7)];
+    expect(render(program,12,1,[],[bitmap(6,1,0),bitmap(6,1,1)],[0,1],[0x00160015])).toEqual([
+      pixels('070777070700'),
+    ]);
   });
 
   test('overlapping glyphs compose by priority, including equal-color union', () => {
     const program = [...row(0,3,0),...glyph(0,0,7),...glyph(1,0,3),...glyph(2,0,7)];
-    expect(render(program,8,1,[],[bitmap(4,0,0)],[0b0101])).toEqual([pixels('73737000')]);
+    expect(render(program,8,1,[],[bitmap(4,1,0)],[0],[0b0101])).toEqual([pixels('73737000')]);
   });
 
-  test('maximum glyph width, height and offset; shared bitmap row reused', () => {
-    const g = bitmap(24,24,...Array(24).fill(0));
-    const rows = render([...row(0,1,0),...glyph(0,0,9)],24,49,[],[g],[0x800001]);
-    expect(rows.slice(0,24)).toEqual(Array.from({length:24},()=>Array(24).fill(0)));
-    expect(rows.slice(24,48)).toEqual(Array.from({length:24},()=>[9,...Array(22).fill(0),9]));
-    expect(rows[48]).toEqual(Array(24).fill(0));
+  test('zero dimension fields encode 32; full-width row reused', () => {
+    const rows = render([...row(1,1,0),...glyph(0,0,9)],32,34,[],[0],Array(32).fill(0),[0x80010001]);
+    expect(rows[0]).toEqual(Array(32).fill(0));
+    expect(rows.slice(1,33)).toEqual(Array.from({length:32},()=>Array.from({length:32},(_,x)=>[0,16,31].includes(x)?9:0)));
+    expect(rows[33]).toEqual(Array(32).fill(0));
+  });
+
+  test('narrow and wide glyphs share dictionary words and row ID sequences', () => {
+    const program = [...row(0,3,0),...glyph(0,0,5),...glyph(16,1,6),...glyph(32,2,7)];
+    const rows = render(program,64,1,[],[bitmap(16,1,0),bitmap(16,1,1),bitmap(32,1,0)],[0,1],[0x80010002]);
+    expect(rows).toEqual([Array.from({length:64},(_,x)=>x===1?5:x===16||x===31?6:x===33||x===48||x===63?7:0)]);
+  });
+
+  test('17, 24, 25 and 31 pixel widths use full words and ignore excess bits', () => {
+    for (const w of [17,24,25,31]) {
+      expect(render([...row(0,1,0),...glyph(0,0,5)],32,1,[],[bitmap(w,1,0)],[0],[0xffffffff])).toEqual([[...Array(w).fill(5),...Array(32-w).fill(0)]]);
+    }
   });
 
   test('right and bottom viewport clipping; ignore bitmap bits beyond glyph width', () => {
-    expect(render([...row(1,1,1),...glyph(4,0,9),...shape(6,0,4,0,5,5)],8,3,[square],[bitmap(2,0,0,0,0)],[0xffffff])).toEqual(['00000000','00009944','00009944'].map(pixels));
+    expect(render([...row(1,1,1),...glyph(4,0,9),...shape(6,0,4,0,5,5)],8,3,[square],[bitmap(2,3,0)],[0,0,0],[0xffffffff])).toEqual(['00000000','00009944','00009944'].map(pixels));
   });
 
   test('split high resource index bits, full 16-bit bitmap IDs and 11-bit coordinates', () => {
-    const glyphs = Array.from({length:1024},()=>bitmap(1,0,0));
-    glyphs[1023] = bitmap(2,0,65535);
-    const masks = new Uint32Array(65536);
-    masks[65535] = 3;
+    const glyphs = new Uint32Array(1024).fill(bitmap(1,1,0));
+    glyphs[1023] = bitmap(2,1,65535);
+    const ids = new Uint16Array(65536);
+    ids[65535] = 65535;
+    const masks = new Uint32Array(32768);
+    masks[32767] = 0x00030000;
     const curves = Array.from({length:1024},()=>square);
     curves[1023] = curve(1);
-    const iterator = decodeFrame(Uint16Array.of(...row(1024,1,1),...glyph(1900,1023,63),...shape(1902,1023,62,8,4,1)),curves,glyphs,masks,1920,1025);
+    const iterator = decodeFrame(Uint16Array.of(...row(1024,1,1),...glyph(1900,1023,63),...shape(1902,1023,62,8,4,1)),curves,glyphs,ids,masks,1920,1025);
     let y = 0;
     for (const words of iterator) {
       expect(y).toBeLessThan(1025);
@@ -174,7 +194,7 @@ describe('3. Glyphs', () => {
   test('ROW count uses both high glyph-count bits', () => {
     const program = [...row(0,769,0)];
     for (let x=0;x<769;x++) program.push(...glyph(x,0,6));
-    expect(render(program,770,1,[],[bitmap(1,0,0)],[1])).toEqual([[...Array(769).fill(6),0]]);
+    expect(render(program,770,1,[],[bitmap(1,1,0)],[0],[1])).toEqual([[...Array(769).fill(6),0]]);
   });
 
 });
@@ -190,13 +210,23 @@ describe('4. Input validation', () => {
       [...row(0,1,0),0x4800,0],
       [...row(0,0,1),0x8000,0,0x0801,1],
     ];
-    for (const program of invalid) expect(() => render(program,8,3,[square],[bitmap(1,0,0)],[1])).toThrow();
+    for (const program of invalid) expect(() => render(program,8,3,[square],[bitmap(1,1,0)],[0],[1])).toThrow();
   });
 
   test('invalid referenced resources reject missing IDs, malformed headers and row counts', () => {
     const p = [...row(0,1,0),...glyph(0,0,1)];
-    for (const glyphs of [[],[bitmap(0,0,0)],[bitmap(25,0,0)],[bitmap(1,25,0)],[bitmap(1,0)],[bitmap(1,0,1)],[Uint16Array.of(0x0200,0x0100,0)],[Uint16Array.of(0x0100,0x0101,0)]]) {
-      expect(() => render(p,8,3,[],glyphs,[1])).toThrow();
+    const invalid: [number[], number[], number[]][] = [
+      [[],[0],[1]],
+      [[0x81010000],[0],[1]],
+      [[0x01810000],[0],[1]],
+      [[bitmap(1,2,0)],[0],[1]],
+      [[bitmap(1,2,65535)],Array(65536).fill(0),[1]],
+      [[bitmap(1,1,1)],[0],[1]],
+      [[bitmap(1,1,0)],[2],[1]],
+      [[bitmap(17,1,0)],[1],[1]],
+    ];
+    for (const [glyphs, ids, masks] of invalid) {
+      expect(() => render(p,8,3,[],glyphs,ids,masks)).toThrow();
     }
     const s = [...row(0,0,1),...shape(0,0,1,8,4,4)];
     for (const curves of [[],[Uint16Array.of(2,1)],[Uint16Array.of(1,0x8001)]]) {
