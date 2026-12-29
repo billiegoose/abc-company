@@ -85,6 +85,22 @@ export async function handleApiRequest(request, pathname, sceneStore = defaultSc
     if (request.method !== 'GET') return json({error: 'Method not allowed'}, 405);
     return json({backends: listBackends()});
   }
+  if (pathname === '/api/neo/compile') {
+    if (request.method !== 'POST') return json({error: 'Method not allowed'}, 405);
+    try {
+      const body = await request.text();
+      if (Buffer.byteLength(body) > MAX_SCENE_BYTES) return json({error: 'Scene too large'}, 413);
+      const {scene} = JSON.parse(body);
+      const source = compileScene(scene);
+      canvasSize(source);
+      const process = Bun.spawn([globalThis.process.env.RASTER_PYTHON || 'python3',
+        fileURLToPath(new URL('../../raster-engine-neo/tools/translate_scene.py', import.meta.url)), '-'],
+        {stdin: Buffer.from(JSON.stringify(source)), stdout: 'pipe', stderr: 'pipe'});
+      const [output, error, code] = await Promise.all([new Response(process.stdout).text(), new Response(process.stderr).text(), process.exited]);
+      if (code !== 0) throw Error(error.trim().split('\n').at(-1) || 'Neo compilation failed');
+      return json(JSON.parse(output));
+    } catch (error) { return json({error: error.message}, 400); }
+  }
   if (pathname !== '/api/run') return null;
   if (request.method !== 'POST') return json({error: 'Method not allowed'}, 405);
   if (Number(request.headers.get('content-length')) > 1024 * 1024) return json({error: 'Scene too large'}, 413);

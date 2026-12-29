@@ -28,11 +28,9 @@ async function appHarness(url,{scenes=['first','second','My Scene'],failLoad=nul
       uploads.push(JSON.parse(options.body));
       return json({ok:true,engine:'rounded',nodes:1,textObjects:0,bytes:1234,downloadUrl:'/api/fpga/download/test.bin'});
     }
-    if(path==='/api/run'){
+    if(path==='/api/neo/compile'){
       runs.push(JSON.parse(options.body));
-      return json({backend:'python',width:4,height:4,program:[{op:'WAIT_Y',y:0},{op:'HALT'}],
-        scanlines:Array.from({length:4},(_,y)=>({y,row:[0,0,0,0],palette:Array(64).fill('#000000'),
-          edges:[],events:0,edits:0,pc:0})),totalEvents:0,totalEdits:0});
+      return json({width:4,height:4,program:[],curves:[[0]],glyphs:[],bitmapRowIds:[],bitmapRows:[],palette:Array(64).fill(0),shapeCount:0,glyphCount:0});
     }
     if(path==='/api/scenes')return json({scenes:[...store.keys()]});
     if(path.startsWith('/api/scenes/')){
@@ -136,14 +134,14 @@ test('scene dropdown tracks unsaved edits, undo, and saving without a status ban
   }finally{h.cleanup();}
 });
 
-test('Simulate runs the selected demand reference automatically at row zero and inspects without scrolling',async()=>{
+test('Simulate runs the Neo renderer automatically at row zero and inspects without scrolling',async()=>{
   const h=await appHarness('http://localhost/?scene=first.json');
   try{
     await h.waitFor(()=>h.$('saved-scenes').value==='first');
     h.$('run-simulator').click();
     await h.waitFor(()=>h.$('screen').width===4);
     expect(h.runs).toHaveLength(1);
-    expect(h.runs[0].backend).toBe('python');
+    expect(h.runs[0].scene).toBeDefined();
     expect(h.requests.some(r=>r.path==='/api/backends')).toBe(false);
     expect(h.$('yvalue').textContent).toBe('0');
     expect(h.$('stats').hidden).toBe(true);
@@ -184,7 +182,7 @@ test('Edit uploads the current unsaved scene without running simulation; control
     await h.waitFor(()=>h.runs.length===1&&h.$('stats').hidden);
     expect(h.$('fpga-program')).toBe(button);
     expect(button.closest('[hidden]')).toBeNull();
-    expect(h.runs[0].backend).toBe('python');
+    expect(h.runs[0].scene).toBeDefined();
     h.$('back-to-editor').click();
     expect(h.$('fpga-engine')).toBeNull();
     expect(button.closest('[hidden]')).toBeNull();

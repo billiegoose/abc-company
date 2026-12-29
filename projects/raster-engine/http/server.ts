@@ -12,6 +12,7 @@ let compiling: Promise<ArrayBuffer>|null = null;
 watch(root, {persistent:false,recursive:true}, (_event,filename) => {
   if(filename && /\.(?:js|ts|json)$/.test(String(filename))) sourceVersion++;
 });
+watch(root+'/../raster-engine-neo/src', {persistent:false,recursive:true}, () => {sourceVersion++;});
 async function browserBundle():Promise<ArrayBuffer> {
   if(compiled?.version === sourceVersion)return compiled.body;
   if(compiling)return compiling;

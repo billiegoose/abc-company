@@ -1,28 +1,12 @@
-/* Raster simulator. Runs the Python reference backend and inspects the exact
+/* Raster simulator. Runs Neo WASM and inspects the exact
    Y/X execution trace. Does not mutate scene objects or implement editing. */
-import {LAYERS,canvasSize} from '../shared/scene.js';
-import {paletteView} from './palette-view.js';
-import {compileScene} from '../shared/scene-model.js';
+import {canvasSize} from '../shared/scene.js';
+import {renderNeo,inspectX} from './neo-inspector.js';
 import {appPath} from '../shared/scene-url.js';
 
 const $=id=>document.getElementById(id);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-
-function formatY(ins){
-  switch(ins.op){
-    case 'WAIT_Y':return `y = ${ins.y}`;
-    case 'ENTER_SOLID':return `solid node ${ins.rect.id}: x=${ins.rect.x}, y=${ins.rect.y}, w=${ins.rect.w}, h=${ins.rect.h}, layer ${ins.rect.layer}`;
-    case 'ROUND_RECT':return `shape ${ins.rect.id}: x=${ins.rect.x}, y=${ins.rect.y}, w=${ins.rect.w}, h=${ins.rect.h}, r=${JSON.stringify(ins.rect.radius)}, layer ${ins.rect.layer}`;
-    case 'ENTER_TEXT':
-    case 'TEXT':return `text ${ins.text.id}: buffer ${ins.text.buffer_ptr}, x=${ins.text.x}, y=${ins.text.y}, w=${ins.text.w}, h=${ins.text.h}, layer ${ins.text.layer}`;
-    case 'SET_PALETTE':return `layer ${ins.layer} = ${ins.color}`;
-    case 'END_TEXT':return `remove text node ${ins.id}`;
-    case 'END_SOLID':return `remove solid node ${ins.id}`;
-    case 'HALT':return 'stop';
-    default:return '';
-  }
-}
 
 export function createRasterSimulator({getScene,onEditor}){
   const screen=$('screen'),ctx=screen.getContext('2d');
@@ -58,22 +42,10 @@ export function createRasterSimulator({getScene,onEditor}){
     if(!result)return;
     const {width:rasterWidth,height:rasterHeight}=result;
     const image=ctx.createImageData(rasterWidth,rasterHeight);
-    const colors=new Map();
-    const rgb=hex=>{
-      if(!colors.has(hex)){
-        const normalized=/^#[0-9a-fA-F]{6}$/.test(hex)?hex:'#101827';
-        colors.set(hex,[parseInt(normalized.slice(1,3),16),parseInt(normalized.slice(3,5),16),parseInt(normalized.slice(5,7),16)]);
-      }
-      return colors.get(hex);
-    };
-    for(const scanline of result.scanlines){
-      const y=scanline.y;
-      if(y<0||y>=rasterHeight)continue;
-      for(let x=0;x<rasterWidth;x++){
-        const [r,g,b]=rgb(scanline.palette[scanline.row[x]]);
-        const i=(y*rasterWidth+x)*4;
-        image.data[i]=r;image.data[i+1]=g;image.data[i+2]=b;image.data[i+3]=255;
-      }
+    const colors=result.frame.palette;
+    for(let i=0;i<result.pixels.length;i++){
+      const rgb=colors[result.pixels[i]],j=i*4;
+      image.data[j]=((rgb>>>8)&15)*17;image.data[j+1]=((rgb>>>4)&15)*17;image.data[j+2]=(rgb&15)*17;image.data[j+3]=255;
     }
     imageData=image;
     const tw=timeline.width,th=timeline.height;
@@ -81,44 +53,34 @@ export function createRasterSimulator({getScene,onEditor}){
     off.width=tw;off.height=th;
     const tctx=off.getContext('2d');
     tctx.fillStyle='#0b1420';tctx.fillRect(0,0,tw,th);
-    for(const scanline of result.scanlines){
-      const py=Math.floor(scanline.y*th/rasterHeight);
-      for(const edge of scanline.edges){
-        tctx.fillStyle=edge.op&&edge.op!=='SOLID'?'#cc8be6':'#6dc6d0';
-        tctx.fillRect(Math.floor(edge.x*tw/rasterWidth),py,1,1);
+    for(let y=0;y<rasterHeight;y++){
+      const py=Math.floor(y*th/rasterHeight);
+      let x=0;
+      for(const word of result.programs[y]){
+        const op=word>>>30;
+        tctx.fillStyle='#6dc6d0';tctx.fillRect(Math.floor(x*tw/rasterWidth),py,1,1);
+        x+=op===0?4:op===1?(word>>>8)&65535:op===3?(word>>>24)&63:0;
       }
-      if(scanline.edits){
-        tctx.fillStyle='#efb55c';
-        tctx.fillRect(0,py,Math.min(tw,scanline.edits*3),1);
-      }
+      if(result.edits[y]){tctx.fillStyle='#efb55c';tctx.fillRect(0,py,Math.min(tw,result.edits[y]*3),1);}
     }
     timelineImage=tctx.getImageData(0,0,tw,th);
   }
 
   function inspect(){
     if(!result)return;
-    const scanline=result.scanlines[selectedY];
-    if(!scanline)return;
-    $('rowstats').textContent=`row ${selectedY} · ${scanline.events} X instructions · ${scanline.edits} Y edits`;
+    const instructions=inspectX(result.programs[selectedY]);
+    const visible=new Set(result.pixels.subarray(selectedY*width(),(selectedY+1)*width()));
+    const participating=new Set([...visible,...instructions.flatMap(i=>i.layers)]);
+    $('rowstats').textContent=`row ${selectedY} · ${instructions.length} X words (${instructions.length*4} B) · ${result.edits[selectedY]} Y instructions`;
     $('xrow').textContent=selectedY;
     $('y-count').textContent=result.program.length;
-    $('x-count').textContent=scanline.edges.length;
+    $('x-count').textContent=instructions.length;
     $('palette-row').textContent=selectedY;
-    const layers=paletteView(scanline,compileScene(getScene()).palette,LAYERS);
-    $('palette-count').textContent=layers.length;
-    $('palette-grid').innerHTML=layers.map(entry=>
-      `<div class="palette-entry ${entry.visible?'palette-visible':''} ${entry.overridden?'palette-overridden':''}" title="Layer ${entry.layer}: ${escape(entry.color)}${entry.visible?' · visible':' · occluded'}${entry.overridden?' · Y palette override':''}">
-         <span class="palette-swatch" style="background-color:${escape(entry.color)}"></span>
-         <span class="palette-index">${String(entry.layer).padStart(2,'0')}</span>
-         <code class="palette-color">${escape(entry.color)}</code>
-         ${entry.overridden?'<span class="palette-change" aria-label="Y palette override">●</span>':''}
-       </div>`).join('')||'<div class="empty">No participating layers.</div>';
-    $('x-program').innerHTML=scanline.edges.length?scanline.edges.map(edge=>
-      `<div class="event"><code>x=${String(edge.x).padStart(4,'0')}</code><div>${edge.op|| (edge.delta>0?'START':'STOP')} <strong>layer ${edge.layer}</strong><small>${escape(edge.op==='TEXT'?`text node ${edge.shape} · buffer ${edge.buffer_ptr} · row ${edge.row} · ${edge.width} pixels · background ${edge.background}`:edge.op==='SOLID'?`${edge.width} pixels`:edge.op?`text ${edge.shape} · buffer ${edge.buffer_ptr}`:`shape ${edge.shape}`)}</small></div></div>`).join(''):'<div class="empty">Empty X list.</div>';
-    $('y-program').innerHTML=result.program.map((ins,pc)=>
-      `<div class="event y-instruction ${pc===scanline.pc?'current':''} ${pc<scanline.pc?'executed':''}" data-program-pc="${pc}">
-        <code>${String(pc).padStart(3,'0')} ${ins.op}</code><div>${escape(formatY(ins))}${pc===scanline.pc?'<small>← next instruction</small>':''}</div>
-       </div>`).join('');
+    $('palette-count').textContent=participating.size;
+    $('palette-grid').innerHTML=[...participating].sort((a,b)=>b-a).map(layer=>
+      `<div class="palette-entry ${visible.has(layer)?'palette-visible':''}"><span class="palette-swatch" style="background-color:${result.palette[layer]}"></span><span class="palette-index">${layer}</span><code>${result.palette[layer]}</code></div>`).join('');
+    $('x-program').innerHTML=instructions.map(i=>`<div class="event"><code>x=${i.x} ${i.op}<small>${i.raw}</small></code><div>${escape(i.detail)}</div></div>`).join('');
+    $('y-program').innerHTML=result.program.map((i,index)=>`<div class="event y-instruction ${i.y===selectedY?'current':''} ${i.y<selectedY?'executed':''}" data-program-pc="${index}"><code>${i.pc} ${i.op}<small>${i.raw}</small></code><div>${escape(i.detail)}</div></div>`).join('');
   }
 
   function changeY(y){
@@ -139,14 +101,14 @@ export function createRasterSimulator({getScene,onEditor}){
     const thisRevision=revision;
     simulationStatus('Running simulation…');
     try{
-      const response=await fetch(appPath('/api/run'),{
+      const response=await fetch(appPath('/api/neo/compile'),{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({backend:'python',scene:source})
+        body:JSON.stringify({scene:source})
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
       if(generation!==runGeneration||thisRevision!==revision)return;
-      result=data;
+      result=renderNeo(data);
       screen.width=data.width;
       screen.height=data.height;
       timeline.width=data.width;
@@ -188,7 +150,7 @@ export function createRasterSimulator({getScene,onEditor}){
     const el=event.target.closest('[data-program-pc]');
     if(!el||!result)return;
     const instruction=result.program[Number(el.dataset.programPc)];
-    if(instruction?.op==='WAIT_Y')changeY(Math.min(height()-1,instruction.y));
+    if(instruction)changeY(Math.min(height()-1,instruction.y));
   });
   return {open,markDirty,pause,run,hasResult:()=>!!result};
 }
