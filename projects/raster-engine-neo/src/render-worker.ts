@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { createSpriteFrame, spriteFramePalette } from "./sprite-frame";
 import { createChristmasFrame, christmasFramePalette } from "./christmas-frame";
 import { createWebGPUBackend } from "./webgpu-presenter";
 import { createWasmFrameDecoder } from "./wasm-frame-decoder";
@@ -10,7 +11,7 @@ import type { RenderCommand, RenderSample } from "./worker-messages";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
-async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm", scene: "christmas" | "diamonds") {
+async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu" | "wasm", scene: "christmas" | "diamonds" | "sprites") {
   const { width, height } = canvas;
   // One byte per pixel; only the low six bits select a palette entry.
   const pixels = new Uint8Array(width * height);
@@ -20,7 +21,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   let drawTimeTotal = 0;
 
   // ANANA Raster Engine 64-entry RGB444 palette (uploaded once to the shader).
-  const palette = scene === "christmas" ? christmasFramePalette : new Uint32Array([
+  const palette = scene === "christmas" ? christmasFramePalette : scene === "sprites" ? spriteFramePalette : new Uint32Array([
     0x011,
     0x347,
     0x122,
@@ -89,11 +90,11 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
 
 
   const pattern = createDemoPattern(width, height);
-  const christmas = scene === "christmas" ? createChristmasFrame(width, height) : undefined;
-  const frameDecoder = christmas ? createWasmFrameDecoder(width, height) : undefined;
-  const initialPrograms = christmas && frameDecoder ? frameDecoder.decode(christmas.encode(0)) : pattern.programs;
-  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, initialPrograms, false, !!christmas) : undefined;
-  const wasm = backend === "wasm" ? createWasmDecoder(width, height, initialPrograms, !!christmas) : undefined;
+  const frameScene = scene === "christmas" ? createChristmasFrame(width, height) : scene === "sprites" ? createSpriteFrame(width, height) : undefined;
+  const frameDecoder = frameScene ? createWasmFrameDecoder(width, height) : undefined;
+  const initialPrograms = frameScene && frameDecoder ? frameDecoder.decode(frameScene.encode(0)) : pattern.programs;
+  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, initialPrograms, false, !!frameScene) : undefined;
+  const wasm = backend === "wasm" ? createWasmDecoder(width, height, initialPrograms, !!frameScene) : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
   let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>
@@ -105,7 +106,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
-    const programs = christmas && frameDecoder ? frameDecoder.decode(christmas.encode(frame)) : undefined;
+    const programs = frameScene && frameDecoder ? frameDecoder.decode(frameScene.encode(frame)) : undefined;
     if (gpu) {
       if (programs) gpu.updatePrograms(programs);
       gpu.draw(frame);

@@ -95,6 +95,19 @@
   (func $run (param $n i32) (param $c i32)
     (if (i32.ne (global.get $runColor) (local.get $c)) (then (call $flush) (global.set $runColor (local.get $c))))
     (global.set $runLength (i32.add (global.get $runLength) (local.get $n))))
+  ;; Resolve one pixel in a mixed-color glyph interval. All active glyphs
+  ;; start at or before pos; unsigned offset checks also reject negative offsets.
+  (func $pixel (param $masks i32) (param $count i32) (param $pos i32) (param $color i32) (result i32)
+    (local $j i32) (local $e i32) (local $shift i32) (local $c i32)
+    (block $done (loop $loop
+      (br_if $done (i32.ge_u (local.get $j) (local.get $count)))
+      (local.set $e (i32.load (call $slot (local.get $masks) (local.get $j))))
+      (local.set $c (i32.load offset=12 (local.get $e)))
+      (local.set $shift (i32.sub (local.get $pos) (i32.load offset=8 (local.get $e))))
+      (if (i32.and (i32.gt_u (local.get $c) (local.get $color)) (i32.lt_u (local.get $shift) (i32.load offset=20 (local.get $e)))) (then
+        (if (i32.and (i32.shr_u (i32.load offset=24 (local.get $e)) (local.get $shift)) (i32.const 1)) (then (local.set $color (local.get $c))))))
+      (local.set $j (i32.add (local.get $j) (i32.const 1))) (br $loop)))
+    (local.get $color))
   ;; Each primitive occupies 80 bytes: y,x,w,h,color,curve/row base,
   ;; corners (-1 for glyph), next scheduled/active primitive, two events.
   ;; Glyph event delta=0, width and bitmap at offsets 20,24 in event.
@@ -245,8 +258,23 @@
                     (call $flush) (call $emit (i32.or (i32.const 0xc0000000) (i32.or (i32.shl (local.get $len) (i32.const 24)) (i32.and (local.get $word) (i32.sub (i32.shl (i32.const 1) (local.get $len)) (i32.const 1))))))
                     (local.set $pos (i32.add (local.get $pos) (local.get $len))) (br $maskLoop)))
                   (if (i32.gt_u (local.get $x) (local.get $stop)) (then (call $run (i32.sub (local.get $x) (local.get $stop)) (local.get $index))))))) (else
-                ;; Match reference's currently unsupported mixed-color overlap.
-                (nop)))))))
+                (local.set $stop (call $min (local.get $stop) (local.get $x)))
+                (local.set $pos (local.get $last))
+                (block $literalDone (loop $literalLoop
+                  (br_if $literalDone (i32.gt_u (i32.add (local.get $pos) (i32.const 4)) (local.get $stop)))
+                  (call $flush)
+                  (local.set $word (i32.const 0)) (local.set $j (i32.const 0))
+                  (block $packed (loop $pack
+                    (br_if $packed (i32.eq (local.get $j) (i32.const 4)))
+                    (local.set $word (i32.or (local.get $word) (i32.shl (call $pixel (local.get $masks) (local.get $maskCount) (i32.add (local.get $pos) (local.get $j)) (local.get $index)) (i32.shl (local.get $j) (i32.const 3)))))
+                    (local.set $j (i32.add (local.get $j) (i32.const 1))) (br $pack)))
+                  (call $emit (local.get $word))
+                  (local.set $pos (i32.add (local.get $pos) (i32.const 4))) (br $literalLoop)))
+                (block $tailDone (loop $tail
+                  (br_if $tailDone (i32.ge_u (local.get $pos) (local.get $stop)))
+                  (call $run (i32.const 1) (call $pixel (local.get $masks) (local.get $maskCount) (local.get $pos) (local.get $index)))
+                  (local.set $pos (i32.add (local.get $pos) (i32.const 1))) (br $tail)))
+                (if (i32.gt_u (local.get $x) (local.get $stop)) (then (call $run (i32.sub (local.get $x) (local.get $stop)) (local.get $index))))))))))
           (br_if $compositeDone (i32.eq (local.get $x) (local.get $width)))
           (local.set $e (i32.load (call $slot (global.get $heads) (local.get $x))))
           (block $bucketDone (loop $bucket

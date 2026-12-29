@@ -320,6 +320,37 @@ export function* decodeFrame(
                 runLength += x - end;
               }
             }
+          } else {
+            // Mixed colors: resolve only the bounded glyph-covered interval.
+            const end = Math.min(x, activeMasks.reduce((end, mask) => Math.max(end, mask.x + mask.width), lastX));
+            const pixel = (pos: number) => {
+              let color = index;
+              for (const mask of activeMasks) {
+                const offset = pos - mask.x;
+                if (offset < mask.width && mask.color > color && ((mask.mask >>> offset) & 1)) color = mask.color;
+              }
+              return color;
+            };
+            let pos = lastX;
+            for (; pos + 4 <= end; pos += 4) {
+              if (runLength) { activeScanline.push(RUN(runLength, runColor)); runLength = 0; }
+              activeScanline.push(pixel(pos) | (pixel(pos + 1) << 8) | (pixel(pos + 2) << 16) | (pixel(pos + 3) << 24));
+            }
+            for (; pos < end; pos++) {
+              const color = pixel(pos);
+              if (runColor !== color) {
+                if (runLength) activeScanline.push(RUN(runLength, runColor));
+                runColor = color; runLength = 0;
+              }
+              runLength++;
+            }
+            if (x > end) {
+              if (runColor !== index) {
+                if (runLength) activeScanline.push(RUN(runLength, runColor));
+                runColor = index; runLength = 0;
+              }
+              runLength += x - end;
+            }
           }
         }
         if (x === width) break;

@@ -2,7 +2,7 @@ import { decodeFrame } from './frame-decoder';
 import { christmasPalette } from './christmas';
 
 // Palette indices encode depth, not just RGB. Repeated RGB values are intentional.
-const colors = [0,1,2,3,4, 2,3,9,1, 5,10, 4,5,8,9, 4,5, 16,12,9, 7,17,16,19,9,19,9,10,19,16,22,20,23,16,9,7,9, 22,23,25, 7,10,19,25,21, 22,25,27,23, 10];
+const colors = [0,1,2,3,4, 2,3,9,1, 5,10, 4,5,8,9, 4,5, 16,12,9, 7,17,16,19,9,19,9,10,19,16,22,20,23,16,9,7,9, 22,23,25, 7,10,19,25,21, 22,25,27,23, 8,9,10];
 export const christmasFramePalette = Uint32Array.from(Array.from({length:64},(_,i)=>christmasPalette[colors[i] ?? 10]));
 
 type Primitive = {x:number;y:number;words:number[]};
@@ -69,7 +69,7 @@ export function createChristmasFrame(width:number,height:number) {
   let seed=0xdec25;const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;};
   for(let y=0;y<H;y+=39)rect(0,y,W,Math.min(39,H-y),Math.min(4,Math.floor(y/39)));
   disc(374,52,27,5);disc(374,52,23,6);disc(374,52,19,7);disc(381,47,17,8);
-  // Stars are small shapes so they never require mixed-color glyph composition.
+  // Stars are small rectangular shapes.
   for(let i=0;i<100;i++){const x=Math.floor(random()*W),y=Math.floor(random()*140);rect(x,y,1,1,random()<.2?10:9);}
   for(const [color,ridge] of [[11,(x:number)=>Math.floor(122+19*Math.sin(x*.018)+13*Math.sin(x*.047))],[12,(x:number)=>Math.floor(155+13*Math.sin(x*.023+2)+7*Math.sin(x*.066))],[13,(x:number)=>Math.floor(204+8*Math.sin(x*.022))]] as const){
     for(let x=0;x<W;){const y=ridge(x);let end=x+1;while(end<W&&ridge(end)===y)end++;rect(x,y,end-x,H-y,color);if(color===13)rect(x,y,end-x,3,14);x=end;}
@@ -85,10 +85,10 @@ export function createChristmasFrame(width:number,height:number) {
   pine(139,136,90);disc(139,136,3,37);rect(138,130,3,13,38);rect(133,135,13,3,38);
   for(const [x,y] of [[135,156],[145,168],[127,178],[150,190],[123,202],[140,208],[157,207]])disc(x,y,2,(x+y)%2?39:37);
   disc(343,224,14,40);disc(342,221,13,41);disc(342,202,9,41);rect(331,192,22,3,42);rect(336,184,13,9,42);rect(336,190,13,2,43);rect(338,200,2,2,42);rect(345,200,2,2,42);rect(344,204,8,2,44);rect(333,210,19,3,43);rect(348,212,4,9,43);for(let y=215;y<245;y+=8)rect(341,y,2,2,42);
-  const flakes=Array.from({length:170},(_,i)=>({x:random()*W,y:random()*H,speed:.13+random()*.43+(i<30?.35:0),phase:random()*Math.PI*2,size:i<12?3:i<40?2:1,unused:i<40?0:random()}));
+  const flakes=Array.from({length:170},(_,i)=>({x:random()*W,y:random()*H,speed:.13+random()*.43+(i<30?.35:0),phase:random()*Math.PI*2,size:i<12?3:i<40?2:1,color:i<40?51:random()<.5?49:50}));
   function encode(frame:number){
     target=[];for(let i=0;i<17;i++)rect(176+i*8,171+(i%2),1,1,45+(i+Math.floor(frame/24))%4);
-    for(const f of flakes){const y=Math.floor((f.y+frame*f.speed)%H),x=Math.floor(((f.x+frame*.09+Math.sin(frame*.018+f.phase)*8)%W+W)%W);flake(x,y,f.size,49);}
+    for(const f of flakes){const y=Math.floor((f.y+frame*f.speed)%H),x=Math.floor(((f.x+frame*.09+Math.sin(frame*.018+f.phase)*8)%W+W)%W);flake(x,y,f.size,f.color);}
     const primitives=[...staticPrimitives,...target].sort((a,b)=>a.y-b.y||a.x-b.x),words:number[]=[];
     for(let i=0;i<primitives.length;){const y=primitives[i].y;let g=0,s=0;const start=i;while(i<primitives.length&&primitives[i].y===y){const isGlyph=primitives[i].words.length===2;if(isGlyph?g===1023:s===255)break;if(isGlyph)g++;else s++;i++;}words.push(y|((g&0x300)<<3),((g&255)<<8)|s);for(let j=start;j<i;j++)words.push(...primitives[j].words);}
     if(glyphs.length>1024||ids.length>65536||dictionary.length>32768)throw Error('bitmap capacity');

@@ -9,7 +9,9 @@ const fps = document.querySelector<HTMLOutputElement>("#fps");
 
 if (!canvas || !fps) throw new Error("Missing benchmark elements");
 
-const requestedBackend = new URLSearchParams(location.search).get("backend");
+const params = new URLSearchParams(location.search);
+const scene = params.get("scene") === "sprites" ? "sprites" : params.get("scene") === "diamonds" ? "diamonds" : "christmas";
+const requestedBackend = params.get("backend");
 const backend = requestedBackend === "webgpu" || requestedBackend === "webgl" || requestedBackend === "js" ? (requestedBackend === "js" ? "webgl" : requestedBackend) : supportsWasmSimd() ? "wasm" : "webgl";
 if (new URLSearchParams(location.search).has("benchmark")) {
   canvas.hidden = true;
@@ -43,7 +45,7 @@ if (new URLSearchParams(location.search).has("benchmark")) {
   results.textContent = "Starting benchmark…";
   const mode = new URLSearchParams(location.search).get("benchmark");
   const run = async () => {
-    if (mode === "frame") return compareFrameDecoders(message => { results.textContent = message; });
+    if (mode === "frame") return compareFrameDecoders(message => { results.textContent = message; }, scene === "sprites" ? "sprites" : "christmas");
     if (mode === "decoders") {
       results.textContent = "Benchmarking scanline decoder…";
       await new Promise<void>(resolve => setTimeout(resolve, 50));
@@ -76,7 +78,7 @@ worker.addEventListener("error", (event) => {
   fps.value = `Render worker error: ${event.message || "unable to start"}`;
 });
 
-worker.postMessage({ type: "init", canvas: offscreen, backend, scene: new URLSearchParams(location.search).get("scene") === "diamonds" ? "diamonds" : "christmas", visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
+worker.postMessage({ type: "init", canvas: offscreen, backend, scene, visible: !document.hidden, generation } satisfies RenderCommand, [offscreen]);
 
 // Only visibility notifications and the twice-per-second FPS samples cross threads.
 document.addEventListener("visibilitychange", () => {

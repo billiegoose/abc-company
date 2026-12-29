@@ -32,9 +32,15 @@ Each instruction is a little-endian unsigned 32-bit word. The two most significa
 
 LITERAL emits four colors, low byte first. RUN emits 0–65,535 pixels. SET_COLORS emits no pixels and sets persistent mask colors. MASK emits 0–24 pixels, least-significant bit first, selecting foreground for 1 and background for 0. Colors start at zero for each row. Zero-length RUN and MASK are no-ops. Valid programs emit exactly the scanline width; malformed input is unspecified. The CPU decoder receives a reusable DataView covering the same bytes as its output subarray.
 
+## Glyph stress demo
+
+Open `?scene=sprites` for 4,096 independently moving, overlapping, multicolor bitmap sprites, using 100 reusable glyph resources (8–32 pixels per dimension). The scene uses the actual Y-program decoder, not GPU sprite drawing. All three presentation backends are supported.
+
+Use `?scene=sprites&benchmark=frame` for the same verified combined decoder benchmark on this glyph-only workload.
+
 ## Benchmarks
 
-- `?benchmark=frame`: compare JavaScript and handwritten WASM Y-to-X frame decoding on 130 Christmas frames at 1080p (30 warmup, 100 timed). Verifies every X-program word, reports median and p90 latency, and provides copyable JSON. Excludes pixel decoding and GPU presentation.
+- `?benchmark=frame`: compare complete JavaScript and WASM + SIMD Y-to-indexed-pixel decoding on 130 Christmas frames at 1080p (30 warmup, 100 timed). Reports frame decoding, scanline decoding (including WASM program transfer), directly measured combined latency and throughput, and encode-inclusive estimates. Verifies every X-program word and indexed pixel. Copyable JSON; excludes GPU upload and presentation.
 
 - `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL, MIXED, PREDICTABLE and RANDOMIZED workloads. Compares JavaScript and SIMD128 WASM. The latter specializes MASK expansion for lengths up to 24 and copies four consecutive LITERAL words at once when available. Rebuild the production SIMD module with `bun run wasm/build-wat.ts` (requires wasm-tools). No Rust toolchain is required.
 - `?benchmark=1` or `bun run bench:backends`: compare JS + WebGL, SIMD WASM + WebGL, and WebGPU using identical diamond scanline programs, with five-frame RGBA verification, completed-frame latency and uncapped batch throughput.
@@ -74,4 +80,4 @@ The WebGPU backend uses eight invocations per scanline, with each invocation own
 
 Visit `?benchmark=backends` to compare the three production backends, or `?benchmark=decoders` for CPU decoder measurements. Both reports have a Copy results button.
 
-Both live demos render on every worker `requestAnimationFrame` callback, supporting 120 Hz and higher refresh rates when the browser supplies them. Animation speed is based on elapsed visible time rather than callback count. Actual FPS depends on browser scheduling, display settings and scene cost.
+All live demos render on every worker `requestAnimationFrame` callback, supporting 120 Hz and higher refresh rates when the browser supplies them. Animation speed is based on elapsed visible time rather than callback count. Actual FPS depends on browser scheduling, display settings and scene cost.
