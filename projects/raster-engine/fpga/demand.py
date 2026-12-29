@@ -153,8 +153,8 @@ def visual_lines(codepoints, width, font):
                 raise ValueError('RFV2 placement moves before the visual line origin')
             right = max(right, x+glyph_width)
             history = (history+[(gid, x)])[-2:]
-    if history:
-        yield first, len(codepoints), right
+    # Preserve the final visual line even when it contains no glyphs.
+    yield first, len(codepoints), right
 
 
 
