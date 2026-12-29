@@ -11,6 +11,7 @@ from compiler.binary_text import normalize_text, TextSource
 from fpga.font_v2 import load_scene_font, scene_font_name, DEFAULT_FONT
 from fpga.demand import visual_lines, line_glyphs
 from fpga.image import rgb444
+from rect_text import encode, instructions, RECT, TEXT
 
 
 @lru_cache(maxsize=2048)
@@ -149,28 +150,17 @@ def rect_pieces(w, h, radii_tuple, clip_left, clip_top, clip_right, clip_bottom)
 
 
 def translate(scene):
-    width, height = canvas_size(scene)
-    if scene.get('paletteEvents'):
-        raise ValueError('Neo frames require a constant palette')
-    layers = scene.get('layers')
-    layer_ids = {layer['id']: i for i, layer in enumerate(layers or [])}
-    palette = [rgb444(layer['color']) for layer in layers] if layers else [rgb444(c) for c in scene['palette']]
-    if not 1 <= len(palette) <= 64:
-        raise ValueError('Expected 1..64 palette entries')
-    palette += [0xfff] * (64-len(palette))
-    name = scene_font_name(scene)
-    stat = (DEFAULT_FONT.parent / name).stat()
-    font = cached_font(name, (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size))
+    return lower(encode(scene))
+
+
+def lower(ir):
+    width, height = ir.width, ir.height
+    palette = list(ir.palette) + [0xfff] * (64-len(ir.palette))
+    records = list(instructions(ir))
     curves, glyphs, ids, dictionary = [[0]], [], [], []
     curve_keys, glyph_keys, row_keys = {(): 0}, {}, {}
     halfwords = 0
     primitives = []
-
-    def layer(raw):
-        c = layer_ids[raw['layerId']] if 'layerId' in raw else raw['layer']
-        if not isinstance(c, int) or not 1 <= c < 64:
-            raise ValueError('Invalid primitive layer')
-        return c
 
     def resource(i, c):
         return ((i & 0x300) << 6) | (c << 8) | (i & 255)
@@ -212,9 +202,10 @@ def translate(scene):
             ids.extend(bitmap_row(bits, w) for bits in rows)
         primitives.append((y, x, [0x4000 | x, resource(glyph_keys[key], c)]))
 
-    for raw in scene.get('shapes', []):
-        c = layer(raw)
-        r = normalize_rect(dict(raw, layer=c))
+    for op, r in records:
+        if op != RECT:
+            continue
+        c = r['layer']
         x, y, w, h = (r[k] for k in ('x', 'y', 'w', 'h'))
         left, top = max(0, -x), max(0, -y)
         right, bottom = min(w, width-x), min(h, height-y)
@@ -224,11 +215,13 @@ def translate(scene):
                 w, h, tuple(r['radii']), left, top, right, bottom):
             shape(x+dx, y+dy, sw, sh, c, offsets, corners)
 
-    for raw in scene.get('texts', []):
-        spec = normalize_text(dict(raw, layer=layer(raw)))
-        if not spec['w'] or not spec['h']:
+    for op, spec in records:
+        if op != TEXT or not spec['w'] or not spec['h']:
             continue
-        data = TextSource.create(spec, scene.get('textBuffers', {})).data
+        name = spec['font']
+        stat = (DEFAULT_FONT.parent / name).stat()
+        font = cached_font(name, (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size))
+        data = spec['data']
         for line, placements in enumerate(text_layout(font, data, spec['w'])):
             y = spec['y'] + line*font.line_height
             top, bottom = max(0, y), min(height, spec['y']+spec['h'], y+font.line_height)
