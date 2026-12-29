@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { createChristmasFrame, christmasFramePalette } from "./christmas-frame";
 import { createWebGPUBackend } from "./webgpu-presenter";
+import { createWasmFrameDecoder } from "./wasm-frame-decoder";
 import { createWasmDecoder } from "./wasm-decoder";
 import { decodeScanline } from "./scanline-decoder";
 import { createDemoPattern } from "./demo-pattern";
@@ -89,8 +90,10 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
 
   const pattern = createDemoPattern(width, height);
   const christmas = scene === "christmas" ? createChristmasFrame(width, height) : undefined;
-  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, christmas?.update(0) ?? pattern.programs, false, !!christmas) : undefined;
-  const wasm = backend === "wasm" ? createWasmDecoder(width, height, christmas?.update(0) ?? pattern.programs, !!christmas) : undefined;
+  const frameDecoder = christmas ? createWasmFrameDecoder(width, height) : undefined;
+  const initialPrograms = christmas && frameDecoder ? frameDecoder.decode(christmas.encode(0)) : pattern.programs;
+  const gpu = backend === "webgpu" ? await createWebGPUBackend(canvas, palette, initialPrograms, false, !!christmas) : undefined;
+  const wasm = backend === "wasm" ? createWasmDecoder(width, height, initialPrograms, !!christmas) : undefined;
   const presenter = gpu ? undefined : createFramebufferPresenter(canvas, palette);
   let gpuComputeTotal = 0, gpuRenderTotal = 0, gpuSamples = 0;
   const rows = Array.from({ length: height }, (_, y) =>
@@ -102,7 +105,7 @@ async function startRenderer(canvas: OffscreenCanvas, backend: "webgl" | "webgpu
   // Decode directly into the indexed framebuffer; the shader resolves the palette.
   function render(frame: number): void {
     const fillStart = performance.now();
-    const programs = christmas?.update(frame);
+    const programs = christmas && frameDecoder ? frameDecoder.decode(christmas.encode(frame)) : undefined;
     if (gpu) {
       if (programs) gpu.updatePrograms(programs);
       gpu.draw(frame);

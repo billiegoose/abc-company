@@ -1,3 +1,4 @@
+import { compareFrameDecoders } from "../benchmarks/frame";
 import { supportsWasmSimd } from "./wasm-decoder";
 import { benchmark as benchmarkDecoder } from "../benchmarks/scanline";
 import { compareBackends } from "../benchmarks/backends";
@@ -42,6 +43,7 @@ if (new URLSearchParams(location.search).has("benchmark")) {
   results.textContent = "Starting benchmark…";
   const mode = new URLSearchParams(location.search).get("benchmark");
   const run = async () => {
+    if (mode === "frame") return compareFrameDecoders(message => { results.textContent = message; });
     if (mode === "decoders") {
       results.textContent = "Benchmarking scanline decoder…";
       await new Promise<void>(resolve => setTimeout(resolve, 50));

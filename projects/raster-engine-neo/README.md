@@ -34,6 +34,8 @@ LITERAL emits four colors, low byte first. RUN emits 0–65,535 pixels. SET_COLO
 
 ## Benchmarks
 
+- `?benchmark=frame`: compare JavaScript and handwritten WASM Y-to-X frame decoding on 130 Christmas frames at 1080p (30 warmup, 100 timed). Verifies every X-program word, reports median and p90 latency, and provides copyable JSON. Excludes pixel decoding and GPU presentation.
+
 - `?benchmark=decoders` or `bun run bench:scanline`: verified 1080p decoder throughput for RUN, MASK, LITERAL, MIXED, PREDICTABLE and RANDOMIZED workloads. Compares JavaScript and SIMD128 WASM. The latter specializes MASK expansion for lengths up to 24 and copies four consecutive LITERAL words at once when available. Rebuild the production SIMD module with `bun run wasm/build-wat.ts` (requires wasm-tools). No Rust toolchain is required.
 - `?benchmark=1` or `bun run bench:backends`: compare JS + WebGL, SIMD WASM + WebGL, and WebGPU using identical diamond scanline programs, with five-frame RGBA verification, completed-frame latency and uncapped batch throughput.
 
