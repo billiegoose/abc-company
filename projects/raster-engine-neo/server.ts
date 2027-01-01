@@ -1,3 +1,4 @@
+import {bundleSandbox} from "./sandbox-build";
 import index from "./src/index.html";
 import { bundleRenderWorker } from "./worker-build";
 
@@ -8,6 +9,8 @@ const server = Bun.serve({
   hostname: "localhost",
   port: Number(process.env.PORT ?? 3000),
   routes: {
+    "/document-endpoint.js": async()=>new Response(await bundleSandbox("document",!development),{headers:{"Content-Type":"text/javascript","Cache-Control":"no-store"}}),
+    "/view-endpoint.js": async()=>new Response(await bundleSandbox("view",!development),{headers:{"Content-Type":"text/javascript","Cache-Control":"no-store"}}),
     "/render-worker.js": async () => {
       const worker = productionWorker ?? await bundleRenderWorker(false);
       return new Response(worker, {

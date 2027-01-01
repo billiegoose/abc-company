@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 .benchmark {
-  width: min(100vw, 177.777778vh, 1920px);
+  width: min(100vw, calc((100vh - 40px) * 16 / 9), 1920px);
 }
 
 

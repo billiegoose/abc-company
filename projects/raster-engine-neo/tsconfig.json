@@ -8,6 +8,7 @@
     ],
     "module": "Preserve",
     "moduleResolution": "bundler",
+    "paths": {"anana:*": ["./src/system/*"]},
     "strict": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,

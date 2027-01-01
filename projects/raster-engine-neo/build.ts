@@ -1,3 +1,4 @@
+import {bundleSandbox} from "./sandbox-build";
 import tailwind from "bun-plugin-tailwind";
 import { bundleRenderWorker } from "./worker-build";
 
@@ -18,3 +19,5 @@ for (const output of result.outputs) console.log(output.path);
 
 const worker = await bundleRenderWorker(true, "./dist");
 console.log(worker.path);
+
+for(const kind of ["document","view"] as const)console.log((await bundleSandbox(kind,true,"./dist")).path);
