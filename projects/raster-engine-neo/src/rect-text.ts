@@ -4,6 +4,7 @@ export type Radius=number|readonly number[];
 type Geometry=Readonly<{x:number;y:number;w:number;h:number;layer:number}>;
 export type Rect=Geometry & Readonly<{radius?:Radius}>;
 export type Text=Geometry & Readonly<{text:string|Uint8Array;font?:number}>;
+export type Fragment=Readonly<{shapes:readonly Rect[];texts:readonly Text[]}>;
 export type SceneIR=Readonly<{width:number;height:number;program:Uint8Array;palette:readonly number[];text:Uint8Array;fonts:readonly Font[]}>;
 export function encodeScene(width:number,height:number,palette:readonly number[],fonts:readonly Font[],shapes:readonly Rect[],texts:readonly Text[]):SceneIR {
   if(!Number.isInteger(width)||width<1||width>1920||!Number.isInteger(height)||height<1||height>1080||palette.length<1||palette.length>64||fonts.length>256||palette.some(c=>!Number.isInteger(c)||c<0||c>4095))throw Error('Invalid scene resources');

@@ -1,4 +1,4 @@
-import type {Rect,Text} from './rect-text';
+import type {Rect,Text,Fragment} from './rect-text';
 // Original scene coordinates, scaled to the native 1080p raster.
 export const court=Object.freeze({left:90,right:1190,top:130,bottom:650,paddleY:628,paddleWidth:180,paddleHeight:18,radius:7});
 export const bricks=Object.freeze(Array.from({length:72},(_,i)=>Object.freeze({x:140+i%12*84,y:170+Math.floor(i/12)*36,w:76,h:28,layer:10+Math.floor(i/12)})));
@@ -29,7 +29,7 @@ export function tick(g:Game):Game{
 }
 export const palette=Object.freeze(Array.from({length:32},(_,i)=>(({0:0x011,1:0x011,2:0x347,3:0x122,10:0xf56,11:0xf94,12:0xfc3,13:0x8c2,14:0x18c,15:0x649,20:0xeee,21:0xfff,24:0x347,25:0x122,30:0xeef,31:0xfc3} as Record<number,number>)[i]??0xfff)));
 export const button=Object.freeze({x:950,y:664,w:240,h:48});
-export function shapeGame(g:Game):Readonly<{shapes:readonly Rect[];texts:readonly Text[]}>{
+export function shapeGame(g:Game):Fragment{
  const shapes:Rect[]=[],texts:Text[]=[];const px=(v:number)=>Math.round(v*1.5);
  const rect=(x:number,y:number,w:number,h:number,layer:number,radius=0)=>shapes.push(Object.freeze({x:px(x),y:px(y),w:px(w),h:px(h),layer,radius:px(radius)}));
  const text=(x:number,y:number,w:number,h:number,layer:number,text:string)=>texts.push(Object.freeze({x:px(x),y:px(y),w:px(w),h:px(h),layer,text}));

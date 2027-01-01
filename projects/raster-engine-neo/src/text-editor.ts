@@ -1,3 +1,4 @@
+import type {Fragment} from './rect-text';
 import type {Font} from '../../font/src/rfv2';
 import {layoutText, type TextLayout, type Line} from '../../font/src/text-layout';
 
@@ -62,7 +63,7 @@ export function reveal(state:EditorState,layout:TextLayout):EditorState {
 }
 export type Rect=Readonly<{x:number;y:number;w:number;h:number;layer:number;radius:number|readonly number[]}>;
 export type Text=Readonly<{x:number;y:number;w:number;h:number;layer:number;text:string}>;
-export type Fragment=Readonly<{shapes:readonly Rect[];texts:readonly Text[]}>;
+export type {Fragment} from './rect-text';
 export const palette=Object.freeze([0x000,0x520,0x000,0x520,0x000,0x741,0xd50,0x000,0xd50,0xf30,0x000,0xf30,0xff8,0x000,0x963,0x000]);
 export function shapeEditor(doc:Document,state:EditorState,font:Font,layout=layoutText(doc.text,font,viewport.w)):Fragment {
   const shapes:Rect[]=[],texts:Text[]=[];

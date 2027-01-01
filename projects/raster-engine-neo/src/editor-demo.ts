@@ -1,22 +1,12 @@
-import {decodeFont} from '../../font/src/rfv2';
+import {createFragmentRenderer,loadDemoFont} from './fragment-renderer';
 import {layoutText} from '../../font/src/text-layout';
 import {document as makeDocument,initialState,replace,erase,move,reveal,offsetAt,selectedText,shapeEditor,viewport,palette,boundaries} from './text-editor';
-import {createWasmFrameDecoder} from './wasm-frame-decoder';
-import {createWasmDecoder,supportsWasmSimd} from './wasm-decoder';
-import {createFramebufferPresenter} from './presenter';
-import {decodeScanline} from './scanline-decoder';
-import {encodeScene,lowerScene} from './rect-text';
 
 export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElement){
-  const response=await fetch('/editor-font.bin');
-  if(!response.ok)throw Error('Unable to load editor font');
-  const font=decodeFont(new Uint8Array(await response.arrayBuffer()),32);
+  const font=await loadDemoFont();
   let doc=makeDocument(JSON.stringify({width:1920,height:1080,shapes:[{id:1,x:0,y:49,w:1920,h:1,radius:0,layerId:'layer-1'},{id:2,x:22,y:48,w:120,h:2,radius:0,layerId:'layer-9'}]},null,2).toUpperCase()+'\n');
   let state=initialState,layout=layoutText(doc.text,font,viewport.w);
-  const colors=Uint32Array.from([...palette,...Array(64-palette.length).fill(0xfff)]);
-  const presenter=createFramebufferPresenter(canvas,colors),frameDecoder=createWasmFrameDecoder(canvas.width,canvas.height);
-  let simd:ReturnType<typeof createWasmDecoder>|undefined;
-  const pixels=new Uint8Array(canvas.width*canvas.height);
+  const renderFragment=createFragmentRenderer(canvas,palette,[font]);
   let pending=false;
   function render(){
     if(pending)return;
@@ -25,16 +15,7 @@ export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElem
       pending=false;
       try{
         const start=performance.now(),fragment=shapeEditor(doc,state,font,layout);
-        const frame=lowerScene(encodeScene(canvas.width,canvas.height,palette,[font],fragment.shapes,fragment.texts));
-        const programs=frameDecoder.decode(frame);
-        if(supportsWasmSimd()){
-          if(!simd)simd=createWasmDecoder(canvas.width,canvas.height,programs,true);else simd.updatePrograms(programs);
-          simd.decode(y=>y);presenter.upload(simd.pixels);
-        }else{
-          for(let y=0;y<canvas.height;y++){const row=pixels.subarray(y*canvas.width,(y+1)*canvas.width);decodeScanline(programs[y],row,new DataView(row.buffer,row.byteOffset,row.byteLength));}
-          presenter.upload(pixels);
-        }
-        presenter.draw();status.value=`Editor · ${layout.lines.length} lines · ${(performance.now()-start).toFixed(1)} ms`;
+        renderFragment(fragment);status.value=`Editor · ${layout.lines.length} lines · ${(performance.now()-start).toFixed(1)} ms`;
       }catch(error){status.value=String(error);}
     });
   }

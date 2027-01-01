@@ -1,13 +1,14 @@
 import { frameDecoderBytes } from './wasm-frame-binary';
 
-type Frame = {program:Uint16Array;curves:readonly Uint16Array[];glyphs:Uint32Array;bitmapRowIds:Uint16Array;bitmapRows:Uint32Array};
+import {validateFrame,validateFrameDimensions,type Frame} from './frame-validator';
 type Exports = {memory:WebAssembly.Memory;decode:(...args:number[])=>number};
 let module:WebAssembly.Module|undefined;
 export function createWasmFrameDecoder(width:number,height:number) {
-  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>2047||height>2048)throw Error('Unsupported frame dimensions');
+  validateFrameDimensions(width,height);
   module ??= new WebAssembly.Module(frameDecoderBytes);
   const {memory,decode}=new WebAssembly.Instance(module).exports as unknown as Exports;
   return {decode(frame:Frame):Uint32Array[] {
+    validateFrame(frame,width,height);
     let at=16;
     const alloc=(bytes:number)=>{const p=at;at=(at+bytes+3)&~3;return p;};
     const program=alloc(frame.program.byteLength),curves=alloc(frame.curves.length*4);

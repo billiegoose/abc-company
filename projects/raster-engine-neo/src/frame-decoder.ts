@@ -1,3 +1,5 @@
+import {validateFrame} from "./frame-validator";
+
 /**
  * Decode a compact Y-program into successive X-program scanlines.
  *
@@ -110,6 +112,7 @@ export function* decodeFrame(
   width: number,
   height: number,
 ): Generator<Uint32Array, void, unknown> {
+  validateFrame({program, curves, glyphs, bitmapRowIds, bitmapRows}, width, height);
   let y = -1;
   let i = 0;
   type Entry = { event: Paint; slot: number };
@@ -152,10 +155,8 @@ export function* decodeFrame(
       const word = program[i];
       switch (word >>> 14) {
         case 0: {
-          const word2 = program[++i];
+          ++i; // ROW counts have already been validated.
           y = word & 0x7ff;
-          let s = word2 & 0x0F;
-          let g = word2 >> 8;
           break;
         }
         case 1: {

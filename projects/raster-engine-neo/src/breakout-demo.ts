@@ -1,15 +1,10 @@
-import {decodeFont} from '../../font/src/rfv2';
+import {createFragmentRenderer,loadDemoFont} from './fragment-renderer';
 import {newGame,aim,action,tick,tickSeconds,shapeGame,palette,button} from './breakout';
-import {encodeScene,lowerScene} from './rect-text';
-import {createWasmFrameDecoder} from './wasm-frame-decoder';
-import {createWasmDecoder,supportsWasmSimd} from './wasm-decoder';
-import {createFramebufferPresenter} from './presenter';
-import {decodeScanline} from './scanline-decoder';
 export async function startBreakout(canvas:HTMLCanvasElement,status:HTMLOutputElement){
- const response=await fetch('/editor-font.bin');if(!response.ok)throw Error('Unable to load font');const font=decodeFont(new Uint8Array(await response.arrayBuffer()),32);
+ const font=await loadDemoFont();
  let best=0;try{best=Math.max(0,Math.min(2520,Number(localStorage.getItem('breakout-best'))||0));}catch{}
- let game=newGame(best),drawn:typeof game|undefined,simd:ReturnType<typeof createWasmDecoder>|undefined;
- const presenter=createFramebufferPresenter(canvas,Uint32Array.from([...palette,...Array(64-palette.length).fill(0xfff)])),decoder=createWasmFrameDecoder(canvas.width,canvas.height),pixels=new Uint8Array(canvas.width*canvas.height),hasSimd=supportsWasmSimd();
+ let game=newGame(best),drawn:typeof game|undefined;
+ const renderFragment=createFragmentRenderer(canvas,palette,[font]);
  canvas.style.touchAction='none';canvas.setAttribute('aria-label','Breakout. Drag to move the paddle, or use arrow keys. Space launches or pauses.');canvas.tabIndex=0;
  const keys=new Set<string>();let pointer:number|undefined,previous=0,accumulator=0;
  const point=(e:PointerEvent)=>{const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*1280/r.width,y:(e.clientY-r.top)*720/r.height};};
@@ -24,9 +19,8 @@ export async function startBreakout(canvas:HTMLCanvasElement,status:HTMLOutputEl
   try{
    if(!document.hidden){accumulator+=previous?Math.min(.05,(now-previous)/1000):0;previous=now;
     while(accumulator>=tickSeconds){const direction=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));if(direction)game=aim(game,game.paddle+direction*650*tickSeconds);game=tick(game);accumulator-=tickSeconds;}
-    if(game!==drawn){const start=performance.now(),fragment=shapeGame(game),programs=decoder.decode(lowerScene(encodeScene(canvas.width,canvas.height,palette,[font],fragment.shapes,fragment.texts)));
-     if(hasSimd){if(!simd)simd=createWasmDecoder(canvas.width,canvas.height,programs,true);else simd.updatePrograms(programs);simd.decode(y=>y);presenter.upload(simd.pixels);}else{for(let y=0;y<canvas.height;y++){const row=pixels.subarray(y*canvas.width,(y+1)*canvas.width);decodeScanline(programs[y],row,new DataView(row.buffer,row.byteOffset,row.byteLength));}presenter.upload(pixels);}
-     presenter.draw();drawn=game;status.value=`Breakout · ${(performance.now()-start).toFixed(1)} ms`;if(game.best>best){best=game.best;try{localStorage.setItem('breakout-best',String(best));}catch{}}
+    if(game!==drawn){const start=performance.now();renderFragment(shapeGame(game));
+     drawn=game;status.value=`Breakout · ${(performance.now()-start).toFixed(1)} ms`;if(game.best>best){best=game.best;try{localStorage.setItem('breakout-best',String(best));}catch{}}
     }
    }else previous=accumulator=0;
   }catch(error){status.value=String(error);return;}
