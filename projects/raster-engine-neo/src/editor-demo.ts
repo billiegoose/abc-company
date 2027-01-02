@@ -3,6 +3,10 @@ import {resolveKey} from 'anana:input';
 import {createFragmentRenderer} from './fragment-renderer';
 import {decodeFont} from '../../font/src/rfv2';
 import {createSandbox} from './system/sandbox';
+import {ObjectStore,type Snapshot} from './system/object-store';
+import {IndexedPersistence} from './system/object-store/persistence';
+import {InteractionHistory} from './system/interaction-history';
+import {resolveSystemKey} from './system/resource-actions';
 import type {Document,EditCapability,EditAction} from './applications/text-editor/contract';
 import type * as View from './applications/text-editor/views/editor/functions';
 import type {Fragment} from './rect-text';
@@ -34,8 +38,25 @@ export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElem
   const renderEditor=(doc:Document,state:State,layout:Layout)=>call<Fragment>('render',doc,state,{width:canvas.width,height:canvas.height,palette},fontBytes,layout);
   let queue=Promise.resolve();
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.then(work).catch(error=>{status.value=String(error);});};
-  let doc=await makeDocument(JSON.stringify({width:1920,height:1080,shapes:[{id:1,x:0,y:49,w:1920,h:1,radius:0,layerId:'layer-1'},{id:2,x:22,y:48,w:120,h:2,radius:0,layerId:'layer-9'}]},null,2).toUpperCase()+'\n');
+  const seed=await makeDocument(JSON.stringify({width:1920,height:1080,shapes:[{id:1,x:0,y:49,w:1920,h:1,radius:0,layerId:'layer-1'},{id:2,x:22,y:48,w:120,h:2,radius:0,layerId:'layer-9'}]},null,2).toUpperCase()+'\n');
+  const name='scene.json',workingType='text/string@1',canonicalType='text/utf8@1';
+  const typed=(doc:Document)=>({representation:workingType,value:doc.text});
+  const asDocument=(snapshot:Snapshot):Document=>{if(typeof snapshot.working.value!=='string')throw Error('Invalid text working value');return {text:snapshot.working.value};};
+  const store=new ObjectStore(await IndexedPersistence.open(),async(value,to)=>{
+    if(value.representation===workingType&&to===canonicalType)return {representation:to,value:await documents.invoke<Uint8Array>('encode',{text:value.value})};
+    if(value.representation===canonicalType&&to===workingType)return typed(await documents.invoke<Document>('decode',value.value));
+    throw Error('Unsupported conversion');
+  });
+  let snapshot=await store.open(name,canonicalType,workingType,typed(seed));
+  let doc=asDocument(snapshot);
   let state=await initialState(),layout=layoutText(doc.text,font,viewport.w);
+  const diagnostics=()=>`${snapshot.revision.kind==='working'?'G'+snapshot.revision.generation:'Published'} · ${snapshot.dirty?'Modified':'Saved'} · ${snapshot.published?'Hash '+snapshot.published.hash+' · '+new Date(snapshot.published.timestamp).toLocaleTimeString():'Never published'}`;
+  const interactions=new InteractionHistory<View.EditorCheckpoint>(),viewID=crypto.randomUUID();
+  let localCommit=false;
+  store.subscribe(name,next=>{
+    console.debug('Object Store Neo',next.revision,next.published,store.history(name));
+    if(!localCommit)enqueue(async()=>{if(next.sequence<=snapshot.sequence)return;const changed=next.working.value!==doc.text;snapshot=next;const nextDoc=changed?asDocument(next):doc;await update(nextDoc,changed?await call<State>('reconcile',nextDoc,state):state);});
+  });
   const renderFragment=createFragmentRenderer(canvas,palette,[font]);
   let pending=false,selectionText='';
   function render(){
@@ -45,7 +66,7 @@ export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElem
       pending=false;
       try{
         const start=performance.now(),fragment=await renderEditor(doc,state,layout);
-        renderFragment(fragment);status.value=`Editor · ${layout.lines.length} lines · ${(performance.now()-start).toFixed(1)} ms`;
+        renderFragment(fragment);status.value=`Editor · ${layout.lines.length} lines · ${(performance.now()-start).toFixed(1)} ms · ${diagnostics()}`;
       }catch(error){status.value=String(error);}
     });
   }
@@ -62,35 +83,60 @@ export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElem
   }
   // Temporary host-owned binding. Replace with the broker's capability table later.
   const editCapability:EditCapability=Object.freeze({handle:1});
-  async function dispatchEdit(action:EditAction){
+  async function dispatchEdit(action:EditAction,kind:string,time=performance.now()){
     if(action?.capability?.handle!==editCapability.handle||!Array.isArray(action.args)||action.args.length!==3)throw Error('Denied edit capability');
     const [start,end,text]=action.args;
     if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||typeof text!=='string')throw Error('Malformed edit action');
+    const expected=snapshot.revision;
     const next=await documents.invoke<Document>('replace',doc,start,end,text);
+    if(typeof next?.text!=='string')throw Error('Invalid document result');
     const nextState=await call<State>('afterEdit',next,state,action);
-    await update(next,nextState);
+    if(next.text===doc.text){await update(doc,nextState);return;}
+    const before=await call<View.EditorCheckpoint>('captureCheckpoint',state);
+    const after=await call<View.EditorCheckpoint>('captureCheckpoint',nextState);
+    localCommit=true;
+    try{snapshot=store.commit(name,expected,typed(next));interactions.record(snapshot.revision,viewID,before,after,kind,time,expected);}finally{localCommit=false;}
+    await update(asDocument(snapshot),nextState);
   }
-  async function insert(text:string){await dispatchEdit(await replace(state,text,editCapability));}
+  async function insert(text:string,kind='typing',time=performance.now()){await dispatchEdit(await replace(state,text,editCapability),kind,time);}
   input.addEventListener('focus',()=>enqueue(()=>update(doc,{...state,focused:true},false)));
-  input.addEventListener('blur',()=>enqueue(()=>update(doc,{...state,focused:false},false)));
-  async function invoke(action:Action){
+  input.addEventListener('blur',()=>enqueue(async()=>{interactions.breakGroup();await update(doc,{...state,focused:false},false);}));
+  async function invoke(action:Action,time:number){
     switch(action.name){
-      case 'selectAll':await update(doc,await selectAll(doc,state));break;
-      case 'move':await update(doc,await move(doc,state,layout,action.direction,action.extend));break;
-      case 'erase':await dispatchEdit(await erase(doc,state,action.backward,editCapability));break;
-      case 'replace':await insert(action.text);break;
+      case 'selectAll':interactions.breakGroup();await update(doc,await selectAll(doc,state));break;
+      case 'move':interactions.breakGroup();await update(doc,await move(doc,state,layout,action.direction,action.extend));break;
+      case 'erase':await dispatchEdit(await erase(doc,state,action.backward,editCapability),action.backward?'backspace':'delete',time);break;
+      case 'replace':await insert(action.text,'typing',time);break;
     }
   }
   input.addEventListener('keydown',event=>{
     if(event.isComposing)return;
+    const systemAction=resolveSystemKey(event);
+    if(systemAction){event.preventDefault();if(event.repeat&&systemAction==='publish')return;enqueue(async()=>{
+      interactions.breakGroup();
+      if(systemAction==='publish'){
+        // Do not hold the input queue while encoding or writing to disk.
+        void store.publish(name,snapshot.revision).catch(error=>{console.error(error);status.value=String(error);});
+      }else{
+        const from=snapshot.revision,sequence=snapshot.sequence;
+        localCommit=true;
+        try{
+          if(systemAction==='undo')snapshot=store.undo(name,from,interactions.undoSteps(from));
+          else {const first=store.preferredRedo(name,from);if(first!==undefined)snapshot=store.redoPath(name,from,interactions.redoPath(first));}
+        }finally{localCommit=false;}
+        if(snapshot.sequence===sequence)return;
+        const next=asDocument(snapshot),checkpoint=interactions.restore(systemAction,from,snapshot.revision,viewID);
+        await update(next,checkpoint===undefined?await call<State>('reconcile',next,state):await call<State>('restoreCheckpoint',next,state,checkpoint));
+      }
+    });return;}
     const action=resolveKey(mappings,{key:event.key,primary:event.metaKey||event.ctrlKey,shift:event.shiftKey,alt:event.altKey});
-    if(action){event.preventDefault();enqueue(()=>invoke(action));}
+    if(action){event.preventDefault();enqueue(()=>invoke(action,event.timeStamp));}
   });
-  input.addEventListener('input',event=>{if((event as InputEvent).isComposing)return;const text=input.value;if(text)enqueue(()=>insert(text));input.value='';});
-  input.addEventListener('compositionend',event=>{if(event.data){const text=event.data;enqueue(()=>insert(text));}input.value='';});
+  input.addEventListener('input',event=>{if((event as InputEvent).isComposing)return;const text=input.value;if(text)enqueue(()=>insert(text,'typing',event.timeStamp));input.value='';});
+  input.addEventListener('compositionend',event=>{if(event.data){const text=event.data;enqueue(async()=>{interactions.breakGroup();await insert(text,'composition',event.timeStamp);interactions.breakGroup();});}input.value='';});
   input.addEventListener('copy',event=>{event.preventDefault();event.clipboardData?.setData('text/plain',selectionText);});
-  input.addEventListener('cut',event=>{event.preventDefault();event.clipboardData?.setData('text/plain',selectionText);if(state.anchor!==state.caret)enqueue(()=>insert(''));});
-  input.addEventListener('paste',event=>{event.preventDefault();const text=event.clipboardData?.getData('text/plain')??'';enqueue(()=>insert(text));});
+  input.addEventListener('cut',event=>{event.preventDefault();event.clipboardData?.setData('text/plain',selectionText);if(state.anchor!==state.caret)enqueue(async()=>{interactions.breakGroup();await insert('','cut',event.timeStamp);interactions.breakGroup();});});
+  input.addEventListener('paste',event=>{event.preventDefault();const text=event.clipboardData?.getData('text/plain')??'';enqueue(async()=>{interactions.breakGroup();await insert(text,'paste',event.timeStamp);interactions.breakGroup();});});
   const point=(event:PointerEvent)=>{const r=canvas.getBoundingClientRect();return {x:(event.clientX-r.left)*canvas.width/r.width,y:(event.clientY-r.top)*canvas.height/r.height};};
   let dragging=false,scrolling=false;
   const thumbHeight=()=>Math.max(32,Math.floor(894*Math.min(1,viewport.h/layout.height)));
@@ -113,6 +159,7 @@ export async function startEditor(canvas:HTMLCanvasElement,status:HTMLOutputElem
     event.preventDefault();
     if(event.pointerType==='touch'||event.button===0)canvas.setPointerCapture(event.pointerId);
     enqueue(async()=>{
+    interactions.breakGroup();
     const p=point(event);
     if(event.pointerType==='touch'){
       if(!touches.size){beforeTouch=state;touchGesture=false;}

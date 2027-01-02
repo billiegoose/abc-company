@@ -165,3 +165,16 @@ export function selectLine(doc:Document,state:EditorState,offset:number):EditorS
   if(caret<bytes.length)caret++;
   return Object.freeze({...state,anchor,caret,preferredX:undefined});
 }
+
+export function reconcile(doc:Document,state:EditorState):EditorState {
+  const stops=boundaries(doc),snap=(offset:number)=>stops.findLast(v=>v<=offset)??0;
+  return Object.freeze({...state,anchor:snap(state.anchor),caret:snap(state.caret),preferredX:undefined});
+}
+
+export type EditorCheckpoint=Readonly<{anchor:number;caret:number}>;
+export function captureCheckpoint(state:EditorState):EditorCheckpoint {
+  return Object.freeze({anchor:state.anchor,caret:state.caret});
+}
+export function restoreCheckpoint(doc:Document,state:EditorState,checkpoint:EditorCheckpoint):EditorState {
+  return reconcile(doc,{...state,anchor:checkpoint.anchor,caret:checkpoint.caret});
+}
